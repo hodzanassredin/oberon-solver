@@ -42,6 +42,99 @@ def smt_or(terms: list[str]) -> str:
     return f"(or {' '.join(terms)})"
 
 
+def _parse_single_sexpr(text: str):
+    nodes = _parse_sexprs(text)
+    if len(nodes) != 1:
+        raise ValueError(f"expected one S-expression, got {len(nodes)} in {text!r}")
+    return nodes[0]
+
+
+def _bv_sort(width: int) -> str:
+    return f"(_ BitVec {width})"
+
+
+def _translate_sort_node(node, width: int) -> str:
+    if node == "Int":
+        return _bv_sort(width)
+    if node == "Bool":
+        return "Bool"
+    if node == _bv_sort(width) or (isinstance(node, str) and node.startswith("(_ BitVec")):
+        return node
+    if isinstance(node, list) and node and node[0] == "Array" and len(node) == 3:
+        return (
+            f"(Array {_translate_sort_node(node[1], width)} "
+            f"{_translate_sort_node(node[2], width)})"
+        )
+    raise ValueError(f"cannot translate sort {node!r} to bitvectors")
+
+
+def translate_bv_sort(sort_text: str, width: int) -> str:
+    return _translate_sort_node(_parse_single_sexpr(sort_text), width)
+
+
+def _bv_literal(value: int, width: int) -> str:
+    return f"(_ bv{value % (1 << width)} {width})"
+
+
+def _signed_int_term(bv: str, width: int) -> str:
+    zero = _bv_literal(0, width)
+    return (
+        f"(ite (bvslt {bv} {zero}) "
+        f"(- (bv2int {bv}) {1 << width}) (bv2int {bv}))"
+    )
+
+
+def _fold_binary(op: str, args: list[str]) -> str:
+    if not args:
+        raise ValueError(f"{op} needs at least one argument")
+    if len(args) == 1:
+        return args[0]
+    result = f"({op} {args[0]} {args[1]})"
+    for arg in args[2:]:
+        result = f"({op} {result} {arg})"
+    return result
+
+
+def _translate_term_node(node, width: int) -> str:
+    if isinstance(node, str):
+        if re.fullmatch(r"-?\d+", node):
+            return _bv_literal(int(node), width)
+        return node
+    if not isinstance(node, list) or not node:
+        raise ValueError(f"cannot translate term node {node!r}")
+    op = node[0]
+    args = [_translate_term_node(arg, width) for arg in node[1:]]
+    if op == "+":
+        return _fold_binary("bvadd", args)
+    if op == "*":
+        return _fold_binary("bvmul", args)
+    if op == "-":
+        if len(args) == 1:
+            return f"(bvneg {args[0]})"
+        return _fold_binary("bvsub", args)
+    if op in {"div", "mod"}:
+        if len(args) != 2:
+            raise ValueError(f"{op} expects two arguments")
+        left = _signed_int_term(args[0], width)
+        right = _signed_int_term(args[1], width)
+        int_op = "div" if op == "div" else "mod"
+        return f"((_ int2bv {width}) ({int_op} {left} {right}))"
+    if op in {"<", "<=", ">", ">="}:
+        bv_op = {"<": "bvslt", "<=": "bvsle", ">": "bvsgt", ">=": "bvsge"}[op]
+        if len(args) != 2:
+            raise ValueError(f"{op} expects two arguments")
+        return f"({bv_op} {args[0]} {args[1]})"
+    if op in {"and", "or", "not", "=>", "=", "select", "store", "ite"}:
+        return f"({op} {' '.join(args)})"
+    # Unknown functions are left untouched; the verifier currently generates
+    # no user-defined SMT functions.
+    return f"({op} {' '.join(args)})"
+
+
+def translate_bv_term(term_text: str, width: int) -> str:
+    return _translate_term_node(_parse_single_sexpr(term_text), width)
+
+
 class SMTBuilder:
     """Tracks SMT declarations and their mapping back to source variables."""
 
@@ -78,7 +171,13 @@ class SMTBuilder:
                 names.append(name)
         return sorted(names)
 
-    def build_query(self, assumptions: list[str], goal: str, timeout_ms: Optional[int] = None) -> str:
+    def build_query(
+        self,
+        assumptions: list[str],
+        goal: str,
+        timeout_ms: Optional[int] = None,
+        bitvec_width: Optional[int] = None,
+    ) -> str:
         combined = [a for a in assumptions if a != "true"]
         all_text = smt_and(combined) + " " + goal
         used = self.used_names(all_text)
@@ -87,13 +186,23 @@ class SMTBuilder:
         if timeout_ms is not None and timeout_ms > 0:
             lines.append(f"(set-option :timeout {timeout_ms})")
         for name in used:
-            lines.append(f"(declare-const {name} {self.declarations[name]})")
-        if combined:
-            if len(combined) == 1:
-                lines.append(f"(assert {combined[0]})")
+            sort = self.declarations[name]
+            if bitvec_width is not None:
+                sort = translate_bv_sort(sort, bitvec_width)
+            lines.append(f"(declare-const {name} {sort})")
+        translated_assumptions = combined
+        translated_goal = goal
+        if bitvec_width is not None:
+            translated_assumptions = [
+                translate_bv_term(term, bitvec_width) for term in combined
+            ]
+            translated_goal = translate_bv_term(goal, bitvec_width)
+        if translated_assumptions:
+            if len(translated_assumptions) == 1:
+                lines.append(f"(assert {translated_assumptions[0]})")
             else:
-                lines.append(f"(assert (and {' '.join(combined)}))")
-        lines.append(f"(assert (not {goal}))")
+                lines.append(f"(assert (and {' '.join(translated_assumptions)}))")
+        lines.append(f"(assert (not {translated_goal}))")
         lines.append("(check-sat)")
         return "\n".join(lines) + "\n"
 
@@ -251,9 +360,17 @@ def parse_model(text: str, origins: Optional[dict[str, str]] = None) -> list[Mod
 
 
 class SolverBackend:
-    def __init__(self, z3_path: Optional[str] = None, timeout_ms: int = 10000) -> None:
+    def __init__(
+        self,
+        z3_path: Optional[str] = None,
+        timeout_ms: int = 10000,
+        bitvec_width: Optional[int] = None,
+    ) -> None:
         self.z3_path, self.lib_dir = find_z3(z3_path)
         self.timeout_ms = timeout_ms
+        if bitvec_width is not None and bitvec_width <= 0:
+            raise SolverError("bitvec width must be positive")
+        self.bitvec_width = bitvec_width
 
     def _run(self, script: str) -> tuple[str, str]:
         env = os.environ.copy()
@@ -277,7 +394,12 @@ class SolverBackend:
         return proc.stdout, proc.stderr
 
     def check(self, builder: SMTBuilder, assumptions: list[str], goal: str) -> QueryResult:
-        base = builder.build_query(assumptions, goal, self.timeout_ms)
+        base = builder.build_query(
+            assumptions,
+            goal,
+            self.timeout_ms,
+            bitvec_width=self.bitvec_width,
+        )
         stdout, stderr = self._run(base)
         status = stdout.strip().splitlines()[0].strip() if stdout.strip() else ""
         if status not in {"sat", "unsat", "unknown"}:
@@ -321,6 +443,8 @@ __all__ = [
     "smt_and",
     "smt_or",
     "SMTBuilder",
+    "translate_bv_sort",
+    "translate_bv_term",
     "Obligation",
     "ModelBinding",
     "QueryResult",

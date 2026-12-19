@@ -677,8 +677,37 @@ class ProcedureVerifier:
             raise SemanticError("trap code must be an INTEGER constant", stmt.trap.pos.line, stmt.trap.pos.col)
         return int(cv.value)
 
-    def split_loop_invariants(self, stmt: While) -> tuple[list[Assert], list[Stmt]]:
+    def _const_is_int(self, expr: Expr, value: int) -> bool:
+        try:
+            cv = const_eval(expr, self.proc.consts)
+        except SemanticError:
+            return False
+        return cv.type.kind == "int" and int(cv.value) == value
+
+    def extract_variant(self, stmt: Assert) -> Expr:
+        """Extract V from an ASSERT(V >= 0, 119) variant assertion."""
+        cond = stmt.cond
+        if isinstance(cond, BinOp):
+            if cond.op == ">=" and self._const_is_int(cond.right, 0):
+                return cond.left
+            if cond.op == "<=" and self._const_is_int(cond.left, 0):
+                return cond.right
+            if cond.op == ">" and self._const_is_int(cond.right, -1):
+                return cond.left
+            if cond.op == "<" and self._const_is_int(cond.left, -1):
+                return cond.right
+        raise SemanticError(
+            "a loop-variant ASSERT (trap 119) must have the form V >= 0 or 0 <= V",
+            stmt.pos.line,
+            stmt.pos.col,
+        )
+
+    def split_loop_invariants(
+        self,
+        stmt: While,
+    ) -> tuple[list[Assert], list[tuple[Expr, Assert]], list[Stmt]]:
         invariants: list[Assert] = []
+        variants: list[tuple[Expr, Assert]] = []
         idx = 0
         while idx < len(stmt.body):
             candidate = stmt.body[idx]
@@ -686,6 +715,8 @@ class ProcedureVerifier:
                 code = self.trap_code(candidate)
                 if code is not None and 110 <= code <= 119:
                     invariants.append(candidate)
+                    if code == 119:
+                        variants.append((self.extract_variant(candidate), candidate))
                     idx += 1
                     continue
             break
@@ -696,10 +727,10 @@ class ProcedureVerifier:
                 stmt.pos.line,
                 stmt.pos.col,
             )
-        return invariants, stmt.body[idx:]
+        return invariants, variants, stmt.body[idx:]
 
     def exec_while(self, stmt: While, state: State) -> list[State]:
-        invariants, body_rest = self.split_loop_invariants(stmt)
+        invariants, variants, body_rest = self.split_loop_invariants(stmt)
 
         # (1) Entry: the invariant must hold before the first iteration.
         for inv in invariants:
@@ -743,6 +774,23 @@ class ProcedureVerifier:
             term = self.require_bool(value, inv.cond, "loop invariant")
             head.assumptions.append(term)
 
+        variant_heads: list[tuple[Expr, Assert, str]] = []
+        for variant_expr, variant_stmt in variants:
+            value = self.eval_expr(
+                variant_expr,
+                head.env,
+                head.assumptions,
+                emit_obligations=False,
+                spec=False,
+            )
+            variant_heads.append(
+                (
+                    variant_expr,
+                    variant_stmt,
+                    self.require_int(value, variant_expr, "loop variant"),
+                )
+            )
+
         cond_value = self.eval_expr(stmt.cond, head.env, head.assumptions, emit_obligations=True)
         cond = self.require_bool(cond_value, stmt.cond, "WHILE condition")
 
@@ -776,6 +824,29 @@ class ProcedureVerifier:
                     trap_code=code,
                     label="loop invariant preservation",
                     description="loop invariant is preserved by one iteration",
+                )
+            # (3b) Variant: V must strictly decrease on every iteration.
+            for variant_expr, variant_stmt, variant_head_term in variant_heads:
+                value = self.eval_expr(
+                    variant_expr,
+                    final.env,
+                    final.assumptions,
+                    emit_obligations=False,
+                    spec=False,
+                )
+                variant_final_term = self.require_int(
+                    value,
+                    variant_expr,
+                    "loop variant",
+                )
+                self.add_obligation(
+                    "loop_variant",
+                    variant_stmt.pos,
+                    final.assumptions,
+                    f"(< {variant_final_term} {variant_head_term})",
+                    trap_code=119,
+                    label="loop variant decreases",
+                    description="loop variant strictly decreases on each iteration",
                 )
 
         # (4) Exit: the code following the loop sees the invariant and !condition.

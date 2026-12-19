@@ -77,6 +77,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         default=10000,
         help="Z3 timeout per obligation in milliseconds (default: 10000)",
     )
+    parser.add_argument(
+        "--bitvec",
+        dest="bitvec_width",
+        nargs="?",
+        const=32,
+        type=int,
+        default=None,
+        metavar="WIDTH",
+        help="model INTEGER as signed WIDTH-bit bitvectors (default width 32)",
+    )
     parser.add_argument("--quiet", action="store_true", help="only print failures and the final summary")
     args = parser.parse_args(argv)
 
@@ -85,7 +95,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     overall_counts = {"proved": 0, "failed": 0, "unknown": 0}
 
     try:
-        solver = SolverBackend(z3_path=args.z3, timeout_ms=args.timeout_ms)
+        solver = SolverBackend(
+            z3_path=args.z3,
+            timeout_ms=args.timeout_ms,
+            bitvec_width=args.bitvec_width,
+        )
     except VerifierError as exc:
         print(f"error: {exc.message}", file=sys.stderr)
         return 2
