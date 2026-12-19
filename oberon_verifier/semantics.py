@@ -51,7 +51,7 @@ from .typesys import (
     Type,
 )
 
-RESERVED = {"INTEGER", "BOOLEAN", "LEN", "ASSERT"}
+RESERVED = {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE", "LEN", "ASSERT"}
 INVARIANT_METHOD_NAMES = {"Invariant", "CheckInvariant"}
 
 
@@ -91,6 +91,7 @@ class ProcInfo:
     is_module_body: bool = False
     receiver: Optional[ParamInfo] = None
     modified_globals: set[str] = field(default_factory=set)
+    writes_memory: bool = False
 
     @property
     def param_names(self) -> list[str]:
@@ -236,6 +237,10 @@ def resolve_type_expr(
             return INT
         if texpr.name == "BOOLEAN":
             return BOOL
+        if texpr.name in {"ADDRESS", "BYTE"}:
+            # Phase-4 prototype: addresses and bytes are represented as
+            # mathematical integers, one memory cell per address.
+            return INT
         raise SemanticError(f"unknown type {texpr.name!r}", texpr.pos.line, texpr.pos.col)
 
     if isinstance(texpr, ArrayTypeExpr):
@@ -364,101 +369,113 @@ def _check_contract_expr(
     allow_result: bool,
     where: str,
     in_old: bool = False,
+    type_names: Optional[set[str]] = None,
+    system_available: bool = False,
 ) -> None:
-    if isinstance(expr, (IntLit, BoolLit)):
-        return
-    if isinstance(expr, Ident):
-        if expr.name in allowed:
+    type_names = set(type_names or ())
+
+    def rec(expr: Expr, in_old: bool) -> None:
+        if isinstance(expr, (IntLit, BoolLit)):
             return
-        if expr.name in local_names:
+        if isinstance(expr, Ident):
+            if expr.name in allowed:
+                return
+            if expr.name in local_names:
+                raise SemanticError(
+                    f"local variable {expr.name!r} may not be referenced in {where}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            raise SemanticError(f"unknown identifier {expr.name!r} in {where}", expr.pos.line, expr.pos.col)
+        if isinstance(expr, ResultExpr):
+            if not allow_result:
+                raise SemanticError(f"'result' is not allowed in {where}", expr.pos.line, expr.pos.col)
+            if in_old:
+                raise SemanticError("'result' cannot appear inside 'old(...)'", expr.pos.line, expr.pos.col)
+            return
+        if isinstance(expr, OldExpr):
+            if not allow_old:
+                raise SemanticError(f"'old' is not allowed in {where}", expr.pos.line, expr.pos.col)
+            rec(expr.inner, True)
+            return
+        if isinstance(expr, Field):
+            rec(expr.base, in_old)
+            return
+        if isinstance(expr, Index):
+            rec(expr.base, in_old)
+            rec(expr.index, in_old)
+            return
+        if isinstance(expr, CallExpr):
+            if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
+                for arg in expr.args:
+                    rec(arg, in_old)
+                return
+            if (
+                isinstance(expr.callee, Field)
+                and isinstance(expr.callee.base, Ident)
+                and expr.callee.base.name == "SYSTEM"
+            ):
+                if not system_available:
+                    raise SemanticError(
+                        "SYSTEM is not imported in this module",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
+                name = expr.callee.name
+                if name == "GET":
+                    if len(expr.args) != 1:
+                        raise SemanticError(
+                            "SYSTEM.GET in a specification expects exactly one address argument",
+                            expr.pos.line,
+                            expr.pos.col,
+                        )
+                    rec(expr.args[0], in_old)
+                    return
+                if name == "SIZE":
+                    if (
+                        len(expr.args) != 1
+                        or not isinstance(expr.args[0], Ident)
+                        or expr.args[0].name not in type_names
+                    ):
+                        raise SemanticError(
+                            "SYSTEM.SIZE expects a known type name",
+                            expr.pos.line,
+                            expr.pos.col,
+                        )
+                    return
+                if name == "VAL":
+                    if (
+                        len(expr.args) != 2
+                        or not isinstance(expr.args[0], Ident)
+                        or expr.args[0].name not in type_names
+                    ):
+                        raise SemanticError(
+                            "SYSTEM.VAL expects a known type name and a value expression",
+                            expr.pos.line,
+                            expr.pos.col,
+                        )
+                    rec(expr.args[1], in_old)
+                    return
+                raise SemanticError(
+                    f"SYSTEM.{name} is not allowed in specifications "
+                    "(only GET/SIZE/VAL are supported)",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
             raise SemanticError(
-                f"local variable {expr.name!r} may not be referenced in {where}",
+                "user-defined function calls in specifications are not supported "
+                "in this prototype",
                 expr.pos.line,
                 expr.pos.col,
             )
-        raise SemanticError(f"unknown identifier {expr.name!r} in {where}", expr.pos.line, expr.pos.col)
-    if isinstance(expr, ResultExpr):
-        if not allow_result:
-            raise SemanticError(f"'result' is not allowed in {where}", expr.pos.line, expr.pos.col)
-        if in_old:
-            raise SemanticError("'result' cannot appear inside 'old(...)'", expr.pos.line, expr.pos.col)
-        return
-    if isinstance(expr, OldExpr):
-        if not allow_old:
-            raise SemanticError(f"'old' is not allowed in {where}", expr.pos.line, expr.pos.col)
-        _check_contract_expr(
-            expr.inner,
-            allowed=allowed,
-            local_names=local_names,
-            allow_old=allow_old,
-            allow_result=allow_result,
-            where=where,
-            in_old=True,
-        )
-        return
-    if isinstance(expr, Field):
-        _check_contract_expr(
-            expr.base,
-            allowed=allowed,
-            local_names=local_names,
-            allow_old=allow_old,
-            allow_result=allow_result,
-            where=where,
-            in_old=in_old,
-        )
-        return
-    if isinstance(expr, Index):
-        _check_contract_expr(
-            expr.base,
-            allowed=allowed,
-            local_names=local_names,
-            allow_old=allow_old,
-            allow_result=allow_result,
-            where=where,
-            in_old=in_old,
-        )
-        _check_contract_expr(
-            expr.index,
-            allowed=allowed,
-            local_names=local_names,
-            allow_old=allow_old,
-            allow_result=allow_result,
-            where=where,
-            in_old=in_old,
-        )
-        return
-    if isinstance(expr, CallExpr):
-        if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
-            for arg in expr.args:
-                _check_contract_expr(
-                    arg,
-                    allowed=allowed,
-                    local_names=local_names,
-                    allow_old=allow_old,
-                    allow_result=allow_result,
-                    where=where,
-                    in_old=in_old,
-                )
+        if isinstance(expr, (BinOp, UnOp)):
+            operands = [expr.left, expr.right] if isinstance(expr, BinOp) else [expr.operand]
+            for operand in operands:
+                rec(operand, in_old)
             return
-        raise SemanticError(
-            "user-defined function calls in specifications are not supported in the Phase-1 prototype",
-            expr.pos.line,
-            expr.pos.col,
-        )
-    if isinstance(expr, (BinOp, UnOp)):
-        operands = [expr.left, expr.right] if isinstance(expr, BinOp) else [expr.operand]
-        for operand in operands:
-            _check_contract_expr(
-                operand,
-                allowed=allowed,
-                local_names=local_names,
-                allow_old=allow_old,
-                allow_result=allow_result,
-                where=where,
-                in_old=in_old,
-            )
-        return
-    raise SemanticError(f"unsupported expression in {where}", expr.pos.line, expr.pos.col)
+        raise SemanticError(f"unsupported expression in {where}", expr.pos.line, expr.pos.col)
+
+    rec(expr, in_old)
 
 
 def build_contract(
@@ -469,6 +486,9 @@ def build_contract(
     constants: dict[str, ConstValue],
     local_names: set[str],
     has_result: bool,
+    *,
+    type_names: Optional[set[str]] = None,
+    system_available: bool = False,
 ) -> Contract:
     requires: list[Expr] = []
     ensures: list[Expr] = []
@@ -492,6 +512,8 @@ def build_contract(
                     allow_old=False,
                     allow_result=False,
                     where=f"requires of {proc_name}",
+                    type_names=type_names,
+                    system_available=system_available,
                 )
                 requires.append(expr)
             else:
@@ -502,6 +524,8 @@ def build_contract(
                     allow_old=True,
                     allow_result=has_result,
                     where=f"ensures of {proc_name}",
+                    type_names=type_names,
+                    system_available=system_available,
                 )
                 ensures.append(expr)
     return Contract(requires=requires, ensures=ensures)
@@ -572,9 +596,18 @@ def compute_effects(module: ModuleInfo) -> None:
     direct: dict[str, set[str]] = {name: set() for name in module.procs}
     edges: dict[str, set[str]] = {name: set() for name in module.procs}
     var_global_actuals: dict[str, set[str]] = {name: set() for name in module.procs}
+    direct_memory: set[str] = set()
 
     def visit_expression(owner: str, expr: Expr) -> None:
         for call in _iter_expr_calls(expr):
+            if (
+                isinstance(call.callee, Field)
+                and isinstance(call.callee.base, Ident)
+                and call.callee.base.name == "SYSTEM"
+            ):
+                # SYSTEM calls are trusted primitives.  Their memory effects
+                # are collected from statement positions below.
+                continue
             if isinstance(call.callee, Ident):
                 if call.callee.name == "LEN":
                     continue
@@ -615,13 +648,30 @@ def compute_effects(module: ModuleInfo) -> None:
                 visit_expression(pname, stmt.target)
                 visit_expression(pname, stmt.value)
             elif isinstance(stmt, CallStmt):
-                if isinstance(stmt.callee, Field) and stmt.callee.name in INVARIANT_METHOD_NAMES:
+                if isinstance(stmt.callee, Field) and stmt.callee.name in INVARIANT_METHOD_NAMES and not (
+                    isinstance(stmt.callee.base, Ident) and stmt.callee.base.name == "SYSTEM"
+                ):
                     if stmt.args:
                         raise SemanticError(
                             f"type invariant procedure {stmt.callee.name!r} takes no arguments",
                             stmt.pos.line,
                             stmt.pos.col,
                         )
+                    continue
+                if (
+                    isinstance(stmt.callee, Field)
+                    and isinstance(stmt.callee.base, Ident)
+                    and stmt.callee.base.name == "SYSTEM"
+                ):
+                    name = stmt.callee.name
+                    if name in {"PUT", "MOVE"}:
+                        direct_memory.add(pname)
+                    if name == "GET" and len(stmt.args) >= 2:
+                        root = root_ident(stmt.args[1])
+                        if root is not None and root.name in module.globals:
+                            direct[pname].add(root.name)
+                    for arg in stmt.args:
+                        visit_expression(pname, arg)
                     continue
                 callee = _resolve_statement_callee(module, stmt.callee, stmt.pos)
                 edges[pname].add(callee.name)
@@ -669,6 +719,19 @@ def compute_effects(module: ModuleInfo) -> None:
     for pname, proc in module.procs.items():
         proc.modified_globals = modified[pname]
 
+    memory_writers = set(direct_memory)
+    changed = True
+    while changed:
+        changed = False
+        for pname in module.procs:
+            if pname in memory_writers:
+                continue
+            if any(callee_name in memory_writers for callee_name in edges[pname]):
+                memory_writers.add(pname)
+                changed = True
+    for pname, proc in module.procs.items():
+        proc.writes_memory = pname in memory_writers
+
 
 # ---------------------------------------------------------------------------
 # Module analysis
@@ -684,12 +747,14 @@ def _check_name(name: str, pos: Pos, seen: set[str], kind: str, module_name: Opt
 
 
 def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
-    if module.imports:
-        raise SemanticError(
-            "IMPORT is not supported in this prototype (SYSTEM arrives in Phase 4)",
-            module.pos.line,
-            module.pos.col,
-        )
+    for import_name in module.imports:
+        if import_name != "SYSTEM":
+            raise SemanticError(
+                f"import {import_name!r} is not supported; only SYSTEM is available",
+                module.pos.line,
+                module.pos.col,
+            )
+    system_available = "SYSTEM" in module.imports
 
     module_names: set[str] = set()
     constants: dict[str, ConstValue] = {}
@@ -929,6 +994,8 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
             merged_consts,
             set(local_vars),
             proc.return_type is not None,
+            type_names=set(local_types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
+            system_available=system_available,
         )
 
     # Extract and validate type invariants.  An invariant method's body is the

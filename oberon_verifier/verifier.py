@@ -73,6 +73,8 @@ from .typesys import (
 # Symbolic values
 # ---------------------------------------------------------------------------
 
+MEMORY_VAR = "$memory"
+
 
 @dataclass(frozen=True)
 class ScalarVal:
@@ -93,7 +95,18 @@ class RecordVal:
     type: RecordType
 
 
-Value = Union[ScalarVal, ArrayVal, RecordVal]
+@dataclass(frozen=True)
+class MemVal:
+    """The SYSTEM memory, an SMT array ``(Array Int Int)``."""
+
+    term: str
+
+    @property
+    def type(self) -> ArrayType:
+        return ArrayType(None, INT)
+
+
+Value = Union[ScalarVal, ArrayVal, RecordVal, MemVal]
 
 
 def value_type(value: Value) -> Type:
@@ -177,6 +190,8 @@ class ProcedureVerifier:
         self.proc = proc
         self.builder = builder
         self.dynamic_param_types: dict[str, RecordType] = dynamic_param_types or {}
+        self.system_available = "SYSTEM" in module.imports
+        self.address_consts: dict[str, str] = {}
         self.obligations: list[Obligation] = []
         self._seq = 0
         self.old_env: dict[str, Value] = {}
@@ -255,6 +270,8 @@ class ProcedureVerifier:
         for param in self.proc.params:
             if param.name in env:
                 out[param.name] = env[param.name]
+        if MEMORY_VAR in env:
+            out[MEMORY_VAR] = env[MEMORY_VAR]
         return out
 
     # -- type invariants ---------------------------------------------------
@@ -453,7 +470,20 @@ class ProcedureVerifier:
             )
         for name, info in self.proc.locals.items():
             env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
+        env[MEMORY_VAR] = MemVal(
+            self.builder.declare(
+                f"{self.proc.name}_memory",
+                "(Array Int Int)",
+                f"{self.proc.name}: SYSTEM memory",
+            )
+        )
         return env, assumptions
+
+    def globals_with_memory(self, env: dict[str, Value]) -> dict[str, Value]:
+        out = {name: env[name] for name in self.module.globals if name in env}
+        if MEMORY_VAR in env:
+            out[MEMORY_VAR] = env[MEMORY_VAR]
+        return out
 
     def verify(self) -> list[Obligation]:
         env, len_assumptions = self.initial_env()
@@ -616,6 +646,8 @@ class ProcedureVerifier:
         if isinstance(stmt, CallStmt):
             if self.exec_explicit_invariant_call(stmt, state):
                 return [state]
+            if self.exec_system_statement(stmt, state):
+                return [state]
             self.exec_call(stmt.callee, stmt.args, state, call_pos=stmt.pos)
             return [state]
         if isinstance(stmt, Return):
@@ -753,6 +785,9 @@ class ProcedureVerifier:
         if isinstance(value, ScalarVal):
             name = self.builder.declare(hint, value.type.sort, origin)
             return ScalarVal(name, value.type)
+        if isinstance(value, MemVal):
+            name = self.builder.declare(hint, "(Array Int Int)", origin)
+            return MemVal(name)
         if isinstance(value, ArrayVal):
             name = self.builder.declare(hint, value.type.sort, origin)
             return ArrayVal(name, value.length, value.type)
@@ -777,10 +812,21 @@ class ProcedureVerifier:
                     if root is not None:
                         modified.add(root.name)
                 elif isinstance(stmt, CallStmt):
+                    system_name = self.system_callee_name(stmt.callee)
+                    if system_name is not None:
+                        if system_name in {"PUT", "MOVE"}:
+                            modified.add(MEMORY_VAR)
+                        if system_name == "GET" and len(stmt.args) >= 2:
+                            root = root_ident(stmt.args[1])
+                            if root is not None:
+                                modified.add(root.name)
+                        continue
                     if isinstance(stmt.callee, Field) and stmt.callee.name in INVARIANT_METHOD_NAMES:
                         continue
                     callee = self.resolve_callee(stmt.callee)
                     modified.update(callee.modified_globals)
+                    if callee.writes_memory:
+                        modified.add(MEMORY_VAR)
                     for formal, arg in zip(callee.params, stmt.args):
                         if formal.by_var:
                             root = root_ident(arg)
@@ -982,6 +1028,287 @@ class ProcedureVerifier:
             return actual_type.extends(formal.type)
         return param_accepts(formal.type, actual_type)
 
+    @staticmethod
+    def system_callee_name(callee: Expr) -> Optional[str]:
+        if (
+            isinstance(callee, Field)
+            and isinstance(callee.base, Ident)
+            and callee.base.name == "SYSTEM"
+        ):
+            return callee.name
+        return None
+
+    def get_memory(self, env: dict[str, Value], pos: Pos) -> MemVal:
+        mem = env.get(MEMORY_VAR)
+        if not isinstance(mem, MemVal):
+            raise SemanticError(
+                "SYSTEM memory is not available in this verification context",
+                pos.line,
+                pos.col,
+            )
+        return mem
+
+    def resolve_type_name(self, name: str, pos: Pos) -> Type:
+        if name == "INTEGER":
+            return INT
+        if name == "BOOLEAN":
+            return BOOL
+        if name in {"ADDRESS", "BYTE"}:
+            return INT
+        typ = self.proc.types.get(name)
+        if typ is None:
+            typ = self.module.types.get(name)
+        if typ is None:
+            raise SemanticError(f"unknown type {name!r}", pos.line, pos.col)
+        return typ
+
+    def type_size(self, typ: Type, pos: Pos) -> int:
+        if isinstance(typ, PrimType):
+            return 1
+        if isinstance(typ, ArrayType):
+            if typ.length is None:
+                raise SemanticError(
+                    "SYSTEM.SIZE of an open array is not a constant",
+                    pos.line,
+                    pos.col,
+                )
+            return typ.length * self.type_size(typ.elem, pos)
+        if isinstance(typ, RecordType):
+            return sum(self.type_size(f.type, pos) for f in typ.all_fields())
+        raise SemanticError("unsupported type in SYSTEM.SIZE", pos.line, pos.col)
+
+    def address_key(self, expr: Expr, env: dict[str, Value], pos: Pos) -> str:
+        if isinstance(expr, Ident):
+            if expr.name not in env:
+                raise SemanticError(
+                    f"SYSTEM.ADR: {expr.name!r} is not a variable",
+                    pos.line,
+                    pos.col,
+                )
+            return expr.name
+        if isinstance(expr, Field):
+            return self.address_key(expr.base, env, pos) + "." + expr.name
+        raise SemanticError(
+            "SYSTEM.ADR supports only a variable or record-field designator",
+            pos.line,
+            pos.col,
+        )
+
+    def convert_system_value(self, target: Type, value: Value, pos: Pos) -> Value:
+        if isinstance(target, PrimType) and target.kind == "int":
+            if isinstance(value, ScalarVal) and value.type.kind == "int":
+                return value
+            if isinstance(value, ScalarVal) and value.type.kind == "bool":
+                return ScalarVal(f"(ite {value.term} 1 0)", INT)
+            raise SemanticError(
+                "SYSTEM.VAL(INTEGER, ...) requires an INTEGER or BOOLEAN argument",
+                pos.line,
+                pos.col,
+            )
+        if isinstance(target, PrimType) and target.kind == "bool":
+            if isinstance(value, ScalarVal) and value.type.kind == "bool":
+                return value
+            if isinstance(value, ScalarVal) and value.type.kind == "int":
+                return ScalarVal(f"(not (= {value.term} 0))", BOOL)
+            raise SemanticError(
+                "SYSTEM.VAL(BOOLEAN, ...) requires a BOOLEAN or INTEGER argument",
+                pos.line,
+                pos.col,
+            )
+        if self.value_matches(target, value):
+            return value
+        raise SemanticError(
+            f"unsupported SYSTEM.VAL conversion to {describe_type(target)}",
+            pos.line,
+            pos.col,
+        )
+
+    def exec_system_statement(self, stmt: CallStmt, state: State) -> bool:
+        name = self.system_callee_name(stmt.callee)
+        if name is None:
+            return False
+        if not self.system_available:
+            raise SemanticError("SYSTEM is not imported in this module", stmt.pos.line, stmt.pos.col)
+        args = stmt.args
+
+        def int_arg(index: int, what: str) -> str:
+            value = self.eval_expr(
+                args[index], state.env, state.assumptions, emit_obligations=True
+            )
+            return self.require_int(value, args[index], what)
+
+        if name == "PUT":
+            if len(args) != 2:
+                raise SemanticError("SYSTEM.PUT expects two arguments", stmt.pos.line, stmt.pos.col)
+            address = int_arg(0, "SYSTEM.PUT address")
+            value = int_arg(1, "SYSTEM.PUT value")
+            mem = self.get_memory(state.env, stmt.pos)
+            state.env[MEMORY_VAR] = MemVal(f"(store {mem.term} {address} {value})")
+            return True
+
+        if name == "MOVE":
+            if len(args) != 3:
+                raise SemanticError("SYSTEM.MOVE expects three arguments", stmt.pos.line, stmt.pos.col)
+            source = int_arg(0, "SYSTEM.MOVE source")
+            destination = int_arg(1, "SYSTEM.MOVE destination")
+            length_term = int_arg(2, "SYSTEM.MOVE length")
+            length = literal_int(length_term)
+            if length is None:
+                raise SemanticError(
+                    "SYSTEM.MOVE requires a constant length in the Phase-4 prototype",
+                    stmt.pos.line,
+                    stmt.pos.col,
+                )
+            if length < 0 or length > 4096:
+                raise SemanticError(
+                    "SYSTEM.MOVE length must be between 0 and 4096 in the prototype",
+                    stmt.pos.line,
+                    stmt.pos.col,
+                )
+            mem = self.get_memory(state.env, stmt.pos)
+            old_mem = mem.term
+
+            def offset(base: str, delta: int) -> str:
+                return base if delta == 0 else f"(+ {base} {smt_int(delta)})"
+
+            values = [f"(select {old_mem} {offset(source, i)})" for i in range(length)]
+            new_mem = old_mem
+            for i, value in enumerate(values):
+                new_mem = f"(store {new_mem} {offset(destination, i)} {value})"
+            state.env[MEMORY_VAR] = MemVal(new_mem)
+            return True
+
+        if name == "GET":
+            if len(args) == 2:
+                address = int_arg(0, "SYSTEM.GET address")
+                mem = self.get_memory(state.env, stmt.pos)
+                value = ScalarVal(f"(select {mem.term} {address})", INT)
+                self.write_lvalue(state, args[1], value)
+                self.check_assignment_invariants(state, args[1])
+                return True
+            if len(args) == 1:
+                # A function-style GET used as a statement has no side effect.
+                int_arg(0, "SYSTEM.GET address")
+                self.get_memory(state.env, stmt.pos)
+                return True
+            raise SemanticError("SYSTEM.GET expects one or two arguments", stmt.pos.line, stmt.pos.col)
+
+        if name in {"SIZE", "VAL", "ADR"}:
+            raise SemanticError(
+                f"SYSTEM.{name} must be used in an expression, not as a statement",
+                stmt.pos.line,
+                stmt.pos.col,
+            )
+        raise SemanticError(f"unknown SYSTEM procedure {name!r}", stmt.pos.line, stmt.pos.col)
+
+    def eval_system_expr(
+        self,
+        expr: CallExpr,
+        env: dict[str, Value],
+        assumptions: list[str],
+        *,
+        emit_obligations: bool,
+        old_env: Optional[dict[str, Value]],
+        result_value: Optional[Value],
+        spec: bool,
+        consts: dict[str, ConstValue],
+        in_old: bool,
+    ) -> Value:
+        name = self.system_callee_name(expr.callee)
+        assert name is not None
+        if not self.system_available:
+            raise SemanticError("SYSTEM is not imported in this module", expr.pos.line, expr.pos.col)
+        args = expr.args
+
+        def evaluate(index: int) -> Value:
+            return self.eval_expr(
+                args[index],
+                env,
+                assumptions,
+                emit_obligations=emit_obligations,
+                old_env=old_env,
+                result_value=result_value,
+                spec=spec,
+                consts=consts,
+                in_old=in_old,
+            )
+
+        if name == "GET":
+            if len(args) != 1:
+                raise SemanticError(
+                    "SYSTEM.GET in an expression expects one address argument",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            address = self.require_int(evaluate(0), args[0], "SYSTEM.GET address")
+            mem = self.get_memory(env, expr.pos)
+            return ScalarVal(f"(select {mem.term} {address})", INT)
+
+        if name == "SIZE":
+            if len(args) != 1 or not isinstance(args[0], Ident):
+                raise SemanticError(
+                    "SYSTEM.SIZE expects a type name",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            typ = self.resolve_type_name(args[0].name, expr.pos)
+            return ScalarVal(smt_int(self.type_size(typ, expr.pos)), INT)
+
+        if name == "VAL":
+            if len(args) != 2 or not isinstance(args[0], Ident):
+                raise SemanticError(
+                    "SYSTEM.VAL expects a type name and an expression",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            target = self.resolve_type_name(args[0].name, expr.pos)
+            value = evaluate(1)
+            return self.convert_system_value(target, value, expr.pos)
+
+        if name == "ADR":
+            if len(args) != 1:
+                raise SemanticError("SYSTEM.ADR expects one argument", expr.pos.line, expr.pos.col)
+            arg = args[0]
+            if isinstance(arg, Index):
+                raise SemanticError(
+                    "SYSTEM.ADR of an array element is not supported in the prototype",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            key = self.address_key(arg, env, expr.pos)
+            if isinstance(arg, Field):
+                # Validate the field designator (and its base) without
+                # inventing any proof obligations.
+                self.eval_expr(
+                    arg,
+                    env,
+                    assumptions,
+                    emit_obligations=False,
+                    old_env=old_env,
+                    result_value=result_value,
+                    spec=spec,
+                    consts=consts,
+                    in_old=in_old,
+                )
+            if key not in self.address_consts:
+                addr = self.builder.declare(
+                    "addr_" + key,
+                    "Int",
+                    f"SYSTEM.ADR({key})",
+                )
+                self.address_consts[key] = addr
+                assumptions.append(f"(>= {addr} 0)")
+                for other in self.address_consts.values():
+                    if other != addr:
+                        assumptions.append(f"(not (= {addr} {other}))")
+            return ScalarVal(self.address_consts[key], INT)
+
+        raise SemanticError(
+            f"SYSTEM.{name} cannot be used in an expression",
+            expr.pos.line,
+            expr.pos.col,
+        )
+
     def resolve_callee(self, callee: Expr) -> ProcInfo:
         if isinstance(callee, Ident):
             proc = self.module.procs.get(callee.name)
@@ -1052,9 +1379,8 @@ class ProcedureVerifier:
             )
 
         # Snapshot the pre-call state for old(...) and for by-value formals.
-        pre_globals = {
-            name: state.env[name] for name in self.module.globals if name in state.env
-        }
+        # SYSTEM memory is global-like mutable state and participates in old.
+        pre_globals = self.globals_with_memory(state.env)
 
         # Precondition obligations (caller must prove them).
         pre_formal_env: dict[str, Value] = dict(pre_globals)
@@ -1098,6 +1424,13 @@ class ProcedureVerifier:
                 f"{self.proc.name}_{name}_post_{callee.name}",
                 f"{self.proc.name}:{name} (after {callee.name})",
             )
+        if callee.writes_memory:
+            mem = self.get_memory(state.env, call_pos)
+            state.env[MEMORY_VAR] = self.havoc_value(
+                mem,
+                f"{self.proc.name}_memory_post_{callee.name}",
+                f"{self.proc.name}: SYSTEM memory (after {callee.name})",
+            )
 
         # Havoc VAR actuals.  Globals were already havoced above, so for a
         # global-rooted actual we read the fresh value from its location.
@@ -1128,9 +1461,7 @@ class ProcedureVerifier:
                 self.write_lvalue(state, arg, fresh, allow_open_array=True)
                 post_formal_values[formal.name] = fresh
 
-        post_globals = {
-            name: state.env[name] for name in self.module.globals if name in state.env
-        }
+        post_globals = self.globals_with_memory(state.env)
         post_env: dict[str, Value] = dict(post_globals)
         post_env.update(post_formal_values)
 
@@ -1338,6 +1669,18 @@ class ProcedureVerifier:
                     )
             return ScalarVal(f"(select {base.term} {index_term})", base.type.elem)
         if isinstance(expr, CallExpr):
+            if self.system_callee_name(expr.callee) is not None:
+                return self.eval_system_expr(
+                    expr,
+                    env,
+                    assumptions,
+                    emit_obligations=emit_obligations,
+                    old_env=old_env,
+                    result_value=result_value,
+                    spec=spec,
+                    consts=consts,
+                    in_old=in_old,
+                )
             if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
                 if len(expr.args) != 1:
                     raise SemanticError("LEN expects exactly one argument", expr.pos.line, expr.pos.col)
@@ -1452,6 +1795,12 @@ class ProcedureVerifier:
                 expr.pos.line,
                 expr.pos.col,
             )
+        if callee.writes_memory:
+            raise SemanticError(
+                f"function {callee.name!r} may modify SYSTEM memory and cannot be called in an expression",
+                expr.pos.line,
+                expr.pos.col,
+            )
         if len(expr.args) != len(callee.params):
             raise SemanticError(
                 f"function {callee.name!r} expects {len(callee.params)} argument(s), got {len(expr.args)}",
@@ -1488,7 +1837,7 @@ class ProcedureVerifier:
                 assume=True,
             )
 
-        pre_globals = {name: env[name] for name in self.module.globals if name in env}
+        pre_globals = self.globals_with_memory(env)
         formal_env: dict[str, Value] = dict(pre_globals)
         for formal, value in zip(callee.params, actual_values):
             formal_env[formal.name] = value
