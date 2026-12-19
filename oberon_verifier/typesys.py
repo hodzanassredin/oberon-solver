@@ -50,6 +50,12 @@ class RecordType:
     fields: tuple[Field, ...]
     base: Optional["RecordType"] = None
 
+    def all_fields(self) -> tuple[Field, ...]:
+        """Fields of this record including all inherited fields, base-first."""
+        if self.base is None:
+            return self.fields
+        return self.base.all_fields() + self.fields
+
     def field(self, name: str) -> Optional[Field]:
         if self.base is not None:
             found = self.base.field(name)
@@ -59,6 +65,15 @@ class RecordType:
             if f.name == name:
                 return f
         return None
+
+    def extends(self, other: "RecordType") -> bool:
+        """Whether this type is *other*, or an extension of *other*."""
+        current: Optional[RecordType] = self
+        while current is not None:
+            if current is other:
+                return True
+            current = current.base
+        return False
 
     def __str__(self) -> str:
         return self.name
@@ -75,6 +90,9 @@ def same_type(a: Type, b: Type) -> bool:
     if isinstance(a, ArrayType) and isinstance(b, ArrayType):
         return a.length == b.length and a.elem.kind == b.elem.kind
     if isinstance(a, RecordType) and isinstance(b, RecordType):
+        # Record types are nominal.  A derived record is a distinct type; it
+        # is not equal to its base type (extension compatibility is handled
+        # separately where needed).
         return a is b
     return False
 

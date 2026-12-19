@@ -86,7 +86,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
         with self.assertRaises(SemanticError):
             analyze_module(parse_module(source))
 
-    def test_type_bound_procedure_is_rejected_in_phase_1(self) -> None:
+    def test_type_bound_invariant_is_accepted(self) -> None:
         source = """
         MODULE M;
         TYPE R = RECORD x: INTEGER END;
@@ -94,9 +94,34 @@ class ParserAndSemanticsTests(unittest.TestCase):
         BEGIN ASSERT(r.x >= 0, 110) END Invariant;
         END M.
         """
+        info = analyze_module(parse_module(source))
+        names = [t.name for t in info.type_invariants]
+        self.assertEqual(names, ["R"])
+        self.assertNotIn("Invariant", info.procs)
+
+    def test_other_type_bound_procedures_are_rejected(self) -> None:
+        source = """
+        MODULE M;
+        TYPE R = RECORD x: INTEGER END;
+        PROCEDURE (VAR r: R) Foo;
+        BEGIN ASSERT(r.x >= 0, 110) END Foo;
+        END M.
+        """
         with self.assertRaises(SemanticError) as ctx:
             analyze_module(parse_module(source))
-        self.assertIn("type-bound", ctx.exception.message)
+        self.assertIn("only Invariant", ctx.exception.message)
+
+    def test_record_extension_field_collision_is_rejected(self) -> None:
+        source = """
+        MODULE M;
+        TYPE
+          A = RECORD x: INTEGER END;
+          B = RECORD (A) x: INTEGER END;
+        END M.
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze_module(parse_module(source))
+        self.assertIn("inherited", ctx.exception.message)
 
     def test_old_in_requires_is_rejected(self) -> None:
         source = """
@@ -267,6 +292,177 @@ class VerificationTests(unittest.TestCase):
         with self.assertRaises(SemanticError) as ctx:
             verify_source(source, solver=self.solver)
         self.assertIn("alias", ctx.exception.message)
+
+    def test_ring_with_type_invariants(self) -> None:
+        report = self.verify(read_example("ring_invariant.obn"), "ring_invariant.obn")
+        self.assertTrue(report.ok)
+        kinds = [r.obligation.kind for p in report.procedures for r in p.results]
+        self.assertIn("type_invariant", kinds)
+        self.assertNotIn("Invariant", [p.name for p in report.procedures])
+
+    def test_bounded_buffer_override(self) -> None:
+        report = self.verify(read_example("bounded_buffer.obn"), "bounded_buffer.obn")
+        self.assertTrue(report.ok)
+        names = sorted(t.name for t in report.module.type_invariants)
+        self.assertEqual(names, ["Bounded", "Buffer"])
+        strength = [p for p in report.procedures if "strengthening" in p.name]
+        self.assertEqual(len(strength), 1)
+        self.assertTrue(all(r.status == "proved" for r in strength[0].results))
+
+    def test_invariant_strengthening_is_checked(self) -> None:
+        source = """
+        MODULE M;
+        TYPE
+          Base = RECORD x: INTEGER END;
+          Derived = RECORD (Base) y: INTEGER END;
+        PROCEDURE (VAR b: Base) Invariant;
+        BEGIN ASSERT(b.x >= 0, 110) END Invariant;
+        PROCEDURE (VAR d: Derived) Invariant;
+        BEGIN ASSERT(d.y >= 0, 111) END Invariant;
+        END M.
+        """
+        report = self.verify(source, "strengthening.obn")
+        self.assertFalse(report.ok)
+        failed = [r for p in report.procedures for r in p.results if r.status == "failed"]
+        self.assertTrue(any(r.obligation.kind == "invariant_strengthening" for r in failed))
+
+    def test_bad_type_invariant_has_counterexample(self) -> None:
+        report = self.verify(read_example("bad_invariant.obn"), "bad_invariant.obn")
+        self.assertFalse(report.ok)
+        failed = [r for p in report.procedures for r in p.results if r.status == "failed"]
+        self.assertTrue(any(r.obligation.kind == "type_invariant" for r in failed))
+        self.assertTrue(any(r.model for r in failed))
+
+    def test_explicit_invariant_call(self) -> None:
+        source = """
+        MODULE M;
+        TYPE R = RECORD x: INTEGER END;
+        PROCEDURE (VAR r: R) Invariant;
+        BEGIN ASSERT(r.x >= 0, 110) END Invariant;
+        PROCEDURE P*(VAR r: R);
+        (*@ requires: TRUE
+            ensures:  TRUE *)
+        BEGIN
+          r.Invariant
+        END P;
+        END M.
+        """
+        report = self.verify(source, "explicit_invariant.obn")
+        self.assertTrue(report.ok)
+        descriptions = [
+            r.obligation.description
+            for p in report.procedures
+            for r in p.results
+            if r.obligation.kind == "type_invariant"
+        ]
+        self.assertTrue(any("explicit call" in d for d in descriptions))
+
+    def test_inherited_invariant_without_override(self) -> None:
+        source = """
+        MODULE M;
+        TYPE
+          Base = RECORD x: INTEGER END;
+          Derived = RECORD (Base) y: INTEGER END;
+        PROCEDURE (VAR b: Base) Invariant;
+        BEGIN ASSERT(b.x >= 0, 110) END Invariant;
+        PROCEDURE P*(VAR d: Derived);
+        BEGIN
+          d.x := d.x + 1
+        END P;
+        END M.
+        """
+        report = self.verify(source, "inherited_invariant.obn")
+        self.assertTrue(report.ok)
+
+    def test_function_returning_invariant_record(self) -> None:
+        source = """
+        MODULE M;
+        TYPE R = RECORD x: INTEGER END;
+        PROCEDURE (VAR r: R) Invariant;
+        BEGIN ASSERT(r.x >= 0, 110) END Invariant;
+        PROCEDURE Make*(n: INTEGER): R;
+        (*@ requires: n >= 0
+            ensures:  result.x = n *)
+        VAR r: R;
+        BEGIN
+          r.x := n;
+          RETURN r
+        END Make;
+        PROCEDURE Use*(n: INTEGER): INTEGER;
+        (*@ requires: n >= 0
+            ensures:  result = n *)
+        BEGIN
+          RETURN Make(n).x
+        END Use;
+        END M.
+        """
+        report = self.verify(source, "return_invariant.obn")
+        self.assertTrue(report.ok)
+
+    def test_local_record_invariant_established_by_assignment(self) -> None:
+        source = """
+        MODULE M;
+        TYPE R = RECORD x: INTEGER END;
+        PROCEDURE (VAR r: R) Invariant;
+        BEGIN ASSERT(r.x >= 0, 110) END Invariant;
+        PROCEDURE P*(VAR src: R);
+        (*@ requires: TRUE
+            ensures:  TRUE *)
+        VAR r: R;
+        BEGIN
+          r.x := src.x;
+          ASSERT(r.x = src.x, 200)
+        END P;
+        END M.
+        """
+        report = self.verify(source, "local_invariant.obn")
+        self.assertTrue(report.ok)
+
+    def test_invariant_method_shape_errors(self) -> None:
+        source = """
+        MODULE M;
+        TYPE R = RECORD x: INTEGER END;
+        PROCEDURE (VAR r: R) Invariant;
+        BEGIN
+          r.x := 0
+        END Invariant;
+        END M.
+        """
+        with self.assertRaises(SemanticError) as ctx:
+            analyze_module(parse_module(source))
+        self.assertIn("ASSERT", ctx.exception.message)
+
+    def test_dynamic_dispatch_success(self) -> None:
+        report = self.verify(read_example("dynamic_dispatch.obn"), "dynamic_dispatch.obn")
+        self.assertTrue(report.ok)
+        names = [p.name for p in report.procedures]
+        self.assertIn("Bump", names)
+        self.assertIn("Bump [b: Derived]", names)
+
+    def test_dynamic_dispatch_detects_derived_violation(self) -> None:
+        source = """
+        MODULE M;
+        TYPE
+          Base = RECORD x: INTEGER END;
+          Derived = RECORD (Base) tag: INTEGER END;
+        PROCEDURE (VAR b: Base) Invariant;
+        BEGIN ASSERT(b.x >= 0, 110) END Invariant;
+        PROCEDURE (VAR d: Derived) Invariant;
+        BEGIN ASSERT((d.x >= 0) & ((d.x MOD 2) = 0), 110) END Invariant;
+        PROCEDURE Bump*(VAR b: Base);
+        (*@ requires: TRUE
+            ensures:  b.x = old b.x + 1 *)
+        BEGIN
+          b.x := b.x + 1
+        END Bump;
+        END M.
+        """
+        report = self.verify(source, "dynamic_dispatch_bad.obn")
+        self.assertFalse(report.ok)
+        derived = next(p for p in report.procedures if p.name == "Bump [b: Derived]")
+        failed = [r for r in derived.results if r.status == "failed"]
+        self.assertTrue(failed)
+        self.assertTrue(any(r.obligation.kind == "type_invariant" for r in failed))
 
     def test_cli_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

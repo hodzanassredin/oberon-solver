@@ -9,6 +9,7 @@ generated conditions are checked with Z3 through :mod:`oberon_verifier.smt`.
 
 from __future__ import annotations
 
+import itertools
 import re
 from dataclasses import dataclass
 from typing import Optional, Union
@@ -21,6 +22,7 @@ from .oberon_ast import (
     BoolLit,
     CallExpr,
     CallStmt,
+    Contract,
     Expr,
     Field,
     Ident,
@@ -35,10 +37,14 @@ from .oberon_ast import (
     While,
 )
 from .semantics import (
+    INVARIANT_METHOD_NAMES,
     ConstValue,
+    InvariantInfo,
     ModuleInfo,
+    ParamInfo,
     ProcInfo,
     const_eval,
+    invariant_info_for,
     root_ident,
 )
 from .smt import (
@@ -159,10 +165,18 @@ class ModuleReport:
 
 
 class ProcedureVerifier:
-    def __init__(self, module: ModuleInfo, proc: ProcInfo, builder: SMTBuilder) -> None:
+    def __init__(
+        self,
+        module: ModuleInfo,
+        proc: ProcInfo,
+        builder: SMTBuilder,
+        *,
+        dynamic_param_types: Optional[dict[str, RecordType]] = None,
+    ) -> None:
         self.module = module
         self.proc = proc
         self.builder = builder
+        self.dynamic_param_types: dict[str, RecordType] = dynamic_param_types or {}
         self.obligations: list[Obligation] = []
         self._seq = 0
         self.old_env: dict[str, Value] = {}
@@ -223,7 +237,7 @@ class ProcedureVerifier:
             return ArrayVal(name, length_term, typ)
         if isinstance(typ, RecordType):
             fields: dict[str, Value] = {}
-            for fld in typ.fields:
+            for fld in typ.all_fields():
                 fields[fld.name] = self.fresh_value(
                     fld.type,
                     f"{hint}_{fld.name}",
@@ -243,6 +257,186 @@ class ProcedureVerifier:
                 out[param.name] = env[param.name]
         return out
 
+    # -- type invariants ---------------------------------------------------
+    def invariant_for(self, typ: Type) -> Optional[InvariantInfo]:
+        return invariant_info_for(self.module, typ)
+
+    def invariant_nodes(self, value: Value) -> list[RecordVal]:
+        """All record-valued nodes in *value* that carry a type invariant."""
+        result: list[RecordVal] = []
+        seen: set[int] = set()
+
+        def walk(v: Value) -> None:
+            if isinstance(v, RecordVal):
+                if id(v) in seen:
+                    return
+                seen.add(id(v))
+                if self.invariant_for(v.type) is not None:
+                    result.append(v)
+                for fld in v.type.all_fields():
+                    walk(v.fields[fld.name])
+
+        walk(value)
+        return result
+
+    def evaluate_invariant(
+        self,
+        info: InvariantInfo,
+        node: RecordVal,
+        env: dict[str, Value],
+        assumptions: list[str],
+    ) -> list[str]:
+        invoke_env: dict[str, Value] = {
+            name: env[name] for name in self.module.globals if name in env
+        }
+        invoke_env[info.receiver_name] = node
+        terms: list[str] = []
+        for pred in info.predicates:
+            value = self.eval_expr(
+                pred,
+                invoke_env,
+                assumptions,
+                emit_obligations=False,
+                old_env=None,
+                result_value=None,
+                spec=True,
+                consts=info.proc.consts,
+            )
+            term = self.require_bool(value, pred, f"invariant of {info.record_type.name}")
+            terms.append(term)
+        return terms
+
+    def assert_invariants_of_nodes(
+        self,
+        nodes: list[RecordVal],
+        env: dict[str, Value],
+        assumptions: list[str],
+        pos: Pos,
+        reason: str,
+        *,
+        assume: bool = True,
+    ) -> list[str]:
+        all_terms: list[str] = []
+        for node in nodes:
+            info = self.invariant_for(node.type)
+            if info is None:
+                continue
+            terms = self.evaluate_invariant(info, node, env, assumptions)
+            for term in terms:
+                self.add_obligation(
+                    "type_invariant",
+                    pos,
+                    assumptions,
+                    term,
+                    label=f"type invariant {info.record_type.name}",
+                    description=reason,
+                )
+            all_terms.extend(terms)
+        if assume:
+            assumptions.extend(all_terms)
+        return all_terms
+
+    def assert_invariants_of_value(
+        self,
+        value: Value,
+        env: dict[str, Value],
+        assumptions: list[str],
+        pos: Pos,
+        reason: str,
+        *,
+        assume: bool = True,
+    ) -> list[str]:
+        return self.assert_invariants_of_nodes(
+            self.invariant_nodes(value), env, assumptions, pos, reason, assume=assume
+        )
+
+    def assume_invariants_of_value(
+        self,
+        value: Value,
+        env: dict[str, Value],
+        assumptions: list[str],
+    ) -> None:
+        for node in self.invariant_nodes(value):
+            info = self.invariant_for(node.type)
+            if info is None:
+                continue
+            assumptions.extend(self.evaluate_invariant(info, node, env, assumptions))
+
+    def check_own_invariant(
+        self,
+        info: InvariantInfo,
+        node: RecordVal,
+        env: dict[str, Value],
+        assumptions: list[str],
+        pos: Pos,
+        reason: str,
+        *,
+        assume: bool = True,
+    ) -> list[str]:
+        terms = self.evaluate_invariant(info, node, env, assumptions)
+        for term in terms:
+            self.add_obligation(
+                "type_invariant",
+                pos,
+                assumptions,
+                term,
+                label=f"type invariant {info.record_type.name}",
+                description=reason,
+            )
+        if assume:
+            assumptions.extend(terms)
+        return terms
+
+    @staticmethod
+    def _contains_index(expr: Expr) -> bool:
+        current: Expr = expr
+        while isinstance(current, (Field, Index)):
+            if isinstance(current, Index):
+                return True
+            current = current.base
+        return False
+
+    def record_prefix_values(self, target: Expr, state: State) -> list[RecordVal]:
+        values: list[RecordVal] = []
+
+        def collect(expr: Expr) -> None:
+            if isinstance(expr, Ident):
+                value = self.eval_expr(expr, state.env, state.assumptions, emit_obligations=False)
+                if isinstance(value, RecordVal):
+                    values.append(value)
+            elif isinstance(expr, Field):
+                collect(expr.base)
+                if not self._contains_index(expr.base):
+                    value = self.eval_expr(expr, state.env, state.assumptions, emit_obligations=False)
+                    if isinstance(value, RecordVal):
+                        values.append(value)
+            elif isinstance(expr, Index):
+                # Arrays of records are not part of the subset, so an array
+                # element cannot itself carry an invariant.  Its record parent
+                # is collected through the base designator.
+                collect(expr.base)
+
+        collect(target)
+        return values
+
+    def check_assignment_invariants(self, state: State, target: Expr) -> None:
+        nodes: list[RecordVal] = []
+        seen: set[int] = set()
+        for value in self.record_prefix_values(target, state):
+            for node in self.invariant_nodes(value):
+                if id(node) not in seen:
+                    seen.add(id(node))
+                    nodes.append(node)
+        if nodes:
+            self.assert_invariants_of_nodes(
+                nodes,
+                state.env,
+                state.assumptions,
+                target.pos,
+                f"after assignment to a field of a value with an invariant",
+                assume=True,
+            )
+
     # -- initial state and main entry point --------------------------------
     def initial_env(self) -> tuple[dict[str, Value], list[str]]:
         env: dict[str, Value] = {}
@@ -250,8 +444,9 @@ class ProcedureVerifier:
         for name, info in self.module.globals.items():
             env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
         for param in self.proc.params:
+            param_type = self.dynamic_param_types.get(param.name, param.type)
             env[param.name] = self.fresh_value(
-                param.type,
+                param_type,
                 f"{self.proc.name}_{param.name}",
                 f"{self.proc.name}:{param.name}",
                 assumptions=assumptions,
@@ -279,8 +474,20 @@ class ProcedureVerifier:
             term = self.require_bool(value, req, f"precondition #{idx} of {self.proc.name}")
             state.assumptions.append(term)
 
+        # Type invariants are assumed at procedure entry for globals and for
+        # parameters (both by-value and VAR).  Locals start without an
+        # assumed invariant; assigning a complete value will establish it.
+        for name in self.module.globals:
+            if name in state.env:
+                self.assume_invariants_of_value(state.env[name], state.env, state.assumptions)
+        for param in self.proc.params:
+            if param.name in state.env:
+                self.assume_invariants_of_value(state.env[param.name], state.env, state.assumptions)
+
         states = self.exec_block(self.proc.body, state)
         if self.proc.is_module_body:
+            for st in states:
+                self.check_postconditions(st, result_value=None, pos=self.proc.pos)
             return self.obligations
 
         if self.proc.return_type is not None:
@@ -295,10 +502,16 @@ class ProcedureVerifier:
                 )
         else:
             for st in states:
-                self.check_postconditions(st, result_value=None)
+                self.check_postconditions(st, result_value=None, pos=self.proc.pos)
         return self.obligations
 
-    def check_postconditions(self, state: State, result_value: Optional[Value]) -> None:
+    def check_postconditions(
+        self,
+        state: State,
+        result_value: Optional[Value],
+        *,
+        pos: Optional[Pos] = None,
+    ) -> None:
         post_env = self.contract_env(state.env)
         for idx, ens in enumerate(self.proc.contract.ensures, 1):
             value = self.eval_expr(
@@ -319,6 +532,48 @@ class ProcedureVerifier:
                 label=f"postcondition #{idx}",
                 description=f"postcondition #{idx} of {self.proc.name}",
             )
+        self.check_exit_invariants(state, result_value, pos=pos or self.proc.pos)
+
+    def check_exit_invariants(
+        self,
+        state: State,
+        result_value: Optional[Value],
+        *,
+        pos: Pos,
+    ) -> None:
+        # Outgoing discipline: the caller may assume the invariants of every
+        # global, VAR parameter and function result.  By-value parameters and
+        # local variables are not visible to the caller and are instead checked
+        # after each modification.
+        for name in self.module.globals:
+            if name in state.env:
+                self.assert_invariants_of_value(
+                    state.env[name],
+                    state.env,
+                    state.assumptions,
+                    pos,
+                    f"procedure exit: global {name}",
+                    assume=False,
+                )
+        for param in self.proc.params:
+            if param.by_var and param.name in state.env:
+                self.assert_invariants_of_value(
+                    state.env[param.name],
+                    state.env,
+                    state.assumptions,
+                    pos,
+                    f"procedure exit: VAR parameter {param.name}",
+                    assume=False,
+                )
+        if result_value is not None:
+            self.assert_invariants_of_value(
+                result_value,
+                state.env,
+                state.assumptions,
+                pos,
+                f"procedure exit: return value of {self.proc.name}",
+                assume=False,
+            )
 
     # -- statements --------------------------------------------------------
     def exec_block(self, stmts: list[Stmt], state: State) -> list[State]:
@@ -336,6 +591,7 @@ class ProcedureVerifier:
         if isinstance(stmt, Assign):
             value = self.eval_expr(stmt.value, state.env, state.assumptions, emit_obligations=True)
             self.write_lvalue(state, stmt.target, value)
+            self.check_assignment_invariants(state, stmt.target)
             return [state]
         if isinstance(stmt, Assert):
             code = self.trap_code(stmt)
@@ -358,6 +614,8 @@ class ProcedureVerifier:
         if isinstance(stmt, While):
             return self.exec_while(stmt, state)
         if isinstance(stmt, CallStmt):
+            if self.exec_explicit_invariant_call(stmt, state):
+                return [state]
             self.exec_call(stmt.callee, stmt.args, state, call_pos=stmt.pos)
             return [state]
         if isinstance(stmt, Return):
@@ -440,6 +698,14 @@ class ProcedureVerifier:
                     f"{self.proc.name}_{name}_loop",
                     f"{self.proc.name}:{name} (loop head)",
                 )
+        # Type invariants of globals and parameters are maintained across loop
+        # iterations.  Local variables are not assumed here: a local may be
+        # uninitialized, so its invariant must be established by the program
+        # itself (or stated in the loop invariant).
+        param_names = set(self.proc.param_names)
+        for name in sorted(modified):
+            if name in head.env and (name in self.module.globals or name in param_names):
+                self.assume_invariants_of_value(head.env[name], head.env, head.assumptions)
         for inv in invariants:
             value = self.eval_expr(inv.cond, head.env, head.assumptions, emit_obligations=False, spec=True)
             term = self.require_bool(value, inv.cond, "loop invariant")
@@ -456,6 +722,16 @@ class ProcedureVerifier:
         final_states = self.exec_block(body_rest, body_state)
         # (3) Preservation: after one iteration the invariant must hold again.
         for final in final_states:
+            for name in sorted(modified):
+                if name in final.env and (name in self.module.globals or name in param_names):
+                    self.assert_invariants_of_value(
+                        final.env[name],
+                        final.env,
+                        final.assumptions,
+                        stmt.pos,
+                        f"loop body preserves the type invariant of {name}",
+                        assume=True,
+                    )
             for inv in invariants:
                 value = self.eval_expr(inv.cond, final.env, final.assumptions, emit_obligations=False, spec=True)
                 term = self.require_bool(value, inv.cond, "loop invariant")
@@ -482,7 +758,7 @@ class ProcedureVerifier:
             return ArrayVal(name, value.length, value.type)
         if isinstance(value, RecordVal):
             fields: dict[str, Value] = {}
-            for fld in value.type.fields:
+            for fld in value.type.all_fields():
                 fields[fld.name] = self.havoc_value(
                     value.fields[fld.name],
                     f"{hint}_{fld.name}",
@@ -501,6 +777,8 @@ class ProcedureVerifier:
                     if root is not None:
                         modified.add(root.name)
                 elif isinstance(stmt, CallStmt):
+                    if isinstance(stmt.callee, Field) and stmt.callee.name in INVARIANT_METHOD_NAMES:
+                        continue
                     callee = self.resolve_callee(stmt.callee)
                     modified.update(callee.modified_globals)
                     for formal, arg in zip(callee.params, stmt.args):
@@ -538,7 +816,7 @@ class ProcedureVerifier:
                 )
             result_value = self.eval_expr(stmt.value, state.env, state.assumptions, emit_obligations=True)
             self.require_value(self.proc.return_type, result_value, stmt.value, "RETURN value")
-        self.check_postconditions(state, result_value=result_value)
+        self.check_postconditions(state, result_value=result_value, pos=stmt.pos)
         return []
 
     # -- assignments and lvalues ------------------------------------------
@@ -658,6 +936,52 @@ class ProcedureVerifier:
         # One location is a prefix of the other (or they are identical).
         return True
 
+    def exec_explicit_invariant_call(self, stmt: CallStmt, state: State) -> bool:
+        callee = stmt.callee
+        if not isinstance(callee, Field) or callee.name not in INVARIANT_METHOD_NAMES:
+            return False
+        if stmt.args:
+            raise SemanticError(
+                f"type invariant procedure {callee.name!r} takes no arguments",
+                stmt.pos.line,
+                stmt.pos.col,
+            )
+        value = self.eval_expr(callee.base, state.env, state.assumptions, emit_obligations=True)
+        if not isinstance(value, RecordVal):
+            raise SemanticError(
+                f"{callee.name!r} requires a record receiver",
+                stmt.pos.line,
+                stmt.pos.col,
+            )
+        info = self.invariant_for(value.type)
+        if info is None:
+            raise SemanticError(
+                f"type {value.type.name} has no type invariant",
+                stmt.pos.line,
+                stmt.pos.col,
+            )
+        self.check_own_invariant(
+            info,
+            value,
+            state.env,
+            state.assumptions,
+            stmt.pos,
+            f"explicit call to {callee.name}",
+            assume=True,
+        )
+        return True
+
+    @staticmethod
+    def formal_accepts(formal: ParamInfo, value: Value) -> bool:
+        actual_type = value_type(value)
+        # In Oberon-07 a VAR record parameter may receive an extension of its
+        # declared type.  The procedure is verified separately for every
+        # possible dynamic type of such a parameter (closed-world dynamic
+        # dispatch for type invariants).
+        if formal.by_var and isinstance(formal.type, RecordType) and isinstance(actual_type, RecordType):
+            return actual_type.extends(formal.type)
+        return param_accepts(formal.type, actual_type)
+
     def resolve_callee(self, callee: Expr) -> ProcInfo:
         if isinstance(callee, Ident):
             proc = self.module.procs.get(callee.name)
@@ -685,7 +1009,7 @@ class ProcedureVerifier:
         actual_chains: list[Optional[tuple[str, list[str]]]] = []
         for formal, arg in zip(callee.params, args):
             value = self.eval_expr(arg, state.env, state.assumptions, emit_obligations=True)
-            if not param_accepts(formal.type, value_type(value)):
+            if not self.formal_accepts(formal, value):
                 raise SemanticError(
                     f"argument for {formal.name!r} of {callee.name!r}: expected {describe_type(formal.type)}, "
                     f"got {describe_type(value_type(value))}",
@@ -715,6 +1039,17 @@ class ProcedureVerifier:
                         args[idx_b].pos.line,
                         args[idx_b].pos.col,
                     )
+
+        # Before the call, every argument must satisfy its type invariant.
+        for formal, value in zip(callee.params, actual_values):
+            self.assert_invariants_of_value(
+                value,
+                state.env,
+                state.assumptions,
+                call_pos,
+                f"argument for {formal.name!r} of call to {callee.name}",
+                assume=True,
+            )
 
         # Snapshot the pre-call state for old(...) and for by-value formals.
         pre_globals = {
@@ -825,6 +1160,36 @@ class ProcedureVerifier:
             )
             term = self.require_bool(value, ens, f"ensures of {callee.name}")
             state.assumptions.append(term)
+
+        # The type invariants of globals and VAR arguments are guaranteed by
+        # the callee's exit discipline and may therefore be assumed by the
+        # caller.
+        for name in sorted(havoc_globals):
+            if name in state.env:
+                self.assume_invariants_of_value(state.env[name], state.env, state.assumptions)
+        for idx, (formal, arg) in enumerate(zip(callee.params, args)):
+            if not formal.by_var:
+                continue
+            chain = actual_chains[idx]
+            assert chain is not None
+            root, path = chain
+            post_value = self.eval_expr(arg, state.env, state.assumptions, emit_obligations=False)
+            self.assume_invariants_of_value(post_value, state.env, state.assumptions)
+            if path and root not in self.module.globals and root in state.env:
+                # The call may have modified a component of a local (or
+                # by-value parameter) record.  The callee guarantees only the
+                # formal argument, so invariants of enclosing objects must be
+                # proved again by the caller.
+                self.assert_invariants_of_value(
+                    state.env[root],
+                    state.env,
+                    state.assumptions,
+                    call_pos,
+                    f"after call to {callee.name}: enclosing object of VAR argument {formal.name!r}",
+                    assume=True,
+                )
+        if result_value is not None:
+            self.assume_invariants_of_value(result_value, state.env, state.assumptions)
 
     # -- expressions -------------------------------------------------------
     def require_bool(self, value: Value, expr: Expr, what: str) -> str:
@@ -1104,7 +1469,7 @@ class ProcedureVerifier:
                 spec=False,
                 consts=consts,
             )
-            if not param_accepts(formal.type, value_type(value)):
+            if not self.formal_accepts(formal, value):
                 raise SemanticError(
                     f"argument for {formal.name!r} of {callee.name!r}: expected {describe_type(formal.type)}, "
                     f"got {describe_type(value_type(value))}",
@@ -1112,6 +1477,16 @@ class ProcedureVerifier:
                     arg.pos.col,
                 )
             actual_values.append(value)
+
+        for formal, value in zip(callee.params, actual_values):
+            self.assert_invariants_of_value(
+                value,
+                env,
+                assumptions,
+                expr.pos,
+                f"argument for {formal.name!r} of function call to {callee.name}",
+                assume=True,
+            )
 
         pre_globals = {name: env[name] for name in self.module.globals if name in env}
         formal_env: dict[str, Value] = dict(pre_globals)
@@ -1160,6 +1535,7 @@ class ProcedureVerifier:
             )
             term = self.require_bool(value, ens, f"ensures of {callee.name}")
             assumptions.append(term)
+        self.assume_invariants_of_value(result, env, assumptions)
         return result
 
     def _value_equality(self, a: Value, b: Value, expr: Expr) -> str:
@@ -1179,7 +1555,7 @@ class ProcedureVerifier:
             if a.type is not b.type:
                 raise SemanticError("cannot compare records of different types", expr.pos.line, expr.pos.col)
             parts: list[str] = []
-            for fld in a.type.fields:
+            for fld in a.type.all_fields():
                 parts.append(self._value_equality(a.fields[fld.name], b.fields[fld.name], expr))
             return smt_and(parts)
         raise SemanticError("cannot compare values of different types", expr.pos.line, expr.pos.col)
@@ -1237,6 +1613,137 @@ class ProcedureVerifier:
 # ---------------------------------------------------------------------------
 
 
+def collect_record_types(module: ModuleInfo) -> list[RecordType]:
+    seen: dict[int, RecordType] = {}
+
+    def add(typ: Type) -> None:
+        if isinstance(typ, RecordType):
+            if id(typ) in seen:
+                return
+            seen[id(typ)] = typ
+            if typ.base is not None:
+                add(typ.base)
+            for fld in typ.fields:
+                add(fld.type)
+        elif isinstance(typ, ArrayType):
+            add(typ.elem)
+
+    for typ in module.types.values():
+        add(typ)
+    for info in module.globals.values():
+        add(info.type)
+    for proc in module.procs.values():
+        for param in proc.params:
+            add(param.type)
+        if proc.receiver is not None:
+            add(proc.receiver.type)
+        if proc.return_type is not None:
+            add(proc.return_type)
+        for info in proc.locals.values():
+            add(info.type)
+        for typ in proc.types.values():
+            add(typ)
+    for typ in module.module_body.types.values():
+        add(typ)
+    return list(seen.values())
+
+
+def procedure_variants(
+    module: ModuleInfo,
+    proc: ProcInfo,
+    record_types: list[RecordType],
+) -> list[tuple[str, dict[str, RecordType]]]:
+    """Closed-world dynamic-type variants for VAR record parameters."""
+    dynamic_params: list[tuple[ParamInfo, list[RecordType]]] = []
+    for param in proc.params:
+        if param.by_var and isinstance(param.type, RecordType):
+            extensions = [t for t in record_types if t.extends(param.type)]
+            extensions.sort(key=lambda t: (t.name, id(t)))
+            if len(extensions) > 1:
+                dynamic_params.append((param, extensions))
+    if not dynamic_params:
+        return [(proc.name, {})]
+
+    variants: list[tuple[str, dict[str, RecordType]]] = []
+    for combination in itertools.product(*[exts for _, exts in dynamic_params]):
+        dynamic: dict[str, RecordType] = {}
+        suffix: list[str] = []
+        for (param, _), choice in zip(dynamic_params, combination):
+            dynamic[param.name] = choice
+            if choice is not param.type:
+                suffix.append(f"{param.name}: {choice.name}")
+        name = proc.name if not suffix else f"{proc.name} [{', '.join(suffix)}]"
+        variants.append((name, dynamic))
+    return variants
+
+
+def verify_invariant_strengthening(
+    module: ModuleInfo,
+    solver: SolverBackend,
+) -> list[ProcedureReport]:
+    """Check that an overriding Invariant implies the inherited invariant."""
+    reports: list[ProcedureReport] = []
+    for derived, derived_info in module.type_invariants.items():
+        base_info: Optional[InvariantInfo] = None
+        current = derived.base
+        while current is not None:
+            found = module.type_invariants.get(current)
+            if found is not None:
+                base_info = found
+                break
+            current = current.base
+        if base_info is None:
+            continue
+
+        builder = SMTBuilder()
+        name = f"{derived.name}.Invariant strengthening"
+        synthetic = ProcInfo(
+            name=name,
+            params=[],
+            return_type=None,
+            consts=module.constants,
+            types=module.types,
+            locals={},
+            body=[],
+            contract=Contract(),
+            pos=derived_info.pos,
+        )
+        verifier = ProcedureVerifier(module, synthetic, builder)
+        env: dict[str, Value] = {}
+        assumptions: list[str] = []
+        for gname, ginfo in module.globals.items():
+            env[gname] = verifier.fresh_value(
+                ginfo.type,
+                f"{derived.name}_inv_{gname}",
+                f"{derived.name} invariant: global {gname}",
+            )
+        for gname in module.globals:
+            verifier.assume_invariants_of_value(env[gname], env, assumptions)
+
+        value = verifier.fresh_value(
+            derived,
+            f"{derived.name}_inv_value",
+            f"{derived.name} invariant value",
+        )
+        for term in verifier.evaluate_invariant(derived_info, value, env, assumptions):
+            assumptions.append(term)
+        for term in verifier.evaluate_invariant(base_info, value, env, assumptions):
+            verifier.add_obligation(
+                "invariant_strengthening",
+                derived_info.pos,
+                assumptions,
+                term,
+                label=f"{derived.name} invariant implies {base_info.record_type.name} invariant",
+                description=f"type {derived.name} strengthens {base_info.record_type.name}",
+            )
+        results = [
+            solver.check_obligation(builder, obligation)
+            for obligation in verifier.obligations
+        ]
+        reports.append(ProcedureReport(name, synthetic, results))
+    return reports
+
+
 def verify_module(
     module: ModuleInfo,
     solver: Optional[SolverBackend] = None,
@@ -1247,17 +1754,34 @@ def verify_module(
 
     reports: list[ProcedureReport] = []
 
-    def verify_one(proc: ProcInfo, *, is_module_body: bool = False) -> None:
+    def verify_one(
+        proc: ProcInfo,
+        report_name: str,
+        dynamic_types: dict[str, RecordType],
+        *,
+        is_module_body: bool = False,
+    ) -> None:
         builder = SMTBuilder()
-        verifier = ProcedureVerifier(module, proc, builder)
+        verifier = ProcedureVerifier(
+            module,
+            proc,
+            builder,
+            dynamic_param_types=dynamic_types,
+        )
         obligations = verifier.verify()
         results = [solver.check_obligation(builder, obligation) for obligation in obligations]
-        reports.append(ProcedureReport(proc.name, proc, results, is_module_body=is_module_body))
+        reports.append(
+            ProcedureReport(report_name, proc, results, is_module_body=is_module_body)
+        )
 
+    record_types = collect_record_types(module)
     for name in module.proc_order:
-        verify_one(module.procs[name])
+        proc = module.procs[name]
+        for variant_name, dynamic_types in procedure_variants(module, proc, record_types):
+            verify_one(proc, variant_name, dynamic_types)
     if module.module_body.body:
-        verify_one(module.module_body, is_module_body=True)
+        verify_one(module.module_body, module.module_body.name, {}, is_module_body=True)
+    reports.extend(verify_invariant_strengthening(module, solver))
     return ModuleReport(module, reports)
 
 

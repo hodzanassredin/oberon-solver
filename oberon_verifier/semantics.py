@@ -52,6 +52,7 @@ from .typesys import (
 )
 
 RESERVED = {"INTEGER", "BOOLEAN", "LEN", "ASSERT"}
+INVARIANT_METHOD_NAMES = {"Invariant", "CheckInvariant"}
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,7 @@ class ProcInfo:
     contract: Contract
     pos: Pos
     is_module_body: bool = False
+    receiver: Optional[ParamInfo] = None
     modified_globals: set[str] = field(default_factory=set)
 
     @property
@@ -112,6 +114,32 @@ class ModuleInfo:
     proc_order: list[str]
     module_body: ProcInfo
     imports: list[str]
+    type_invariants: dict[RecordType, "InvariantInfo"] = field(default_factory=dict)
+
+
+@dataclass
+class InvariantInfo:
+    """The type invariant defined by a type-bound Invariant procedure."""
+
+    record_type: RecordType
+    method_name: str
+    proc: ProcInfo
+    receiver_name: str
+    predicates: list[Expr]
+    pos: Pos
+
+
+def invariant_info_for(module: "ModuleInfo", typ: Type) -> Optional[InvariantInfo]:
+    """Return the most specific Invariant method for a record type."""
+    if not isinstance(typ, RecordType):
+        return None
+    current: Optional[RecordType] = typ
+    while current is not None:
+        found = module.type_invariants.get(current)
+        if found is not None:
+            return found
+        current = current.base
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -240,24 +268,36 @@ def resolve_type_expr(
         return ArrayType(length, elem)
 
     if isinstance(texpr, RecordTypeExpr):
+        base_type: Optional[RecordType] = None
         if texpr.base is not None:
-            raise SemanticError(
-                "record type extension and subtype dispatch are Phase-2 features",
-                texpr.pos.line,
-                texpr.pos.col,
-            )
+            base = types.get(texpr.base)
+            if base is None:
+                raise SemanticError(f"unknown base type {texpr.base!r}", texpr.pos.line, texpr.pos.col)
+            if not isinstance(base, RecordType):
+                raise SemanticError(
+                    f"base type {texpr.base!r} is not a record type",
+                    texpr.pos.line,
+                    texpr.pos.col,
+                )
+            base_type = base
         name = owner_name or f"<anonymous record at {texpr.pos}>"
         fields: list[FieldInfo] = []
         seen: set[str] = set()
         for fd in texpr.fields:
             if fd.name in seen:
                 raise SemanticError(f"duplicate record field {fd.name!r}", fd.pos.line, fd.pos.col)
+            if base_type is not None and base_type.field(fd.name) is not None:
+                raise SemanticError(
+                    f"field {fd.name!r} is already inherited from {base_type.name}",
+                    fd.pos.line,
+                    fd.pos.col,
+                )
             seen.add(fd.name)
             ftype = resolve_type_expr(fd.type_expr, types, constants, allow_open=False, owner_name=f"{name}.{fd.name}")
             if isinstance(ftype, ArrayType) and ftype.length is None:
                 raise SemanticError("record fields cannot be open arrays", fd.pos.line, fd.pos.col)
             fields.append(FieldInfo(fd.name, ftype))
-        return RecordType(name, tuple(fields))
+        return RecordType(name, tuple(fields), base_type)
 
     if isinstance(texpr, PointerTypeExpr):
         raise SemanticError(
@@ -575,6 +615,14 @@ def compute_effects(module: ModuleInfo) -> None:
                 visit_expression(pname, stmt.target)
                 visit_expression(pname, stmt.value)
             elif isinstance(stmt, CallStmt):
+                if isinstance(stmt.callee, Field) and stmt.callee.name in INVARIANT_METHOD_NAMES:
+                    if stmt.args:
+                        raise SemanticError(
+                            f"type invariant procedure {stmt.callee.name!r} takes no arguments",
+                            stmt.pos.line,
+                            stmt.pos.col,
+                        )
+                    continue
                 callee = _resolve_statement_callee(module, stmt.callee, stmt.pos)
                 edges[pname].add(callee.name)
                 if len(stmt.args) != len(callee.params):
@@ -638,7 +686,7 @@ def _check_name(name: str, pos: Pos, seen: set[str], kind: str, module_name: Opt
 def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
     if module.imports:
         raise SemanticError(
-            "IMPORT is not supported in the Phase-1 prototype (SYSTEM arrives in Phase 4)",
+            "IMPORT is not supported in this prototype (SYSTEM arrives in Phase 4)",
             module.pos.line,
             module.pos.col,
         )
@@ -674,63 +722,142 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         )
         globals_[vd.name] = VarInfo(vd.name, vtype, vd.pos, is_global=True)
 
+    # First pass: signatures of ordinary procedures and type-bound invariant
+    # methods.  Ordinary procedures live in `procs`; invariant methods are
+    # stored per receiver type and are not callable as module-level names.
     procs: dict[str, ProcInfo] = {}
+    bound_methods: dict[tuple[RecordType, str], ProcInfo] = {}
     for pd in module.procs:
-        _check_name(pd.name, pd.pos, module_names, "procedure")
-        if pd.receiver is not None:
+        if pd.receiver is None:
+            _check_name(pd.name, pd.pos, module_names, "procedure")
+            params: list[ParamInfo] = []
+            param_names: set[str] = set()
+            for param in pd.params:
+                if param.name in param_names:
+                    raise SemanticError(f"duplicate formal parameter {param.name!r}", param.pos.line, param.pos.col)
+                if param.name in module_names:
+                    raise SemanticError(
+                        f"formal parameter {param.name!r} shadows a module-level identifier",
+                        param.pos.line,
+                        param.pos.col,
+                    )
+                param_names.add(param.name)
+                ptype = resolve_type_expr(
+                    param.type_expr,
+                    types,
+                    constants,
+                    allow_open=True,
+                    owner_name=f"{pd.name}.{param.name}",
+                )
+                if not isinstance(ptype, (PrimType, ArrayType, RecordType)):
+                    raise SemanticError("unsupported parameter type", param.pos.line, param.pos.col)
+                params.append(ParamInfo(param.name, ptype, param.by_var, param.pos))
+            return_type = None
+            if pd.return_type is not None:
+                return_type = resolve_type_expr(
+                    pd.return_type,
+                    types,
+                    constants,
+                    allow_open=False,
+                    owner_name=f"{pd.name}.result",
+                )
+            if return_type is not None and not isinstance(return_type, (PrimType, ArrayType, RecordType)):
+                raise SemanticError("unsupported return type", pd.pos.line, pd.pos.col)
+            procs[pd.name] = ProcInfo(
+                name=pd.name,
+                params=params,
+                return_type=return_type,
+                consts={},
+                types={},
+                locals={},
+                body=pd.body,
+                contract=Contract(),
+                pos=pd.pos,
+            )
+            continue
+
+        # Type-bound procedure.  Phase 2 intentionally supports only the
+        # invariant procedure(s) of a record type.
+        if pd.name not in INVARIANT_METHOD_NAMES:
             raise SemanticError(
-                "type-bound procedures (and type invariants) are Phase-2 features; "
-                "they are parsed but not supported in the Phase-1 prototype",
+                f"type-bound procedure {pd.name!r} is not supported in this prototype; "
+                "only Invariant/CheckInvariant are implemented",
                 pd.pos.line,
                 pd.pos.col,
             )
-        params: list[ParamInfo] = []
-        param_names: set[str] = set()
-        for param in pd.params:
-            if param.name in param_names:
-                raise SemanticError(f"duplicate formal parameter {param.name!r}", param.pos.line, param.pos.col)
-            if param.name in module_names:
-                raise SemanticError(
-                    f"formal parameter {param.name!r} shadows a module-level identifier",
-                    param.pos.line,
-                    param.pos.col,
-                )
-            param_names.add(param.name)
-            ptype = resolve_type_expr(
-                param.type_expr,
-                types,
-                constants,
-                allow_open=True,
-                owner_name=f"{pd.name}.{param.name}",
+        recv = pd.receiver
+        base = types.get(recv.type_name)
+        if base is None:
+            raise SemanticError(f"unknown receiver type {recv.type_name!r}", recv.pos.line, recv.pos.col)
+        if not isinstance(base, RecordType):
+            raise SemanticError(
+                f"receiver type {recv.type_name!r} is not a record type",
+                recv.pos.line,
+                recv.pos.col,
             )
-            if not isinstance(ptype, (PrimType, ArrayType, RecordType)):
-                raise SemanticError("unsupported parameter type", param.pos.line, param.pos.col)
-            params.append(ParamInfo(param.name, ptype, param.by_var, param.pos))
-        return_type = None
+        if pd.params:
+            raise SemanticError(
+                f"invariant procedure {pd.name!r} must not have formal parameters",
+                pd.pos.line,
+                pd.pos.col,
+            )
         if pd.return_type is not None:
-            return_type = resolve_type_expr(
-                pd.return_type,
-                types,
-                constants,
-                allow_open=False,
-                owner_name=f"{pd.name}.result",
+            raise SemanticError(
+                f"invariant procedure {pd.name!r} must not have a return type",
+                pd.pos.line,
+                pd.pos.col,
             )
-        if return_type is not None and not isinstance(return_type, (PrimType, ArrayType, RecordType)):
-            raise SemanticError("unsupported return type", pd.pos.line, pd.pos.col)
-        procs[pd.name] = ProcInfo(
+        if pd.consts or pd.types or pd.vars:
+            raise SemanticError(
+                f"invariant procedure {pd.name!r} must not have local declarations",
+                pd.pos.line,
+                pd.pos.col,
+            )
+        if pd.annotations:
+            raise SemanticError(
+                f"annotations are not supported on invariant procedure {pd.name!r}; "
+                "write ASSERT statements in its body",
+                pd.pos.line,
+                pd.pos.col,
+            )
+        key = (base, pd.name)
+        if key in bound_methods:
+            raise SemanticError(
+                f"duplicate {pd.name!r} method for type {base.name}",
+                pd.pos.line,
+                pd.pos.col,
+            )
+        receiver_param = ParamInfo(recv.name, base, recv.by_var, recv.pos)
+        bound_methods[key] = ProcInfo(
             name=pd.name,
-            params=params,
-            return_type=return_type,
+            params=[],
+            return_type=None,
             consts={},
             types={},
             locals={},
             body=pd.body,
             contract=Contract(),
             pos=pd.pos,
+            receiver=receiver_param,
         )
 
-    # Per-procedure local declarations and contracts.
+    # The receiver name is local to the method, but our evaluator keeps a flat
+    # environment for invariant predicates, so forbid shadowing module-level
+    # names (the same restriction as for ordinary procedure parameters).
+    for method in bound_methods.values():
+        receiver = method.receiver
+        assert receiver is not None
+        if receiver.name in module_names or receiver.name in RESERVED:
+            raise SemanticError(
+                f"receiver name {receiver.name!r} shadows a module-level identifier",
+                receiver.pos.line,
+                receiver.pos.col,
+            )
+
+    # Per-procedure local declarations and contracts for ordinary procedures.
     for pd in module.procs:
+        if pd.receiver is not None:
+            continue
         proc = procs[pd.name]
         local_names: set[str] = set()
         # Formal parameters and local declarations share one scope.
@@ -804,6 +931,51 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
             proc.return_type is not None,
         )
 
+    # Extract and validate type invariants.  An invariant method's body is the
+    # conjunction of its top-level ASSERT conditions.
+    type_invariants: dict[RecordType, InvariantInfo] = {}
+    for (record_type, method_name), method in bound_methods.items():
+        receiver = method.receiver
+        assert receiver is not None
+        if record_type in type_invariants:
+            other = type_invariants[record_type]
+            raise SemanticError(
+                f"type {record_type.name} has more than one invariant method "
+                f"({other.method_name!r} and {method_name!r})",
+                method.pos.line,
+                method.pos.col,
+            )
+        if not method.body or not all(isinstance(stmt, Assert) for stmt in method.body):
+            raise SemanticError(
+                f"invariant procedure {method_name!r} of {record_type.name} "
+                "must consist of top-level ASSERT statements only",
+                method.pos.line,
+                method.pos.col,
+            )
+        predicates = [stmt.cond for stmt in method.body if isinstance(stmt, Assert)]
+        allowed = {receiver.name} | set(globals_) | set(constants)
+        for pred in predicates:
+            _check_contract_expr(
+                pred,
+                allowed=allowed,
+                local_names=set(),
+                allow_old=False,
+                allow_result=False,
+                where=f"invariant of {record_type.name}",
+            )
+        method.consts = constants
+        method.types = types
+        method.locals = {}
+        method.contract = Contract()
+        type_invariants[record_type] = InvariantInfo(
+            record_type=record_type,
+            method_name=method_name,
+            proc=method,
+            receiver_name=receiver.name,
+            predicates=predicates,
+            pos=method.pos,
+        )
+
     module_body = ProcInfo(
         name="<module>",
         params=[],
@@ -824,9 +996,10 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         types=types,
         globals=globals_,
         procs=procs,
-        proc_order=[pd.name for pd in module.procs],
+        proc_order=[pd.name for pd in module.procs if pd.receiver is None],
         module_body=module_body,
         imports=module.imports,
+        type_invariants=type_invariants,
     )
     compute_effects(info)
     return info

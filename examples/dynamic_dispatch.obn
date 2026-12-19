@@ -1,0 +1,36 @@
+MODULE DynamicDispatch;
+
+TYPE
+  Base* = RECORD
+    x*: INTEGER
+  END;
+
+  Derived* = RECORD (Base)
+    tag*: INTEGER
+  END;
+
+PROCEDURE (VAR b: Base) Invariant*;
+BEGIN
+  ASSERT(b.x >= 0, 110)
+END Invariant;
+
+PROCEDURE (VAR d: Derived) Invariant*;
+BEGIN
+  ASSERT((d.x >= 0) & ((d.x MOD 2) = 0), 110)
+END Invariant;
+
+PROCEDURE Bump*(VAR b: Base);
+(*@ requires: TRUE
+    ensures:  b.x = old b.x + 2 *)
+BEGIN
+  b.x := b.x + 2
+END Bump;
+
+PROCEDURE Use*(VAR d: Derived);
+(*@ requires: TRUE
+    ensures:  d.x = old d.x + 2 *)
+BEGIN
+  Bump(d)
+END Use;
+
+END DynamicDispatch.
