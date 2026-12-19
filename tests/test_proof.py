@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from oberon_verifier.fol import (
+    BOOL,
+    INT,
+    Add,
+    And,
+    App,
+    Definition,
+    Eq,
+    Forall,
+    Gt,
+    Implies,
+    IntConst,
+    Le,
+    Len,
+    Lt,
+    Neq,
+    Select,
+    Var,
+    Ge,
+)
+from oberon_verifier.proof_agent import HeuristicAgent
+from oberon_verifier.proof_cli import main as proof_cli_main
+from oberon_verifier.proof_engine import (
+    HandoffPacket,
+    LemmaCache,
+    ProofEngine,
+    classify_packet,
+)
+from oberon_verifier.proof_kernel import (
+    ForallElim,
+    Have,
+    Induction,
+    ProofKernel,
+    Smt,
+    count_proof_nodes,
+    proof_from_dict,
+    proof_to_dict,
+)
+from oberon_verifier.smt import find_z3
+from oberon_verifier.errors import SolverError
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def z3_available() -> bool:
+    try:
+        find_z3()
+        return True
+    except SolverError:
+        return False
+
+
+def goal114_packet() -> HandoffPacket:
+    raw = (ROOT / "examples" / "binary_search_goal114.json").read_text(encoding="utf-8")
+    return HandoffPacket.from_dict(json.loads(raw))
+
+
+class PacketTests(unittest.TestCase):
+    def test_goal114_packet_roundtrip(self) -> None:
+        packet = goal114_packet()
+        packet.validate()
+        again = HandoffPacket.from_dict(packet.to_dict())
+        self.assertEqual(again.to_dict(), packet.to_dict())
+        self.assertEqual(len(packet.definitions), 3)
+        names = [d.name for d in packet.definitions]
+        self.assertIn("IsSorted", names)
+        self.assertIn("AllLess", names)
+
+    def test_classifier(self) -> None:
+        ground = HandoffPacket(goal=Eq(Add(IntConst(1), IntConst(1)), IntConst(2)))
+        self.assertEqual(classify_packet(ground).method, "smt")
+        self.assertEqual(classify_packet(goal114_packet()).method, "agent")
+
+
+@unittest.skipUnless(z3_available(), "Z3 is not available; run scripts/fetch_z3.sh")
+class KernelTests(unittest.TestCase):
+    def kernel(self) -> ProofKernel:
+        return ProofKernel([], timeout_ms=10000)
+
+    def test_simple_ground_smt(self) -> None:
+        kernel = self.kernel()
+        goal = Eq(Add(IntConst(1), IntConst(1)), IntConst(2))
+        result = kernel.check(Smt(), {}, {}, goal)
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.smt_checks, 1)
+
+    def test_false_goal_is_rejected(self) -> None:
+        kernel = self.kernel()
+        result = kernel.check(Smt(), {}, {}, Eq(IntConst(1), IntConst(2)))
+        self.assertFalse(result.ok)
+        self.assertIn("SMT step failed", result.error or "")
+
+    def test_forall_elim(self) -> None:
+        x = Var("x", INT)
+        y = Var("y", INT)
+        h = Forall(x, Gt(Add(x, IntConst(1)), x))
+        goal = Gt(Add(y, IntConst(1)), y)
+        proof = Have("inst", ForallElim("h", y), Smt(using=("inst",)))
+        result = self.kernel().check(proof, {"y": INT}, {"h": h}, goal)
+        self.assertTrue(result.ok, result.error)
+
+    def test_forall_elim_sort_mismatch(self) -> None:
+        b = Var("b", BOOL)
+        x = Var("x", INT)
+        h = Forall(b, Eq(b, b))
+        proof = Have("inst", ForallElim("h", x), Smt())
+        result = self.kernel().check(
+            proof,
+            {"x": INT},
+            {"h": h},
+            Eq(IntConst(0), IntConst(0)),
+        )
+        self.assertFalse(result.ok)
+        self.assertIn("sort", result.error or "")
+
+    def test_induction_rule(self) -> None:
+        n = Var("n", INT)
+        goal = Forall(n, Implies(Ge(n, IntConst(0)), Gt(Add(n, IntConst(1)), n)))
+        proof = Induction(fresh="k", ih_name="ih", base=Smt(), step=Smt())
+        result = self.kernel().check(proof, {}, {}, goal)
+        self.assertTrue(result.ok, result.error)
+
+    def test_false_induction_is_rejected(self) -> None:
+        n = Var("n", INT)
+        goal = Forall(n, Implies(Ge(n, IntConst(0)), Gt(IntConst(0), Add(n, IntConst(1)))))
+        proof = Induction(fresh="k", ih_name="ih", base=Smt(), step=Smt())
+        result = self.kernel().check(proof, {}, {}, goal)
+        self.assertFalse(result.ok)
+
+
+@unittest.skipUnless(z3_available(), "Z3 is not available; run scripts/fetch_z3.sh")
+class EngineTests(unittest.TestCase):
+    def test_binary_search_goal_114(self) -> None:
+        packet = goal114_packet()
+        outcome = ProofEngine(agent=HeuristicAgent(), timeout_ms=10000).prove(packet)
+        self.assertEqual(outcome.status, "proved", outcome.message)
+        self.assertEqual(outcome.method, "agent+kernel")
+        self.assertEqual(outcome.attempts, 1)
+        self.assertIsNotNone(outcome.classification)
+        self.assertEqual(outcome.classification.method, "agent")
+        self.assertIsNotNone(outcome.kernel_result)
+        assert outcome.kernel_result is not None
+        self.assertTrue(outcome.kernel_result.ok)
+        self.assertGreater(outcome.kernel_result.smt_checks, 0)
+        self.assertIsNotNone(outcome.proof)
+        # The proof term must survive JSON serialisation.
+        assert outcome.proof is not None
+        encoded = proof_to_dict(outcome.proof)
+        decoded = proof_from_dict(encoded)
+        self.assertEqual(count_proof_nodes(decoded), count_proof_nodes(outcome.proof))
+
+    def test_feedback_loop_agent_proposes_rejected_then_valid(self) -> None:
+        packet = goal114_packet()
+
+        class FlakyAgent:
+            def __init__(self) -> None:
+                self.inner = HeuristicAgent()
+                self.feedbacks: list[str | None] = []
+
+            def propose(self, packet, feedback=None):
+                self.feedbacks.append(feedback)
+                if len(self.feedbacks) == 1:
+                    return Have(
+                        "bad",
+                        ForallElim("no_such_hypothesis", Var("i", INT)),
+                        Smt(),
+                    )
+                return self.inner.propose(packet, feedback)
+
+        agent = FlakyAgent()
+        outcome = ProofEngine(agent=agent, timeout_ms=10000, max_attempts=2).prove(packet)
+        self.assertEqual(outcome.status, "proved", outcome.message)
+        self.assertEqual(outcome.attempts, 2)
+        self.assertIsNotNone(agent.feedbacks[1])
+        self.assertIn("no_such_hypothesis", agent.feedbacks[1] or "")
+
+    def test_cache_reuse_and_closed_lemma(self) -> None:
+        x = Var("x", INT)
+        goal = Forall(x, Implies(Ge(x, IntConst(0)), Gt(Add(x, IntConst(1)), x)))
+        packet = HandoffPacket(goal=goal)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_path = Path(tmp) / "cache.json"
+            cache = LemmaCache(cache_path)
+            first = ProofEngine(cache=cache, agent=HeuristicAgent()).prove(packet)
+            self.assertEqual(first.status, "proved", first.message)
+            self.assertEqual(first.method, "agent+kernel")
+            self.assertTrue(cache.closed_lemmas())
+
+            cache2 = LemmaCache(cache_path)
+            second = ProofEngine(cache=cache2, agent=HeuristicAgent()).prove(packet)
+            self.assertEqual(second.status, "proved", second.message)
+            self.assertEqual(second.method, "cache")
+            self.assertTrue(second.cached)
+
+            # A different packet with the same goal can use the closed lemma
+            # as an axiom.  packet_key differs because of the extra assumption.
+            variant = HandoffPacket(
+                goal=goal,
+                assumptions={"h_true": Eq(IntConst(0), IntConst(0))},
+            )
+            third = ProofEngine(cache=cache2, agent=HeuristicAgent()).prove(variant)
+            self.assertEqual(third.status, "proved", third.message)
+            self.assertEqual(third.method, "cached_lemma")
+            self.assertTrue(third.cached)
+
+    def test_simple_goal_uses_smt(self) -> None:
+        packet = HandoffPacket(goal=Eq(Add(IntConst(1), IntConst(1)), IntConst(2)))
+        outcome = ProofEngine(agent=HeuristicAgent()).prove(packet)
+        self.assertEqual(outcome.status, "proved", outcome.message)
+        self.assertEqual(outcome.method, "smt")
+        self.assertEqual(outcome.classification.method, "smt")
+
+    def test_proof_cli_goal114(self) -> None:
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = proof_cli_main(
+                [str(ROOT / "examples" / "binary_search_goal114.json"), "--json"]
+            )
+        self.assertEqual(code, 0, err.getvalue())
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["status"], "proved")
+        self.assertEqual(data["method"], "agent+kernel")
+
+
+if __name__ == "__main__":
+    unittest.main()

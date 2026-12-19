@@ -1,0 +1,537 @@
+{
+  "version": 1,
+  "metadata": {
+    "name": "binary_search_goal_114",
+    "source": "BinarySearch: ASSERT(AllLess(a, mid + 1, key), 114)",
+    "note": "The range assumptions come from the loop invariant and the guards of BinarySearch; they are needed in addition to the three facts shown in the short summary of the goal."
+  },
+  "variables": {
+    "a": "ArrayIntInt",
+    "lo": "Int",
+    "mid": "Int",
+    "hi": "Int",
+    "key": "Int"
+  },
+  "definitions": [
+    {
+      "name": "IsSorted",
+      "params": [
+        {
+          "name": "a",
+          "sort": "ArrayIntInt"
+        }
+      ],
+      "ret_sort": "Bool",
+      "body": {
+        "node": "quant",
+        "kind": "forall",
+        "var": {
+          "name": "i",
+          "sort": "Int"
+        },
+        "body": {
+          "node": "quant",
+          "kind": "forall",
+          "var": {
+            "name": "j",
+            "sort": "Int"
+          },
+          "body": {
+            "node": "app",
+            "name": "=>",
+            "sort": "Bool",
+            "args": [
+              {
+                "node": "app",
+                "name": "and",
+                "sort": "Bool",
+                "args": [
+                  {
+                    "node": "app",
+                    "name": "<=",
+                    "sort": "Bool",
+                    "args": [
+                      {
+                        "node": "int",
+                        "value": 0
+                      },
+                      {
+                        "node": "var",
+                        "name": "i",
+                        "sort": "Int"
+                      }
+                    ]
+                  },
+                  {
+                    "node": "app",
+                    "name": "<",
+                    "sort": "Bool",
+                    "args": [
+                      {
+                        "node": "var",
+                        "name": "i",
+                        "sort": "Int"
+                      },
+                      {
+                        "node": "var",
+                        "name": "j",
+                        "sort": "Int"
+                      }
+                    ]
+                  },
+                  {
+                    "node": "app",
+                    "name": "<",
+                    "sort": "Bool",
+                    "args": [
+                      {
+                        "node": "var",
+                        "name": "j",
+                        "sort": "Int"
+                      },
+                      {
+                        "node": "app",
+                        "name": "len",
+                        "sort": "Int",
+                        "args": [
+                          {
+                            "node": "var",
+                            "name": "a",
+                            "sort": "ArrayIntInt"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "node": "app",
+                "name": "<=",
+                "sort": "Bool",
+                "args": [
+                  {
+                    "node": "app",
+                    "name": "select",
+                    "sort": "Int",
+                    "args": [
+                      {
+                        "node": "var",
+                        "name": "a",
+                        "sort": "ArrayIntInt"
+                      },
+                      {
+                        "node": "var",
+                        "name": "i",
+                        "sort": "Int"
+                      }
+                    ]
+                  },
+                  {
+                    "node": "app",
+                    "name": "select",
+                    "sort": "Int",
+                    "args": [
+                      {
+                        "node": "var",
+                        "name": "a",
+                        "sort": "ArrayIntInt"
+                      },
+                      {
+                        "node": "var",
+                        "name": "j",
+                        "sort": "Int"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "AllLess",
+      "params": [
+        {
+          "name": "a",
+          "sort": "ArrayIntInt"
+        },
+        {
+          "name": "p",
+          "sort": "Int"
+        },
+        {
+          "name": "key",
+          "sort": "Int"
+        }
+      ],
+      "ret_sort": "Bool",
+      "body": {
+        "node": "quant",
+        "kind": "forall",
+        "var": {
+          "name": "i",
+          "sort": "Int"
+        },
+        "body": {
+          "node": "app",
+          "name": "=>",
+          "sort": "Bool",
+          "args": [
+            {
+              "node": "app",
+              "name": "and",
+              "sort": "Bool",
+              "args": [
+                {
+                  "node": "app",
+                  "name": "<=",
+                  "sort": "Bool",
+                  "args": [
+                    {
+                      "node": "int",
+                      "value": 0
+                    },
+                    {
+                      "node": "var",
+                      "name": "i",
+                      "sort": "Int"
+                    }
+                  ]
+                },
+                {
+                  "node": "app",
+                  "name": "<",
+                  "sort": "Bool",
+                  "args": [
+                    {
+                      "node": "var",
+                      "name": "i",
+                      "sort": "Int"
+                    },
+                    {
+                      "node": "var",
+                      "name": "p",
+                      "sort": "Int"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "node": "app",
+              "name": "<",
+              "sort": "Bool",
+              "args": [
+                {
+                  "node": "app",
+                  "name": "select",
+                  "sort": "Int",
+                  "args": [
+                    {
+                      "node": "var",
+                      "name": "a",
+                      "sort": "ArrayIntInt"
+                    },
+                    {
+                      "node": "var",
+                      "name": "i",
+                      "sort": "Int"
+                    }
+                  ]
+                },
+                {
+                  "node": "var",
+                  "name": "key",
+                  "sort": "Int"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "AllGreater",
+      "params": [
+        {
+          "name": "a",
+          "sort": "ArrayIntInt"
+        },
+        {
+          "name": "p",
+          "sort": "Int"
+        },
+        {
+          "name": "key",
+          "sort": "Int"
+        }
+      ],
+      "ret_sort": "Bool",
+      "body": {
+        "node": "quant",
+        "kind": "forall",
+        "var": {
+          "name": "i",
+          "sort": "Int"
+        },
+        "body": {
+          "node": "app",
+          "name": "=>",
+          "sort": "Bool",
+          "args": [
+            {
+              "node": "app",
+              "name": "and",
+              "sort": "Bool",
+              "args": [
+                {
+                  "node": "app",
+                  "name": "<=",
+                  "sort": "Bool",
+                  "args": [
+                    {
+                      "node": "int",
+                      "value": 0
+                    },
+                    {
+                      "node": "var",
+                      "name": "i",
+                      "sort": "Int"
+                    }
+                  ]
+                },
+                {
+                  "node": "app",
+                  "name": "<",
+                  "sort": "Bool",
+                  "args": [
+                    {
+                      "node": "var",
+                      "name": "i",
+                      "sort": "Int"
+                    },
+                    {
+                      "node": "var",
+                      "name": "p",
+                      "sort": "Int"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "node": "app",
+              "name": "<=",
+              "sort": "Bool",
+              "args": [
+                {
+                  "node": "var",
+                  "name": "key",
+                  "sort": "Int"
+                },
+                {
+                  "node": "app",
+                  "name": "select",
+                  "sort": "Int",
+                  "args": [
+                    {
+                      "node": "var",
+                      "name": "a",
+                      "sort": "ArrayIntInt"
+                    },
+                    {
+                      "node": "var",
+                      "name": "i",
+                      "sort": "Int"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "assumptions": {
+    "h_sorted": {
+      "node": "app",
+      "name": "IsSorted",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "var",
+          "name": "a",
+          "sort": "ArrayIntInt"
+        }
+      ]
+    },
+    "h_mid_less": {
+      "node": "app",
+      "name": "<",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "app",
+          "name": "select",
+          "sort": "Int",
+          "args": [
+            {
+              "node": "var",
+              "name": "a",
+              "sort": "ArrayIntInt"
+            },
+            {
+              "node": "var",
+              "name": "mid",
+              "sort": "Int"
+            }
+          ]
+        },
+        {
+          "node": "var",
+          "name": "key",
+          "sort": "Int"
+        }
+      ]
+    },
+    "h_allless": {
+      "node": "app",
+      "name": "AllLess",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "var",
+          "name": "a",
+          "sort": "ArrayIntInt"
+        },
+        {
+          "node": "var",
+          "name": "lo",
+          "sort": "Int"
+        },
+        {
+          "node": "var",
+          "name": "key",
+          "sort": "Int"
+        }
+      ]
+    },
+    "h_lo_nonneg": {
+      "node": "app",
+      "name": "<=",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "int",
+          "value": 0
+        },
+        {
+          "node": "var",
+          "name": "lo",
+          "sort": "Int"
+        }
+      ]
+    },
+    "h_lo_mid": {
+      "node": "app",
+      "name": "<=",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "var",
+          "name": "lo",
+          "sort": "Int"
+        },
+        {
+          "node": "var",
+          "name": "mid",
+          "sort": "Int"
+        }
+      ]
+    },
+    "h_mid_hi": {
+      "node": "app",
+      "name": "<",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "var",
+          "name": "mid",
+          "sort": "Int"
+        },
+        {
+          "node": "var",
+          "name": "hi",
+          "sort": "Int"
+        }
+      ]
+    },
+    "h_hi_len": {
+      "node": "app",
+      "name": "<=",
+      "sort": "Bool",
+      "args": [
+        {
+          "node": "var",
+          "name": "hi",
+          "sort": "Int"
+        },
+        {
+          "node": "app",
+          "name": "len",
+          "sort": "Int",
+          "args": [
+            {
+              "node": "var",
+              "name": "a",
+              "sort": "ArrayIntInt"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lemmas": {},
+  "axioms": {},
+  "goal": {
+    "node": "app",
+    "name": "AllLess",
+    "sort": "Bool",
+    "args": [
+      {
+        "node": "var",
+        "name": "a",
+        "sort": "ArrayIntInt"
+      },
+      {
+        "node": "app",
+        "name": "+",
+        "sort": "Int",
+        "args": [
+          {
+            "node": "var",
+            "name": "mid",
+            "sort": "Int"
+          },
+          {
+            "node": "int",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "node": "var",
+        "name": "key",
+        "sort": "Int"
+      }
+    ]
+  },
+  "constraints": {
+    "max_proof_nodes": 5000,
+    "max_attempts": 2
+  }
+}

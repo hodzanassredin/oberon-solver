@@ -173,6 +173,34 @@ def find_z3(explicit: Optional[str] = None) -> tuple[str, Optional[str]]:
     )
 
 
+def run_smt2(
+    script: str,
+    *,
+    z3_path: Optional[str] = None,
+    timeout_ms: int = 10000,
+) -> tuple[str, str]:
+    """Run an arbitrary SMT-LIB script and return (stdout, stderr)."""
+    path, lib_dir = find_z3(z3_path)
+    env = os.environ.copy()
+    if lib_dir:
+        existing = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = lib_dir + (":" + existing if existing else "")
+    try:
+        proc = subprocess.run(
+            [path, "-in"],
+            input=script,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=max(10.0, timeout_ms / 1000.0 + 10.0),
+        )
+    except FileNotFoundError as exc:
+        raise SolverError(f"cannot execute Z3 at {path!r}: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        return "unknown", (exc.stdout or "") + (exc.stderr or "")
+    return proc.stdout, proc.stderr
+
+
 def _parse_sexprs(text: str) -> list:
     tokens = re.findall(r"\(|\)|[^\s()]+", text)
     stack: list[list] = [[]]
@@ -299,5 +327,6 @@ __all__ = [
     "ObligationResult",
     "SolverBackend",
     "find_z3",
+    "run_smt2",
     "parse_model",
 ]
