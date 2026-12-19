@@ -1,0 +1,24 @@
+MODULE FnCalls;
+
+PROCEDURE AddOne*(x: INTEGER): INTEGER;
+(*@ requires: x >= 0
+    ensures:  result = x + 1 *)
+BEGIN
+  RETURN x + 1
+END AddOne;
+
+PROCEDURE Use*(y: INTEGER): INTEGER;
+(*@ requires: y >= 0
+    ensures:  result = y + 1 *)
+BEGIN
+  RETURN AddOne(y)
+END Use;
+
+PROCEDURE AssertUse*(y: INTEGER);
+(*@ requires: y >= 0
+    ensures:  TRUE *)
+BEGIN
+  ASSERT(AddOne(y) = y + 1, 200)
+END AssertUse;
+
+END FnCalls.

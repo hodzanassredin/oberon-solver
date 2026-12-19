@@ -1,0 +1,24 @@
+MODULE Bad;
+
+PROCEDURE Inc*(VAR x: INTEGER);
+(*@ requires: x >= 0
+    ensures:  x = old x + 1 *)
+BEGIN
+  x := x + 1
+END Inc;
+
+PROCEDURE WrongPost*(VAR y: INTEGER);
+(*@ requires: y >= 0
+    ensures:  y = old y + 2 *)
+BEGIN
+  y := y + 1
+END WrongPost;
+
+PROCEDURE WrongCall*(VAR z: INTEGER);
+(*@ requires: z >= -1
+    ensures:  z = old z + 1 *)
+BEGIN
+  Inc(z)
+END WrongCall;
+
+END Bad.

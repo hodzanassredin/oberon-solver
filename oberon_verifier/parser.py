@@ -1,0 +1,578 @@
+"""Recursive-descent parser for the Phase-1 Oberon-07 subset."""
+
+from __future__ import annotations
+
+from .errors import ParseError, Pos
+from .lexer import Token, lex
+from .oberon_ast import (
+    AnnotationBlock,
+    ArrayTypeExpr,
+    Assert,
+    Assign,
+    BinOp,
+    BoolLit,
+    CallExpr,
+    CallStmt,
+    ConstDecl,
+    Field,
+    FieldDecl,
+    Ident,
+    If,
+    Index,
+    IntLit,
+    Module,
+    NamedTypeExpr,
+    OldExpr,
+    Param,
+    PointerTypeExpr,
+    ProcDecl,
+    Receiver,
+    RecordTypeExpr,
+    ResultExpr,
+    Return,
+    TypeDecl,
+    UnOp,
+    VarDecl,
+    While,
+)
+
+
+class Parser:
+    """Parser for modules and annotated specification expressions.
+
+    ``spec_mode`` enables the contract-only ``old`` prefix and the ``result``
+    pseudo-identifier.  It is used when parsing annotation expressions.
+    """
+
+    def __init__(self, tokens: list[Token], spec_mode: bool = False) -> None:
+        self.tokens = tokens
+        self.i = 0
+        self.spec_mode = spec_mode
+
+    # -- token helpers -----------------------------------------------------
+    def peek(self, k: int = 0) -> Token:
+        j = self.i + k
+        if j >= len(self.tokens):
+            return self.tokens[-1]
+        return self.tokens[j]
+
+    def at(self, kind: str) -> bool:
+        return self.peek().kind == kind
+
+    def at_ident(self, value: str | None = None) -> bool:
+        tok = self.peek()
+        return tok.kind == "IDENT" and (value is None or tok.value == value)
+
+    def advance(self) -> Token:
+        tok = self.peek()
+        if tok.kind != "EOF":
+            self.i += 1
+        return tok
+
+    def accept(self, kind: str) -> Token | None:
+        if self.at(kind):
+            return self.advance()
+        return None
+
+    def expect(self, kind: str) -> Token:
+        tok = self.peek()
+        if tok.kind != kind:
+            raise ParseError(f"expected {kind!r}, found {tok.kind!r} ({tok.value!r})", tok.line, tok.col)
+        return self.advance()
+
+    def expect_ident(self) -> Token:
+        tok = self.peek()
+        if tok.kind != "IDENT":
+            raise ParseError(f"expected identifier, found {tok.kind!r} ({tok.value!r})", tok.line, tok.col)
+        return self.advance()
+
+    def error(self, message: str, tok: Token | None = None) -> None:
+        tok = tok or self.peek()
+        raise ParseError(message, tok.line, tok.col)
+
+    # -- identifiers and lists --------------------------------------------
+    def parse_identdef(self) -> Token:
+        """Parse ``ident [*]`` and return the name token."""
+        tok = self.expect_ident()
+        self.accept("*")
+        return tok
+
+    def parse_ident_list(self) -> list[Token]:
+        """Parse ``identdef {, identdef}``."""
+        names = [self.parse_identdef()]
+        while self.accept(","):
+            names.append(self.parse_identdef())
+        return names
+
+    # -- module ------------------------------------------------------------
+    def parse_module(self) -> Module:
+        start = self.expect("MODULE")
+        name_tok = self.expect_ident()
+        self.expect(";")
+
+        imports: list[str] = []
+        consts: list[ConstDecl] = []
+        types: list[TypeDecl] = []
+        vars_: list[VarDecl] = []
+        procs: list[ProcDecl] = []
+        pending_annotations: list[AnnotationBlock] = []
+
+        while not self.at("BEGIN") and not self.at("END") and not self.at("EOF"):
+            if self.at("ANNOTATION"):
+                pending_annotations.append(self._annotation_block(self.advance()))
+            elif self.at("IMPORT"):
+                imports.extend(self.parse_import())
+            elif self.at("CONST"):
+                consts.extend(self.parse_const_section())
+            elif self.at("TYPE"):
+                types.extend(self.parse_type_section())
+            elif self.at("VAR"):
+                vars_.extend(self.parse_var_section())
+            elif self.at("PROCEDURE"):
+                procs.append(self.parse_procedure(pending_annotations))
+                pending_annotations = []
+            else:
+                self.error(f"unexpected token {self.peek().kind!r} in module declarations")
+
+        body: list[object] = []
+        if self.accept("BEGIN"):
+            body = self.parse_stmt_list({"END"})
+        self.expect("END")
+        end_name = self.expect_ident()
+        if end_name.value != name_tok.value:
+            raise ParseError(
+                f"module END name {end_name.value!r} does not match {name_tok.value!r}",
+                end_name.line,
+                end_name.col,
+            )
+        self.expect(".")
+        if not self.at("EOF"):
+            self.error("unexpected token after module end")
+        return Module(
+            name=name_tok.value,
+            imports=imports,
+            consts=consts,
+            types=types,
+            vars=vars_,
+            procs=procs,
+            body=body,  # type: ignore[arg-type]
+            pos=Pos(start.line, start.col),
+        )
+
+    def parse_import(self) -> list[str]:
+        self.expect("IMPORT")
+        names: list[str] = []
+        while True:
+            first = self.expect_ident().value
+            if self.accept(":="):
+                self.expect_ident()  # alias; imports are rejected semantically
+                names.append(str(first))
+            else:
+                names.append(str(first))
+            if not self.accept(","):
+                break
+        self.expect(";")
+        return names
+
+    def _annotation_block(self, tok: Token) -> AnnotationBlock:
+        return AnnotationBlock(str(tok.value), tok.line, tok.col)
+
+    # -- declaration sections ---------------------------------------------
+    def parse_const_section(self) -> list[ConstDecl]:
+        self.expect("CONST")
+        out: list[ConstDecl] = []
+        while self.at("IDENT"):
+            name = self.parse_identdef()
+            self.expect("=")
+            expr = self.parse_expression()
+            self.expect(";")
+            out.append(ConstDecl(name.value, expr, Pos(name.line, name.col)))
+        return out
+
+    def parse_type_section(self) -> list[TypeDecl]:
+        self.expect("TYPE")
+        out: list[TypeDecl] = []
+        while self.at("IDENT"):
+            name = self.parse_identdef()
+            self.expect("=")
+            texpr = self.parse_type()
+            self.expect(";")
+            out.append(TypeDecl(name.value, texpr, Pos(name.line, name.col)))
+        return out
+
+    def parse_var_section(self) -> list[VarDecl]:
+        self.expect("VAR")
+        out: list[VarDecl] = []
+        while self.at("IDENT"):
+            names = self.parse_ident_list()
+            self.expect(":")
+            texpr = self.parse_type()
+            self.expect(";")
+            for name in names:
+                out.append(VarDecl(name.value, texpr, Pos(name.line, name.col)))
+        return out
+
+    # -- types -------------------------------------------------------------
+    def parse_type(self):
+        tok = self.peek()
+        if self.at("IDENT"):
+            self.advance()
+            return NamedTypeExpr(tok.value, Pos(tok.line, tok.col))
+        if self.at("ARRAY"):
+            self.advance()
+            lengths = []
+            if self.at("OF"):
+                lengths.append(None)
+            else:
+                lengths.append(self.parse_expression())
+                while self.accept(","):
+                    lengths.append(self.parse_expression())
+            self.expect("OF")
+            elem = self.parse_type()
+            return ArrayTypeExpr(lengths, elem, Pos(tok.line, tok.col))
+        if self.at("RECORD"):
+            self.advance()
+            base = None
+            if self.accept("("):
+                base = self.expect_ident().value
+                self.expect(")")
+            fields: list[FieldDecl] = []
+            while not self.at("END"):
+                if self.accept(";"):
+                    continue
+                if not self.at("IDENT"):
+                    self.error("expected record field declaration or END")
+                names = self.parse_ident_list()
+                self.expect(":")
+                field_type = self.parse_type()
+                for name in names:
+                    fields.append(FieldDecl(name.value, field_type, Pos(name.line, name.col)))
+                if not self.accept(";"):
+                    if self.at("END"):
+                        break
+                    self.error("expected ';' or END after record field")
+            self.expect("END")
+            return RecordTypeExpr(fields, base, Pos(tok.line, tok.col))
+        if self.at("POINTER"):
+            self.advance()
+            self.expect("TO")
+            target = self.parse_type()
+            return PointerTypeExpr(target, Pos(tok.line, tok.col))
+        self.error(f"expected a type, found {tok.kind!r}")
+
+    # -- procedures --------------------------------------------------------
+    def parse_procedure(self, pending_annotations: list[AnnotationBlock]) -> ProcDecl:
+        start = self.expect("PROCEDURE")
+        receiver: Receiver | None = None
+        if self.at("("):
+            receiver = self.parse_receiver()
+        name_tok = self.expect_ident()
+        exported = self.accept("*") is not None
+        params: list[Param] = []
+        if self.at("("):
+            params = self.parse_formals()
+        return_type = None
+        if self.accept(":"):
+            return_type = self.parse_type()
+        self.expect(";")
+
+        annotations = list(pending_annotations)
+        consts: list[ConstDecl] = []
+        types: list[TypeDecl] = []
+        vars_: list[VarDecl] = []
+
+        while not self.at("BEGIN") and not self.at("END") and not self.at("EOF"):
+            if self.at("ANNOTATION"):
+                annotations.append(self._annotation_block(self.advance()))
+            elif self.at("CONST"):
+                consts.extend(self.parse_const_section())
+            elif self.at("TYPE"):
+                types.extend(self.parse_type_section())
+            elif self.at("VAR"):
+                vars_.extend(self.parse_var_section())
+            elif self.at("PROCEDURE"):
+                self.error("nested procedures are not supported in the Phase-1 prototype")
+            elif self.at("IMPORT"):
+                self.error("IMPORT inside a procedure is not supported")
+            else:
+                self.error(f"unexpected token {self.peek().kind!r} in procedure declarations")
+
+        body: list[object] = []
+        if self.accept("BEGIN"):
+            body = self.parse_stmt_list({"END"})
+        self.expect("END")
+        end_name = self.expect_ident()
+        if end_name.value != name_tok.value:
+            raise ParseError(
+                f"procedure END name {end_name.value!r} does not match {name_tok.value!r}",
+                end_name.line,
+                end_name.col,
+            )
+        self.accept(";")
+
+        return ProcDecl(
+            name=str(name_tok.value),
+            receiver=receiver,
+            params=params,
+            return_type=return_type,
+            consts=consts,
+            types=types,
+            vars=vars_,
+            body=body,  # type: ignore[arg-type]
+            annotations=annotations,
+            exported=exported,
+            pos=Pos(start.line, start.col),
+        )
+
+    def parse_receiver(self) -> Receiver:
+        start = self.expect("(")
+        by_var = self.accept("VAR") is not None
+        name = self.expect_ident()
+        self.expect(":")
+        type_tok = self.expect_ident()
+        type_name = str(type_tok.value)
+        while self.accept("."):
+            type_name += "." + str(self.expect_ident().value)
+        self.expect(")")
+        return Receiver(by_var, str(name.value), type_name, Pos(start.line, start.col))
+
+    def parse_formals(self) -> list[Param]:
+        self.expect("(")
+        params: list[Param] = []
+        while not self.at(")"):
+            if self.accept(";"):
+                continue
+            by_var = self.accept("VAR") is not None
+            names = self.parse_ident_list()
+            self.expect(":")
+            texpr = self.parse_type()
+            for name in names:
+                params.append(Param(str(name.value), texpr, by_var, Pos(name.line, name.col)))
+            if self.accept(";"):
+                continue
+            if self.at(")"):
+                break
+            self.error("expected ';' or ')' after formal parameter")
+        self.expect(")")
+        return params
+
+    # -- statements --------------------------------------------------------
+    def parse_stmt_list(self, terminators: set[str]) -> list:
+        stmts: list = []
+        while self.peek().kind not in terminators:
+            if self.at("ANNOTATION") or self.at(";"):
+                self.advance()
+                continue
+            stmts.append(self.parse_statement())
+            if self.accept(";"):
+                continue
+            if self.peek().kind in terminators:
+                break
+            # A statement's expression parser consumes everything it can; if we
+            # end up here there is no separator and no terminator.
+            self.error(f"expected ';' or {sorted(terminators)!r}")
+        return stmts
+
+    def parse_statement(self):
+        if self.at("IF"):
+            return self.parse_if()
+        if self.at("WHILE"):
+            return self.parse_while()
+        if self.at("RETURN"):
+            return self.parse_return()
+        if self.at("CASE") or self.at("FOR") or self.at("REPEAT") or self.at("WITH"):
+            self.error(f"statement {self.peek().kind!r} is not supported in the Phase-1 prototype")
+        if self.at("IDENT"):
+            designator = self.parse_designator()
+            if self.accept(":="):
+                value = self.parse_expression()
+                return Assign(designator, value, designator.pos)
+            args: list = []
+            if self.at("("):
+                args = self.parse_actuals()
+            # A bare identifier/designator at statement position is a
+            # parameterless procedure call, as in Oberon.
+            if isinstance(designator, Ident) and designator.name == "ASSERT":
+                if len(args) not in (1, 2):
+                    self.error("ASSERT expects one or two arguments", self.peek())
+                return Assert(args[0], args[1] if len(args) == 2 else None, designator.pos)
+            return CallStmt(designator, args, designator.pos)
+        self.error("expected a statement")
+
+    def parse_if(self):
+        start = self.expect("IF")
+        branches: list[tuple] = []
+        cond = self.parse_expression()
+        self.expect("THEN")
+        body = self.parse_stmt_list({"ELSIF", "ELSE", "END"})
+        branches.append((cond, body))
+        while self.accept("ELSIF"):
+            cond = self.parse_expression()
+            self.expect("THEN")
+            body = self.parse_stmt_list({"ELSIF", "ELSE", "END"})
+            branches.append((cond, body))
+        else_body: list = []
+        if self.accept("ELSE"):
+            else_body = self.parse_stmt_list({"END"})
+        self.expect("END")
+        return If(branches, else_body, Pos(start.line, start.col))
+
+    def parse_while(self):
+        start = self.expect("WHILE")
+        cond = self.parse_expression()
+        self.expect("DO")
+        body = self.parse_stmt_list({"END"})
+        self.expect("END")
+        return While(cond, body, Pos(start.line, start.col))
+
+    def parse_return(self):
+        start = self.expect("RETURN")
+        if self.peek().kind in {";", "END", "ELSIF", "ELSE", "EOF"}:
+            return Return(None, Pos(start.line, start.col))
+        value = self.parse_expression()
+        return Return(value, Pos(start.line, start.col))
+
+    # -- expressions -------------------------------------------------------
+    def parse_expression(self):
+        left = self.parse_relation_expression()
+        if self.at("->"):
+            op = self.advance()
+            if not self.spec_mode:
+                self.error("implication '->' is only available in annotations", op)
+            right = self.parse_expression()
+            return BinOp("->", left, right, Pos(op.line, op.col))
+        return left
+
+    def parse_relation_expression(self):
+        left = self.parse_simple_expression()
+        if self.peek().kind in {"=", "#", "<", "<=", ">", ">=", "IN", "IS"}:
+            op = self.advance()
+            right = self.parse_simple_expression()
+            return BinOp(op.kind, left, right, Pos(op.line, op.col))
+        return left
+
+    def parse_simple_expression(self):
+        sign = None
+        if self.peek().kind in {"+", "-"}:
+            sign = self.advance()
+        first = self.parse_term()
+        if sign is not None and sign.kind == "-":
+            first = UnOp("-", first, Pos(sign.line, sign.col))
+        while self.peek().kind in {"+", "-", "OR"}:
+            op = self.advance()
+            right = self.parse_term()
+            first = BinOp(op.kind, first, right, Pos(op.line, op.col))
+        return first
+
+    def parse_term(self):
+        first = self.parse_factor()
+        while self.peek().kind in {"*", "/", "DIV", "MOD", "&"}:
+            op = self.advance()
+            right = self.parse_factor()
+            first = BinOp(op.kind, first, right, Pos(op.line, op.col))
+        return first
+
+    def parse_factor(self):
+        tok = self.peek()
+        if self.at("INT"):
+            self.advance()
+            return IntLit(int(tok.value), Pos(tok.line, tok.col))
+        if self.at("TRUE"):
+            self.advance()
+            return BoolLit(True, Pos(tok.line, tok.col))
+        if self.at("FALSE"):
+            self.advance()
+            return BoolLit(False, Pos(tok.line, tok.col))
+        if self.at("IDENT"):
+            if self.spec_mode and tok.value == "old":
+                self.advance()
+                inner = self.parse_old_operand()
+                return OldExpr(inner, Pos(tok.line, tok.col))
+            if self.spec_mode and tok.value == "result":
+                self.advance()
+                expr = ResultExpr(Pos(tok.line, tok.col))
+                expr = self.parse_selectors(expr)
+                return expr
+            expr = self.parse_designator()
+            if self.at("("):
+                args = self.parse_actuals()
+                expr = CallExpr(expr, args, expr.pos)
+            return self.parse_selectors(expr)
+        if self.at("("):
+            self.advance()
+            expr = self.parse_expression()
+            self.expect(")")
+            return expr
+        if self.at("~"):
+            self.advance()
+            operand = self.parse_factor()
+            return UnOp("~", operand, Pos(tok.line, tok.col))
+        if self.at("NIL"):
+            self.error("NIL and pointers are not supported in the Phase-1 prototype")
+        if self.at("STRING"):
+            self.error("string literals are not supported in the Phase-1 prototype")
+        self.error(f"expected an expression, found {tok.kind!r}")
+
+    def parse_old_operand(self):
+        """Parse the operand of ``old``: a parenthesized expression or a designator."""
+        if self.at("("):
+            self.advance()
+            expr = self.parse_expression()
+            self.expect(")")
+            return expr
+        expr = self.parse_designator()
+        if self.at("("):
+            args = self.parse_actuals()
+            expr = CallExpr(expr, args, expr.pos)
+        return self.parse_selectors(expr)
+
+    def parse_selectors(self, expr):
+        while True:
+            if self.at("."):
+                dot = self.advance()
+                name = self.expect_ident()
+                expr = Field(expr, str(name.value), Pos(dot.line, dot.col))
+            elif self.at("["):
+                bracket = self.advance()
+                index = self.parse_expression()
+                self.expect("]")
+                expr = Index(expr, index, Pos(bracket.line, bracket.col))
+            elif self.at("^"):
+                self.error("pointer dereference (^) is not supported in the Phase-1 prototype")
+            else:
+                return expr
+
+    def parse_designator(self):
+        tok = self.expect_ident()
+        expr = Ident(str(tok.value), Pos(tok.line, tok.col))
+        return self.parse_selectors(expr)
+
+    def parse_actuals(self) -> list:
+        self.expect("(")
+        args: list = []
+        if not self.at(")"):
+            args.append(self.parse_expression())
+            while self.accept(","):
+                args.append(self.parse_expression())
+        self.expect(")")
+        return args
+
+    # -- specification expressions ----------------------------------------
+    @classmethod
+    def parse_spec_expression(cls, text: str, line: int):
+        tokens = lex(text, line_offset=line - 1)
+        parser = cls(tokens, spec_mode=True)
+        expr = parser.parse_expression()
+        if not parser.at("EOF"):
+            tok = parser.peek()
+            raise ParseError(
+                f"unexpected token {tok.kind!r} in annotation expression",
+                tok.line,
+                tok.col,
+            )
+        return expr
+
+
+def parse_module(source: str) -> Module:
+    tokens = lex(source)
+    return Parser(tokens).parse_module()

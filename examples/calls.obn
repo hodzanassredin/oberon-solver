@@ -1,0 +1,17 @@
+MODULE Calls;
+
+PROCEDURE Inc*(VAR x: INTEGER);
+(*@ requires: x >= 0
+    ensures:  x = old x + 1 *)
+BEGIN
+  x := x + 1
+END Inc;
+
+PROCEDURE Test*(VAR y: INTEGER);
+(*@ requires: y >= 0
+    ensures:  y = old y + 1 *)
+BEGIN
+  Inc(y)
+END Test;
+
+END Calls.

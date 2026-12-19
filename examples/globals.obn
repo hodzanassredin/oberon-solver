@@ -1,0 +1,21 @@
+MODULE Globals;
+
+VAR
+  g, h: INTEGER;
+
+PROCEDURE Bump*;
+(*@ requires: g >= 0
+    ensures:  g = old g + 1
+    ensures:  h = old h *)
+BEGIN
+  g := g + 1
+END Bump;
+
+PROCEDURE Caller*;
+(*@ requires: (g >= 0) & (h >= 0)
+    ensures:  (g = old g + 1) & (h = old h) *)
+BEGIN
+  Bump()
+END Caller;
+
+END Globals.

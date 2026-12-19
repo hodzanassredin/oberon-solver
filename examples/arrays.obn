@@ -1,0 +1,18 @@
+MODULE Arrays;
+
+PROCEDURE IncAt*(VAR a: ARRAY OF INTEGER; i: INTEGER);
+(*@ requires: (i >= 0) & (i < LEN(a))
+    ensures:  a[i] = old a[i] + 1
+    ensures:  LEN(a) = old LEN(a) *)
+BEGIN
+  a[i] := a[i] + 1
+END IncAt;
+
+PROCEDURE UseArray*(VAR b: ARRAY 4 OF INTEGER; j: INTEGER);
+(*@ requires: (j >= 0) & (j < 4)
+    ensures:  b[j] = old b[j] + 1 *)
+BEGIN
+  IncAt(b, j)
+END UseArray;
+
+END Arrays.

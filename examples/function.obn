@@ -1,0 +1,10 @@
+MODULE Functions;
+
+PROCEDURE AddOne*(x: INTEGER): INTEGER;
+(*@ requires: x >= 0
+    ensures:  result = x + 1 *)
+BEGIN
+  RETURN x + 1
+END AddOne;
+
+END Functions.

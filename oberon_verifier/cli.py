@@ -1,0 +1,148 @@
+"""Command-line interface for the Oberon-07 verifier prototype."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Optional
+
+from .errors import VerifierError
+from .parser import parse_module
+from .semantics import analyze_module
+from .smt import SolverBackend
+from .verifier import ModuleReport, ObligationResult, verify_module
+
+
+def _format_model(result: ObligationResult, max_bindings: int = 30) -> list[str]:
+    lines: list[str] = []
+    bindings = result.model
+    if not bindings:
+        lines.append("       (no model)")
+        return lines
+    for binding in bindings[:max_bindings]:
+        name = binding.origin or binding.name
+        value = binding.value
+        if len(value) > 160:
+            value = value[:157] + "..."
+        lines.append(f"       {name} = {value}")
+    if len(bindings) > max_bindings:
+        lines.append(f"       ... and {len(bindings) - max_bindings} more binding(s)")
+    return lines
+
+
+def _print_report(report: ModuleReport, filename: str, out, quiet: bool = False) -> None:
+    print(f"Verifying {filename} ({report.module.name})", file=out)
+    total = 0
+    for proc_report in report.procedures:
+        if proc_report.is_module_body:
+            header = "  module body"
+        else:
+            header = f"  {proc_report.name}"
+        if not proc_report.results:
+            print(f"{header}: no verification conditions", file=out)
+            continue
+        print(header, file=out)
+        for result in proc_report.results:
+            total += 1
+            ob = result.obligation
+            status = {"proved": "PASS", "failed": "FAIL", "unknown": "UNKNOWN"}[result.status]
+            loc = f"{filename}:{ob.pos.line}:{ob.pos.col}"
+            print(f"    {status:<7} {loc}  {ob.label}", file=out)
+            if result.status == "failed":
+                for line in _format_model(result):
+                    print(line, file=out)
+            elif result.status == "unknown":
+                print(f"       reason: {result.reason or 'unknown'}", file=out)
+    counts = report.result_count()
+    print(
+        f"  {total} obligation(s): {counts['proved']} proved, "
+        f"{counts['failed']} failed, {counts['unknown']} unknown",
+        file=out,
+    )
+    print("", file=out)
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="oberon-verifier",
+        description="Phase-1 prototype verifier for an Oberon-07 subset (SMT-LIB/Z3).",
+    )
+    parser.add_argument("files", nargs="+", help="Oberon-07 source file(s) to verify")
+    parser.add_argument("--z3", dest="z3", default=None, help="path to the Z3 executable")
+    parser.add_argument(
+        "--timeout-ms",
+        dest="timeout_ms",
+        type=int,
+        default=10000,
+        help="Z3 timeout per obligation in milliseconds (default: 10000)",
+    )
+    parser.add_argument("--quiet", action="store_true", help="only print failures and the final summary")
+    args = parser.parse_args(argv)
+
+    overall_ok = True
+    had_error = False
+    overall_counts = {"proved": 0, "failed": 0, "unknown": 0}
+
+    try:
+        solver = SolverBackend(z3_path=args.z3, timeout_ms=args.timeout_ms)
+    except VerifierError as exc:
+        print(f"error: {exc.message}", file=sys.stderr)
+        return 2
+
+    for filename in args.files:
+        path = Path(filename)
+        try:
+            source = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"{filename}: error: cannot read file: {exc}", file=sys.stderr)
+            had_error = True
+            overall_ok = False
+            continue
+        try:
+            module = parse_module(source)
+            info = analyze_module(module, filename)
+            report = verify_module(info, solver=solver, timeout_ms=args.timeout_ms)
+        except VerifierError as exc:
+            if exc.line:
+                print(f"{filename}:{exc.line}:{exc.col}: error: {exc.message}", file=sys.stderr)
+            else:
+                print(f"{filename}: error: {exc.message}", file=sys.stderr)
+            had_error = True
+            overall_ok = False
+            continue
+
+        if args.quiet:
+            for proc_report in report.procedures:
+                for result in proc_report.results:
+                    if result.status != "proved":
+                        print(
+                            f"{filename}:{result.obligation.pos.line}:{result.obligation.pos.col}: "
+                            f"{result.status}: {result.obligation.proc_name} {result.obligation.label}",
+                            file=sys.stderr,
+                        )
+            counts = report.result_count()
+            print(
+                f"{filename}: {counts['proved']} proved, {counts['failed']} failed, {counts['unknown']} unknown",
+                file=sys.stdout,
+            )
+        else:
+            _print_report(report, filename, sys.stdout)
+        counts = report.result_count()
+        for key in overall_counts:
+            overall_counts[key] += counts[key]
+        if counts["failed"] or counts["unknown"]:
+            overall_ok = False
+
+    print(
+        f"Total: {overall_counts['proved']} proved, {overall_counts['failed']} failed, "
+        f"{overall_counts['unknown']} unknown",
+        file=sys.stdout,
+    )
+    if had_error:
+        return 2
+    return 0 if overall_ok else 1
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -1,0 +1,14 @@
+MODULE BadLoop;
+
+PROCEDURE Bad*(n: INTEGER; VAR i: INTEGER);
+(*@ requires: n >= 0
+    ensures:  i = 0 *)
+BEGIN
+  i := 0;
+  WHILE i < n DO
+    ASSERT((i >= 0) & (i <= n), 110);
+    i := i + 1
+  END
+END Bad;
+
+END BadLoop.
