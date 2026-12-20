@@ -317,6 +317,39 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(entry["versions"]["z3_binary"], raw["versions"]["z3_binary"])
                 self.assertEqual(entry["versions"]["z3_python"], raw["versions"]["z3_python"])
 
+    def test_malformed_cache_entry_warns_loudly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "version": 2,
+                        "versions": {},
+                        "proofs": {},
+                        "closed_lemmas": {
+                            "broken-key": {
+                                "name": "broken_lemma",
+                                "formula": "not-an-expression-dict",
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            cache = LemmaCache(path)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                entries = cache.closed_lemma_entries()
+            self.assertEqual(entries, [])
+            self.assertTrue(
+                any(
+                    "CACHE_ENTRY_UNRECOVERABLE" in str(item.message)
+                    and "broken_lemma" in str(item.message)
+                    for item in caught
+                ),
+                [str(item.message) for item in caught],
+            )
+
     def test_unrecoverable_legacy_lemma_warns_loudly(self) -> None:
         x = Var("x", INT)
         goal = Forall(x, Implies(Ge(x, IntConst(0)), Gt(Add(x, IntConst(1)), x)))

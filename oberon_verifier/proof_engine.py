@@ -247,15 +247,34 @@ class LemmaCache:
     def closed_lemma_entries(self) -> list[dict]:
         result: list[dict] = []
         for key, entry in self.data.get("closed_lemmas", {}).items():
+            name = entry.get("name") if isinstance(entry, dict) else None
+            label = name if isinstance(name, str) else repr(key)
             if not isinstance(entry, dict):
+                warnings.warn(
+                    f"lemma cache: CACHE_ENTRY_UNRECOVERABLE: cached lemma "
+                    f"{label} ignored: entry is not an object",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 continue
-            name = entry.get("name")
             formula_data = entry.get("formula")
             if not isinstance(name, str) or not isinstance(formula_data, dict):
+                warnings.warn(
+                    f"lemma cache: CACHE_ENTRY_UNRECOVERABLE: cached lemma "
+                    f"{label} ignored: missing name or formula",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 continue
             try:
                 formula = expr_from_dict(formula_data)
-            except Exception:
+            except Exception as exc:
+                warnings.warn(
+                    f"lemma cache: CACHE_ENTRY_UNRECOVERABLE: cached lemma "
+                    f"{label} ignored: formula cannot be decoded: {exc}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 continue
             proof = entry.get("proof")
             versions = entry.get("versions")

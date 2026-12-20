@@ -329,8 +329,9 @@ python3 -m oberon_verifier /tmp/ring_rt.obn
   конвейером.  Успешно перепроверенная лемма снова считается доверенной,
   неудачная — игнорируется (кэш не теряется целиком).  Потерянная запись
   не пропадает молча: выводится `RuntimeWarning` с маркером
-  `LEGACY_UNRECOVERABLE` (нет метаданных версии) или
-  `STALE_LEMMA_UNRECOVERABLE` (версии не совпали), именем леммы и причиной.
+  `LEGACY_UNRECOVERABLE` (нет метаданных версии),
+  `STALE_LEMMA_UNRECOVERABLE` (версии не совпали) или
+  `CACHE_ENTRY_UNRECOVERABLE` (повреждённая запись), именем леммы и причиной.
 
 Пример — [examples/binary_search_goal114.json](examples/binary_search_goal114.json):
 цель 114 бинарного поиска
