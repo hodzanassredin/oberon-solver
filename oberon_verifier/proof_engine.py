@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
+from .errors import SolverError
 from .fol import (
     Definition,
     Expr,
@@ -32,6 +33,8 @@ from .proof_oracle import (
     Smt,
     SmtOracle,
 )
+from .smt import z3_version
+from .version import KERNEL_VERSION, TOOL_VERSION
 
 
 # ---------------------------------------------------------------------------
@@ -174,18 +177,37 @@ def classify_packet(packet: HandoffPacket) -> Classification:
 # ---------------------------------------------------------------------------
 
 
+CACHE_FORMAT_VERSION = 2
+
+
 class LemmaCache:
-    """A small JSON-backed cache of proved obligations and closed lemmas."""
+    """A small JSON-backed cache of proved obligations and closed lemmas.
+
+    Entries carry the tool, kernel and Z3 versions under which they were
+    produced.  Exact proofs are always re-certified/re-checked by the engine,
+    so a version mismatch is harmless for them.  Closed lemmas are trusted
+    only if their versions match; otherwise the engine attempts to revalidate
+    the stored proof before using the lemma.
+    """
 
     def __init__(self, path: Optional[str | Path] = None) -> None:
         self.path = Path(path) if path is not None else None
-        self.data: dict = {"version": 1, "proofs": {}, "closed_lemmas": {}}
+        self.versions: Optional[dict[str, str]] = None
+        self.data: dict = {
+            "version": CACHE_FORMAT_VERSION,
+            "versions": None,
+            "proofs": {},
+            "closed_lemmas": {},
+        }
         if self.path is not None and self.path.exists():
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(raw, dict):
                 raise ValueError(f"invalid cache file {self.path}")
+            raw_versions = raw.get("versions")
+            self.versions = dict(raw_versions) if isinstance(raw_versions, dict) else None
             self.data = {
-                "version": 1,
+                "version": CACHE_FORMAT_VERSION,
+                "versions": dict(self.versions) if self.versions is not None else None,
                 "proofs": dict(raw.get("proofs", {})),
                 "closed_lemmas": dict(raw.get("closed_lemmas", {})),
             }
@@ -208,13 +230,20 @@ class LemmaCache:
         proof = entry.get("proof")
         return proof if isinstance(proof, dict) else None
 
+    def set_versions(self, versions: dict[str, str]) -> None:
+        self.versions = dict(versions)
+        self.data["versions"] = dict(versions)
+
     def store_proof(self, key: str, proof_dict: dict) -> None:
-        self.data["proofs"][key] = {"proof": proof_dict}
+        self.data["proofs"][key] = {
+            "proof": proof_dict,
+            "versions": dict(self.versions) if self.versions is not None else None,
+        }
         self._save()
 
-    def closed_lemmas(self) -> list[tuple[str, Expr]]:
-        result: list[tuple[str, Expr]] = []
-        for entry in self.data.get("closed_lemmas", {}).values():
+    def closed_lemma_entries(self) -> list[dict]:
+        result: list[dict] = []
+        for key, entry in self.data.get("closed_lemmas", {}).items():
             if not isinstance(entry, dict):
                 continue
             name = entry.get("name")
@@ -225,17 +254,49 @@ class LemmaCache:
                 formula = expr_from_dict(formula_data)
             except Exception:
                 continue
-            result.append((name, formula))
+            proof = entry.get("proof")
+            versions = entry.get("versions")
+            packet = entry.get("packet")
+            result.append(
+                {
+                    "key": key,
+                    "name": name,
+                    "formula": formula,
+                    "proof": proof if isinstance(proof, dict) else None,
+                    "versions": dict(versions) if isinstance(versions, dict) else None,
+                    "packet": packet if isinstance(packet, dict) else None,
+                }
+            )
         return result
 
-    def add_closed_lemma(self, name: str, formula: Expr, proof_dict: dict) -> None:
+    def closed_lemmas(self) -> list[tuple[str, Expr]]:
+        return [(entry["name"], entry["formula"]) for entry in self.closed_lemma_entries()]
+
+    def add_closed_lemma(
+        self,
+        name: str,
+        formula: Expr,
+        proof_dict: dict,
+        *,
+        packet_dict: Optional[dict] = None,
+        versions: Optional[dict[str, str]] = None,
+    ) -> None:
         key = formula_key(formula)
+        chosen = versions if versions is not None else self.versions
         self.data["closed_lemmas"][key] = {
             "name": name,
             "formula": expr_to_dict(formula),
             "proof": proof_dict,
+            "versions": dict(chosen) if chosen is not None else None,
+            "packet": packet_dict,
         }
         self._save()
+
+    def mark_closed_lemma_current(self, key: str, versions: dict[str, str]) -> None:
+        entry = self.data.get("closed_lemmas", {}).get(key)
+        if isinstance(entry, dict):
+            entry["versions"] = dict(versions)
+            self._save()
 
 
 # ---------------------------------------------------------------------------
@@ -276,6 +337,20 @@ class ProofEngine:
         self.max_attempts = max_attempts
         self.max_proof_nodes = max_proof_nodes
         self.z3_path = z3_path
+        self._versions: Optional[dict[str, str]] = None
+
+    def _cache_versions(self) -> dict[str, str]:
+        if self._versions is None:
+            try:
+                z3v = z3_version(self.z3_path)
+            except SolverError:
+                z3v = "unavailable"
+            self._versions = {
+                "tool": TOOL_VERSION,
+                "kernel": KERNEL_VERSION,
+                "z3": z3v,
+            }
+        return self._versions
 
     def _check_candidate(
         self,
@@ -317,6 +392,51 @@ class ProofEngine:
             return result, cert, result.error or "kernel rejected the proof term"
         return result, cert, ""
 
+    def _revalidate_closed_lemma(
+        self,
+        entry: dict,
+        trusted_context: dict[str, Expr],
+    ) -> bool:
+        packet_data = entry.get("packet")
+        if isinstance(packet_data, dict):
+            try:
+                packet = HandoffPacket.from_dict(packet_data)
+            except (ValueError, TypeError, KeyError):
+                return False
+        else:
+            try:
+                variables = free_vars(entry["formula"])
+            except Exception:
+                return False
+            packet = HandoffPacket(goal=entry["formula"], variables=dict(variables))
+        try:
+            packet.validate()
+        except (ValueError, TypeError):
+            return False
+        if not is_closed_packet(packet):
+            return False
+        proof_data = entry.get("proof")
+        if not isinstance(proof_data, dict):
+            return False
+        try:
+            proof = proof_from_dict(proof_data)
+        except (ValueError, TypeError):
+            return False
+        context = dict(packet.all_named_formulas())
+        for name, formula in trusted_context.items():
+            safe = name
+            suffix = 1
+            while safe in context:
+                safe = f"{name}_{suffix}"
+                suffix += 1
+            context[safe] = formula
+        kernel = ProofKernel(
+            packet.definitions,
+            max_proof_nodes=self.max_proof_nodes,
+        )
+        result, cert, _ = self._check_candidate(proof, packet, context, kernel)
+        return result is not None and cert is not None and result.ok
+
     def prove(self, packet: HandoffPacket) -> ProofOutcome:
         definitions = validate_definitions(packet.definitions)
         original_context = packet.all_named_formulas()
@@ -327,14 +447,52 @@ class ProofEngine:
             max_proof_nodes=self.max_proof_nodes,
         )
 
-        # Cached closed lemmas are available as trusted library lemmas.  They
-        # are normalised formulas, so they are independent of the current
-        # packet's definitions.
+        # Cached closed lemmas are library theorems.  Version mismatches do
+        # not make the cache unusable: stale entries are revalidated against
+        # the current proof pipeline before they are trusted.
         cached_extra_lemmas: dict[str, Expr] = {}
         agent_context: dict[str, Expr] = dict(original_context)
         existing_formula_keys = {formula_key(f) for f in original_context.values()}
+        cache_versions: Optional[dict[str, str]] = None
         if self.cache is not None:
-            for cname, cformula in self.cache.closed_lemmas():
+            cache_versions = self._cache_versions()
+            self.cache.set_versions(cache_versions)
+            entries = self.cache.closed_lemma_entries()
+            trusted_entries = [
+                entry
+                for entry in entries
+                if entry["versions"] == cache_versions
+            ]
+            pending = [
+                entry
+                for entry in entries
+                if entry["versions"] != cache_versions
+            ]
+            trusted_context = {
+                entry["name"]: entry["formula"] for entry in trusted_entries
+            }
+            while pending:
+                progressed = False
+                next_pending = []
+                for entry in pending:
+                    if self._revalidate_closed_lemma(entry, trusted_context):
+                        self.cache.mark_closed_lemma_current(
+                            entry["key"], cache_versions
+                        )
+                        trusted_context[entry["name"]] = entry["formula"]
+                        trusted_entries.append(entry)
+                        progressed = True
+                    else:
+                        next_pending.append(entry)
+                if not progressed:
+                    break
+                pending = next_pending
+            trusted_keys = {entry["key"] for entry in trusted_entries}
+            for entry in entries:
+                if entry["key"] not in trusted_keys:
+                    continue
+                cname = entry["name"]
+                cformula = entry["formula"]
                 if formula_key(cformula) in existing_formula_keys:
                     continue
                 safe = cname
@@ -366,6 +524,8 @@ class ProofEngine:
                         f"cached_{short}",
                         normalized_goal,
                         proof_dict,
+                        packet_dict=packet.to_dict(),
+                        versions=cache_versions,
                     )
             return ProofOutcome(
                 "proved",

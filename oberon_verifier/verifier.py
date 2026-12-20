@@ -2672,7 +2672,28 @@ def _solve_obligation(
                     reason=f"proof engine: {outcome.message}",
                     output=direct.output,
                 )
-    return solver.check_obligation(builder, obligation)
+            return direct
+    direct = solver.check_obligation(builder, obligation)
+    if direct.status != "unknown" or proof_engine is None:
+        return direct
+    # A quantifier-free Z3 "unknown" is also offered to the proof engine.
+    # This is the automation hook for externally supplied agents.
+    packet = _packet_for_obligation(obligation, builder)
+    if packet is None:
+        return direct
+    try:
+        outcome = proof_engine.prove(packet)
+    except Exception:
+        outcome = None
+    if outcome is not None and outcome.status == "proved":
+        return ObligationResult(
+            obligation,
+            "proved",
+            [],
+            reason=f"proof engine (UNKNOWN fallback): {outcome.method}",
+            output=outcome.message,
+        )
+    return direct
 
 
 def verify_invariant_strengthening(
@@ -2747,6 +2768,7 @@ def verify_module(
     module: ModuleInfo,
     solver: Optional[SolverBackend] = None,
     timeout_ms: int = 10000,
+    agent=None,
 ) -> ModuleReport:
     if solver is None:
         solver = SolverBackend(timeout_ms=timeout_ms)
@@ -2754,6 +2776,7 @@ def verify_module(
     proof_engine: Optional[ProofEngine] = None
     if getattr(solver, "bitvec_width", None) is None:
         proof_engine = ProofEngine(
+            agent=agent,
             timeout_ms=getattr(solver, "timeout_ms", timeout_ms),
             z3_path=getattr(solver, "z3_path", None),
         )

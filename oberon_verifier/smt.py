@@ -321,6 +321,36 @@ def run_smt2(
     return proc.stdout, proc.stderr
 
 
+_Z3_VERSION_CACHE: dict[tuple[str, str], str] = {}
+
+
+def z3_version(z3_path: Optional[str] = None) -> str:
+    """Return a human-readable version string for the configured Z3."""
+    path, lib_dir = find_z3(z3_path)
+    key = (path, lib_dir or "")
+    cached = _Z3_VERSION_CACHE.get(key)
+    if cached is not None:
+        return cached
+    env = os.environ.copy()
+    if lib_dir:
+        existing = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = lib_dir + (":" + existing if existing else "")
+    try:
+        proc = subprocess.run(
+            [path, "--version"],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
+        )
+        text = (proc.stdout or proc.stderr).strip().splitlines()
+        version = text[0].strip() if text else "unknown"
+    except (OSError, subprocess.SubprocessError):
+        version = "unknown"
+    _Z3_VERSION_CACHE[key] = version
+    return version
+
+
 def _parse_sexprs(text: str) -> list:
     tokens = re.findall(r"\(|\)|[^\s()]+", text)
     stack: list[list] = [[]]
@@ -463,5 +493,6 @@ __all__ = [
     "SolverBackend",
     "find_z3",
     "run_smt2",
+    "z3_version",
     "parse_model",
 ]

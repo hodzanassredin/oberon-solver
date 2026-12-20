@@ -1,6 +1,6 @@
 """Prototype verifier for a subset of Oberon-07."""
 
-__version__ = "0.1.0"
+
 
 from .errors import (
     InstrumentationError,
@@ -13,8 +13,11 @@ from .errors import (
 from .instrument import instrument_source
 from .parser import parse_module
 from .semantics import analyze_module
+from .version import TOOL_VERSION
 from .smt import SolverBackend
 from .verifier import verify_module
+
+__version__ = TOOL_VERSION
 
 __all__ = [
     "LexerError",

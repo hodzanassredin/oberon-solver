@@ -9,6 +9,7 @@ from typing import Optional
 
 from .errors import VerifierError
 from .parser import parse_module
+from .proof_agent import ExternalAgent
 from .semantics import analyze_module
 from .smt import SolverBackend
 from .verifier import ModuleReport, ObligationResult, verify_module
@@ -66,7 +67,10 @@ def _print_report(report: ModuleReport, filename: str, out, quiet: bool = False)
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="oberon-verifier",
-        description="Phase-1 prototype verifier for an Oberon-07 subset (SMT-LIB/Z3).",
+        description=(
+            "Prototype verifier for an Oberon-07 subset "
+            "(contracts, type invariants, SYSTEM, BitVec, proof handoff)."
+        ),
     )
     parser.add_argument("files", nargs="+", help="Oberon-07 source file(s) to verify")
     parser.add_argument("--z3", dest="z3", default=None, help="path to the Z3 executable")
@@ -87,12 +91,22 @@ def main(argv: Optional[list[str]] = None) -> int:
         metavar="WIDTH",
         help="model INTEGER as signed WIDTH-bit bitvectors (default width 32)",
     )
+    parser.add_argument(
+        "--agent-cmd",
+        dest="agent_cmd",
+        default=None,
+        help=(
+            "external proof-agent command for quantifier/UNKNOWN handoff "
+            "(same protocol as proof_cli --agent-cmd)"
+        ),
+    )
     parser.add_argument("--quiet", action="store_true", help="only print failures and the final summary")
     args = parser.parse_args(argv)
 
     overall_ok = True
     had_error = False
     overall_counts = {"proved": 0, "failed": 0, "unknown": 0}
+    agent = ExternalAgent(args.agent_cmd) if args.agent_cmd else None
 
     try:
         solver = SolverBackend(
@@ -116,7 +130,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         try:
             module = parse_module(source)
             info = analyze_module(module, filename)
-            report = verify_module(info, solver=solver, timeout_ms=args.timeout_ms)
+            report = verify_module(
+                info,
+                solver=solver,
+                timeout_ms=args.timeout_ms,
+                agent=agent,
+            )
         except VerifierError as exc:
             if exc.line:
                 print(f"{filename}:{exc.line}:{exc.col}: error: {exc.message}", file=sys.stderr)
