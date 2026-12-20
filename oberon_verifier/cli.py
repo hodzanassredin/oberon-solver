@@ -156,6 +156,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 solver=solver,
                 timeout_ms=args.timeout_ms,
                 agent=agent,
+                agent_timeout_ms=args.agent_timeout_ms,
             )
         except VerifierError as exc:
             if exc.line:

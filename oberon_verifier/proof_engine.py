@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import queue
+import threading
+import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
@@ -33,7 +36,7 @@ from .proof_oracle import (
     Smt,
     SmtOracle,
 )
-from .smt import z3_version
+from .smt import z3_python_version, z3_version
 from .version import KERNEL_VERSION, TOOL_VERSION
 
 
@@ -330,6 +333,7 @@ class ProofEngine:
         max_attempts: int = 2,
         max_proof_nodes: int = 5000,
         z3_path: Optional[str] = None,
+        agent_timeout_s: Optional[float] = 60.0,
     ) -> None:
         self.cache = cache
         self.agent = agent
@@ -337,6 +341,9 @@ class ProofEngine:
         self.max_attempts = max_attempts
         self.max_proof_nodes = max_proof_nodes
         self.z3_path = z3_path
+        if agent_timeout_s is not None and agent_timeout_s <= 0:
+            raise ValueError("agent_timeout_s must be positive")
+        self.agent_timeout_s = agent_timeout_s
         self._versions: Optional[dict[str, str]] = None
 
     def _cache_versions(self) -> dict[str, str]:
@@ -348,9 +355,33 @@ class ProofEngine:
             self._versions = {
                 "tool": TOOL_VERSION,
                 "kernel": KERNEL_VERSION,
-                "z3": z3v,
+                "z3_binary": z3v,
+                "z3_python": z3_python_version(),
             }
         return self._versions
+
+    def _propose(self, agent, packet: HandoffPacket, feedback: Optional[str]):
+        if self.agent_timeout_s is None:
+            return agent.propose(packet, feedback)
+        results: queue.Queue = queue.Queue(maxsize=1)
+
+        def run() -> None:
+            try:
+                results.put((True, agent.propose(packet, feedback)))
+            except Exception as exc:  # forwarded to the proof loop below
+                results.put((False, exc))
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        try:
+            ok, value = results.get(timeout=self.agent_timeout_s)
+        except queue.Empty as exc:
+            raise TimeoutError(
+                f"agent timed out after {self.agent_timeout_s:g}s"
+            ) from exc
+        if ok:
+            return value
+        raise value
 
     def _check_candidate(
         self,
@@ -396,32 +427,32 @@ class ProofEngine:
         self,
         entry: dict,
         trusted_context: dict[str, Expr],
-    ) -> bool:
+    ) -> tuple[bool, str]:
         packet_data = entry.get("packet")
         if isinstance(packet_data, dict):
             try:
                 packet = HandoffPacket.from_dict(packet_data)
-            except (ValueError, TypeError, KeyError):
-                return False
+            except (ValueError, TypeError, KeyError) as exc:
+                return False, f"stored packet cannot be decoded: {exc}"
         else:
             try:
                 variables = free_vars(entry["formula"])
-            except Exception:
-                return False
+            except Exception as exc:
+                return False, f"formula variables cannot be determined: {exc}"
             packet = HandoffPacket(goal=entry["formula"], variables=dict(variables))
         try:
             packet.validate()
-        except (ValueError, TypeError):
-            return False
+        except (ValueError, TypeError) as exc:
+            return False, f"stored packet is invalid: {exc}"
         if not is_closed_packet(packet):
-            return False
+            return False, "cached entry does not describe a closed lemma"
         proof_data = entry.get("proof")
         if not isinstance(proof_data, dict):
-            return False
+            return False, "stored proof is missing or not an object"
         try:
             proof = proof_from_dict(proof_data)
-        except (ValueError, TypeError):
-            return False
+        except (ValueError, TypeError) as exc:
+            return False, f"stored proof cannot be decoded: {exc}"
         context = dict(packet.all_named_formulas())
         for name, formula in trusted_context.items():
             safe = name
@@ -434,8 +465,10 @@ class ProofEngine:
             packet.definitions,
             max_proof_nodes=self.max_proof_nodes,
         )
-        result, cert, _ = self._check_candidate(proof, packet, context, kernel)
-        return result is not None and cert is not None and result.ok
+        result, cert, error = self._check_candidate(proof, packet, context, kernel)
+        if result is None or cert is None or not result.ok:
+            return False, error or "proof did not pass certification/kernel check"
+        return True, ""
 
     def prove(self, packet: HandoffPacket) -> ProofOutcome:
         definitions = validate_definitions(packet.definitions)
@@ -471,22 +504,43 @@ class ProofEngine:
             trusted_context = {
                 entry["name"]: entry["formula"] for entry in trusted_entries
             }
+            failure_reasons: dict[str, str] = {}
             while pending:
                 progressed = False
                 next_pending = []
                 for entry in pending:
-                    if self._revalidate_closed_lemma(entry, trusted_context):
+                    ok, reason = self._revalidate_closed_lemma(
+                        entry, trusted_context
+                    )
+                    if ok:
                         self.cache.mark_closed_lemma_current(
                             entry["key"], cache_versions
                         )
                         trusted_context[entry["name"]] = entry["formula"]
                         trusted_entries.append(entry)
                         progressed = True
+                        failure_reasons.pop(entry["key"], None)
                     else:
                         next_pending.append(entry)
+                        failure_reasons[entry["key"]] = reason
                 if not progressed:
                     break
                 pending = next_pending
+            for entry in pending:
+                reason = failure_reasons.get(
+                    entry["key"], "stored proof could not be revalidated"
+                )
+                kind = (
+                    "LEGACY_UNRECOVERABLE"
+                    if entry.get("versions") is None
+                    else "STALE_LEMMA_UNRECOVERABLE"
+                )
+                warnings.warn(
+                    f"lemma cache: {kind}: closed lemma "
+                    f"{entry['name']!r} ignored: {reason}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
             trusted_keys = {entry["key"] for entry in trusted_entries}
             for entry in entries:
                 if entry["key"] not in trusted_keys:
@@ -645,7 +699,7 @@ class ProofEngine:
         for _ in range(self.max_attempts):
             attempts += 1
             try:
-                candidate = agent.propose(agent_packet, feedback)
+                candidate = self._propose(agent, agent_packet, feedback)
             except Exception as exc:  # agent failures must not break the kernel
                 return ProofOutcome(
                     "unproven",

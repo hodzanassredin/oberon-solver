@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import re
+import warnings
 from dataclasses import dataclass
 from typing import Optional, Union
 
@@ -2657,10 +2658,10 @@ def _fol_conjuncts(formula):
     yield formula
 
 
-def _packet_for_obligation(
+def _packet_for_obligation_result(
     obligation: Obligation,
     builder: SMTBuilder,
-) -> Optional[HandoffPacket]:
+) -> tuple[Optional[HandoffPacket], Optional[str]]:
     declarations = builder.declarations
     named_terms = getattr(builder, "spec_named_terms", None) or None
     definitions = getattr(builder, "spec_definitions", [])
@@ -2688,8 +2689,8 @@ def _packet_for_obligation(
             named_terms=named_terms,
             constraints=constraints,
         )
-    except FolConversionError:
-        return None
+    except FolConversionError as exc:
+        return None, f"FOL bridge rejected the obligation: {exc}"
     converted.append(goal)
 
     # Helper definitions use LEN on their formal array parameters.  Connect
@@ -2710,8 +2711,8 @@ def _packet_for_obligation(
 
     try:
         variables = used_fol_variables(converted)
-    except FolConversionError:
-        return None
+    except FolConversionError as exc:
+        return None, f"FOL bridge could not collect variables: {exc}"
     packet = HandoffPacket(
         goal=goal,
         definitions=definitions,
@@ -2720,9 +2721,70 @@ def _packet_for_obligation(
     )
     try:
         packet.validate()
-    except (ValueError, TypeError):
-        return None
+    except (ValueError, TypeError) as exc:
+        return None, f"FOL packet validation failed: {exc}"
+    return packet, None
+
+
+def _packet_for_obligation(
+    obligation: Obligation,
+    builder: SMTBuilder,
+) -> Optional[HandoffPacket]:
+    packet, _ = _packet_for_obligation_result(obligation, builder)
     return packet
+
+def _agent_hint(proof_engine: ProofEngine) -> str:
+    if getattr(proof_engine, "agent", None) is None:
+        return (
+            "; built-in heuristic agent; use --agent-cmd for an external agent"
+        )
+    return ""
+
+
+def _unknown_proof_result(
+    obligation: Obligation,
+    direct: ObligationResult,
+    outcome,
+    proof_engine: ProofEngine,
+) -> ObligationResult:
+    detail = outcome.message or "no proof"
+    if outcome.attempts:
+        marker = "agent attempted, no proof"
+        text = detail if marker in detail else f"{marker}: {detail}"
+    else:
+        text = f"proof engine attempted, no proof: {detail}"
+    reason = f"proof engine: {text}{_agent_hint(proof_engine)}"
+    if direct.reason:
+        reason = f"{direct.reason}; {reason}"
+    return ObligationResult(
+        obligation,
+        "unknown",
+        [],
+        reason=reason,
+        output=direct.output,
+    )
+
+
+def _unknown_bridge_result(
+    obligation: Obligation,
+    direct: ObligationResult,
+    bridge_error: str,
+) -> ObligationResult:
+    warnings.warn(
+        f"proof fallback unavailable: {bridge_error}",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    reason = f"proof fallback unavailable: {bridge_error}"
+    if direct.reason:
+        reason = f"{direct.reason}; {reason}"
+    return ObligationResult(
+        obligation,
+        "unknown",
+        [],
+        reason=reason,
+        output=direct.output,
+    )
 
 
 def _solve_obligation(
@@ -2735,7 +2797,9 @@ def _solve_obligation(
         proof_engine is not None
         and _obligation_has_quantifier(obligation)
     ):
-        packet = _packet_for_obligation(obligation, builder)
+        packet, bridge_error = _packet_for_obligation_result(
+            obligation, builder
+        )
         if packet is not None:
             try:
                 outcome = proof_engine.prove(packet)
@@ -2755,30 +2819,27 @@ def _solve_obligation(
             if direct.status in {"proved", "failed"}:
                 return direct
             if outcome is not None:
-                detail = outcome.message or "no proof"
-                if outcome.attempts:
-                    marker = "agent attempted, no proof"
-                    if marker in detail:
-                        reason = f"proof engine: {detail}"
-                    else:
-                        reason = f"proof engine: {marker}: {detail}"
-                else:
-                    reason = f"proof engine: no proof: {detail}"
-                return ObligationResult(
-                    obligation,
-                    "unknown",
-                    [],
-                    reason=reason,
-                    output=direct.output,
+                return _unknown_proof_result(
+                    obligation, direct, outcome, proof_engine
                 )
             return direct
+        direct = solver.check_obligation(builder, obligation)
+        if direct.status != "unknown" or proof_engine is None:
+            return direct
+        if bridge_error is not None:
+            return _unknown_bridge_result(obligation, direct, bridge_error)
+        return direct
     direct = solver.check_obligation(builder, obligation)
     if direct.status != "unknown" or proof_engine is None:
         return direct
     # A quantifier-free Z3 "unknown" is also offered to the proof engine.
     # This is the automation hook for externally supplied agents.
-    packet = _packet_for_obligation(obligation, builder)
+    packet, bridge_error = _packet_for_obligation_result(
+        obligation, builder
+    )
     if packet is None:
+        if bridge_error is not None:
+            return _unknown_bridge_result(obligation, direct, bridge_error)
         return direct
     try:
         outcome = proof_engine.prove(packet)
@@ -2793,25 +2854,10 @@ def _solve_obligation(
             output=outcome.message,
         )
     if outcome is not None:
-        detail = outcome.message or "no proof"
-        if outcome.attempts:
-            marker = "agent attempted, no proof"
-            if marker in detail:
-                suffix = detail
-            else:
-                suffix = f"{marker}: {detail}"
-        else:
-            suffix = f"proof engine attempted, no proof: {detail}"
-        reason = f"{direct.reason}; {suffix}" if direct.reason else suffix
-        return ObligationResult(
-            obligation,
-            "unknown",
-            [],
-            reason=reason,
-            output=direct.output,
+        return _unknown_proof_result(
+            obligation, direct, outcome, proof_engine
         )
     return direct
-
 
 def verify_invariant_strengthening(
     module: ModuleInfo,
@@ -2886,6 +2932,7 @@ def verify_module(
     solver: Optional[SolverBackend] = None,
     timeout_ms: int = 10000,
     agent=None,
+    agent_timeout_ms: int = 60000,
 ) -> ModuleReport:
     if solver is None:
         solver = SolverBackend(timeout_ms=timeout_ms)
@@ -2896,6 +2943,7 @@ def verify_module(
             agent=agent,
             timeout_ms=getattr(solver, "timeout_ms", timeout_ms),
             z3_path=getattr(solver, "z3_path", None),
+            agent_timeout_s=agent_timeout_ms / 1000.0,
         )
 
     reports: list[ProcedureReport] = []

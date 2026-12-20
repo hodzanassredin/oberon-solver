@@ -321,6 +321,20 @@ def run_smt2(
     return proc.stdout, proc.stderr
 
 
+def z3_python_version() -> str:
+    """Return the installed z3-solver Python package version, if any.
+
+    The verifier itself uses the Z3 binary.  Recording the Python package
+    version as well makes accidental divergence visible in cache metadata.
+    """
+    try:
+        from importlib.metadata import version
+
+        return version("z3-solver")
+    except Exception:
+        return "not installed"
+
+
 _Z3_VERSION_CACHE: dict[tuple[str, str], str] = {}
 
 
@@ -494,5 +508,6 @@ __all__ = [
     "find_z3",
     "run_smt2",
     "z3_version",
+    "z3_python_version",
     "parse_model",
 ]

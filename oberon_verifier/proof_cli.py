@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .errors import VerifierError
-from .proof_agent import ExternalAgent, HeuristicAgent
+from .proof_agent import ExternalAgent
 from .proof_engine import HandoffPacket, LemmaCache, ProofEngine
 from .proof_json import count_proof_nodes, proof_to_dict
 
@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
                 timeout_s=args.agent_timeout_ms / 1000.0,
             )
         else:
-            agent = HeuristicAgent()
+            agent = None
         engine = ProofEngine(
             cache=cache,
             agent=agent,
@@ -60,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
             max_attempts=args.max_attempts,
             max_proof_nodes=args.max_proof_nodes,
             z3_path=args.z3,
+            agent_timeout_s=args.agent_timeout_ms / 1000.0,
         )
         outcome = engine.prove(packet)
     except (OSError, json.JSONDecodeError, ValueError, VerifierError, RuntimeError) as exc:

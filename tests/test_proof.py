@@ -5,7 +5,9 @@ import contextlib
 import io
 import json
 import tempfile
+import time
 import unittest
+import warnings
 from pathlib import Path
 
 from oberon_verifier.fol import (
@@ -284,14 +286,16 @@ class EngineTests(unittest.TestCase):
             raw = json.loads(path.read_text(encoding="utf-8"))
             self.assertIn("tool", raw.get("versions", {}))
             self.assertIn("kernel", raw.get("versions", {}))
-            self.assertIn("z3", raw.get("versions", {}))
+            self.assertIn("z3_binary", raw.get("versions", {}))
+            self.assertIn("z3_python", raw.get("versions", {}))
             entries = raw.get("closed_lemmas", {})
             self.assertTrue(entries)
             for entry in entries.values():
                 entry["versions"] = {
                     "tool": "old-tool",
                     "kernel": "old-kernel",
-                    "z3": "old-z3",
+                    "z3_binary": "old-z3-binary",
+                    "z3_python": "old-z3-python",
                 }
             path.write_text(
                 json.dumps(raw, ensure_ascii=False, indent=2, sort_keys=True),
@@ -310,7 +314,48 @@ class EngineTests(unittest.TestCase):
             for entry in updated["closed_lemmas"].values():
                 self.assertEqual(entry["versions"]["tool"], raw["versions"]["tool"])
                 self.assertEqual(entry["versions"]["kernel"], raw["versions"]["kernel"])
-                self.assertEqual(entry["versions"]["z3"], raw["versions"]["z3"])
+                self.assertEqual(entry["versions"]["z3_binary"], raw["versions"]["z3_binary"])
+                self.assertEqual(entry["versions"]["z3_python"], raw["versions"]["z3_python"])
+
+    def test_unrecoverable_legacy_lemma_warns_loudly(self) -> None:
+        x = Var("x", INT)
+        goal = Forall(x, Implies(Ge(x, IntConst(0)), Gt(Add(x, IntConst(1)), x)))
+        packet = HandoffPacket(goal=goal)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache.json"
+            cache = LemmaCache(path)
+            first = ProofEngine(cache=cache, agent=HeuristicAgent()).prove(packet)
+            self.assertEqual(first.status, "proved", first.message)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            entry = next(iter(raw["closed_lemmas"].values()))
+            name = entry["name"]
+            entry.pop("packet", None)
+            entry.pop("proof", None)
+            entry["versions"] = None
+            path.write_text(
+                json.dumps(raw, ensure_ascii=False, indent=2, sort_keys=True),
+                encoding="utf-8",
+            )
+            variant = HandoffPacket(
+                goal=goal,
+                assumptions={"h_true": Gt(IntConst(1), IntConst(0))},
+            )
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                outcome = ProofEngine(
+                    cache=LemmaCache(path), agent=HeuristicAgent()
+                ).prove(variant)
+            self.assertEqual(outcome.status, "proved", outcome.message)
+            messages = [str(item.message) for item in caught]
+            self.assertTrue(
+                any(
+                    "LEGACY_UNRECOVERABLE" in message
+                    and name in message
+                    and "missing" in message
+                    for message in messages
+                ),
+                messages,
+            )
 
     def test_unknown_obligation_falls_back_to_proof_engine(self) -> None:
         class UnknownSolver:
@@ -409,6 +454,89 @@ class EngineTests(unittest.TestCase):
         )
         self.assertEqual(result.status, "unknown")
         self.assertIn("agent attempted, no proof", result.reason or "")
+
+    def test_builtin_agent_unknown_hints_external_agent(self) -> None:
+        class UnknownSolver:
+            def check_obligation(self, builder, obligation):
+                return ObligationResult(
+                    obligation,
+                    "unknown",
+                    [],
+                    reason="simulated timeout",
+                )
+
+        obligation = Obligation(
+            label="test",
+            kind="assert",
+            pos=Pos(1, 1),
+            assumptions=[],
+            goal="(forall ((x Int)) (= x (+ x 1)))",
+            trap_code=None,
+            proc_name="P",
+            description="test",
+            seq=1,
+        )
+        result = _solve_obligation(
+            UnknownSolver(),
+            ProofEngine(),
+            SMTBuilder(),
+            obligation,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("--agent-cmd", result.reason or "")
+
+    def test_agent_timeout_is_enforced(self) -> None:
+        class HangingAgent:
+            def propose(self, packet, feedback=None):
+                time.sleep(5)
+                return None
+
+        x = Var("x", INT)
+        goal = Forall(x, Implies(Ge(x, IntConst(0)), Gt(Add(x, IntConst(1)), x)))
+        packet = HandoffPacket(goal=goal)
+        outcome = ProofEngine(
+            agent=HangingAgent(),
+            agent_timeout_s=0.05,
+            max_attempts=1,
+        ).prove(packet)
+        self.assertEqual(outcome.status, "unproven")
+        self.assertIn("timed out", outcome.message)
+
+    def test_fol_bridge_failure_is_reported_on_unknown(self) -> None:
+        class UnknownSolver:
+            def check_obligation(self, builder, obligation):
+                return ObligationResult(
+                    obligation,
+                    "unknown",
+                    [],
+                    reason="simulated timeout",
+                )
+
+        obligation = Obligation(
+            label="test",
+            kind="assert",
+            pos=Pos(1, 1),
+            assumptions=[],
+            goal="(= (ite true 1 2) 2)",
+            trap_code=None,
+            proc_name="P",
+            description="test",
+            seq=1,
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            result = _solve_obligation(
+                UnknownSolver(),
+                ProofEngine(agent=HeuristicAgent()),
+                SMTBuilder(),
+                obligation,
+            )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("proof fallback unavailable", result.reason or "")
+        self.assertIn("ite", result.reason or "")
+        self.assertTrue(
+            any("proof fallback unavailable" in str(item.message) for item in caught)
+        )
 
     def test_simple_goal_uses_smt(self) -> None:
         packet = HandoffPacket(goal=Eq(Add(IntConst(1), IntConst(1)), IntConst(2)))
