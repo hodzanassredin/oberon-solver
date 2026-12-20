@@ -21,9 +21,11 @@ from .oberon_ast import (
     BoolLit,
     CallExpr,
     CallStmt,
+    Case,
     Contract,
     Expr,
     Field,
+    For,
     Ident,
     If,
     Index,
@@ -33,6 +35,7 @@ from .oberon_ast import (
     OldExpr,
     PointerTypeExpr,
     RecordTypeExpr,
+    Repeat,
     ResultExpr,
     Return,
     Stmt,
@@ -551,6 +554,14 @@ def _iter_stmts(stmts: list[Stmt]):
             yield from _iter_stmts(stmt.else_body)
         elif isinstance(stmt, While):
             yield from _iter_stmts(stmt.body)
+        elif isinstance(stmt, Case):
+            for branch in stmt.branches:
+                yield from _iter_stmts(branch.body)
+            yield from _iter_stmts(stmt.else_body)
+        elif isinstance(stmt, For):
+            yield from _iter_stmts(stmt.body)
+        elif isinstance(stmt, Repeat):
+            yield from _iter_stmts(stmt.body)
 
 
 def _iter_expr_calls(expr: Expr):
@@ -701,6 +712,22 @@ def compute_effects(module: ModuleInfo) -> None:
                 for cond, _ in stmt.branches:
                     visit_expression(pname, cond)
             elif isinstance(stmt, While):
+                visit_expression(pname, stmt.cond)
+            elif isinstance(stmt, Case):
+                visit_expression(pname, stmt.expr)
+                for branch in stmt.branches:
+                    for label in branch.labels:
+                        visit_expression(pname, label.start)
+                        if label.end is not None:
+                            visit_expression(pname, label.end)
+            elif isinstance(stmt, For):
+                if stmt.var.name in module.globals:
+                    direct[pname].add(stmt.var.name)
+                visit_expression(pname, stmt.start)
+                visit_expression(pname, stmt.end)
+                if stmt.step is not None:
+                    visit_expression(pname, stmt.step)
+            elif isinstance(stmt, Repeat):
                 visit_expression(pname, stmt.cond)
             elif isinstance(stmt, Return):
                 if stmt.value is not None:

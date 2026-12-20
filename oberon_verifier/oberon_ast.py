@@ -213,6 +213,45 @@ class While(Stmt):
 
 
 @dataclass
+class CaseLabel:
+    start: Expr
+    end: Optional[Expr] = None
+
+
+@dataclass
+class CaseBranch:
+    labels: list[CaseLabel]
+    body: list[Stmt]
+    pos: Pos
+
+
+@dataclass
+class Case(Stmt):
+    expr: Expr
+    branches: list[CaseBranch]
+    else_body: list[Stmt]
+    has_else: bool
+    pos: Pos
+
+
+@dataclass
+class For(Stmt):
+    var: Ident
+    start: Expr
+    end: Expr
+    step: Optional[Expr]
+    body: list[Stmt]
+    pos: Pos
+
+
+@dataclass
+class Repeat(Stmt):
+    body: list[Stmt]
+    cond: Expr
+    pos: Pos
+
+
+@dataclass
 class Return(Stmt):
     value: Optional[Expr]
     pos: Pos

@@ -23,12 +23,14 @@ from .fol import (
     unfold,
     validate_definitions,
 )
-from .proof_kernel import (
-    KernelResult,
-    ProofKernel,
+from .proof_json import count_proof_nodes, proof_from_dict, proof_to_dict
+from .proof_kernel import KernelError, KernelResult, ProofKernel
+from .proof_oracle import (
+    Certification,
+    OracleError,
+    ProofCertifier,
     Smt,
-    proof_from_dict,
-    proof_to_dict,
+    SmtOracle,
 )
 
 
@@ -251,6 +253,10 @@ class ProofOutcome:
     classification: Optional[Classification] = None
     message: str = ""
     cached: bool = False
+    smt_checks: int = 0
+    smt_log: list[str] = field(default_factory=list)
+    oracle_lemmas: dict[str, Expr] = field(default_factory=dict)
+    structural_proof: Optional[object] = None
 
 
 class ProofEngine:
@@ -271,6 +277,46 @@ class ProofEngine:
         self.max_proof_nodes = max_proof_nodes
         self.z3_path = z3_path
 
+    def _check_candidate(
+        self,
+        proof,
+        packet: HandoffPacket,
+        context: dict[str, Expr],
+        kernel: ProofKernel,
+    ) -> tuple[Optional[KernelResult], Optional[Certification], str]:
+        try:
+            nodes = count_proof_nodes(proof)
+        except (TypeError, ValueError) as exc:
+            return None, None, str(exc)
+        if nodes > self.max_proof_nodes:
+            return (
+                None,
+                None,
+                f"proof has {nodes} nodes, exceeding the limit {self.max_proof_nodes}",
+            )
+        oracle = SmtOracle(timeout_ms=self.timeout_ms, z3_path=self.z3_path)
+        certifier = ProofCertifier(packet.definitions, oracle)
+        try:
+            cert = certifier.certify(
+                proof,
+                packet.variables,
+                context,
+                packet.goal,
+            )
+        except (KernelError, OracleError, ValueError, TypeError) as exc:
+            return None, None, str(exc)
+        final_context = dict(context)
+        final_context.update(cert.lemmas)
+        result = kernel.check(
+            cert.proof,
+            packet.variables,
+            final_context,
+            packet.goal,
+        )
+        if not result.ok:
+            return result, cert, result.error or "kernel rejected the proof term"
+        return result, cert, ""
+
     def prove(self, packet: HandoffPacket) -> ProofOutcome:
         definitions = validate_definitions(packet.definitions)
         original_context = packet.all_named_formulas()
@@ -278,9 +324,7 @@ class ProofEngine:
         key = packet_key(packet)
         kernel = ProofKernel(
             packet.definitions,
-            timeout_ms=self.timeout_ms,
             max_proof_nodes=self.max_proof_nodes,
-            z3_path=self.z3_path,
         )
 
         # Cached closed lemmas are available as trusted library lemmas.  They
@@ -306,6 +350,7 @@ class ProofEngine:
             method: str,
             attempts: int,
             result: KernelResult,
+            cert: Certification,
             *,
             cached: bool = False,
         ) -> ProofOutcome:
@@ -330,21 +375,28 @@ class ProofEngine:
                 kernel_result=result,
                 classification=classification,
                 cached=cached,
+                smt_checks=cert.smt_checks,
+                smt_log=list(cert.smt_log),
+                oracle_lemmas=dict(cert.lemmas),
+                structural_proof=cert.proof,
             )
 
-        # 1. Exact proof cache.  Re-check the cached proof before trusting it.
+        # 1. Exact proof cache.  Re-certify and re-check the cached proof.
         if self.cache is not None:
             cached_proof = self.cache.lookup_proof(key)
             if cached_proof is not None:
                 try:
                     proof = proof_from_dict(cached_proof)
-                    result = kernel.check(
+                except (ValueError, TypeError):
+                    proof = None
+                if proof is not None:
+                    result, cert, error = self._check_candidate(
                         proof,
-                        packet.variables,
+                        packet,
                         agent_context,
-                        packet.goal,
+                        kernel,
                     )
-                    if result.ok:
+                    if result is not None and cert is not None and result.ok:
                         return ProofOutcome(
                             "proved",
                             "cache",
@@ -353,10 +405,15 @@ class ProofEngine:
                             kernel_result=result,
                             classification=classification,
                             cached=True,
-                            message="exact proof reused from cache and re-checked by kernel",
+                            message=(
+                                "exact proof reused from cache, re-certified "
+                                "by the oracle and re-checked by the kernel"
+                            ),
+                            smt_checks=cert.smt_checks,
+                            smt_log=list(cert.smt_log),
+                            oracle_lemmas=dict(cert.lemmas),
+                            structural_proof=cert.proof,
                         )
-                except (ValueError, TypeError):
-                    pass
 
         # 2. A closed goal can be discharged directly by a cached closed lemma.
         normalized_goal = unfold(packet.goal, definitions)
@@ -365,8 +422,13 @@ class ProofEngine:
             if formula_key(cformula) != goal_key:
                 continue
             proof = Smt(using=(cname,))
-            result = kernel.check(proof, packet.variables, agent_context, packet.goal)
-            if result.ok:
+            result, cert, error = self._check_candidate(
+                proof,
+                packet,
+                agent_context,
+                kernel,
+            )
+            if result is not None and cert is not None and result.ok:
                 return ProofOutcome(
                     "proved",
                     "cached_lemma",
@@ -376,34 +438,36 @@ class ProofEngine:
                     classification=classification,
                     cached=True,
                     message=f"goal is a cached closed lemma ({cname})",
+                    smt_checks=cert.smt_checks,
+                    smt_log=list(cert.smt_log),
+                    oracle_lemmas=dict(cert.lemmas),
+                    structural_proof=cert.proof,
                 )
 
-        # 3. Simple goals: try Z3 directly (through the kernel).
+        # 3. Simple goals: try the SMT oracle directly.
         if classification.method == "smt":
-            using = tuple(original_context.keys())
-            proof = Smt(using=using)
-            result = kernel.check(
+            proof = Smt(using=tuple(original_context.keys()))
+            result, cert, error = self._check_candidate(
                 proof,
-                packet.variables,
+                packet,
                 original_context,
-                packet.goal,
+                kernel,
             )
-            if result.ok:
-                return success(proof, "smt", 1, result)
-            # Try again with cached lemmas available.  This is still a kernel
-            # check; cached lemmas are part of the context.
+            if result is not None and cert is not None and result.ok:
+                return success(proof, "smt", 1, result, cert)
+            # Try again with cached lemmas available.
             if cached_extra_lemmas:
                 proof = Smt(using=tuple(agent_context.keys()))
-                result = kernel.check(
+                result, cert, error = self._check_candidate(
                     proof,
-                    packet.variables,
+                    packet,
                     agent_context,
-                    packet.goal,
+                    kernel,
                 )
-                if result.ok:
-                    return success(proof, "smt", 1, result)
+                if result is not None and cert is not None and result.ok:
+                    return success(proof, "smt", 1, result, cert)
 
-        # 4. Agent loop: propose -> kernel -> error feedback -> propose.
+        # 4. Agent loop: propose -> certify/check -> error feedback -> propose.
         agent = self.agent
         if agent is None:
             from .proof_agent import HeuristicAgent
@@ -417,6 +481,7 @@ class ProofEngine:
         feedback: Optional[str] = None
         attempts = 0
         last_result: Optional[KernelResult] = None
+        last_cert: Optional[Certification] = None
         for _ in range(self.max_attempts):
             attempts += 1
             try:
@@ -431,16 +496,23 @@ class ProofEngine:
                 )
             if candidate is None:
                 break
-            result = kernel.check(
+            result, cert, error = self._check_candidate(
                 candidate,
-                packet.variables,
+                packet,
                 agent_context,
-                packet.goal,
+                kernel,
             )
             last_result = result
-            if result.ok:
-                return success(candidate, "agent+kernel", attempts, result)
-            feedback = result.error or "kernel rejected the proof term"
+            last_cert = cert
+            if result is not None and cert is not None and result.ok:
+                return success(
+                    candidate,
+                    "agent+kernel",
+                    attempts,
+                    result,
+                    cert,
+                )
+            feedback = error or "kernel rejected the proof term"
 
         message = feedback or "agent could not propose a proof"
         return ProofOutcome(
@@ -450,6 +522,10 @@ class ProofEngine:
             kernel_result=last_result,
             classification=classification,
             message=message,
+            smt_checks=last_cert.smt_checks if last_cert is not None else 0,
+            smt_log=list(last_cert.smt_log) if last_cert is not None else [],
+            oracle_lemmas=dict(last_cert.lemmas) if last_cert is not None else {},
+            structural_proof=last_cert.proof if last_cert is not None else None,
         )
 
 

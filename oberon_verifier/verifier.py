@@ -22,14 +22,19 @@ from .oberon_ast import (
     BoolLit,
     CallExpr,
     CallStmt,
+    Case,
+    CaseBranch,
+    CaseLabel,
     Contract,
     Expr,
     Field,
+    For,
     Ident,
     If,
     Index,
     IntLit,
     OldExpr,
+    Repeat,
     ResultExpr,
     Return,
     Stmt,
@@ -195,6 +200,7 @@ class ProcedureVerifier:
         self.obligations: list[Obligation] = []
         self._seq = 0
         self.old_env: dict[str, Value] = {}
+        self._for_counter = 0
 
     # -- obligations -------------------------------------------------------
     def add_obligation(
@@ -643,6 +649,12 @@ class ProcedureVerifier:
             return self.exec_if(stmt, state)
         if isinstance(stmt, While):
             return self.exec_while(stmt, state)
+        if isinstance(stmt, Case):
+            return self.exec_case(stmt, state)
+        if isinstance(stmt, For):
+            return self.exec_for(stmt, state)
+        if isinstance(stmt, Repeat):
+            return self.exec_repeat(stmt, state)
         if isinstance(stmt, CallStmt):
             if self.exec_explicit_invariant_call(stmt, state):
                 return [state]
@@ -653,6 +665,253 @@ class ProcedureVerifier:
         if isinstance(stmt, Return):
             return self.exec_return(stmt, state)
         raise SemanticError("unsupported statement", getattr(stmt, "pos", Pos(0, 0)).line, getattr(stmt, "pos", Pos(0, 0)).col)
+
+    def _case_label_const(
+        self,
+        expr: Expr,
+        expected: str,
+    ) -> tuple[int | bool, str]:
+        cv = const_eval(expr, self.proc.consts)
+        if cv.type.kind != expected:
+            raise SemanticError(
+                f"CASE label has type {cv.type.name}, expected {expected}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        return cv.value, expected
+
+    def exec_case(self, stmt: Case, state: State) -> list[State]:
+        expr_value = self.eval_expr(
+            stmt.expr,
+            state.env,
+            state.assumptions,
+            emit_obligations=True,
+        )
+        if not isinstance(expr_value, ScalarVal):
+            raise SemanticError(
+                "CASE expression must be a scalar INTEGER or BOOLEAN",
+                stmt.expr.pos.line,
+                stmt.expr.pos.col,
+            )
+        kind = expr_value.type.kind
+        if kind not in {"int", "bool"}:
+            raise SemanticError(
+                "CASE expression must be an INTEGER or BOOLEAN",
+                stmt.expr.pos.line,
+                stmt.expr.pos.col,
+            )
+        term = expr_value.term
+
+        conditions: list[str] = []
+        bool_seen: set[bool] = set()
+        intervals: list[tuple[int, int]] = []
+        for branch in stmt.branches:
+            branch_terms: list[str] = []
+            for label in branch.labels:
+                start, _ = self._case_label_const(label.start, kind)
+                if label.end is not None:
+                    if kind != "int":
+                        raise SemanticError(
+                            "a CASE label range requires an INTEGER selector",
+                            label.start.pos.line,
+                            label.start.pos.col,
+                        )
+                    end, _ = self._case_label_const(label.end, "int")
+                    a, b = int(start), int(end)
+                    if a > b:
+                        raise SemanticError(
+                            f"empty CASE label range {a}..{b}",
+                            label.start.pos.line,
+                            label.start.pos.col,
+                        )
+                    for lo, hi in intervals:
+                        if not (b < lo or a > hi):
+                            raise SemanticError(
+                                "overlapping CASE labels are not allowed",
+                                label.start.pos.line,
+                                label.start.pos.col,
+                            )
+                    intervals.append((a, b))
+                    branch_terms.append(
+                        f"(and (>= {term} {smt_int(a)}) (<= {term} {smt_int(b)}))"
+                    )
+                else:
+                    if kind == "bool":
+                        value = bool(start)
+                        if value in bool_seen:
+                            raise SemanticError(
+                                "duplicate CASE label",
+                                label.start.pos.line,
+                                label.start.pos.col,
+                            )
+                        bool_seen.add(value)
+                        branch_terms.append(
+                            f"(= {term} {smt_bool(value)})"
+                        )
+                    else:
+                        value = int(start)
+                        for lo, hi in intervals:
+                            if lo <= value <= hi:
+                                raise SemanticError(
+                                    "overlapping CASE labels are not allowed",
+                                    label.start.pos.line,
+                                    label.start.pos.col,
+                                )
+                        intervals.append((value, value))
+                        branch_terms.append(f"(= {term} {smt_int(value)})")
+            if not branch_terms:
+                raise SemanticError(
+                    "CASE branch has no labels",
+                    branch.pos.line,
+                    branch.pos.col,
+                )
+            conditions.append(smt_or(branch_terms))
+
+        if not stmt.has_else:
+            self.add_obligation(
+                "case_exhaustive",
+                stmt.pos,
+                state.assumptions,
+                smt_or(conditions),
+                label="CASE exhaustive",
+                description="CASE selector matches at least one branch",
+            )
+
+        results: list[State] = []
+        previous: list[str] = []
+        for branch, condition in zip(stmt.branches, conditions):
+            branch_state = state.clone()
+            for prev in previous:
+                branch_state.assumptions.append(smt_not(prev))
+            branch_state.assumptions.append(condition)
+            results.extend(self.exec_block(branch.body, branch_state))
+            previous.append(condition)
+
+        if stmt.has_else:
+            else_state = state.clone()
+            for condition in previous:
+                else_state.assumptions.append(smt_not(condition))
+            results.extend(self.exec_block(stmt.else_body, else_state))
+        return results
+
+    def exec_for(self, stmt: For, state: State) -> list[State]:
+        control_name = stmt.var.name
+        if control_name not in state.env:
+            raise SemanticError(
+                f"FOR control variable {control_name!r} is not a variable",
+                stmt.var.pos.line,
+                stmt.var.pos.col,
+            )
+        control_value = state.env[control_name]
+        if not isinstance(control_value, ScalarVal) or control_value.type.kind != "int":
+            raise SemanticError(
+                "FOR control variable must have type INTEGER",
+                stmt.var.pos.line,
+                stmt.var.pos.col,
+            )
+        if control_name in self.modified_vars_in_statements(stmt.body):
+            raise SemanticError(
+                "the FOR control variable must not be modified inside the loop body",
+                stmt.var.pos.line,
+                stmt.var.pos.col,
+            )
+        start_value = self.eval_expr(
+            stmt.start,
+            state.env,
+            state.assumptions,
+            emit_obligations=True,
+        )
+        start_term = self.require_int(start_value, stmt.start, "FOR start value")
+        end_value = self.eval_expr(
+            stmt.end,
+            state.env,
+            state.assumptions,
+            emit_obligations=True,
+        )
+        end_term = self.require_int(end_value, stmt.end, "FOR end value")
+        if stmt.step is None:
+            step = 1
+        else:
+            step_value = const_eval(stmt.step, self.proc.consts)
+            if step_value.type.kind != "int":
+                raise SemanticError(
+                    "FOR BY step must be an INTEGER constant",
+                    stmt.step.pos.line,
+                    stmt.step.pos.col,
+                )
+            step = int(step_value.value)
+            if step == 0:
+                raise SemanticError(
+                    "FOR BY step must not be zero",
+                    stmt.step.pos.line,
+                    stmt.step.pos.col,
+                )
+
+        # Snapshot the bounds once, as in the Oberon FOR semantics.  The
+        # synthetic loop uses private, non-source identifiers for the snapshots.
+        self._for_counter += 1
+        suffix = self._for_counter
+        start_name = f"$for_start_{suffix}"
+        end_name = f"$for_end_{suffix}"
+        state.env[start_name] = ScalarVal(start_term, INT)
+        state.env[end_name] = ScalarVal(end_term, INT)
+        state.env[control_name] = ScalarVal(start_term, INT)
+
+        control = Ident(control_name, stmt.var.pos)
+        start_ref = Ident(start_name, stmt.pos)
+        end_ref = Ident(end_name, stmt.pos)
+        cond = BinOp(
+            "<=" if step > 0 else ">=",
+            control,
+            end_ref,
+            stmt.pos,
+        )
+        auto_invariant = Assert(
+            BinOp(
+                ">=" if step > 0 else "<=",
+                Ident(control_name, stmt.var.pos),
+                start_ref,
+                stmt.pos,
+            ),
+            IntLit(110, stmt.pos),
+            stmt.pos,
+        )
+        increment = Assign(
+            Ident(control_name, stmt.var.pos),
+            BinOp("+", Ident(control_name, stmt.var.pos), IntLit(step, stmt.pos), stmt.pos),
+            stmt.pos,
+        )
+        synthetic_body = [auto_invariant, *stmt.body, increment]
+        synthetic = While(cond, synthetic_body, stmt.pos)
+        exit_states = self.exec_while(synthetic, state)
+
+        # In Oberon-07 the value of a FOR control variable is undefined after
+        # the loop; make that explicit by havocking it.
+        for out in exit_states:
+            if control_name in out.env:
+                out.env[control_name] = self.fresh_value(
+                    INT,
+                    f"{self.proc.name}_{control_name}_for_post",
+                    f"{self.proc.name}:{control_name} (after FOR)",
+                )
+        return exit_states
+
+    def exec_repeat(self, stmt: Repeat, state: State) -> list[State]:
+        # REPEAT S UNTIL C is S; WHILE ~C DO S END.  Leading invariant
+        # ASSERTs are proof invariants: the first iteration is plain S, and
+        # the synthetic WHILE checks the invariants after it and preserves
+        # them on later iterations.
+        synthetic = While(
+            UnOp("~", stmt.cond, stmt.cond.pos),
+            stmt.body,
+            stmt.pos,
+        )
+        _, _, first_body = self.split_loop_invariants(synthetic)
+        first_states = self.exec_block(first_body, state)
+        results: list[State] = []
+        for first in first_states:
+            results.extend(self.exec_while(synthetic, first))
+        return results
 
     def exec_if(self, stmt: If, state: State) -> list[State]:
         results: list[State] = []
@@ -722,7 +981,7 @@ class ProcedureVerifier:
             break
         if not invariants:
             raise SemanticError(
-                "WHILE loop needs leading invariant ASSERTs with trap codes 110-119 "
+                "loop needs leading invariant ASSERTs with trap codes 110-119 "
                 "at the beginning of its body",
                 stmt.pos.line,
                 stmt.pos.col,
@@ -908,6 +1167,15 @@ class ProcedureVerifier:
                         walk(branch_body)
                     walk(stmt.else_body)
                 elif isinstance(stmt, While):
+                    walk(stmt.body)
+                elif isinstance(stmt, Case):
+                    for branch in stmt.branches:
+                        walk(branch.body)
+                    walk(stmt.else_body)
+                elif isinstance(stmt, For):
+                    modified.add(stmt.var.name)
+                    walk(stmt.body)
+                elif isinstance(stmt, Repeat):
                     walk(stmt.body)
 
         walk(stmts)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -13,6 +14,7 @@ from oberon_verifier.fol import (
     Add,
     And,
     App,
+    BoolConst,
     Definition,
     Eq,
     Forall,
@@ -35,16 +37,20 @@ from oberon_verifier.proof_engine import (
     ProofEngine,
     classify_packet,
 )
-from oberon_verifier.proof_kernel import (
-    ForallElim,
-    Have,
-    Induction,
-    ProofKernel,
-    Smt,
+from oberon_verifier.proof_json import (
     count_proof_nodes,
     proof_from_dict,
     proof_to_dict,
 )
+from oberon_verifier.proof_kernel import (
+    ForallElim,
+    Have,
+    Hyp,
+    Induction,
+    OracleLemma,
+    ProofKernel,
+)
+from oberon_verifier.proof_oracle import Smt
 from oberon_verifier.smt import find_z3
 from oberon_verifier.errors import SolverError
 
@@ -84,27 +90,39 @@ class PacketTests(unittest.TestCase):
 @unittest.skipUnless(z3_available(), "Z3 is not available; run scripts/fetch_z3.sh")
 class KernelTests(unittest.TestCase):
     def kernel(self) -> ProofKernel:
-        return ProofKernel([], timeout_ms=10000)
+        return ProofKernel([], max_proof_nodes=5000)
 
-    def test_simple_ground_smt(self) -> None:
+    def test_oracle_lemma_rule(self) -> None:
         kernel = self.kernel()
         goal = Eq(Add(IntConst(1), IntConst(1)), IntConst(2))
-        result = kernel.check(Smt(), {}, {}, goal)
+        lemma = Implies(BoolConst(True), goal)
+        result = kernel.check(
+            OracleLemma("arith"),
+            {},
+            {"arith": lemma},
+            goal,
+        )
         self.assertTrue(result.ok, result.error)
-        self.assertEqual(result.smt_checks, 1)
 
-    def test_false_goal_is_rejected(self) -> None:
+    def test_hyp_rule_and_wrong_lemma_rejection(self) -> None:
         kernel = self.kernel()
-        result = kernel.check(Smt(), {}, {}, Eq(IntConst(1), IntConst(2)))
+        goal = Eq(IntConst(0), IntConst(0))
+        self.assertTrue(kernel.check(Hyp("h"), {}, {"h": goal}, goal).ok)
+        result = kernel.check(
+            OracleLemma("arith"),
+            {},
+            {"arith": Implies(BoolConst(True), Eq(IntConst(1), IntConst(1)))},
+            Eq(IntConst(0), IntConst(0)),
+        )
         self.assertFalse(result.ok)
-        self.assertIn("SMT step failed", result.error or "")
+        self.assertIn("consequent", result.error or "")
 
     def test_forall_elim(self) -> None:
         x = Var("x", INT)
         y = Var("y", INT)
         h = Forall(x, Gt(Add(x, IntConst(1)), x))
         goal = Gt(Add(y, IntConst(1)), y)
-        proof = Have("inst", ForallElim("h", y), Smt(using=("inst",)))
+        proof = Have("inst", ForallElim("h", y), Hyp("inst"))
         result = self.kernel().check(proof, {"y": INT}, {"h": h}, goal)
         self.assertTrue(result.ok, result.error)
 
@@ -112,7 +130,7 @@ class KernelTests(unittest.TestCase):
         b = Var("b", BOOL)
         x = Var("x", INT)
         h = Forall(b, Eq(b, b))
-        proof = Have("inst", ForallElim("h", x), Smt())
+        proof = Have("inst", ForallElim("h", x), Hyp("h"))
         result = self.kernel().check(
             proof,
             {"x": INT},
@@ -125,16 +143,54 @@ class KernelTests(unittest.TestCase):
     def test_induction_rule(self) -> None:
         n = Var("n", INT)
         goal = Forall(n, Implies(Ge(n, IntConst(0)), Gt(Add(n, IntConst(1)), n)))
-        proof = Induction(fresh="k", ih_name="ih", base=Smt(), step=Smt())
-        result = self.kernel().check(proof, {}, {}, goal)
+        base_goal = Gt(Add(IntConst(0), IntConst(1)), IntConst(0))
+        k = Var("k", INT)
+        step_goal = Gt(Add(Add(k, IntConst(1)), IntConst(1)), Add(k, IntConst(1)))
+        assumptions = {
+            "base_lem": Implies(BoolConst(True), base_goal),
+            "step_lem": Forall(k, Implies(Ge(k, IntConst(0)), step_goal)),
+        }
+        proof = Induction(
+            fresh="k",
+            ih_name="ih",
+            base=OracleLemma("base_lem"),
+            step=OracleLemma(
+                "step_lem",
+                terms=(Var("k", INT),),
+                hypotheses=("ih_domain",),
+            ),
+        )
+        result = self.kernel().check(proof, {}, assumptions, goal)
         self.assertTrue(result.ok, result.error)
 
-    def test_false_induction_is_rejected(self) -> None:
+    def test_induction_without_matching_lemma_is_rejected(self) -> None:
         n = Var("n", INT)
-        goal = Forall(n, Implies(Ge(n, IntConst(0)), Gt(IntConst(0), Add(n, IntConst(1)))))
-        proof = Induction(fresh="k", ih_name="ih", base=Smt(), step=Smt())
+        goal = Forall(n, Implies(Ge(n, IntConst(0)), Gt(Add(n, IntConst(1)), n)))
+        proof = Induction(
+            fresh="k",
+            ih_name="ih",
+            base=OracleLemma("missing"),
+            step=OracleLemma("missing"),
+        )
         result = self.kernel().check(proof, {}, {}, goal)
         self.assertFalse(result.ok)
+        self.assertIn("unknown oracle lemma", result.error or "")
+
+
+class KernelBoundaryTests(unittest.TestCase):
+    def test_kernel_does_not_import_smt_or_z3(self) -> None:
+        source = (ROOT / "oberon_verifier" / "proof_kernel.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        modules: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                modules.add(node.module or "")
+        self.assertFalse(any("smt" in module.lower() for module in modules))
+        self.assertFalse(any("z3" in module.lower() for module in modules))
+        self.assertNotIn("run_smt2", source)
+        self.assertNotIn("z3", source.lower())
 
 
 @unittest.skipUnless(z3_available(), "Z3 is not available; run scripts/fetch_z3.sh")
@@ -150,7 +206,9 @@ class EngineTests(unittest.TestCase):
         self.assertIsNotNone(outcome.kernel_result)
         assert outcome.kernel_result is not None
         self.assertTrue(outcome.kernel_result.ok)
-        self.assertGreater(outcome.kernel_result.smt_checks, 0)
+        self.assertGreater(outcome.smt_checks, 0)
+        self.assertTrue(outcome.oracle_lemmas)
+        self.assertIsNotNone(outcome.structural_proof)
         self.assertIsNotNone(outcome.proof)
         # The proof term must survive JSON serialisation.
         assert outcome.proof is not None
@@ -219,6 +277,18 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(outcome.status, "proved", outcome.message)
         self.assertEqual(outcome.method, "smt")
         self.assertEqual(outcome.classification.method, "smt")
+        self.assertGreater(outcome.smt_checks, 0)
+        self.assertTrue(outcome.oracle_lemmas)
+        self.assertIsNotNone(outcome.structural_proof)
+
+    def test_false_goal_is_rejected(self) -> None:
+        packet = HandoffPacket(goal=Eq(IntConst(1), IntConst(2)))
+        outcome = ProofEngine(
+            agent=HeuristicAgent(),
+            max_attempts=1,
+        ).prove(packet)
+        self.assertEqual(outcome.status, "unproven")
+        self.assertIn("SMT step failed", outcome.message)
 
     def test_proof_cli_goal114(self) -> None:
         out = io.StringIO()

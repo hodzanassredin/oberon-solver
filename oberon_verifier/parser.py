@@ -13,9 +13,13 @@ from .oberon_ast import (
     BoolLit,
     CallExpr,
     CallStmt,
+    Case,
+    CaseBranch,
+    CaseLabel,
     ConstDecl,
     Field,
     FieldDecl,
+    For,
     Ident,
     If,
     Index,
@@ -28,6 +32,7 @@ from .oberon_ast import (
     ProcDecl,
     Receiver,
     RecordTypeExpr,
+    Repeat,
     ResultExpr,
     Return,
     TypeDecl,
@@ -378,10 +383,16 @@ class Parser:
             return self.parse_if()
         if self.at("WHILE"):
             return self.parse_while()
+        if self.at("CASE"):
+            return self.parse_case()
+        if self.at("FOR"):
+            return self.parse_for()
+        if self.at("REPEAT"):
+            return self.parse_repeat()
         if self.at("RETURN"):
             return self.parse_return()
-        if self.at("CASE") or self.at("FOR") or self.at("REPEAT") or self.at("WITH"):
-            self.error(f"statement {self.peek().kind!r} is not supported in the Phase-1 prototype")
+        if self.at("WITH"):
+            self.error("statement 'WITH' is not supported in the prototype")
         if self.at("IDENT"):
             designator = self.parse_designator()
             if self.accept(":="):
@@ -425,9 +436,64 @@ class Parser:
         self.expect("END")
         return While(cond, body, Pos(start.line, start.col))
 
+    def parse_case(self):
+        start = self.expect("CASE")
+        expr = self.parse_expression()
+        self.expect("OF")
+        branches: list[CaseBranch] = []
+        while not self.at("ELSE") and not self.at("END") and not self.at("EOF"):
+            while self.accept("|"):
+                pass
+            if self.at("ELSE") or self.at("END") or self.at("EOF"):
+                break
+            labels: list[CaseLabel] = []
+            while True:
+                label_start = self.parse_expression()
+                label_end = None
+                if self.accept(".."):
+                    label_end = self.parse_expression()
+                labels.append(CaseLabel(label_start, label_end))
+                if not self.accept(","):
+                    break
+            self.expect(":")
+            pos = Pos(start.line, start.col)
+            body = self.parse_stmt_list({"|", "ELSE", "END"})
+            branches.append(CaseBranch(labels, body, pos))
+        has_else = self.accept("ELSE")
+        else_body: list = []
+        if has_else:
+            else_body = self.parse_stmt_list({"END"})
+        self.expect("END")
+        return Case(expr, branches, else_body, has_else, Pos(start.line, start.col))
+
+    def parse_for(self):
+        start = self.expect("FOR")
+        if not self.at("IDENT"):
+            self.error("FOR expects a control variable")
+        tok = self.advance()
+        control = Ident(str(tok.value), Pos(tok.line, tok.col))
+        self.expect(":=")
+        start_expr = self.parse_expression()
+        self.expect("TO")
+        end_expr = self.parse_expression()
+        step = None
+        if self.accept("BY"):
+            step = self.parse_expression()
+        self.expect("DO")
+        body = self.parse_stmt_list({"END"})
+        self.expect("END")
+        return For(control, start_expr, end_expr, step, body, Pos(start.line, start.col))
+
+    def parse_repeat(self):
+        start = self.expect("REPEAT")
+        body = self.parse_stmt_list({"UNTIL"})
+        self.expect("UNTIL")
+        cond = self.parse_expression()
+        return Repeat(body, cond, Pos(start.line, start.col))
+
     def parse_return(self):
         start = self.expect("RETURN")
-        if self.peek().kind in {";", "END", "ELSIF", "ELSE", "EOF"}:
+        if self.peek().kind in {";", "END", "ELSIF", "ELSE", "|", "UNTIL", "EOF"}:
             return Return(None, Pos(start.line, start.col))
         value = self.parse_expression()
         return Return(value, Pos(start.line, start.col))

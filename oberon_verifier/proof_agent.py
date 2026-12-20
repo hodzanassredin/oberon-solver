@@ -41,16 +41,15 @@ from .fol import (
     validate_definitions,
 )
 from .proof_engine import HandoffPacket
+from .proof_json import proof_from_dict
 from .proof_kernel import (
     ForallElim,
     ForallIntro,
     Have,
     ImpliesIntro,
     Induction,
-    Smt,
-    SmtClaim,
-    proof_from_dict,
 )
+from .proof_oracle import Smt, SmtClaim
 
 
 def _all_var_names(expr: Expr, out: set[str]) -> None:
