@@ -53,7 +53,7 @@ from .semantics import (
     invariant_info_for,
     root_ident,
 )
-from .fol import App as FolApp, BoolConst as FolBoolConst
+from .fol import App as FolApp, BoolConst as FolBoolConst, formula_key
 from .proof_engine import HandoffPacket, ProofEngine
 from .smt import (
     Obligation,
@@ -65,7 +65,14 @@ from .smt import (
     smt_int,
     smt_or,
 )
-from .smt_fol import FolConversionError, smt_term_to_fol, used_fol_variables
+from .smt_fol import (
+    FolConversionError,
+    NamedSpecCall,
+    canonical_smt_term,
+    smt_term_to_fol,
+    used_fol_variables,
+)
+from .spec_fol import spec_function_definitions
 from .typesys import (
     BOOL,
     INT,
@@ -207,6 +214,13 @@ class ProcedureVerifier:
         self._for_counter = 0
         self._quantifier_counter = 0
         self._spec_call_stack: list[str] = []
+        builder.spec_named_terms = {}
+        try:
+            builder.spec_definitions = spec_function_definitions(self.module)
+            builder.spec_named_enabled = True
+        except (ValueError, TypeError, KeyError):
+            builder.spec_definitions = []
+            builder.spec_named_enabled = False
 
     # -- obligations -------------------------------------------------------
     def add_obligation(
@@ -2301,7 +2315,52 @@ class ProcedureVerifier:
                 expr.pos.line,
                 expr.pos.col,
             )
+        if getattr(self.builder, "spec_named_enabled", False):
+            self._record_named_spec_call(function, actual_values, result)
         return result
+
+    def _record_named_spec_call(
+        self,
+        function,
+        actual_values: list[Value],
+        result: Value,
+    ) -> None:
+        """Remember the named helper call behind an inlined SMT term.
+
+        The direct Z3 path continues to use the inlined term.  Proof handoff
+        can replace that exact subterm by ``AllLess(a, lo, key)`` and send the
+        formal helper definitions separately.
+        """
+        try:
+            result_key = canonical_smt_term(result.term)
+            if not result_key.startswith("("):
+                return
+            arg_terms = tuple(value.term for value in actual_values)
+            if result_key in {canonical_smt_term(term) for term in arg_terms}:
+                return
+            if not isinstance(function.return_type, PrimType):
+                return
+            ret_sort = "Bool" if function.return_type.kind == "bool" else "Int"
+            array_lengths = tuple(
+                value.length if isinstance(value, ArrayVal) else None
+                for value in actual_values
+            )
+            named = NamedSpecCall(
+                function.name,
+                arg_terms,
+                array_lengths,
+                ret_sort,
+            )
+        except (FolConversionError, ValueError, TypeError):
+            return
+        named_terms = self.builder.spec_named_terms
+        existing = named_terms.get(result_key)
+        if existing is None or existing == named:
+            named_terms[result_key] = named
+        else:
+            # The same inlined term came from two different calls.  Keeping
+            # either one would be a guess; fall back to the expanded form.
+            named_terms.pop(result_key, None)
 
     def eval_user_function_call(
         self,
@@ -2603,28 +2662,59 @@ def _packet_for_obligation(
     builder: SMTBuilder,
 ) -> Optional[HandoffPacket]:
     declarations = builder.declarations
+    named_terms = getattr(builder, "spec_named_terms", None) or None
+    definitions = getattr(builder, "spec_definitions", [])
     converted: list = []
     assumptions: dict = {}
+    constraints: list = []
     counter = 0
     try:
         for assumption in obligation.assumptions:
             if assumption == "true":
                 continue
-            formula = smt_term_to_fol(assumption, declarations)
+            formula = smt_term_to_fol(
+                assumption,
+                declarations,
+                named_terms=named_terms,
+                constraints=constraints,
+            )
             for conjunct in _fol_conjuncts(formula):
                 counter += 1
                 assumptions[f"h_{counter}"] = conjunct
                 converted.append(conjunct)
-        goal = smt_term_to_fol(obligation.goal, declarations)
+        goal = smt_term_to_fol(
+            obligation.goal,
+            declarations,
+            named_terms=named_terms,
+            constraints=constraints,
+        )
     except FolConversionError:
         return None
     converted.append(goal)
+
+    # Helper definitions use LEN on their formal array parameters.  Connect
+    # those Len terms to the concrete array lengths known to the verifier.
+    existing = {formula_key(formula) for formula in assumptions.values()}
+    for constraint in constraints:
+        key = formula_key(constraint)
+        if key in existing:
+            continue
+        existing.add(key)
+        counter += 1
+        name = f"len_constraint_{counter}"
+        while name in assumptions:
+            counter += 1
+            name = f"len_constraint_{counter}"
+        assumptions[name] = constraint
+        converted.append(constraint)
+
     try:
         variables = used_fol_variables(converted)
     except FolConversionError:
         return None
     packet = HandoffPacket(
         goal=goal,
+        definitions=definitions,
         variables=variables,
         assumptions=assumptions,
     )
@@ -2665,11 +2755,20 @@ def _solve_obligation(
             if direct.status in {"proved", "failed"}:
                 return direct
             if outcome is not None:
+                detail = outcome.message or "no proof"
+                if outcome.attempts:
+                    marker = "agent attempted, no proof"
+                    if marker in detail:
+                        reason = f"proof engine: {detail}"
+                    else:
+                        reason = f"proof engine: {marker}: {detail}"
+                else:
+                    reason = f"proof engine: no proof: {detail}"
                 return ObligationResult(
                     obligation,
                     "unknown",
                     [],
-                    reason=f"proof engine: {outcome.message}",
+                    reason=reason,
                     output=direct.output,
                 )
             return direct
@@ -2692,6 +2791,24 @@ def _solve_obligation(
             [],
             reason=f"proof engine (UNKNOWN fallback): {outcome.method}",
             output=outcome.message,
+        )
+    if outcome is not None:
+        detail = outcome.message or "no proof"
+        if outcome.attempts:
+            marker = "agent attempted, no proof"
+            if marker in detail:
+                suffix = detail
+            else:
+                suffix = f"{marker}: {detail}"
+        else:
+            suffix = f"proof engine attempted, no proof: {detail}"
+        reason = f"{direct.reason}; {suffix}" if direct.reason else suffix
+        return ObligationResult(
+            obligation,
+            "unknown",
+            [],
+            reason=reason,
+            output=direct.output,
         )
     return direct
 

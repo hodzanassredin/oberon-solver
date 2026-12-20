@@ -342,6 +342,74 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(result.status, "proved")
         self.assertIn("UNKNOWN fallback", result.reason or "")
 
+    def test_agent_failure_remains_unknown(self) -> None:
+        class UnknownSolver:
+            def check_obligation(self, builder, obligation):
+                return ObligationResult(
+                    obligation,
+                    "unknown",
+                    [],
+                    reason="simulated timeout",
+                )
+
+        class FailingAgent:
+            def propose(self, packet, feedback=None):
+                raise RuntimeError("agent crashed")
+
+        obligation = Obligation(
+            label="test",
+            kind="assert",
+            pos=Pos(1, 1),
+            assumptions=[],
+            goal="(forall ((x Int)) (=> (>= x 0) (> (+ x 1) x)))",
+            trap_code=None,
+            proc_name="P",
+            description="test",
+            seq=1,
+        )
+        result = _solve_obligation(
+            UnknownSolver(),
+            ProofEngine(agent=FailingAgent()),
+            SMTBuilder(),
+            obligation,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("agent attempted, no proof", result.reason or "")
+
+    def test_kernel_rejected_agent_proof_remains_unknown(self) -> None:
+        class UnknownSolver:
+            def check_obligation(self, builder, obligation):
+                return ObligationResult(
+                    obligation,
+                    "unknown",
+                    [],
+                    reason="simulated timeout",
+                )
+
+        class InvalidAgent:
+            def propose(self, packet, feedback=None):
+                return Hyp("missing_hypothesis")
+
+        obligation = Obligation(
+            label="test",
+            kind="assert",
+            pos=Pos(1, 1),
+            assumptions=[],
+            goal="(forall ((x Int)) (=> (>= x 0) (> (+ x 1) x)))",
+            trap_code=None,
+            proc_name="P",
+            description="test",
+            seq=1,
+        )
+        result = _solve_obligation(
+            UnknownSolver(),
+            ProofEngine(agent=InvalidAgent()),
+            SMTBuilder(),
+            obligation,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("agent attempted, no proof", result.reason or "")
+
     def test_simple_goal_uses_smt(self) -> None:
         packet = HandoffPacket(goal=Eq(Add(IntConst(1), IntConst(1)), IntConst(2)))
         outcome = ProofEngine(agent=HeuristicAgent()).prove(packet)

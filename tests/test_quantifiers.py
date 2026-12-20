@@ -5,7 +5,9 @@ from pathlib import Path
 
 from oberon_verifier import analyze_module, parse_module, verify_module
 from oberon_verifier.errors import SemanticError, SolverError
-from oberon_verifier.smt import SolverBackend, find_z3
+from oberon_verifier.proof_engine import HandoffPacket
+from oberon_verifier.smt import SMTBuilder, SolverBackend, find_z3
+from oberon_verifier.verifier import ProcedureVerifier, _packet_for_obligation
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -76,6 +78,54 @@ class QuantifierTests(unittest.TestCase):
                 for r in p.results
             )
         )
+
+    def test_proof_packet_keeps_named_helper_definitions(self) -> None:
+        source = """
+        MODULE M;
+        (*@ function: Positive(x: INTEGER): BOOLEAN
+            definition: Positive(x) = (x > 0)
+            function: AllPositive(a: ARRAY OF INTEGER): BOOLEAN
+            definition: AllPositive(a) = FORALL i: 0 <= i < LEN(a) -> Positive(a[i]) *)
+        PROCEDURE P*(a: ARRAY OF INTEGER);
+        (*@ requires: AllPositive(a)
+            ensures:  TRUE *)
+        BEGIN
+          ASSERT(AllPositive(a), 210)
+        END P;
+        END M.
+        """
+        info = analyze_module(parse_module(source), "named_helpers.obn")
+        report = verify_module(info, solver=self.solver)
+        self.assertTrue(report.ok, report.result_count())
+        proc = info.procs["P"]
+        builder = SMTBuilder()
+        verifier = ProcedureVerifier(info, proc, builder)
+        obligations = verifier.verify()
+        packet = None
+        for obligation in obligations:
+            candidate = _packet_for_obligation(obligation, builder)
+            if candidate is not None:
+                packet = candidate
+                break
+        self.assertIsNotNone(packet)
+        assert packet is not None
+        self.assertEqual(
+            {definition.name for definition in packet.definitions},
+            {"Positive", "AllPositive"},
+        )
+        self.assertEqual(getattr(packet.goal, "name", None), "AllPositive")
+        self.assertTrue(
+            any(
+                getattr(formula, "name", None) == "AllPositive"
+                for formula in packet.assumptions.values()
+            )
+        )
+        roundtrip = HandoffPacket.from_dict(packet.to_dict())
+        self.assertEqual(
+            {definition.name for definition in roundtrip.definitions},
+            {"Positive", "AllPositive"},
+        )
+        self.assertEqual(getattr(roundtrip.goal, "name", None), "AllPositive")
 
     def test_direct_quantifier_in_assert_and_loop_invariant(self) -> None:
         source = """

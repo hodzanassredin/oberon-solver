@@ -100,13 +100,34 @@ def main(argv: Optional[list[str]] = None) -> int:
             "(same protocol as proof_cli --agent-cmd)"
         ),
     )
+    parser.add_argument(
+        "--agent-timeout-ms",
+        dest="agent_timeout_ms",
+        type=int,
+        default=60000,
+        help="timeout per external agent invocation in milliseconds (default: 60000)",
+    )
     parser.add_argument("--quiet", action="store_true", help="only print failures and the final summary")
     args = parser.parse_args(argv)
 
     overall_ok = True
     had_error = False
     overall_counts = {"proved": 0, "failed": 0, "unknown": 0}
-    agent = ExternalAgent(args.agent_cmd) if args.agent_cmd else None
+    if args.agent_timeout_ms <= 0:
+        parser.error("--agent-timeout-ms must be positive")
+    if args.bitvec_width is not None:
+        print(
+            "warning: proof pipeline disabled in --bitvec mode",
+            file=sys.stderr,
+        )
+    agent = (
+        ExternalAgent(
+            args.agent_cmd,
+            timeout_s=args.agent_timeout_ms / 1000.0,
+        )
+        if args.agent_cmd
+        else None
+    )
 
     try:
         solver = SolverBackend(

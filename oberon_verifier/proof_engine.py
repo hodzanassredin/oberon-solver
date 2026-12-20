@@ -652,7 +652,7 @@ class ProofEngine:
                     "agent+kernel",
                     attempts=attempts,
                     classification=classification,
-                    message=f"agent failed: {exc}",
+                    message=f"agent attempted, no proof: agent failed: {exc}",
                 )
             if candidate is None:
                 break
@@ -674,7 +674,10 @@ class ProofEngine:
                 )
             feedback = error or "kernel rejected the proof term"
 
-        message = feedback or "agent could not propose a proof"
+        message = (
+            "agent attempted, no proof: "
+            + (feedback or "agent could not propose a proof")
+        )
         return ProofOutcome(
             "unproven",
             "agent+kernel",

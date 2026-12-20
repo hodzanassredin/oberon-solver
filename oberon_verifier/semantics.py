@@ -57,6 +57,24 @@ from .typesys import (
 )
 
 RESERVED = {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE", "LEN", "ASSERT"}
+
+# Names that cannot be used for specification helper functions because the FOL
+# proof IR / SMT-LIB printer treats them as built-ins or reserved forms.
+_SPEC_FUNCTION_RESERVED = {
+    "and",
+    "or",
+    "not",
+    "div",
+    "mod",
+    "select",
+    "store",
+    "len",
+    "true",
+    "false",
+    "forall",
+    "exists",
+    "let",
+}
 INVARIANT_METHOD_NAMES = {"Invariant", "CheckInvariant"}
 
 
@@ -1150,6 +1168,7 @@ def _collect_spec_functions(
                     if (
                         name in module_names
                         or name in RESERVED
+                        or name in _SPEC_FUNCTION_RESERVED
                         or name in imports
                         or name in all_proc_names
                     ):

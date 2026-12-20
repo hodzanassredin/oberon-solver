@@ -28,6 +28,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-attempts", type=int, default=2)
     parser.add_argument("--max-proof-nodes", type=int, default=5000)
     parser.add_argument("--agent-cmd", default=None, help="external agent command")
+    parser.add_argument(
+        "--agent-timeout-ms",
+        type=int,
+        default=60000,
+        help="timeout per external agent invocation in milliseconds (default: 60000)",
+    )
     parser.add_argument("--proof-out", default=None, help="write proof term JSON here")
     parser.add_argument("--show-proof", action="store_true")
     parser.add_argument("--json", action="store_true", dest="as_json")
@@ -39,7 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         packet.validate()
         cache = LemmaCache(args.cache) if args.cache else None
         if args.agent_cmd:
-            agent = ExternalAgent(args.agent_cmd)
+            if args.agent_timeout_ms <= 0:
+                raise ValueError("--agent-timeout-ms must be positive")
+            agent = ExternalAgent(
+                args.agent_cmd,
+                timeout_s=args.agent_timeout_ms / 1000.0,
+            )
         else:
             agent = HeuristicAgent()
         engine = ProofEngine(
