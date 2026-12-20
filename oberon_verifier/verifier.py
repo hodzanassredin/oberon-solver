@@ -34,6 +34,7 @@ from .oberon_ast import (
     Index,
     IntLit,
     OldExpr,
+    QuantExpr,
     Repeat,
     ResultExpr,
     Return,
@@ -52,6 +53,8 @@ from .semantics import (
     invariant_info_for,
     root_ident,
 )
+from .fol import App as FolApp, BoolConst as FolBoolConst
+from .proof_engine import HandoffPacket, ProofEngine
 from .smt import (
     Obligation,
     ObligationResult,
@@ -62,6 +65,7 @@ from .smt import (
     smt_int,
     smt_or,
 )
+from .smt_fol import FolConversionError, smt_term_to_fol, used_fol_variables
 from .typesys import (
     BOOL,
     INT,
@@ -201,6 +205,8 @@ class ProcedureVerifier:
         self._seq = 0
         self.old_env: dict[str, Value] = {}
         self._for_counter = 0
+        self._quantifier_counter = 0
+        self._spec_call_stack: list[str] = []
 
     # -- obligations -------------------------------------------------------
     def add_obligation(
@@ -631,7 +637,13 @@ class ProcedureVerifier:
             return [state]
         if isinstance(stmt, Assert):
             code = self.trap_code(stmt)
-            value = self.eval_expr(stmt.cond, state.env, state.assumptions, emit_obligations=True)
+            value = self.eval_expr(
+                stmt.cond,
+                state.env,
+                state.assumptions,
+                emit_obligations=True,
+                allow_spec_calls=True,
+            )
             term = self.require_bool(value, stmt.cond, "ASSERT condition")
             label = f"ASSERT({code})" if code is not None else "ASSERT"
             description = f"assertion (trap {code})" if code is not None else "assertion"
@@ -1552,6 +1564,7 @@ class ProcedureVerifier:
         spec: bool,
         consts: dict[str, ConstValue],
         in_old: bool,
+        allow_spec_calls: Optional[bool] = None,
     ) -> Value:
         name = self.system_callee_name(expr.callee)
         assert name is not None
@@ -1570,6 +1583,7 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec_calls,
             )
 
         if name == "GET":
@@ -1913,8 +1927,10 @@ class ProcedureVerifier:
         spec: bool = False,
         consts: Optional[dict[str, ConstValue]] = None,
         in_old: bool = False,
+        allow_spec_calls: Optional[bool] = None,
     ) -> Value:
         consts = self.proc.consts if consts is None else consts
+        allow_spec = spec if allow_spec_calls is None else allow_spec_calls
         if isinstance(expr, IntLit):
             return ScalarVal(smt_int(expr.value), INT)
         if isinstance(expr, BoolLit):
@@ -1926,6 +1942,77 @@ class ProcedureVerifier:
                 cv = consts[expr.name]
                 return ScalarVal(smt_int(int(cv.value)) if cv.type.kind == "int" else smt_bool(bool(cv.value)), cv.type)
             raise SemanticError(f"undefined variable {expr.name!r}", expr.pos.line, expr.pos.col)
+        if isinstance(expr, QuantExpr):
+            if (
+                not expr.vars
+                or len(expr.vars) != len(set(expr.vars))
+            ):
+                raise SemanticError(
+                    "quantifier bound variables must be distinct and non-empty",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            if expr.kind not in {"forall", "exists"}:
+                raise SemanticError(
+                    f"unknown quantifier {expr.kind!r}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            qnames = [self.fresh_quantifier_name() for _ in expr.vars]
+            env2 = dict(env)
+            old_env2 = dict(old_env) if old_env is not None else None
+            for var, qname in zip(expr.vars, qnames):
+                if var in self.module.spec_functions:
+                    raise SemanticError(
+                        f"quantifier variable {var!r} collides with a specification function",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
+                value = ScalarVal(qname, INT)
+                env2[var] = value
+                if old_env2 is not None:
+                    old_env2[var] = value
+            domain_value = self.eval_expr(
+                expr.domain,
+                env2,
+                assumptions,
+                emit_obligations=False,
+                old_env=old_env2,
+                result_value=result_value,
+                spec=spec,
+                consts=consts,
+                in_old=in_old,
+                allow_spec_calls=allow_spec,
+            )
+            domain_term = self.require_bool(
+                domain_value,
+                expr.domain,
+                "quantifier domain",
+            )
+            body_value = self.eval_expr(
+                expr.body,
+                env2,
+                assumptions,
+                emit_obligations=False,
+                old_env=old_env2,
+                result_value=result_value,
+                spec=spec,
+                consts=consts,
+                in_old=in_old,
+                allow_spec_calls=allow_spec,
+            )
+            body_term = self.require_bool(
+                body_value,
+                expr.body,
+                "quantifier body",
+            )
+            if expr.kind == "forall":
+                term = f"(=> {domain_term} {body_term})"
+            else:
+                term = f"(and {domain_term} {body_term})"
+            for qname in reversed(qnames):
+                term = f"({expr.kind} (({qname} Int)) {term})"
+            return ScalarVal(term, BOOL)
         if isinstance(expr, ResultExpr):
             if result_value is None:
                 raise SemanticError("'result' is only available when checking a function's return", expr.pos.line, expr.pos.col)
@@ -1945,6 +2032,7 @@ class ProcedureVerifier:
                 spec=True,
                 consts=consts,
                 in_old=True,
+                allow_spec_calls=allow_spec,
             )
         if isinstance(expr, Field):
             base = self.eval_expr(
@@ -1957,6 +2045,7 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec,
             )
             if not isinstance(base, RecordVal):
                 raise SemanticError("field selection on a non-record value", expr.pos.line, expr.pos.col)
@@ -1979,6 +2068,7 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec,
             )
             if not isinstance(base, ArrayVal):
                 raise SemanticError("indexing a non-array value", expr.pos.line, expr.pos.col)
@@ -1992,6 +2082,7 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec,
             )
             index_term = self.require_int(index_value, expr.index, "array index")
             if emit_obligations:
@@ -2019,6 +2110,7 @@ class ProcedureVerifier:
                     spec=spec,
                     consts=consts,
                     in_old=in_old,
+                    allow_spec_calls=allow_spec,
                 )
             if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
                 if len(expr.args) != 1:
@@ -2033,10 +2125,28 @@ class ProcedureVerifier:
                     spec=spec,
                     consts=consts,
                     in_old=in_old,
+                    allow_spec_calls=allow_spec,
                 )
                 if not isinstance(arg, ArrayVal):
                     raise SemanticError("LEN requires an array argument", expr.args[0].pos.line, expr.args[0].pos.col)
                 return ScalarVal(arg.length, INT)
+            if (
+                allow_spec
+                and isinstance(expr.callee, Ident)
+                and expr.callee.name in self.module.spec_functions
+            ):
+                return self.eval_spec_function(
+                    expr,
+                    env,
+                    assumptions,
+                    emit_obligations=emit_obligations,
+                    old_env=old_env,
+                    result_value=result_value,
+                    spec=spec,
+                    consts=consts,
+                    in_old=in_old,
+                    allow_spec_calls=allow_spec,
+                )
             return self.eval_user_function_call(
                 expr,
                 env,
@@ -2056,6 +2166,7 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec,
             )
             if expr.op == "-":
                 term = self.require_int(operand, expr.operand, "unary '-'")
@@ -2075,6 +2186,7 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec,
             )
             right = self.eval_expr(
                 expr.right,
@@ -2086,9 +2198,110 @@ class ProcedureVerifier:
                 spec=spec,
                 consts=consts,
                 in_old=in_old,
+                allow_spec_calls=allow_spec,
             )
             return self.eval_binop(expr, left, right, assumptions, emit_obligations)
         raise SemanticError("unsupported expression", expr.pos.line, expr.pos.col)
+
+    def fresh_quantifier_name(self) -> str:
+        while True:
+            self._quantifier_counter += 1
+            name = f"q_{self._quantifier_counter}"
+            if name not in self.builder.declarations:
+                return name
+
+    def eval_spec_function(
+        self,
+        expr: CallExpr,
+        env: dict[str, Value],
+        assumptions: list[str],
+        *,
+        emit_obligations: bool,
+        old_env: Optional[dict[str, Value]],
+        result_value: Optional[Value],
+        spec: bool,
+        consts: dict[str, ConstValue],
+        in_old: bool,
+        allow_spec_calls: bool,
+    ) -> Value:
+        if not isinstance(expr.callee, Ident):
+            raise SemanticError(
+                "specification helper calls must use a module-level name",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        function = self.module.spec_functions.get(expr.callee.name)
+        if function is None:
+            raise SemanticError(
+                f"undefined specification function {expr.callee.name!r}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        if len(expr.args) != len(function.params):
+            raise SemanticError(
+                f"specification function {function.name!r} expects "
+                f"{len(function.params)} argument(s), got {len(expr.args)}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        if function.name in self._spec_call_stack:
+            raise SemanticError(
+                f"recursive specification function {function.name!r} is not supported",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        actual_values: list[Value] = []
+        for formal, arg in zip(function.params, expr.args):
+            value = self.eval_expr(
+                arg,
+                env,
+                assumptions,
+                emit_obligations=False,
+                old_env=old_env,
+                result_value=result_value,
+                spec=spec,
+                consts=consts,
+                in_old=in_old,
+                allow_spec_calls=allow_spec_calls,
+            )
+            if not self.value_matches(formal.type, value):
+                raise SemanticError(
+                    f"argument for {formal.name!r} of specification function "
+                    f"{function.name!r}: expected {describe_type(formal.type)}, "
+                    f"got {describe_type(value_type(value))}",
+                    arg.pos.line,
+                    arg.pos.col,
+                )
+            actual_values.append(value)
+        body_env = {
+            formal.name: value
+            for formal, value in zip(function.params, actual_values)
+        }
+        self._spec_call_stack.append(function.name)
+        try:
+            result = self.eval_expr(
+                function.body,
+                body_env,
+                assumptions,
+                emit_obligations=False,
+                old_env=None,
+                result_value=None,
+                spec=True,
+                consts=self.module.constants,
+                in_old=False,
+                allow_spec_calls=True,
+            )
+        finally:
+            self._spec_call_stack.pop()
+        if not self.value_matches(function.return_type, result):
+            raise SemanticError(
+                f"specification function {function.name!r} returned "
+                f"{describe_type(value_type(result))}, expected "
+                f"{describe_type(function.return_type)}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        return result
 
     def eval_user_function_call(
         self,
@@ -2365,9 +2578,107 @@ def procedure_variants(
     return variants
 
 
+_QUANTIFIER_RE = re.compile(r"\((?:forall|exists)\b")
+
+
+def _obligation_has_quantifier(obligation: Obligation) -> bool:
+    if _QUANTIFIER_RE.search(obligation.goal):
+        return True
+    return any(_QUANTIFIER_RE.search(assumption) for assumption in obligation.assumptions)
+
+
+def _fol_conjuncts(formula):
+    if isinstance(formula, FolApp) and formula.name == "and":
+        if not formula.args:
+            yield FolBoolConst(True)
+            return
+        for arg in formula.args:
+            yield from _fol_conjuncts(arg)
+        return
+    yield formula
+
+
+def _packet_for_obligation(
+    obligation: Obligation,
+    builder: SMTBuilder,
+) -> Optional[HandoffPacket]:
+    declarations = builder.declarations
+    converted: list = []
+    assumptions: dict = {}
+    counter = 0
+    try:
+        for assumption in obligation.assumptions:
+            if assumption == "true":
+                continue
+            formula = smt_term_to_fol(assumption, declarations)
+            for conjunct in _fol_conjuncts(formula):
+                counter += 1
+                assumptions[f"h_{counter}"] = conjunct
+                converted.append(conjunct)
+        goal = smt_term_to_fol(obligation.goal, declarations)
+    except FolConversionError:
+        return None
+    converted.append(goal)
+    try:
+        variables = used_fol_variables(converted)
+    except FolConversionError:
+        return None
+    packet = HandoffPacket(
+        goal=goal,
+        variables=variables,
+        assumptions=assumptions,
+    )
+    try:
+        packet.validate()
+    except (ValueError, TypeError):
+        return None
+    return packet
+
+
+def _solve_obligation(
+    solver: SolverBackend,
+    proof_engine: Optional[ProofEngine],
+    builder: SMTBuilder,
+    obligation: Obligation,
+) -> ObligationResult:
+    if (
+        proof_engine is not None
+        and _obligation_has_quantifier(obligation)
+    ):
+        packet = _packet_for_obligation(obligation, builder)
+        if packet is not None:
+            try:
+                outcome = proof_engine.prove(packet)
+            except Exception:
+                outcome = None
+            if outcome is not None and outcome.status == "proved":
+                return ObligationResult(
+                    obligation,
+                    "proved",
+                    [],
+                    reason=f"proof engine: {outcome.method}",
+                    output=outcome.message,
+                )
+            # Fall back to the direct Z3 query for counterexamples or a proof
+            # that the agent did not find.
+            direct = solver.check_obligation(builder, obligation)
+            if direct.status in {"proved", "failed"}:
+                return direct
+            if outcome is not None:
+                return ObligationResult(
+                    obligation,
+                    "unknown",
+                    [],
+                    reason=f"proof engine: {outcome.message}",
+                    output=direct.output,
+                )
+    return solver.check_obligation(builder, obligation)
+
+
 def verify_invariant_strengthening(
     module: ModuleInfo,
     solver: SolverBackend,
+    proof_engine: Optional[ProofEngine] = None,
 ) -> list[ProcedureReport]:
     """Check that an overriding Invariant implies the inherited invariant."""
     reports: list[ProcedureReport] = []
@@ -2425,7 +2736,7 @@ def verify_invariant_strengthening(
                 description=f"type {derived.name} strengthens {base_info.record_type.name}",
             )
         results = [
-            solver.check_obligation(builder, obligation)
+            _solve_obligation(solver, proof_engine, builder, obligation)
             for obligation in verifier.obligations
         ]
         reports.append(ProcedureReport(name, synthetic, results))
@@ -2439,6 +2750,13 @@ def verify_module(
 ) -> ModuleReport:
     if solver is None:
         solver = SolverBackend(timeout_ms=timeout_ms)
+
+    proof_engine: Optional[ProofEngine] = None
+    if getattr(solver, "bitvec_width", None) is None:
+        proof_engine = ProofEngine(
+            timeout_ms=getattr(solver, "timeout_ms", timeout_ms),
+            z3_path=getattr(solver, "z3_path", None),
+        )
 
     reports: list[ProcedureReport] = []
 
@@ -2457,7 +2775,10 @@ def verify_module(
             dynamic_param_types=dynamic_types,
         )
         obligations = verifier.verify()
-        results = [solver.check_obligation(builder, obligation) for obligation in obligations]
+        results = [
+            _solve_obligation(solver, proof_engine, builder, obligation)
+            for obligation in obligations
+        ]
         reports.append(
             ProcedureReport(report_name, proc, results, is_module_body=is_module_body)
         )
@@ -2469,7 +2790,9 @@ def verify_module(
             verify_one(proc, variant_name, dynamic_types)
     if module.module_body.body:
         verify_one(module.module_body, module.module_body.name, {}, is_module_body=True)
-    reports.extend(verify_invariant_strengthening(module, solver))
+    reports.extend(
+        verify_invariant_strengthening(module, solver, proof_engine)
+    )
     return ModuleReport(module, reports)
 
 

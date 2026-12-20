@@ -24,6 +24,7 @@ from .oberon_ast import (
     BinOp,
     BoolLit,
     CallExpr,
+    CallStmt,
     Case,
     Expr,
     Field,
@@ -36,6 +37,7 @@ from .oberon_ast import (
     NamedTypeExpr,
     OldExpr,
     ProcDecl,
+    QuantExpr,
     Repeat,
     ResultExpr,
     Return,
@@ -55,6 +57,9 @@ def _walk_expr(expr: Expr) -> Iterator[Expr]:
     yield expr
     if isinstance(expr, OldExpr):
         yield from _walk_expr(expr.inner)
+    elif isinstance(expr, QuantExpr):
+        yield from _walk_expr(expr.domain)
+        yield from _walk_expr(expr.body)
     elif isinstance(expr, Field):
         yield from _walk_expr(expr.base)
     elif isinstance(expr, Index):
@@ -122,6 +127,14 @@ def _expr_key(expr: Expr):
         return ("old", _expr_key(expr.inner))
     if isinstance(expr, ResultExpr):
         return ("result",)
+    if isinstance(expr, QuantExpr):
+        return (
+            "quant",
+            expr.kind,
+            tuple(expr.vars),
+            _expr_key(expr.domain),
+            _expr_key(expr.body),
+        )
     raise TypeError(f"cannot key expression {expr!r}")
 
 
@@ -154,6 +167,14 @@ def _flatten_old(expr: Expr) -> Expr:
         )
     if isinstance(expr, UnOp):
         return UnOp(expr.op, _flatten_old(expr.operand), expr.pos)
+    if isinstance(expr, QuantExpr):
+        return QuantExpr(
+            expr.kind,
+            expr.vars,
+            _flatten_old(expr.domain),
+            _flatten_old(expr.body),
+            expr.pos,
+        )
     raise TypeError(f"cannot flatten expression {expr!r}")
 
 
@@ -518,6 +539,71 @@ def _to_code(
     )
 
 
+def _uses_spec_features(expr: Expr, spec_names: set[str]) -> bool:
+    for node in _walk_expr(expr):
+        if isinstance(node, QuantExpr):
+            return True
+        if (
+            isinstance(node, CallExpr)
+            and isinstance(node.callee, Ident)
+            and node.callee.name in spec_names
+        ):
+            return True
+    return False
+
+
+def _stmt_uses_spec_features(stmt: Stmt, spec_names: set[str]) -> bool:
+    if isinstance(stmt, Assign):
+        return _uses_spec_features(stmt.target, spec_names) or _uses_spec_features(
+            stmt.value, spec_names
+        )
+    if isinstance(stmt, CallStmt):
+        return _uses_spec_features(stmt.callee, spec_names) or any(
+            _uses_spec_features(arg, spec_names) for arg in stmt.args
+        )
+    if isinstance(stmt, Assert):
+        return _uses_spec_features(stmt.cond, spec_names) or (
+            stmt.trap is not None and _uses_spec_features(stmt.trap, spec_names)
+        )
+    if isinstance(stmt, If):
+        for cond, body in stmt.branches:
+            if _uses_spec_features(cond, spec_names):
+                return True
+            if any(_stmt_uses_spec_features(s, spec_names) for s in body):
+                return True
+        return any(_stmt_uses_spec_features(s, spec_names) for s in stmt.else_body)
+    if isinstance(stmt, While):
+        return _uses_spec_features(stmt.cond, spec_names) or any(
+            _stmt_uses_spec_features(s, spec_names) for s in stmt.body
+        )
+    if isinstance(stmt, Case):
+        if _uses_spec_features(stmt.expr, spec_names):
+            return True
+        for branch in stmt.branches:
+            for label in branch.labels:
+                if _uses_spec_features(label.start, spec_names):
+                    return True
+                if label.end is not None and _uses_spec_features(label.end, spec_names):
+                    return True
+            if any(_stmt_uses_spec_features(s, spec_names) for s in branch.body):
+                return True
+        return any(_stmt_uses_spec_features(s, spec_names) for s in stmt.else_body)
+    if isinstance(stmt, For):
+        expressions = [stmt.start, stmt.end]
+        if stmt.step is not None:
+            expressions.append(stmt.step)
+        return any(_uses_spec_features(e, spec_names) for e in expressions) or any(
+            _stmt_uses_spec_features(s, spec_names) for s in stmt.body
+        )
+    if isinstance(stmt, Repeat):
+        return _uses_spec_features(stmt.cond, spec_names) or any(
+            _stmt_uses_spec_features(s, spec_names) for s in stmt.body
+        )
+    if isinstance(stmt, Return):
+        return stmt.value is not None and _uses_spec_features(stmt.value, spec_names)
+    return False
+
+
 def _has_old(exprs: Iterable[Expr]) -> bool:
     return any(_contains(expr, OldExpr) for expr in exprs)
 
@@ -717,6 +803,18 @@ def _instrument_proc(
         raise InstrumentationError(
             f"procedure {proc.name!r} has more than 10 ensures clauses; "
             "trap codes 120-129 are exhausted",
+            proc.pos.line,
+            proc.pos.col,
+        )
+    spec_names = set(info.spec_functions)
+    if (
+        any(_uses_spec_features(req, spec_names) for req in requires)
+        or any(_uses_spec_features(ens, spec_names) for ens in ensures)
+        or any(_stmt_uses_spec_features(stmt, spec_names) for stmt in decl.body)
+    ):
+        raise InstrumentationError(
+            "runtime ASSERT instrumentation does not support quantified or "
+            "specification-helper expressions",
             proc.pos.line,
             proc.pos.col,
         )

@@ -1,0 +1,16 @@
+MODULE BinarySearchSpec;
+
+(*@ function: IsSorted(a: ARRAY OF INTEGER): BOOLEAN
+    definition: IsSorted(a) = FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j]
+    function: AllLess(a: ARRAY OF INTEGER; lo: INTEGER; key: INTEGER): BOOLEAN
+    definition: AllLess(a, lo, key) = FORALL i: lo <= i < LEN(a) -> a[i] < key *)
+
+PROCEDURE BinarySearchStep*(a: ARRAY OF INTEGER; lo, mid, hi, key: INTEGER);
+(*@ requires: (0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) &
+              IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key)
+    ensures:  TRUE *)
+BEGIN
+  ASSERT(AllLess(a, mid + 1, key), 114)
+END BinarySearchStep;
+
+END BinarySearchSpec.

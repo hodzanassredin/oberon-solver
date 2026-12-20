@@ -103,6 +103,17 @@ def _translate_term_node(node, width: int) -> str:
     if not isinstance(node, list) or not node:
         raise ValueError(f"cannot translate term node {node!r}")
     op = node[0]
+    if op in {"forall", "exists"}:
+        if len(node) != 3 or not isinstance(node[1], list):
+            raise ValueError(f"{op} expects binders and a body")
+        binders = []
+        for binder in node[1]:
+            if not isinstance(binder, list) or len(binder) != 2:
+                raise ValueError(f"unsupported {op} binder {binder!r}")
+            name, sort = binder
+            binders.append(f"({name} {translate_bv_sort(sort, width)})")
+        body = _translate_term_node(node[2], width)
+        return f"({op} ({' '.join(binders)}) {body})"
     args = [_translate_term_node(arg, width) for arg in node[1:]]
     if op == "+":
         return _fold_binary("bvadd", args)

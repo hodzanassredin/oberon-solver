@@ -30,6 +30,7 @@ from .oberon_ast import (
     Param,
     PointerTypeExpr,
     ProcDecl,
+    QuantExpr,
     Receiver,
     RecordTypeExpr,
     Repeat,
@@ -429,6 +430,20 @@ class Parser:
             return self.parse_return()
         if self.at("WITH"):
             self.error("statement 'WITH' is not supported in the prototype")
+        if self.at_ident("ASSERT"):
+            start = self.advance()
+            self.expect("(")
+            old_spec_mode = self.spec_mode
+            self.spec_mode = True
+            try:
+                cond = self.parse_expression()
+            finally:
+                self.spec_mode = old_spec_mode
+            trap = None
+            if self.accept(","):
+                trap = self.parse_expression()
+            self.expect(")")
+            return Assert(cond, trap, Pos(start.line, start.col))
         if self.at("IDENT"):
             designator = self.parse_designator()
             if self.accept(":="):
@@ -547,11 +562,26 @@ class Parser:
 
     def parse_relation_expression(self):
         left = self.parse_simple_expression()
-        if self.peek().kind in {"=", "#", "<", "<=", ">", ">=", "IN", "IS"}:
+        relation_ops = {"=", "#", "<", "<=", ">", ">=", "IN", "IS"}
+        if self.peek().kind not in relation_ops:
+            return left
+        if not self.spec_mode:
             op = self.advance()
             right = self.parse_simple_expression()
             return BinOp(op.kind, left, right, Pos(op.line, op.col))
-        return left
+        comparisons = []
+        current_left = left
+        while self.peek().kind in relation_ops:
+            op = self.advance()
+            right = self.parse_simple_expression()
+            comparisons.append(
+                BinOp(op.kind, current_left, right, Pos(op.line, op.col))
+            )
+            current_left = right
+        result = comparisons[0]
+        for comparison in comparisons[1:]:
+            result = BinOp("&", result, comparison, result.pos)
+        return result
 
     def parse_simple_expression(self):
         sign = None
@@ -585,6 +615,23 @@ class Parser:
         if self.at("FALSE"):
             self.advance()
             return BoolLit(False, Pos(tok.line, tok.col))
+        if self.spec_mode and (self.at("FORALL") or self.at("EXISTS")):
+            start = self.advance()
+            kind = "forall" if start.kind == "FORALL" else "exists"
+            vars_ = [str(self.expect_ident().value)]
+            while self.accept(","):
+                vars_.append(str(self.expect_ident().value))
+            self.expect(":")
+            domain = self.parse_relation_expression()
+            self.expect("->")
+            body = self.parse_expression()
+            return QuantExpr(
+                kind,
+                tuple(vars_),
+                domain,
+                body,
+                Pos(start.line, start.col),
+            )
         if self.at("IDENT"):
             if self.spec_mode and tok.value == "old":
                 self.advance()
@@ -660,6 +707,48 @@ class Parser:
         return args
 
     # -- specification expressions ----------------------------------------
+    @classmethod
+    def parse_spec_signature(cls, text: str, line: int):
+        """Parse ``Name(param: Type; ...): ReturnType`` for a helper definition."""
+        tokens = lex(text, line_offset=line - 1)
+        parser = cls(tokens, spec_mode=True)
+        name = str(parser.expect_ident().value)
+        params = parser.parse_formals() if parser.at("(") else []
+        parser.expect(":")
+        return_type = parser.parse_type()
+        if not parser.at("EOF"):
+            tok = parser.peek()
+            raise ParseError(
+                f"unexpected token {tok.kind!r} in specification signature",
+                tok.line,
+                tok.col,
+            )
+        return name, params, return_type
+
+    @classmethod
+    def parse_spec_definition(cls, text: str, line: int):
+        """Parse ``Name(a, b) = expr`` for a helper definition."""
+        tokens = lex(text, line_offset=line - 1)
+        parser = cls(tokens, spec_mode=True)
+        name = str(parser.expect_ident().value)
+        arg_names: list[str] = []
+        if parser.accept("("):
+            if not parser.at(")"):
+                arg_names.append(str(parser.expect_ident().value))
+                while parser.accept(","):
+                    arg_names.append(str(parser.expect_ident().value))
+            parser.expect(")")
+        parser.expect("=")
+        body = parser.parse_expression()
+        if not parser.at("EOF"):
+            tok = parser.peek()
+            raise ParseError(
+                f"unexpected token {tok.kind!r} in specification definition",
+                tok.line,
+                tok.col,
+            )
+        return name, arg_names, body
+
     @classmethod
     def parse_spec_expression(cls, text: str, line: int):
         tokens = lex(text, line_offset=line - 1)

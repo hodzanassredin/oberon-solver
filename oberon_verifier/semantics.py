@@ -34,6 +34,7 @@ from .oberon_ast import (
     NamedTypeExpr,
     OldExpr,
     PointerTypeExpr,
+    QuantExpr,
     RecordTypeExpr,
     Repeat,
     ResultExpr,
@@ -52,6 +53,7 @@ from .typesys import (
     PrimType,
     RecordType,
     Type,
+    param_accepts,
 )
 
 RESERVED = {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE", "LEN", "ASSERT"}
@@ -119,6 +121,18 @@ class ModuleInfo:
     module_body: ProcInfo
     imports: list[str]
     type_invariants: dict[RecordType, "InvariantInfo"] = field(default_factory=dict)
+    spec_functions: dict[str, "SpecFunction"] = field(default_factory=dict)
+
+
+@dataclass
+class SpecFunction:
+    """A module-level, non-recursive specification helper function."""
+
+    name: str
+    params: list[ParamInfo]
+    return_type: Type
+    body: Expr
+    pos: Pos
 
 
 @dataclass
@@ -322,7 +336,7 @@ def resolve_type_expr(
 # ---------------------------------------------------------------------------
 
 _CLAUSE_RE = re.compile(
-    r"^(requires|ensures|variant|decreases|modifies|reads|invariant|function|axiom|lemma)\s*:\s*(.*)$",
+    r"^(requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma)\s*:\s*(.*)$",
     re.IGNORECASE,
 )
 
@@ -374,14 +388,18 @@ def _check_contract_expr(
     in_old: bool = False,
     type_names: Optional[set[str]] = None,
     system_available: bool = False,
+    spec_functions: Optional[dict[str, SpecFunction]] = None,
+    bound: Optional[set[str]] = None,
 ) -> None:
     type_names = set(type_names or ())
+    spec_functions = spec_functions or {}
+    spec_names = set(spec_functions)
 
-    def rec(expr: Expr, in_old: bool) -> None:
+    def rec(expr: Expr, in_old: bool, bound_names: set[str]) -> None:
         if isinstance(expr, (IntLit, BoolLit)):
             return
         if isinstance(expr, Ident):
-            if expr.name in allowed:
+            if expr.name in bound_names or expr.name in allowed:
                 return
             if expr.name in local_names:
                 raise SemanticError(
@@ -389,29 +407,87 @@ def _check_contract_expr(
                     expr.pos.line,
                     expr.pos.col,
                 )
-            raise SemanticError(f"unknown identifier {expr.name!r} in {where}", expr.pos.line, expr.pos.col)
+            raise SemanticError(
+                f"unknown identifier {expr.name!r} in {where}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        if isinstance(expr, QuantExpr):
+            if expr.kind not in {"forall", "exists"}:
+                raise SemanticError(
+                    f"unknown quantifier {expr.kind!r} in {where}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            if not expr.vars or len(expr.vars) != len(set(expr.vars)):
+                raise SemanticError(
+                    "quantifier bound variables must be distinct and non-empty",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            for var in expr.vars:
+                if var in spec_names:
+                    raise SemanticError(
+                        f"quantifier variable {var!r} collides with a specification function",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
+            inner_bound = bound_names | set(expr.vars)
+            rec(expr.domain, in_old, inner_bound)
+            rec(expr.body, in_old, inner_bound)
+            return
         if isinstance(expr, ResultExpr):
             if not allow_result:
-                raise SemanticError(f"'result' is not allowed in {where}", expr.pos.line, expr.pos.col)
+                raise SemanticError(
+                    f"'result' is not allowed in {where}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
             if in_old:
-                raise SemanticError("'result' cannot appear inside 'old(...)'", expr.pos.line, expr.pos.col)
+                raise SemanticError(
+                    "'result' cannot appear inside 'old(...)'",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
             return
         if isinstance(expr, OldExpr):
             if not allow_old:
-                raise SemanticError(f"'old' is not allowed in {where}", expr.pos.line, expr.pos.col)
-            rec(expr.inner, True)
+                raise SemanticError(
+                    f"'old' is not allowed in {where}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            rec(expr.inner, True, bound_names)
             return
         if isinstance(expr, Field):
-            rec(expr.base, in_old)
+            rec(expr.base, in_old, bound_names)
             return
         if isinstance(expr, Index):
-            rec(expr.base, in_old)
-            rec(expr.index, in_old)
+            rec(expr.base, in_old, bound_names)
+            rec(expr.index, in_old, bound_names)
             return
         if isinstance(expr, CallExpr):
             if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
+                if len(expr.args) != 1:
+                    raise SemanticError(
+                        "LEN expects exactly one argument",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
                 for arg in expr.args:
-                    rec(arg, in_old)
+                    rec(arg, in_old, bound_names)
+                return
+            if isinstance(expr.callee, Ident) and expr.callee.name in spec_names:
+                function = spec_functions[expr.callee.name]
+                if len(expr.args) != len(function.params):
+                    raise SemanticError(
+                        f"specification function {function.name!r} expects "
+                        f"{len(function.params)} argument(s), got {len(expr.args)}",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
+                for arg in expr.args:
+                    rec(arg, in_old, bound_names)
                 return
             if (
                 isinstance(expr.callee, Field)
@@ -432,7 +508,7 @@ def _check_contract_expr(
                             expr.pos.line,
                             expr.pos.col,
                         )
-                    rec(expr.args[0], in_old)
+                    rec(expr.args[0], in_old, bound_names)
                     return
                 if name == "SIZE":
                     if (
@@ -457,7 +533,7 @@ def _check_contract_expr(
                             expr.pos.line,
                             expr.pos.col,
                         )
-                    rec(expr.args[1], in_old)
+                    rec(expr.args[1], in_old, bound_names)
                     return
                 raise SemanticError(
                     f"SYSTEM.{name} is not allowed in specifications "
@@ -467,19 +543,26 @@ def _check_contract_expr(
                 )
             raise SemanticError(
                 "user-defined function calls in specifications are not supported "
-                "in this prototype",
+                "in this prototype (only declared specification helpers are allowed)",
                 expr.pos.line,
                 expr.pos.col,
             )
         if isinstance(expr, (BinOp, UnOp)):
-            operands = [expr.left, expr.right] if isinstance(expr, BinOp) else [expr.operand]
+            operands = (
+                [expr.left, expr.right]
+                if isinstance(expr, BinOp)
+                else [expr.operand]
+            )
             for operand in operands:
-                rec(operand, in_old)
+                rec(operand, in_old, bound_names)
             return
-        raise SemanticError(f"unsupported expression in {where}", expr.pos.line, expr.pos.col)
+        raise SemanticError(
+            f"unsupported expression in {where}",
+            expr.pos.line,
+            expr.pos.col,
+        )
 
-    rec(expr, in_old)
-
+    rec(expr, in_old, set(bound or ()))
 
 def build_contract(
     proc_name: str,
@@ -492,11 +575,15 @@ def build_contract(
     *,
     type_names: Optional[set[str]] = None,
     system_available: bool = False,
+    spec_functions: Optional[dict[str, SpecFunction]] = None,
 ) -> Contract:
     requires: list[Expr] = []
     ensures: list[Expr] = []
     for block in blocks:
         for clause in split_annotation(block):
+            if clause.keyword in {"function", "definition"}:
+                # Module-level specification helpers are collected separately.
+                continue
             if clause.keyword not in SUPPORTED_CLAUSES:
                 raise SemanticError(
                     f"annotation keyword {clause.keyword!r} is not supported in the Phase-1 prototype",
@@ -517,6 +604,7 @@ def build_contract(
                     where=f"requires of {proc_name}",
                     type_names=type_names,
                     system_available=system_available,
+                    spec_functions=spec_functions,
                 )
                 requires.append(expr)
             else:
@@ -529,6 +617,7 @@ def build_contract(
                     where=f"ensures of {proc_name}",
                     type_names=type_names,
                     system_available=system_available,
+                    spec_functions=spec_functions,
                 )
                 ensures.append(expr)
     return Contract(requires=requires, ensures=ensures)
@@ -621,6 +710,9 @@ def compute_effects(module: ModuleInfo) -> None:
                 continue
             if isinstance(call.callee, Ident):
                 if call.callee.name == "LEN":
+                    continue
+                if call.callee.name in module.spec_functions:
+                    # Specification helpers are pure formal definitions.
                     continue
                 callee = module.procs.get(call.callee.name)
                 if callee is None:
@@ -771,6 +863,469 @@ def _check_name(name: str, pos: Pos, seen: set[str], kind: str, module_name: Opt
     if name in seen:
         raise SemanticError(f"duplicate declaration of {name!r} in this scope", pos.line, pos.col)
     seen.add(name)
+
+
+def _spec_same_type(a: Type, b: Type) -> bool:
+    if isinstance(a, PrimType) and isinstance(b, PrimType):
+        return a.kind == b.kind
+    if isinstance(a, ArrayType) and isinstance(b, ArrayType):
+        return a.elem.kind == b.elem.kind and a.length == b.length
+    return a is b
+
+
+def _spec_comparable(a: Type, b: Type) -> bool:
+    if isinstance(a, PrimType) and isinstance(b, PrimType):
+        return a.kind == b.kind
+    if isinstance(a, ArrayType) and isinstance(b, ArrayType):
+        return a.elem.kind == b.elem.kind
+    return False
+
+
+def _spec_expr_calls(expr: Expr) -> set[str]:
+    calls: set[str] = set()
+
+    def walk(expr: Expr) -> None:
+        if isinstance(expr, CallExpr):
+            if isinstance(expr.callee, Ident):
+                calls.add(expr.callee.name)
+            walk(expr.callee)
+            for arg in expr.args:
+                walk(arg)
+            return
+        if isinstance(expr, QuantExpr):
+            walk(expr.domain)
+            walk(expr.body)
+            return
+        if isinstance(expr, OldExpr):
+            walk(expr.inner)
+        elif isinstance(expr, Field):
+            walk(expr.base)
+        elif isinstance(expr, Index):
+            walk(expr.base)
+            walk(expr.index)
+        elif isinstance(expr, BinOp):
+            walk(expr.left)
+            walk(expr.right)
+        elif isinstance(expr, UnOp):
+            walk(expr.operand)
+
+    walk(expr)
+    return calls
+
+
+def _infer_spec_type(
+    expr: Expr,
+    env: dict[str, Type],
+    spec_functions: dict[str, SpecFunction],
+    where: str,
+) -> Type:
+    if isinstance(expr, IntLit):
+        return INT
+    if isinstance(expr, BoolLit):
+        return BOOL
+    if isinstance(expr, Ident):
+        if expr.name not in env:
+            raise SemanticError(
+                f"unknown identifier {expr.name!r} in {where}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        return env[expr.name]
+    if isinstance(expr, QuantExpr):
+        if not expr.vars or len(expr.vars) != len(set(expr.vars)):
+            raise SemanticError(
+                "quantifier bound variables must be distinct and non-empty",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        for var in expr.vars:
+            if var in spec_functions:
+                raise SemanticError(
+                    f"quantifier variable {var!r} collides with a specification function",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+        env2 = dict(env)
+        for var in expr.vars:
+            env2[var] = INT
+        domain_type = _infer_spec_type(expr.domain, env2, spec_functions, where)
+        body_type = _infer_spec_type(expr.body, env2, spec_functions, where)
+        if not (isinstance(domain_type, PrimType) and domain_type.kind == "bool"):
+            raise SemanticError(
+                "quantifier domain must be BOOLEAN",
+                expr.domain.pos.line,
+                expr.domain.pos.col,
+            )
+        if not (isinstance(body_type, PrimType) and body_type.kind == "bool"):
+            raise SemanticError(
+                "quantifier body must be BOOLEAN",
+                expr.body.pos.line,
+                expr.body.pos.col,
+            )
+        return BOOL
+    if isinstance(expr, Field):
+        base = _infer_spec_type(expr.base, env, spec_functions, where)
+        if not isinstance(base, RecordType):
+            raise SemanticError(
+                f"field {expr.name!r} is selected from a non-record value",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        field = base.field(expr.name)
+        if field is None:
+            raise SemanticError(
+                f"record {base.name!r} has no field {expr.name!r}",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        return field.type
+    if isinstance(expr, Index):
+        base = _infer_spec_type(expr.base, env, spec_functions, where)
+        index = _infer_spec_type(expr.index, env, spec_functions, where)
+        if not isinstance(base, ArrayType):
+            raise SemanticError(
+                "index selection requires an array",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        if not (isinstance(index, PrimType) and index.kind == "int"):
+            raise SemanticError(
+                "array index must have type INTEGER",
+                expr.index.pos.line,
+                expr.index.pos.col,
+            )
+        return base.elem
+    if isinstance(expr, CallExpr):
+        callee = expr.callee
+        if isinstance(callee, Ident) and callee.name == "LEN":
+            if len(expr.args) != 1:
+                raise SemanticError(
+                    "LEN expects one argument",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            arg_type = _infer_spec_type(expr.args[0], env, spec_functions, where)
+            if not isinstance(arg_type, ArrayType):
+                raise SemanticError(
+                    "LEN expects an array argument",
+                    expr.args[0].pos.line,
+                    expr.args[0].pos.col,
+                )
+            return INT
+        if isinstance(callee, Ident) and callee.name in spec_functions:
+            function = spec_functions[callee.name]
+            if len(expr.args) != len(function.params):
+                raise SemanticError(
+                    f"specification function {function.name!r} expects "
+                    f"{len(function.params)} argument(s), got {len(expr.args)}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            for formal, arg in zip(function.params, expr.args):
+                actual = _infer_spec_type(arg, env, spec_functions, where)
+                if not param_accepts(formal.type, actual):
+                    raise SemanticError(
+                        f"argument for {formal.name!r} of specification function "
+                        f"{function.name!r}: expected {formal.type}, got {actual}",
+                        arg.pos.line,
+                        arg.pos.col,
+                    )
+            return function.return_type
+        raise SemanticError(
+            f"only LEN and declared specification helpers may be called in {where}",
+            expr.pos.line,
+            expr.pos.col,
+        )
+    if isinstance(expr, BinOp):
+        left = _infer_spec_type(expr.left, env, spec_functions, where)
+        right = _infer_spec_type(expr.right, env, spec_functions, where)
+        if expr.op in {"+", "-", "*", "DIV", "MOD"}:
+            if not (
+                isinstance(left, PrimType)
+                and left.kind == "int"
+                and isinstance(right, PrimType)
+                and right.kind == "int"
+            ):
+                raise SemanticError(
+                    f"operator {expr.op!r} requires INTEGER operands",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            return INT
+        if expr.op in {"&", "OR", "->"}:
+            if not (
+                isinstance(left, PrimType)
+                and left.kind == "bool"
+                and isinstance(right, PrimType)
+                and right.kind == "bool"
+            ):
+                raise SemanticError(
+                    f"operator {expr.op!r} requires BOOLEAN operands",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            return BOOL
+        if expr.op in {"<", "<=", ">", ">="}:
+            if not (
+                isinstance(left, PrimType)
+                and left.kind == "int"
+                and isinstance(right, PrimType)
+                and right.kind == "int"
+            ):
+                raise SemanticError(
+                    f"operator {expr.op!r} requires INTEGER operands",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            return BOOL
+        if expr.op in {"=", "#"}:
+            if not _spec_comparable(left, right):
+                raise SemanticError(
+                    f"operator {expr.op!r} requires compatible operands",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            return BOOL
+        raise SemanticError(
+            f"operator {expr.op!r} is not supported in {where}",
+            expr.pos.line,
+            expr.pos.col,
+        )
+    if isinstance(expr, UnOp):
+        operand = _infer_spec_type(expr.operand, env, spec_functions, where)
+        if expr.op == "-":
+            if not (isinstance(operand, PrimType) and operand.kind == "int"):
+                raise SemanticError(
+                    "unary '-' requires an INTEGER operand",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            return INT
+        if expr.op == "~":
+            if not (isinstance(operand, PrimType) and operand.kind == "bool"):
+                raise SemanticError(
+                    "unary '~' requires a BOOLEAN operand",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            return BOOL
+        raise SemanticError(
+            f"operator {expr.op!r} is not supported in {where}",
+            expr.pos.line,
+            expr.pos.col,
+        )
+    raise SemanticError(
+        f"expression is not allowed in {where}",
+        getattr(expr, "pos", Pos(0, 0)).line,
+        getattr(expr, "pos", Pos(0, 0)).col,
+    )
+
+
+def _collect_spec_functions(
+    module: Module,
+    module_names: set[str],
+    types: dict[str, Type],
+    constants: dict[str, ConstValue],
+) -> dict[str, SpecFunction]:
+    signatures: dict[str, tuple[list, TypeExpr, Pos]] = {}
+    definitions: dict[str, tuple[list[str], Expr, Pos]] = {}
+    all_proc_names = {pd.name for pd in module.procs}
+    imports = set(module.imports)
+    type_names = set(types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"}
+
+    for pd in module.procs:
+        for block in pd.annotations:
+            for clause in split_annotation(block):
+                if clause.keyword == "function":
+                    name, params, ret_expr = Parser.parse_spec_signature(
+                        clause.text, clause.line
+                    )
+                    pos = Pos(clause.line, 1)
+                    if name in signatures:
+                        raise SemanticError(
+                            f"duplicate specification function signature {name!r}",
+                            pos.line,
+                            pos.col,
+                        )
+                    if (
+                        name in module_names
+                        or name in RESERVED
+                        or name in imports
+                        or name in all_proc_names
+                    ):
+                        raise SemanticError(
+                            f"specification function {name!r} collides with a module identifier",
+                            pos.line,
+                            pos.col,
+                        )
+                    signatures[name] = (params, ret_expr, pos)
+                elif clause.keyword == "definition":
+                    name, arg_names, body = Parser.parse_spec_definition(
+                        clause.text, clause.line
+                    )
+                    pos = Pos(clause.line, 1)
+                    if name in definitions:
+                        raise SemanticError(
+                            f"duplicate specification function definition {name!r}",
+                            pos.line,
+                            pos.col,
+                        )
+                    definitions[name] = (arg_names, body, pos)
+
+    if set(signatures) != set(definitions):
+        missing = sorted(set(signatures) - set(definitions))
+        extra = sorted(set(definitions) - set(signatures))
+        details = []
+        if missing:
+            details.append("missing definition for " + ", ".join(repr(n) for n in missing))
+        if extra:
+            details.append("definition without signature for " + ", ".join(repr(n) for n in extra))
+        first_pos = next(
+            (pos for _, _, pos in signatures.values()),
+            next((pos for _, _, pos in definitions.values()), Pos(1, 1)),
+        )
+        raise SemanticError(
+            "specification function declarations are incomplete: " + "; ".join(details),
+            first_pos.line,
+            first_pos.col,
+        )
+
+    functions: dict[str, SpecFunction] = {}
+    for name, (params_ast, ret_expr, pos) in signatures.items():
+        arg_names, body, _ = definitions[name]
+        param_names = [p.name for p in params_ast]
+        if param_names != arg_names:
+            raise SemanticError(
+                f"definition of specification function {name!r} must use the same "
+                "parameter names and order as its signature",
+                pos.line,
+                pos.col,
+            )
+        if len(param_names) != len(set(param_names)):
+            raise SemanticError(
+                f"duplicate parameter name in specification function {name!r}",
+                pos.line,
+                pos.col,
+            )
+        params: list[ParamInfo] = []
+        for p in params_ast:
+            if p.by_var:
+                raise SemanticError(
+                    f"specification function {name!r} may not have VAR parameters",
+                    p.pos.line,
+                    p.pos.col,
+                )
+            if p.name in RESERVED:
+                raise SemanticError(
+                    f"specification parameter {p.name!r} shadows a reserved identifier",
+                    p.pos.line,
+                    p.pos.col,
+                )
+            ptype = resolve_type_expr(
+                p.type_expr,
+                types,
+                constants,
+                allow_open=True,
+                owner_name=f"spec.{name}.{p.name}",
+            )
+            if not (
+                isinstance(ptype, PrimType)
+                and ptype.kind in {"int", "bool"}
+            ) and not (
+                isinstance(ptype, ArrayType) and ptype.elem.kind == "int"
+            ):
+                raise SemanticError(
+                    "specification helper parameters must be INTEGER, BOOLEAN, "
+                    "or an array of INTEGER",
+                    p.pos.line,
+                    p.pos.col,
+                )
+            params.append(ParamInfo(p.name, ptype, False, p.pos))
+        return_type = resolve_type_expr(
+            ret_expr,
+            types,
+            constants,
+            allow_open=False,
+            owner_name=f"spec.{name}.result",
+        )
+        if not (isinstance(return_type, PrimType) and return_type.kind in {"int", "bool"}):
+            raise SemanticError(
+                "specification helpers must return INTEGER or BOOLEAN",
+                pos.line,
+                pos.col,
+            )
+        functions[name] = SpecFunction(
+            name=name,
+            params=params,
+            return_type=return_type,
+            body=body,
+            pos=pos,
+        )
+
+    spec_names = set(functions)
+    for function in functions.values():
+        for param in function.params:
+            if param.name in spec_names:
+                raise SemanticError(
+                    f"parameter {param.name!r} of specification function "
+                    f"{function.name!r} collides with a specification function",
+                    param.pos.line,
+                    param.pos.col,
+                )
+        _check_contract_expr(
+            function.body,
+            allowed={p.name for p in function.params} | set(constants),
+            local_names=set(),
+            allow_old=False,
+            allow_result=False,
+            where=f"definition of {function.name}",
+            type_names=type_names,
+            system_available=False,
+            spec_functions=functions,
+        )
+        env = {name: value.type for name, value in constants.items()}
+        env.update({p.name: p.type for p in function.params})
+        body_type = _infer_spec_type(
+            function.body,
+            env,
+            functions,
+            f"definition of {function.name}",
+        )
+        if not _spec_same_type(function.return_type, body_type):
+            raise SemanticError(
+                f"definition of {function.name!r} has type {body_type}, "
+                f"expected {function.return_type}",
+                function.pos.line,
+                function.pos.col,
+            )
+
+    # Reject recursive and mutually recursive definitions.
+    dependencies: dict[str, set[str]] = {
+        name: _spec_expr_calls(function.body) & spec_names
+        for name, function in functions.items()
+    }
+    state: dict[str, int] = {}
+
+    def visit(name: str) -> None:
+        current = state.get(name, 0)
+        if current == 2:
+            return
+        if current == 1:
+            function = functions[name]
+            raise SemanticError(
+                f"recursive specification function {name!r} is not supported",
+                function.pos.line,
+                function.pos.col,
+            )
+        state[name] = 1
+        for dep in sorted(dependencies[name]):
+            visit(dep)
+        state[name] = 2
+
+    for name in sorted(functions):
+        visit(name)
+
+    return functions
 
 
 def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
@@ -946,6 +1501,10 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
                 receiver.pos.col,
             )
 
+    spec_functions = _collect_spec_functions(
+        module, module_names, types, constants
+    )
+
     # Per-procedure local declarations and contracts for ordinary procedures.
     for pd in module.procs:
         if pd.receiver is not None:
@@ -954,6 +1513,12 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         local_names: set[str] = set()
         # Formal parameters and local declarations share one scope.
         for p in proc.params:
+            if p.name in spec_functions:
+                raise SemanticError(
+                    f"local identifier {p.name!r} collides with a specification function",
+                    p.pos.line,
+                    p.pos.col,
+                )
             local_names.add(p.name)
         for name in list(local_names):
             if name in module_names:
@@ -965,7 +1530,12 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
 
         local_consts: dict[str, ConstValue] = {}
         for cd in pd.consts:
-            if cd.name in local_names or cd.name in module_names or cd.name in RESERVED:
+            if (
+                cd.name in local_names
+                or cd.name in module_names
+                or cd.name in RESERVED
+                or cd.name in spec_functions
+            ):
                 raise SemanticError(
                     f"duplicate or shadowing local constant {cd.name!r}",
                     cd.pos.line,
@@ -977,7 +1547,12 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         merged_consts = {**constants, **local_consts}
         local_types: dict[str, Type] = dict(types)
         for td in pd.types:
-            if td.name in local_names or td.name in module_names or td.name in RESERVED:
+            if (
+                td.name in local_names
+                or td.name in module_names
+                or td.name in RESERVED
+                or td.name in spec_functions
+            ):
                 raise SemanticError(
                     f"duplicate or shadowing local type {td.name!r}",
                     td.pos.line,
@@ -994,7 +1569,12 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
 
         local_vars: dict[str, VarInfo] = {}
         for vd in pd.vars:
-            if vd.name in local_names or vd.name in module_names or vd.name in RESERVED:
+            if (
+                vd.name in local_names
+                or vd.name in module_names
+                or vd.name in RESERVED
+                or vd.name in spec_functions
+            ):
                 raise SemanticError(
                     f"duplicate or shadowing local variable {vd.name!r}",
                     vd.pos.line,
@@ -1023,6 +1603,7 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
             proc.return_type is not None,
             type_names=set(local_types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
             system_available=system_available,
+            spec_functions=spec_functions,
         )
 
     # Extract and validate type invariants.  An invariant method's body is the
@@ -1056,6 +1637,7 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
                 allow_old=False,
                 allow_result=False,
                 where=f"invariant of {record_type.name}",
+                spec_functions=spec_functions,
             )
         method.consts = constants
         method.types = types
@@ -1094,6 +1676,7 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         module_body=module_body,
         imports=module.imports,
         type_invariants=type_invariants,
+        spec_functions=spec_functions,
     )
     compute_effects(info)
     return info
@@ -1105,6 +1688,7 @@ __all__ = [
     "ParamInfo",
     "ProcInfo",
     "ModuleInfo",
+    "SpecFunction",
     "const_eval",
     "const_int",
     "resolve_type_expr",

@@ -55,6 +55,23 @@ class PrinterTests(unittest.TestCase):
         self.assertIn("g*:", rendered)
         self.assertIn("P*", rendered)
 
+    def test_quantified_contract_not_instrumentable(self) -> None:
+        source = """
+        MODULE M;
+        (*@ function: IsZero(a: ARRAY OF INTEGER): BOOLEAN
+            definition: IsZero(a) = FORALL i: (0 <= i) & (i < LEN(a)) -> a[i] = 0 *)
+        PROCEDURE P*(a: ARRAY OF INTEGER);
+        (*@ requires: IsZero(a)
+            ensures:  TRUE *)
+        BEGIN
+          ASSERT(TRUE)
+        END P;
+        END M.
+        """
+        with self.assertRaises(InstrumentationError) as ctx:
+            instrument_source(source, "quantified.obn")
+        self.assertIn("quantified", ctx.exception.message)
+
     def test_cli_writes_output(self) -> None:
         source = """
         MODULE M;

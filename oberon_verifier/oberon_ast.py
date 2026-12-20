@@ -78,6 +78,15 @@ class OldExpr(Expr):
 
 
 @dataclass
+class QuantExpr(Expr):
+    kind: str
+    vars: tuple[str, ...]
+    domain: Expr
+    body: Expr
+    pos: Pos
+
+
+@dataclass
 class ResultExpr(Expr):
     pos: Pos
 
@@ -315,6 +324,7 @@ __all__ = [
     "BinOp",
     "UnOp",
     "OldExpr",
+    "QuantExpr",
     "ResultExpr",
     "TypeExpr",
     "NamedTypeExpr",
