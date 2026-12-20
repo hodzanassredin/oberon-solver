@@ -2,7 +2,15 @@
 
 __version__ = "0.1.0"
 
-from .errors import LexerError, ParseError, SemanticError, SolverError, VerifierError
+from .errors import (
+    InstrumentationError,
+    LexerError,
+    ParseError,
+    SemanticError,
+    SolverError,
+    VerifierError,
+)
+from .instrument import instrument_source
 from .parser import parse_module
 from .semantics import analyze_module
 from .smt import SolverBackend
@@ -14,7 +22,9 @@ __all__ = [
     "SemanticError",
     "SolverError",
     "VerifierError",
+    "InstrumentationError",
     "parse_module",
+    "instrument_source",
     "analyze_module",
     "SolverBackend",
     "verify_module",

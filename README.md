@@ -30,6 +30,10 @@ python3 -m oberon_verifier --quiet examples/ring.obn
 python3 -m oberon_verifier --timeout-ms 2000 file.obn
 python3 -m oberon_verifier --bitvec 32 examples/ring.obn
 
+# сгенерировать исходник с рантайм-ASSERT из аннотаций и проверить его
+python3 -m oberon_verifier.instrument_cli examples/ring.obn -o /tmp/ring_rt.obn
+python3 -m oberon_verifier /tmp/ring_rt.obn
+
 # Фаза 3: доказательство цели с кванторами через handoff packet
 python3 -m oberon_verifier.proof_cli examples/binary_search_goal114.json
 python3 -m oberon_verifier.proof_cli examples/binary_search_goal114.json \
@@ -125,6 +129,44 @@ type-bound `Invariant` и явными вызовами `r.Invariant` —
   задаёт меру `V`.  Для каждого тела цикла генерируется обязательство
   `V_после < V_до`; если оно доказано вместе с инвариантом `V >= 0` и
   сохранением, цикл завершается.  Форма `V >= 0`/`0 <= V` обязательна.
+
+### Генерация рантайм-ASSERT (DRY-препроцессор)
+
+Препроцессор вставляет проверки из аннотаций прямо в тело процедуры:
+
+```sh
+python3 -m oberon_verifier.instrument_cli examples/ring.obn -o /tmp/ring_rt.obn
+python3 -m oberon_verifier /tmp/ring_rt.obn
+```
+
+- `requires #i` → `ASSERT(expr, 100 + i - 1)` в начале тела;
+- `ensures #i` → `ASSERT(expr, 120 + i - 1)` перед каждым `RETURN`, а для
+  proper-процедур также при нормальном завершении;
+- `old expr` → локальная копия на входе (`__rt_old_N`); вложенные `old`
+  вычисляются на входе по тем же значениям;
+- `result` (если встречается в `ensures` функции) → локальная переменная
+  (`__rt_result_N`), которой присваивается возвращаемое значение перед
+  каждым `RETURN`;
+- для функций проверка `ensures` ставится перед каждым `RETURN`, а не после
+  fallthrough: функция без `RETURN` по-прежнему диагностируется
+  верификатором как missing return.
+
+Ограничения препроцессора:
+
+- допустимо не более 10 `requires` и 10 `ensures` (коды 100–109 и 120–129);
+- `old` открытого массива и `old` значения анонимного типа-записи не
+  поддерживаются (нужно имя типа или скалярное значение);
+- `old result` и вложенный `old` в `requires` не поддерживаются;
+- обычные комментарии исходника не сохраняются (парсер их не хранит);
+  контрактные аннотации и экспортные метки сохраняются;
+- сгенерированный исходник можно заново проверить верификатором; добавленные
+  `ASSERT` становятся дополнительными обязательствами, которые выводятся из
+  тех же контрактов (проверено на примерах, включая кольцевой буфер);
+- отключение `ASSERT` в production — вопрос флага компилятора/рантайма; если
+  проверки отключены, defense in depth исчезает.
+
+Файлы: `instrument.py`, `instrument_cli.py`, `printer.py`; тест —
+`tests/test_instrument.py`.
 
 ### Инварианты типов (Фаза 2)
 
@@ -373,9 +415,13 @@ type-bound `Invariant` и явными вызовами `r.Invariant` —
   Завершение рекурсивных процедур по-прежнему не доказывается.
 - Указатели/`POINTER`/`NIL`/`^` и separation logic в эту версию не входят
   (это опциональная часть Фазы 5; подмножество остаётся без указателей).
-- Генерация рантайм-`ASSERT` из аннотаций (DRY-препроцессор) пока не
-  реализована: аннотации — источник proof obligations, а `ASSERT` в
-  примерах написаны вручную как defense in depth.
+- Препроцессор рантайм-`ASSERT` не сохраняет обычные комментарии исходника,
+  ограничен 10 `requires`/10 `ensures`, не поддерживает `old` открытого
+  массива/анонимной записи/`old result`.  Функции с fallthrough не получают
+  финальную проверку `ensures` (они и так диагностируются как missing
+  return).  Отключение `ASSERT` в production — политика компилятора/рантайма;
+  proof obligations от этого не меняются, но runtime defense in depth
+  пропадает.
 
 ## Тесты
 
@@ -388,7 +434,8 @@ python3 -m unittest discover -s tests -v
 контрпримеры, алиасинг и ошибки неподдерживаемых конструкций; отдельно —
 инварианты типов и динамический диспатч (`test_verifier.py`), proof-конвейер,
 ядро, агент и кэш лемм (`test_proof.py`), SYSTEM/память (`test_system.py`),
-варианты циклов и BitVec (`test_phase5.py`).  Если Z3 не найден,
+варианты циклов и BitVec (`test_phase5.py`), препроцессор и pretty-printer
+(`test_instrument.py`).  Если Z3 не найден,
 интеграционные тесты пропускаются; это явно сообщается в выводе.
 
 ## Структура
@@ -401,6 +448,9 @@ oberon_verifier/
   typesys.py      типы и совместимость
   semantics.py    константы, типы, сигнатуры, контракты, анализ эффектов
   verifier.py     символическое исполнение и генерация обязательств
+  instrument.py   DRY-препроцессор: requires/ensures -> рантайм ASSERTs
+  instrument_cli.py командная строка препроцессора
+  printer.py      pretty-printer подмножества Oberon (для препроцессора)
   smt.py          SMT-LIB, запуск Z3, разбор моделей
   cli.py          командная строка
   fol.py          FOL для Фазы 3: кванторы, определения, JSON, SMT
@@ -413,7 +463,7 @@ oberon_verifier/
 examples/         примеры (ring, ring_invariant, bounded_buffer, dynamic_dispatch, loop, calls, arrays, globals, functions, control_flow, bad_*)
   binary_search_goal114.json  handoff packet для цели 114
   system_memory.obn           модель SYSTEM/памяти
-tests/            unittest-набор (test_verifier, test_proof, test_system, test_phase5, test_control_flow)
+tests/            unittest-набор (test_verifier, test_proof, test_system, test_phase5, test_control_flow, test_instrument)
 scripts/fetch_z3.sh             локальная установка Z3 через apt-get download
 scripts/make_goal114_packet.py  генерация примера binary_search_goal114.json
 TASK.md           верхнеуровневая задача и дорожная карта

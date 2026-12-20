@@ -96,18 +96,26 @@ class Parser:
         raise ParseError(message, tok.line, tok.col)
 
     # -- identifiers and lists --------------------------------------------
+    def parse_identdef_with_export(self) -> tuple[Token, bool]:
+        tok = self.expect_ident()
+        exported = self.accept("*") is not None
+        return tok, exported
+
     def parse_identdef(self) -> Token:
         """Parse ``ident [*]`` and return the name token."""
-        tok = self.expect_ident()
-        self.accept("*")
+        tok, _ = self.parse_identdef_with_export()
         return tok
 
-    def parse_ident_list(self) -> list[Token]:
-        """Parse ``identdef {, identdef}``."""
-        names = [self.parse_identdef()]
+    def parse_ident_list_exported(self) -> list[tuple[Token, bool]]:
+        """Parse ``identdef {, identdef}`` keeping export markers."""
+        names = [self.parse_identdef_with_export()]
         while self.accept(","):
-            names.append(self.parse_identdef())
+            names.append(self.parse_identdef_with_export())
         return names
+
+    def parse_ident_list(self) -> list[Token]:
+        """Parse ``identdef {, identdef}`` and return only names."""
+        return [tok for tok, _ in self.parse_ident_list_exported()]
 
     # -- module ------------------------------------------------------------
     def parse_module(self) -> Module:
@@ -187,34 +195,55 @@ class Parser:
         self.expect("CONST")
         out: list[ConstDecl] = []
         while self.at("IDENT"):
-            name = self.parse_identdef()
+            name, exported = self.parse_identdef_with_export()
             self.expect("=")
             expr = self.parse_expression()
             self.expect(";")
-            out.append(ConstDecl(name.value, expr, Pos(name.line, name.col)))
+            out.append(
+                ConstDecl(
+                    name.value,
+                    expr,
+                    Pos(name.line, name.col),
+                    exported=exported,
+                )
+            )
         return out
 
     def parse_type_section(self) -> list[TypeDecl]:
         self.expect("TYPE")
         out: list[TypeDecl] = []
         while self.at("IDENT"):
-            name = self.parse_identdef()
+            name, exported = self.parse_identdef_with_export()
             self.expect("=")
             texpr = self.parse_type()
             self.expect(";")
-            out.append(TypeDecl(name.value, texpr, Pos(name.line, name.col)))
+            out.append(
+                TypeDecl(
+                    name.value,
+                    texpr,
+                    Pos(name.line, name.col),
+                    exported=exported,
+                )
+            )
         return out
 
     def parse_var_section(self) -> list[VarDecl]:
         self.expect("VAR")
         out: list[VarDecl] = []
         while self.at("IDENT"):
-            names = self.parse_ident_list()
+            names = self.parse_ident_list_exported()
             self.expect(":")
             texpr = self.parse_type()
             self.expect(";")
-            for name in names:
-                out.append(VarDecl(name.value, texpr, Pos(name.line, name.col)))
+            for name, exported in names:
+                out.append(
+                    VarDecl(
+                        name.value,
+                        texpr,
+                        Pos(name.line, name.col),
+                        exported=exported,
+                    )
+                )
         return out
 
     # -- types -------------------------------------------------------------
@@ -247,11 +276,18 @@ class Parser:
                     continue
                 if not self.at("IDENT"):
                     self.error("expected record field declaration or END")
-                names = self.parse_ident_list()
+                names = self.parse_ident_list_exported()
                 self.expect(":")
                 field_type = self.parse_type()
-                for name in names:
-                    fields.append(FieldDecl(name.value, field_type, Pos(name.line, name.col)))
+                for name, exported in names:
+                    fields.append(
+                        FieldDecl(
+                            name.value,
+                            field_type,
+                            Pos(name.line, name.col),
+                            exported=exported,
+                        )
+                    )
                 if not self.accept(";"):
                     if self.at("END"):
                         break

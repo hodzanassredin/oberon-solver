@@ -109,6 +109,7 @@ class FieldDecl:
     name: str
     type_expr: TypeExpr
     pos: Pos
+    exported: bool = False
 
 
 @dataclass
@@ -129,6 +130,7 @@ class ConstDecl:
     name: str
     expr: Expr
     pos: Pos
+    exported: bool = False
 
 
 @dataclass
@@ -136,6 +138,7 @@ class TypeDecl:
     name: str
     type_expr: TypeExpr
     pos: Pos
+    exported: bool = False
 
 
 @dataclass
@@ -143,6 +146,7 @@ class VarDecl:
     name: str
     type_expr: TypeExpr
     pos: Pos
+    exported: bool = False
 
 
 @dataclass

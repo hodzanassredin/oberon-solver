@@ -43,3 +43,7 @@ class SemanticError(VerifierError):
 
 class SolverError(VerifierError):
     pass
+
+
+class InstrumentationError(VerifierError):
+    pass
