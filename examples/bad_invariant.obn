@@ -1,14 +1,15 @@
 MODULE BadInvariant;
 
 TYPE
+  (*@ invariant: CounterInvariant *)
   Counter = RECORD
     v: INTEGER
   END;
 
-PROCEDURE (VAR c: Counter) Invariant;
+PROCEDURE CounterInvariant(VAR c: Counter);
 BEGIN
   ASSERT(c.v >= 0, 110)
-END Invariant;
+END CounterInvariant;
 
 PROCEDURE Break*(VAR c: Counter);
 BEGIN

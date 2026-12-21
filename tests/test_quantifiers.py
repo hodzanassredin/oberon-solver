@@ -199,11 +199,11 @@ class QuantifierTests(unittest.TestCase):
     def test_quantified_type_invariant(self) -> None:
         source = """
         MODULE M;
-        TYPE R = RECORD a: ARRAY 2 OF INTEGER END;
-        PROCEDURE (VAR r: R) Invariant;
+        TYPE (*@ invariant: RInv *) R = RECORD a: ARRAY 2 OF INTEGER END;
+        PROCEDURE RInv(VAR r: R);
         BEGIN
           ASSERT(FORALL i: (0 <= i) & (i < 2) -> r.a[i] >= 0, 110)
-        END Invariant;
+        END RInv;
         PROCEDURE P*(VAR r: R);
         (*@ requires: TRUE
             ensures:  TRUE *)

@@ -148,6 +148,7 @@ class TypeDecl:
     type_expr: TypeExpr
     pos: Pos
     exported: bool = False
+    annotations: list["AnnotationBlock"] = field(default_factory=list)
 
 
 @dataclass
@@ -163,14 +164,6 @@ class Param:
     name: str
     type_expr: TypeExpr
     by_var: bool
-    pos: Pos
-
-
-@dataclass
-class Receiver:
-    by_var: bool
-    name: str
-    type_name: str
     pos: Pos
 
 
@@ -278,7 +271,6 @@ class Return(Stmt):
 @dataclass
 class ProcDecl:
     name: str
-    receiver: Optional[Receiver]
     params: list[Param]
     return_type: Optional[TypeExpr]
     consts: list[ConstDecl]
@@ -336,7 +328,6 @@ __all__ = [
     "TypeDecl",
     "VarDecl",
     "Param",
-    "Receiver",
     "AnnotationBlock",
     "Stmt",
     "Assign",

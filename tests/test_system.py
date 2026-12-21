@@ -88,9 +88,9 @@ class SystemTests(unittest.TestCase):
         source = """
         MODULE M;
         IMPORT SYSTEM;
-        TYPE R = RECORD x: INTEGER END;
-        PROCEDURE (VAR r: R) Invariant;
-        BEGIN ASSERT(r.x >= 0, 110) END Invariant;
+        TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
+        PROCEDURE RInv(VAR r: R);
+        BEGIN ASSERT(r.x >= 0, 110) END RInv;
         PROCEDURE Fill*(adr: INTEGER; VAR r: R);
         BEGIN
           SYSTEM.GET(adr, r.x)

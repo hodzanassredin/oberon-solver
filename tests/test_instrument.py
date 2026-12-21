@@ -143,46 +143,52 @@ class InstrumentationTests(unittest.TestCase):
         self.assertTrue(report.ok, report.result_count())
         self.assertIn("__rt_old_", rendered)
 
-    def test_function_result_local_and_multiple_returns(self) -> None:
+    def test_function_result_local_and_single_return(self) -> None:
         source = """
         MODULE M;
         PROCEDURE Max*(a, b: INTEGER): INTEGER;
         (*@ requires: TRUE
             ensures:  result >= a
             ensures:  result >= b *)
+        VAR m: INTEGER;
         BEGIN
           IF a > b THEN
-            RETURN a
+            m := a
           ELSE
-            RETURN b
+            m := b
           END
+          RETURN m
         END Max;
         END M.
         """
         rendered, report = self.instrument_and_verify(source, "max.obn")
         self.assertTrue(report.ok, report.result_count())
         self.assertIn("__rt_result_", rendered)
-        self.assertEqual(rendered.count("RETURN __rt_result_"), 2)
+        self.assertEqual(rendered.count("RETURN __rt_result_"), 1)
+        # Postcondition ASSERTs come right before the single final RETURN.
+        lines = [line.strip() for line in rendered.splitlines()]
+        ret = next(i for i, line in enumerate(lines) if line.startswith("RETURN __rt_result_"))
+        self.assertTrue(lines[ret - 1].endswith(", 121);") or lines[ret - 1].endswith(", 121)"))
         self.assertIn(", 120)", rendered)
         self.assertIn(", 121)", rendered)
 
-    def test_procedure_early_return_and_final_exit(self) -> None:
+    def test_procedure_postcondition_at_end_of_body(self) -> None:
         source = """
         MODULE M;
         PROCEDURE P*(VAR x: INTEGER);
         (*@ requires: x >= 0
             ensures:  x >= 0 *)
         BEGIN
-          IF x = 0 THEN
-            RETURN
-          END;
-          x := x + 0
+          IF x > 0 THEN
+            x := x + 0
+          END
         END P;
         END M.
         """
-        rendered, report = self.instrument_and_verify(source, "early.obn")
+        rendered, report = self.instrument_and_verify(source, "exit.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertGreaterEqual(rendered.count(", 120)"), 2)
+        self.assertEqual(rendered.count(", 120)"), 1)
+        self.assertNotIn("RETURN", rendered)
 
     def test_nested_old_is_flattened(self) -> None:
         source = """

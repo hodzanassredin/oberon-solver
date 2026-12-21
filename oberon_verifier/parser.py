@@ -31,7 +31,6 @@ from .oberon_ast import (
     PointerTypeExpr,
     ProcDecl,
     QuantExpr,
-    Receiver,
     RecordTypeExpr,
     Repeat,
     ResultExpr,
@@ -140,6 +139,7 @@ class Parser:
                 consts.extend(self.parse_const_section())
             elif self.at("TYPE"):
                 types.extend(self.parse_type_section())
+                pending_annotations.extend(self.leftover_annotations)
             elif self.at("VAR"):
                 vars_.extend(self.parse_var_section())
             elif self.at("PROCEDURE"):
@@ -213,7 +213,11 @@ class Parser:
     def parse_type_section(self) -> list[TypeDecl]:
         self.expect("TYPE")
         out: list[TypeDecl] = []
-        while self.at("IDENT"):
+        pending: list[AnnotationBlock] = []
+        while self.at("IDENT") or self.at("ANNOTATION"):
+            if self.at("ANNOTATION"):
+                pending.append(self._annotation_block(self.advance()))
+                continue
             name, exported = self.parse_identdef_with_export()
             self.expect("=")
             texpr = self.parse_type()
@@ -224,8 +228,13 @@ class Parser:
                     texpr,
                     Pos(name.line, name.col),
                     exported=exported,
+                    annotations=pending,
                 )
             )
+            pending = []
+        # Trailing annotations belong to whatever follows the TYPE section
+        # (usually a procedure contract).
+        self.leftover_annotations = pending
         return out
 
     def parse_var_section(self) -> list[VarDecl]:
@@ -305,9 +314,12 @@ class Parser:
     # -- procedures --------------------------------------------------------
     def parse_procedure(self, pending_annotations: list[AnnotationBlock]) -> ProcDecl:
         start = self.expect("PROCEDURE")
-        receiver: Receiver | None = None
         if self.at("("):
-            receiver = self.parse_receiver()
+            self.error(
+                "type-bound procedures (PROCEDURE (r: T) Name) are Oberon-2, not Oberon-07; "
+                "write an ordinary procedure PROCEDURE Name(VAR r: T) and link it to the type "
+                "with (*@ invariant: Name *) before the TYPE declaration"
+            )
         name_tok = self.expect_ident()
         exported = self.accept("*") is not None
         params: list[Param] = []
@@ -323,13 +335,14 @@ class Parser:
         types: list[TypeDecl] = []
         vars_: list[VarDecl] = []
 
-        while not self.at("BEGIN") and not self.at("END") and not self.at("EOF"):
+        while not self.at("BEGIN") and not self.at("END") and not self.at("RETURN") and not self.at("EOF"):
             if self.at("ANNOTATION"):
                 annotations.append(self._annotation_block(self.advance()))
             elif self.at("CONST"):
                 consts.extend(self.parse_const_section())
             elif self.at("TYPE"):
                 types.extend(self.parse_type_section())
+                annotations.extend(self.leftover_annotations)
             elif self.at("VAR"):
                 vars_.extend(self.parse_var_section())
             elif self.at("PROCEDURE"):
@@ -341,7 +354,26 @@ class Parser:
 
         body: list[object] = []
         if self.accept("BEGIN"):
-            body = self.parse_stmt_list({"END"})
+            body = self.parse_stmt_list({"END", "RETURN"})
+        if self.at("RETURN"):
+            ret_tok = self.advance()
+            if return_type is None:
+                raise ParseError(
+                    f"proper procedure {name_tok.value!r} must not contain RETURN "
+                    "(Oberon-07: only function procedures have a single final RETURN)",
+                    ret_tok.line,
+                    ret_tok.col,
+                )
+            value = self.parse_expression()
+            body.append(Return(value, Pos(ret_tok.line, ret_tok.col)))
+        elif return_type is not None:
+            tok = self.peek()
+            raise ParseError(
+                f"function procedure {name_tok.value!r} must end with 'RETURN expression' "
+                "immediately before END",
+                tok.line,
+                tok.col,
+            )
         self.expect("END")
         end_name = self.expect_ident()
         if end_name.value != name_tok.value:
@@ -354,7 +386,6 @@ class Parser:
 
         return ProcDecl(
             name=str(name_tok.value),
-            receiver=receiver,
             params=params,
             return_type=return_type,
             consts=consts,
@@ -365,18 +396,6 @@ class Parser:
             exported=exported,
             pos=Pos(start.line, start.col),
         )
-
-    def parse_receiver(self) -> Receiver:
-        start = self.expect("(")
-        by_var = self.accept("VAR") is not None
-        name = self.expect_ident()
-        self.expect(":")
-        type_tok = self.expect_ident()
-        type_name = str(type_tok.value)
-        while self.accept("."):
-            type_name += "." + str(self.expect_ident().value)
-        self.expect(")")
-        return Receiver(by_var, str(name.value), type_name, Pos(start.line, start.col))
 
     def parse_formals(self) -> list[Param]:
         self.expect("(")
@@ -543,11 +562,11 @@ class Parser:
         return Repeat(body, cond, Pos(start.line, start.col))
 
     def parse_return(self):
-        start = self.expect("RETURN")
-        if self.peek().kind in {";", "END", "ELSIF", "ELSE", "|", "UNTIL", "EOF"}:
-            return Return(None, Pos(start.line, start.col))
-        value = self.parse_expression()
-        return Return(value, Pos(start.line, start.col))
+        self.error(
+            "RETURN is only allowed once, at the very end of a function procedure body "
+            "(Oberon-07: ProcedureBody = ... [BEGIN StatementSequence] [RETURN expression] END); "
+            "use a result variable instead of an early return"
+        )
 
     # -- expressions -------------------------------------------------------
     def parse_expression(self):

@@ -4,25 +4,27 @@ CONST
   Limit = 16;
 
 TYPE
+  (*@ invariant: BufferInvariant *)
   Buffer* = RECORD
     data*: ARRAY Limit OF INTEGER;
     len*, cap*: INTEGER
   END;
 
+  (*@ invariant: BoundedInvariant *)
   Bounded* = RECORD (Buffer)
     bound*: INTEGER
   END;
 
-PROCEDURE (VAR b: Buffer) Invariant*;
+PROCEDURE BufferInvariant*(VAR b: Buffer);
 BEGIN
   ASSERT((b.len >= 0) & (b.len <= b.cap) & (b.cap <= Limit), 110)
-END Invariant;
+END BufferInvariant;
 
-PROCEDURE (VAR b: Bounded) Invariant*;
+PROCEDURE BoundedInvariant*(VAR b: Bounded);
 BEGIN
   ASSERT((b.len >= 0) & (b.len <= b.cap) & (b.cap <= b.bound), 110);
   ASSERT((b.bound >= 0) & (b.bound <= Limit), 111)
-END Invariant;
+END BoundedInvariant;
 
 PROCEDURE Push*(VAR b: Buffer; x: INTEGER);
 (*@ requires: b.len < b.cap

@@ -2,7 +2,7 @@
 
 ``requires`` clauses become assertions with trap codes 100..109 at the start
 of a procedure body; ``ensures`` clauses become assertions with trap codes
-120..129 before every RETURN and, for proper procedures, at normal exit.
+120..129 before the single final RETURN of a function or at the end of a proper procedure.
 ``old`` operands are snapshotted into fresh local variables at entry, and a
 ``result`` pseudo-variable is represented by a fresh local in functions.
 
@@ -636,17 +636,14 @@ def _transform_statement(
             ]
             return_value = result_ident if result_ident is not None else stmt.value
             return [*result_assign, *asserts, Return(return_value, stmt.pos)]
-        if stmt.value is not None:
-            raise InstrumentationError(
-                f"procedure {function_name!r} has a RETURN with a value",
-                stmt.pos.line,
-                stmt.pos.col,
-            )
-        asserts = [
-            Assert(expr, IntLit(code, pos), pos)
-            for expr, pos, code in ensure_codes
-        ]
-        return [*asserts, stmt]
+        # The parser enforces Oberon-07's single final RETURN, which only
+        # function procedures have; proper procedures get their postcondition
+        # ASSERTs appended at the end of the body (see _instrument_proc).
+        raise InstrumentationError(
+            f"procedure {function_name!r} has a RETURN (not allowed in a proper procedure)",
+            stmt.pos.line,
+            stmt.pos.col,
+        )
     if isinstance(stmt, If):
         return [
             If(
@@ -911,8 +908,6 @@ def instrument_module(module: Module, info: ModuleInfo) -> Module:
     """Return a source-level instrumented copy of *module*."""
     result = copy.deepcopy(module)
     for decl in result.procs:
-        if decl.receiver is not None:
-            continue
         proc = info.procs.get(decl.name)
         if proc is None or proc.is_module_body:
             continue

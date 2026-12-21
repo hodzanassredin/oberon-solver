@@ -180,9 +180,8 @@ def _stmt_to_lines(stmt: Stmt, indent: str) -> list[str]:
         lines.append(f"{indent}UNTIL {expr_to_source(stmt.cond)};")
         return lines
     if isinstance(stmt, Return):
-        if stmt.value is None:
-            return [f"{indent}RETURN;"]
-        return [f"{indent}RETURN {expr_to_source(stmt.value)};"]
+        # Only valid as the final element of a function body; see _proc_lines.
+        raise TypeError("RETURN may only appear at the end of a function body")
     raise TypeError(f"cannot print statement {stmt!r}")
 
 
@@ -202,6 +201,8 @@ def _decls_lines(
     if types:
         lines.append("TYPE")
         for decl in types:
+            for annotation in decl.annotations:
+                lines.append(f"  (*@{annotation.content}*)")
             exported = "*" if decl.exported else ""
             lines.append(
                 f"  {decl.name}{exported} = {type_to_source(decl.type_expr)};"
@@ -221,10 +222,6 @@ def _proc_lines(proc: ProcDecl) -> list[str]:
     for annotation in proc.annotations:
         lines.append(f"(*@{annotation.content}*)")
     header = "PROCEDURE "
-    if proc.receiver is not None:
-        receiver = proc.receiver
-        by_var = "VAR " if receiver.by_var else ""
-        header += f"({by_var}{receiver.name}: {receiver.type_name}) "
     header += proc.name
     if proc.exported:
         header += "*"
@@ -241,8 +238,13 @@ def _proc_lines(proc: ProcDecl) -> list[str]:
     header += ";"
     lines.append(header)
     lines.extend(_decls_lines(proc.consts, proc.types, proc.vars))
-    lines.append("BEGIN")
-    lines.extend(_stmt_lines(proc.body, "  "))
+    body = list(proc.body)
+    final_return = body.pop() if body and isinstance(body[-1], Return) else None
+    if body:
+        lines.append("BEGIN")
+        lines.extend(_stmt_lines(body, "  "))
+    if final_return is not None:
+        lines.append(f"  RETURN {expr_to_source(final_return.value)}")
     lines.append(f"END {proc.name};")
     return lines
 

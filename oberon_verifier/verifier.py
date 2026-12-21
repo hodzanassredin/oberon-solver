@@ -44,7 +44,6 @@ from .oberon_ast import (
     While,
 )
 from .semantics import (
-    INVARIANT_METHOD_NAMES,
     ConstValue,
     InvariantInfo,
     ModuleInfo,
@@ -333,7 +332,7 @@ class ProcedureVerifier:
         invoke_env: dict[str, Value] = {
             name: env[name] for name in self.module.globals if name in env
         }
-        invoke_env[info.receiver_name] = node
+        invoke_env[info.param_name] = node
         terms: list[str] = []
         for pred in info.predicates:
             value = self.eval_expr(
@@ -1178,7 +1177,7 @@ class ProcedureVerifier:
                             if root is not None:
                                 modified.add(root.name)
                         continue
-                    if isinstance(stmt.callee, Field) and stmt.callee.name in INVARIANT_METHOD_NAMES:
+                    if isinstance(stmt.callee, Ident) and stmt.callee.name in self.module.invariant_procs:
                         continue
                     callee = self.resolve_callee(stmt.callee)
                     modified.update(callee.modified_globals)
@@ -1349,29 +1348,32 @@ class ProcedureVerifier:
         return True
 
     def exec_explicit_invariant_call(self, stmt: CallStmt, state: State) -> bool:
+        """``P(x)`` where P is linked to a type by ``(*@ invariant: P *)``.
+
+        The call checks (and afterwards assumes) the invariant of the dynamic
+        type of ``x``, i.e. the most specific invariant along its extension
+        chain.  Invariant procedures only contain ASSERTs, so the call has no
+        other effect.
+        """
         callee = stmt.callee
-        if not isinstance(callee, Field) or callee.name not in INVARIANT_METHOD_NAMES:
+        if not isinstance(callee, Ident) or callee.name not in self.module.invariant_procs:
             return False
-        if stmt.args:
+        if len(stmt.args) != 1:
             raise SemanticError(
-                f"type invariant procedure {callee.name!r} takes no arguments",
+                f"type invariant procedure {callee.name!r} takes exactly one argument",
                 stmt.pos.line,
                 stmt.pos.col,
             )
-        value = self.eval_expr(callee.base, state.env, state.assumptions, emit_obligations=True)
-        if not isinstance(value, RecordVal):
+        declared = self.module.invariant_procs[callee.name].record_type
+        value = self.eval_expr(stmt.args[0], state.env, state.assumptions, emit_obligations=True)
+        if not isinstance(value, RecordVal) or not value.type.extends(declared):
             raise SemanticError(
-                f"{callee.name!r} requires a record receiver",
+                f"{callee.name!r} expects a variable of type {declared.name} (or an extension)",
                 stmt.pos.line,
                 stmt.pos.col,
             )
         info = self.invariant_for(value.type)
-        if info is None:
-            raise SemanticError(
-                f"type {value.type.name} has no type invariant",
-                stmt.pos.line,
-                stmt.pos.col,
-            )
+        assert info is not None
         self.check_own_invariant(
             info,
             value,
@@ -2596,8 +2598,6 @@ def collect_record_types(module: ModuleInfo) -> list[RecordType]:
     for proc in module.procs.values():
         for param in proc.params:
             add(param.type)
-        if proc.receiver is not None:
-            add(proc.receiver.type)
         if proc.return_type is not None:
             add(proc.return_type)
         for info in proc.locals.values():
@@ -2895,7 +2895,7 @@ def verify_invariant_strengthening(
     solver: SolverBackend,
     proof_engine: Optional[ProofEngine] = None,
 ) -> list[ProcedureReport]:
-    """Check that an overriding Invariant implies the inherited invariant."""
+    """Check that an extension's invariant procedure implies the base type's one."""
     reports: list[ProcedureReport] = []
     for derived, derived_info in module.type_invariants.items():
         base_info: Optional[InvariantInfo] = None
@@ -2910,7 +2910,7 @@ def verify_invariant_strengthening(
             continue
 
         builder = SMTBuilder()
-        name = f"{derived.name}.Invariant strengthening"
+        name = f"{derived.name} invariant strengthening ({derived_info.proc_name})"
         synthetic = ProcInfo(
             name=name,
             params=[],

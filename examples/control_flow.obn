@@ -3,12 +3,14 @@ MODULE ControlFlow;
 PROCEDURE Classify*(x: INTEGER): INTEGER;
 (*@ requires: TRUE
     ensures:  result >= 0 *)
+VAR res: INTEGER;
 BEGIN
   CASE x OF
-    0: RETURN 10
-  | 1: RETURN 20
-  ELSE RETURN 30
+    0: res := 10
+  | 1: res := 20
+  ELSE res := 30
   END
+  RETURN res
 END Classify;
 
 PROCEDURE BoolCase*(b: BOOLEAN; VAR r: INTEGER);
