@@ -18,6 +18,7 @@ from .oberon_ast import (
     CallExpr,
     CallStmt,
     Case,
+    CharLit,
     ConstDecl,
     Expr,
     Field,
@@ -37,6 +38,7 @@ from .oberon_ast import (
     ResultExpr,
     Return,
     Stmt,
+    StrLit,
     TypeDecl,
     TypeExpr,
     UnOp,
@@ -50,6 +52,10 @@ def expr_to_source(expr: Expr) -> str:
         return f"({expr.value})" if expr.value < 0 else str(expr.value)
     if isinstance(expr, BoolLit):
         return "TRUE" if expr.value else "FALSE"
+    if isinstance(expr, CharLit):
+        return f"0{expr.value:X}X"
+    if isinstance(expr, StrLit):
+        return f'"{expr.value}"'
     if isinstance(expr, Ident):
         return expr.name
     if isinstance(expr, Field):

@@ -19,6 +19,7 @@ from .oberon_ast import (
     Case,
     CaseBranch,
     CaseLabel,
+    CharLit,
     ConstDecl,
     Field,
     FieldDecl,
@@ -39,6 +40,7 @@ from .oberon_ast import (
     Repeat,
     ResultExpr,
     Return,
+    StrLit,
     TypeDecl,
     UnOp,
     VarDecl,
@@ -594,10 +596,14 @@ class Parser:
             pos = Pos(start.line, start.col)
             body = self.parse_stmt_list({"|", "ELSE", "END"})
             branches.append(CaseBranch(labels, body, pos))
-        has_else = self.accept("ELSE")
+        if self.at("ELSE"):
+            self.error(
+                "CASE with ELSE is not Oberon-07 (OBNC rejects it: CaseStatement = "
+                "CASE expression OF case {'|' case} END); cover every value with labels, "
+                "or test the remaining values with an IF around the CASE"
+            )
+        has_else = False
         else_body: list = []
-        if has_else:
-            else_body = self.parse_stmt_list({"END"})
         self.expect("END")
         return Case(expr, branches, else_body, has_else, Pos(start.line, start.col))
 
@@ -751,8 +757,12 @@ class Parser:
             return UnOp("~", operand, Pos(tok.line, tok.col))
         if self.at("NIL"):
             self.error("NIL and pointers are not supported in the Phase-1 prototype")
+        if self.at("CHAR"):
+            self.advance()
+            return CharLit(int(tok.value), Pos(tok.line, tok.col))
         if self.at("STRING"):
-            self.error("string literals are not supported in the Phase-1 prototype")
+            self.advance()
+            return StrLit(str(tok.value), Pos(tok.line, tok.col))
         self.error(f"expected an expression, found {tok.kind!r}")
 
     def parse_old_operand(self):

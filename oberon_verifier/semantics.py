@@ -22,6 +22,7 @@ from .oberon_ast import (
     CallExpr,
     CallStmt,
     Case,
+    CharLit,
     Contract,
     Expr,
     Field,
@@ -40,6 +41,7 @@ from .oberon_ast import (
     ResultExpr,
     Return,
     Stmt,
+    StrLit,
     TypeExpr,
     UnOp,
     While,
@@ -48,6 +50,8 @@ from .parser import Parser
 from .roles import DEFAULT_ROLE_SOURCE
 from .typesys import (
     BOOL,
+    CHAR,
+    CHAR_MAX,
     INT,
     ArrayType,
     Field as FieldInfo,
@@ -57,7 +61,33 @@ from .typesys import (
     param_accepts,
 )
 
-RESERVED = {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE", "LEN", "ASSERT"}
+RESERVED = {"INTEGER", "BOOLEAN", "CHAR", "ADDRESS", "BYTE", "LEN", "ASSERT"}
+
+# Predeclared function procedures supported in expressions (unless a module
+# declares a procedure with the same name, which then shadows the builtin).
+BUILTIN_FUNCTIONS = {"ABS", "ODD", "LSL", "ASR", "ROR", "ORD", "CHR", "LEN"}
+# Predeclared proper procedures.  INC/DEC are supported; the others are
+# rejected with a clear message.
+BUILTIN_PROCEDURES = {"INC", "DEC"}
+UNSUPPORTED_BUILTIN_PROCEDURES = {
+    "INCL": "INCL/EXCL need the SET type, which is not supported in this prototype",
+    "EXCL": "INCL/EXCL need the SET type, which is not supported in this prototype",
+    "NEW": "NEW needs pointers, which are not supported in this prototype",
+    "PACK": "PACK/UNPK need REAL, which is not supported in this prototype",
+    "UNPK": "PACK/UNPK need REAL, which is not supported in this prototype",
+}
+UNSUPPORTED_BUILTIN_FUNCTIONS = {
+    "FLOOR": "FLOOR/FLT need REAL, which is not supported in this prototype",
+    "FLT": "FLOOR/FLT need REAL, which is not supported in this prototype",
+}
+
+
+def is_builtin_function(name: str, procs) -> bool:
+    return name in BUILTIN_FUNCTIONS and name not in procs
+
+
+def is_builtin_procedure(name: str, procs) -> bool:
+    return (name in BUILTIN_PROCEDURES or name in UNSUPPORTED_BUILTIN_PROCEDURES) and name not in procs
 
 # Names that cannot be used for specification helper functions because the FOL
 # proof IR / SMT-LIB printer treats them as built-ins or reserved forms.
@@ -203,6 +233,17 @@ def invariant_info_for(module: "ModuleInfo", typ: Type) -> Optional[InvariantInf
 def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
     if isinstance(expr, IntLit):
         return ConstValue(expr.value, INT)
+    if isinstance(expr, CharLit):
+        return ConstValue(expr.value, CHAR)
+    if isinstance(expr, StrLit):
+        if len(expr.value) == 1 and ord(expr.value) <= CHAR_MAX:
+            return ConstValue(ord(expr.value), CHAR)
+        raise SemanticError(
+            "string constants other than one-character strings are not supported "
+            "in constant declarations",
+            expr.pos.line,
+            expr.pos.col,
+        )
     if isinstance(expr, BoolLit):
         return ConstValue(expr.value, BOOL)
     if isinstance(expr, Ident):
@@ -245,8 +286,8 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
             equal = left.value == right.value
             return ConstValue(equal if op == "=" else not equal, BOOL)
         if op in {"<", "<=", ">", ">="}:
-            if left.type.kind != "int" or right.type.kind != "int":
-                raise SemanticError(f"operator {op!r} requires INTEGER operands", expr.pos.line, expr.pos.col)
+            if left.type.kind != right.type.kind or left.type.kind not in {"int", "char"}:
+                raise SemanticError(f"operator {op!r} requires INTEGER or CHAR operands", expr.pos.line, expr.pos.col)
             a, b = int(left.value), int(right.value)
             result = {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b}[op]
             return ConstValue(result, BOOL)
@@ -258,6 +299,22 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
             return ConstValue(bool(left.value) or bool(right.value), BOOL)
         raise SemanticError(f"operator {op!r} is not allowed in a constant expression", expr.pos.line, expr.pos.col)
     if isinstance(expr, CallExpr):
+        if isinstance(expr.callee, Ident) and expr.callee.name in {"ORD", "CHR", "ABS", "ODD"} and len(expr.args) == 1:
+            arg = const_eval(expr.args[0], constants)
+            name = expr.callee.name
+            if name == "ORD":
+                if arg.type.kind == "bool":
+                    return ConstValue(1 if arg.value else 0, INT)
+                return ConstValue(int(arg.value), INT)
+            if arg.type.kind != "int":
+                raise SemanticError(f"{name} requires an INTEGER argument", expr.pos.line, expr.pos.col)
+            if name == "CHR":
+                if not 0 <= int(arg.value) <= CHAR_MAX:
+                    raise SemanticError(f"CHR argument {arg.value} is out of range 0..{CHAR_MAX}", expr.pos.line, expr.pos.col)
+                return ConstValue(int(arg.value), CHAR)
+            if name == "ABS":
+                return ConstValue(abs(int(arg.value)), INT)
+            return ConstValue(int(arg.value) % 2 == 1, BOOL)
         raise SemanticError("function calls are not allowed in constant expressions", expr.pos.line, expr.pos.col)
     raise SemanticError("this expression is not a constant expression", expr.pos.line, expr.pos.col)
 
@@ -289,6 +346,20 @@ def resolve_type_expr(
             return INT
         if texpr.name == "BOOLEAN":
             return BOOL
+        if texpr.name == "CHAR":
+            return CHAR
+        if texpr.name == "SET":
+            raise SemanticError(
+                "type SET is not supported in this prototype (so INCL/EXCL/IN are rejected too)",
+                texpr.pos.line,
+                texpr.pos.col,
+            )
+        if texpr.name in {"REAL", "LONGREAL"}:
+            raise SemanticError(
+                f"type {texpr.name} is not supported in this prototype",
+                texpr.pos.line,
+                texpr.pos.col,
+            )
         if texpr.name in {"ADDRESS", "BYTE"}:
             # Phase-4 prototype: addresses and bytes are represented as
             # mathematical integers, one memory cell per address.
@@ -431,7 +502,7 @@ def _check_contract_expr(
     spec_names = set(spec_functions)
 
     def rec(expr: Expr, in_old: bool, bound_names: set[str]) -> None:
-        if isinstance(expr, (IntLit, BoolLit)):
+        if isinstance(expr, (IntLit, BoolLit, CharLit, StrLit)):
             return
         if isinstance(expr, Ident):
             if expr.name in bound_names or expr.name in allowed:
@@ -509,6 +580,10 @@ def _check_contract_expr(
                         expr.pos.line,
                         expr.pos.col,
                     )
+                for arg in expr.args:
+                    rec(arg, in_old, bound_names)
+                return
+            if isinstance(expr.callee, Ident) and expr.callee.name in {"ORD", "CHR", "ABS", "ODD"}:
                 for arg in expr.args:
                     rec(arg, in_old, bound_names)
                 return
@@ -746,8 +821,12 @@ def compute_effects(module: ModuleInfo) -> None:
                 # are collected from statement positions below.
                 continue
             if isinstance(call.callee, Ident):
-                if call.callee.name == "LEN":
+                if is_builtin_function(call.callee.name, module.procs):
                     continue
+                if call.callee.name in UNSUPPORTED_BUILTIN_FUNCTIONS and call.callee.name not in module.procs:
+                    raise SemanticError(
+                        UNSUPPORTED_BUILTIN_FUNCTIONS[call.callee.name], call.pos.line, call.pos.col
+                    )
                 if call.callee.name in module.spec_functions:
                     # Specification helpers are pure formal definitions.
                     continue
@@ -788,6 +867,24 @@ def compute_effects(module: ModuleInfo) -> None:
                 visit_expression(pname, stmt.target)
                 visit_expression(pname, stmt.value)
             elif isinstance(stmt, CallStmt):
+                if isinstance(stmt.callee, Ident) and is_builtin_procedure(stmt.callee.name, module.procs):
+                    name = stmt.callee.name
+                    if name in UNSUPPORTED_BUILTIN_PROCEDURES:
+                        raise SemanticError(UNSUPPORTED_BUILTIN_PROCEDURES[name], stmt.pos.line, stmt.pos.col)
+                    if not 1 <= len(stmt.args) <= 2:
+                        raise SemanticError(f"{name} expects one or two arguments", stmt.pos.line, stmt.pos.col)
+                    root = root_ident(stmt.args[0])
+                    if root is None:
+                        raise SemanticError(
+                            f"the first argument of {name} must be a variable",
+                            stmt.args[0].pos.line,
+                            stmt.args[0].pos.col,
+                        )
+                    if root.name in module.globals:
+                        direct[pname].add(root.name)
+                    for arg in stmt.args:
+                        visit_expression(pname, arg)
+                    continue
                 if isinstance(stmt.callee, Ident) and stmt.callee.name in module.invariant_procs:
                     if len(stmt.args) != 1:
                         raise SemanticError(
@@ -959,6 +1056,10 @@ def _infer_spec_type(
         return INT
     if isinstance(expr, BoolLit):
         return BOOL
+    if isinstance(expr, CharLit):
+        return CHAR
+    if isinstance(expr, StrLit) and len(expr.value) == 1:
+        return CHAR
     if isinstance(expr, Ident):
         if expr.name not in env:
             raise SemanticError(
@@ -1885,6 +1986,10 @@ __all__ = [
     "ModuleInfo",
     "SpecFunction",
     "const_eval",
+    "BUILTIN_FUNCTIONS",
+    "BUILTIN_PROCEDURES",
+    "is_builtin_function",
+    "is_builtin_procedure",
     "const_int",
     "resolve_type_expr",
     "split_annotation",

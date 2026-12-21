@@ -156,6 +156,11 @@ class SMTBuilder:
         # Recursive function definitions derived from helper code:
         # name -> (formals [(name, sort)], result sort, body).
         self.fun_definitions: dict[str, tuple[list[tuple[str, str]], str, str]] = {}
+        # Safety mode: Boolean selector constants that guard over-approximating
+        # abstractions (loop havoc after unrolling, calls that are not
+        # inlined, ...).  A counterexample is *exact* only if it still exists
+        # with every selector false.  name -> description.
+        self.abstraction_selectors: dict[str, str] = {}
 
     def used_functions(self, text: str) -> list[str]:
         """Helper functions referenced by *text*, dependencies first."""
@@ -264,6 +269,12 @@ class Obligation:
     seq: int
     # Abstract contract role (see roles.Role), when the obligation has one.
     role: Optional[str] = None
+    # When set, the obligation is not sent to Z3: its result is UNKNOWN with
+    # this reason (e.g. termination of a loop without a decreases hint).
+    forced_unknown: Optional[str] = None
+    # Safety mode, check inside an inlined callee: ``pos`` is the call site in
+    # the reported procedure, ``origin_pos`` the check in the callee.
+    origin_pos: Optional[Pos] = None
 
 
 @dataclass

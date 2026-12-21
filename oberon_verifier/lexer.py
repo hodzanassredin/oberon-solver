@@ -144,6 +144,14 @@ class Lexer:
         word = "".join(chars)
         if self._peek() == "." and self._peek(1).isdigit():
             raise LexerError("REAL literals are not supported", line, col)
+        if word[-1] == "X":
+            prefix = word[:-1]
+            if not prefix or any(c not in "0123456789abcdefABCDEF" for c in prefix):
+                raise LexerError(f"invalid character literal {word!r}", line, col)
+            value = int(prefix, 16)
+            if value > 255:
+                raise LexerError(f"character literal {word!r} is out of range 0X..0FFX", line, col)
+            return Token("CHAR", value, line, col)
         if word[-1] in "Hh":
             prefix = word[:-1]
             if not prefix or any(c not in "0123456789abcdefABCDEF" for c in prefix):

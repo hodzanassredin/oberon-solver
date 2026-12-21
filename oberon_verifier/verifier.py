@@ -26,6 +26,7 @@ from .oberon_ast import (
     Case,
     CaseBranch,
     CaseLabel,
+    CharLit,
     Contract,
     Expr,
     Field,
@@ -34,12 +35,14 @@ from .oberon_ast import (
     If,
     Index,
     IntLit,
+    LoopAnnotation,
     OldExpr,
     QuantExpr,
     Repeat,
     ResultExpr,
     Return,
     Stmt,
+    StrLit,
     UnOp,
     While,
 )
@@ -51,6 +54,8 @@ from .semantics import (
     ProcInfo,
     const_eval,
     invariant_info_for,
+    is_builtin_function,
+    is_builtin_procedure,
     root_ident,
 )
 from .fol import App as FolApp, BoolConst as FolBoolConst, formula_key
@@ -76,7 +81,11 @@ from .spec_fol import spec_function_definitions
 from .roles import DEFAULT_ROLE_SOURCE, LoopContract, Role
 from .typesys import (
     BOOL,
+    CHAR,
+    CHAR_MAX,
     INT,
+    INT_MAX,
+    INT_MIN,
     ArrayType,
     PrimType,
     RecordType,
@@ -91,6 +100,7 @@ from .typesys import (
 # ---------------------------------------------------------------------------
 
 MEMORY_VAR = "$memory"
+RESULT_VAR = "$result"
 
 
 @dataclass(frozen=True)
@@ -172,6 +182,11 @@ class ProcedureReport:
     is_module_body: bool = False
     # Helper procedures whose logical definition this report relies on.
     helpers_used: set[str] = field(default_factory=set)
+    # Safety mode: the symbolic entry values of the procedure's inputs
+    # (parameters, then module variables) and the SMT builder, so that a
+    # counterexample can be turned into concrete input values.
+    inputs: list[tuple[str, Type, "Value", bool]] = field(default_factory=list)
+    builder: Optional[SMTBuilder] = None
 
 
 @dataclass
@@ -208,10 +223,34 @@ class ProcedureVerifier:
         builder: SMTBuilder,
         *,
         dynamic_param_types: Optional[dict[str, RecordType]] = None,
+        safety: bool = False,
+        unroll: int = 3,
+        bitvec: bool = False,
+        assume_terminated_strings: bool = False,
     ) -> None:
         self.module = module
         self.proc = proc
         self.builder = builder
+        # Safety mode (no annotations needed): runtime checks only, 32-bit
+        # INTEGER overflow, bounded unrolling + havoc for loops without
+        # invariants, inlining of procedure calls.  See verify_module.
+        self.safety = safety
+        self.unroll = max(0, unroll)
+        self.bitvec = bitvec
+        self.assume_terminated_strings = assume_terminated_strings
+        # Facts about fresh SMT constants that hold everywhere (value ranges
+        # of CHAR / 32-bit INTEGER, contents of string literals).  Each entry
+        # is (constant name, fact); a fact is added to an obligation only if
+        # the obligation mentions the constant.
+        self.type_facts: list[tuple[str, str]] = []
+        # Inlined callees (safety mode): names, and the call sites in the
+        # reported procedure.  Checks inside a callee are reported at the
+        # outermost call site, so a procedure without failures is safe for
+        # all of its inputs including everything it calls.
+        self._inline_stack: list[str] = []
+        self._call_sites: list[Pos] = []
+        self.root_proc = proc
+        self.input_values: list[tuple[str, Type, Value, bool]] = []
         self.dynamic_param_types: dict[str, RecordType] = dynamic_param_types or {}
         self.system_available = "SYSTEM" in module.imports
         self.address_consts: dict[str, str] = {}
@@ -248,21 +287,114 @@ class ProcedureVerifier:
     ) -> None:
         if goal == "true":
             return
+        origin_pos: Optional[Pos] = None
+        label = label or kind
+        if self._call_sites:
+            origin_pos = pos
+            pos = self._call_sites[0]
+            label = f"{label} in {self.proc.name} (line {origin_pos.line})"
         self._seq += 1
+        facts = self.relevant_facts(assumptions, goal)
         self.obligations.append(
             Obligation(
-                label=label or kind,
+                label=label,
                 kind=kind,
                 pos=pos,
-                assumptions=list(assumptions),
+                assumptions=facts + list(assumptions),
                 goal=goal,
                 trap_code=trap_code,
-                proc_name=self.proc.name,
+                proc_name=self.root_proc.name,
                 description=description,
                 seq=self._seq,
                 role=role,
+                origin_pos=origin_pos,
             )
         )
+        if self.safety:
+            # A runtime check that fails traps; execution continues only
+            # where it holds (assert-then-assume).
+            assumptions.append(goal)
+
+    def add_unknown_obligation(
+        self,
+        kind: str,
+        pos: Pos,
+        reason: str,
+        *,
+        label: str,
+        description: str = "",
+    ) -> None:
+        """An obligation that is reported UNKNOWN without asking Z3."""
+        origin_pos: Optional[Pos] = None
+        if self._call_sites:
+            origin_pos = pos
+            pos = self._call_sites[0]
+            label = f"{label} in {self.proc.name} (line {origin_pos.line})"
+        self._seq += 1
+        self.obligations.append(
+            Obligation(
+                label=label,
+                kind=kind,
+                pos=pos,
+                assumptions=[],
+                goal="true",
+                trap_code=None,
+                proc_name=self.root_proc.name,
+                description=description,
+                seq=self._seq,
+                forced_unknown=reason,
+                origin_pos=origin_pos,
+            )
+        )
+
+    _NAME_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$.]*")
+
+    def relevant_facts(self, assumptions: list[str], goal: str) -> list[str]:
+        if not self.type_facts:
+            return []
+        tokens: set[str] = set()
+        for text in (*assumptions, goal):
+            tokens.update(self._NAME_RE.findall(text))
+        # Facts may mention further constants (string contents mention only
+        # their own array), so one pass is enough.
+        return [fact for name, fact in self.type_facts if name in tokens]
+
+    def new_abstraction(self, description: str) -> str:
+        """A fresh selector guarding an over-approximation (safety mode)."""
+        name = self.builder.declare("abs", "Bool", description)
+        self.builder.abstraction_selectors[name] = description
+        return name
+
+    @staticmethod
+    def int_range(term: str) -> str:
+        return f"(and (<= {smt_int(INT_MIN)} {term}) (<= {term} {smt_int(INT_MAX)}))"
+
+    @staticmethod
+    def char_range(term: str) -> str:
+        return f"(and (<= 0 {term}) (<= {term} {CHAR_MAX}))"
+
+    def scalar_range(self, term: str, typ: PrimType) -> Optional[str]:
+        if typ.kind == "char":
+            return self.char_range(term)
+        if typ.kind == "int" and self.safety:
+            return self.int_range(term)
+        return None
+
+    def add_scalar_fact(self, name: str, typ: PrimType) -> None:
+        fact = self.scalar_range(name, typ)
+        if fact is not None:
+            self.type_facts.append((name, fact))
+
+    def string_value(self, text: str, pos: Pos) -> "ArrayVal":
+        """A string literal as an ARRAY OF CHAR value with a 0X terminator."""
+        codes = [ord(ch) for ch in text]
+        if any(code > CHAR_MAX for code in codes):
+            raise SemanticError("string literal contains a character outside 0X..0FFX", pos.line, pos.col)
+        name = self.builder.declare("str", "(Array Int Int)", f"string literal {text!r}")
+        for idx, code in enumerate([*codes, 0]):
+            self.type_facts.append((name, f"(= (select {name} {idx}) {code})"))
+        length = len(codes) + 1
+        return ArrayVal(name, smt_int(length), ArrayType(length, CHAR))
 
     # -- symbolic values ---------------------------------------------------
     def fresh_value(
@@ -276,6 +408,7 @@ class ProcedureVerifier:
     ) -> Value:
         if isinstance(typ, PrimType):
             name = self.builder.declare(hint, typ.sort, origin)
+            self.add_scalar_fact(name, typ)
             return ScalarVal(name, typ)
         if isinstance(typ, ArrayType):
             if length_override is not None:
@@ -285,7 +418,13 @@ class ProcedureVerifier:
             else:
                 len_name = self.builder.declare(hint + "_len", "Int", origin + " (length)")
                 length_term = len_name
-                if assumptions is not None:
+                if self.safety:
+                    # OBNC rejects arrays of length 0 ("positive length
+                    # expected"); LEN is an INTEGER.
+                    self.type_facts.append(
+                        (len_name, f"(and (>= {len_name} 1) (<= {len_name} {INT_MAX}))")
+                    )
+                elif assumptions is not None:
                     assumptions.append(f"(>= {len_name} 0)")
             name = self.builder.declare(hint, typ.sort, origin)
             return ArrayVal(name, length_term, typ)
@@ -315,6 +454,10 @@ class ProcedureVerifier:
 
     # -- type invariants ---------------------------------------------------
     def invariant_for(self, typ: Type) -> Optional[InvariantInfo]:
+        if self.safety:
+            # Safety mode checks runtime errors only; type invariants are
+            # specifications, not runtime checks.
+            return None
         return invariant_info_for(self.module, typ)
 
     def invariant_nodes(self, value: Value) -> list[RecordVal]:
@@ -507,6 +650,23 @@ class ProcedureVerifier:
                 f"{self.proc.name}:{param.name}",
                 assumptions=assumptions,
             )
+            self.input_values.append((param.name, param_type, env[param.name], param.by_var))
+            if (
+                self.safety
+                and self.assume_terminated_strings
+                and isinstance(param_type, ArrayType)
+                and param_type.elem.kind == "char"
+            ):
+                arr = env[param.name]
+                assert isinstance(arr, ArrayVal)
+                k = self.fresh_quantifier_name()
+                assumptions.append(
+                    f"(exists (({k} Int)) (and (<= 0 {k}) (< {k} {arr.length}) "
+                    f"(= (select {arr.term} {k}) 0)))"
+                )
+        for name, info in self.module.globals.items():
+            if name in env:
+                self.input_values.append((name, info.type, env[name], True))
         for name, info in self.proc.locals.items():
             env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
         env[MEMORY_VAR] = MemVal(
@@ -581,6 +741,10 @@ class ProcedureVerifier:
         *,
         pos: Optional[Pos] = None,
     ) -> None:
+        if self.safety:
+            # Safety mode reports runtime errors only: postconditions and
+            # type invariants are not runtime checks.
+            return
         post_env = self.contract_env(state.env)
         for idx, ens in enumerate(self.proc.contract.ensures, 1):
             value = self.eval_expr(
@@ -682,12 +846,26 @@ class ProcedureVerifier:
 
     def exec_stmt(self, stmt: Stmt, state: State) -> list[State]:
         if isinstance(stmt, Assign):
+            if isinstance(stmt.value, StrLit):
+                target_value = self.eval_expr(
+                    stmt.target, state.env, state.assumptions, emit_obligations=False
+                )
+                if isinstance(target_value, ArrayVal):
+                    self.exec_string_assignment(stmt, target_value, state)
+                    return [state]
             value = self.eval_expr(stmt.value, state.env, state.assumptions, emit_obligations=True)
             self.write_lvalue(state, stmt.target, value)
             self.check_assignment_invariants(state, stmt.target)
             return [state]
         if isinstance(stmt, Assert):
-            role = self.role_source.assert_role(stmt)
+            try:
+                role = self.role_source.assert_role(stmt)
+            except SemanticError:
+                if not self.safety:
+                    raise
+                # Safety mode executes every ASSERT as a runtime check, also
+                # the ones tagged as loop invariants.
+                role = Role.CHECK
             value = self.eval_expr(
                 stmt.cond,
                 state.env,
@@ -723,15 +901,61 @@ class ProcedureVerifier:
         if isinstance(stmt, Repeat):
             return self.exec_repeat(stmt, state)
         if isinstance(stmt, CallStmt):
+            if isinstance(stmt.callee, Ident) and is_builtin_procedure(stmt.callee.name, self.module.procs):
+                return self.exec_builtin_procedure(stmt, state)
             if self.exec_explicit_invariant_call(stmt, state):
                 return [state]
             if self.exec_system_statement(stmt, state):
+                return [state]
+            if self.safety:
+                callee = self.resolve_callee(stmt.callee)
+                self.inline_call(callee, stmt.args, state.env, state.assumptions, stmt.pos)
                 return [state]
             self.exec_call(stmt.callee, stmt.args, state, call_pos=stmt.pos)
             return [state]
         if isinstance(stmt, Return):
             return self.exec_return(stmt, state)
         raise SemanticError("unsupported statement", getattr(stmt, "pos", Pos(0, 0)).line, getattr(stmt, "pos", Pos(0, 0)).col)
+
+    def exec_builtin_procedure(self, stmt: CallStmt, state: State) -> list[State]:
+        assert isinstance(stmt.callee, Ident)
+        name = stmt.callee.name
+        if name not in {"INC", "DEC"}:
+            raise SemanticError(f"predeclared procedure {name} is not supported", stmt.pos.line, stmt.pos.col)
+        if not 1 <= len(stmt.args) <= 2:
+            raise SemanticError(f"{name} expects one or two arguments", stmt.pos.line, stmt.pos.col)
+        target = stmt.args[0]
+        current = self.eval_expr(target, state.env, state.assumptions, emit_obligations=False)
+        self.require_int(current, target, f"first argument of {name}")
+        amount = stmt.args[1] if len(stmt.args) == 2 else IntLit(1, stmt.pos)
+        # INC(v, n) is v := v + n (the designator is evaluated once, but it
+        # has no side effects in this subset).
+        value = BinOp("+" if name == "INC" else "-", target, amount, stmt.pos)
+        return self.exec_stmt(Assign(target, value, stmt.pos), state)
+
+    def exec_string_assignment(self, stmt: Assign, target: ArrayVal, state: State) -> None:
+        """``a := "text"``: copy the characters and the 0X terminator."""
+        assert isinstance(stmt.value, StrLit)
+        text = stmt.value.value
+        if target.type.elem.kind != "char":
+            raise SemanticError("a string can only be assigned to an ARRAY OF CHAR", stmt.pos.line, stmt.pos.col)
+        if target.type.length is None:
+            raise SemanticError(
+                "assignment of a string to an open array is not supported", stmt.pos.line, stmt.pos.col
+            )
+        if len(text) + 1 > target.type.length:
+            raise SemanticError(
+                f"string too long in assignment: {len(text)} + 1 > {target.type.length}",
+                stmt.pos.line,
+                stmt.pos.col,
+            )
+        term = target.term
+        for idx, ch in enumerate([*text, "\0"]):
+            code = ord(ch)
+            if code > CHAR_MAX:
+                raise SemanticError("string literal contains a character outside 0X..0FFX", stmt.pos.line, stmt.pos.col)
+            term = f"(store {term} {idx} {code})"
+        self.write_lvalue(state, stmt.target, ArrayVal(term, target.length, target.type))
 
     def _case_label_const(
         self,
@@ -761,9 +985,10 @@ class ProcedureVerifier:
                 stmt.expr.pos.col,
             )
         kind = expr_value.type.kind
-        if kind not in {"int", "bool"}:
+        if kind not in {"int", "char"}:
             raise SemanticError(
-                "CASE expression must be an INTEGER or BOOLEAN",
+                "CASE expression must be an INTEGER or CHAR (Oberon-07/OBNC reject a "
+                "BOOLEAN CASE selector; use IF)",
                 stmt.expr.pos.line,
                 stmt.expr.pos.col,
             )
@@ -777,13 +1002,13 @@ class ProcedureVerifier:
             for label in branch.labels:
                 start, _ = self._case_label_const(label.start, kind)
                 if label.end is not None:
-                    if kind != "int":
+                    if kind not in {"int", "char"}:
                         raise SemanticError(
                             "a CASE label range requires an INTEGER selector",
                             label.start.pos.line,
                             label.start.pos.col,
                         )
-                    end, _ = self._case_label_const(label.end, "int")
+                    end, _ = self._case_label_const(label.end, kind)
                     a, b = int(start), int(end)
                     if a > b:
                         raise SemanticError(
@@ -949,8 +1174,19 @@ class ProcedureVerifier:
             BinOp("+", Ident(control_name, stmt.var.pos), IntLit(step, stmt.pos), stmt.pos),
             stmt.pos,
         )
-        synthetic_body = [auto_invariant, *stmt.body, increment]
-        synthetic = While(cond, synthetic_body, stmt.pos)
+        if self.safety:
+            # The range invariant is the only invariant of the abstraction;
+            # the body (including its ASSERTs) runs as code.
+            synthetic = While(
+                cond,
+                [*stmt.body, increment],
+                stmt.pos,
+                loop_annotation=LoopAnnotation(invariants=[auto_invariant.cond]),
+            )
+            synthetic.is_for_loop = True  # type: ignore[attr-defined]
+        else:
+            synthetic_body = [auto_invariant, *stmt.body, increment]
+            synthetic = While(cond, synthetic_body, stmt.pos)
         exit_states = self.exec_while(synthetic, state)
 
         # In Oberon-07 the value of a FOR control variable is undefined after
@@ -975,8 +1211,15 @@ class ProcedureVerifier:
             stmt.pos,
             loop_annotation=stmt.loop_annotation,
         )
-        first_body = self.split_loop_invariants(synthetic).body
-        first_states = self.exec_block(first_body, state)
+        if self.safety:
+            first_body = list(stmt.body)
+            base_len = len(state.assumptions)
+            first_states = self.exec_block(first_body, state)
+            if len(first_states) > 1:
+                first_states = [self.merge_states(first_states, base_len, "repeat")]
+        else:
+            first_body = self.split_loop_invariants(synthetic).body
+            first_states = self.exec_block(first_body, state)
         results: list[State] = []
         for first in first_states:
             results.extend(self.exec_while(synthetic, first))
@@ -1001,7 +1244,120 @@ class ProcedureVerifier:
         return self.role_source.loop_contract(stmt.body, stmt.loop_annotation, stmt.pos)
 
     def exec_while(self, stmt: While, state: State) -> list[State]:
-        contract = self.split_loop_invariants(stmt)
+        if self.safety:
+            return self.exec_while_safety(stmt, state)
+        return self.exec_while_contract(stmt, state, self.split_loop_invariants(stmt))
+
+    def exec_while_safety(self, stmt: While, state: State) -> list[State]:
+        """Bounded unrolling, then a sound havoc abstraction (safety mode).
+
+        The first ``self.unroll`` iterations are executed exactly; checks in
+        them have exact counterexamples.  The remaining iterations run on a
+        havoc abstraction guarded by an abstraction selector, so their
+        counterexamples are only candidates (see _solve_obligation).  All
+        exits are merged into a single state.
+        """
+        annotation = stmt.loop_annotation
+        is_for = getattr(stmt, "is_for_loop", False)
+        invariants: list[Assert] = []
+        if is_for and annotation is not None:
+            invariants = [Assert(e, None, e.pos, tag="loop invariant") for e in annotation.invariants]
+        contract = LoopContract(
+            invariants=invariants,
+            variant=annotation.variant if annotation is not None else None,
+            variant_pos=annotation.variant_pos if annotation is not None else None,
+            body=list(stmt.body),
+        )
+        if not is_for and contract.variant is None:
+            self.add_unknown_obligation(
+                "termination",
+                stmt.pos,
+                "no (*@ decreases: V *) hint: termination is not checked",
+                label="loop termination",
+                description="loop terminates",
+            )
+        base_len = len(state.assumptions)
+        exits: list[State] = []
+        current: Optional[State] = state
+        for _ in range(self.unroll):
+            assert current is not None
+            cond_value = self.eval_expr(stmt.cond, current.env, current.assumptions, emit_obligations=True)
+            cond = self.require_bool(cond_value, stmt.cond, "loop condition")
+            exit_state = current.clone()
+            exit_state.assumptions.append(smt_not(cond))
+            exits.append(exit_state)
+            body_state = current.clone()
+            body_state.assumptions.append(cond)
+            prefix = len(body_state.assumptions)
+            finals = self.exec_block(contract.body, body_state)
+            if not finals:
+                current = None
+                break
+            current = self.merge_states(finals, prefix, "iter")
+        if current is not None:
+            selector = self.new_abstraction(
+                f"loop at line {stmt.pos.line} abstracted after {self.unroll} unrolled iteration(s)"
+            )
+            current.assumptions.append(selector)
+            exits.extend(self.exec_while_contract(stmt, current, contract))
+        if not exits:
+            return []
+        return [self.merge_states(exits, base_len, "loopexit")]
+
+    def merge_states(
+        self,
+        states: list[State],
+        base_len: int,
+        hint: str,
+        keys: Optional[list[str]] = None,
+    ) -> State:
+        """Join path states into one state with a disjunctive path condition.
+
+        All *states* must share their first *base_len* assumptions.  Values
+        that differ between the states are replaced by fresh constants equal
+        to the respective value on each path.  The join is exact.
+        """
+        if len(states) == 1:
+            return states[0]
+        first = states[0]
+        names = keys if keys is not None else [k for k in first.env if all(k in st.env for st in states)]
+        env = {k: v for k, v in first.env.items() if k in names}
+        differing = [k for k in names if any(st.env[k] != first.env[k] for st in states[1:])]
+        fresh: dict[str, Value] = {}
+        for k in differing:
+            fresh[k] = self.fresh_like(first.env[k], f"{self.proc.name}_{k}_{hint}", f"{self.proc.name}:{k} (join)")
+            env[k] = fresh[k]
+        dummy = Ident("join", self.proc.pos)
+        disjuncts: list[str] = []
+        for st in states:
+            parts = list(st.assumptions[base_len:])
+            for k in differing:
+                parts.append(self._value_equality(fresh[k], st.env[k], dummy))
+            disjuncts.append(smt_and(parts))
+        assumptions = list(first.assumptions[:base_len])
+        assumptions.append(smt_or(disjuncts))
+        return State(env, assumptions)
+
+    def fresh_like(self, value: Value, hint: str, origin: str) -> Value:
+        if isinstance(value, ScalarVal):
+            name = self.builder.declare(hint, value.type.sort, origin)
+            return ScalarVal(name, value.type)
+        if isinstance(value, MemVal):
+            return MemVal(self.builder.declare(hint, "(Array Int Int)", origin))
+        if isinstance(value, ArrayVal):
+            name = self.builder.declare(hint, value.type.sort, origin)
+            return ArrayVal(name, value.length, value.type)
+        if isinstance(value, RecordVal):
+            return RecordVal(
+                {
+                    fld.name: self.fresh_like(value.fields[fld.name], f"{hint}_{fld.name}", f"{origin}.{fld.name}")
+                    for fld in value.type.all_fields()
+                },
+                value.type,
+            )
+        raise SemanticError("unsupported value in a join")
+
+    def exec_while_contract(self, stmt: While, state: State, contract: LoopContract) -> list[State]:
         invariants, body_rest = contract.invariants, contract.body
 
         # (1) Entry: the invariant must hold before the first iteration.
@@ -1127,6 +1483,7 @@ class ProcedureVerifier:
     def havoc_value(self, value: Value, hint: str, origin: str) -> Value:
         if isinstance(value, ScalarVal):
             name = self.builder.declare(hint, value.type.sort, origin)
+            self.add_scalar_fact(name, value.type)
             return ScalarVal(name, value.type)
         if isinstance(value, MemVal):
             name = self.builder.declare(hint, "(Array Int Int)", origin)
@@ -1155,6 +1512,15 @@ class ProcedureVerifier:
                     if root is not None:
                         modified.add(root.name)
                 elif isinstance(stmt, CallStmt):
+                    if (
+                        isinstance(stmt.callee, Ident)
+                        and is_builtin_procedure(stmt.callee.name, self.module.procs)
+                    ):
+                        if stmt.args:
+                            root = root_ident(stmt.args[0])
+                            if root is not None:
+                                modified.add(root.name)
+                        continue
                     system_name = self.system_callee_name(stmt.callee)
                     if system_name is not None:
                         if system_name in {"PUT", "MOVE", "COPY"}:
@@ -1195,6 +1561,13 @@ class ProcedureVerifier:
         return modified
 
     def exec_return(self, stmt: Return, state: State) -> list[State]:
+        if self._inline_stack and stmt.value is not None:
+            # Inlined function: hand the result back to the caller.
+            result_value = self.eval_expr(stmt.value, state.env, state.assumptions, emit_obligations=True)
+            assert self.proc.return_type is not None
+            self.require_value(self.proc.return_type, result_value, stmt.value, "RETURN value")
+            state.env[RESULT_VAR] = result_value
+            return [state]
         if self.proc.is_module_body:
             raise SemanticError("RETURN is not allowed in the module body", stmt.pos.line, stmt.pos.col)
         if self.proc.return_type is None:
@@ -1343,6 +1716,9 @@ class ProcedureVerifier:
         other effect.
         """
         callee = stmt.callee
+        if self.safety:
+            # Safety mode: the invariant procedure is ordinary code (ASSERTs).
+            return False
         if not isinstance(callee, Ident) or callee.name not in self.module.invariant_procs:
             return False
         if len(stmt.args) != 1:
@@ -1692,7 +2068,7 @@ class ProcedureVerifier:
         actual_values: list[Value] = []
         actual_chains: list[Optional[tuple[str, list[str]]]] = []
         for formal, arg in zip(callee.params, args):
-            value = self.eval_expr(arg, state.env, state.assumptions, emit_obligations=True)
+            value = self.eval_arg(arg, formal.type, state.env, state.assumptions)
             if not self.formal_accepts(formal, value):
                 raise SemanticError(
                     f"argument for {formal.name!r} of {callee.name!r}: expected {describe_type(formal.type)}, "
@@ -1939,12 +2315,19 @@ class ProcedureVerifier:
             return ScalarVal(smt_int(expr.value), INT)
         if isinstance(expr, BoolLit):
             return ScalarVal(smt_bool(expr.value), BOOL)
+        if isinstance(expr, CharLit):
+            return ScalarVal(str(expr.value), CHAR)
+        if isinstance(expr, StrLit):
+            if len(expr.value) == 1 and ord(expr.value) <= CHAR_MAX:
+                # A one-character string is a CHAR constant.
+                return ScalarVal(str(ord(expr.value)), CHAR)
+            return self.string_value(expr.value, expr.pos)
         if isinstance(expr, Ident):
             if expr.name in env:
                 return env[expr.name]
             if expr.name in consts:
                 cv = consts[expr.name]
-                return ScalarVal(smt_int(int(cv.value)) if cv.type.kind == "int" else smt_bool(bool(cv.value)), cv.type)
+                return ScalarVal(smt_int(int(cv.value)) if cv.type.kind != "bool" else smt_bool(bool(cv.value)), cv.type)
             raise SemanticError(f"undefined variable {expr.name!r}", expr.pos.line, expr.pos.col)
         if isinstance(expr, QuantExpr):
             if (
@@ -2018,6 +2401,10 @@ class ProcedureVerifier:
                 term = f"({expr.kind} (({qname} Int)) {term})"
             return ScalarVal(term, BOOL)
         if isinstance(expr, ResultExpr):
+            if result_value is None and "result" in env and not in_old:
+                # ASSERT conditions are parsed like annotations, where
+                # 'result' is reserved; in code it may name a variable.
+                return env["result"]
             if result_value is None:
                 raise SemanticError("'result' is only available when checking a function's return", expr.pos.line, expr.pos.col)
             if in_old:
@@ -2101,7 +2488,12 @@ class ProcedureVerifier:
                         label="array bounds",
                         description="array index bounds",
                     )
-            return ScalarVal(f"(select {base.term} {index_term})", base.type.elem)
+            term = f"(select {base.term} {index_term})"
+            if not spec:
+                fact = self.scalar_range(term, base.type.elem)
+                if fact is not None:
+                    assumptions.append(fact)
+            return ScalarVal(term, base.type.elem)
         if isinstance(expr, CallExpr):
             if self.system_callee_name(expr.callee) is not None:
                 return self.eval_system_expr(
@@ -2134,6 +2526,23 @@ class ProcedureVerifier:
                 if not isinstance(arg, ArrayVal):
                     raise SemanticError("LEN requires an array argument", expr.args[0].pos.line, expr.args[0].pos.col)
                 return ScalarVal(arg.length, INT)
+            if isinstance(expr.callee, Ident) and is_builtin_function(expr.callee.name, self.module.procs):
+                args = [
+                    self.eval_expr(
+                        arg,
+                        env,
+                        assumptions,
+                        emit_obligations=emit_obligations,
+                        old_env=old_env,
+                        result_value=result_value,
+                        spec=spec,
+                        consts=consts,
+                        in_old=in_old,
+                        allow_spec_calls=allow_spec,
+                    )
+                    for arg in expr.args
+                ]
+                return self.eval_builtin(expr, args, assumptions, emit_obligations)
             if (
                 isinstance(expr.callee, Ident)
                 and expr.callee.name in self.module.spec_functions
@@ -2174,7 +2583,10 @@ class ProcedureVerifier:
             )
             if expr.op == "-":
                 term = self.require_int(operand, expr.operand, "unary '-'")
-                return ScalarVal(f"(- {term})", INT)
+                result = f"(- {term})"
+                if self.safety and emit_obligations:
+                    self.add_overflow_obligation(result, expr.pos, "negation", assumptions)
+                return ScalarVal(result, INT)
             if expr.op == "~":
                 term = self.require_bool(operand, expr.operand, "unary '~'")
                 return ScalarVal(smt_not(term), BOOL)
@@ -2192,6 +2604,31 @@ class ProcedureVerifier:
                 in_old=in_old,
                 allow_spec_calls=allow_spec,
             )
+            if expr.op in {"&", "OR"} and emit_obligations and not spec:
+                # Oberon evaluates & and OR with short-circuit: the right
+                # operand (and its checks) only runs when the left one does
+                # not decide the result.
+                guard_term = self.require_bool(left, expr.left, f"left operand of {expr.op}")
+                guard = guard_term if expr.op == "&" else smt_not(guard_term)
+                sub = list(assumptions)
+                sub.append(guard)
+                start = len(sub)
+                right = self.eval_expr(
+                    expr.right,
+                    env,
+                    sub,
+                    emit_obligations=emit_obligations,
+                    old_env=old_env,
+                    result_value=result_value,
+                    spec=spec,
+                    consts=consts,
+                    in_old=in_old,
+                    allow_spec_calls=allow_spec,
+                )
+                extra = sub[start:]
+                if extra:
+                    assumptions.append(f"(=> {guard} {smt_and(extra)})")
+                return self.eval_binop(expr, left, right, assumptions, emit_obligations)
             right = self.eval_expr(
                 expr.right,
                 env,
@@ -2470,6 +2907,10 @@ class ProcedureVerifier:
                 expr.pos.line,
                 expr.pos.col,
             )
+        if self.safety:
+            result = self.inline_call(callee, expr.args, env, assumptions, expr.pos)
+            assert result is not None
+            return result
         if any(param.by_var for param in callee.params):
             raise SemanticError(
                 f"function {callee.name!r} has VAR parameters and cannot be called in an expression "
@@ -2498,12 +2939,12 @@ class ProcedureVerifier:
 
         actual_values: list[Value] = []
         for formal, arg in zip(callee.params, expr.args):
-            value = self.eval_expr(
+            value = self.eval_arg(
                 arg,
+                formal.type,
                 env,
                 assumptions,
                 emit_obligations=emit_obligations,
-                spec=False,
                 consts=consts,
             )
             if not self.formal_accepts(formal, value):
@@ -2575,7 +3016,337 @@ class ProcedureVerifier:
         self.assume_invariants_of_value(result, env, assumptions)
         return result
 
+    # -- safety-mode arithmetic, builtins and inlining -----------------------
+    def add_overflow_obligation(self, term: str, pos: Pos, what: str, assumptions: list[str]) -> None:
+        if literal_int(term) is not None and INT_MIN <= int(literal_int(term) or 0) <= INT_MAX:
+            return
+        self.add_obligation(
+            "overflow",
+            pos,
+            assumptions,
+            self.int_range(term),
+            label="integer overflow",
+            description=f"{what} stays within the 32-bit INTEGER range of OBNC",
+        )
+
+    def safety_arith(
+        self,
+        expr: BinOp,
+        op: str,
+        a: str,
+        b: str,
+        assumptions: list[str],
+        emit_obligations: bool,
+    ) -> ScalarVal:
+        """32-bit INTEGER arithmetic as compiled by OBNC (safety mode).
+
+        +, -, * must not overflow.  DIV/MOD trap (SIGFPE) on a zero divisor
+        and on MIN DIV -1.  For a positive divisor OBNC's OBNC_DIV/OBNC_MOD
+        agree with the floor semantics of SMT div/mod; a negative divisor is
+        not modelled exactly (the result is abstracted).
+        """
+        a_lit, b_lit = literal_int(a), literal_int(b)
+        if op in {"+", "-", "*"}:
+            term = f"({op} {a} {b})"
+            if a_lit is not None and b_lit is not None:
+                value = {"+": a_lit + b_lit, "-": a_lit - b_lit, "*": a_lit * b_lit}[op]
+                if INT_MIN <= value <= INT_MAX:
+                    return ScalarVal(smt_int(value), INT)
+            if emit_obligations:
+                self.add_overflow_obligation(term, expr.pos, f"{op}", assumptions)
+            return ScalarVal(term, INT)
+        smt_op = op.lower()
+        if b_lit is not None and b_lit > 0:
+            return ScalarVal(f"({smt_op} {a} {b})", INT)
+        if emit_obligations:
+            if b_lit is None or b_lit == 0:
+                self.add_obligation(
+                    "division",
+                    expr.pos,
+                    assumptions,
+                    f"(not (= {b} 0))",
+                    label="division by zero",
+                    description=f"{op} by zero traps (SIGFPE in OBNC)",
+                )
+            if op == "DIV":
+                self.add_obligation(
+                    "overflow",
+                    expr.pos,
+                    assumptions,
+                    f"(not (and (= {a} {smt_int(INT_MIN)}) (= {b} (- 1))))",
+                    label="integer overflow",
+                    description="MIN(INTEGER) DIV -1 overflows",
+                )
+        if b_lit is not None and b_lit > 0:
+            return ScalarVal(f"({smt_op} {a} {b})", INT)
+        # Negative divisors: OBNC's C formula is not modelled; abstract it.
+        other = self.builder.declare(f"{self.proc.name}_{smt_op}_negdiv", "Int", f"{op} with a negative divisor")
+        self.add_scalar_fact(other, INT)
+        selector = self.new_abstraction(f"{op} with a negative divisor at line {expr.pos.line}")
+        assumptions.append(f"(or (> {b} 0) {selector})")
+        return ScalarVal(f"(ite (> {b} 0) ({smt_op} {a} {b}) {other})", INT)
+
+    @staticmethod
+    def wrap32(term: str) -> str:
+        return f"(- (mod (+ {term} 2147483648) 4294967296) 2147483648)"
+
+    def eval_builtin(
+        self,
+        expr: CallExpr,
+        args: list[Value],
+        assumptions: list[str],
+        emit_obligations: bool,
+    ) -> Value:
+        assert isinstance(expr.callee, Ident)
+        name = expr.callee.name
+        pos = expr.pos
+        arity = {"ABS": 1, "ODD": 1, "ORD": 1, "CHR": 1, "LSL": 2, "ASR": 2, "ROR": 2}[name]
+        if len(args) != arity:
+            raise SemanticError(f"{name} expects {arity} argument(s), got {len(args)}", pos.line, pos.col)
+        if name == "ORD":
+            value = args[0]
+            if isinstance(value, ScalarVal) and value.type.kind == "char":
+                return ScalarVal(value.term, INT)
+            if isinstance(value, ScalarVal) and value.type.kind == "bool":
+                return ScalarVal(f"(ite {value.term} 1 0)", INT)
+            raise SemanticError("ORD expects a CHAR or BOOLEAN argument", pos.line, pos.col)
+        first = self.require_int(args[0], expr.args[0], f"argument of {name}")
+        if name == "CHR":
+            if emit_obligations:
+                lit = literal_int(first)
+                if lit is None or not 0 <= lit <= CHAR_MAX:
+                    self.add_obligation(
+                        "chr_range",
+                        pos,
+                        assumptions,
+                        self.char_range(first),
+                        label="CHR range",
+                        description=f"CHR argument in 0..{CHAR_MAX}",
+                    )
+            return ScalarVal(first, CHAR)
+        if name == "ODD":
+            return ScalarVal(f"(= (mod {first} 2) 1)", BOOL)
+        if name == "ABS":
+            if self.safety and emit_obligations:
+                self.add_obligation(
+                    "overflow",
+                    pos,
+                    assumptions,
+                    f"(not (= {first} {smt_int(INT_MIN)}))",
+                    label="integer overflow",
+                    description="ABS(MIN(INTEGER)) overflows",
+                )
+            return ScalarVal(f"(ite (< {first} 0) (- {first}) {first})", INT)
+        # LSL / ASR / ROR
+        if self.bitvec:
+            raise SemanticError(f"{name} is not supported in --bitvec mode", pos.line, pos.col)
+        shift = self.require_int(args[1], expr.args[1], f"shift count of {name}")
+        shift_lit = literal_int(shift)
+        if emit_obligations and (shift_lit is None or not 0 <= shift_lit <= 31):
+            self.add_obligation(
+                "shift",
+                pos,
+                assumptions,
+                f"(and (<= 0 {shift}) (<= {shift} 31))",
+                label="shift count",
+                description=f"{name} shift count in 0..31",
+            )
+
+        def one(k: int) -> str:
+            if name == "ASR":
+                return first if k == 0 else f"(div {first} {2 ** k})"
+            if name == "LSL":
+                if k == 0:
+                    return first
+                product = f"(* {first} {2 ** k})"
+                return self.wrap32(product) if self.safety else product
+            # ROR on the 32-bit two's complement representation.
+            if k == 0:
+                return first
+            unsigned = f"(mod {first} 4294967296)"
+            rotated = f"(+ (div {unsigned} {2 ** k}) (* (mod {unsigned} {2 ** k}) {2 ** (32 - k)}))"
+            return self.wrap32(rotated)
+
+        if shift_lit is not None and 0 <= shift_lit <= 31:
+            return ScalarVal(one(shift_lit), INT)
+        term = one(31)
+        for k in range(30, -1, -1):
+            term = f"(ite (= {shift} {k}) {one(k)} {term})"
+        return ScalarVal(term, INT)
+
+    def eval_arg(
+        self,
+        arg: Expr,
+        formal_type: Type,
+        env: dict[str, Value],
+        assumptions: list[str],
+        *,
+        emit_obligations: bool = True,
+        consts: Optional[dict[str, ConstValue]] = None,
+    ) -> Value:
+        """Evaluate an actual parameter; a string literal passed to an array
+        formal is an ARRAY OF CHAR value (LEN = length + 1)."""
+        if isinstance(arg, StrLit) and isinstance(formal_type, ArrayType):
+            return self.string_value(arg.value, arg.pos)
+        return self.eval_expr(arg, env, assumptions, emit_obligations=emit_obligations, spec=False, consts=consts)
+
+    MAX_INLINE_DEPTH = 8
+
+    def inline_call(
+        self,
+        callee: ProcInfo,
+        args: list[Expr],
+        env: dict[str, Value],
+        assumptions: list[str],
+        call_pos: Pos,
+    ) -> Optional[Value]:
+        """Safety mode: execute the callee's body in place of the call.
+
+        The callee's checks are reported at the outermost call site (and
+        assumed afterwards, like every safety check); its paths are joined
+        exactly.  Recursion and deep
+        nesting fall back to a havoc abstraction.  Returns the result value
+        of a function procedure.  *env* and *assumptions* are updated in
+        place (VAR arguments, module variables, path facts).
+        """
+        if callee.is_module_body:
+            raise SemanticError("cannot call the module body", call_pos.line, call_pos.col)
+        if len(args) != len(callee.params):
+            raise SemanticError(
+                f"procedure {callee.name!r} expects {len(callee.params)} argument(s), got {len(args)}",
+                call_pos.line,
+                call_pos.col,
+            )
+        actual_values: list[Value] = []
+        chains: list[Optional[tuple[str, list[str]]]] = []
+        for formal, arg in zip(callee.params, args):
+            value = self.eval_arg(arg, formal.type, env, assumptions)
+            if not self.formal_accepts(formal, value):
+                raise SemanticError(
+                    f"argument for {formal.name!r} of {callee.name!r}: expected {describe_type(formal.type)}, "
+                    f"got {describe_type(value_type(value))}",
+                    arg.pos.line,
+                    arg.pos.col,
+                )
+            actual_values.append(value)
+            chains.append(self._var_actual_chain(arg) if formal.by_var else None)
+        var_actuals = [(i, c) for i, c in enumerate(chains) if c is not None]
+        for i in range(len(var_actuals)):
+            for j in range(i + 1, len(var_actuals)):
+                ca, cb = var_actuals[i][1], var_actuals[j][1]
+                assert ca is not None and cb is not None
+                if self._chains_alias(ca[0], ca[1], cb[0], cb[1]):
+                    raise SemanticError(
+                        "aliasing VAR arguments are not supported in the prototype",
+                        args[var_actuals[j][0]].pos.line,
+                        args[var_actuals[j][0]].pos.col,
+                    )
+        wrapper = State(env, assumptions)
+
+        if callee.name in self._inline_stack or len(self._inline_stack) >= self.MAX_INLINE_DEPTH:
+            return self.abstract_call(callee, args, actual_values, wrapper, call_pos)
+
+        child_env: dict[str, Value] = {name: env[name] for name in self.module.globals if name in env}
+        if MEMORY_VAR in env:
+            child_env[MEMORY_VAR] = env[MEMORY_VAR]
+        for formal, value in zip(callee.params, actual_values):
+            child_env[formal.name] = value
+        base = list(assumptions)
+        saved_proc = self.proc
+        self.proc = callee
+        self._inline_stack.append(callee.name)
+        self._call_sites.append(call_pos)
+        try:
+            for name, info in callee.locals.items():
+                child_env[name] = self.fresh_value(info.type, f"{callee.name}_{name}", f"{callee.name}:{name} (inlined)")
+            state = State(child_env, list(base))
+            # Annotated preconditions of the callee are checked at the call.
+            for idx, req in enumerate(callee.contract.requires, 1):
+                value = self.eval_expr(
+                    req, child_env, state.assumptions, emit_obligations=False, spec=True, consts=callee.consts
+                )
+                term = self.require_bool(value, req, f"precondition #{idx} of {callee.name}")
+                self.proc = saved_proc
+                self._call_sites.pop()
+                try:
+                    self.add_obligation(
+                        "precondition",
+                        call_pos,
+                        state.assumptions,
+                        term,
+                        label=f"precondition #{idx} of {callee.name}",
+                        description=f"call of {callee.name}: requires clause #{idx}",
+                    )
+                finally:
+                    self.proc = callee
+                    self._call_sites.append(call_pos)
+            finals = self.exec_block(callee.body, state)
+        finally:
+            self.proc = saved_proc
+            self._inline_stack.pop()
+            self._call_sites.pop()
+
+        result: Optional[Value] = None
+        if not finals:
+            # Every path through the callee traps.
+            assumptions.append("false")
+            if callee.return_type is not None:
+                result = self.fresh_value(callee.return_type, f"{self.proc.name}_{callee.name}_dead", "unreachable result")
+            return result
+        keys = [k for k in child_env if k in self.module.globals or k == MEMORY_VAR]
+        keys += [f.name for f in callee.params if f.by_var]
+        if callee.return_type is not None:
+            keys.append(RESULT_VAR)
+        merged = self.merge_states(finals, len(base), f"ret_{callee.name}", keys=keys)
+        assumptions.extend(merged.assumptions[len(base):])
+        for name in self.module.globals:
+            if name in merged.env and name in env:
+                env[name] = merged.env[name]
+        if MEMORY_VAR in merged.env and MEMORY_VAR in env:
+            env[MEMORY_VAR] = merged.env[MEMORY_VAR]
+        for formal, arg in zip(callee.params, args):
+            if formal.by_var:
+                self.write_lvalue(wrapper, arg, merged.env[formal.name], allow_open_array=True)
+        if callee.return_type is not None:
+            result = merged.env[RESULT_VAR]
+        return result
+
+    def abstract_call(
+        self,
+        callee: ProcInfo,
+        args: list[Expr],
+        actual_values: list[Value],
+        state: State,
+        call_pos: Pos,
+    ) -> Optional[Value]:
+        """A call that is not inlined: havoc everything it may change."""
+        selector = self.new_abstraction(
+            f"call of {callee.name} at line {call_pos.line} not inlined (recursion or depth limit)"
+        )
+        state.assumptions.append(selector)
+        for name in sorted(callee.modified_globals):
+            info = self.module.globals.get(name)
+            if info is not None:
+                state.env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}_post_{callee.name}", f"{name} (after {callee.name})")
+        if callee.writes_memory and MEMORY_VAR in state.env:
+            state.env[MEMORY_VAR] = self.fresh_like(state.env[MEMORY_VAR], f"{self.proc.name}_memory_post_{callee.name}", "memory")
+        for formal, arg, value in zip(callee.params, args, actual_values):
+            if formal.by_var:
+                length = value.length if isinstance(value, ArrayVal) else None
+                fresh = self.fresh_value(
+                    value_type(value),
+                    f"{self.proc.name}_{formal.name}_post_{callee.name}",
+                    f"{formal.name} (after {callee.name})",
+                    length_override=length,
+                )
+                self.write_lvalue(state, arg, fresh, allow_open_array=True)
+        if callee.return_type is not None:
+            return self.fresh_value(callee.return_type, f"{self.proc.name}_{callee.name}_result", f"result of {callee.name}")
+        return None
+
     def _value_equality(self, a: Value, b: Value, expr: Expr) -> str:
+        if isinstance(a, MemVal) and isinstance(b, MemVal):
+            return f"(= {a.term} {b.term})"
         if isinstance(a, ScalarVal) and isinstance(b, ScalarVal):
             if a.type.kind != b.type.kind:
                 raise SemanticError(
@@ -2606,6 +3377,10 @@ class ProcedureVerifier:
         emit_obligations: bool,
     ) -> Value:
         op = expr.op
+        if op in {"+", "-", "*", "DIV", "MOD"} and self.safety:
+            a = self.require_int(left, expr.left, f"left operand of {op}")
+            b = self.require_int(right, expr.right, f"right operand of {op}")
+            return self.safety_arith(expr, op, a, b, assumptions, emit_obligations)
         if op in {"+", "-", "*", "DIV", "MOD"}:
             a = self.require_int(left, expr.left, f"left operand of {op}")
             b = self.require_int(right, expr.right, f"right operand of {op}")
@@ -2637,6 +3412,13 @@ class ProcedureVerifier:
             equal = self._value_equality(left, right, expr)
             return ScalarVal(equal if op == "=" else smt_not(equal), BOOL)
         if op in {"<", "<=", ">", ">="}:
+            if (
+                isinstance(left, ScalarVal)
+                and isinstance(right, ScalarVal)
+                and left.type.kind == "char"
+                and right.type.kind == "char"
+            ):
+                return ScalarVal(f"({op} {left.term} {right.term})", BOOL)
             a = self.require_int(left, expr.left, f"left operand of {op}")
             b = self.require_int(right, expr.right, f"right operand of {op}")
             return ScalarVal(f"({op} {a} {b})", BOOL)
@@ -2867,6 +3649,10 @@ def _solve_obligation(
     builder: SMTBuilder,
     obligation: Obligation,
 ) -> ObligationResult:
+    if obligation.forced_unknown is not None:
+        return ObligationResult(obligation, "unknown", [], reason=obligation.forced_unknown)
+    if builder.abstraction_selectors:
+        return _solve_with_abstractions(solver, builder, obligation)
     if (
         proof_engine is not None
         and _obligation_has_quantifier(obligation)
@@ -2926,6 +3712,56 @@ def _solve_obligation(
             obligation, direct, outcome, proof_engine
         )
     return _unknown_engine_error_result(obligation, direct, engine_error)
+
+
+def used_abstractions(builder: SMTBuilder, obligation: Obligation) -> list[str]:
+    text = smt_and([a for a in obligation.assumptions if a != "true"]) + " " + obligation.goal
+    return [
+        name
+        for name in builder.abstraction_selectors
+        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text)
+    ]
+
+
+def exact_assumptions(builder: SMTBuilder, obligation: Obligation) -> list[str]:
+    """The obligation's assumptions with every abstraction switched off."""
+    return list(obligation.assumptions) + [
+        smt_not(name) for name in used_abstractions(builder, obligation)
+    ]
+
+
+def _solve_with_abstractions(
+    solver: SolverBackend,
+    builder: SMTBuilder,
+    obligation: Obligation,
+) -> ObligationResult:
+    """Safety mode: separate exact counterexamples from abstraction artefacts.
+
+    ``unsat`` proves the check (the abstractions over-approximate).  On
+    ``sat`` the query is repeated with every abstraction selector false; only
+    a model of that query is an exact counterexample (FAILED).  Otherwise the
+    result is UNKNOWN and keeps the candidate model for confirmation.
+    """
+    direct = solver.check_obligation(builder, obligation)
+    if direct.status != "failed":
+        return direct
+    selectors = used_abstractions(builder, obligation)
+    if not selectors:
+        return direct
+    exact = solver.check(builder, exact_assumptions(builder, obligation), obligation.goal)
+    if exact.status == "failed":
+        return ObligationResult(obligation, "failed", exact.model, reason=None, output=exact.output)
+    descriptions = sorted({builder.abstraction_selectors[name] for name in selectors})
+    reason = (
+        "counterexample found only through an over-approximation ("
+        + "; ".join(descriptions)
+        + "); it may be spurious"
+    )
+    if exact.status == "unknown":
+        reason += f"; exact re-check: {exact.reason or 'unknown'}"
+    result = ObligationResult(obligation, "unknown", direct.model, reason=reason, output=direct.output)
+    result.candidate = True  # type: ignore[attr-defined]
+    return result
 
 
 def _run_proof_engine(proof_engine: ProofEngine, packet: HandoffPacket):
@@ -3040,12 +3876,29 @@ def verify_module(
     timeout_ms: int = 10000,
     agent=None,
     agent_timeout_ms: int = 60000,
+    *,
+    safety: bool = False,
+    unroll: int = 3,
+    assume_terminated_strings: bool = False,
 ) -> ModuleReport:
+    """Verify every procedure of *module*.
+
+    With ``safety=True`` (no annotations needed) only runtime errors are
+    checked: array bounds, 32-bit INTEGER overflow, division by zero, CHR
+    range, shift counts, CASE without a matching label, ASSERT, annotated
+    preconditions at call sites, and loop termination (UNKNOWN unless a
+    ``decreases`` hint exists).  Parameters are unconstrained (annotated
+    ``requires`` are still assumed).  Calls are inlined; loops are unrolled
+    ``unroll`` times and then abstracted.  The proof pipeline is not used.
+    """
     if solver is None:
         solver = SolverBackend(timeout_ms=timeout_ms)
+    bitvec = getattr(solver, "bitvec_width", None) is not None
+    if safety and bitvec:
+        raise SemanticError("--safety models 32-bit INTEGER itself; do not combine it with --bitvec")
 
     proof_engine: Optional[ProofEngine] = None
-    if getattr(solver, "bitvec_width", None) is None:
+    if not bitvec and not safety:
         proof_engine = ProofEngine(
             agent=agent,
             timeout_ms=getattr(solver, "timeout_ms", timeout_ms),
@@ -3068,6 +3921,10 @@ def verify_module(
             proc,
             builder,
             dynamic_param_types=dynamic_types,
+            safety=safety,
+            unroll=unroll,
+            bitvec=bitvec,
+            assume_terminated_strings=assume_terminated_strings,
         )
         obligations = verifier.verify()
         results = [
@@ -3081,6 +3938,8 @@ def verify_module(
                 results,
                 is_module_body=is_module_body,
                 helpers_used=set(verifier.helpers_used),
+                inputs=list(verifier.input_values),
+                builder=builder,
             )
         )
 
@@ -3091,9 +3950,10 @@ def verify_module(
             verify_one(proc, variant_name, dynamic_types)
     if module.module_body.body:
         verify_one(module.module_body, module.module_body.name, {}, is_module_body=True)
-    reports.extend(
-        verify_invariant_strengthening(module, solver, proof_engine)
-    )
+    if not safety:
+        reports.extend(
+            verify_invariant_strengthening(module, solver, proof_engine)
+        )
     report = ModuleReport(module, reports)
     _apply_helper_dependencies(report)
     return report

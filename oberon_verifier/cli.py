@@ -112,7 +112,48 @@ def main(argv: Optional[list[str]] = None) -> int:
         help="timeout per external agent invocation in milliseconds (default: 60000)",
     )
     parser.add_argument("--quiet", action="store_true", help="only print failures and the final summary")
+    parser.add_argument(
+        "--safety",
+        action="store_true",
+        help=(
+            "safety mode, no annotations needed: check array bounds, 32-bit INTEGER "
+            "overflow, division by zero, CHR range, ASSERT, CASE and loop termination "
+            "with unconstrained parameters; counterexamples are confirmed with OBNC"
+        ),
+    )
+    parser.add_argument(
+        "--unroll",
+        type=int,
+        default=3,
+        metavar="N",
+        help="safety mode: loop iterations executed exactly before abstraction (default: 3)",
+    )
+    parser.add_argument(
+        "--no-confirm",
+        dest="confirm",
+        action="store_false",
+        help="safety mode: do not build and run OBNC drivers for counterexamples",
+    )
+    parser.add_argument(
+        "--keep-drivers",
+        action="store_true",
+        help="safety mode: keep the temporary directory with the generated drivers",
+    )
+    parser.add_argument(
+        "--assume-terminated-strings",
+        action="store_true",
+        help="safety mode: assume every ARRAY OF CHAR parameter contains a 0X",
+    )
+    parser.add_argument(
+        "--show-proved",
+        action="store_true",
+        help="safety mode: also list the checks that are proved",
+    )
     args = parser.parse_args(argv)
+    if args.safety and args.bitvec_width is not None:
+        parser.error("--safety models 32-bit INTEGER itself and cannot be combined with --bitvec")
+    if args.unroll < 0:
+        parser.error("--unroll must be non-negative")
 
     overall_ok = True
     had_error = False
@@ -151,6 +192,41 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"{filename}: error: cannot read file: {exc}", file=sys.stderr)
             had_error = True
             overall_ok = False
+            continue
+        if args.safety:
+            try:
+                module = parse_module(source)
+                info = analyze_module(module, filename)
+                report = verify_module(
+                    info,
+                    solver=solver,
+                    timeout_ms=args.timeout_ms,
+                    safety=True,
+                    unroll=args.unroll,
+                    assume_terminated_strings=args.assume_terminated_strings,
+                )
+                from .safety import analyse_findings, print_safety_report
+
+                findings = analyse_findings(
+                    report,
+                    solver,
+                    source=source,
+                    confirm=args.confirm,
+                    keep_dir=args.keep_drivers,
+                )
+            except VerifierError as exc:
+                if exc.line:
+                    print(f"{filename}:{exc.line}:{exc.col}: error: {exc.message}", file=sys.stderr)
+                else:
+                    print(f"{filename}: error: {exc.message}", file=sys.stderr)
+                had_error = True
+                overall_ok = False
+                continue
+            counts = print_safety_report(findings, report, filename, sys.stdout, show_proved=args.show_proved)
+            for key in overall_counts:
+                overall_counts[key] += counts[key]
+            if counts["failed"] or counts["unknown"]:
+                overall_ok = False
             continue
         try:
             module = parse_module(source)

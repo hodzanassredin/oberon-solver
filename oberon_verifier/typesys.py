@@ -9,11 +9,12 @@ from typing import Optional, Union
 @dataclass(frozen=True)
 class PrimType:
     name: str
-    kind: str  # "int" or "bool"
+    kind: str  # "int", "bool" or "char"
 
     @property
     def sort(self) -> str:
-        return "Int" if self.kind == "int" else "Bool"
+        # CHAR is modelled as an SMT Int in the range 0..255.
+        return "Bool" if self.kind == "bool" else "Int"
 
     def __str__(self) -> str:
         return self.name
@@ -21,6 +22,13 @@ class PrimType:
 
 INT = PrimType("INTEGER", "int")
 BOOL = PrimType("BOOLEAN", "bool")
+CHAR = PrimType("CHAR", "char")
+
+CHAR_MAX = 255
+# OBNC maps INTEGER to the C type int (OBNC_CONFIG_C_INT_TYPE = OBNC_CONFIG_INT
+# in OBNCConfig.h), i.e. 32-bit two's complement on the supported targets.
+INT_MIN = -(2**31)
+INT_MAX = 2**31 - 1
 
 
 @dataclass(frozen=True)
@@ -114,6 +122,10 @@ __all__ = [
     "PrimType",
     "INT",
     "BOOL",
+    "CHAR",
+    "CHAR_MAX",
+    "INT_MIN",
+    "INT_MAX",
     "ArrayType",
     "Field",
     "RecordType",

@@ -30,6 +30,26 @@ class BoolLit(Expr):
 
 
 @dataclass
+class CharLit(Expr):
+    """A character constant written as ``41X`` (hexadecimal code)."""
+
+    value: int
+    pos: Pos
+
+
+@dataclass
+class StrLit(Expr):
+    """A string literal ``"..."``.
+
+    A one-character string is also a CHAR constant (Oberon-07); a string used
+    as an ARRAY OF CHAR value has an implicit 0X terminator.
+    """
+
+    value: str
+    pos: Pos
+
+
+@dataclass
 class Ident(Expr):
     name: str
     pos: Pos
@@ -340,6 +360,8 @@ __all__ = [
     "Expr",
     "IntLit",
     "BoolLit",
+    "CharLit",
+    "StrLit",
     "Ident",
     "Field",
     "Index",

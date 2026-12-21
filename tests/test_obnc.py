@@ -38,6 +38,25 @@ class ObncCompileTests(unittest.TestCase):
         for example in examples:
             self.assertIn(f"PASS {example.name}", proc.stdout)
 
+    def test_instrumented_ring_examples_compile_with_obnc(self) -> None:
+        # The old r.data snapshot needs a named array type and the
+        # "r.data = old r.data" postcondition an element-wise comparison.
+        import tempfile
+
+        from oberon_verifier.instrument import instrument_source
+
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs = []
+            for name in ("ring.obn", "ring_invariant.obn"):
+                source = (ROOT / "examples" / name).read_text(encoding="utf-8")
+                out = Path(tmp) / name
+                out.write_text(instrument_source(source, name), encoding="utf-8")
+                outputs.append(str(out))
+            proc = subprocess.run(
+                [str(SCRIPT), *outputs], capture_output=True, text=True, timeout=600
+            )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

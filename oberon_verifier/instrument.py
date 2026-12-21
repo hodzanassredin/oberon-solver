@@ -42,8 +42,10 @@ from .oberon_ast import (
     QuantExpr,
     Repeat,
     ResultExpr,
+    RecordTypeExpr,
     Return,
     Stmt,
+    TypeDecl,
     TypeExpr,
     UnOp,
     VarDecl,
@@ -483,6 +485,112 @@ def _fresh_name(used: set[str], base: str) -> str:
         counter += 1
 
 
+def _named_array_type(
+    module: Module,
+    decl: ProcDecl,
+    inner: Expr,
+    inference: "_TypeInference",
+    used: set[str],
+) -> Optional[NamedTypeExpr]:
+    """A type name for snapshotting the fixed-size array designated by *inner*.
+
+    Oberon-07 assigns arrays only between variables of the same (named) type:
+    a local ``ARRAY N OF T`` snapshot of a record field declared as an
+    anonymous ``ARRAY N OF T`` is rejected by OBNC ("incompatible types in
+    assignment").  If the designated variable/field is declared with a named
+    type, that name is reused; if it is declared with an anonymous array
+    type, a named type is generated and the declaration is rewritten to use
+    it (the type itself is unchanged).
+    """
+    texpr_owner = None  # object with a .type_expr attribute
+    insert_into: Optional[list] = None
+    insert_before = None
+    if isinstance(inner, Ident):
+        for param in decl.params:
+            if param.name == inner.name:
+                texpr_owner = param
+        for var in decl.vars:
+            if var.name == inner.name:
+                texpr_owner, insert_into = var, decl.types
+        for var in module.vars:
+            if texpr_owner is None and var.name == inner.name:
+                texpr_owner, insert_into = var, module.types
+    elif isinstance(inner, Field):
+        base_type = inference.infer(inner.base)
+        if not isinstance(base_type, RecordType):
+            return None
+        type_lists = [decl.types, module.types]
+        record_decl = None
+        record_list = None
+        name = next((n for n in sorted(inference.types) if inference.types[n] is base_type), None)
+        while name is not None and texpr_owner is None:
+            for candidates in type_lists:
+                for td in candidates:
+                    if td.name == name and isinstance(td.type_expr, RecordTypeExpr):
+                        record_decl, record_list = td, candidates
+            if record_decl is None or not isinstance(record_decl.type_expr, RecordTypeExpr):
+                return None
+            for fd in record_decl.type_expr.fields:
+                if fd.name == inner.name:
+                    texpr_owner, insert_into, insert_before = fd, record_list, record_decl
+            name = record_decl.type_expr.base
+            record_decl = None
+    if texpr_owner is None:
+        return None
+    texpr = texpr_owner.type_expr
+    if isinstance(texpr, NamedTypeExpr):
+        return NamedTypeExpr(texpr.name, texpr.pos)
+    if not isinstance(texpr, ArrayTypeExpr) or insert_into is None:
+        return None
+    name = _fresh_name(used, "arr")
+    new_decl = TypeDecl(name, texpr, texpr.pos)
+    index = len(insert_into)
+    if insert_before is not None and insert_before in insert_into:
+        index = insert_into.index(insert_before)
+    insert_into.insert(index, new_decl)
+    texpr_owner.type_expr = NamedTypeExpr(name, texpr.pos)
+    return NamedTypeExpr(name, texpr.pos)
+
+
+_MAX_EXPANDED_ARRAY = 256
+
+
+def _expand_array_equality(expr: Expr, inference: "_TypeInference") -> Expr:
+    """Rewrite ``a = b`` on fixed-size arrays into element-wise equalities.
+
+    Oberon-07 has no array comparison (OBNC: "incompatible types in relation
+    '='"), so the runtime ASSERT compares the elements one by one.
+    """
+    if isinstance(expr, BinOp):
+        left = _expand_array_equality(expr.left, inference)
+        right = _expand_array_equality(expr.right, inference)
+        if expr.op in {"=", "#"}:
+            ltype = inference.infer(expr.left)
+            if isinstance(ltype, ArrayType):
+                if ltype.length is None or ltype.length > _MAX_EXPANDED_ARRAY:
+                    raise InstrumentationError(
+                        "runtime ASSERT for equality of open or large arrays is not supported",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
+                conj: Optional[Expr] = None
+                for k in range(ltype.length):
+                    part = BinOp(
+                        "=",
+                        Index(left, IntLit(k, expr.pos), expr.pos),
+                        Index(right, IntLit(k, expr.pos), expr.pos),
+                        expr.pos,
+                    )
+                    conj = part if conj is None else BinOp("&", conj, part, expr.pos)
+                if conj is None:
+                    conj = BoolLit(True, expr.pos)
+                return conj if expr.op == "=" else UnOp("~", conj, expr.pos)
+        return BinOp(expr.op, left, right, expr.pos)
+    if isinstance(expr, UnOp):
+        return UnOp(expr.op, _expand_array_equality(expr.operand, inference), expr.pos)
+    return expr
+
+
 def _to_code(
     expr: Expr,
     old_map: dict[object, str],
@@ -786,6 +894,7 @@ def _instrument_proc(
     decl: ProcDecl,
     proc: ProcInfo,
     info: ModuleInfo,
+    module: Optional[Module] = None,
 ) -> None:
     requires = proc.contract.requires
     ensures = proc.contract.ensures
@@ -839,7 +948,11 @@ def _instrument_proc(
                 continue
             seen_old.add(key)
             typ = inference.infer(node.inner)
-            type_expr = inference.type_expr(typ, node.pos)
+            type_expr = None
+            if module is not None and isinstance(typ, ArrayType) and typ.length is not None:
+                type_expr = _named_array_type(module, decl, node.inner, inference, used)
+            if type_expr is None:
+                type_expr = inference.type_expr(typ, node.pos)
             name = _fresh_name(used, "old")
             old_infos.append((key, name, _flatten_old(node.inner), node.pos))
             decl.vars.append(VarDecl(name, type_expr, node.pos))
@@ -868,7 +981,7 @@ def _instrument_proc(
     for idx, ens in enumerate(ensures):
         ensure_codes.append(
             (
-                _to_code(ens, old_map, result_name),
+                _to_code(_expand_array_equality(ens, inference), old_map, result_name),
                 ens.pos,
                 f"ensures #{idx + 1}",
             )
@@ -901,7 +1014,7 @@ def instrument_module(module: Module, info: ModuleInfo) -> Module:
         proc = info.procs.get(decl.name)
         if proc is None or proc.is_module_body:
             continue
-        _instrument_proc(decl, proc, info)
+        _instrument_proc(decl, proc, info, result)
     return result
 
 

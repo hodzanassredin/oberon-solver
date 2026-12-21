@@ -93,7 +93,6 @@ class ControlFlowTests(unittest.TestCase):
           CASE x OF
             0..5: ASSERT(TRUE)
           | 5..10: ASSERT(TRUE)
-          ELSE ASSERT(TRUE)
           END
         END P;
         END M.
