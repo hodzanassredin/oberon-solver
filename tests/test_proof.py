@@ -605,3 +605,55 @@ class EngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EngineCrashAndAgentKillTests(unittest.TestCase):
+    def _unknown_obligation(self):
+        return Obligation(
+            label="test",
+            kind="assert",
+            pos=Pos(1, 1),
+            assumptions=[],
+            goal="(= 1 1)",
+            trap_code=None,
+            proc_name="P",
+            description="test",
+            seq=1,
+        )
+
+    def test_engine_crash_is_reported_not_swallowed(self) -> None:
+        class UnknownSolver:
+            def check_obligation(self, builder, obligation):
+                return ObligationResult(obligation, "unknown", [], reason="simulated")
+
+        class CrashingEngine:
+            agent = None
+
+            def prove(self, packet):
+                raise RuntimeError("boom in engine")
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            result = _solve_obligation(
+                UnknownSolver(), CrashingEngine(), SMTBuilder(), self._unknown_obligation()
+            )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("proof engine crashed", result.reason or "")
+        self.assertIn("boom in engine", result.reason or "")
+        self.assertTrue(any("boom in engine" in str(w.message) for w in caught))
+
+    def test_external_agent_timeout_kills_grandchildren(self) -> None:
+        from oberon_verifier.proof_agent import ExternalAgent
+
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "alive"
+            # The shell starts a child that would write the marker after 2 s.
+            command = f"sh -c 'sleep 2; touch {marker}' ; true"
+            agent = ExternalAgent(command, timeout_s=0.3)
+            packet = HandoffPacket.from_dict(
+                json.loads(Path("examples/binary_search_goal114.json").read_text())
+            )
+            with self.assertRaises(RuntimeError):
+                agent.propose(packet)
+            time.sleep(2.5)
+            self.assertFalse(marker.exists(), "agent subprocess survived the timeout")

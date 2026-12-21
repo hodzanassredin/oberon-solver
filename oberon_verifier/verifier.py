@@ -2801,10 +2801,7 @@ def _solve_obligation(
             obligation, builder
         )
         if packet is not None:
-            try:
-                outcome = proof_engine.prove(packet)
-            except Exception:
-                outcome = None
+            outcome, engine_error = _run_proof_engine(proof_engine, packet)
             if outcome is not None and outcome.status == "proved":
                 return ObligationResult(
                     obligation,
@@ -2822,7 +2819,7 @@ def _solve_obligation(
                 return _unknown_proof_result(
                     obligation, direct, outcome, proof_engine
                 )
-            return direct
+            return _unknown_engine_error_result(obligation, direct, engine_error)
         direct = solver.check_obligation(builder, obligation)
         if direct.status != "unknown" or proof_engine is None:
             return direct
@@ -2841,10 +2838,7 @@ def _solve_obligation(
         if bridge_error is not None:
             return _unknown_bridge_result(obligation, direct, bridge_error)
         return direct
-    try:
-        outcome = proof_engine.prove(packet)
-    except Exception:
-        outcome = None
+    outcome, engine_error = _run_proof_engine(proof_engine, packet)
     if outcome is not None and outcome.status == "proved":
         return ObligationResult(
             obligation,
@@ -2857,7 +2851,44 @@ def _solve_obligation(
         return _unknown_proof_result(
             obligation, direct, outcome, proof_engine
         )
-    return direct
+    return _unknown_engine_error_result(obligation, direct, engine_error)
+
+
+def _run_proof_engine(proof_engine: ProofEngine, packet: HandoffPacket):
+    """Run the proof engine; an internal crash becomes a reported error.
+
+    A crash never proves anything, but it must not be silent either: the
+    obligation stays UNKNOWN and the exception text goes into its reason.
+    """
+    try:
+        return proof_engine.prove(packet), None
+    except Exception as exc:  # reported, not swallowed
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+def _unknown_engine_error_result(
+    obligation: Obligation,
+    direct: ObligationResult,
+    engine_error: Optional[str],
+) -> ObligationResult:
+    if engine_error is None or direct.status != "unknown":
+        return direct
+    warnings.warn(
+        f"proof engine crashed: {engine_error}",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    reason = f"proof engine crashed: {engine_error}"
+    if direct.reason:
+        reason = f"{direct.reason}; {reason}"
+    return ObligationResult(
+        obligation,
+        "unknown",
+        [],
+        reason=reason,
+        output=direct.output,
+    )
+
 
 def verify_invariant_strengthening(
     module: ModuleInfo,

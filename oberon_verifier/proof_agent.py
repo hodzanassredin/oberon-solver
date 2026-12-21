@@ -18,6 +18,8 @@ interface and plug into :class:`oberon_verifier.proof_engine.ProofEngine`.
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 from typing import Optional
 
@@ -343,28 +345,49 @@ class ExternalAgent:
             "packet": packet.to_dict(),
             "feedback": feedback,
         }
+        # Run the agent in its own process group so that a timeout kills the
+        # whole tree (``shell=True`` would otherwise leave grandchildren).
+        proc = subprocess.Popen(
+            self.command,
+            shell=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
         try:
-            proc = subprocess.run(
-                self.command,
-                shell=True,
-                input=json.dumps(payload, ensure_ascii=False),
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_s,
+            stdout, stderr = proc.communicate(
+                json.dumps(payload, ensure_ascii=False), timeout=self.timeout_s
             )
         except subprocess.TimeoutExpired as exc:
+            _kill_process_group(proc)
             raise RuntimeError(f"external agent timed out: {exc}") from exc
+        except BaseException:
+            _kill_process_group(proc)
+            raise
         if proc.returncode != 0:
             raise RuntimeError(
-                f"external agent failed with exit code {proc.returncode}: {proc.stderr.strip()}"
+                f"external agent failed with exit code {proc.returncode}: {stderr.strip()}"
             )
-        text = proc.stdout.strip()
+        text = stdout.strip()
         if not text:
             return None
         data = json.loads(text)
         if isinstance(data, dict) and "proof" in data and "node" not in data:
             data = data["proof"]
         return proof_from_dict(data)
+
+
+def _kill_process_group(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 __all__ = ["NameGenerator", "HeuristicAgent", "ExternalAgent"]
