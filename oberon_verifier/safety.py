@@ -33,8 +33,8 @@ from pathlib import Path
 from typing import Optional
 
 from .smt import ObligationResult, SMTBuilder, SolverBackend, _parse_sexprs, _sexpr_to_str, smt_int
-from .typesys import ArrayType, PrimType, RecordType, Type, INT_MAX, INT_MIN
-from .verifier import ArrayVal, ModuleReport, ProcedureReport, RecordVal, ScalarVal, exact_assumptions
+from .typesys import ArrayType, PointerType, PrimType, RecordType, Type, INT_MAX, INT_MIN
+from .verifier import ArrayVal, ModuleReport, ProcedureReport, RecordVal, ScalarVal, declaring_record, exact_assumptions
 
 CONFIRMED = "CONFIRMED"
 NOT_REPRODUCED = "NOT REPRODUCED"
@@ -55,8 +55,20 @@ _KIND_TEXT = {
     "precondition": "precondition of callee",
     "termination": "loop termination",
     "loop_variant": "loop variant (decreases)",
+    "nil": "NIL dereference",
+    "type_guard": "type guard may fail",
+    "set_range": "set element out of 0..31",
 }
 
+
+# OBNC trap messages per obligation kind.
+_TRAP_TEXT = {
+    "bounds": "array index out of bounds",
+    "nil": "nil pointer dereference",
+    "type_guard": "type guard failure",
+    "assert": "assertion failure",
+    "case_exhaustive": "unmatched expression in case statement",
+}
 
 # ---------------------------------------------------------------------------
 # Concrete inputs
@@ -74,10 +86,25 @@ class InputValue:
 
 
 @dataclass
+class HeapObject:
+    """A heap object of a counterexample: dynamic type and field values
+    (leaf path -> value; pointer values are addresses, 0 is NIL)."""
+
+    address: int
+    record: Optional[RecordType]
+    fields: dict[str, object]
+
+
+@dataclass
 class Counterexample:
     inputs: list[InputValue]
     exact: bool
     note: str = ""
+    heap: dict[int, HeapObject] = field(default_factory=dict)
+
+
+class BitVec32(int):
+    """A SET value from a model (an int that remembers its SMT sort)."""
 
 
 def _parse_value(text: str) -> object:
@@ -92,6 +119,15 @@ def _parse_value(text: str) -> object:
     m = re.fullmatch(r"\(-\s*(\d+)\)", text)
     if m:
         return -int(m.group(1))
+    m = re.fullmatch(r"#x([0-9a-fA-F]+)", text)
+    if m:
+        return BitVec32(int(m.group(1), 16))
+    m = re.fullmatch(r"#b([01]+)", text)
+    if m:
+        return BitVec32(int(m.group(1), 2))
+    m = re.fullmatch(r"\(_ bv(\d+) \d+\)", text)
+    if m:
+        return BitVec32(int(m.group(1)))
     return text
 
 
@@ -208,7 +244,117 @@ def concrete_counterexample(
     param_names = {p.name for p in report.proc.params}
     for name, typ, value, by_var in report.inputs:
         inputs.append(InputValue(name, typ, by_var, name in param_names, build(value)))
-    return Counterexample(inputs, exact)
+    heap: dict[int, HeapObject] = {}
+    if report.layout is not None and report.layout.has_heap and report.tag_entry:
+        roots: list[int] = []
+        for _, typ, value, _ in report.inputs:
+            for term in _pointer_terms(value):
+                v = all_values.get(term, _parse_value(term))
+                if isinstance(v, int) and v != 0:
+                    roots.append(v)
+        pins = list(pinned) + [
+            f"(= {t} {_smt_lit(v)})" for t, v in all_values.items() if _smt_lit(v) is not None
+        ]
+        heap = _extract_heap(solver, builder, report, pins, ob.goal, roots)
+        if heap is None:
+            return None
+    return Counterexample(inputs, exact, heap=heap)
+
+
+def _smt_lit(value: object) -> Optional[str]:
+    if isinstance(value, BitVec32):
+        return f"(_ bv{int(value)} 32)"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return smt_int(value)
+    return None
+
+
+def _pointer_terms(value) -> list[str]:
+    if isinstance(value, ScalarVal) and isinstance(value.type, PointerType):
+        return [value.term]
+    if isinstance(value, RecordVal):
+        out: list[str] = []
+        for fld in value.type.all_fields():
+            out.extend(_pointer_terms(value.fields[fld.name]))
+        return out
+    return []
+
+
+MAX_HEAP_OBJECTS = 16
+
+
+def _leaves(prefix: str, typ):
+    if isinstance(typ, RecordType):
+        for fld in typ.all_fields():
+            yield from _leaves(f"{prefix}.{fld.name}", fld.type)
+    else:
+        yield prefix, typ
+
+
+def _extract_heap(solver, builder, report: ProcedureReport, pins: list[str], goal: str,
+                  roots: list[int]) -> Optional[dict[int, "HeapObject"]]:
+    """Objects reachable from the pointer inputs at entry (bounded)."""
+    layout = report.layout
+    assert layout is not None
+    by_id = {tid: rec for rec in layout.records for tid in [layout.type_ids[id(rec)]]}
+    heap: dict[int, HeapObject] = {}
+    frontier = sorted(set(roots))
+    while frontier and len(heap) < MAX_HEAP_OBJECTS:
+        frontier = frontier[: MAX_HEAP_OBJECTS - len(heap)]
+        tag_terms = [f"(select {report.tag_entry} {a})" for a in frontier]
+        # A driver can only create objects of types this module knows.
+        for t in tag_terms:
+            pins.append("(or " + " ".join(f"(= {t} {tid})" for tid in sorted(by_id)) + " false)")
+        values = _get_values(solver, builder, pins, goal, tag_terms)
+        if values is None:
+            return None
+        terms: list[tuple[int, str, object, str]] = []
+        for a, t in zip(frontier, tag_terms):
+            tid = values.get(t)
+            rec = by_id.get(tid) if isinstance(tid, int) else None
+            pins.append(f"(= {t} {_smt_lit(tid)})" if isinstance(tid, int) else "true")
+            heap[a] = HeapObject(a, rec, {})
+            if rec is None:
+                continue
+            for fld in rec.all_fields():
+                decl = declaring_record(rec, fld.name)
+                for path, leaf in _leaves(fld.name, fld.type):
+                    key = layout.keys.get((id(decl), path))
+                    entry = report.heap_entry.get(key or "")
+                    if entry is None:
+                        continue
+                    base = f"(select {entry} {a})"
+                    if isinstance(leaf, ArrayType):
+                        for k in range(min(leaf.length or 0, MAX_DRIVER_ARRAY)):
+                            terms.append((a, f"{path}[{k}]", leaf.elem, f"(select {base} {k})"))
+                    else:
+                        terms.append((a, path, leaf, base))
+        for _, _, leaf, term in terms:
+            kind = getattr(leaf, "kind", "")
+            if kind == "char":
+                pins.append(f"(and (<= 0 {term}) (<= {term} 255))")
+            elif kind == "int":
+                pins.append(f"(and (<= {smt_int(INT_MIN)} {term}) (<= {term} {INT_MAX}))")
+            elif kind == "ptr":
+                pins.append(f"(>= {term} 0)")
+        values = _get_values(solver, builder, pins, goal, [t for _, _, _, t in terms]) if terms else {}
+        if values is None:
+            return None
+        nxt: list[int] = []
+        for a, path, leaf, term in terms:
+            v = values.get(term, 0)
+            heap[a].fields[path] = v
+            lit = _smt_lit(v)
+            if lit is not None:
+                pins.append(f"(= {term} {lit})")
+            if getattr(leaf, "kind", "") == "ptr" and isinstance(v, int) and v != 0 and v not in heap:
+                nxt.append(v)
+        frontier = sorted(set(nxt))
+    if frontier:
+        return None  # too many objects for a driver
+    return heap
 
 
 # ---------------------------------------------------------------------------
@@ -224,8 +370,18 @@ def _char_text(code: object) -> str:
     return f"0{code:X}X"
 
 
+def _set_text(value: object) -> str:
+    if not isinstance(value, int):
+        return str(value)
+    return "{" + ", ".join(str(k) for k in range(32) if (value >> k) & 1) + "}"
+
+
 def format_value(typ: Type, value: object) -> str:
+    if isinstance(typ, PointerType):
+        return "NIL" if value == 0 else f"<object @{value}>"
     if isinstance(typ, PrimType):
+        if typ.kind == "set":
+            return _set_text(value)
         if typ.kind == "char":
             return _char_text(value)
         if typ.kind == "bool":
@@ -258,6 +414,10 @@ def format_inputs(cex: Counterexample) -> str:
     for item in cex.inputs:
         prefix = "" if item.is_param else "module variable "
         parts.append(f"{prefix}{item.name} = {format_value(item.type, item.value)}")
+    for obj in cex.heap.values():
+        name = obj.record.name if obj.record is not None else "?"
+        fields = ", ".join(f"{k}: {v}" for k, v in obj.fields.items())
+        parts.append(f"@{obj.address} = {name}{{{fields}}}")
     return "; ".join(parts) if parts else "(no inputs)"
 
 
@@ -290,6 +450,19 @@ def _int_lit(value: object) -> str:
 
 
 def _scalar_lit(typ: PrimType, value: object) -> str:
+    if typ.kind == "set":
+        if not isinstance(value, int):
+            raise DriverError(f"no concrete SET value ({value!r})")
+        return _set_text(value)
+    if typ.kind == "real":
+        if isinstance(value, int):
+            return f"{value}.0"
+        if isinstance(value, str) and re.fullmatch(r"-?\d+\.\d+", value):
+            return value
+        m = re.fullmatch(r"\(-\s*(\d+\.\d+)\)", str(value))
+        if m:
+            return f"-{m.group(1)}"
+        raise DriverError(f"no concrete REAL value ({value!r})")
     if typ.kind == "char":
         if not isinstance(value, int) or not 0 <= value <= 255:
             raise DriverError(f"no concrete CHAR value ({value!r})")
@@ -301,7 +474,16 @@ def _scalar_lit(typ: PrimType, value: object) -> str:
 
 def _type_name(module_types: dict[str, Type], typ: Type, alias: str) -> Optional[str]:
     for name, candidate in module_types.items():
+        if "." in name:
+            continue
         if candidate is typ or (isinstance(typ, ArrayType) and candidate == typ):
+            return f"{alias}.{name}"
+    return None
+
+
+def _pointer_type_for(module_types: dict[str, Type], rec: RecordType, alias: str) -> Optional[str]:
+    for name, candidate in module_types.items():
+        if "." not in name and isinstance(candidate, PointerType) and candidate.target is rec:
             return f"{alias}.{name}"
     return None
 
@@ -320,8 +502,17 @@ def generate_driver(
     args: list[str] = []
     notes: list[str] = []
 
+    def pointer_lit(value: object) -> str:
+        if value == 0:
+            return "NIL"
+        if not isinstance(value, int) or value not in cex.heap:
+            raise DriverError(f"pointer value {value!r} is not a known object")
+        return f"o{value}"
+
     def assign(target: str, typ: Type, value: object) -> None:
-        if isinstance(typ, PrimType):
+        if isinstance(typ, PointerType):
+            stmts.append(f"{target} := {pointer_lit(value)}")
+        elif isinstance(typ, PrimType):
             stmts.append(f"{target} := {_scalar_lit(typ, value)}")
         elif isinstance(typ, ArrayType):
             if not isinstance(value, list):
@@ -343,13 +534,42 @@ def generate_driver(
             f"BEGIN\n{body}\nEND {driver_name}.\n"
         )
 
+    # Heap objects first: allocate all, then fill their fields.
+    for obj in cex.heap.values():
+        if obj.record is None:
+            raise DriverError(f"object @{obj.address} has a dynamic type unknown to this module")
+        pname = _pointer_type_for(module_types, obj.record, alias)
+        if pname is None:
+            raise DriverError(f"no named pointer type for {obj.record.name}")
+        decls.append(f"o{obj.address}: {pname}")
+        stmts.append(f"NEW(o{obj.address})")
+    for obj in cex.heap.values():
+        assert obj.record is not None
+        leaf_types = {}
+        for fld in obj.record.all_fields():
+            for path, leaf in _leaves(fld.name, fld.type):
+                if isinstance(leaf, ArrayType):
+                    for k in range(min(leaf.length or 0, MAX_DRIVER_ARRAY)):
+                        leaf_types[f"{path}[{k}]"] = leaf.elem
+                else:
+                    leaf_types[path] = leaf
+        for path, value in obj.fields.items():
+            leaf = leaf_types.get(path)
+            if leaf is None:
+                continue
+            assign(f"o{obj.address}.{path}", leaf, value)
     for idx, item in enumerate(cex.inputs):
         if not item.is_param:
             notes.append(f"module variable {item.name} cannot be set by the driver")
             continue
         var = f"v{idx}"
         typ = item.type
-        if isinstance(typ, PrimType):
+        if isinstance(typ, PointerType):
+            name = _type_name(module_types, typ, alias)
+            if name is None:
+                raise DriverError(f"parameter {item.name} has an anonymous pointer type")
+            decls.append(f"{var}: {name}")
+        elif isinstance(typ, PrimType):
             decls.append(f"{var}: {typ.name}")
         elif isinstance(typ, ArrayType):
             if typ.length is None:
@@ -361,6 +581,8 @@ def generate_driver(
                 if name is None:
                     raise DriverError(f"parameter {item.name} has an anonymous array type")
                 decls.append(f"{var}: {name}")
+            if isinstance(typ.elem, PointerType) and typ.length is None:
+                raise DriverError("open array of pointers as a parameter")
         elif isinstance(typ, RecordType):
             name = _type_name(module_types, typ, alias)
             if name is None:
@@ -374,7 +596,7 @@ def generate_driver(
     call = f"{alias}.{proc.name}({', '.join(args)})" if args else f"{alias}.{proc.name}"
     if proc.return_type is not None:
         rtype = proc.return_type
-        if isinstance(rtype, PrimType):
+        if isinstance(rtype, PrimType) and not isinstance(rtype, PointerType):
             decls.append(f"res: {rtype.name}")
         else:
             name = _type_name(module_types, rtype, alias)
@@ -396,6 +618,61 @@ def generate_driver(
     lines.append(";\n".join(f"  {s}" for s in stmts))
     lines.append(f"END {driver_name}.")
     return "\n".join(lines) + "\n"
+
+
+def export_everything(source: str) -> str:
+    """Mark every top-level type, record field and top-level procedure as
+    exported, so that a driver can build inputs and call the procedure.
+    Falls back to :func:`export_all_procedures` if the module cannot be
+    parsed."""
+    from .parser import parse_interface
+    from .oberon_ast import ArrayTypeExpr, PointerTypeExpr, RecordTypeExpr
+
+    try:
+        module = parse_interface(source)
+    except Exception:  # pragma: no cover - parse errors are reported elsewhere
+        return export_all_procedures(source)
+    lines = source.split("\n")
+    marks: set[tuple[int, int]] = set()  # (line, col) right after an identifier
+
+    def ident_end(line: int, col: int) -> Optional[tuple[int, int]]:
+        text = lines[line - 1]
+        m = re.match(r"[A-Za-z][A-Za-z0-9]*", text[col - 1:])
+        if m is None:
+            return None
+        end = col - 1 + m.end()
+        if text[end:].lstrip().startswith("*") and not text[end:].lstrip().startswith("*)"):
+            return None
+        return (line, end)
+
+    def fields(texpr) -> None:
+        if isinstance(texpr, RecordTypeExpr):
+            for fd in texpr.fields:
+                if not fd.exported:
+                    mark = ident_end(fd.pos.line, fd.pos.col)
+                    if mark:
+                        marks.add(mark)
+                fields(fd.type_expr)
+        elif isinstance(texpr, PointerTypeExpr):
+            fields(texpr.target)
+        elif isinstance(texpr, ArrayTypeExpr):
+            fields(texpr.elem)
+
+    for td in module.types:
+        if not td.exported:
+            mark = ident_end(td.pos.line, td.pos.col)
+            if mark:
+                marks.add(mark)
+        fields(td.type_expr)
+    for pd in module.procs:
+        text = lines[pd.pos.line - 1]
+        m = re.compile(r"PROCEDURE\s+([A-Za-z][A-Za-z0-9]*)").match(text, pd.pos.col - 1)
+        if m and not pd.exported:
+            marks.add((pd.pos.line, m.end(1)))
+    for line, end in sorted(marks, reverse=True):
+        text = lines[line - 1]
+        lines[line - 1] = text[:end] + "*" + text[end:]
+    return "\n".join(lines)
 
 
 def export_all_procedures(source: str) -> str:
@@ -424,7 +701,7 @@ class Confirmer:
         self.keep_dir = keep_dir
         self.run_timeout_s = run_timeout_s
         self.dir = tempfile.mkdtemp(prefix="oberon-safety-")
-        Path(self.dir, f"{module_name}.obn").write_text(export_all_procedures(source), encoding="utf-8")
+        Path(self.dir, f"{module_name}.obn").write_text(export_everything(source), encoding="utf-8")
         self.counter = 0
 
     def close(self) -> None:
@@ -452,7 +729,7 @@ class Confirmer:
                 return name
 
     def confirm(self, module_types: dict[str, Type], report: ProcedureReport, cex: Counterexample,
-                line: Optional[int] = None) -> Confirmation:
+                line: Optional[int] = None, kind: Optional[str] = None) -> Confirmation:
         if self.obnc is None:
             return Confirmation(DRIVER_FAILED, "OBNC not found (set OBNC=path/to/obnc)")
         name = self.driver_name()
@@ -494,7 +771,11 @@ class Confirmer:
         # OBNC reports the source position of a trap: "(Module.obn:LINE)".
         where = re.search(rf"\({re.escape(self.module_name)}\.obn:(\d+)\)", first)
         if line is not None and where is not None and int(where.group(1)) != line:
-            return Confirmation(NOT_REPRODUCED, f"driver trapped elsewhere: {first}", source)
+            # OBNC attributes a check in a RETURN expression to the line of
+            # the procedure's END: accept the next line for the same trap kind.
+            same_kind = kind is not None and _TRAP_TEXT.get(kind, "\0") in first
+            if not (same_kind and int(where.group(1)) == line + 1):
+                return Confirmation(NOT_REPRODUCED, f"driver trapped elsewhere: {first}", source)
         return Confirmation(CONFIRMED, first, source)
 
 
@@ -591,7 +872,8 @@ def analyse_findings(
                 origin = finding.result.obligation.origin_pos
                 finding.confirmation = confirmer.confirm(report.module.types, finding.proc_report,
                                                          finding.counterexample,
-                                                         origin.line if origin is not None else finding.line)
+                                                         origin.line if origin is not None else finding.line,
+                                                         finding.kind)
     finally:
         if confirmer is not None:
             if keep_dir:

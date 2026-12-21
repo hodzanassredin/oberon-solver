@@ -24,6 +24,17 @@ from .oberon_ast import (
     Case,
     CharLit,
     Contract,
+    Deref,
+    NilLit,
+    ProcDecl,
+    ProcTypeExpr,
+    RealLit,
+    SetLit,
+    TypeGuard,
+    VarDecl,
+    Param,
+    ConstDecl,
+    TypeDecl,
     Expr,
     Field,
     For,
@@ -53,6 +64,12 @@ from .typesys import (
     CHAR,
     CHAR_MAX,
     INT,
+    NIL_TYPE,
+    REAL,
+    SET,
+    SET_BITS,
+    PointerType,
+    UnsupportedType,
     ArrayType,
     Field as FieldInfo,
     PrimType,
@@ -61,25 +78,15 @@ from .typesys import (
     param_accepts,
 )
 
-RESERVED = {"INTEGER", "BOOLEAN", "CHAR", "ADDRESS", "BYTE", "LEN", "ASSERT"}
+RESERVED = {"INTEGER", "BOOLEAN", "CHAR", "ADDRESS", "BYTE", "LEN", "ASSERT", "SET", "REAL"}
 
 # Predeclared function procedures supported in expressions (unless a module
 # declares a procedure with the same name, which then shadows the builtin).
-BUILTIN_FUNCTIONS = {"ABS", "ODD", "LSL", "ASR", "ROR", "ORD", "CHR", "LEN"}
-# Predeclared proper procedures.  INC/DEC are supported; the others are
-# rejected with a clear message.
-BUILTIN_PROCEDURES = {"INC", "DEC"}
-UNSUPPORTED_BUILTIN_PROCEDURES = {
-    "INCL": "INCL/EXCL need the SET type, which is not supported in this prototype",
-    "EXCL": "INCL/EXCL need the SET type, which is not supported in this prototype",
-    "NEW": "NEW needs pointers, which are not supported in this prototype",
-    "PACK": "PACK/UNPK need REAL, which is not supported in this prototype",
-    "UNPK": "PACK/UNPK need REAL, which is not supported in this prototype",
-}
-UNSUPPORTED_BUILTIN_FUNCTIONS = {
-    "FLOOR": "FLOOR/FLT need REAL, which is not supported in this prototype",
-    "FLT": "FLOOR/FLT need REAL, which is not supported in this prototype",
-}
+BUILTIN_FUNCTIONS = {"ABS", "ODD", "LSL", "ASR", "ROR", "ORD", "CHR", "LEN", "FLOOR", "FLT"}
+# Predeclared proper procedures.
+BUILTIN_PROCEDURES = {"INC", "DEC", "INCL", "EXCL", "NEW", "PACK", "UNPK"}
+UNSUPPORTED_BUILTIN_PROCEDURES: dict[str, str] = {}
+UNSUPPORTED_BUILTIN_FUNCTIONS: dict[str, str] = {}
 
 
 def is_builtin_function(name: str, procs) -> bool:
@@ -110,7 +117,9 @@ _SPEC_FUNCTION_RESERVED = {
 
 @dataclass(frozen=True)
 class ConstValue:
-    value: Union[int, bool]
+    # int for INTEGER/CHAR, bool for BOOLEAN, the bit mask (0..2^32-1) for
+    # SET, float for REAL.
+    value: Union[int, bool, float]
     type: PrimType
 
 
@@ -144,6 +153,20 @@ class ProcInfo:
     is_module_body: bool = False
     modified_globals: set[str] = field(default_factory=set)
     writes_memory: bool = False
+    # Pointer heap: the procedure (or a callee) writes a field of a heap
+    # object or allocates with NEW.
+    writes_heap: bool = False
+    # Imported procedure (declared in a stub; no body).
+    is_imported: bool = False
+    # Call of a procedure of an imported module without a stub: nothing is
+    # known about its signature.
+    opaque: bool = False
+    # Nested procedures: the lifted name of the enclosing procedure and the
+    # variables of the enclosing procedures visible here (by internal name).
+    parent: Optional[str] = None
+    outer: dict[str, "VarInfo"] = field(default_factory=dict)
+    # Source name of the procedure (nested procedures are lifted as "P.N").
+    source_name: str = ""
 
     @property
     def param_names(self) -> list[str]:
@@ -173,6 +196,18 @@ class ModuleInfo:
     spec_functions: dict[str, "SpecFunction"] = field(default_factory=dict)
     # Names of helper procedures (also present in ``spec_functions``).
     helper_procs: set[str] = field(default_factory=set)
+    # Variables exported by imported modules ("M.v"); read-only here.
+    imported_vars: dict[str, VarInfo] = field(default_factory=dict)
+    # Import aliases without a stub: their procedures have unknown signatures.
+    opaque_imports: set[str] = field(default_factory=set)
+    # Procedures that use unsupported constructs (lenient analysis only):
+    # name -> error message.
+    unsupported: dict[str, str] = field(default_factory=dict)
+    # Record types declared in imported modules (their fields may be changed
+    # by imported procedures).
+    imported_records: set[int] = field(default_factory=set)
+    # Informational messages about stubs (dropped declarations, ...).
+    stub_notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -230,9 +265,27 @@ def invariant_info_for(module: "ModuleInfo", typ: Type) -> Optional[InvariantInf
 # ---------------------------------------------------------------------------
 
 
+def _set_mask(lo: int, hi: int, expr: Expr) -> int:
+    if not (0 <= lo <= SET_BITS - 1 and 0 <= hi <= SET_BITS - 1):
+        raise SemanticError(f"set element out of range 0..{SET_BITS - 1}", expr.pos.line, expr.pos.col)
+    mask = 0
+    for k in range(lo, hi + 1):
+        mask |= 1 << k
+    return mask
+
+
 def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
     if isinstance(expr, IntLit):
         return ConstValue(expr.value, INT)
+    if isinstance(expr, RealLit):
+        return ConstValue(float(expr.text), REAL)
+    if isinstance(expr, SetLit):
+        mask = 0
+        for first, last in expr.elements:
+            lo = const_int(first, constants, "set element")
+            hi = lo if last is None else const_int(last, constants, "set element")
+            mask |= _set_mask(lo, hi, first)
+        return ConstValue(mask, SET)
     if isinstance(expr, CharLit):
         return ConstValue(expr.value, CHAR)
     if isinstance(expr, StrLit):
@@ -253,6 +306,10 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
     if isinstance(expr, UnOp):
         inner = const_eval(expr.operand, constants)
         if expr.op == "-":
+            if inner.type.kind == "real":
+                return ConstValue(-float(inner.value), REAL)
+            if inner.type.kind == "set":
+                return ConstValue((~int(inner.value)) & 0xFFFFFFFF, SET)
             if inner.type.kind != "int":
                 raise SemanticError("unary '-' requires an INTEGER operand", expr.pos.line, expr.pos.col)
             return ConstValue(-int(inner.value), INT)
@@ -265,6 +322,20 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
         left = const_eval(expr.left, constants)
         right = const_eval(expr.right, constants)
         op = expr.op
+        if op in {"+", "-", "*", "/"} and left.type.kind == "set" and right.type.kind == "set":
+            a, b = int(left.value), int(right.value)
+            val = {"+": a | b, "-": a & ~b, "*": a & b, "/": a ^ b}[op]
+            return ConstValue(val & 0xFFFFFFFF, SET)
+        if op in {"+", "-", "*", "/"} and left.type.kind == "real" and right.type.kind == "real":
+            x, y = float(left.value), float(right.value)
+            if op == "/" and y == 0.0:
+                raise SemanticError("REAL constant division by zero", expr.pos.line, expr.pos.col)
+            return ConstValue({"+": x + y, "-": x - y, "*": x * y, "/": (x / y) if op == "/" else 0.0}[op], REAL)
+        if op == "IN" and left.type.kind == "int" and right.type.kind == "set":
+            k = int(left.value)
+            if not 0 <= k < SET_BITS:
+                raise SemanticError("set element out of range", expr.pos.line, expr.pos.col)
+            return ConstValue(bool((int(right.value) >> k) & 1), BOOL)
         if op in {"+", "-", "*", "DIV", "MOD"}:
             if left.type.kind != "int" or right.type.kind != "int":
                 raise SemanticError(f"operator {op!r} requires INTEGER operands", expr.pos.line, expr.pos.col)
@@ -286,9 +357,9 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
             equal = left.value == right.value
             return ConstValue(equal if op == "=" else not equal, BOOL)
         if op in {"<", "<=", ">", ">="}:
-            if left.type.kind != right.type.kind or left.type.kind not in {"int", "char"}:
+            if left.type.kind != right.type.kind or left.type.kind not in {"int", "char", "real"}:
                 raise SemanticError(f"operator {op!r} requires INTEGER or CHAR operands", expr.pos.line, expr.pos.col)
-            a, b = int(left.value), int(right.value)
+            a, b = left.value, right.value
             result = {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b}[op]
             return ConstValue(result, BOOL)
         if op in {"&", "|", "OR"}:
@@ -299,13 +370,24 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
             return ConstValue(bool(left.value) or bool(right.value), BOOL)
         raise SemanticError(f"operator {op!r} is not allowed in a constant expression", expr.pos.line, expr.pos.col)
     if isinstance(expr, CallExpr):
-        if isinstance(expr.callee, Ident) and expr.callee.name in {"ORD", "CHR", "ABS", "ODD"} and len(expr.args) == 1:
+        if isinstance(expr.callee, Ident) and expr.callee.name in {"ORD", "CHR", "ABS", "ODD", "FLT", "FLOOR"} and len(expr.args) == 1:
             arg = const_eval(expr.args[0], constants)
             name = expr.callee.name
             if name == "ORD":
                 if arg.type.kind == "bool":
                     return ConstValue(1 if arg.value else 0, INT)
+                if arg.type.kind == "set":
+                    v = int(arg.value)
+                    return ConstValue(v - (1 << 32) if v >= 1 << 31 else v, INT)
                 return ConstValue(int(arg.value), INT)
+            if name == "FLT" and arg.type.kind == "int":
+                return ConstValue(float(arg.value), REAL)
+            if name == "FLOOR" and arg.type.kind == "real":
+                import math
+
+                return ConstValue(int(math.floor(float(arg.value))), INT)
+            if name == "ABS" and arg.type.kind == "real":
+                return ConstValue(abs(float(arg.value)), REAL)
             if arg.type.kind != "int":
                 raise SemanticError(f"{name} requires an INTEGER argument", expr.pos.line, expr.pos.col)
             if name == "CHR":
@@ -338,10 +420,22 @@ def resolve_type_expr(
     *,
     allow_open: bool,
     owner_name: str = "",
+    pending: Optional[list] = None,
 ) -> Type:
+    """Resolve a type expression.
+
+    *pending* collects pointer types whose base type is not declared yet
+    (``POINTER TO T`` may refer to a record declared later in the same TYPE
+    section); the caller resolves them with :func:`resolve_pending_pointers`.
+    """
     if isinstance(texpr, NamedTypeExpr):
         if texpr.name in types:
-            return types[texpr.name]
+            found = types[texpr.name]
+            if isinstance(found, UnsupportedType):
+                raise SemanticError(
+                    f"type {texpr.name} is not supported: {found.reason}", texpr.pos.line, texpr.pos.col
+                )
+            return found
         if texpr.name == "INTEGER":
             return INT
         if texpr.name == "BOOLEAN":
@@ -349,29 +443,32 @@ def resolve_type_expr(
         if texpr.name == "CHAR":
             return CHAR
         if texpr.name == "SET":
-            raise SemanticError(
-                "type SET is not supported in this prototype (so INCL/EXCL/IN are rejected too)",
-                texpr.pos.line,
-                texpr.pos.col,
-            )
+            return SET
         if texpr.name in {"REAL", "LONGREAL"}:
-            raise SemanticError(
-                f"type {texpr.name} is not supported in this prototype",
-                texpr.pos.line,
-                texpr.pos.col,
-            )
+            return REAL
+        if texpr.name == "LONGINT":
+            # Project Oberon's compiler (ORB) enters LONGINT as a synonym of INTEGER.
+            return INT
         if texpr.name in {"ADDRESS", "BYTE"}:
             # Phase-4 prototype: addresses and bytes are represented as
             # mathematical integers, one memory cell per address.
             return INT
         raise SemanticError(f"unknown type {texpr.name!r}", texpr.pos.line, texpr.pos.col)
 
+    if isinstance(texpr, ProcTypeExpr):
+        raise SemanticError(
+            "procedure types (procedure variables) are not supported",
+            texpr.pos.line,
+            texpr.pos.col,
+        )
+
     if isinstance(texpr, ArrayTypeExpr):
-        if len(texpr.lengths) != 1:
-            raise SemanticError(
-                "multi-dimensional arrays are not supported in the Phase-1 prototype",
-                texpr.pos.line,
-                texpr.pos.col,
+        if len(texpr.lengths) > 1:
+            # ARRAY m, n OF T  =  ARRAY m OF ARRAY n OF T
+            inner = ArrayTypeExpr(texpr.lengths[1:], texpr.elem, texpr.pos)
+            outer = ArrayTypeExpr(texpr.lengths[:1], inner, texpr.pos)
+            return resolve_type_expr(
+                outer, types, constants, allow_open=allow_open, owner_name=owner_name, pending=pending
             )
         length_expr = texpr.lengths[0]
         if length_expr is None:
@@ -386,10 +483,18 @@ def resolve_type_expr(
             length = const_int(length_expr, constants, "array length")
             if length < 0:
                 raise SemanticError("array length must be non-negative", length_expr.pos.line, length_expr.pos.col)
-        elem = resolve_type_expr(texpr.elem, types, constants, allow_open=allow_open, owner_name=owner_name)
-        if not isinstance(elem, PrimType):
+        elem = resolve_type_expr(
+            texpr.elem, types, constants, allow_open=allow_open, owner_name=owner_name, pending=pending
+        )
+        if isinstance(elem, ArrayType) and elem.length is None:
             raise SemanticError(
-                "arrays of records or nested arrays are not supported in the Phase-1 prototype",
+                "open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported",
+                texpr.elem.pos.line,
+                texpr.elem.pos.col,
+            )
+        if not isinstance(elem, (PrimType, PointerType, ArrayType)):
+            raise SemanticError(
+                "arrays of records are not supported",
                 texpr.elem.pos.line,
                 texpr.elem.pos.col,
             )
@@ -401,6 +506,8 @@ def resolve_type_expr(
             base = types.get(texpr.base)
             if base is None:
                 raise SemanticError(f"unknown base type {texpr.base!r}", texpr.pos.line, texpr.pos.col)
+            if isinstance(base, PointerType) and base.target is not None:
+                base = base.target
             if not isinstance(base, RecordType):
                 raise SemanticError(
                     f"base type {texpr.base!r} is not a record type",
@@ -421,20 +528,102 @@ def resolve_type_expr(
                     fd.pos.col,
                 )
             seen.add(fd.name)
-            ftype = resolve_type_expr(fd.type_expr, types, constants, allow_open=False, owner_name=f"{name}.{fd.name}")
+            try:
+                ftype = resolve_type_expr(
+                    fd.type_expr, types, constants, allow_open=False, owner_name=f"{name}.{fd.name}", pending=pending
+                )
+            except SemanticError as exc:
+                if not LENIENT_FIELDS[0]:
+                    raise
+                # Lenient analysis: the field exists but any access to it
+                # is rejected (RecordType.field raises).
+                ftype = UnsupportedType(f"{name}.{fd.name}", exc.message)
             if isinstance(ftype, ArrayType) and ftype.length is None:
                 raise SemanticError("record fields cannot be open arrays", fd.pos.line, fd.pos.col)
             fields.append(FieldInfo(fd.name, ftype))
         return RecordType(name, tuple(fields), base_type)
 
     if isinstance(texpr, PointerTypeExpr):
-        raise SemanticError(
-            "pointers are not supported in the Phase-1 prototype",
-            texpr.pos.line,
-            texpr.pos.col,
+        ptr = PointerType(owner_name or f"POINTER at {texpr.pos}")
+        target = texpr.target
+        if isinstance(target, NamedTypeExpr) and target.name not in types:
+            if pending is None:
+                raise SemanticError(f"unknown pointer base type {target.name!r}", target.pos.line, target.pos.col)
+            pending.append((ptr, target))
+            return ptr
+        resolved = resolve_type_expr(
+            target, types, constants, allow_open=False, owner_name=f"{owner_name}^" if owner_name else "", pending=pending
         )
+        if isinstance(resolved, PointerType):
+            raise SemanticError("pointer to pointer is not Oberon-07", texpr.pos.line, texpr.pos.col)
+        if not isinstance(resolved, RecordType):
+            raise SemanticError(
+                "only pointers to records are supported (Oberon-07 pointer base types are records)",
+                texpr.pos.line,
+                texpr.pos.col,
+            )
+        ptr.target = resolved
+        return ptr
 
     raise SemanticError("unsupported type expression", texpr.pos.line, texpr.pos.col)
+
+
+def resolve_pending_pointers(pending: list, types: dict[str, Type]) -> None:
+    """Fill in the base types of forward-declared pointer types."""
+    for ptr, target in pending:
+        resolved = types.get(target.name)
+        if resolved is None:
+            raise SemanticError(f"unknown pointer base type {target.name!r}", target.pos.line, target.pos.col)
+        if isinstance(resolved, PointerType) or not isinstance(resolved, RecordType):
+            raise SemanticError(
+                "only pointers to records are supported (Oberon-07 pointer base types are records)",
+                target.pos.line,
+                target.pos.col,
+            )
+        ptr.target = resolved
+    pending.clear()
+
+
+# Lenient analysis (--keep-going, stubs): record fields of unsupported type
+# are kept as UnsupportedType placeholders instead of rejecting the record.
+LENIENT_FIELDS = [False]
+
+
+def resolve_type_section(
+    decls: list[TypeDecl],
+    types: dict[str, Type],
+    constants: dict[str, ConstValue],
+    *,
+    prefix: str = "",
+    on_error=None,
+) -> None:
+    """Resolve a TYPE section in place (forward pointer bases allowed).
+
+    *prefix* is prepended to record/pointer names (for unique names of local
+    and imported types).  *on_error(decl, exc)*, if given, is called instead
+    of raising for a declaration that cannot be resolved (stubs).
+    """
+    pending: list = []
+    for td in decls:
+        try:
+            types[td.name] = resolve_type_expr(
+                td.type_expr, types, constants, allow_open=False, owner_name=prefix + td.name, pending=pending
+            )
+        except SemanticError as exc:
+            if on_error is None:
+                raise
+            on_error(td, exc)
+    unresolved = []
+    for ptr, target in pending:
+        try:
+            resolve_pending_pointers([(ptr, target)], types)
+        except SemanticError as exc:
+            if on_error is None:
+                raise
+            unresolved.append(ptr)
+    if unresolved:
+        for name in [n for n, t in types.items() if any(t is u for u in unresolved)]:
+            types[name] = UnsupportedType(name, "pointer base type cannot be resolved")
 
 
 # ---------------------------------------------------------------------------
@@ -502,7 +691,16 @@ def _check_contract_expr(
     spec_names = set(spec_functions)
 
     def rec(expr: Expr, in_old: bool, bound_names: set[str]) -> None:
-        if isinstance(expr, (IntLit, BoolLit, CharLit, StrLit)):
+        if isinstance(expr, (IntLit, BoolLit, CharLit, StrLit, NilLit, RealLit)):
+            return
+        if isinstance(expr, (Deref, TypeGuard)):
+            rec(expr.base, in_old, bound_names)
+            return
+        if isinstance(expr, SetLit):
+            for lo, hi in expr.elements:
+                rec(lo, in_old, bound_names)
+                if hi is not None:
+                    rec(hi, in_old, bound_names)
             return
         if isinstance(expr, Ident):
             if expr.name in bound_names or expr.name in allowed:
@@ -686,6 +884,7 @@ def build_contract(
     type_names: Optional[set[str]] = None,
     system_available: bool = False,
     spec_functions: Optional[dict[str, SpecFunction]] = None,
+    rename: Optional[dict[str, str]] = None,
 ) -> Contract:
     requires: list[Expr] = []
     ensures: list[Expr] = []
@@ -703,6 +902,10 @@ def build_contract(
             if not clause.text:
                 raise SemanticError(f"empty {clause.keyword} clause", clause.line, block.col)
             expr = Parser.parse_spec_expression(clause.text, clause.line)
+            if rename:
+                from .scopes import rename_expr
+
+                rename_expr(expr, rename)
             allowed = {p.name for p in params} | global_names | set(constants)
             if clause.keyword == "requires":
                 _check_contract_expr(
@@ -739,7 +942,7 @@ def build_contract(
 
 
 def root_ident(expr: Expr) -> Optional[Ident]:
-    while isinstance(expr, (Field, Index)):
+    while isinstance(expr, (Field, Index, Deref, TypeGuard)):
         expr = expr.base
     return expr if isinstance(expr, Ident) else None
 
@@ -769,8 +972,13 @@ def _iter_expr_calls(expr: Expr):
         return
     if isinstance(expr, OldExpr):
         yield from _iter_expr_calls(expr.inner)
-    elif isinstance(expr, Field):
+    elif isinstance(expr, (Field, Deref, TypeGuard)):
         yield from _iter_expr_calls(expr.base)
+    elif isinstance(expr, SetLit):
+        for first, last in expr.elements:
+            yield from _iter_expr_calls(first)
+            if last is not None:
+                yield from _iter_expr_calls(last)
     elif isinstance(expr, Index):
         yield from _iter_expr_calls(expr.base)
         yield from _iter_expr_calls(expr.index)
@@ -787,28 +995,174 @@ def _iter_expr_calls(expr: Expr):
             yield from _iter_expr_calls(arg)
 
 
+def resolve_proc_name(module: "ModuleInfo", name: str, pos: Pos) -> ProcInfo:
+    """Look up a procedure by (internal or qualified) name; a procedure of an
+    imported module without a stub gets an opaque descriptor."""
+    proc = module.procs.get(name)
+    if proc is not None:
+        return proc
+    alias = name.split(".", 1)[0] if "." in name else None
+    if alias is not None and alias in module.opaque_imports:
+        return ProcInfo(
+            name=name,
+            params=[],
+            return_type=None,
+            consts={},
+            types={},
+            locals={},
+            body=[],
+            contract=Contract(),
+            pos=pos,
+            is_imported=True,
+            opaque=True,
+            source_name=name,
+        )
+    skipped = getattr(module, "unsupported", {}) or {}
+    if name in skipped:
+        raise SemanticError(f"calls {name}, which was skipped: {skipped[name]}", pos.line, pos.col)
+    raise SemanticError(f"undefined procedure {name!r}", pos.line, pos.col)
+
+
 def _resolve_statement_callee(module: ModuleInfo, callee: Expr, pos: Pos) -> ProcInfo:
     if isinstance(callee, Ident):
-        proc = module.procs.get(callee.name)
-        if proc is not None:
-            return proc
-        raise SemanticError(f"undefined procedure {callee.name!r}", pos.line, pos.col)
+        return resolve_proc_name(module, callee.name, pos)
     if isinstance(callee, Field):
         raise SemanticError(
             f"call of {callee.name!r} through a field designator is not supported: Oberon-07 has no "
-            "type-bound procedures (use an ordinary procedure; for type invariants link it with "
-            "(*@ invariant: Name *) and call Name(x)), and imported procedures are not supported",
+            "type-bound procedures, and procedure variables are not supported",
             pos.line,
             pos.col,
         )
     raise SemanticError("invalid procedure call", pos.line, pos.col)
 
 
-def compute_effects(module: ModuleInfo) -> None:
-    direct: dict[str, set[str]] = {name: set() for name in module.procs}
-    edges: dict[str, set[str]] = {name: set() for name in module.procs}
-    var_global_actuals: dict[str, set[str]] = {name: set() for name in module.procs}
+def variable_type(module: "ModuleInfo", proc: Optional[ProcInfo], name: str) -> Optional[Type]:
+    if proc is not None:
+        if name in proc.locals:
+            return proc.locals[name].type
+        for prm in proc.params:
+            if prm.name == name:
+                return prm.type
+        if name in proc.outer:
+            return proc.outer[name].type
+    if name in module.globals:
+        return module.globals[name].type
+    if name in module.imported_vars:
+        return module.imported_vars[name].type
+    return None
+
+
+def designator_type(module: "ModuleInfo", proc: Optional[ProcInfo], expr: Expr) -> Optional[Type]:
+    """Static type of a designator, or None if it cannot be determined."""
+    if isinstance(expr, Ident):
+        return variable_type(module, proc, expr.name)
+    if isinstance(expr, Field):
+        base = designator_type(module, proc, expr.base)
+        if isinstance(base, PointerType):
+            base = base.target
+        if isinstance(base, RecordType):
+            fld = base.field(expr.name)
+            return fld.type if fld is not None else None
+        return None
+    if isinstance(expr, Index):
+        base = designator_type(module, proc, expr.base)
+        return base.elem if isinstance(base, ArrayType) else None
+    if isinstance(expr, Deref):
+        base = designator_type(module, proc, expr.base)
+        return base.target if isinstance(base, PointerType) else None
+    if isinstance(expr, TypeGuard):
+        types = proc.types if proc is not None else module.types
+        return types.get(expr.type_name)
+    return None
+
+
+def designator_on_heap(module: "ModuleInfo", proc: Optional[ProcInfo], expr: Expr) -> bool:
+    """Whether the designator may denote (part of) a heap object.
+    Conservative: True when a type on the path is unknown."""
+    if isinstance(expr, Ident):
+        return False
+    if isinstance(expr, Deref):
+        return True
+    if isinstance(expr, Field):
+        base = designator_type(module, proc, expr.base)
+        if base is None or isinstance(base, PointerType):
+            return True
+        return designator_on_heap(module, proc, expr.base)
+    if isinstance(expr, (Index, TypeGuard)):
+        return designator_on_heap(module, proc, expr.base)
+    return True
+
+
+_VAR_BUILTINS = {"INC", "DEC", "INCL", "EXCL", "NEW", "PACK", "UNPK"}
+
+
+def compute_effects(module: ModuleInfo, *, lenient: bool = False) -> None:
+    """Modified module variables (incl. variables of enclosing procedures
+    and of imported modules), SYSTEM memory and heap writes, transitively."""
+    own = [name for name, p in module.procs.items() if not p.is_imported]
+    direct: dict[str, set[str]] = {name: set() for name in own}
+    edges: dict[str, set[str]] = {name: set() for name in own}
+    var_global_actuals: dict[str, set[str]] = {name: set() for name in own}
     direct_memory: set[str] = set()
+    direct_heap: set[str] = set()
+    imported_names = set(module.imported_vars)
+
+    def shared(pname: str) -> set[str]:
+        return set(module.globals) | set(module.procs[pname].outer)
+
+    def note_write(pname: str, target: Expr) -> None:
+        root = root_ident(target)
+        on_heap = designator_on_heap(module, module.procs[pname], target)
+        if root is not None and root.name in shared(pname) and not on_heap:
+            direct[pname].add(root.name)
+        if root is not None and root.name in imported_names and not on_heap:
+            raise SemanticError(
+                f"imported variable {root.name!r} is read-only", target.pos.line, target.pos.col
+            )
+        if on_heap:
+            direct_heap.add(pname)
+
+    def note_call(pname: str, callee: ProcInfo, args: list[Expr], pos: Pos) -> None:
+        if callee.opaque:
+            # Unknown signature: every designator argument may be a VAR.
+            for actual in args:
+                root = root_ident(actual)
+                if root is not None:
+                    try:
+                        note_write(pname, actual)
+                    except SemanticError:
+                        pass
+            direct[pname] |= imported_names
+            direct_heap.add(pname)
+            return
+        if len(args) != len(callee.params):
+            raise SemanticError(
+                f"procedure {callee.name!r} expects {len(callee.params)} argument(s), got {len(args)}",
+                pos.line,
+                pos.col,
+            )
+        if callee.is_imported:
+            direct[pname] |= imported_names
+            direct_heap.add(pname)
+        else:
+            edges[pname].add(callee.name)
+        for formal, actual in zip(callee.params, args):
+            if formal.by_var:
+                root = root_ident(actual)
+                if root is None:
+                    raise SemanticError(
+                        "a VAR argument must be a variable designator",
+                        actual.pos.line,
+                        actual.pos.col,
+                    )
+                if root.name in shared(pname) and not designator_on_heap(module, module.procs[pname], actual):
+                    var_global_actuals[pname].add(root.name)
+                if root.name in imported_names and not designator_on_heap(module, module.procs[pname], actual):
+                    raise SemanticError(
+                        f"imported variable {root.name!r} is read-only", actual.pos.line, actual.pos.col
+                    )
+                if designator_on_heap(module, module.procs[pname], actual):
+                    direct_heap.add(pname)
 
     def visit_expression(owner: str, expr: Expr) -> None:
         for call in _iter_expr_calls(expr):
@@ -817,71 +1171,55 @@ def compute_effects(module: ModuleInfo) -> None:
                 and isinstance(call.callee.base, Ident)
                 and call.callee.base.name == "SYSTEM"
             ):
-                # SYSTEM calls are trusted primitives.  Their memory effects
-                # are collected from statement positions below.
                 continue
             if isinstance(call.callee, Ident):
-                if is_builtin_function(call.callee.name, module.procs):
+                name = call.callee.name
+                if is_builtin_function(name, module.procs):
                     continue
-                if call.callee.name in UNSUPPORTED_BUILTIN_FUNCTIONS and call.callee.name not in module.procs:
-                    raise SemanticError(
-                        UNSUPPORTED_BUILTIN_FUNCTIONS[call.callee.name], call.pos.line, call.pos.col
-                    )
-                if call.callee.name in module.spec_functions:
-                    # Specification helpers are pure formal definitions.
+                if name in module.spec_functions:
                     continue
-                callee = module.procs.get(call.callee.name)
+                if variable_type(module, module.procs[owner], name) is not None:
+                    continue  # type guard v(T)
+                callee = module.procs.get(name)
                 if callee is None:
-                    raise SemanticError(f"undefined function {call.callee.name!r}", call.pos.line, call.pos.col)
+                    resolve_proc_name(module, name, call.pos)  # explains skipped callees
+                    raise SemanticError(f"undefined function {name!r}", call.pos.line, call.pos.col)
                 if callee.return_type is None:
                     raise SemanticError(
-                        f"procedure {call.callee.name!r} has no return value and cannot be used in an expression",
+                        f"procedure {name!r} has no return value and cannot be used in an expression",
                         call.pos.line,
                         call.pos.col,
                     )
-                if len(call.args) != len(callee.params):
-                    raise SemanticError(
-                        f"function {callee.name!r} expects {len(callee.params)} argument(s), got {len(call.args)}",
-                        call.pos.line,
-                        call.pos.col,
-                    )
-                edges[owner].add(callee.name)
-                for formal, actual in zip(callee.params, call.args):
-                    if formal.by_var:
-                        root = root_ident(actual)
-                        if root is not None and root.name in module.globals:
-                            var_global_actuals[owner].add(root.name)
+                note_call(owner, callee, call.args, call.pos)
                 continue
             raise SemanticError(
-                "method calls and imported function calls are not supported in the Phase-1 prototype",
+                "calls through procedure variables or fields are not supported",
                 call.pos.line,
                 call.pos.col,
             )
 
-    for pname, proc in module.procs.items():
+    def visit_proc(pname: str, proc: ProcInfo) -> None:
         for stmt in _iter_stmts(proc.body):
             if isinstance(stmt, Assign):
-                root = root_ident(stmt.target)
-                if root is not None and root.name in module.globals:
-                    direct[pname].add(root.name)
+                note_write(pname, stmt.target)
                 visit_expression(pname, stmt.target)
                 visit_expression(pname, stmt.value)
             elif isinstance(stmt, CallStmt):
                 if isinstance(stmt.callee, Ident) and is_builtin_procedure(stmt.callee.name, module.procs):
                     name = stmt.callee.name
-                    if name in UNSUPPORTED_BUILTIN_PROCEDURES:
-                        raise SemanticError(UNSUPPORTED_BUILTIN_PROCEDURES[name], stmt.pos.line, stmt.pos.col)
-                    if not 1 <= len(stmt.args) <= 2:
-                        raise SemanticError(f"{name} expects one or two arguments", stmt.pos.line, stmt.pos.col)
-                    root = root_ident(stmt.args[0])
-                    if root is None:
-                        raise SemanticError(
-                            f"the first argument of {name} must be a variable",
-                            stmt.args[0].pos.line,
-                            stmt.args[0].pos.col,
-                        )
-                    if root.name in module.globals:
-                        direct[pname].add(root.name)
+                    if not stmt.args:
+                        raise SemanticError(f"{name} expects arguments", stmt.pos.line, stmt.pos.col)
+                    written = stmt.args[:2] if name == "UNPK" else stmt.args[:1]
+                    for target in written:
+                        if root_ident(target) is None:
+                            raise SemanticError(
+                                f"the first argument of {name} must be a variable",
+                                target.pos.line,
+                                target.pos.col,
+                            )
+                        note_write(pname, target)
+                    if name == "NEW":
+                        direct_heap.add(pname)
                     for arg in stmt.args:
                         visit_expression(pname, arg)
                     continue
@@ -903,36 +1241,16 @@ def compute_effects(module: ModuleInfo) -> None:
                     if name in {"PUT", "MOVE", "COPY"}:
                         direct_memory.add(pname)
                     if name == "GET" and len(stmt.args) >= 2:
-                        root = root_ident(stmt.args[1])
-                        if root is not None and root.name in module.globals:
-                            direct[pname].add(root.name)
+                        note_write(pname, stmt.args[1])
                     for arg in stmt.args:
                         visit_expression(pname, arg)
                     continue
                 callee = _resolve_statement_callee(module, stmt.callee, stmt.pos)
-                edges[pname].add(callee.name)
-                if len(stmt.args) != len(callee.params):
-                    raise SemanticError(
-                        f"procedure {callee.name!r} expects {len(callee.params)} argument(s), got {len(stmt.args)}",
-                        stmt.pos.line,
-                        stmt.pos.col,
-                    )
-                for formal, actual in zip(callee.params, stmt.args):
-                    if formal.by_var:
-                        root = root_ident(actual)
-                        if root is not None and root.name in module.globals:
-                            var_global_actuals[pname].add(root.name)
-                        if root is None:
-                            raise SemanticError(
-                                "a VAR argument must be a variable designator",
-                                actual.pos.line,
-                                actual.pos.col,
-                            )
+                note_call(pname, callee, stmt.args, stmt.pos)
+                for actual in stmt.args:
                     visit_expression(pname, actual)
             elif isinstance(stmt, Assert):
                 visit_expression(pname, stmt.cond)
-                if stmt.trap is not None:
-                    visit_expression(pname, stmt.trap)
             elif isinstance(stmt, If):
                 for cond, _ in stmt.branches:
                     visit_expression(pname, cond)
@@ -940,14 +1258,8 @@ def compute_effects(module: ModuleInfo) -> None:
                 visit_expression(pname, stmt.cond)
             elif isinstance(stmt, Case):
                 visit_expression(pname, stmt.expr)
-                for branch in stmt.branches:
-                    for label in branch.labels:
-                        visit_expression(pname, label.start)
-                        if label.end is not None:
-                            visit_expression(pname, label.end)
             elif isinstance(stmt, For):
-                if stmt.var.name in module.globals:
-                    direct[pname].add(stmt.var.name)
+                note_write(pname, stmt.var)
                 visit_expression(pname, stmt.start)
                 visit_expression(pname, stmt.end)
                 if stmt.step is not None:
@@ -958,31 +1270,49 @@ def compute_effects(module: ModuleInfo) -> None:
                 if stmt.value is not None:
                     visit_expression(pname, stmt.value)
 
-    modified = {name: set(direct[name]) | set(var_global_actuals[name]) for name in module.procs}
+    for pname in list(own):
+        try:
+            visit_proc(pname, module.procs[pname])
+        except SemanticError as exc:
+            if not lenient:
+                raise
+            module.unsupported[pname] = exc.message
+            del module.procs[pname]
+            own.remove(pname)
+            if pname in module.proc_order:
+                module.proc_order.remove(pname)
+    for pname in own:
+        edges[pname] = {c for c in edges[pname] if c in module.procs}
+
+    modified = {name: set(direct[name]) | set(var_global_actuals[name]) for name in own}
     changed = True
     while changed:
         changed = False
-        for pname in module.procs:
+        for pname in own:
             for callee_name in edges[pname]:
                 new = modified[callee_name] - modified[pname]
                 if new:
                     modified[pname] |= new
                     changed = True
-    for pname, proc in module.procs.items():
-        proc.modified_globals = modified[pname]
+    for pname in own:
+        module.procs[pname].modified_globals = modified[pname]
 
-    memory_writers = set(direct_memory)
-    changed = True
-    while changed:
-        changed = False
-        for pname in module.procs:
-            if pname in memory_writers:
-                continue
-            if any(callee_name in memory_writers for callee_name in edges[pname]):
-                memory_writers.add(pname)
-                changed = True
-    for pname, proc in module.procs.items():
-        proc.writes_memory = pname in memory_writers
+    def closure(seed: set[str]) -> set[str]:
+        result = set(seed)
+        changed = True
+        while changed:
+            changed = False
+            for pname in own:
+                if pname not in result and any(c in result for c in edges[pname]):
+                    result.add(pname)
+                    changed = True
+        return result
+
+    memory_writers = closure(direct_memory)
+    heap_writers = closure(direct_heap)
+    for pname in own:
+        module.procs[pname].writes_memory = pname in memory_writers
+        module.procs[pname].writes_heap = pname in heap_writers
 
 
 # ---------------------------------------------------------------------------
@@ -1513,7 +1843,9 @@ def _annotation_spec_exprs(module: Module) -> list[Expr]:
     return exprs
 
 
-def _find_helper_procedures(module: Module, procs: dict[str, ProcInfo]) -> set[str]:
+def _find_helper_procedures(
+    module: Module, procs: dict[str, ProcInfo], *, asserts_make_helpers: bool = True
+) -> set[str]:
     """Function procedures used as specification helpers.
 
     A procedure is a helper if (a) it is called from a contract annotation
@@ -1537,7 +1869,7 @@ def _find_helper_procedures(module: Module, procs: dict[str, ProcInfo]) -> set[s
         # A function with its own contract is used through that contract and
         # is not allowed in annotations (it is not a helper).
         helpers |= (_spec_expr_calls(expr) & set(procs)) - has_contract
-    for pd in module.procs:
+    for pd in module.procs if asserts_make_helpers else []:
         for stmt in _iter_stmts(pd.body):
             if isinstance(stmt, Assert):
                 for name in _spec_expr_calls(stmt.cond) & set(procs):
@@ -1596,100 +1928,261 @@ def _reject_helper_recursion(calls: dict[str, set[str]], procs: dict[str, ProcIn
         visit(name)
 
 
-def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
-    for import_name in module.imports:
-        if import_name != "SYSTEM":
-            raise SemanticError(
-                f"import {import_name!r} is not supported; only SYSTEM is available",
-                module.pos.line,
-                module.pos.col,
-            )
+def analyze_module(
+    module: Module,
+    filename: str = "<input>",
+    *,
+    stub_dirs: Optional[list[str]] = None,
+    stub_loader=None,
+    lenient: bool = False,
+    asserts_make_helpers: bool = True,
+) -> ModuleInfo:
+    saved = LENIENT_FIELDS[0]
+    LENIENT_FIELDS[0] = lenient
+    try:
+        return _analyze_module(
+            module,
+            filename,
+            stub_dirs=stub_dirs,
+            stub_loader=stub_loader,
+            lenient=lenient,
+            asserts_make_helpers=asserts_make_helpers,
+        )
+    finally:
+        LENIENT_FIELDS[0] = saved
+
+
+def _analyze_module(
+    module: Module,
+    filename: str = "<input>",
+    *,
+    stub_dirs: Optional[list[str]] = None,
+    stub_loader=None,
+    lenient: bool = False,
+    asserts_make_helpers: bool = True,
+) -> ModuleInfo:
+    """Resolve declarations, contracts and effects of *module*.
+
+    *stub_dirs* / *stub_loader*: where interfaces of imported modules are
+    found (see :mod:`oberon_verifier.stubs`).  With *lenient*, a procedure
+    that uses an unsupported construct is recorded in
+    ``ModuleInfo.unsupported`` instead of failing the whole module.
+    *asserts_make_helpers*: a function procedure called in an ASSERT is a
+    specification helper (contract mode); safety mode passes False, since
+    there every ASSERT is just a runtime check.
+    """
+    import copy
+
+    from .scopes import lift_procedures, rename_expr
+    from .stubs import StubLoader
+
+    module = copy.deepcopy(module)
+    if module.is_definition:
+        raise SemanticError("a DEFINITION module is an interface; pass it with --stubs", module.pos.line, module.pos.col)
+    loader = stub_loader if stub_loader is not None else StubLoader(stub_dirs)
     system_available = "SYSTEM" in module.imports
+    unsupported: dict[str, str] = {}
+
+    constants: dict[str, ConstValue] = {}
+    types: dict[str, Type] = {}
+    imported_vars: dict[str, VarInfo] = {}
+    imported_procs: dict[str, ProcInfo] = {}
+    opaque_imports: set[str] = set()
+    stub_notes: list[str] = []
+    import_map = module.import_map or {name: name for name in module.imports}
+    for alias in module.imports:
+        real = import_map.get(alias, alias)
+        if real == "SYSTEM":
+            continue
+        try:
+            stub = loader.load(real)
+        except SemanticError as exc:
+            if not lenient:
+                raise
+            # Lenient: an interface we cannot read is treated like a missing
+            # one (every use is opaque).
+            stub_notes.append(f"import {real} treated as opaque: {exc.message}")
+            stub = None
+        if stub is None:
+            opaque_imports.add(alias)
+            continue
+        for k, v in stub.constants.items():
+            constants[f"{alias}.{k}"] = v
+        for k, v in stub.types.items():
+            types[f"{alias}.{k}"] = v
+        for k, v in stub.vars.items():
+            imported_vars[f"{alias}.{k}"] = VarInfo(f"{alias}.{k}", v.type, v.pos, is_global=True)
+        for k, v in stub.procs.items():
+            imported_procs[f"{alias}.{k}"] = ProcInfo(
+                name=f"{alias}.{k}",
+                params=v.params,
+                return_type=v.return_type,
+                consts=v.consts,
+                types=v.types,
+                locals={},
+                body=[],
+                contract=v.contract,
+                pos=v.pos,
+                is_imported=True,
+                source_name=f"{alias}.{k}",
+            )
+        for k, msg in stub.dropped.items():
+            stub_notes.append(f"stub {real}: {k} dropped ({msg})")
+    imported_records: set[int] = set()
+    for stub in loader.cache.values():
+        if stub is not None:
+            imported_records |= stub.records
 
     module_names: set[str] = set()
-    constants: dict[str, ConstValue] = {}
     for cd in module.consts:
         _check_name(cd.name, cd.pos, module_names, "constant")
         if cd.name in RESERVED:
             raise SemanticError(f"cannot redeclare predeclared constant {cd.name!r}", cd.pos.line, cd.pos.col)
-        constants[cd.name] = const_eval(cd.expr, constants)
+        try:
+            constants[cd.name] = const_eval(cd.expr, constants)
+        except SemanticError:
+            if not lenient:
+                raise
+            # Lenient: the constant is left undeclared; procedures using it
+            # are reported as unsupported.
 
-    types: dict[str, Type] = {}
     for td in module.types:
         _check_name(td.name, td.pos, module_names, "type")
-        types[td.name] = resolve_type_expr(
-            td.type_expr,
-            types,
-            constants,
-            allow_open=False,
-            owner_name=td.name,
-        )
+    unsupported_decls: dict[str, str] = {}
+
+    def unsupported_type(td, exc) -> None:
+        unsupported_decls[td.name] = exc.message
+        types[td.name] = UnsupportedType(td.name, exc.message)
+
+    resolve_type_section(module.types, types, constants, on_error=unsupported_type if lenient else None)
 
     globals_: dict[str, VarInfo] = {}
     for vd in module.vars:
         _check_name(vd.name, vd.pos, module_names, "variable")
-        vtype = resolve_type_expr(
-            vd.type_expr,
-            types,
-            constants,
-            allow_open=False,
-            owner_name=f"variable {vd.name}",
-        )
-        globals_[vd.name] = VarInfo(vd.name, vtype, vd.pos, is_global=True)
-
-    # First pass: procedure signatures.
-    procs: dict[str, ProcInfo] = {}
-    for pd in module.procs:
-        _check_name(pd.name, pd.pos, module_names, "procedure")
-        params: list[ParamInfo] = []
-        param_names: set[str] = set()
-        for param in pd.params:
-            if param.name in param_names:
-                raise SemanticError(f"duplicate formal parameter {param.name!r}", param.pos.line, param.pos.col)
-            if param.name in module_names:
-                raise SemanticError(
-                    f"formal parameter {param.name!r} shadows a module-level identifier",
-                    param.pos.line,
-                    param.pos.col,
-                )
-            param_names.add(param.name)
-            ptype = resolve_type_expr(
-                param.type_expr,
-                types,
-                constants,
-                allow_open=True,
-                owner_name=f"{pd.name}.{param.name}",
-            )
-            if not isinstance(ptype, (PrimType, ArrayType, RecordType)):
-                raise SemanticError("unsupported parameter type", param.pos.line, param.pos.col)
-            params.append(ParamInfo(param.name, ptype, param.by_var, param.pos))
-        return_type = None
-        if pd.return_type is not None:
-            return_type = resolve_type_expr(
-                pd.return_type,
+        try:
+            vtype = resolve_type_expr(
+                vd.type_expr,
                 types,
                 constants,
                 allow_open=False,
-                owner_name=f"{pd.name}.result",
+                owner_name=f"variable {vd.name}",
             )
-        if return_type is not None and not isinstance(return_type, (PrimType, ArrayType, RecordType)):
-            raise SemanticError("unsupported return type", pd.pos.line, pd.pos.col)
-        procs[pd.name] = ProcInfo(
-            name=pd.name,
-            params=params,
-            return_type=return_type,
-            consts={},
-            types={},
-            locals={},
-            body=pd.body,
-            contract=Contract(),
-            pos=pd.pos,
-        )
+        except SemanticError as exc:
+            if not lenient:
+                raise
+            unsupported_decls[vd.name] = exc.message
+            vtype = UnsupportedType(vd.name, exc.message)
+        globals_[vd.name] = VarInfo(vd.name, vtype, vd.pos, is_global=True)
+
+    for pd in module.procs:
+        _check_name(pd.name, pd.pos, module_names, "procedure")
+
+    # Nested procedures are lifted to module level ("P.N"); locals that
+    # shadow outer names are renamed (see scopes.py).
+    lifted = lift_procedures(module.procs, module_names | set(imported_procs) | set(constants) | set(types))
+    module.procs = [pd for pd, _ in lifted]
+    lifted_names = {pd.name for pd in module.procs} | set(imported_procs)
+    from .scopes import calls_misparsed_as_guards
+
+    for pd in module.procs:
+        calls_misparsed_as_guards(pd.body, lambda n: n in lifted_names)
+    calls_misparsed_as_guards(module.body, lambda n: n in lifted_names)
+
+    # First pass: per procedure (enclosing procedures first) the local
+    # constants and types, the signature and the local variables.
+    procs: dict[str, ProcInfo] = {}
+    for pd, parent in lifted:
+        try:
+            if parent is not None and parent not in procs:
+                raise SemanticError(
+                    f"enclosing procedure {parent!r} is not supported: {unsupported.get(parent, '')}",
+                    pd.pos.line,
+                    pd.pos.col,
+                )
+            if parent is None:
+                base_consts, base_types, outer = constants, types, {}
+            else:
+                pinfo = procs[parent]
+                base_consts, base_types = pinfo.consts, pinfo.types
+                outer = dict(pinfo.outer)
+                for prm in pinfo.params:
+                    outer[prm.name] = VarInfo(prm.name, prm.type, prm.pos)
+                outer.update(pinfo.locals)
+            params: list[ParamInfo] = []
+            param_names: set[str] = set()
+            for param in pd.params:
+                if param.name in param_names:
+                    raise SemanticError(f"duplicate formal parameter {param.name!r}", param.pos.line, param.pos.col)
+                param_names.add(param.name)
+                ptype = resolve_type_expr(
+                    param.type_expr,
+                    base_types,
+                    base_consts,
+                    allow_open=True,
+                    owner_name=f"{pd.name}.{param.name}",
+                )
+                if not isinstance(ptype, (PrimType, ArrayType, RecordType, PointerType)):
+                    raise SemanticError("unsupported parameter type", param.pos.line, param.pos.col)
+                params.append(ParamInfo(param.name, ptype, param.by_var, param.pos))
+            return_type = None
+            if pd.return_type is not None:
+                return_type = resolve_type_expr(
+                    pd.return_type,
+                    base_types,
+                    base_consts,
+                    allow_open=False,
+                    owner_name=f"{pd.name}.result",
+                )
+            local_names: set[str] = set(param_names)
+            local_consts: dict[str, ConstValue] = {}
+            for cd in pd.consts:
+                if cd.name in local_names or cd.name in RESERVED:
+                    raise SemanticError(f"duplicate or shadowing local constant {cd.name!r}", cd.pos.line, cd.pos.col)
+                local_names.add(cd.name)
+                local_consts[cd.name] = const_eval(cd.expr, {**base_consts, **local_consts})
+            merged_consts = {**base_consts, **local_consts}
+            local_types: dict[str, Type] = dict(base_types)
+            for td in pd.types:
+                if td.name in local_names or td.name in RESERVED:
+                    raise SemanticError(f"duplicate or shadowing local type {td.name!r}", td.pos.line, td.pos.col)
+                local_names.add(td.name)
+            resolve_type_section(pd.types, local_types, merged_consts, prefix=f"{pd.name}.")
+            local_vars: dict[str, VarInfo] = {}
+            for vd in pd.vars:
+                if vd.name in local_names or vd.name in RESERVED:
+                    raise SemanticError(f"duplicate or shadowing local variable {vd.name!r}", vd.pos.line, vd.pos.col)
+                local_names.add(vd.name)
+                vtype = resolve_type_expr(
+                    vd.type_expr,
+                    local_types,
+                    merged_consts,
+                    allow_open=False,
+                    owner_name=f"{pd.name}.{vd.name}",
+                )
+                local_vars[vd.name] = VarInfo(vd.name, vtype, vd.pos)
+            procs[pd.name] = ProcInfo(
+                name=pd.name,
+                params=params,
+                return_type=return_type,
+                consts=merged_consts,
+                types=local_types,
+                locals=local_vars,
+                body=pd.body,
+                contract=Contract(),
+                pos=pd.pos,
+                parent=parent,
+                outer=outer,
+                source_name=getattr(pd, "source_name", pd.name),
+            )
+        except SemanticError as exc:
+            if not lenient:
+                raise
+            unsupported[pd.name] = exc.message
 
     from .helpers import analyze_helper
 
-    proc_decls_by_name = {pd.name: pd for pd in module.procs}
-    helper_names = _find_helper_procedures(module, procs)
+    proc_decls_by_name = {pd.name: pd for pd in module.procs if pd.name in procs}
+    helper_names = _find_helper_procedures(module, procs, asserts_make_helpers=asserts_make_helpers)
     helper_stubs = {
         name: SpecFunction(
             name=name,
@@ -1714,104 +2207,38 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         module, module_names, types, constants, helper_stubs
     )
 
-    # Per-procedure local declarations and contracts for ordinary procedures.
+    # Contracts (and name checks against specification functions).
     for pd in module.procs:
-        proc = procs[pd.name]
-        local_names: set[str] = set()
-        # Formal parameters and local declarations share one scope.
-        for p in proc.params:
-            if p.name in spec_functions:
-                raise SemanticError(
-                    f"local identifier {p.name!r} collides with a specification function",
-                    p.pos.line,
-                    p.pos.col,
-                )
-            local_names.add(p.name)
-        for name in list(local_names):
-            if name in module_names:
-                raise SemanticError(
-                    f"local identifier {name!r} shadows a module-level identifier",
-                    proc.pos.line,
-                    proc.pos.col,
-                )
-
-        local_consts: dict[str, ConstValue] = {}
-        for cd in pd.consts:
-            if (
-                cd.name in local_names
-                or cd.name in module_names
-                or cd.name in RESERVED
-                or cd.name in spec_functions
-            ):
-                raise SemanticError(
-                    f"duplicate or shadowing local constant {cd.name!r}",
-                    cd.pos.line,
-                    cd.pos.col,
-                )
-            local_names.add(cd.name)
-            local_consts[cd.name] = const_eval(cd.expr, {**constants, **local_consts})
-
-        merged_consts = {**constants, **local_consts}
-        local_types: dict[str, Type] = dict(types)
-        for td in pd.types:
-            if (
-                td.name in local_names
-                or td.name in module_names
-                or td.name in RESERVED
-                or td.name in spec_functions
-            ):
-                raise SemanticError(
-                    f"duplicate or shadowing local type {td.name!r}",
-                    td.pos.line,
-                    td.pos.col,
-                )
-            local_names.add(td.name)
-            local_types[td.name] = resolve_type_expr(
-                td.type_expr,
-                local_types,
-                merged_consts,
-                allow_open=False,
-                owner_name=f"{pd.name}.{td.name}",
+        proc = procs.get(pd.name)
+        if proc is None:
+            continue
+        try:
+            for name in [p.name for p in proc.params] + list(proc.locals):
+                if name in spec_functions:
+                    raise SemanticError(
+                        f"local identifier {name!r} collides with a specification function",
+                        proc.pos.line,
+                        proc.pos.col,
+                    )
+            proc.contract = build_contract(
+                proc.name,
+                pd.annotations,
+                proc.params,
+                set(globals_) | set(proc.outer) | set(imported_vars),
+                proc.consts,
+                set(proc.locals),
+                proc.return_type is not None,
+                type_names=set(proc.types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
+                system_available=system_available,
+                spec_functions=spec_functions,
+                rename=getattr(pd, "rename_map", None),
             )
-
-        local_vars: dict[str, VarInfo] = {}
-        for vd in pd.vars:
-            if (
-                vd.name in local_names
-                or vd.name in module_names
-                or vd.name in RESERVED
-                or vd.name in spec_functions
-            ):
-                raise SemanticError(
-                    f"duplicate or shadowing local variable {vd.name!r}",
-                    vd.pos.line,
-                    vd.pos.col,
-                )
-            local_names.add(vd.name)
-            vtype = resolve_type_expr(
-                vd.type_expr,
-                local_types,
-                merged_consts,
-                allow_open=False,
-                owner_name=f"{pd.name}.{vd.name}",
-            )
-            local_vars[vd.name] = VarInfo(vd.name, vtype, vd.pos)
-
-        proc.consts = merged_consts
-        proc.types = local_types
-        proc.locals = local_vars
-        proc.contract = build_contract(
-            proc.name,
-            pd.annotations,
-            proc.params,
-            set(globals_),
-            merged_consts,
-            set(local_vars),
-            proc.return_type is not None,
-            type_names=set(local_types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
-            system_available=system_available,
-            spec_functions=spec_functions,
-        )
+        except SemanticError as exc:
+            if not lenient:
+                raise
+            unsupported[pd.name] = exc.message
+            del procs[pd.name]
+    procs.update(imported_procs)
 
     # Helper procedures: purity, termination, supported shape, derived meaning.
     helper_calls: dict[str, set[str]] = {}
@@ -1831,7 +2258,14 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
     _reject_helper_recursion(helper_calls, procs)
 
     for pd in module.procs:
-        DEFAULT_ROLE_SOURCE.validate_body(pd.body)
+        if pd.name in procs:
+            try:
+                DEFAULT_ROLE_SOURCE.validate_body(pd.body)
+            except SemanticError as exc:
+                if not lenient:
+                    raise
+                unsupported[pd.name] = exc.message
+                del procs[pd.name]
 
     # Extract and validate type invariants.  A record type declaration may be
     # preceded by ``(*@ invariant: ProcName *)``; ProcName must be an ordinary
@@ -1966,15 +2400,22 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         procs=procs,
         # Invariant procedures are definitions, not verified bodies: their
         # meaning is checked by the strengthening obligation for extensions.
-        proc_order=[pd.name for pd in module.procs if pd.name not in invariant_procs],
+        proc_order=[
+            pd.name for pd in module.procs if pd.name not in invariant_procs and pd.name in procs
+        ],
         module_body=module_body,
         imports=module.imports,
         type_invariants=type_invariants,
         invariant_procs=invariant_procs,
         spec_functions=spec_functions,
         helper_procs=set(helper_stubs),
+        imported_vars=imported_vars,
+        opaque_imports=opaque_imports,
+        unsupported=unsupported,
+        imported_records=imported_records,
+        stub_notes=stub_notes,
     )
-    compute_effects(info)
+    compute_effects(info, lenient=lenient)
     return info
 
 

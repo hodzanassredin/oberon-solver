@@ -28,6 +28,11 @@ from .oberon_ast import (
     CaseLabel,
     CharLit,
     Contract,
+    Deref,
+    NilLit,
+    RealLit,
+    SetLit,
+    TypeGuard,
     Expr,
     Field,
     For,
@@ -57,6 +62,9 @@ from .semantics import (
     is_builtin_function,
     is_builtin_procedure,
     root_ident,
+    designator_on_heap,
+    resolve_proc_name,
+    variable_type,
 )
 from .fol import App as FolApp, BoolConst as FolBoolConst, formula_key
 from .proof_engine import HandoffPacket, ProofEngine
@@ -86,10 +94,18 @@ from .typesys import (
     INT,
     INT_MAX,
     INT_MIN,
+    NIL_TYPE,
+    REAL,
+    SET,
+    SET_BITS,
     ArrayType,
+    PointerType,
     PrimType,
     RecordType,
     Type,
+    elem_compatible,
+    pointer_accepts,
+    UnsupportedType,
     describe_type,
     param_accepts,
 )
@@ -133,7 +149,32 @@ class MemVal:
         return ArrayType(None, INT)
 
 
-Value = Union[ScalarVal, ArrayVal, RecordVal, MemVal]
+@dataclass(frozen=True)
+class HeapVal:
+    """One field map of the pointer heap: address -> field value, or the
+    dynamic-type map ``$tag`` (address -> type id)."""
+
+    term: str
+    sort: str
+
+    @property
+    def type(self) -> ArrayType:
+        return ArrayType(None, INT)
+
+
+Value = Union[ScalarVal, ArrayVal, RecordVal, MemVal, HeapVal]
+
+@dataclass
+class FrozenExpr(Expr):
+    """An already evaluated sub-expression (index or pointer of a VAR
+    actual): the location of a VAR argument is fixed at the call."""
+
+    value: "Value"
+    pos: Pos
+
+
+HEAP_PREFIX = "$heap:"
+TAG_VAR = "$tag"
 
 
 def value_type(value: Value) -> Type:
@@ -147,6 +188,129 @@ class State:
 
     def clone(self) -> "State":
         return State(dict(self.env), list(self.assumptions))
+
+
+# ---------------------------------------------------------------------------
+# Heap layout
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class HeapLayout:
+    """Field maps of the pointer heap.
+
+    Every field declared in a record type that is (a base of) a pointer
+    target has one SMT array per scalar/array leaf: ``address -> value``.
+    A field of record type is split into its leaves (``f.g``).  Objects of
+    different types live at different addresses, so a field map is keyed by
+    the record type that *declares* the field (extensions share it).
+    """
+
+    records: list[RecordType]
+    type_ids: dict[int, int]
+    # key -> (leaf type, SMT sort of the map)
+    maps: dict[str, tuple[object, str]]
+    # (id(declaring record), path) -> key
+    keys: dict[tuple[int, str], str]
+    # keys of fields declared in imported record types
+    imported_keys: set[str]
+    has_heap: bool = False
+
+
+def _all_types_of(module: ModuleInfo):
+    for typ in module.types.values():
+        yield typ
+    for info in module.globals.values():
+        yield info.type
+    for info in module.imported_vars.values():
+        yield info.type
+    for proc in module.procs.values():
+        for param in proc.params:
+            yield param.type
+        if proc.return_type is not None:
+            yield proc.return_type
+        for info in proc.locals.values():
+            yield info.type
+        for typ in proc.types.values():
+            yield typ
+
+
+def heap_layout(module: ModuleInfo) -> HeapLayout:
+    cached = getattr(module, "_heap_layout", None)
+    if cached is not None:
+        return cached
+    records: dict[int, RecordType] = {}
+    heap_records: dict[int, RecordType] = {}
+    seen: set[int] = set()
+
+    def walk(typ, on_heap: bool) -> None:
+        if typ is None:
+            return
+        key = (id(typ), on_heap)
+        if key in seen:
+            return
+        seen.add(key)
+        if isinstance(typ, PointerType):
+            walk(typ.target, True)
+        elif isinstance(typ, ArrayType):
+            walk(typ.elem, on_heap)
+        elif isinstance(typ, RecordType):
+            records[id(typ)] = typ
+            if on_heap:
+                heap_records[id(typ)] = typ
+            if typ.base is not None:
+                walk(typ.base, on_heap)
+            for fld in typ.fields:
+                walk(fld.type, False)
+
+    for typ in _all_types_of(module):
+        walk(typ, False)
+    changed = True
+    while changed:
+        changed = False
+        for rec in list(records.values()):
+            if id(rec) not in heap_records and rec.base is not None:
+                base: Optional[RecordType] = rec.base
+                while base is not None:
+                    if id(base) in heap_records:
+                        heap_records[id(rec)] = rec
+                        changed = True
+                        break
+                    base = base.base
+    ordered = sorted(records.values(), key=lambda r: (r.name, id(r)))
+    type_ids = {id(r): k + 1 for k, r in enumerate(ordered)}
+    maps: dict[str, tuple[object, str]] = {}
+    keys: dict[tuple[int, str], str] = {}
+    imported_keys: set[str] = set()
+
+    def leaves(prefix: str, typ):
+        if isinstance(typ, RecordType):
+            for fld in typ.all_fields():
+                yield from leaves(f"{prefix}.{fld.name}", fld.type)
+        else:
+            yield prefix, typ
+
+    for rec in sorted(heap_records.values(), key=lambda r: (r.name, id(r))):
+        for fld in rec.fields:
+            for path, leaf in leaves(fld.name, fld.type):
+                key = f"{HEAP_PREFIX}{rec.name}#{type_ids[id(rec)]}.{path}"
+                maps[key] = (leaf, f"(Array Int {leaf.sort})")
+                keys[(id(rec), path)] = key
+                if id(rec) in module.imported_records:
+                    imported_keys.add(key)
+    layout = HeapLayout(ordered, type_ids, maps, keys, imported_keys, bool(heap_records))
+    module._heap_layout = layout  # type: ignore[attr-defined]
+    return layout
+
+
+def declaring_record(rec: RecordType, name: str) -> Optional[RecordType]:
+    current: Optional[RecordType] = rec
+    while current is not None:
+        for fld in current.fields:
+            if fld.name == name:
+                return current
+        current = current.base
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +351,11 @@ class ProcedureReport:
     # counterexample can be turned into concrete input values.
     inputs: list[tuple[str, Type, "Value", bool]] = field(default_factory=list)
     builder: Optional[SMTBuilder] = None
+    # Heap at entry (for drivers): field map constants, the dynamic-type
+    # map and the layout.
+    heap_entry: dict[str, str] = field(default_factory=dict)
+    tag_entry: str = ""
+    layout: Optional["HeapLayout"] = None
 
 
 @dataclass
@@ -197,6 +366,9 @@ class ModuleReport:
     warnings: list[str] = field(default_factory=list)
     # Informational lines, e.g. derived helper definitions.
     notes: list[str] = field(default_factory=list)
+    # Procedures that could not be analysed (unsupported constructs):
+    # (name, reason).
+    skipped: list[tuple[str, str]] = field(default_factory=list)
 
     def result_count(self) -> dict[str, int]:
         counts = {"proved": 0, "failed": 0, "unknown": 0}
@@ -270,6 +442,20 @@ class ProcedureVerifier:
         # Helper procedures whose logical definition was used while building
         # this procedure's obligations (see verify_module's downgrade rule).
         self.helpers_used: set[str] = set()
+        # Pointer heap (see HeapLayout): field maps live in the environment
+        # under "$heap:..." keys, the dynamic types under "$tag".  Objects
+        # that exist at procedure entry have addresses below heap_top; NEW
+        # allocates heap_top + k (k counts allocations), so new objects never
+        # alias existing ones.
+        self.layout = heap_layout(module)
+        self._ext_arrays: dict[int, str] = {}
+        self._heap_entry: dict[str, str] = {}
+        self._tag_entry = "0"
+        self.alloc_count = 0
+        self.heap_top = "0"
+        if self.layout.has_heap:
+            self.heap_top = builder.declare(f"{proc.name}_heap_top", "Int", "first address allocated by this procedure")
+            self.type_facts.append((self.heap_top, f"(> {self.heap_top} 0)"))
         builder.spec_named_terms = {}
         try:
             builder.spec_definitions = spec_function_definitions(self.module)
@@ -402,6 +588,162 @@ class ProcedureVerifier:
         length = len(codes) + 1
         return ArrayVal(name, smt_int(length), ArrayType(length, CHAR))
 
+    # -- pointer heap -------------------------------------------------------
+    def heap_keys(self) -> list[str]:
+        return list(self.layout.maps) + ([TAG_VAR] if self.layout.has_heap else [])
+
+    def ext_array(self, rec: RecordType) -> str:
+        """``(Array Int Bool)``: which type ids are (extensions of) *rec*.
+        Ids of unknown types (extensions declared in client modules) are
+        unconstrained."""
+        name = self._ext_arrays.get(id(rec))
+        if name is not None:
+            return name
+        name = self.builder.declare(f"ext_{rec.name}", "(Array Int Bool)", f"type test: extension of {rec.name}")
+        self._ext_arrays[id(rec)] = name
+        for other in self.layout.records:
+            tid = self.layout.type_ids[id(other)]
+            self.type_facts.append(
+                (name, f"(= (select {name} {tid}) {smt_bool(other.extends(rec))})")
+            )
+        return name
+
+    def type_test_term(self, ptr: str, rec: RecordType, env: dict[str, Value]) -> str:
+        tag = env.get(TAG_VAR)
+        tag_term = tag.term if isinstance(tag, HeapVal) else self._tag_entry
+        return f"(and (not (= {ptr} 0)) (select {self.ext_array(rec)} (select {tag_term} {ptr})))"
+
+    def pointer_facts(self, term: str, ptype: PointerType, env: dict[str, Value], *, entry: bool = False) -> list[str]:
+        """Invariants of every reachable state for a pointer value: NIL or an
+        object whose dynamic type extends the static base type; an entry value
+        is an object allocated before the procedure started (address < top)."""
+        facts = [f"(>= {term} 0)"]
+        if entry:
+            facts.append(f"(< {term} {self.heap_top})")
+        if ptype.target is not None and self.layout.has_heap and id(ptype.target) in self.layout.type_ids:
+            tag = env.get(TAG_VAR)
+            tag_term = tag.term if isinstance(tag, HeapVal) else self._tag_entry
+            facts.append(
+                f"(=> (not (= {term} 0)) (select {self.ext_array(ptype.target)} (select {tag_term} {term})))"
+            )
+        return facts
+
+    def heap_map(self, env: dict[str, Value], key: str) -> HeapVal:
+        value = env.get(key)
+        if not isinstance(value, HeapVal):
+            raise SemanticError(f"internal: heap field map {key} missing")
+        return value
+
+    def heap_key(self, rec: RecordType, path: str, pos: Pos) -> tuple[str, RecordType]:
+        first = path.split(".", 1)[0]
+        decl = declaring_record(rec, first)
+        if decl is None:
+            raise SemanticError(f"record {rec.name} has no field {first!r}", pos.line, pos.col)
+        return decl, self.layout.keys.get((id(decl), path))  # type: ignore[return-value]
+
+    def nil_check(self, ptr: str, pos: Pos, assumptions: list[str], emit: bool) -> None:
+        if emit:
+            self.add_obligation(
+                "nil",
+                pos,
+                assumptions,
+                f"(not (= {ptr} 0))",
+                label="NIL dereference",
+                description="pointer is not NIL when dereferenced",
+            )
+
+    def heap_load_path(self, env: dict[str, Value], decl: RecordType, path: str, typ, addr: str,
+                       assumptions: list[str]) -> Value:
+        if isinstance(typ, RecordType):
+            fields = {
+                fld.name: self.heap_load_path(env, decl, f"{path}.{fld.name}", fld.type, addr, assumptions)
+                for fld in typ.all_fields()
+            }
+            return RecordVal(fields, typ)
+        key = self.layout.keys.get((id(decl), path))
+        if key is None:
+            raise SemanticError(f"internal: no heap map for {decl.name}.{path}")
+        hmap = self.heap_map(env, key)
+        term = f"(select {hmap.term} {addr})"
+        if isinstance(typ, ArrayType):
+            assert typ.length is not None
+            return ArrayVal(term, smt_int(typ.length), typ)
+        if isinstance(typ, PointerType):
+            entry = self._heap_entry.get(key)
+            if entry is not None:
+                assumptions.append(f"(and (>= (select {entry} {addr}) 0) (< (select {entry} {addr}) {self.heap_top}))")
+            assumptions.extend(self.pointer_facts(term, typ, env))
+        else:
+            fact = self.scalar_range(term, typ)
+            if fact is not None:
+                assumptions.append(fact)
+        return ScalarVal(term, typ)
+
+    def heap_load_field(self, env: dict[str, Value], rec: RecordType, name: str, addr: str,
+                        assumptions: list[str], pos: Pos) -> Value:
+        decl = declaring_record(rec, name)
+        if decl is None:
+            raise SemanticError(f"record {rec.name} has no field {name!r}", pos.line, pos.col)
+        fld = decl.field(name)
+        assert fld is not None
+        return self.heap_load_path(env, decl, name, fld.type, addr, assumptions)
+
+    def heap_load_record(self, env: dict[str, Value], rec: RecordType, addr: str,
+                         assumptions: list[str], pos: Pos) -> RecordVal:
+        fields = {
+            fld.name: self.heap_load_field(env, rec, fld.name, addr, assumptions, pos)
+            for fld in rec.all_fields()
+        }
+        return RecordVal(fields, rec)
+
+    def heap_store_path(self, env: dict[str, Value], decl: RecordType, path: str, typ, addr: str, value: Value) -> None:
+        if isinstance(typ, RecordType):
+            if not isinstance(value, RecordVal):
+                raise SemanticError("internal: record value expected for a heap store")
+            for fld in typ.all_fields():
+                self.heap_store_path(env, decl, f"{path}.{fld.name}", fld.type, addr, value.fields[fld.name])
+            return
+        key = self.layout.keys.get((id(decl), path))
+        if key is None:
+            raise SemanticError(f"internal: no heap map for {decl.name}.{path}")
+        hmap = self.heap_map(env, key)
+        term = value.term  # type: ignore[union-attr]
+        env[key] = HeapVal(f"(store {hmap.term} {addr} {term})", hmap.sort)
+
+    def heap_store_field(self, env: dict[str, Value], rec: RecordType, name: str, addr: str, value: Value,
+                         pos: Pos) -> None:
+        decl = declaring_record(rec, name)
+        if decl is None:
+            raise SemanticError(f"record {rec.name} has no field {name!r}", pos.line, pos.col)
+        fld = decl.field(name)
+        assert fld is not None
+        self.heap_store_path(env, decl, name, fld.type, addr, value)
+
+    def eval_pointer_base(self, expr: Expr, env, assumptions, emit: bool, **kw) -> tuple[str, PointerType]:
+        """Evaluate a pointer-valued designator for a dereference (NIL check)."""
+        value = self.eval_expr(expr, env, assumptions, emit_obligations=emit, **kw)
+        if not isinstance(value, ScalarVal) or not isinstance(value.type, PointerType):
+            raise SemanticError("dereference of a non-pointer value", expr.pos.line, expr.pos.col)
+        if value.type.target is None:
+            raise SemanticError("dereference of NIL or of a pointer with an unknown base type", expr.pos.line, expr.pos.col)
+        if emit:
+            self.nil_check(value.term, expr.pos, assumptions, True)
+        return value.term, value.type
+
+    def havoc_heap(self, env: dict[str, Value], hint: str, *, imported_only: bool = False) -> None:
+        for key in self.layout.maps:
+            if imported_only and key not in self.layout.imported_keys:
+                continue
+            if key in env:
+                old = env[key]
+                assert isinstance(old, HeapVal)
+                env[key] = HeapVal(self.builder.declare(f"{hint}_heap", old.sort, f"heap {key} ({hint})"), old.sort)
+        if not imported_only and TAG_VAR in env:
+            # Tags of existing objects never change; new objects get tags.
+            old = env[TAG_VAR]
+            assert isinstance(old, HeapVal)
+            env[TAG_VAR] = HeapVal(self.builder.declare(f"{hint}_tag", old.sort, f"dynamic types ({hint})"), old.sort)
+
     # -- symbolic values ---------------------------------------------------
     def fresh_value(
         self,
@@ -416,6 +758,15 @@ class ProcedureVerifier:
             name = self.builder.declare(hint, typ.sort, origin)
             self.add_scalar_fact(name, typ)
             return ScalarVal(name, typ)
+        if isinstance(typ, PointerType):
+            name = self.builder.declare(hint, "Int", origin)
+            self.type_facts.append((name, f"(>= {name} 0)"))
+            return ScalarVal(name, typ)  # type: ignore[arg-type]
+        if isinstance(typ, UnsupportedType):
+            # Placeholder of an unsupported record field: never read (field
+            # selection raises), only copied along with its record.
+            name = self.builder.declare(hint, "Int", origin)
+            return ScalarVal(name, typ)  # type: ignore[arg-type]
         if isinstance(typ, ArrayType):
             if length_override is not None:
                 length_term = length_override
@@ -451,14 +802,12 @@ class ProcedureVerifier:
 
     def contract_env(self, env: dict[str, Value]) -> dict[str, Value]:
         out: dict[str, Value] = {}
-        for name in self.module.globals:
+        for name in self.shared_names():
             if name in env:
                 out[name] = env[name]
         for param in self.proc.params:
             if param.name in env:
                 out[param.name] = env[param.name]
-        if MEMORY_VAR in env:
-            out[MEMORY_VAR] = env[MEMORY_VAR]
         return out
 
     # -- type invariants ---------------------------------------------------
@@ -650,6 +999,8 @@ class ProcedureVerifier:
         env: dict[str, Value] = {}
         assumptions: list[str] = []
         for name, info in self.module.globals.items():
+            if isinstance(info.type, UnsupportedType):
+                continue  # any use is reported (see eval_expr)
             env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
         for param in self.proc.params:
             param_type = self.dynamic_param_types.get(param.name, param.type)
@@ -676,6 +1027,23 @@ class ProcedureVerifier:
         for name, info in self.module.globals.items():
             if name in env:
                 self.input_values.append((name, info.type, env[name], True))
+        for name, info in self.module.imported_vars.items():
+            env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
+        for name, info in self.proc.outer.items():
+            env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name} (enclosing)")
+        for key, (_leaf, sort) in self.layout.maps.items():
+            name = self.builder.declare(f"{self.proc.name}_{key}", sort, f"{self.proc.name}: heap {key[len(HEAP_PREFIX):]}")
+            self._heap_entry[key] = name
+            env[key] = HeapVal(name, sort)
+        if self.layout.has_heap:
+            self._tag_entry = self.builder.declare(f"{self.proc.name}_tag", "(Array Int Int)", f"{self.proc.name}: dynamic types")
+            env[TAG_VAR] = HeapVal(self._tag_entry, "(Array Int Int)")
+        # Entry pointer values: NIL or existing objects of a suitable type.
+        for name in list(self.module.globals) + list(self.module.imported_vars) + list(self.proc.outer) + [
+            p.name for p in self.proc.params
+        ]:
+            for term, ptype in self.pointer_leaves(env.get(name)):
+                assumptions.extend(self.pointer_facts(term, ptype, env, entry=True))
         for name, info in self.proc.locals.items():
             env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
         env[MEMORY_VAR] = MemVal(
@@ -687,11 +1055,27 @@ class ProcedureVerifier:
         )
         return env, assumptions
 
-    def globals_with_memory(self, env: dict[str, Value]) -> dict[str, Value]:
-        out = {name: env[name] for name in self.module.globals if name in env}
-        if MEMORY_VAR in env:
-            out[MEMORY_VAR] = env[MEMORY_VAR]
+    def pointer_leaves(self, value) -> list[tuple[str, PointerType]]:
+        out: list[tuple[str, PointerType]] = []
+        if isinstance(value, ScalarVal) and isinstance(value.type, PointerType):
+            out.append((value.term, value.type))
+        elif isinstance(value, RecordVal):
+            for fld in value.type.all_fields():
+                out.extend(self.pointer_leaves(value.fields[fld.name]))
         return out
+
+    def shared_names(self, proc: Optional[ProcInfo] = None) -> list[str]:
+        """State shared between a procedure and its callees: module
+        variables, imported variables, variables of enclosing procedures,
+        SYSTEM memory and the heap."""
+        proc = proc or self.proc
+        names = list(self.module.globals) + list(self.module.imported_vars) + list(proc.outer)
+        names.append(MEMORY_VAR)
+        names.extend(self.heap_keys())
+        return names
+
+    def globals_with_memory(self, env: dict[str, Value]) -> dict[str, Value]:
+        return {name: env[name] for name in self.shared_names() if name in env}
 
     def verify(self) -> list[Obligation]:
         env, len_assumptions = self.initial_env()
@@ -929,6 +1313,35 @@ class ProcedureVerifier:
     def exec_builtin_procedure(self, stmt: CallStmt, state: State) -> list[State]:
         assert isinstance(stmt.callee, Ident)
         name = stmt.callee.name
+        if name in {"INCL", "EXCL"}:
+            if len(stmt.args) != 2:
+                raise SemanticError(f"{name} expects two arguments", stmt.pos.line, stmt.pos.col)
+            current = self.eval_expr(stmt.args[0], state.env, state.assumptions, emit_obligations=False)
+            if not (isinstance(current, ScalarVal) and current.type.kind == "set"):
+                raise SemanticError(f"first argument of {name} must be a SET variable", stmt.pos.line, stmt.pos.col)
+            # INCL(v, x) is v := v + {x}; EXCL(v, x) is v := v - {x}.
+            value = BinOp("+" if name == "INCL" else "-", stmt.args[0], SetLit([(stmt.args[1], None)], stmt.pos), stmt.pos)
+            return self.exec_stmt(Assign(stmt.args[0], value, stmt.pos), state)
+        if name == "NEW":
+            if len(stmt.args) != 1:
+                raise SemanticError("NEW expects one argument", stmt.pos.line, stmt.pos.col)
+            current = self.eval_expr(stmt.args[0], state.env, state.assumptions, emit_obligations=False)
+            if not (isinstance(current, ScalarVal) and isinstance(current.type, PointerType) and current.type.target is not None):
+                raise SemanticError("NEW needs a pointer variable", stmt.pos.line, stmt.pos.col)
+            self.exec_new(stmt.args[0], current.type, state, stmt.pos)
+            return [state]
+        if name in {"PACK", "UNPK"}:
+            if len(stmt.args) != 2:
+                raise SemanticError(f"{name} expects two arguments", stmt.pos.line, stmt.pos.col)
+            # REAL is not interpreted: the REAL argument becomes unknown, the
+            # exponent of UNPK too (OBNC: frexp, cannot trap).
+            self.write_lvalue(state, stmt.args[0], self.opaque_real(f"{name} result"))
+            second = self.eval_expr(stmt.args[1], state.env, state.assumptions, emit_obligations=True)
+            if name == "UNPK":
+                self.write_lvalue(state, stmt.args[1], self.fresh_value(INT, f"{self.proc.name}_unpk", "UNPK exponent"))
+            else:
+                self.require_int(second, stmt.args[1], "exponent of PACK")
+            return [state]
         if name not in {"INC", "DEC"}:
             raise SemanticError(f"predeclared procedure {name} is not supported", stmt.pos.line, stmt.pos.col)
         if not 1 <= len(stmt.args) <= 2:
@@ -941,6 +1354,44 @@ class ProcedureVerifier:
         # has no side effects in this subset).
         value = BinOp("+" if name == "INC" else "-", target, amount, stmt.pos)
         return self.exec_stmt(Assign(target, value, stmt.pos), state)
+
+    def exec_new(self, target: Expr, ptype: PointerType, state: State, pos: Pos) -> None:
+        """NEW(p): a fresh object of p's base type at heap_top + k.
+
+        Pointer fields of the new object are NIL (OBNC allocates zeroed
+        memory and the collector relies on it); other fields are unknown."""
+        rec = ptype.target
+        assert rec is not None
+        addr = f"(+ {self.heap_top} {self.alloc_count})"
+        self.alloc_count += 1
+        tag = state.env.get(TAG_VAR)
+        if isinstance(tag, HeapVal):
+            state.env[TAG_VAR] = HeapVal(f"(store {tag.term} {addr} {self.layout.type_ids[id(rec)]})", tag.sort)
+        for fld in rec.all_fields():
+            decl = declaring_record(rec, fld.name)
+            assert decl is not None
+            self._nil_pointer_leaves(state.env, decl, fld.name, fld.type, addr)
+        self.write_lvalue(state, target, ScalarVal(addr, ptype))  # type: ignore[arg-type]
+
+    def _nil_pointer_leaves(self, env, decl: RecordType, path: str, typ, addr: str) -> None:
+        if isinstance(typ, RecordType):
+            for fld in typ.all_fields():
+                self._nil_pointer_leaves(env, decl, f"{path}.{fld.name}", fld.type, addr)
+            return
+        key = self.layout.keys.get((id(decl), path))
+        if key is None:
+            return
+        hmap = self.heap_map(env, key)
+        if isinstance(typ, PointerType):
+            env[key] = HeapVal(f"(store {hmap.term} {addr} 0)", hmap.sort)
+        elif isinstance(typ, ArrayType) and isinstance(typ.elem, PointerType):
+            env[key] = HeapVal(f"(store {hmap.term} {addr} ((as const (Array Int Int)) 0))", hmap.sort)
+        else:
+            # Unknown contents: a fresh value, not the entry map's.
+            fresh = self.builder.declare(f"{self.proc.name}_new", hmap.sort.split(" ", 2)[2][:-1], f"field {path} of a new object")
+            if isinstance(typ, PrimType):
+                self.add_scalar_fact(fresh, typ)
+            env[key] = HeapVal(f"(store {hmap.term} {addr} {fresh})", hmap.sort)
 
     def exec_string_assignment(self, stmt: Assign, target: ArrayVal, state: State) -> None:
         """``a := "text"``: copy the characters and the 0X terminator."""
@@ -1348,6 +1799,8 @@ class ProcedureVerifier:
         return State(env, assumptions)
 
     def fresh_like(self, value: Value, hint: str, origin: str) -> Value:
+        if isinstance(value, HeapVal):
+            return HeapVal(self.builder.declare(hint, value.sort, origin), value.sort)
         if isinstance(value, ScalarVal):
             name = self.builder.declare(hint, value.type.sort, origin)
             return ScalarVal(name, value.type)
@@ -1499,9 +1952,14 @@ class ProcedureVerifier:
         return [exit_state]
 
     def havoc_value(self, value: Value, hint: str, origin: str) -> Value:
+        if isinstance(value, HeapVal):
+            return HeapVal(self.builder.declare(hint, value.sort, origin), value.sort)
         if isinstance(value, ScalarVal):
             name = self.builder.declare(hint, value.type.sort, origin)
-            self.add_scalar_fact(name, value.type)
+            if isinstance(value.type, PointerType):
+                self.type_facts.append((name, f"(>= {name} 0)"))
+            else:
+                self.add_scalar_fact(name, value.type)
             return ScalarVal(name, value.type)
         if isinstance(value, MemVal):
             name = self.builder.declare(hint, "(Array Int Int)", origin)
@@ -1521,44 +1979,59 @@ class ProcedureVerifier:
         raise SemanticError("unsupported value in loop havoc")
 
     def modified_vars_in_statements(self, stmts: list[Stmt]) -> set[str]:
+        """Variables (and heap maps) that executing *stmts* may change."""
         modified: set[str] = set()
+        heap = self.heap_keys()
+
+        def write(target: Expr) -> None:
+            if designator_on_heap(self.module, self.proc, target):
+                modified.update(heap)
+                return
+            root = root_ident(target)
+            if root is not None:
+                modified.add(root.name)
 
         def walk(body: list[Stmt]) -> None:
             for stmt in body:
                 if isinstance(stmt, Assign):
-                    root = root_ident(stmt.target)
-                    if root is not None:
-                        modified.add(root.name)
+                    write(stmt.target)
                 elif isinstance(stmt, CallStmt):
                     if (
                         isinstance(stmt.callee, Ident)
                         and is_builtin_procedure(stmt.callee.name, self.module.procs)
                     ):
-                        if stmt.args:
-                            root = root_ident(stmt.args[0])
-                            if root is not None:
-                                modified.add(root.name)
+                        name = stmt.callee.name
+                        for target in (stmt.args[:2] if name == "UNPK" else stmt.args[:1]):
+                            write(target)
+                        if name == "NEW":
+                            modified.update(heap)
                         continue
                     system_name = self.system_callee_name(stmt.callee)
                     if system_name is not None:
                         if system_name in {"PUT", "MOVE", "COPY"}:
                             modified.add(MEMORY_VAR)
                         if system_name == "GET" and len(stmt.args) >= 2:
-                            root = root_ident(stmt.args[1])
-                            if root is not None:
-                                modified.add(root.name)
+                            write(stmt.args[1])
                         continue
                     if isinstance(stmt.callee, Ident) and stmt.callee.name in self.module.invariant_procs:
                         continue
                     callee = self.resolve_callee(stmt.callee)
+                    if callee.is_imported:
+                        modified.update(self.module.imported_vars)
+                        modified.update(heap)
+                        if callee.opaque:
+                            for arg in stmt.args:
+                                if root_ident(arg) is not None:
+                                    write(arg)
+                            continue
                     modified.update(callee.modified_globals)
                     if callee.writes_memory:
                         modified.add(MEMORY_VAR)
+                    if callee.writes_heap:
+                        modified.update(heap)
                     for formal, arg in zip(callee.params, stmt.args):
                         if formal.by_var:
-                            root = root_ident(arg)
-                            if root is not None:
-                                modified.add(root.name)
+                            write(arg)
                 elif isinstance(stmt, If):
                     for _, branch_body in stmt.branches:
                         walk(branch_body)
@@ -1574,8 +2047,32 @@ class ProcedureVerifier:
                     walk(stmt.body)
                 elif isinstance(stmt, Repeat):
                     walk(stmt.body)
+                # Function calls in expressions of the loop.
+            for stmt in body:
+                pass
 
         walk(stmts)
+        # Function procedures called in expressions may have effects too.
+        from .scopes import visit_stmt_exprs
+
+        def on_expr(node) -> None:
+            if isinstance(node, CallExpr) and isinstance(node.callee, Ident):
+                callee = self.module.procs.get(node.callee.name)
+                if callee is None:
+                    return
+                if callee.is_imported:
+                    modified.update(self.module.imported_vars)
+                    modified.update(heap)
+                modified.update(callee.modified_globals)
+                if callee.writes_memory:
+                    modified.add(MEMORY_VAR)
+                if callee.writes_heap:
+                    modified.update(heap)
+                for formal, arg in zip(callee.params, node.args):
+                    if formal.by_var:
+                        write(arg)
+
+        visit_stmt_exprs(stmts, on_expr)
         return modified
 
     def exec_return(self, stmt: Return, state: State) -> list[State]:
@@ -1610,12 +2107,22 @@ class ProcedureVerifier:
 
     # -- assignments and lvalues ------------------------------------------
     def value_matches(self, expected: Type, value: Value) -> bool:
+        if isinstance(expected, PointerType):
+            return (
+                isinstance(value, ScalarVal)
+                and isinstance(value.type, PointerType)
+                and pointer_accepts(expected, value.type)
+            )
         if isinstance(expected, PrimType):
-            return isinstance(value, ScalarVal) and value.type.kind == expected.kind
+            return (
+                isinstance(value, ScalarVal)
+                and not isinstance(value.type, PointerType)
+                and value.type.kind == expected.kind
+            )
         if isinstance(expected, ArrayType):
             if not isinstance(value, ArrayVal):
                 return False
-            if expected.elem.kind != value.type.elem.kind:
+            if not elem_compatible(expected.elem, value.type.elem):
                 return False
             if expected.length is None:
                 return True
@@ -1651,10 +2158,37 @@ class ProcedureVerifier:
                     target.pos.col,
                 )
             self.require_value(expected, value, target, f"assignment to {name}")
+            if isinstance(expected, PointerType) and isinstance(value, ScalarVal):
+                value = ScalarVal(value.term, expected)  # keep the static type (NIL, extensions)
             state.env[name] = value
             return
+        if isinstance(target, (Deref, TypeGuard)) or (
+            isinstance(target, CallExpr) and len(target.args) == 1 and isinstance(target.args[0], Ident)
+            and self.is_guard_call(target, state.env)
+        ):
+            if isinstance(target, Deref):
+                addr, ptype = self.eval_pointer_base(target.base, state.env, state.assumptions, True)
+                if not isinstance(value, RecordVal) or not value.type is ptype.target:
+                    raise SemanticError("assignment to p^ needs a record of the same type", target.pos.line, target.pos.col)
+                for fld in ptype.target.all_fields():  # type: ignore[union-attr]
+                    self.heap_store_field(state.env, ptype.target, fld.name, addr, value.fields[fld.name], target.pos)  # type: ignore[arg-type]
+                return
+            raise SemanticError("assignment to a type-guarded designator is not supported", target.pos.line, target.pos.col)
         if isinstance(target, Field):
             base_val = self.eval_expr(target.base, state.env, state.assumptions, emit_obligations=True)
+            if isinstance(base_val, ScalarVal) and isinstance(base_val.type, PointerType):
+                rec = base_val.type.target
+                if rec is None:
+                    raise SemanticError("field selection on NIL", target.pos.line, target.pos.col)
+                self.nil_check(base_val.term, target.base.pos, state.assumptions, True)
+                decl = declaring_record(rec, target.name)
+                if decl is None:
+                    raise SemanticError(f"record {rec.name} has no field {target.name!r}", target.pos.line, target.pos.col)
+                fld = decl.field(target.name)
+                assert fld is not None
+                self.require_value(fld.type, value, target, f"assignment to field {target.name}")
+                self.heap_store_field(state.env, rec, target.name, base_val.term, value, target.pos)
+                return
             if not isinstance(base_val, RecordVal):
                 raise SemanticError("field selection on a non-record value", target.pos.line, target.pos.col)
             fld = base_val.type.field(target.name)
@@ -1665,6 +2199,8 @@ class ProcedureVerifier:
                     target.pos.col,
                 )
             self.require_value(fld.type, value, target, f"assignment to field {target.name}")
+            if isinstance(fld.type, PointerType) and isinstance(value, ScalarVal):
+                value = ScalarVal(value.term, fld.type)  # keep the static type
             new_fields = dict(base_val.fields)
             new_fields[target.name] = value
             self.write_lvalue(
@@ -1688,8 +2224,8 @@ class ProcedureVerifier:
                     target.pos.line,
                     target.pos.col,
                 )
-            if not isinstance(value, ScalarVal):
-                raise SemanticError("array elements of record/array type are not supported", target.pos.line, target.pos.col)
+            if not isinstance(value, (ScalarVal, ArrayVal)):
+                raise SemanticError("array elements of record type are not supported", target.pos.line, target.pos.col)
             new_term = f"(store {arr_val.term} {idx_term} {value.term})"
             new_arr = ArrayVal(new_term, arr_val.length, arr_val.type)
             self.write_lvalue(state, target.base, new_arr, allow_open_array=True)
@@ -1697,30 +2233,53 @@ class ProcedureVerifier:
         raise SemanticError("invalid assignment target", target.pos.line, target.pos.col)
 
     # -- calls -------------------------------------------------------------
-    @staticmethod
-    def _var_actual_chain(expr: Expr) -> tuple[str, list[str]]:
+    def _var_actual_chain(self, expr: Expr) -> tuple[str, list[str]]:
+        """Root variable and selector path of a VAR actual; "[]" stands for
+        any array element.  A location inside a heap object has root "$heap"
+        (any two heap locations may alias)."""
+        if designator_on_heap(self.module, self.proc, expr):
+            return "$heap", []
         chain: list[str] = []
         current = expr
-        while isinstance(current, (Field, Index)):
+        while isinstance(current, (Field, Index, TypeGuard)):
             if isinstance(current, Index):
-                raise SemanticError(
-                    "array elements as VAR arguments are not supported in the Phase-1 prototype",
-                    current.pos.line,
-                    current.pos.col,
-                )
-            chain.append(current.name)
+                chain.append("[]")
+            elif isinstance(current, Field):
+                chain.append(current.name)
             current = current.base
         if not isinstance(current, Ident):
             raise SemanticError("a VAR argument must be a variable designator", expr.pos.line, expr.pos.col)
         chain.reverse()
         return current.name, chain
 
+    def freeze_designator(self, expr: Expr, env: dict[str, Value], assumptions: list[str]) -> Expr:
+        """Fix the location of a VAR actual: indices and pointers on its path
+        are evaluated once, before the call."""
+        if isinstance(expr, Ident) or isinstance(expr, FrozenExpr):
+            return expr
+        if isinstance(expr, Field):
+            base = self.freeze_designator(expr.base, env, assumptions)
+            value = self.eval_expr(base, env, assumptions, emit_obligations=False)
+            if isinstance(value, ScalarVal) and isinstance(value.type, PointerType):
+                base = FrozenExpr(value, expr.base.pos)
+            return Field(base, expr.name, expr.pos)
+        if isinstance(expr, Index):
+            base = self.freeze_designator(expr.base, env, assumptions)
+            idx = self.eval_expr(expr.index, env, assumptions, emit_obligations=False)
+            return Index(base, FrozenExpr(idx, expr.index.pos), expr.pos)
+        if isinstance(expr, Deref):
+            value = self.eval_expr(expr.base, env, assumptions, emit_obligations=False)
+            return Deref(FrozenExpr(value, expr.base.pos), expr.pos)
+        if isinstance(expr, TypeGuard):
+            return TypeGuard(self.freeze_designator(expr.base, env, assumptions), expr.type_name, expr.pos)
+        return expr
+
     @staticmethod
     def _chains_alias(root_a: str, chain_a: list[str], root_b: str, chain_b: list[str]) -> bool:
         if root_a != root_b:
             return False
         for a, b in zip(chain_a, chain_b):
-            if a != b:
+            if a != b and a != "[]" and b != "[]":
                 return False
         # One location is a prefix of the other (or they are identical).
         return True
@@ -1844,9 +2403,18 @@ class ProcedureVerifier:
         )
 
     def convert_system_value(self, target: Type, value: Value, pos: Pos) -> Value:
+        if isinstance(target, PrimType) and target.kind == "set":
+            if isinstance(value, ScalarVal) and value.type.kind == "set":
+                return value
+            if isinstance(value, ScalarVal) and value.type.kind in {"int", "char"}:
+                return ScalarVal(f"((_ int2bv {SET_BITS}) {value.term})", SET)
         if isinstance(target, PrimType) and target.kind == "int":
             if isinstance(value, ScalarVal) and value.type.kind == "int":
                 return value
+            if isinstance(value, ScalarVal) and value.type.kind == "set":
+                return ScalarVal(self.set_to_int(value.term), INT)
+            if isinstance(value, ScalarVal) and value.type.kind == "char":
+                return ScalarVal(value.term, INT)
             if isinstance(value, ScalarVal) and value.type.kind == "bool":
                 return ScalarVal(f"(ite {value.term} 1 0)", INT)
             raise SemanticError(
@@ -2062,18 +2630,135 @@ class ProcedureVerifier:
 
     def resolve_callee(self, callee: Expr) -> ProcInfo:
         if isinstance(callee, Ident):
-            proc = self.module.procs.get(callee.name)
-            if proc is None:
-                raise SemanticError(f"undefined procedure {callee.name!r}", callee.pos.line, callee.pos.col)
-            return proc
+            return resolve_proc_name(self.module, callee.name, callee.pos)
         raise SemanticError(
             "method calls and imported procedure calls are not supported in the Phase-1 prototype",
             callee.pos.line,
             callee.pos.col,
         )
 
+    def exec_imported_call(
+        self,
+        callee: ProcInfo,
+        args: list[Expr],
+        env: dict[str, Value],
+        assumptions: list[str],
+        call_pos: Pos,
+    ) -> Optional[Value]:
+        """Call of a procedure of an imported module (no body available).
+
+        A stub contract is checked (requires) and assumed (ensures).  Without
+        a contract the call is an abstraction: an abstraction selector guards
+        the rest of the path, so checks that depend on it are at most UNKNOWN.
+        The call may change its VAR arguments, every variable of imported
+        modules and every heap field declared in an imported module (an
+        imported module cannot name the record types of this module)."""
+        state = State(env, assumptions)
+        if callee.opaque:
+            selector = self.new_abstraction(
+                f"call of {callee.name} at line {call_pos.line} (no stub: signature and effects unknown)"
+            )
+            for arg in args:
+                if isinstance(arg, StrLit):
+                    continue
+                value = self.eval_expr(arg, env, assumptions, emit_obligations=True)
+                root = root_ident(arg)
+                if root is None or root.name not in env or root.name in self.module.imported_vars:
+                    continue
+                # Every variable argument may be a VAR parameter.
+                fresh = self.havoc_value(value, f"{self.proc.name}_post_{callee.name}", f"{root.name} (after {callee.name})")
+                self.write_lvalue(state, arg, fresh, allow_open_array=True)
+            assumptions.append(selector)
+            self._havoc_imported_state(env, callee)
+            return None
+        if len(args) != len(callee.params):
+            raise SemanticError(
+                f"procedure {callee.name!r} expects {len(callee.params)} argument(s), got {len(args)}",
+                call_pos.line,
+                call_pos.col,
+            )
+        actual_values: list[Value] = []
+        for formal, arg in zip(callee.params, args):
+            value = self.eval_arg(arg, formal.type, env, assumptions)
+            if not self.formal_accepts(formal, value):
+                raise SemanticError(
+                    f"argument for {formal.name!r} of {callee.name!r}: expected {describe_type(formal.type)}, "
+                    f"got {describe_type(value_type(value))}",
+                    arg.pos.line,
+                    arg.pos.col,
+                )
+            if formal.by_var and root_ident(arg) is None:
+                raise SemanticError("a VAR argument must be a variable designator", arg.pos.line, arg.pos.col)
+            actual_values.append(value)
+        args = [
+            self.freeze_designator(arg, env, assumptions) if formal.by_var else arg
+            for formal, arg in zip(callee.params, args)
+        ]
+        pre_env: dict[str, Value] = dict(self.globals_with_memory(env))
+        for formal, value in zip(callee.params, actual_values):
+            pre_env[formal.name] = value
+        for idx, req in enumerate(callee.contract.requires, 1):
+            value = self.eval_expr(req, pre_env, assumptions, emit_obligations=False, spec=True, consts=callee.consts)
+            term = self.require_bool(value, req, f"precondition #{idx} of {callee.name}")
+            self.add_obligation(
+                "precondition",
+                call_pos,
+                assumptions,
+                term,
+                label=f"precondition #{idx} of {callee.name}",
+                description=f"call of imported {callee.name}: requires clause #{idx}",
+            )
+        has_contract = bool(callee.contract.requires or callee.contract.ensures)
+        if not has_contract:
+            assumptions.append(
+                self.new_abstraction(f"call of {callee.name} at line {call_pos.line} (stub without contract)")
+            )
+        self._havoc_imported_state(env, callee)
+        post_env: dict[str, Value] = {}
+        for formal, arg, value in zip(callee.params, args, actual_values):
+            if not formal.by_var:
+                post_env[formal.name] = value
+                continue
+            length = value.length if isinstance(value, ArrayVal) else None
+            fresh = self.fresh_value(
+                value_type(value),
+                f"{self.proc.name}_{formal.name}_post_{callee.name}",
+                f"{formal.name} (after {callee.name})",
+                length_override=length,
+            )
+            for term, ptype in self.pointer_leaves(fresh):
+                assumptions.extend(self.pointer_facts(term, ptype, env))
+            self.write_lvalue(state, arg, fresh, allow_open_array=True)
+            post_env[formal.name] = fresh
+        result: Optional[Value] = None
+        if callee.return_type is not None:
+            result = self.fresh_value(
+                callee.return_type, f"{self.proc.name}_{callee.name}_result", f"result of {callee.name}"
+            )
+            for term, ptype in self.pointer_leaves(result):
+                assumptions.extend(self.pointer_facts(term, ptype, env))
+        if callee.contract.ensures:
+            full_post = dict(self.globals_with_memory(env))
+            full_post.update(post_env)
+            for ens in callee.contract.ensures:
+                value = self.eval_expr(
+                    ens, full_post, assumptions, emit_obligations=False, old_env=pre_env,
+                    result_value=result, spec=True, consts=callee.consts,
+                )
+                assumptions.append(self.require_bool(value, ens, f"ensures of {callee.name}"))
+        return result
+
+    def _havoc_imported_state(self, env: dict[str, Value], callee: ProcInfo) -> None:
+        for name in self.module.imported_vars:
+            if name in env:
+                env[name] = self.havoc_value(env[name], f"{self.proc.name}_{name}_post", f"{name} (after {callee.name})")
+        self.havoc_heap(env, f"{self.proc.name}_post_{callee.name}", imported_only=True)
+
     def exec_call(self, callee_expr: Expr, args: list[Expr], state: State, *, call_pos: Pos) -> None:
         callee = self.resolve_callee(callee_expr)
+        if callee.is_imported:
+            self.exec_imported_call(callee, args, state.env, state.assumptions, call_pos)
+            return
         if callee.is_module_body:
             raise SemanticError("cannot call the module body", callee_expr.pos.line, callee_expr.pos.col)
         if len(args) != len(callee.params):
@@ -2100,6 +2785,10 @@ class ProcedureVerifier:
             else:
                 actual_chains.append(None)
             actual_values.append(value)
+        args = [
+            self.freeze_designator(arg, state.env, state.assumptions) if formal.by_var else arg
+            for formal, arg in zip(callee.params, args)
+        ]
 
         # Conservative aliasing check: two VAR actuals must not overlap.
         var_actuals = [
@@ -2169,12 +2858,26 @@ class ProcedureVerifier:
         for name in sorted(havoc_globals):
             info = self.module.globals.get(name)
             if info is None:
+                if name in state.env and name not in self.proc.locals and name not in self.proc.param_names:
+                    state.env[name] = self.havoc_value(
+                        state.env[name],
+                        f"{self.proc.name}_{name}_post_{callee.name}",
+                        f"{self.proc.name}:{name} (after {callee.name})",
+                    )
+                elif name in state.env and name in callee.outer:
+                    state.env[name] = self.havoc_value(
+                        state.env[name],
+                        f"{self.proc.name}_{name}_post_{callee.name}",
+                        f"{self.proc.name}:{name} (after {callee.name})",
+                    )
                 continue
             state.env[name] = self.fresh_value(
                 info.type,
                 f"{self.proc.name}_{name}_post_{callee.name}",
                 f"{self.proc.name}:{name} (after {callee.name})",
             )
+        if callee.writes_heap:
+            self.havoc_heap(state.env, f"{self.proc.name}_post_{callee.name}")
         if callee.writes_memory:
             mem = self.get_memory(state.env, call_pos)
             state.env[MEMORY_VAR] = self.havoc_value(
@@ -2329,12 +3032,31 @@ class ProcedureVerifier:
     ) -> Value:
         consts = self.proc.consts if consts is None else consts
         allow_spec = spec if allow_spec_calls is None else allow_spec_calls
+        if isinstance(expr, FrozenExpr):
+            return expr.value
         if isinstance(expr, IntLit):
             return ScalarVal(smt_int(expr.value), INT)
         if isinstance(expr, BoolLit):
             return ScalarVal(smt_bool(expr.value), BOOL)
         if isinstance(expr, CharLit):
             return ScalarVal(str(expr.value), CHAR)
+        if isinstance(expr, NilLit):
+            return ScalarVal("0", NIL_TYPE)  # type: ignore[arg-type]
+        if isinstance(expr, RealLit):
+            return self.opaque_real(f"REAL literal {expr.text}")
+        if isinstance(expr, SetLit):
+            return self.eval_set_literal(
+                expr, env, assumptions, emit_obligations=emit_obligations, old_env=old_env,
+                result_value=result_value, spec=spec, consts=consts, in_old=in_old, allow_spec_calls=allow_spec,
+            )
+        if isinstance(expr, (Deref, TypeGuard)):
+            kw = dict(old_env=old_env, result_value=result_value, spec=spec, consts=consts, in_old=in_old,
+                      allow_spec_calls=allow_spec)
+            if isinstance(expr, TypeGuard):
+                return self.eval_type_guard(expr.base, expr.type_name, expr.pos, env, assumptions,
+                                            emit_obligations, kw)
+            addr, ptype = self.eval_pointer_base(expr.base, env, assumptions, emit_obligations, **kw)
+            return self.heap_load_record(env, ptype.target, addr, assumptions, expr.pos)  # type: ignore[arg-type]
         if isinstance(expr, StrLit):
             if len(expr.value) == 1 and ord(expr.value) <= CHAR_MAX:
                 # A one-character string is a CHAR constant.
@@ -2345,7 +3067,18 @@ class ProcedureVerifier:
                 return env[expr.name]
             if expr.name in consts:
                 cv = consts[expr.name]
+                if cv.type.kind == "set":
+                    return ScalarVal(f"(_ bv{int(cv.value)} {SET_BITS})", cv.type)
+                if cv.type.kind == "real":
+                    return self.opaque_real(f"REAL constant {expr.name}")
                 return ScalarVal(smt_int(int(cv.value)) if cv.type.kind != "bool" else smt_bool(bool(cv.value)), cv.type)
+            info = self.module.globals.get(expr.name)
+            if info is not None and isinstance(info.type, UnsupportedType):
+                raise SemanticError(
+                    f"module variable {expr.name} has an unsupported type: {info.type.reason}",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
             raise SemanticError(f"undefined variable {expr.name!r}", expr.pos.line, expr.pos.col)
         if isinstance(expr, QuantExpr):
             if (
@@ -2456,6 +3189,12 @@ class ProcedureVerifier:
                 in_old=in_old,
                 allow_spec_calls=allow_spec,
             )
+            if isinstance(base, ScalarVal) and isinstance(base.type, PointerType):
+                if base.type.target is None:
+                    raise SemanticError("field selection on NIL", expr.pos.line, expr.pos.col)
+                if emit_obligations:
+                    self.nil_check(base.term, expr.base.pos, assumptions, True)
+                return self.heap_load_field(env, base.type.target, expr.name, base.term, assumptions, expr.pos)
             if not isinstance(base, RecordVal):
                 raise SemanticError("field selection on a non-record value", expr.pos.line, expr.pos.col)
             fld = base.type.field(expr.name)
@@ -2507,11 +3246,18 @@ class ProcedureVerifier:
                         description="array index bounds",
                     )
             term = f"(select {base.term} {index_term})"
+            elem = base.type.elem
+            if isinstance(elem, ArrayType):
+                assert elem.length is not None
+                return ArrayVal(term, smt_int(elem.length), elem)
             if not spec:
-                fact = self.scalar_range(term, base.type.elem)
-                if fact is not None:
-                    assumptions.append(fact)
-            return ScalarVal(term, base.type.elem)
+                if isinstance(elem, PointerType):
+                    assumptions.extend(self.pointer_facts(term, elem, env))
+                else:
+                    fact = self.scalar_range(term, elem)
+                    if fact is not None:
+                        assumptions.append(fact)
+            return ScalarVal(term, elem)
         if isinstance(expr, CallExpr):
             if self.system_callee_name(expr.callee) is not None:
                 return self.eval_system_expr(
@@ -2526,6 +3272,16 @@ class ProcedureVerifier:
                     in_old=in_old,
                     allow_spec_calls=allow_spec,
                 )
+            if (
+                isinstance(expr.callee, (Ident, Field, Index, Deref, TypeGuard))
+                and len(expr.args) == 1
+                and isinstance(expr.args[0], Ident)
+                and self.is_guard_call(expr, env)
+            ):
+                kw = dict(old_env=old_env, result_value=result_value, spec=spec, consts=consts, in_old=in_old,
+                          allow_spec_calls=allow_spec)
+                return self.eval_type_guard(expr.callee, expr.args[0].name, expr.pos, env, assumptions,
+                                            emit_obligations, kw)
             if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
                 if len(expr.args) != 1:
                     raise SemanticError("LEN expects exactly one argument", expr.pos.line, expr.pos.col)
@@ -2599,6 +3355,10 @@ class ProcedureVerifier:
                 in_old=in_old,
                 allow_spec_calls=allow_spec,
             )
+            if expr.op == "-" and isinstance(operand, ScalarVal) and operand.type.kind == "set":
+                return ScalarVal(f"(bvnot {operand.term})", SET)
+            if expr.op == "-" and isinstance(operand, ScalarVal) and operand.type.kind == "real":
+                return self.opaque_real("REAL negation")
             if expr.op == "-":
                 term = self.require_int(operand, expr.operand, "unary '-'")
                 result = f"(- {term})"
@@ -2609,6 +3369,25 @@ class ProcedureVerifier:
                 term = self.require_bool(operand, expr.operand, "unary '~'")
                 return ScalarVal(smt_not(term), BOOL)
             raise SemanticError(f"unsupported unary operator {expr.op!r}", expr.pos.line, expr.pos.col)
+        if isinstance(expr, BinOp) and expr.op == "IS":
+            left = self.eval_expr(
+                expr.left, env, assumptions, emit_obligations=emit_obligations, old_env=old_env,
+                result_value=result_value, spec=spec, consts=consts, in_old=in_old, allow_spec_calls=allow_spec,
+            )
+            if not isinstance(expr.right, Ident):
+                raise SemanticError("IS needs a type name", expr.pos.line, expr.pos.col)
+            target = self.proc.types.get(expr.right.name) or self.module.types.get(expr.right.name)
+            if isinstance(left, RecordVal) or isinstance(target, RecordType):
+                raise SemanticError(
+                    "type tests on records (VAR parameters) are not supported; only on pointers",
+                    expr.pos.line,
+                    expr.pos.col,
+                )
+            if not (isinstance(left, ScalarVal) and isinstance(left.type, PointerType)
+                    and isinstance(target, PointerType) and target.target is not None):
+                raise SemanticError("IS needs a pointer and a pointer type", expr.pos.line, expr.pos.col)
+            # OBNC: NIL IS T is FALSE.
+            return ScalarVal(self.type_test_term(left.term, target.target, env), BOOL)
         if isinstance(expr, BinOp):
             left = self.eval_expr(
                 expr.left,
@@ -2661,6 +3440,126 @@ class ProcedureVerifier:
             )
             return self.eval_binop(expr, left, right, assumptions, emit_obligations)
         raise SemanticError("unsupported expression", expr.pos.line, expr.pos.col)
+
+    # -- SET, REAL, type tests ----------------------------------------------
+    @staticmethod
+    def set_to_int(term: str) -> str:
+        """ORD(s): the 32 bits of s as a two's complement INTEGER."""
+        return f"(- (bv2int {term}) (ite (bvslt {term} (_ bv0 {SET_BITS})) 4294967296 0))"
+
+    def opaque_real(self, origin: str) -> ScalarVal:
+        """REAL arithmetic is not interpreted: every REAL value computed by
+        the program is a fresh, unconstrained value."""
+        name = self.builder.declare(f"{self.proc.name}_real", "Real", origin)
+        self._tie_to_real_abstraction(name)
+        return ScalarVal(name, REAL)
+
+    def opaque_bool(self, origin: str) -> ScalarVal:
+        name = self.builder.declare(f"{self.proc.name}_rcmp", "Bool", origin)
+        self._tie_to_real_abstraction(name)
+        return ScalarVal(name, BOOL)
+
+    def _tie_to_real_abstraction(self, name: str) -> None:
+        # A counterexample that depends on an uninterpreted REAL value may be
+        # spurious: whenever the value occurs in a query, so does the fact
+        # "selector", hence no counterexample exists with all abstraction
+        # selectors false and such a check is UNKNOWN, never FAILED.
+        sel = getattr(self, "_real_selector", None)
+        if sel is None:
+            sel = self.new_abstraction("REAL arithmetic is not interpreted")
+            self._real_selector = sel
+        self.type_facts.append((name, sel))
+
+    def set_element(self, value: Value, expr: Expr, assumptions: list[str], emit: bool, what: str) -> str:
+        term = self.require_int(value, expr, what)
+        lit = literal_int(term)
+        if emit and (lit is None or not 0 <= lit < SET_BITS):
+            self.add_obligation(
+                "set_range",
+                expr.pos,
+                assumptions,
+                f"(and (<= 0 {term}) (< {term} {SET_BITS}))",
+                label="set element range",
+                description=f"set element in 0..{SET_BITS - 1}",
+            )
+        return term
+
+    @staticmethod
+    def bv_of(term: str) -> str:
+        lit = literal_int(term)
+        if lit is not None and 0 <= lit < 2 ** SET_BITS:
+            return f"(_ bv{lit} {SET_BITS})"
+        return f"((_ int2bv {SET_BITS}) {term})"
+
+    def eval_set_literal(self, expr: SetLit, env, assumptions, *, emit_obligations: bool, **kw) -> ScalarVal:
+        parts: list[str] = []
+        const_mask = 0
+        ones = f"(_ bv{2 ** SET_BITS - 1} {SET_BITS})"
+        for first, last in expr.elements:
+            a_val = self.eval_expr(first, env, assumptions, emit_obligations=emit_obligations, **kw)
+            a = self.set_element(a_val, first, assumptions, emit_obligations, "set element")
+            if last is None:
+                lit = literal_int(a)
+                if lit is not None and 0 <= lit < SET_BITS:
+                    const_mask |= 1 << lit
+                else:
+                    parts.append(f"(bvshl (_ bv1 {SET_BITS}) {self.bv_of(a)})")
+                continue
+            b_val = self.eval_expr(last, env, assumptions, emit_obligations=emit_obligations, **kw)
+            b = self.set_element(b_val, last, assumptions, emit_obligations, "set element")
+            la, lb = literal_int(a), literal_int(b)
+            if la is not None and lb is not None and 0 <= la < SET_BITS and 0 <= lb < SET_BITS:
+                for k in range(la, lb + 1):
+                    const_mask |= 1 << k
+            else:
+                parts.append(
+                    f"(bvand (bvshl {ones} {self.bv_of(a)}) "
+                    f"(bvlshr {ones} {self.bv_of(f'(- {SET_BITS - 1} {b})')}))"
+                )
+        term = f"(_ bv{const_mask} {SET_BITS})"
+        for part in parts:
+            term = f"(bvor {term} {part})" if term != f"(_ bv0 {SET_BITS})" else part
+        return ScalarVal(term, SET)
+
+    def is_guard_call(self, expr: CallExpr, env: dict[str, Value]) -> bool:
+        """``v(T)`` with v a variable designator and T a type: a type guard."""
+        root = root_ident(expr.callee)
+        if root is None:
+            return False
+        if isinstance(expr.callee, Ident) and expr.callee.name in self.module.procs:
+            return False
+        if root.name not in env:
+            return False
+        arg = expr.args[0]
+        return isinstance(arg, Ident) and arg.name in self.proc.types and arg.name not in env
+
+    def eval_type_guard(self, base_expr: Expr, type_name: str, pos: Pos, env, assumptions, emit: bool, kw) -> Value:
+        target = self.proc.types.get(type_name) or self.module.types.get(type_name)
+        if target is None:
+            raise SemanticError(f"unknown type {type_name!r} in type guard", pos.line, pos.col)
+        value = self.eval_expr(base_expr, env, assumptions, emit_obligations=emit, **kw)
+        if isinstance(value, RecordVal) or isinstance(target, RecordType):
+            raise SemanticError(
+                "type guards and type tests on records (VAR parameters) are not supported; "
+                "only on pointers",
+                pos.line,
+                pos.col,
+            )
+        if not (isinstance(value, ScalarVal) and isinstance(value.type, PointerType) and isinstance(target, PointerType)):
+            raise SemanticError("type guard needs a pointer variable and a pointer type", pos.line, pos.col)
+        static = value.type.target
+        if target.target is None:
+            raise SemanticError("type guard with an unresolved pointer type", pos.line, pos.col)
+        if emit and not (static is not None and static.extends(target.target)):
+            self.add_obligation(
+                "type_guard",
+                pos,
+                assumptions,
+                self.type_test_term(value.term, target.target, env),
+                label="type guard",
+                description=f"dynamic type of the pointer extends {target.target.name} (and it is not NIL)",
+            )
+        return ScalarVal(value.term, target)  # type: ignore[arg-type]
 
     def fresh_quantifier_name(self) -> str:
         while True:
@@ -2924,6 +3823,7 @@ class ProcedureVerifier:
             )
         callee = self.module.procs.get(expr.callee.name)
         if callee is None:
+            resolve_proc_name(self.module, expr.callee.name, expr.pos)  # explains skipped callees
             raise SemanticError(f"undefined function {expr.callee.name!r}", expr.pos.line, expr.pos.col)
         if callee.return_type is None:
             raise SemanticError(
@@ -2931,6 +3831,14 @@ class ProcedureVerifier:
                 expr.pos.line,
                 expr.pos.col,
             )
+        if callee.is_imported:
+            if not emit_obligations:
+                raise SemanticError(
+                    f"imported function {callee.name} cannot be evaluated here", expr.pos.line, expr.pos.col
+                )
+            result = self.exec_imported_call(callee, expr.args, env, assumptions, expr.pos)
+            assert result is not None
+            return result
         if self.safety:
             result = self.inline_call(callee, expr.args, env, assumptions, expr.pos)
             assert result is not None
@@ -3124,9 +4032,20 @@ class ProcedureVerifier:
         assert isinstance(expr.callee, Ident)
         name = expr.callee.name
         pos = expr.pos
-        arity = {"ABS": 1, "ODD": 1, "ORD": 1, "CHR": 1, "LSL": 2, "ASR": 2, "ROR": 2}[name]
+        arity = {"ABS": 1, "ODD": 1, "ORD": 1, "CHR": 1, "LSL": 2, "ASR": 2, "ROR": 2, "FLOOR": 1, "FLT": 1}[name]
         if len(args) != arity:
             raise SemanticError(f"{name} expects {arity} argument(s), got {len(args)}", pos.line, pos.col)
+        if name == "FLT":
+            self.require_int(args[0], expr.args[0], "argument of FLT")
+            return self.opaque_real("FLT result")
+        if name == "FLOOR":
+            if not (isinstance(args[0], ScalarVal) and args[0].type.kind == "real"):
+                raise SemanticError("FLOOR expects a REAL argument", pos.line, pos.col)
+            return self.fresh_value(INT, f"{self.proc.name}_floor", "FLOOR result")
+        if name == "ABS" and isinstance(args[0], ScalarVal) and args[0].type.kind == "real":
+            return self.opaque_real("ABS of a REAL")
+        if name == "ORD" and isinstance(args[0], ScalarVal) and args[0].type.kind == "set":
+            return ScalarVal(self.set_to_int(args[0].term), INT)
         if name == "ORD":
             value = args[0]
             if isinstance(value, ScalarVal) and value.type.kind == "char":
@@ -3239,6 +4158,8 @@ class ProcedureVerifier:
         """
         if callee.is_module_body:
             raise SemanticError("cannot call the module body", call_pos.line, call_pos.col)
+        if callee.is_imported:
+            return self.exec_imported_call(callee, args, env, assumptions, call_pos)
         if len(args) != len(callee.params):
             raise SemanticError(
                 f"procedure {callee.name!r} expects {len(callee.params)} argument(s), got {len(args)}",
@@ -3258,6 +4179,10 @@ class ProcedureVerifier:
                 )
             actual_values.append(value)
             chains.append(self._var_actual_chain(arg) if formal.by_var else None)
+        args = [
+            self.freeze_designator(arg, env, assumptions) if formal.by_var else arg
+            for formal, arg in zip(callee.params, args)
+        ]
         var_actuals = [(i, c) for i, c in enumerate(chains) if c is not None]
         for i in range(len(var_actuals)):
             for j in range(i + 1, len(var_actuals)):
@@ -3274,9 +4199,15 @@ class ProcedureVerifier:
         if callee.name in self._inline_stack or len(self._inline_stack) >= self.MAX_INLINE_DEPTH:
             return self.abstract_call(callee, args, actual_values, wrapper, call_pos)
 
-        child_env: dict[str, Value] = {name: env[name] for name in self.module.globals if name in env}
-        if MEMORY_VAR in env:
-            child_env[MEMORY_VAR] = env[MEMORY_VAR]
+        shared = [name for name in self.shared_names(callee) if name in env]
+        missing = [name for name in callee.outer if name not in env]
+        if missing:
+            raise SemanticError(
+                f"internal: variables {missing} of enclosing procedures are not available at this call",
+                call_pos.line,
+                call_pos.col,
+            )
+        child_env: dict[str, Value] = {name: env[name] for name in shared}
         for formal, value in zip(callee.params, actual_values):
             child_env[formal.name] = value
         base = list(assumptions)
@@ -3321,17 +4252,15 @@ class ProcedureVerifier:
             if callee.return_type is not None:
                 result = self.fresh_value(callee.return_type, f"{self.proc.name}_{callee.name}_dead", "unreachable result")
             return result
-        keys = [k for k in child_env if k in self.module.globals or k == MEMORY_VAR]
+        keys = list(shared)
         keys += [f.name for f in callee.params if f.by_var]
         if callee.return_type is not None:
             keys.append(RESULT_VAR)
         merged = self.merge_states(finals, len(base), f"ret_{callee.name}", keys=keys)
         assumptions.extend(merged.assumptions[len(base):])
-        for name in self.module.globals:
-            if name in merged.env and name in env:
+        for name in shared:
+            if name in merged.env:
                 env[name] = merged.env[name]
-        if MEMORY_VAR in merged.env and MEMORY_VAR in env:
-            env[MEMORY_VAR] = merged.env[MEMORY_VAR]
         for formal, arg in zip(callee.params, args):
             if formal.by_var:
                 self.write_lvalue(wrapper, arg, merged.env[formal.name], allow_open_array=True)
@@ -3353,9 +4282,10 @@ class ProcedureVerifier:
         )
         state.assumptions.append(selector)
         for name in sorted(callee.modified_globals):
-            info = self.module.globals.get(name)
-            if info is not None:
-                state.env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}_post_{callee.name}", f"{name} (after {callee.name})")
+            if name in state.env:
+                state.env[name] = self.havoc_value(state.env[name], f"{self.proc.name}_{name}_post_{callee.name}", f"{name} (after {callee.name})")
+        if callee.writes_heap:
+            self.havoc_heap(state.env, f"{self.proc.name}_post_{callee.name}")
         if callee.writes_memory and MEMORY_VAR in state.env:
             state.env[MEMORY_VAR] = self.fresh_like(state.env[MEMORY_VAR], f"{self.proc.name}_memory_post_{callee.name}", "memory")
         for formal, arg, value in zip(callee.params, args, actual_values):
@@ -3373,7 +4303,14 @@ class ProcedureVerifier:
         return None
 
     def _value_equality(self, a: Value, b: Value, expr: Expr) -> str:
-        if isinstance(a, MemVal) and isinstance(b, MemVal):
+        if isinstance(a, (MemVal, HeapVal)) and isinstance(b, (MemVal, HeapVal)):
+            return f"(= {a.term} {b.term})"
+        if (
+            isinstance(a, ScalarVal)
+            and isinstance(b, ScalarVal)
+            and isinstance(a.type, PointerType)
+            and isinstance(b.type, PointerType)
+        ):
             return f"(= {a.term} {b.term})"
         if isinstance(a, ScalarVal) and isinstance(b, ScalarVal):
             if a.type.kind != b.type.kind:
@@ -3405,6 +4342,32 @@ class ProcedureVerifier:
         emit_obligations: bool,
     ) -> Value:
         op = expr.op
+        lk = left.type.kind if isinstance(left, ScalarVal) else None
+        rk = right.type.kind if isinstance(right, ScalarVal) else None
+        if lk == "set" and rk == "set" and op in {"+", "-", "*", "/"}:
+            a, b = left.term, right.term  # type: ignore[union-attr]
+            term = {
+                "+": f"(bvor {a} {b})",
+                "-": f"(bvand {a} (bvnot {b}))",
+                "*": f"(bvand {a} {b})",
+                "/": f"(bvxor {a} {b})",
+            }[op]
+            return ScalarVal(term, SET)
+        if lk == "real" and rk == "real":
+            if op in {"+", "-", "*", "/"}:
+                return self.opaque_real(f"REAL {op} at line {expr.pos.line}")
+            if op in {"=", "#", "<", "<=", ">", ">="}:
+                return self.opaque_bool(f"REAL comparison at line {expr.pos.line}")
+        if op == "IN":
+            if rk != "set":
+                raise SemanticError("right operand of IN must be a SET", expr.pos.line, expr.pos.col)
+            k = self.set_element(left, expr.left, assumptions, emit_obligations, "left operand of IN")
+            return ScalarVal(
+                f"(= ((_ extract 0 0) (bvlshr {right.term} {self.bv_of(k)})) #b1)",  # type: ignore[union-attr]
+                BOOL,
+            )
+        if op == "/":
+            raise SemanticError("'/' is defined for REAL and SET only (use DIV for INTEGER)", expr.pos.line, expr.pos.col)
         if op in {"+", "-", "*", "DIV", "MOD"} and self.safety:
             a = self.require_int(left, expr.left, f"left operand of {op}")
             b = self.require_int(right, expr.right, f"right operand of {op}")
@@ -3912,8 +4875,12 @@ def verify_module(
     unroll: int = 3,
     assume_terminated_strings: bool = False,
     check_overflow: bool = False,
+    keep_going: bool = False,
 ) -> ModuleReport:
     """Verify every procedure of *module*.
+
+    With *keep_going*, a procedure that uses an unsupported construct is
+    listed in ``ModuleReport.skipped`` instead of aborting the module.
 
     With ``safety=True`` (no annotations needed) only runtime errors are
     checked: array bounds, 32-bit INTEGER overflow, division by zero, CHR
@@ -3961,7 +4928,14 @@ def verify_module(
             assume_terminated_strings=assume_terminated_strings,
             check_overflow=check_overflow,
         )
-        obligations = verifier.verify()
+        try:
+            obligations = verifier.verify()
+        except SemanticError as exc:
+            if not keep_going:
+                raise
+            where = f" (line {exc.line})" if exc.line else ""
+            skipped.append((report_name, exc.message + where))
+            return
         results = [
             _solve_obligation(solver, proof_engine, builder, obligation)
             for obligation in obligations
@@ -3975,12 +4949,21 @@ def verify_module(
                 helpers_used=set(verifier.helpers_used),
                 inputs=list(verifier.input_values),
                 builder=builder,
+                heap_entry=dict(verifier._heap_entry),
+                tag_entry=verifier._tag_entry,
+                layout=verifier.layout,
             )
         )
 
+    skipped: list[tuple[str, str]] = [(name, msg) for name, msg in module.unsupported.items()]
     record_types = collect_record_types(module)
     for name in module.proc_order:
         proc = module.procs[name]
+        if safety and proc.parent is not None:
+            # Nested procedures cannot be called from outside; safety mode
+            # checks them where they are called (inlined into the enclosing
+            # procedure), with the enclosing procedure's state.
+            continue
         for variant_name, dynamic_types in procedure_variants(module, proc, record_types):
             verify_one(proc, variant_name, dynamic_types)
     if module.module_body.body:
@@ -3989,7 +4972,7 @@ def verify_module(
         reports.extend(
             verify_invariant_strengthening(module, solver, proof_engine)
         )
-    report = ModuleReport(module, reports)
+    report = ModuleReport(module, reports, skipped=skipped)
     _apply_helper_dependencies(report)
     return report
 

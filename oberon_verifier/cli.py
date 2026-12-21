@@ -68,6 +68,16 @@ def _print_report(report: ModuleReport, filename: str, out, quiet: bool = False)
     print("", file=out)
 
 
+def _print_skipped(report: ModuleReport, filename: str, out) -> None:
+    for name, reason in report.skipped:
+        print(f"  SKIPPED {name}: {reason}", file=out)
+    for note in getattr(report.module, "stub_notes", []):
+        print(f"  note: {note}", file=out)
+    if report.skipped:
+        print(f"  {len(report.skipped)} procedure(s) skipped (unsupported constructs)", file=out)
+        print("", file=out)
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="oberon-verifier",
@@ -154,6 +164,22 @@ def main(argv: Optional[list[str]] = None) -> int:
         help="safety mode: assume every ARRAY OF CHAR parameter contains a 0X",
     )
     parser.add_argument(
+        "--stubs",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help=(
+            "directory with interfaces of imported modules (M.def, or M.obn/M.Mod whose "
+            "exported declarations and procedure headings are used; contracts optional); "
+            "may be repeated"
+        ),
+    )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="skip procedures that use unsupported constructs instead of rejecting the module",
+    )
+    parser.add_argument(
         "--show-proved",
         action="store_true",
         help="safety mode: also list the checks that are proved",
@@ -207,7 +233,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         if args.safety:
             try:
                 module = parse_module(source)
-                info = analyze_module(module, filename)
+                info = analyze_module(
+                    module,
+                    filename,
+                    stub_dirs=args.stubs,
+                    lenient=args.keep_going,
+                    asserts_make_helpers=False,
+                )
                 report = verify_module(
                     info,
                     solver=solver,
@@ -215,6 +247,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     safety=True,
                     unroll=args.unroll,
                     assume_terminated_strings=args.assume_terminated_strings,
+                    keep_going=args.keep_going,
                 )
                 from .safety import analyse_findings, print_safety_report
 
@@ -234,6 +267,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 overall_ok = False
                 continue
             counts = print_safety_report(findings, report, filename, sys.stdout, show_proved=args.show_proved)
+            _print_skipped(report, filename, sys.stdout)
             for key in overall_counts:
                 overall_counts[key] += counts[key]
             if counts["failed"] or counts["unknown"]:
@@ -241,7 +275,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             continue
         try:
             module = parse_module(source)
-            info = analyze_module(module, filename)
+            info = analyze_module(module, filename, stub_dirs=args.stubs, lenient=args.keep_going)
             report = verify_module(
                 info,
                 solver=solver,
@@ -249,6 +283,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 agent=agent,
                 agent_timeout_ms=args.agent_timeout_ms,
                 check_overflow=args.check_overflow,
+                keep_going=args.keep_going,
             )
         except VerifierError as exc:
             if exc.line:
@@ -277,6 +312,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
         else:
             _print_report(report, filename, sys.stdout)
+        _print_skipped(report, filename, sys.stdout)
         counts = report.result_count()
         for key in overall_counts:
             overall_counts[key] += counts[key]

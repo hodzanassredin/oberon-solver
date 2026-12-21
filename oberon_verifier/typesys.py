@@ -9,12 +9,21 @@ from typing import Optional, Union
 @dataclass(frozen=True)
 class PrimType:
     name: str
-    kind: str  # "int", "bool" or "char"
+    kind: str  # "int", "bool", "char", "set" or "real"
 
     @property
     def sort(self) -> str:
-        # CHAR is modelled as an SMT Int in the range 0..255.
-        return "Bool" if self.kind == "bool" else "Int"
+        # CHAR is modelled as an SMT Int in the range 0..255; SET as a 32-bit
+        # bit-vector (bit i set <=> i IN s); REAL as an SMT Real whose
+        # arithmetic is never interpreted (every operation yields a fresh
+        # value), so floating-point rounding cannot make a proof unsound.
+        if self.kind == "bool":
+            return "Bool"
+        if self.kind == "set":
+            return "(_ BitVec 32)"
+        if self.kind == "real":
+            return "Real"
+        return "Int"
 
     def __str__(self) -> str:
         return self.name
@@ -23,6 +32,9 @@ class PrimType:
 INT = PrimType("INTEGER", "int")
 BOOL = PrimType("BOOLEAN", "bool")
 CHAR = PrimType("CHAR", "char")
+SET = PrimType("SET", "set")
+REAL = PrimType("REAL", "real")
+SET_BITS = 32
 
 CHAR_MAX = 255
 # OBNC maps INTEGER to the C type int (OBNC_CONFIG_C_INT_TYPE = OBNC_CONFIG_INT
@@ -34,11 +46,19 @@ INT_MAX = 2**31 - 1
 @dataclass(frozen=True)
 class ArrayType:
     length: Optional[int]  # None means an open array
-    elem: PrimType
+    # A scalar, a pointer, or a fixed-length array (ARRAY m OF ARRAY n OF T,
+    # also written ARRAY m, n OF T).
+    elem: "PrimType"
+
+    kind = "array"
 
     @property
     def sort(self) -> str:
         return f"(Array Int {self.elem.sort})"
+
+    @property
+    def name(self) -> str:
+        return str(self)
 
     def __str__(self) -> str:
         if self.length is None:
@@ -71,6 +91,10 @@ class RecordType:
                 return found
         for f in self.fields:
             if f.name == name:
+                if isinstance(f.type, UnsupportedType):
+                    from .errors import SemanticError
+
+                    raise SemanticError(f"field {self.name}.{name} has an unsupported type: {f.type.reason}")
                 return f
         return None
 
@@ -87,7 +111,43 @@ class RecordType:
         return self.name
 
 
-Type = Union[PrimType, ArrayType, RecordType]
+class PointerType:
+    """``POINTER TO R``.  The target is filled in after the TYPE section has
+    been resolved (pointer types may refer to records declared later).
+
+    A pointer value is an SMT Int: 0 is NIL, any other value is the address
+    of a heap object.  Identity is nominal (``is``); assignment compatibility
+    follows record extension of the targets (see :func:`pointer_accepts`).
+    """
+
+    kind = "ptr"
+    sort = "Int"
+
+    def __init__(self, name: str, target: Optional[RecordType] = None) -> None:
+        self.name = name
+        self.target = target
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"PointerType({self.name!r})"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+# The type of NIL: compatible with every pointer type.
+NIL_TYPE = PointerType("NIL", None)
+
+
+Type = Union[PrimType, ArrayType, RecordType, PointerType]
+
+
+def pointer_accepts(formal: "PointerType", actual: "PointerType") -> bool:
+    """Whether a pointer of type *actual* may be assigned to *formal*."""
+    if actual is NIL_TYPE or formal is actual:
+        return True
+    if formal.target is None or actual.target is None:
+        return False
+    return actual.target.extends(formal.target)
 
 
 def same_type(a: Type, b: Type) -> bool:
@@ -95,8 +155,10 @@ def same_type(a: Type, b: Type) -> bool:
         return True
     if isinstance(a, PrimType) and isinstance(b, PrimType):
         return a.kind == b.kind
+    if isinstance(a, PointerType) and isinstance(b, PointerType):
+        return pointer_accepts(a, b)
     if isinstance(a, ArrayType) and isinstance(b, ArrayType):
-        return a.length == b.length and a.elem.kind == b.elem.kind
+        return a.length == b.length and elem_compatible(a.elem, b.elem)
     if isinstance(a, RecordType) and isinstance(b, RecordType):
         # Record types are nominal.  A derived record is a distinct type; it
         # is not equal to its base type (extension compatibility is handled
@@ -105,12 +167,43 @@ def same_type(a: Type, b: Type) -> bool:
     return False
 
 
+class UnsupportedType:
+    """Placeholder for a declaration whose type is not supported (lenient
+    analysis): using it is an error, declaring it is not."""
+
+    kind = "unsupported"
+    sort = "Int"
+
+    def __init__(self, name: str, reason: str) -> None:
+        self.name = name
+        self.reason = reason
+
+    def __str__(self) -> str:
+        return self.name
+
+
+def elem_compatible(a, b) -> bool:
+    """Array element types: same scalar kind, or compatible pointers."""
+    if isinstance(a, ArrayType) or isinstance(b, ArrayType):
+        return (
+            isinstance(a, ArrayType)
+            and isinstance(b, ArrayType)
+            and a.length == b.length
+            and elem_compatible(a.elem, b.elem)
+        )
+    if isinstance(a, PointerType) or isinstance(b, PointerType):
+        return isinstance(a, PointerType) and isinstance(b, PointerType) and (
+            pointer_accepts(a, b) or pointer_accepts(b, a)
+        )
+    return a.kind == b.kind
+
+
 def param_accepts(formal: Type, actual: Type) -> bool:
     """Whether an actual of type *actual* may be passed to *formal*."""
     if isinstance(formal, ArrayType) and isinstance(actual, ArrayType):
         if formal.length is None:
-            return formal.elem.kind == actual.elem.kind
-        return formal.length == actual.length and formal.elem.kind == actual.elem.kind
+            return elem_compatible(formal.elem, actual.elem)
+        return formal.length == actual.length and elem_compatible(formal.elem, actual.elem)
     return same_type(formal, actual)
 
 
@@ -123,6 +216,14 @@ __all__ = [
     "INT",
     "BOOL",
     "CHAR",
+    "SET",
+    "REAL",
+    "SET_BITS",
+    "PointerType",
+    "NIL_TYPE",
+    "pointer_accepts",
+    "elem_compatible",
+    "UnsupportedType",
     "CHAR_MAX",
     "INT_MIN",
     "INT_MAX",

@@ -31,6 +31,12 @@ from .oberon_ast import (
     LoopAnnotation,
     Module,
     NamedTypeExpr,
+    NilLit,
+    ProcTypeExpr,
+    RealLit,
+    SetLit,
+    Deref,
+    TypeGuard,
     OldExpr,
     Param,
     PointerTypeExpr,
@@ -55,10 +61,19 @@ class Parser:
     pseudo-identifier.  It is used when parsing annotation expressions.
     """
 
-    def __init__(self, tokens: list[Token], spec_mode: bool = False) -> None:
+    def __init__(self, tokens: list[Token], spec_mode: bool = False, *, interface: bool = False) -> None:
         self.tokens = tokens
         self.i = 0
         self.spec_mode = spec_mode
+        # Interface mode (stub files): procedure bodies and the module body
+        # are skipped; only declarations, headings and their annotations
+        # are kept.
+        self.interface = interface
+        self.is_definition = False
+        # Import aliases (other than SYSTEM): ``M.x`` is parsed as the
+        # qualified identifier ``Ident("M.x")``.
+        self.import_aliases: set[str] = set()
+        self.import_map: dict[str, str] = {}
 
     # -- token helpers -----------------------------------------------------
     def peek(self, k: int = 0) -> Token:
@@ -125,7 +140,12 @@ class Parser:
 
     # -- module ------------------------------------------------------------
     def parse_module(self) -> Module:
-        start = self.expect("MODULE")
+        if self.at_ident("DEFINITION"):
+            start = self.advance()
+            self.is_definition = True
+            self.interface = True
+        else:
+            start = self.expect("MODULE")
         name_tok = self.expect_ident()
         self.expect(";")
 
@@ -155,7 +175,9 @@ class Parser:
                 self.error(f"unexpected token {self.peek().kind!r} in module declarations")
 
         body: list[object] = []
-        if self.accept("BEGIN"):
+        if self.interface and self.at("BEGIN"):
+            self._skip_to_end_name(str(name_tok.value))
+        elif self.accept("BEGIN"):
             body = self.parse_stmt_list({"END"})
         self.expect("END")
         end_name = self.expect_ident()
@@ -177,22 +199,48 @@ class Parser:
             procs=procs,
             body=body,  # type: ignore[arg-type]
             pos=Pos(start.line, start.col),
+            import_map=dict(self.import_map),
+            is_definition=self.is_definition,
         )
 
+    def _skip_to_end_name(self, name: str) -> None:
+        """Interface mode: skip tokens up to (not including) ``END name``."""
+        while not self.at("EOF"):
+            if self.at("END") and self.peek(1).kind == "IDENT" and self.peek(1).value == name:
+                return
+            self.advance()
+        self.error(f"missing 'END {name}'")
+
     def parse_import(self) -> list[str]:
+        """``IMPORT [A :=] M, ...``; returns the aliases (the names used in code)."""
         self.expect("IMPORT")
         names: list[str] = []
         while True:
-            first = self.expect_ident().value
+            first = str(self.expect_ident().value)
+            real = first
             if self.accept(":="):
-                self.expect_ident()  # alias; imports are rejected semantically
-                names.append(str(first))
-            else:
-                names.append(str(first))
+                real = str(self.expect_ident().value)
+            names.append(first)
+            self.import_map[first] = real
+            if first != "SYSTEM":
+                self.import_aliases.add(first)
             if not self.accept(","):
                 break
         self.expect(";")
         return names
+
+    def parse_qualident(self) -> Token:
+        """``[alias "."] ident``: a qualified name becomes one token ``alias.ident``."""
+        tok = self.expect_ident()
+        if (
+            tok.value in self.import_aliases
+            and self.at(".")
+            and self.peek(1).kind == "IDENT"
+        ):
+            self.advance()
+            name = self.expect_ident()
+            return Token("IDENT", f"{tok.value}.{name.value}", tok.line, tok.col)
+        return tok
 
     def _annotation_block(self, tok: Token) -> AnnotationBlock:
         return AnnotationBlock(str(tok.value), tok.line, tok.col)
@@ -266,8 +314,15 @@ class Parser:
     def parse_type(self):
         tok = self.peek()
         if self.at("IDENT"):
+            qtok = self.parse_qualident()
+            return NamedTypeExpr(qtok.value, Pos(tok.line, tok.col))
+        if self.at("PROCEDURE"):
             self.advance()
-            return NamedTypeExpr(tok.value, Pos(tok.line, tok.col))
+            if self.at("("):
+                self.parse_formals(oberon_params=False)
+            if self.accept(":"):
+                self.parse_type()
+            return ProcTypeExpr(Pos(tok.line, tok.col))
         if self.at("ARRAY"):
             self.advance()
             lengths = []
@@ -284,7 +339,7 @@ class Parser:
             self.advance()
             base = None
             if self.accept("("):
-                base = self.expect_ident().value
+                base = self.parse_qualident().value
                 self.expect(")")
             fields: list[FieldDecl] = []
             while not self.at("END"):
@@ -334,12 +389,49 @@ class Parser:
         return_type = None
         if self.accept(":"):
             return_type = self.parse_type()
-        self.expect(";")
+        self.accept(";") if self.is_definition else self.expect(";")
 
         annotations = list(pending_annotations)
         consts: list[ConstDecl] = []
         types: list[TypeDecl] = []
         vars_: list[VarDecl] = []
+        nested: list[ProcDecl] = []
+        if self.is_definition or self.interface:
+            # Leading annotations right after the heading belong to it.
+            while self.at("ANNOTATION"):
+                annotations.append(self._annotation_block(self.advance()))
+        if self.is_definition:
+            return ProcDecl(
+                name=str(name_tok.value),
+                params=params,
+                return_type=return_type,
+                consts=[],
+                types=[],
+                vars=[],
+                body=[],
+                annotations=annotations,
+                exported=True,
+                pos=Pos(start.line, start.col),
+                heading_only=True,
+            )
+        if self.interface:
+            self._skip_to_end_name(str(name_tok.value))
+            self.expect("END")
+            self.expect_ident()
+            self.accept(";")
+            return ProcDecl(
+                name=str(name_tok.value),
+                params=params,
+                return_type=return_type,
+                consts=[],
+                types=[],
+                vars=[],
+                body=[],
+                annotations=annotations,
+                exported=exported,
+                pos=Pos(start.line, start.col),
+                heading_only=True,
+            )
 
         while not self.at("BEGIN") and not self.at("END") and not self.at("RETURN") and not self.at("EOF"):
             if self.at("ANNOTATION"):
@@ -352,7 +444,7 @@ class Parser:
             elif self.at("VAR"):
                 vars_.extend(self.parse_var_section())
             elif self.at("PROCEDURE"):
-                self.error("nested procedures are not supported in the Phase-1 prototype")
+                nested.append(self.parse_procedure([]))
             elif self.at("IMPORT"):
                 self.error("IMPORT inside a procedure is not supported")
             else:
@@ -401,6 +493,7 @@ class Parser:
             annotations=annotations,
             exported=exported,
             pos=Pos(start.line, start.col),
+            nested=nested,
         )
 
     def parse_formals(self, *, oberon_params: bool = True) -> list[Param]:
@@ -438,7 +531,7 @@ class Parser:
                     tok.col,
                 )
             texpr = texpr.elem
-        if isinstance(texpr, (RecordTypeExpr, PointerTypeExpr)):
+        if isinstance(texpr, (RecordTypeExpr, PointerTypeExpr, ProcTypeExpr)):
             raise ParseError(
                 "anonymous RECORD/POINTER type in a parameter list is not Oberon-07; "
                 "declare a named type",
@@ -756,7 +849,25 @@ class Parser:
             operand = self.parse_factor()
             return UnOp("~", operand, Pos(tok.line, tok.col))
         if self.at("NIL"):
-            self.error("NIL and pointers are not supported in the Phase-1 prototype")
+            self.advance()
+            return NilLit(Pos(tok.line, tok.col))
+        if self.at("REAL"):
+            self.advance()
+            return RealLit(str(tok.value), Pos(tok.line, tok.col))
+        if self.at("{"):
+            self.advance()
+            elements: list = []
+            if not self.at("}"):
+                while True:
+                    first = self.parse_expression()
+                    last = None
+                    if self.accept(".."):
+                        last = self.parse_expression()
+                    elements.append((first, last))
+                    if not self.accept(","):
+                        break
+            self.expect("}")
+            return SetLit(elements, Pos(tok.line, tok.col))
         if self.at("CHAR"):
             self.advance()
             return CharLit(int(tok.value), Pos(tok.line, tok.col))
@@ -787,15 +898,38 @@ class Parser:
             elif self.at("["):
                 bracket = self.advance()
                 index = self.parse_expression()
-                self.expect("]")
                 expr = Index(expr, index, Pos(bracket.line, bracket.col))
+                while self.at(","):  # a[i, j] = a[i][j]
+                    self.advance()
+                    index = self.parse_expression()
+                    expr = Index(expr, index, Pos(bracket.line, bracket.col))
+                self.expect("]")
             elif self.at("^"):
-                self.error("pointer dereference (^) is not supported in the Phase-1 prototype")
+                hat = self.advance()
+                expr = Deref(expr, Pos(hat.line, hat.col))
+            elif self.at("(") and self._at_type_guard():
+                paren = self.advance()
+                name = self.parse_qualident()
+                self.expect(")")
+                expr = TypeGuard(expr, str(name.value), Pos(paren.line, paren.col))
             else:
                 return expr
 
+    def _at_type_guard(self) -> bool:
+        """``( qualident )`` followed by a selector is a type guard: a
+        function call cannot be followed by selectors in Oberon-07."""
+        k = 1
+        if self.peek(k).kind != "IDENT":
+            return False
+        k += 1
+        if self.peek(k).kind == "." and self.peek(k + 1).kind == "IDENT":
+            k += 2
+        if self.peek(k).kind != ")":
+            return False
+        return self.peek(k + 1).kind in {".", "[", "^"}
+
     def parse_designator(self):
-        tok = self.expect_ident()
+        tok = self.parse_qualident()
         expr = Ident(str(tok.value), Pos(tok.line, tok.col))
         return self.parse_selectors(expr)
 
@@ -897,3 +1031,11 @@ def _split_loop_clauses(text: str, tok: Token) -> list[tuple[str, str, int]]:
 def parse_module(source: str) -> Module:
     tokens = lex(source)
     return Parser(tokens).parse_module()
+
+
+def parse_interface(source: str) -> Module:
+    """Parse a stub: a ``DEFINITION`` module, or a ``MODULE`` whose procedure
+    bodies and module body are skipped (only declarations, procedure
+    headings and their contract annotations are kept)."""
+    tokens = lex(source)
+    return Parser(tokens, interface=True).parse_module()

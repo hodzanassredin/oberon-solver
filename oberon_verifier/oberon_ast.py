@@ -50,6 +50,44 @@ class StrLit(Expr):
 
 
 @dataclass
+class RealLit(Expr):
+    """A REAL literal (kept as text; REAL arithmetic is not interpreted)."""
+
+    text: str
+    pos: Pos
+
+
+@dataclass
+class NilLit(Expr):
+    pos: Pos
+
+
+@dataclass
+class SetLit(Expr):
+    """``{a, b..c}``: elements are (start, end) pairs, end None for a single element."""
+
+    elements: list[tuple[Expr, Optional[Expr]]]
+    pos: Pos
+
+
+@dataclass
+class Deref(Expr):
+    """Explicit pointer dereference ``p^``."""
+
+    base: Expr
+    pos: Pos
+
+
+@dataclass
+class TypeGuard(Expr):
+    """Type guard ``v(T)`` (T a possibly qualified type name)."""
+
+    base: Expr
+    type_name: str
+    pos: Pos
+
+
+@dataclass
 class Ident(Expr):
     name: str
     pos: Pos
@@ -151,6 +189,13 @@ class RecordTypeExpr(TypeExpr):
 @dataclass
 class PointerTypeExpr(TypeExpr):
     target: TypeExpr
+    pos: Pos
+
+
+@dataclass
+class ProcTypeExpr(TypeExpr):
+    """``PROCEDURE (formals): T`` (procedure types are parsed, then rejected)."""
+
     pos: Pos
 
 
@@ -326,6 +371,11 @@ class ProcDecl:
     annotations: list[AnnotationBlock]
     exported: bool
     pos: Pos
+    # Nested procedure declarations (lifted to module level by the semantic
+    # pass; see semantics.lift_nested_procedures).
+    nested: list["ProcDecl"] = field(default_factory=list)
+    # DEFINITION / stub interfaces: a heading without a body.
+    heading_only: bool = False
 
 
 @dataclass
@@ -338,6 +388,10 @@ class Module:
     procs: list[ProcDecl]
     body: list[Stmt]
     pos: Pos
+    # alias -> imported module name (``IMPORT A := B`` gives {"A": "B"}).
+    import_map: dict[str, str] = field(default_factory=dict)
+    # True for a ``DEFINITION M; ... END M.`` interface.
+    is_definition: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -363,6 +417,11 @@ __all__ = [
     "CharLit",
     "StrLit",
     "Ident",
+    "RealLit",
+    "NilLit",
+    "SetLit",
+    "Deref",
+    "TypeGuard",
     "Field",
     "Index",
     "CallExpr",
@@ -377,6 +436,7 @@ __all__ = [
     "FieldDecl",
     "RecordTypeExpr",
     "PointerTypeExpr",
+    "ProcTypeExpr",
     "ConstDecl",
     "TypeDecl",
     "VarDecl",

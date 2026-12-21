@@ -50,7 +50,7 @@ KEYWORDS = {
 }
 
 _TWO_CHAR = {":=", "<=", ">=", "->", ".."}
-_ONE_CHAR = set("+-*/=#<>()[],;:.^&|~")
+_ONE_CHAR = set("+-*/=#<>()[],;:.^&|~{}")
 
 
 @dataclass
@@ -142,8 +142,21 @@ class Lexer:
         while self.i < self.n and _is_alnum(self._peek()):
             chars.append(self._advance())
         word = "".join(chars)
-        if self._peek() == "." and self._peek(1).isdigit():
-            raise LexerError("REAL literals are not supported", line, col)
+        if self._peek() == "." and self._peek(1) != "." and word.isdigit():
+            # REAL literal: digits "." {digit} [("E" | "D") ["+" | "-"] digits]
+            chars.append(self._advance())
+            while self.i < self.n and self._peek().isdigit():
+                chars.append(self._advance())
+            if self._peek() in ("E", "D") and (
+                self._peek(1).isdigit() or (self._peek(1) in "+-" and self._peek(2).isdigit())
+            ):
+                chars.append("E")
+                self._advance()
+                if self._peek() in "+-":
+                    chars.append(self._advance())
+                while self.i < self.n and self._peek().isdigit():
+                    chars.append(self._advance())
+            return Token("REAL", "".join(chars), line, col)
         if word[-1] == "X":
             prefix = word[:-1]
             if not prefix or any(c not in "0123456789abcdefABCDEF" for c in prefix):

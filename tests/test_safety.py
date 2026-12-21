@@ -60,10 +60,9 @@ class CharSyntaxTests(unittest.TestCase):
             parse_module(source)
         self.assertIn("CASE with ELSE", ctx.exception.message)
 
-    def test_set_and_incl_rejected(self) -> None:
-        with self.assertRaises(SemanticError) as ctx:
-            analyze_module(parse_module("MODULE M; VAR s: SET; END M."))
-        self.assertIn("SET", ctx.exception.message)
+    def test_incl_on_integer_rejected(self) -> None:
+        # SET is supported now; INCL still needs a SET variable.
+        analyze_module(parse_module("MODULE M; VAR s: SET; END M."))
         source = """
         MODULE M;
         PROCEDURE P*(VAR x: INTEGER);
@@ -71,9 +70,10 @@ class CharSyntaxTests(unittest.TestCase):
         END P;
         END M.
         """
+        info = analyze_module(parse_module(source))
         with self.assertRaises(SemanticError) as ctx:
-            analyze_module(parse_module(source))
-        self.assertIn("INCL/EXCL", ctx.exception.message)
+            verify_module(info, safety=True)
+        self.assertIn("INCL", ctx.exception.message)
 
     def test_export_all_procedures(self) -> None:
         text = export_all_procedures("PROCEDURE A; PROCEDURE B*(x: INTEGER); PROCEDURE  C (y: INTEGER)")
@@ -403,8 +403,9 @@ class ConfirmationTests(unittest.TestCase):
         self.assertIn("array index out of bounds", get.confirmation.detail)
         # OBNC compiles CHR to a C cast: no trap.
         self.assertEqual(by[("Ch", "chr_range")].confirmation.status, NOT_REPRODUCED)
-        # Vec is not exported, so the driver cannot declare the argument.
-        self.assertEqual(by[("Sum", "bounds")].confirmation.status, DRIVER_FAILED)
+        # Vec is not exported; the driver's copy of the module exports every
+        # type, field and top-level procedure, so the argument can be built.
+        self.assertEqual(by[("Sum", "bounds")].confirmation.status, CONFIRMED)
 
 
 if __name__ == "__main__":
