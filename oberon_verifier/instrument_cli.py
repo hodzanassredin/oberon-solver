@@ -15,7 +15,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="python3 -m oberon_verifier.instrument_cli",
         description=(
             "Instrument Oberon contract annotations with runtime ASSERTs "
-            "(requires -> 100..109, ensures -> 120..129)."
+            "(ASSERT(cond) (*@ requires #i *) at entry, ASSERT(cond) (*@ ensures #i *) at exit)."
         ),
     )
     parser.add_argument("input", help="Oberon source file with annotations")

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 from .errors import ParseError, Pos
 from .lexer import Token, lex
+from .roles import normalize_tag
 from .oberon_ast import (
     AnnotationBlock,
     ArrayTypeExpr,
@@ -24,6 +27,7 @@ from .oberon_ast import (
     If,
     Index,
     IntLit,
+    LoopAnnotation,
     Module,
     NamedTypeExpr,
     OldExpr,
@@ -397,7 +401,7 @@ class Parser:
             pos=Pos(start.line, start.col),
         )
 
-    def parse_formals(self) -> list[Param]:
+    def parse_formals(self, *, oberon_params: bool = True) -> list[Param]:
         self.expect("(")
         params: list[Param] = []
         while not self.at(")"):
@@ -406,7 +410,10 @@ class Parser:
             by_var = self.accept("VAR") is not None
             names = self.parse_ident_list()
             self.expect(":")
+            type_tok = self.peek()
             texpr = self.parse_type()
+            if oberon_params:
+                self._check_formal_type(texpr, type_tok)
             for name in names:
                 params.append(Param(str(name.value), texpr, by_var, Pos(name.line, name.col)))
             if self.accept(";"):
@@ -417,11 +424,64 @@ class Parser:
         self.expect(")")
         return params
 
+    def _check_formal_type(self, texpr, tok: Token) -> None:
+        """Oberon-07 FormalType = {ARRAY OF} qualident: no anonymous fixed arrays."""
+        while isinstance(texpr, ArrayTypeExpr):
+            if any(length is not None for length in texpr.lengths):
+                raise ParseError(
+                    "anonymous fixed-size array type in a parameter list is not Oberon-07 "
+                    "(FormalType = {ARRAY OF} qualident); declare a named type, e.g. "
+                    "TYPE Vec = ARRAY 4 OF INTEGER, and use it for the parameter",
+                    tok.line,
+                    tok.col,
+                )
+            texpr = texpr.elem
+        if isinstance(texpr, (RecordTypeExpr, PointerTypeExpr)):
+            raise ParseError(
+                "anonymous RECORD/POINTER type in a parameter list is not Oberon-07; "
+                "declare a named type",
+                tok.line,
+                tok.col,
+            )
+
+    # -- annotations inside statements ------------------------------------
+    def _annotation_error(self, tok: Token) -> None:
+        raise ParseError(
+            "annotation (*@ ... *) is not attached to anything here; inside a body "
+            "annotations are allowed only as an ASSERT role tag 'ASSERT(c) (*@ check *)' "
+            "or as a loop-head annotation right after 'WHILE c DO' / 'REPEAT' "
+            "('(*@ decreases: V  invariant: P *)')",
+            tok.line,
+            tok.col,
+        )
+
+    def parse_loop_annotation(self) -> LoopAnnotation | None:
+        """Parse optional ``(*@ decreases: V  invariant: P ... *)`` loop-head annotations."""
+        if not self.at("ANNOTATION"):
+            return None
+        annotation = LoopAnnotation()
+        while self.at("ANNOTATION"):
+            tok = self.advance()
+            text = str(tok.value)
+            clauses = _split_loop_clauses(text, tok)
+            for keyword, body, line in clauses:
+                expr = Parser.parse_spec_expression(body, line)
+                if keyword == "decreases":
+                    if annotation.variant is not None:
+                        raise ParseError("loop has more than one decreases clause", line, tok.col)
+                    annotation.variant = expr
+                    annotation.variant_pos = Pos(line, tok.col)
+                else:
+                    annotation.invariants.append(expr)
+        return annotation
+
     # -- statements --------------------------------------------------------
     def parse_stmt_list(self, terminators: set[str]) -> list:
         stmts: list = []
         while self.peek().kind not in terminators:
-            if self.at("ANNOTATION") or self.at(";"):
+            if self.at("ANNOTATION"):
+                self._annotation_error(self.peek())
+            if self.at(";"):
                 self.advance()
                 continue
             stmts.append(self.parse_statement())
@@ -458,11 +518,19 @@ class Parser:
                 cond = self.parse_expression()
             finally:
                 self.spec_mode = old_spec_mode
-            trap = None
-            if self.accept(","):
-                trap = self.parse_expression()
+            if self.at(","):
+                self.error(
+                    "Oberon-07 ASSERT takes exactly one argument; the trap code is not "
+                    "used for roles: leading ASSERTs of a loop body are loop invariants, "
+                    "other ASSERTs are checks, and a tag 'ASSERT(c) (*@ check *)' / "
+                    "'(*@ loop invariant *)' can state the role explicitly"
+                )
             self.expect(")")
-            return Assert(cond, trap, Pos(start.line, start.col))
+            tag = None
+            if self.at("ANNOTATION"):
+                tag_tok = self.advance()
+                tag = normalize_tag(str(tag_tok.value), tag_tok.line, tag_tok.col)
+            return Assert(cond, None, Pos(start.line, start.col), tag=tag)
         if self.at("IDENT"):
             designator = self.parse_designator()
             if self.accept(":="):
@@ -473,10 +541,6 @@ class Parser:
                 args = self.parse_actuals()
             # A bare identifier/designator at statement position is a
             # parameterless procedure call, as in Oberon.
-            if isinstance(designator, Ident) and designator.name == "ASSERT":
-                if len(args) not in (1, 2):
-                    self.error("ASSERT expects one or two arguments", self.peek())
-                return Assert(args[0], args[1] if len(args) == 2 else None, designator.pos)
             return CallStmt(designator, args, designator.pos)
         self.error("expected a statement")
 
@@ -502,9 +566,10 @@ class Parser:
         start = self.expect("WHILE")
         cond = self.parse_expression()
         self.expect("DO")
+        annotation = self.parse_loop_annotation()
         body = self.parse_stmt_list({"END"})
         self.expect("END")
-        return While(cond, body, Pos(start.line, start.col))
+        return While(cond, body, Pos(start.line, start.col), loop_annotation=annotation)
 
     def parse_case(self):
         start = self.expect("CASE")
@@ -550,16 +615,25 @@ class Parser:
         if self.accept("BY"):
             step = self.parse_expression()
         self.expect("DO")
+        if self.at("ANNOTATION"):
+            tok = self.peek()
+            raise ParseError(
+                "FOR loops terminate by construction and get their range invariant "
+                "automatically; write invariants as leading ASSERTs, no loop-head annotation",
+                tok.line,
+                tok.col,
+            )
         body = self.parse_stmt_list({"END"})
         self.expect("END")
         return For(control, start_expr, end_expr, step, body, Pos(start.line, start.col))
 
     def parse_repeat(self):
         start = self.expect("REPEAT")
+        annotation = self.parse_loop_annotation()
         body = self.parse_stmt_list({"UNTIL"})
         self.expect("UNTIL")
         cond = self.parse_expression()
-        return Repeat(body, cond, Pos(start.line, start.col))
+        return Repeat(body, cond, Pos(start.line, start.col), loop_annotation=annotation)
 
     def parse_return(self):
         self.error(
@@ -732,7 +806,7 @@ class Parser:
         tokens = lex(text, line_offset=line - 1)
         parser = cls(tokens, spec_mode=True)
         name = str(parser.expect_ident().value)
-        params = parser.parse_formals() if parser.at("(") else []
+        params = parser.parse_formals(oberon_params=False) if parser.at("(") else []
         parser.expect(":")
         return_type = parser.parse_type()
         if not parser.at("EOF"):
@@ -781,6 +855,33 @@ class Parser:
                 tok.col,
             )
         return expr
+
+
+_LOOP_CLAUSE_RE = re.compile(r"^\s*(decreases|invariant)\s*:\s*(.*)$", re.IGNORECASE)
+
+
+def _split_loop_clauses(text: str, tok: Token) -> list[tuple[str, str, int]]:
+    clauses: list[list] = []
+    for idx, raw in enumerate(text.splitlines()):
+        line = tok.line + idx
+        if not raw.strip():
+            continue
+        match = _LOOP_CLAUSE_RE.match(raw)
+        if match:
+            clauses.append([match.group(1).lower(), match.group(2).strip(), line])
+        elif clauses:
+            clauses[-1][1] = (clauses[-1][1] + " " + raw.strip()).strip()
+        else:
+            raise ParseError(
+                "loop-head annotation must consist of 'decreases: V' and/or "
+                "'invariant: P' clauses",
+                line,
+                tok.col,
+            )
+    for keyword, body, line in clauses:
+        if not body:
+            raise ParseError(f"empty {keyword} clause", line, tok.col)
+    return [(k, b, l) for k, b, l in clauses]
 
 
 def parse_module(source: str) -> Module:

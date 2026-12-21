@@ -93,8 +93,8 @@ class PrinterTests(unittest.TestCase):
             self.assertEqual(code, 0)
             rendered = output_path.read_text(encoding="utf-8")
             parse_module(rendered)
-            self.assertIn(", 100)", rendered)
-            self.assertIn(", 120)", rendered)
+            self.assertIn("(*@ requires #1 *)", rendered)
+            self.assertIn("(*@ ensures #1 *)", rendered)
 
 
 @unittest.skipUnless(z3_available(), "Z3 is not available; run scripts/fetch_z3.sh")
@@ -123,9 +123,10 @@ class InstrumentationTests(unittest.TestCase):
         """
         rendered, report = self.instrument_and_verify(source, "inc.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertIn(", 100)", rendered)
-        self.assertIn(", 120)", rendered)
-        self.assertIn("__rt_old_", rendered)
+        self.assertIn("ASSERT((x >= 0)) (*@ requires #1 *)", rendered)
+        self.assertIn("(*@ ensures #1 *)", rendered)
+        self.assertNotRegex(rendered, r"ASSERT\(.*, \d+\)")
+        self.assertIn("rtOld", rendered)
 
     def test_old_record_snapshot(self) -> None:
         source = """
@@ -141,7 +142,7 @@ class InstrumentationTests(unittest.TestCase):
         """
         rendered, report = self.instrument_and_verify(source, "record_old.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertIn("__rt_old_", rendered)
+        self.assertIn("rtOld", rendered)
 
     def test_function_result_local_and_single_return(self) -> None:
         source = """
@@ -163,14 +164,13 @@ class InstrumentationTests(unittest.TestCase):
         """
         rendered, report = self.instrument_and_verify(source, "max.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertIn("__rt_result_", rendered)
-        self.assertEqual(rendered.count("RETURN __rt_result_"), 1)
+        self.assertIn("rtResult", rendered)
+        self.assertEqual(rendered.count("RETURN rtResult"), 1)
         # Postcondition ASSERTs come right before the single final RETURN.
         lines = [line.strip() for line in rendered.splitlines()]
-        ret = next(i for i, line in enumerate(lines) if line.startswith("RETURN __rt_result_"))
-        self.assertTrue(lines[ret - 1].endswith(", 121);") or lines[ret - 1].endswith(", 121)"))
-        self.assertIn(", 120)", rendered)
-        self.assertIn(", 121)", rendered)
+        ret = next(i for i, line in enumerate(lines) if line.startswith("RETURN rtResult"))
+        self.assertTrue(lines[ret - 1].endswith("(*@ ensures #2 *);"))
+        self.assertIn("(*@ ensures #1 *)", rendered)
 
     def test_procedure_postcondition_at_end_of_body(self) -> None:
         source = """
@@ -187,7 +187,7 @@ class InstrumentationTests(unittest.TestCase):
         """
         rendered, report = self.instrument_and_verify(source, "exit.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertEqual(rendered.count(", 120)"), 1)
+        self.assertEqual(rendered.count("(*@ ensures #1 *)"), 1)
         self.assertNotIn("RETURN", rendered)
 
     def test_nested_old_is_flattened(self) -> None:
@@ -207,16 +207,16 @@ class InstrumentationTests(unittest.TestCase):
         """
         rendered, report = self.instrument_and_verify(source, "nested_old.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertIn("__rt_old_", rendered)
+        self.assertIn("rtOld", rendered)
         self.assertNotIn("old r", rendered.split("PROCEDURE", 1)[1])
 
     def test_ring_example_instrumented(self) -> None:
         source = (ROOT / "examples" / "ring.obn").read_text(encoding="utf-8")
         rendered, report = self.instrument_and_verify(source, "ring.obn")
         self.assertTrue(report.ok, report.result_count())
-        self.assertIn("__rt_old_", rendered)
+        self.assertIn("rtOld", rendered)
 
-    def test_too_many_ensures_rejected(self) -> None:
+    def test_many_ensures_have_no_code_limit(self) -> None:
         clauses = "\n".join(
             f"    ensures:  x = x" for _ in range(11)
         )
@@ -230,9 +230,11 @@ class InstrumentationTests(unittest.TestCase):
         END P;
         END M.
         """
-        with self.assertRaises(InstrumentationError) as ctx:
-            instrument_source(source, "too_many.obn")
-        self.assertIn("more than 10 ensures", ctx.exception.message)
+        rendered = instrument_source(source, "many.obn")
+        self.assertIn("(*@ ensures #11 *)", rendered)
+        info = analyze_module(parse_module(rendered), "many_rt.obn")
+        report = verify_module(info, solver=self.solver)
+        self.assertTrue(report.ok, report.result_count())
 
     def test_old_open_array_snapshot_rejected(self) -> None:
         source = """

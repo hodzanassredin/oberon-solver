@@ -13,8 +13,8 @@ TYPE
 
 PROCEDURE RingInvariant*(VAR r: Ring);
 BEGIN
-  ASSERT((r.count >= 0) & (r.count <= Size), 110);
-  ASSERT((r.head >= 0) & (r.head < Size), 111)
+  ASSERT((r.count >= 0) & (r.count <= Size));
+  ASSERT((r.head >= 0) & (r.head < Size))
 END RingInvariant;
 
 PROCEDURE Push*(VAR r: Ring; x: INTEGER);
@@ -25,18 +25,18 @@ PROCEDURE Push*(VAR r: Ring; x: INTEGER);
 VAR
   tail, oldCount, oldHead: INTEGER;
 BEGIN
-  ASSERT(r.count < Size, 100);
+  ASSERT(r.count < Size) (*@ requires *);
   RingInvariant(r);
   oldCount := r.count;
   oldHead := r.head;
   tail := (r.head + r.count) MOD Size;
-  ASSERT((tail >= 0) & (tail < Size), 112);
+  ASSERT((tail >= 0) & (tail < Size));
   r.data[tail] := x;
   r.count := r.count + 1;
   RingInvariant(r);
-  ASSERT(r.count = oldCount + 1, 120);
-  ASSERT(r.head = oldHead, 121);
-  ASSERT(r.data[(oldHead + oldCount) MOD Size] = x, 122)
+  ASSERT(r.count = oldCount + 1) (*@ ensures *);
+  ASSERT(r.head = oldHead) (*@ ensures *);
+  ASSERT(r.data[(oldHead + oldCount) MOD Size] = x) (*@ ensures *)
 END Push;
 
 PROCEDURE Pop*(VAR r: Ring; VAR x: INTEGER);
@@ -48,7 +48,7 @@ PROCEDURE Pop*(VAR r: Ring; VAR x: INTEGER);
 VAR
   oldHead, oldCount: INTEGER;
 BEGIN
-  ASSERT(r.count > 0, 100);
+  ASSERT(r.count > 0) (*@ requires *);
   RingInvariant(r);
   oldHead := r.head;
   oldCount := r.count;
@@ -56,8 +56,8 @@ BEGIN
   r.head := (r.head + 1) MOD Size;
   r.count := r.count - 1;
   RingInvariant(r);
-  ASSERT(r.count = oldCount - 1, 120);
-  ASSERT(r.head = (oldHead + 1) MOD Size, 121)
+  ASSERT(r.count = oldCount - 1) (*@ ensures *);
+  ASSERT(r.head = (oldHead + 1) MOD Size) (*@ ensures *)
 END Pop;
 
 END RingInvariant.

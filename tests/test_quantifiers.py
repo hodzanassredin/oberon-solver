@@ -39,7 +39,7 @@ class QuantifierTests(unittest.TestCase):
         (*@ requires: IsZero(a)
             ensures:  TRUE *)
         BEGIN
-          ASSERT(IsZero(a), 200)
+          ASSERT(IsZero(a))
         END P;
         END M.
         """
@@ -65,7 +65,7 @@ class QuantifierTests(unittest.TestCase):
                       IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key)
             ensures:  TRUE *)
         BEGIN
-          ASSERT(AllLess(a, mid + 1, key), 114)
+          ASSERT(AllLess(a, mid + 1, key))
         END Step;
         END BS.
         """
@@ -90,7 +90,7 @@ class QuantifierTests(unittest.TestCase):
         (*@ requires: AllPositive(a)
             ensures:  TRUE *)
         BEGIN
-          ASSERT(AllPositive(a), 210)
+          ASSERT(AllPositive(a))
         END P;
         END M.
         """
@@ -137,10 +137,10 @@ class QuantifierTests(unittest.TestCase):
         BEGIN
           i := 0;
           WHILE i < n DO
-            ASSERT(FORALL k: (0 <= k) & (k < n) -> k >= 0, 110);
+            ASSERT(FORALL k: (0 <= k) & (k < n) -> k >= 0);
             i := i + 1
           END;
-          ASSERT(EXISTS j: (j = n) -> TRUE, 201)
+          ASSERT(EXISTS j: (j = n) -> TRUE)
         END P;
         END M.
         """
@@ -202,7 +202,7 @@ class QuantifierTests(unittest.TestCase):
         TYPE (*@ invariant: RInv *) R = RECORD a: ARRAY 2 OF INTEGER END;
         PROCEDURE RInv(VAR r: R);
         BEGIN
-          ASSERT(FORALL i: (0 <= i) & (i < 2) -> r.a[i] >= 0, 110)
+          ASSERT(FORALL i: (0 <= i) & (i < 2) -> r.a[i] >= 0)
         END RInv;
         PROCEDURE P*(VAR r: R);
         (*@ requires: TRUE
@@ -229,7 +229,21 @@ class QuantifierTests(unittest.TestCase):
         info = analyze_module(parse_module(source), "binary_search_spec.obn")
         solver = SolverBackend(timeout_ms=10000, bitvec_width=32)
         report = verify_module(info, solver=solver)
-        self.assertTrue(report.ok, report.result_count())
+        # The proof pipeline is disabled in --bitvec mode, so the quantified
+        # helper loop invariants may stay unknown; nothing may fail, and the
+        # goal that uses the helpers must then not count as proved.
+        counts = report.result_count()
+        self.assertEqual(counts["failed"], 0, counts)
+        step = [
+            r
+            for p in report.procedures
+            if p.name == "BinarySearchStep"
+            for r in p.results
+        ]
+        self.assertEqual(len(step), 1)
+        if counts["unknown"]:
+            self.assertEqual(step[0].status, "unknown")
+            self.assertIn("relies on helper", step[0].reason or "")
 
     def test_old_style_annotations_still_work(self) -> None:
         source = """

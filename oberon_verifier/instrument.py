@@ -1,8 +1,10 @@
 """Preprocessor that turns contract annotations into runtime ASSERTs.
 
-``requires`` clauses become assertions with trap codes 100..109 at the start
-of a procedure body; ``ensures`` clauses become assertions with trap codes
-120..129 before the single final RETURN of a function or at the end of a proper procedure.
+``requires`` clauses become one-argument Oberon-07 assertions
+``ASSERT(cond) (*@ requires #i *)`` at the start of a procedure body;
+``ensures`` clauses become ``ASSERT(cond) (*@ ensures #i *)`` before the
+single final RETURN of a function or at the end of a proper procedure.  The
+role is kept visible as a role tag comment (see :mod:`oberon_verifier.roles`).
 ``old`` operands are snapshotted into fresh local variables at entry, and a
 ``result`` pseudo-variable is represented by a fresh local in functions.
 
@@ -474,7 +476,7 @@ def _used_names(info: ModuleInfo, proc: ProcInfo, decl: ProcDecl) -> set[str]:
 def _fresh_name(used: set[str], base: str) -> str:
     counter = 1
     while True:
-        name = f"__rt_{base}_{counter}"
+        name = f"rt{base.capitalize()}{counter}"  # Oberon-07 identifiers have no "_"
         if name not in used:
             used.add(name)
             return name
@@ -610,7 +612,7 @@ def _has_old(exprs: Iterable[Expr]) -> bool:
 
 def _transform_statement(
     stmt: Stmt,
-    ensure_codes: list[tuple[Expr, Pos, int]],
+    ensure_codes: list[tuple[Expr, Pos, str]],
     *,
     result_name: Optional[str],
     needs_result: bool,
@@ -631,8 +633,8 @@ def _transform_statement(
                 assert result_ident is not None
                 result_assign.append(Assign(result_ident, stmt.value, stmt.pos))
             asserts = [
-                Assert(expr, IntLit(code, pos), pos)
-                for expr, pos, code in ensure_codes
+                Assert(expr, None, pos, tag=tag)
+                for expr, pos, tag in ensure_codes
             ]
             return_value = result_ident if result_ident is not None else stmt.value
             return [*result_assign, *asserts, Return(return_value, stmt.pos)]
@@ -758,7 +760,7 @@ def _transform_statement(
 
 def _transform_statements(
     stmts: list[Stmt],
-    ensure_codes: list[tuple[Expr, Pos, int]],
+    ensure_codes: list[tuple[Expr, Pos, str]],
     *,
     result_name: Optional[str],
     needs_result: bool,
@@ -789,21 +791,9 @@ def _instrument_proc(
     ensures = proc.contract.ensures
     if not requires and not ensures:
         return
-    if len(requires) > 10:
-        raise InstrumentationError(
-            f"procedure {proc.name!r} has more than 10 requires clauses; "
-            "trap codes 100-109 are exhausted",
-            proc.pos.line,
-            proc.pos.col,
-        )
-    if len(ensures) > 10:
-        raise InstrumentationError(
-            f"procedure {proc.name!r} has more than 10 ensures clauses; "
-            "trap codes 120-129 are exhausted",
-            proc.pos.line,
-            proc.pos.col,
-        )
-    spec_names = set(info.spec_functions)
+    # Helper procedures are real Oberon-07 functions and may be called at
+    # runtime; only annotation-only (ghost) functions cannot be instrumented.
+    spec_names = set(info.spec_functions) - set(info.helper_procs)
     if (
         any(_uses_spec_features(req, spec_names) for req in requires)
         or any(_uses_spec_features(ens, spec_names) for ens in ensures)
@@ -871,16 +861,16 @@ def _instrument_proc(
         )
 
     code_requires = [
-        Assert(_to_code(req, {}, None), IntLit(100 + idx, req.pos), req.pos)
+        Assert(_to_code(req, {}, None), None, req.pos, tag=f"requires #{idx + 1}")
         for idx, req in enumerate(requires)
     ]
-    ensure_codes: list[tuple[Expr, Pos, int]] = []
+    ensure_codes: list[tuple[Expr, Pos, str]] = []
     for idx, ens in enumerate(ensures):
         ensure_codes.append(
             (
                 _to_code(ens, old_map, result_name),
                 ens.pos,
-                120 + idx,
+                f"ensures #{idx + 1}",
             )
         )
 
@@ -898,8 +888,8 @@ def _instrument_proc(
     )
     if not is_function:
         body.extend(
-            Assert(expr, IntLit(code, pos), pos)
-            for expr, pos, code in ensure_codes
+            Assert(expr, None, pos, tag=tag)
+            for expr, pos, tag in ensure_codes
         )
     decl.body = [*code_requires, *snapshot_assignments, *body]
 

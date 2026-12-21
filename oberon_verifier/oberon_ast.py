@@ -199,9 +199,19 @@ class CallStmt(Stmt):
 
 @dataclass
 class Assert(Stmt):
+    """``ASSERT(cond)``.
+
+    ``trap`` is the optional second argument.  Oberon-07 ``ASSERT`` has exactly
+    one argument, so the Oberon-07 parser always leaves it ``None``; the field
+    is the seam for a future Component Pascal / BlackBox role source, where
+    the trap code carries the role (see :mod:`oberon_verifier.roles`).
+    ``tag`` is the role tag written as ``ASSERT(cond) (*@ tag *)``.
+    """
+
     cond: Expr
     trap: Optional[Expr]
     pos: Pos
+    tag: Optional[str] = None
 
 
 @dataclass
@@ -212,10 +222,25 @@ class If(Stmt):
 
 
 @dataclass
+class LoopAnnotation:
+    """Loop-head annotation ``(*@ decreases: V  invariant: P *)``.
+
+    It is written right after ``WHILE cond DO`` (or ``REPEAT``).  ``invariants``
+    are annotation-only (ghost) loop invariants for facts that executable code
+    cannot express, e.g. quantifiers.
+    """
+
+    variant: Optional[Expr] = None
+    variant_pos: Optional[Pos] = None
+    invariants: list[Expr] = field(default_factory=list)
+
+
+@dataclass
 class While(Stmt):
     cond: Expr
     body: list[Stmt]
     pos: Pos
+    loop_annotation: Optional[LoopAnnotation] = None
 
 
 @dataclass
@@ -255,6 +280,7 @@ class Repeat(Stmt):
     body: list[Stmt]
     cond: Expr
     pos: Pos
+    loop_annotation: Optional[LoopAnnotation] = None
 
 
 @dataclass
@@ -303,6 +329,11 @@ class Module:
 class Contract:
     requires: list[Expr] = field(default_factory=list)
     ensures: list[Expr] = field(default_factory=list)
+    # For a helper procedure with an explicit ``definition:``: the expression
+    # ``result = <explicit definition body>``.  Verifying the helper body
+    # against it proves that the code (its derived definition) and the
+    # explicit definition agree.
+    helper_equivalence: Optional[Expr] = None
 
 
 __all__ = [
@@ -335,6 +366,7 @@ __all__ = [
     "Assert",
     "If",
     "While",
+    "LoopAnnotation",
     "Return",
     "ProcDecl",
     "Module",

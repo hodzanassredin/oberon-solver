@@ -1,16 +1,48 @@
 MODULE BinarySearchSpec;
 
-(*@ function: IsSorted(a: ARRAY OF INTEGER): BOOLEAN
-    definition: IsSorted(a) = FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j]
-    function: AllLess(a: ARRAY OF INTEGER; lo: INTEGER; key: INTEGER): BOOLEAN
-    definition: AllLess(a, lo, key) = FORALL i: lo <= i < LEN(a) -> a[i] < key *)
+(* IsSorted and AllLess are ordinary Oberon-07 function procedures: the module
+   compiles and the ASSERT below is checked at run time.  The verifier checks
+   that they are pure and terminating, derives their meaning from the code and
+   proves that the code agrees with the explicit FORALL definitions. *)
+
+PROCEDURE IsSorted*(a: ARRAY OF INTEGER): BOOLEAN;
+(*@ definition: IsSorted(a) = FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j] *)
+VAR k: INTEGER; ok: BOOLEAN;
+BEGIN
+  ok := TRUE; k := 1;
+  WHILE ok & (k < LEN(a)) DO
+    (*@ decreases: LEN(a) - k
+        invariant: ok -> (FORALL i, j: (0 <= i) & (i < j) & (j < k) & (j < LEN(a)) -> a[i] <= a[j])
+        invariant: ~ok -> (2 <= k) & (k <= LEN(a)) & (a[k - 2] > a[k - 1]) *)
+    ASSERT(k >= 1);
+    ok := a[k - 1] <= a[k];
+    k := k + 1
+  END
+  RETURN ok
+END IsSorted;
+
+PROCEDURE AllLess*(a: ARRAY OF INTEGER; lo, key: INTEGER): BOOLEAN;
+(*@ definition: AllLess(a, lo, key) = FORALL i: (lo <= i) & (0 <= i) & (i < LEN(a)) -> a[i] < key *)
+VAR i: INTEGER; ok: BOOLEAN;
+BEGIN
+  ok := TRUE; i := LEN(a) - 1;
+  WHILE ok & (i >= lo) & (i >= 0) DO
+    (*@ decreases: i + 1
+        invariant: ok -> (FORALL j: (i < j) & (lo <= j) & (0 <= j) & (j < LEN(a)) -> a[j] < key)
+        invariant: ~ok -> (lo <= i + 1) & (0 <= i + 1) & (i + 1 < LEN(a)) & (a[i + 1] >= key) *)
+    ASSERT(i < LEN(a));
+    ok := a[i] < key;
+    i := i - 1
+  END
+  RETURN ok
+END AllLess;
 
 PROCEDURE BinarySearchStep*(a: ARRAY OF INTEGER; lo, mid, hi, key: INTEGER);
 (*@ requires: (0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) &
               IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key)
     ensures:  TRUE *)
 BEGIN
-  ASSERT(AllLess(a, mid + 1, key), 114)
+  ASSERT(AllLess(a, mid + 1, key))
 END BinarySearchStep;
 
 END BinarySearchSpec.

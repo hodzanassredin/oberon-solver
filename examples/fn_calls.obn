@@ -18,7 +18,7 @@ PROCEDURE AssertUse*(y: INTEGER);
 (*@ requires: y >= 0
     ensures:  TRUE *)
 BEGIN
-  ASSERT(AddOne(y) = y + 1, 200)
+  ASSERT(AddOne(y) = y + 1)
 END AssertUse;
 
 END FnCalls.

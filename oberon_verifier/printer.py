@@ -29,6 +29,7 @@ from .oberon_ast import (
     Module,
     NamedTypeExpr,
     OldExpr,
+    QuantExpr,
     PointerTypeExpr,
     ProcDecl,
     RecordTypeExpr,
@@ -67,6 +68,12 @@ def expr_to_source(expr: Expr) -> str:
         return f"({expr_to_source(expr.left)} {expr.op} {expr_to_source(expr.right)})"
     if isinstance(expr, UnOp):
         return f"({expr.op}({expr_to_source(expr.operand)}))"
+    if isinstance(expr, QuantExpr):
+        kind = "FORALL" if expr.kind == "forall" else "EXISTS"
+        return (
+            f"({kind} {', '.join(expr.vars)}: {expr_to_source(expr.domain)} -> "
+            f"{expr_to_source(expr.body)})"
+        )
     if isinstance(expr, OldExpr):
         raise VerifierError("old is only allowed in specification annotations")
     if isinstance(expr, ResultExpr):
@@ -85,10 +92,12 @@ def type_to_source(texpr: TypeExpr) -> str:
             lines.append("RECORD")
         else:
             lines.append(f"RECORD ({texpr.base})")
-        for field in texpr.fields:
+        for idx, field in enumerate(texpr.fields):
             exported = "*" if field.exported else ""
+            # Oberon-07 FieldListSequence: ';' separates, no trailing ';'.
+            sep = ";" if idx < len(texpr.fields) - 1 else ""
             lines.append(
-                f"  {field.name}{exported}: {type_to_source(field.type_expr)};"
+                f"  {field.name}{exported}: {type_to_source(field.type_expr)}{sep}"
             )
         lines.append("END")
         return "\n".join(lines)
@@ -101,6 +110,22 @@ def type_to_source(texpr: TypeExpr) -> str:
         lengths = ", ".join(expr_to_source(length) for length in texpr.lengths)
         return f"ARRAY {lengths} OF {type_to_source(texpr.elem)}"
     raise TypeError(f"cannot print type expression {texpr!r}")
+
+
+def _loop_annotation_lines(annotation, indent: str) -> list[str]:
+    if annotation is None:
+        return []
+    clauses: list[str] = []
+    if annotation.variant is not None:
+        clauses.append(f"decreases: {expr_to_source(annotation.variant)}")
+    for inv in annotation.invariants:
+        clauses.append(f"invariant: {expr_to_source(inv)}")
+    if not clauses:
+        return []
+    lines = [f"{indent}(*@ {clauses[0]}"]
+    lines.extend(f"{indent}    {clause}" for clause in clauses[1:])
+    lines[-1] += " *)"
+    return lines
 
 
 def _stmt_lines(stmts: list[Stmt], indent: str) -> list[str]:
@@ -122,12 +147,9 @@ def _stmt_to_lines(stmt: Stmt, indent: str) -> list[str]:
             return [f"{indent}{callee}({args});"]
         return [f"{indent}{callee};"]
     if isinstance(stmt, Assert):
-        if stmt.trap is None:
-            return [f"{indent}ASSERT({expr_to_source(stmt.cond)});"]
-        return [
-            f"{indent}ASSERT({expr_to_source(stmt.cond)}, "
-            f"{expr_to_source(stmt.trap)});"
-        ]
+        # Oberon-07 ASSERT has one argument; the role tag is a comment.
+        tag = f" (*@ {stmt.tag} *)" if stmt.tag else ""
+        return [f"{indent}ASSERT({expr_to_source(stmt.cond)}){tag};"]
     if isinstance(stmt, If):
         lines = [f"{indent}IF {expr_to_source(stmt.branches[0][0])} THEN"]
         lines.extend(_stmt_lines(stmt.branches[0][1], indent + "  "))
@@ -141,6 +163,7 @@ def _stmt_to_lines(stmt: Stmt, indent: str) -> list[str]:
         return lines
     if isinstance(stmt, While):
         lines = [f"{indent}WHILE {expr_to_source(stmt.cond)} DO"]
+        lines.extend(_loop_annotation_lines(stmt.loop_annotation, indent + "  "))
         lines.extend(_stmt_lines(stmt.body, indent + "  "))
         lines.append(f"{indent}END;")
         return lines
@@ -176,6 +199,7 @@ def _stmt_to_lines(stmt: Stmt, indent: str) -> list[str]:
         return lines
     if isinstance(stmt, Repeat):
         lines = [f"{indent}REPEAT"]
+        lines.extend(_loop_annotation_lines(stmt.loop_annotation, indent + "  "))
         lines.extend(_stmt_lines(stmt.body, indent + "  "))
         lines.append(f"{indent}UNTIL {expr_to_source(stmt.cond)};")
         return lines

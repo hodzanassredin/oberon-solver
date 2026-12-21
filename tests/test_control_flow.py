@@ -178,7 +178,7 @@ class ControlFlowTests(unittest.TestCase):
         """
         with self.assertRaises(SemanticError) as ctx:
             self.verify(source, "repeat_no_inv.obn")
-        self.assertIn("loop needs leading invariant", ctx.exception.message)
+        self.assertIn("loop needs a loop invariant", ctx.exception.message)
 
 
 if __name__ == "__main__":

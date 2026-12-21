@@ -1,5 +1,8 @@
 MODULE Arrays;
 
+TYPE
+  Vec4* = ARRAY 4 OF INTEGER;
+
 PROCEDURE IncAt*(VAR a: ARRAY OF INTEGER; i: INTEGER);
 (*@ requires: (i >= 0) & (i < LEN(a))
     ensures:  a[i] = old a[i] + 1
@@ -8,7 +11,7 @@ BEGIN
   a[i] := a[i] + 1
 END IncAt;
 
-PROCEDURE UseArray*(VAR b: ARRAY 4 OF INTEGER; j: INTEGER);
+PROCEDURE UseArray*(VAR b: Vec4; j: INTEGER);
 (*@ requires: (j >= 0) & (j < 4)
     ensures:  b[j] = old b[j] + 1 *)
 BEGIN

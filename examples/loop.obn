@@ -6,7 +6,7 @@ PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
 BEGIN
   i := 0;
   WHILE i < n DO
-    ASSERT((i >= 0) & (i <= n), 110);
+    ASSERT((i >= 0) & (i <= n));
     i := i + 1
   END
 END Count;

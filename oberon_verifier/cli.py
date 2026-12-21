@@ -55,6 +55,10 @@ def _print_report(report: ModuleReport, filename: str, out, quiet: bool = False)
                     print(line, file=out)
             elif result.status == "unknown":
                 print(f"       reason: {result.reason or 'unknown'}", file=out)
+    for note in report.notes:
+        print(f"  note: {note}", file=out)
+    for warning in report.warnings:
+        print(f"  warning: {warning}", file=out)
     counts = report.result_count()
     print(
         f"  {total} obligation(s): {counts['proved']} proved, "
@@ -176,6 +180,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                             f"{result.status}: {result.obligation.proc_name} {result.obligation.label}",
                             file=sys.stderr,
                         )
+            for warning in report.warnings:
+                print(f"{filename}: warning: {warning}", file=sys.stderr)
             counts = report.result_count()
             print(
                 f"{filename}: {counts['proved']} proved, {counts['failed']} failed, {counts['unknown']} unknown",

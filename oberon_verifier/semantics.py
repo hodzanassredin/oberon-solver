@@ -45,6 +45,7 @@ from .oberon_ast import (
     While,
 )
 from .parser import Parser
+from .roles import DEFAULT_ROLE_SOURCE
 from .typesys import (
     BOOL,
     INT,
@@ -140,17 +141,32 @@ class ModuleInfo:
     # Invariant procedures by name (linked via ``(*@ invariant: Name *)``).
     invariant_procs: dict[str, "InvariantInfo"] = field(default_factory=dict)
     spec_functions: dict[str, "SpecFunction"] = field(default_factory=dict)
+    # Names of helper procedures (also present in ``spec_functions``).
+    helper_procs: set[str] = field(default_factory=set)
 
 
 @dataclass
 class SpecFunction:
-    """A module-level, non-recursive specification helper function."""
+    """A module-level, non-recursive specification function.
+
+    ``kind`` is ``"ghost"`` for an annotation-only ``function:``/``definition:``
+    pair, or ``"helper"`` for a real Oberon-07 function procedure used in
+    specifications (see :mod:`oberon_verifier.helpers`).  For a helper,
+    ``body`` is the explicit ``definition:`` when one is given (``explicit``),
+    otherwise the definition derived from the code; a helper whose code has a
+    loop has ``body is None`` and a recursive ``derived_loop`` instead.
+    """
 
     name: str
     params: list[ParamInfo]
     return_type: Type
-    body: Expr
+    body: Optional[Expr]
     pos: Pos
+    kind: str = "ghost"
+    explicit: bool = False
+    derived_body: Optional[Expr] = None
+    derived_loop: Optional[object] = None
+    derived_text: str = ""
 
 
 @dataclass
@@ -787,7 +803,7 @@ def compute_effects(module: ModuleInfo) -> None:
                     and stmt.callee.base.name == "SYSTEM"
                 ):
                     name = stmt.callee.name
-                    if name in {"PUT", "MOVE"}:
+                    if name in {"PUT", "MOVE", "COPY"}:
                         direct_memory.add(pname)
                     if name == "GET" and len(stmt.args) >= 2:
                         root = root_ident(stmt.args[1])
@@ -1146,9 +1162,12 @@ def _collect_spec_functions(
     module_names: set[str],
     types: dict[str, Type],
     constants: dict[str, ConstValue],
+    helper_stubs: Optional[dict[str, SpecFunction]] = None,
 ) -> dict[str, SpecFunction]:
+    helper_stubs = helper_stubs or {}
     signatures: dict[str, tuple[list, TypeExpr, Pos]] = {}
     definitions: dict[str, tuple[list[str], Expr, Pos]] = {}
+    helper_definitions: dict[str, tuple[list[str], Expr, Pos]] = {}
     all_proc_names = {pd.name for pd in module.procs}
     imports = set(module.imports)
     type_names = set(types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"}
@@ -1185,13 +1204,16 @@ def _collect_spec_functions(
                         clause.text, clause.line
                     )
                     pos = Pos(clause.line, 1)
-                    if name in definitions:
+                    if name in definitions or name in helper_definitions:
                         raise SemanticError(
                             f"duplicate specification function definition {name!r}",
                             pos.line,
                             pos.col,
                         )
-                    definitions[name] = (arg_names, body, pos)
+                    if name in helper_stubs:
+                        helper_definitions[name] = (arg_names, body, pos)
+                    else:
+                        definitions[name] = (arg_names, body, pos)
 
     if set(signatures) != set(definitions):
         missing = sorted(set(signatures) - set(definitions))
@@ -1283,8 +1305,30 @@ def _collect_spec_functions(
             pos=pos,
         )
 
+    for name, stub in helper_stubs.items():
+        if name in functions:
+            raise SemanticError(
+                f"specification function {name!r} collides with a module identifier",
+                stub.pos.line,
+                stub.pos.col,
+            )
+        functions[name] = stub
+    for name, (arg_names, body, pos) in helper_definitions.items():
+        stub = helper_stubs[name]
+        if arg_names != [p.name for p in stub.params]:
+            raise SemanticError(
+                f"explicit definition of helper {name!r} must use the same parameter "
+                "names and order as the procedure",
+                pos.line,
+                pos.col,
+            )
+        stub.body = body
+        stub.explicit = True
+
     spec_names = set(functions)
     for function in functions.values():
+        if function.body is None:
+            continue
         for param in function.params:
             if param.name in spec_names:
                 raise SemanticError(
@@ -1322,7 +1366,7 @@ def _collect_spec_functions(
 
     # Reject recursive and mutually recursive definitions.
     dependencies: dict[str, set[str]] = {
-        name: _spec_expr_calls(function.body) & spec_names
+        name: (_spec_expr_calls(function.body) & spec_names) if function.body is not None else set()
         for name, function in functions.items()
     }
     state: dict[str, int] = {}
@@ -1347,6 +1391,108 @@ def _collect_spec_functions(
         visit(name)
 
     return functions
+
+
+def _annotation_spec_exprs(module: Module) -> list[Expr]:
+    """Every specification expression written in a contract annotation."""
+    exprs: list[Expr] = []
+    for pd in module.procs:
+        for block in pd.annotations:
+            for clause in split_annotation(block):
+                if clause.keyword in {"requires", "ensures"} and clause.text:
+                    exprs.append(Parser.parse_spec_expression(clause.text, clause.line))
+                elif clause.keyword == "definition":
+                    exprs.append(Parser.parse_spec_definition(clause.text, clause.line)[2])
+        for stmt in _iter_stmts(pd.body):
+            annotation = getattr(stmt, "loop_annotation", None)
+            if annotation is not None:
+                exprs.extend(annotation.invariants)
+                if annotation.variant is not None:
+                    exprs.append(annotation.variant)
+    return exprs
+
+
+def _find_helper_procedures(module: Module, procs: dict[str, ProcInfo]) -> set[str]:
+    """Function procedures used as specification helpers.
+
+    A procedure is a helper if (a) it is called from a contract annotation
+    (requires/ensures/definition/loop-head clauses), (b) it is called from an
+    ASSERT condition and has no requires/ensures of its own, or (c) it carries
+    a ``definition:`` clause naming itself.
+    """
+    has_contract: set[str] = set()
+    defined: set[str] = set()
+    for pd in module.procs:
+        for block in pd.annotations:
+            for clause in split_annotation(block):
+                if clause.keyword in {"requires", "ensures"}:
+                    has_contract.add(pd.name)
+                elif clause.keyword == "definition":
+                    name = Parser.parse_spec_definition(clause.text, clause.line)[0]
+                    if name in procs:
+                        defined.add(name)
+    helpers: set[str] = set(defined)
+    for expr in _annotation_spec_exprs(module):
+        # A function with its own contract is used through that contract and
+        # is not allowed in annotations (it is not a helper).
+        helpers |= (_spec_expr_calls(expr) & set(procs)) - has_contract
+    for pd in module.procs:
+        for stmt in _iter_stmts(pd.body):
+            if isinstance(stmt, Assert):
+                for name in _spec_expr_calls(stmt.cond) & set(procs):
+                    if name not in has_contract:
+                        helpers.add(name)
+    # Helpers called from helpers are helpers too.
+    changed = True
+    while changed:
+        changed = False
+        for pd in module.procs:
+            if pd.name not in helpers:
+                continue
+            for stmt in _iter_stmts(pd.body):
+                for expr in _stmt_exprs(stmt):
+                    for name in _spec_expr_calls(expr) & set(procs):
+                        if name not in helpers and name not in has_contract and procs[name].return_type is not None:
+                            helpers.add(name)
+                            changed = True
+    return helpers
+
+
+def _stmt_exprs(stmt: Stmt) -> list[Expr]:
+    if isinstance(stmt, Assign):
+        return [stmt.value]
+    if isinstance(stmt, Assert):
+        return [stmt.cond]
+    if isinstance(stmt, (While, Repeat)):
+        return [stmt.cond]
+    if isinstance(stmt, If):
+        return [cond for cond, _ in stmt.branches]
+    if isinstance(stmt, Return) and stmt.value is not None:
+        return [stmt.value]
+    return []
+
+
+def _reject_helper_recursion(calls: dict[str, set[str]], procs: dict[str, ProcInfo]) -> None:
+    state: dict[str, int] = {}
+
+    def visit(name: str) -> None:
+        if state.get(name) == 2:
+            return
+        if state.get(name) == 1:
+            proc = procs[name]
+            raise SemanticError(
+                f"helper {name!r} is recursive (directly or through other helpers); "
+                "helpers must terminate, use a WHILE loop with '(*@ decreases: V *)'",
+                proc.pos.line,
+                proc.pos.col,
+            )
+        state[name] = 1
+        for dep in sorted(calls.get(name, ())):
+            visit(dep)
+        state[name] = 2
+
+    for name in sorted(calls):
+        visit(name)
 
 
 def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
@@ -1439,8 +1585,32 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
             pos=pd.pos,
         )
 
+    from .helpers import analyze_helper
+
+    proc_decls_by_name = {pd.name: pd for pd in module.procs}
+    helper_names = _find_helper_procedures(module, procs)
+    helper_stubs = {
+        name: SpecFunction(
+            name=name,
+            params=list(procs[name].params),
+            return_type=procs[name].return_type,  # type: ignore[arg-type]
+            body=None,
+            pos=procs[name].pos,
+            kind="helper",
+        )
+        for name in sorted(helper_names)
+        if procs[name].return_type is not None
+    }
+    for name in sorted(helper_names):
+        if procs[name].return_type is None:
+            raise SemanticError(
+                f"procedure {name!r} is used as a specification helper but is not a "
+                "function procedure",
+                procs[name].pos.line,
+                procs[name].pos.col,
+            )
     spec_functions = _collect_spec_functions(
-        module, module_names, types, constants
+        module, module_names, types, constants, helper_stubs
     )
 
     # Per-procedure local declarations and contracts for ordinary procedures.
@@ -1542,6 +1712,26 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
             spec_functions=spec_functions,
         )
 
+    # Helper procedures: purity, termination, supported shape, derived meaning.
+    helper_calls: dict[str, set[str]] = {}
+    for name, stub in helper_stubs.items():
+        hinfo = analyze_helper(procs[name], proc_decls_by_name[name], set(helper_stubs), procs[name].consts)
+        stub.derived_body = hinfo.derived_body
+        stub.derived_loop = hinfo.derived_loop
+        stub.derived_text = hinfo.derived_text
+        helper_calls[name] = hinfo.calls
+        if stub.explicit:
+            assert stub.body is not None
+            procs[name].contract.helper_equivalence = BinOp(
+                "=", ResultExpr(stub.pos), stub.body, stub.pos
+            )
+        else:
+            stub.body = hinfo.derived_body
+    _reject_helper_recursion(helper_calls, procs)
+
+    for pd in module.procs:
+        DEFAULT_ROLE_SOURCE.validate_body(pd.body)
+
     # Extract and validate type invariants.  A record type declaration may be
     # preceded by ``(*@ invariant: ProcName *)``; ProcName must be an ordinary
     # procedure ``ProcName(VAR r: T)`` whose body consists of ASSERTs only.
@@ -1630,7 +1820,7 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
                 proc.pos.col,
             )
         param = proc.params[0]
-        predicates = [stmt.cond for stmt in proc.body if isinstance(stmt, Assert)]
+        predicates = DEFAULT_ROLE_SOURCE.type_invariant_predicates(proc.body, pname, proc.pos)
         allowed = {param.name} | set(globals_) | set(constants)
         for pred in predicates:
             _check_contract_expr(
@@ -1681,6 +1871,7 @@ def analyze_module(module: Module, filename: str = "<input>") -> ModuleInfo:
         type_invariants=type_invariants,
         invariant_procs=invariant_procs,
         spec_functions=spec_functions,
+        helper_procs=set(helper_stubs),
     )
     compute_effects(info)
     return info

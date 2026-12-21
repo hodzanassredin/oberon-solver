@@ -69,7 +69,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
             ensures:  TRUE *)
         PROCEDURE P*(x: INTEGER);
         BEGIN
-          ASSERT(x >= 0, 100)
+          ASSERT(x >= 0)
         END P;
         END M.
         """
@@ -91,7 +91,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
         MODULE M;
         TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
         PROCEDURE RInv(VAR r: R);
-        BEGIN ASSERT(r.x >= 0, 110) END RInv;
+        BEGIN ASSERT(r.x >= 0) END RInv;
         END M.
         """
         info = analyze_module(parse_module(source))
@@ -105,7 +105,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
         MODULE M;
         TYPE R = RECORD x: INTEGER END;
         PROCEDURE (VAR r: R) Invariant;
-        BEGIN ASSERT(r.x >= 0, 110) END Invariant;
+        BEGIN ASSERT(r.x >= 0) END Invariant;
         END M.
         """
         with self.assertRaises(ParseError) as ctx:
@@ -117,7 +117,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
         MODULE M;
         TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
         PROCEDURE RInv(VAR r: R);
-        BEGIN ASSERT(r.x >= 0, 110) END RInv;
+        BEGIN ASSERT(r.x >= 0) END RInv;
         PROCEDURE P*(VAR r: R);
         BEGIN r.Invariant END P;
         END M.
@@ -149,7 +149,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
                 MODULE M;
                 TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
                 {header}
-                BEGIN ASSERT(TRUE, 110) END RInv;
+                BEGIN ASSERT(TRUE) END RInv;
                 END M.
                 """
                 with self.assertRaises(SemanticError) as ctx:
@@ -161,7 +161,7 @@ class ParserAndSemanticsTests(unittest.TestCase):
         MODULE M;
         TYPE (*@ invariant: P *) A = ARRAY 3 OF INTEGER;
         PROCEDURE P(VAR a: A);
-        BEGIN ASSERT(a[0] >= 0, 110) END P;
+        BEGIN ASSERT(a[0] >= 0) END P;
         END M.
         """
         with self.assertRaises(SemanticError) as ctx:
@@ -347,7 +347,8 @@ class VerificationTests(unittest.TestCase):
     def test_array_bounds_counterexample(self) -> None:
         source = """
         MODULE M;
-        PROCEDURE P*(VAR a: ARRAY 4 OF INTEGER; i: INTEGER);
+        TYPE Vec = ARRAY 4 OF INTEGER;
+        PROCEDURE P*(VAR a: Vec; i: INTEGER);
         BEGIN
           a[i] := 0
         END P;
@@ -366,7 +367,7 @@ class VerificationTests(unittest.TestCase):
         PROCEDURE P*(x, y: INTEGER);
         (*@ requires: y >= 0 *)
         BEGIN
-          ASSERT((x DIV y) = 0, 200)
+          ASSERT((x DIV y) = 0)
         END P;
         END M.
         """
@@ -414,9 +415,9 @@ class VerificationTests(unittest.TestCase):
           (*@ invariant: BaseInv *) Base = RECORD x: INTEGER END;
           (*@ invariant: DerivedInv *) Derived = RECORD (Base) y: INTEGER END;
         PROCEDURE BaseInv(VAR b: Base);
-        BEGIN ASSERT(b.x >= 0, 110) END BaseInv;
+        BEGIN ASSERT(b.x >= 0) END BaseInv;
         PROCEDURE DerivedInv(VAR d: Derived);
-        BEGIN ASSERT(d.y >= 0, 111) END DerivedInv;
+        BEGIN ASSERT(d.y >= 0) END DerivedInv;
         END M.
         """
         report = self.verify(source, "strengthening.obn")
@@ -436,7 +437,7 @@ class VerificationTests(unittest.TestCase):
         MODULE M;
         TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
         PROCEDURE RInv(VAR r: R);
-        BEGIN ASSERT(r.x >= 0, 110) END RInv;
+        BEGIN ASSERT(r.x >= 0) END RInv;
         PROCEDURE P*(VAR r: R);
         (*@ requires: TRUE
             ensures:  TRUE *)
@@ -462,7 +463,7 @@ class VerificationTests(unittest.TestCase):
           (*@ invariant: BaseInv *) Base = RECORD x: INTEGER END;
           Derived = RECORD (Base) y: INTEGER END;
         PROCEDURE BaseInv(VAR b: Base);
-        BEGIN ASSERT(b.x >= 0, 110) END BaseInv;
+        BEGIN ASSERT(b.x >= 0) END BaseInv;
         PROCEDURE P*(VAR d: Derived);
         BEGIN
           d.x := d.x + 1
@@ -477,7 +478,7 @@ class VerificationTests(unittest.TestCase):
         MODULE M;
         TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
         PROCEDURE RInv(VAR r: R);
-        BEGIN ASSERT(r.x >= 0, 110) END RInv;
+        BEGIN ASSERT(r.x >= 0) END RInv;
         PROCEDURE Make*(n: INTEGER): R;
         (*@ requires: n >= 0
             ensures:  result.x = n *)
@@ -502,14 +503,14 @@ class VerificationTests(unittest.TestCase):
         MODULE M;
         TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
         PROCEDURE RInv(VAR r: R);
-        BEGIN ASSERT(r.x >= 0, 110) END RInv;
+        BEGIN ASSERT(r.x >= 0) END RInv;
         PROCEDURE P*(VAR src: R);
         (*@ requires: TRUE
             ensures:  TRUE *)
         VAR r: R;
         BEGIN
           r.x := src.x;
-          ASSERT(r.x = src.x, 200)
+          ASSERT(r.x = src.x)
         END P;
         END M.
         """
@@ -548,9 +549,9 @@ class VerificationTests(unittest.TestCase):
           (*@ invariant: BaseInv *) Base = RECORD x: INTEGER END;
           (*@ invariant: DerivedInv *) Derived = RECORD (Base) tag: INTEGER END;
         PROCEDURE BaseInv(VAR b: Base);
-        BEGIN ASSERT(b.x >= 0, 110) END BaseInv;
+        BEGIN ASSERT(b.x >= 0) END BaseInv;
         PROCEDURE DerivedInv(VAR d: Derived);
-        BEGIN ASSERT((d.x >= 0) & ((d.x MOD 2) = 0), 110) END DerivedInv;
+        BEGIN ASSERT((d.x >= 0) & ((d.x MOD 2) = 0)) END DerivedInv;
         PROCEDURE Bump*(VAR b: Base);
         (*@ requires: TRUE
             ensures:  b.x = old b.x + 1 *)
@@ -591,7 +592,7 @@ class VerificationTests(unittest.TestCase):
         END Init;
         BEGIN
           Init();
-          ASSERT(g = 0, 200)
+          ASSERT(g = 0)
         END M.
         """
         report = self.verify(source, "main.obn")
@@ -619,7 +620,7 @@ class VerificationTests(unittest.TestCase):
         report = self.verify(source, "if.obn")
         self.assertTrue(report.ok)
 
-    def test_variant_trap_119_is_treated_as_loop_invariant_in_phase_1(self) -> None:
+    def test_decreases_annotation_with_leading_invariant(self) -> None:
         source = """
         MODULE M;
         PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
@@ -628,8 +629,8 @@ class VerificationTests(unittest.TestCase):
         BEGIN
           i := 0;
           WHILE i < n DO
-            ASSERT((i >= 0) & (i <= n), 110);
-            ASSERT((n - i) >= 0, 119);
+            (*@ decreases: n - i *)
+            ASSERT((i >= 0) & (i <= n));
             i := i + 1
           END
         END Count;
@@ -645,7 +646,7 @@ class VerificationTests(unittest.TestCase):
         (*@ requires: x > 0
             ensures:  (x > 0) -> (x >= 0) *)
         BEGIN
-          ASSERT(x > 0, 100)
+          ASSERT(x > 0)
         END P;
         END M.
         """

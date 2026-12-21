@@ -73,7 +73,7 @@ class SystemTests(unittest.TestCase):
         BEGIN
           i := 0;
           WHILE i < 2 DO
-            ASSERT(i >= 0, 110);
+            ASSERT(i >= 0);
             SYSTEM.PUT(adr + i, i);
             i := i + 1
           END
@@ -90,7 +90,7 @@ class SystemTests(unittest.TestCase):
         IMPORT SYSTEM;
         TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
         PROCEDURE RInv(VAR r: R);
-        BEGIN ASSERT(r.x >= 0, 110) END RInv;
+        BEGIN ASSERT(r.x >= 0) END RInv;
         PROCEDURE Fill*(adr: INTEGER; VAR r: R);
         BEGIN
           SYSTEM.GET(adr, r.x)

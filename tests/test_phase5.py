@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from oberon_verifier import analyze_module, parse_module, verify_module
-from oberon_verifier.errors import SemanticError, SolverError
+from oberon_verifier.errors import ParseError, SemanticError, SolverError
 from oberon_verifier.smt import SolverBackend, find_z3
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,8 +39,8 @@ class Phase5Tests(unittest.TestCase):
         BEGIN
           i := 0;
           WHILE i < n DO
-            ASSERT((i >= 0) & (i <= n), 110);
-            ASSERT((n - i) >= 0, 119);
+            (*@ decreases: n - i *)
+            ASSERT((i >= 0) & (i <= n));
             i := i + 1
           END
         END Count;
@@ -54,26 +54,36 @@ class Phase5Tests(unittest.TestCase):
         ]
         self.assertTrue(variants)
         self.assertTrue(all(r.status == "proved" for r in variants))
-        self.assertTrue(all(r.obligation.trap_code == 119 for r in variants))
+        self.assertTrue(all(r.obligation.role == "loop variant" for r in variants))
+        self.assertEqual(
+            {r.obligation.label for r in variants},
+            {"loop variant non-negative", "loop variant decreases"},
+        )
 
-    def test_loop_variant_accepts_zero_on_left(self) -> None:
+    def test_repeat_decreases_annotation(self) -> None:
         source = """
         MODULE M;
         PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
-        (*@ requires: n >= 0
+        (*@ requires: n >= 1
             ensures:  i = n *)
         BEGIN
           i := 0;
-          WHILE i < n DO
-            ASSERT((i >= 0) & (i <= n), 110);
-            ASSERT(0 <= (n - i), 119);
+          REPEAT (*@ decreases: n - i *)
+            ASSERT((i >= 0) & (i <= n));
             i := i + 1
-          END
+          UNTIL i >= n
         END Count;
         END M.
         """
-        report, _ = self.verify(source, filename="variant_zero_left.obn")
+        report, _ = self.verify(source, filename="variant_repeat.obn")
         self.assertTrue(report.ok, report.result_count())
+        self.assertTrue(
+            any(
+                r.obligation.kind == "loop_variant"
+                for p in report.procedures
+                for r in p.results
+            )
+        )
 
     def test_loop_variant_not_decreasing_fails(self) -> None:
         source = """
@@ -84,8 +94,8 @@ class Phase5Tests(unittest.TestCase):
         BEGIN
           i := 0;
           WHILE i < n DO
-            ASSERT((i >= 0) & (i <= n), 110);
-            ASSERT((n - i) >= 0, 119);
+            (*@ decreases: n - i *)
+            ASSERT((i >= 0) & (i <= n));
             i := i
           END
         END Bad;
@@ -96,22 +106,43 @@ class Phase5Tests(unittest.TestCase):
         failed = [r for p in report.procedures for r in p.results if r.status == "failed"]
         self.assertTrue(any(r.obligation.kind == "loop_variant" for r in failed))
 
-    def test_malformed_variant_assertion_is_rejected(self) -> None:
+    def test_negative_variant_fails(self) -> None:
         source = """
         MODULE M;
         PROCEDURE P*(n: INTEGER; VAR i: INTEGER);
         BEGIN
           i := 0;
-          WHILE i < n DO
-            ASSERT(TRUE, 119);
+          WHILE i < n DO (*@ decreases: n - i - 5 *)
+            ASSERT(TRUE);
             i := i + 1
           END
         END P;
         END M.
         """
-        with self.assertRaises(SemanticError) as ctx:
-            self.verify(source, filename="variant_malformed.obn")
-        self.assertIn("V >= 0", ctx.exception.message)
+        report, _ = self.verify(source, filename="variant_negative.obn")
+        failed = [
+            r.obligation.label
+            for p in report.procedures
+            for r in p.results
+            if r.status == "failed"
+        ]
+        self.assertIn("loop variant non-negative", failed)
+
+    def test_decreases_on_for_is_rejected(self) -> None:
+        source = """
+        MODULE M;
+        PROCEDURE P*(n: INTEGER);
+        VAR i: INTEGER;
+        BEGIN
+          FOR i := 1 TO n DO (*@ decreases: n - i *)
+            ASSERT(TRUE)
+          END
+        END P;
+        END M.
+        """
+        with self.assertRaises(ParseError) as ctx:
+            self.verify(source, filename="for_decreases.obn")
+        self.assertIn("FOR loops terminate by construction", ctx.exception.message)
 
     def test_bitvec_overflow_is_honest(self) -> None:
         source = """

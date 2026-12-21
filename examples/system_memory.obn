@@ -28,7 +28,7 @@ VAR y: INTEGER;
 BEGIN
   SYSTEM.PUT(adr, x);
   SYSTEM.GET(adr, y);
-  ASSERT(y = x, 200)
+  ASSERT(y = x)
 END RoundTrip;
 
 PROCEDURE MoveCopy*(src, dst: INTEGER);
@@ -36,25 +36,27 @@ PROCEDURE MoveCopy*(src, dst: INTEGER);
     ensures:  SYSTEM.GET(dst) = old SYSTEM.GET(src)
     ensures:  SYSTEM.GET(dst + 1) = old SYSTEM.GET(src + 1) *)
 BEGIN
-  SYSTEM.MOVE(src, dst, 2)
+  SYSTEM.COPY(src, dst, 2)
 END MoveCopy;
 
 PROCEDURE SizeAndVal*;
 (*@ requires: TRUE
     ensures:  TRUE *)
 BEGIN
-  ASSERT(SYSTEM.SIZE(INTEGER) = 1, 200);
-  ASSERT(SYSTEM.SIZE(Pair) = 2, 201);
-  ASSERT(SYSTEM.VAL(INTEGER, TRUE) = 1, 202);
-  ASSERT(SYSTEM.VAL(BOOLEAN, 0) = FALSE, 203)
+  ASSERT(SYSTEM.SIZE(INTEGER) = 1);
+  ASSERT(SYSTEM.SIZE(Pair) = 2);
+  ASSERT(SYSTEM.VAL(INTEGER, TRUE) = 1);
+  ASSERT(SYSTEM.VAL(BOOLEAN, 0) = FALSE)
 END SizeAndVal;
 
 PROCEDURE AddressRoundTrip*(x: INTEGER);
 (*@ requires: TRUE
     ensures:  TRUE *)
+VAR y: INTEGER;
 BEGIN
   SYSTEM.PUT(SYSTEM.ADR(x), x);
-  ASSERT(SYSTEM.GET(SYSTEM.ADR(x)) = x, 200)
+  SYSTEM.GET(SYSTEM.ADR(x), y);
+  ASSERT(y = x)
 END AddressRoundTrip;
 
 PROCEDURE LoopPut*(adr: INTEGER);
@@ -64,7 +66,7 @@ VAR i: INTEGER;
 BEGIN
   i := 0;
   WHILE i < 2 DO
-    ASSERT(i >= 0, 110);
+    ASSERT(i >= 0);
     SYSTEM.PUT(adr + i, i);
     i := i + 1
   END

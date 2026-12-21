@@ -12,7 +12,7 @@ from __future__ import annotations
 import itertools
 import re
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional, Union
 
 from .errors import Pos, SemanticError
@@ -73,6 +73,7 @@ from .smt_fol import (
     used_fol_variables,
 )
 from .spec_fol import spec_function_definitions
+from .roles import DEFAULT_ROLE_SOURCE, LoopContract, Role
 from .typesys import (
     BOOL,
     INT,
@@ -169,12 +170,18 @@ class ProcedureReport:
     proc: ProcInfo
     results: list[ObligationResult]
     is_module_body: bool = False
+    # Helper procedures whose logical definition this report relies on.
+    helpers_used: set[str] = field(default_factory=set)
 
 
 @dataclass
 class ModuleReport:
     module: ModuleInfo
     procedures: list[ProcedureReport]
+    # Report-level warnings, e.g. "helper checked only against itself".
+    warnings: list[str] = field(default_factory=list)
+    # Informational lines, e.g. derived helper definitions.
+    notes: list[str] = field(default_factory=list)
 
     def result_count(self) -> dict[str, int]:
         counts = {"proved": 0, "failed": 0, "unknown": 0}
@@ -214,6 +221,10 @@ class ProcedureVerifier:
         self._for_counter = 0
         self._quantifier_counter = 0
         self._spec_call_stack: list[str] = []
+        self.role_source = DEFAULT_ROLE_SOURCE
+        # Helper procedures whose logical definition was used while building
+        # this procedure's obligations (see verify_module's downgrade rule).
+        self.helpers_used: set[str] = set()
         builder.spec_named_terms = {}
         try:
             builder.spec_definitions = spec_function_definitions(self.module)
@@ -231,6 +242,7 @@ class ProcedureVerifier:
         goal: str,
         *,
         trap_code: Optional[int] = None,
+        role: Optional[str] = None,
         label: Optional[str] = None,
         description: str = "",
     ) -> None:
@@ -248,6 +260,7 @@ class ProcedureVerifier:
                 proc_name=self.proc.name,
                 description=description,
                 seq=self._seq,
+                role=role,
             )
         )
 
@@ -585,8 +598,32 @@ class ProcedureVerifier:
                 ens.pos,
                 state.assumptions,
                 term,
+                role=Role.POSTCONDITION.value,
                 label=f"postcondition #{idx}",
                 description=f"postcondition #{idx} of {self.proc.name}",
+            )
+        equivalence = self.proc.contract.helper_equivalence
+        if equivalence is not None:
+            value = self.eval_expr(
+                equivalence,
+                post_env,
+                state.assumptions,
+                emit_obligations=False,
+                old_env=self.old_env,
+                result_value=result_value,
+                spec=True,
+            )
+            term = self.require_bool(value, equivalence, f"definition of {self.proc.name}")
+            self.add_obligation(
+                "helper_equivalence",
+                equivalence.pos,
+                state.assumptions,
+                term,
+                label="code agrees with explicit definition",
+                description=(
+                    f"derived definition of helper {self.proc.name} equals its explicit "
+                    "(*@ definition: *)"
+                ),
             )
         self.check_exit_invariants(state, result_value, pos=pos or self.proc.pos)
 
@@ -650,7 +687,7 @@ class ProcedureVerifier:
             self.check_assignment_invariants(state, stmt.target)
             return [state]
         if isinstance(stmt, Assert):
-            code = self.trap_code(stmt)
+            role = self.role_source.assert_role(stmt)
             value = self.eval_expr(
                 stmt.cond,
                 state.env,
@@ -659,14 +696,18 @@ class ProcedureVerifier:
                 allow_spec_calls=True,
             )
             term = self.require_bool(value, stmt.cond, "ASSERT condition")
-            label = f"ASSERT({code})" if code is not None else "ASSERT"
-            description = f"assertion (trap {code})" if code is not None else "assertion"
+            if stmt.tag is not None:
+                label = f"ASSERT ({stmt.tag})"
+                description = f"assertion, role {role.value} ({stmt.tag})"
+            else:
+                label = "ASSERT"
+                description = f"assertion, role {role.value}"
             self.add_obligation(
                 "assert",
                 stmt.pos,
                 state.assumptions,
                 term,
-                trap_code=code,
+                role=role.value,
                 label=label,
                 description=description,
             )
@@ -899,8 +940,9 @@ class ProcedureVerifier:
                 start_ref,
                 stmt.pos,
             ),
-            IntLit(110, stmt.pos),
+            None,
             stmt.pos,
+            tag="loop invariant",
         )
         increment = Assign(
             Ident(control_name, stmt.var.pos),
@@ -931,8 +973,9 @@ class ProcedureVerifier:
             UnOp("~", stmt.cond, stmt.cond.pos),
             stmt.body,
             stmt.pos,
+            loop_annotation=stmt.loop_annotation,
         )
-        _, _, first_body = self.split_loop_invariants(synthetic)
+        first_body = self.split_loop_invariants(synthetic).body
         first_states = self.exec_block(first_body, state)
         results: list[State] = []
         for first in first_states:
@@ -954,80 +997,23 @@ class ProcedureVerifier:
         results.extend(self.exec_block(stmt.else_body, remaining))
         return results
 
-    def trap_code(self, stmt: Assert) -> Optional[int]:
-        if stmt.trap is None:
-            return None
-        cv = const_eval(stmt.trap, self.proc.consts)
-        if cv.type.kind != "int":
-            raise SemanticError("trap code must be an INTEGER constant", stmt.trap.pos.line, stmt.trap.pos.col)
-        return int(cv.value)
-
-    def _const_is_int(self, expr: Expr, value: int) -> bool:
-        try:
-            cv = const_eval(expr, self.proc.consts)
-        except SemanticError:
-            return False
-        return cv.type.kind == "int" and int(cv.value) == value
-
-    def extract_variant(self, stmt: Assert) -> Expr:
-        """Extract V from an ASSERT(V >= 0, 119) variant assertion."""
-        cond = stmt.cond
-        if isinstance(cond, BinOp):
-            if cond.op == ">=" and self._const_is_int(cond.right, 0):
-                return cond.left
-            if cond.op == "<=" and self._const_is_int(cond.left, 0):
-                return cond.right
-            if cond.op == ">" and self._const_is_int(cond.right, -1):
-                return cond.left
-            if cond.op == "<" and self._const_is_int(cond.left, -1):
-                return cond.right
-        raise SemanticError(
-            "a loop-variant ASSERT (trap 119) must have the form V >= 0 or 0 <= V",
-            stmt.pos.line,
-            stmt.pos.col,
-        )
-
-    def split_loop_invariants(
-        self,
-        stmt: While,
-    ) -> tuple[list[Assert], list[tuple[Expr, Assert]], list[Stmt]]:
-        invariants: list[Assert] = []
-        variants: list[tuple[Expr, Assert]] = []
-        idx = 0
-        while idx < len(stmt.body):
-            candidate = stmt.body[idx]
-            if isinstance(candidate, Assert):
-                code = self.trap_code(candidate)
-                if code is not None and 110 <= code <= 119:
-                    invariants.append(candidate)
-                    if code == 119:
-                        variants.append((self.extract_variant(candidate), candidate))
-                    idx += 1
-                    continue
-            break
-        if not invariants:
-            raise SemanticError(
-                "loop needs leading invariant ASSERTs with trap codes 110-119 "
-                "at the beginning of its body",
-                stmt.pos.line,
-                stmt.pos.col,
-            )
-        return invariants, variants, stmt.body[idx:]
+    def split_loop_invariants(self, stmt: While) -> LoopContract:
+        return self.role_source.loop_contract(stmt.body, stmt.loop_annotation, stmt.pos)
 
     def exec_while(self, stmt: While, state: State) -> list[State]:
-        invariants, variants, body_rest = self.split_loop_invariants(stmt)
+        contract = self.split_loop_invariants(stmt)
+        invariants, body_rest = contract.invariants, contract.body
 
         # (1) Entry: the invariant must hold before the first iteration.
         for inv in invariants:
             value = self.eval_expr(inv.cond, state.env, state.assumptions, emit_obligations=False, spec=True)
             term = self.require_bool(value, inv.cond, "loop invariant")
-            code = self.trap_code(inv)
             self.add_obligation(
                 "loop_entry",
                 inv.pos,
                 state.assumptions,
                 term,
-                trap_code=code,
+                role=Role.LOOP_INVARIANT.value,
                 label="loop invariant entry",
                 description="loop invariant holds before entering the loop",
             )
@@ -1059,22 +1045,16 @@ class ProcedureVerifier:
             term = self.require_bool(value, inv.cond, "loop invariant")
             head.assumptions.append(term)
 
-        variant_heads: list[tuple[Expr, Assert, str]] = []
-        for variant_expr, variant_stmt in variants:
+        variant_head_term: Optional[str] = None
+        if contract.variant is not None:
             value = self.eval_expr(
-                variant_expr,
+                contract.variant,
                 head.env,
                 head.assumptions,
                 emit_obligations=False,
                 spec=False,
             )
-            variant_heads.append(
-                (
-                    variant_expr,
-                    variant_stmt,
-                    self.require_int(value, variant_expr, "loop variant"),
-                )
-            )
+            variant_head_term = self.require_int(value, contract.variant, "loop variant")
 
         cond_value = self.eval_expr(stmt.cond, head.env, head.assumptions, emit_obligations=True)
         cond = self.require_bool(cond_value, stmt.cond, "WHILE condition")
@@ -1084,6 +1064,17 @@ class ProcedureVerifier:
 
         body_state = head.clone()
         body_state.assumptions.append(cond)
+        if variant_head_term is not None:
+            # (3a) Variant bound: whenever the body is entered, V >= 0.
+            self.add_obligation(
+                "loop_variant",
+                contract.variant_pos or stmt.pos,
+                body_state.assumptions,
+                f"(>= {variant_head_term} 0)",
+                role=Role.LOOP_VARIANT.value,
+                label="loop variant non-negative",
+                description="loop variant (decreases) is non-negative when the body is entered",
+            )
         final_states = self.exec_block(body_rest, body_state)
         # (3) Preservation: after one iteration the invariant must hold again.
         for final in final_states:
@@ -1100,36 +1091,32 @@ class ProcedureVerifier:
             for inv in invariants:
                 value = self.eval_expr(inv.cond, final.env, final.assumptions, emit_obligations=False, spec=True)
                 term = self.require_bool(value, inv.cond, "loop invariant")
-                code = self.trap_code(inv)
                 self.add_obligation(
                     "loop_preservation",
                     inv.pos,
                     final.assumptions,
                     term,
-                    trap_code=code,
+                    role=Role.LOOP_INVARIANT.value,
                     label="loop invariant preservation",
                     description="loop invariant is preserved by one iteration",
                 )
             # (3b) Variant: V must strictly decrease on every iteration.
-            for variant_expr, variant_stmt, variant_head_term in variant_heads:
+            if variant_head_term is not None:
+                assert contract.variant is not None
                 value = self.eval_expr(
-                    variant_expr,
+                    contract.variant,
                     final.env,
                     final.assumptions,
                     emit_obligations=False,
                     spec=False,
                 )
-                variant_final_term = self.require_int(
-                    value,
-                    variant_expr,
-                    "loop variant",
-                )
+                variant_final_term = self.require_int(value, contract.variant, "loop variant")
                 self.add_obligation(
                     "loop_variant",
-                    variant_stmt.pos,
+                    contract.variant_pos or stmt.pos,
                     final.assumptions,
                     f"(< {variant_final_term} {variant_head_term})",
-                    trap_code=119,
+                    role=Role.LOOP_VARIANT.value,
                     label="loop variant decreases",
                     description="loop variant strictly decreases on each iteration",
                 )
@@ -1170,7 +1157,7 @@ class ProcedureVerifier:
                 elif isinstance(stmt, CallStmt):
                     system_name = self.system_callee_name(stmt.callee)
                     if system_name is not None:
-                        if system_name in {"PUT", "MOVE"}:
+                        if system_name in {"PUT", "MOVE", "COPY"}:
                             modified.add(MEMORY_VAR)
                         if system_name == "GET" and len(stmt.args) >= 2:
                             root = root_ident(stmt.args[1])
@@ -1514,7 +1501,7 @@ class ProcedureVerifier:
             state.env[MEMORY_VAR] = MemVal(f"(store {mem.term} {address} {value})")
             return True
 
-        if name == "MOVE":
+        if name in {"MOVE", "COPY"}:  # COPY is the Oberon-07 name; MOVE is the legacy alias
             if len(args) != 3:
                 raise SemanticError("SYSTEM.MOVE expects three arguments", stmt.pos.line, stmt.pos.col)
             source = int_arg(0, "SYSTEM.MOVE source")
@@ -2148,9 +2135,9 @@ class ProcedureVerifier:
                     raise SemanticError("LEN requires an array argument", expr.args[0].pos.line, expr.args[0].pos.col)
                 return ScalarVal(arg.length, INT)
             if (
-                allow_spec
-                and isinstance(expr.callee, Ident)
+                isinstance(expr.callee, Ident)
                 and expr.callee.name in self.module.spec_functions
+                and (allow_spec or expr.callee.name in self.module.helper_procs)
             ):
                 return self.eval_spec_function(
                     expr,
@@ -2267,13 +2254,15 @@ class ProcedureVerifier:
                 expr.pos.line,
                 expr.pos.col,
             )
+        if function.kind == "helper":
+            self.helpers_used.add(function.name)
         actual_values: list[Value] = []
         for formal, arg in zip(function.params, expr.args):
             value = self.eval_expr(
                 arg,
                 env,
                 assumptions,
-                emit_obligations=False,
+                emit_obligations=emit_obligations,
                 old_env=old_env,
                 result_value=result_value,
                 spec=spec,
@@ -2294,6 +2283,8 @@ class ProcedureVerifier:
             formal.name: value
             for formal, value in zip(function.params, actual_values)
         }
+        if function.body is None:
+            return self.eval_derived_loop(function, body_env, actual_values, expr)
         self._spec_call_stack.append(function.name)
         try:
             result = self.eval_expr(
@@ -2321,6 +2312,89 @@ class ProcedureVerifier:
         if getattr(self.builder, "spec_named_enabled", False):
             self._record_named_spec_call(function, actual_values, result)
         return result
+
+    def eval_derived_loop(
+        self,
+        function,
+        body_env: dict[str, Value],
+        actual_values: list[Value],
+        expr: CallExpr,
+    ) -> Value:
+        """Call of a helper whose derived definition is recursive (one WHILE)."""
+        loop = function.derived_loop
+        if loop is None:
+            raise SemanticError(
+                f"helper {function.name!r} has no definition",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        fname = f"h_{function.name}_loop"
+        ret_sort = function.return_type.sort
+        if fname not in self.builder.fun_definitions:
+            formals: list[tuple[str, str]] = []
+            env: dict[str, Value] = {}
+            for param in function.params:
+                sym = f"h_{function.name}_p_{param.name}"
+                if isinstance(param.type, ArrayType):
+                    formals.append((sym, param.type.sort))
+                    formals.append((sym + "_len", "Int"))
+                    env[param.name] = ArrayVal(sym, sym + "_len", param.type)
+                else:
+                    formals.append((sym, param.type.sort))
+                    env[param.name] = ScalarVal(sym, param.type)
+            for var, typ in loop.loop_vars:
+                sym = f"h_{function.name}_v_{var}"
+                formals.append((sym, typ.sort))
+                env[var] = ScalarVal(sym, typ)
+            # Reserve the name first so that nested evaluation does not recurse.
+            self.builder.fun_definitions[fname] = (formals, ret_sort, "")
+            scratch: list[str] = []
+
+            def term(e: Expr) -> str:
+                value = self.eval_expr(
+                    e,
+                    env,
+                    scratch,
+                    emit_obligations=False,
+                    spec=True,
+                    consts=self.module.constants,
+                    allow_spec_calls=True,
+                )
+                if not isinstance(value, ScalarVal):
+                    raise SemanticError(
+                        f"derived definition of {function.name!r} must be scalar",
+                        e.pos.line,
+                        e.pos.col,
+                    )
+                return value.term
+
+            cond = term(loop.cond)
+            updates = [term(u) for u in loop.updates]
+            result = term(loop.result)
+            param_args = [name for name, _ in formals[: len(formals) - len(loop.loop_vars)]]
+            rec_call = f"({fname} {' '.join(param_args + updates)})"
+            body = f"(ite {cond} {rec_call} {result})"
+            self.builder.fun_definitions[fname] = (formals, ret_sort, body)
+
+        args: list[str] = []
+        for value in actual_values:
+            if isinstance(value, ArrayVal):
+                args.extend([value.term, value.length])
+            else:
+                args.append(value.term)  # type: ignore[union-attr]
+        scratch_outer: list[str] = []
+        for init in loop.init:
+            value = self.eval_expr(
+                init,
+                body_env,
+                scratch_outer,
+                emit_obligations=False,
+                spec=True,
+                consts=self.module.constants,
+                allow_spec_calls=True,
+            )
+            args.append(value.term)  # type: ignore[union-attr]
+        return ScalarVal(f"({fname} {' '.join(args)})", function.return_type)
 
     def _record_named_spec_call(
         self,
@@ -2954,7 +3028,9 @@ def verify_invariant_strengthening(
             _solve_obligation(solver, proof_engine, builder, obligation)
             for obligation in verifier.obligations
         ]
-        reports.append(ProcedureReport(name, synthetic, results))
+        reports.append(
+            ProcedureReport(name, synthetic, results, helpers_used=set(verifier.helpers_used))
+        )
     return reports
 
 
@@ -2999,7 +3075,13 @@ def verify_module(
             for obligation in obligations
         ]
         reports.append(
-            ProcedureReport(report_name, proc, results, is_module_body=is_module_body)
+            ProcedureReport(
+                report_name,
+                proc,
+                results,
+                is_module_body=is_module_body,
+                helpers_used=set(verifier.helpers_used),
+            )
         )
 
     record_types = collect_record_types(module)
@@ -3012,7 +3094,67 @@ def verify_module(
     reports.extend(
         verify_invariant_strengthening(module, solver, proof_engine)
     )
-    return ModuleReport(module, reports)
+    report = ModuleReport(module, reports)
+    _apply_helper_dependencies(report)
+    return report
+
+
+def _apply_helper_dependencies(report: ModuleReport) -> None:
+    """Uses of a helper count as proved only if the helper itself is verified.
+
+    A helper is verified when every obligation of its own procedure is
+    proved: bounds, loop variant (termination) and, with an explicit
+    ``definition:``, the equivalence of code and explicit definition.  Proved
+    obligations of any procedure that relied on an unverified helper are
+    downgraded to ``unknown``.  The dependency is tracked per procedure
+    (conservatively: every obligation of a procedure that used the helper).
+    """
+    module = report.module
+    helpers = module.helper_procs
+    for name in sorted(helpers):
+        function = module.spec_functions[name]
+        if function.explicit:
+            report.notes.append(
+                f"helper {name}: explicit definition is checked against the code; "
+                f"derived definition: {function.derived_text}"
+            )
+        else:
+            report.warnings.append(
+                f"helper {name} checked only against itself (no explicit "
+                f"(*@ definition: *)); derived definition: {function.derived_text}"
+            )
+    if not helpers:
+        return
+
+    def own_reports(name: str) -> list[ProcedureReport]:
+        return [r for r in report.procedures if r.proc.name == name and not r.is_module_body]
+
+    bad: set[str] = {
+        name
+        for name in helpers
+        if any(res.status != "proved" for r in own_reports(name) for res in r.results)
+    }
+    changed = True
+    while changed:
+        changed = False
+        for proc_report in report.procedures:
+            deps = sorted(proc_report.helpers_used & bad)
+            if not deps:
+                continue
+            reason = (
+                "relies on helper(s) " + ", ".join(deps) + " whose code is not fully "
+                "verified (equivalence with the explicit definition, bounds or "
+                "termination not proved)"
+            )
+            for idx, res in enumerate(proc_report.results):
+                if res.status == "proved":
+                    proc_report.results[idx] = ObligationResult(
+                        res.obligation, "unknown", [], reason=reason, output=res.output
+                    )
+            name = proc_report.proc.name
+            if name in helpers and name not in bad:
+                bad.add(name)
+                changed = True
 
 
 __all__ = [

@@ -8,7 +8,7 @@ TYPE
 
 PROCEDURE CounterInvariant(VAR c: Counter);
 BEGIN
-  ASSERT(c.v >= 0, 110)
+  ASSERT(c.v >= 0)
 END CounterInvariant;
 
 PROCEDURE Break*(VAR c: Counter);

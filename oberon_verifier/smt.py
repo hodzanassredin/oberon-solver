@@ -153,6 +153,26 @@ class SMTBuilder:
         self.declarations: dict[str, str] = {}
         self.origins: dict[str, str] = {}
         self._counter = 0
+        # Recursive function definitions derived from helper code:
+        # name -> (formals [(name, sort)], result sort, body).
+        self.fun_definitions: dict[str, tuple[list[tuple[str, str]], str, str]] = {}
+
+    def used_functions(self, text: str) -> list[str]:
+        """Helper functions referenced by *text*, dependencies first."""
+        ordered: list[str] = []
+        seen: set[str] = set()
+
+        def visit(chunk: str) -> None:
+            for name in self.fun_definitions:
+                if name in seen:
+                    continue
+                if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", chunk):
+                    seen.add(name)
+                    visit(self.fun_definitions[name][2])
+                    ordered.append(name)
+
+        visit(text)
+        return ordered
 
     @staticmethod
     def _sanitize(hint: str) -> str:
@@ -201,6 +221,14 @@ class SMTBuilder:
             if bitvec_width is not None:
                 sort = translate_bv_sort(sort, bitvec_width)
             lines.append(f"(declare-const {name} {sort})")
+        for fname in self.used_functions(all_text):
+            formals, ret_sort, body = self.fun_definitions[fname]
+            if bitvec_width is not None:
+                formals = [(n, translate_bv_sort(srt, bitvec_width)) for n, srt in formals]
+                ret_sort = translate_bv_sort(ret_sort, bitvec_width)
+                body = translate_bv_term(body, bitvec_width)
+            params = " ".join(f"({n} {srt})" for n, srt in formals)
+            lines.append(f"(define-fun-rec {fname} ({params}) {ret_sort} {body})")
         translated_assumptions = combined
         translated_goal = goal
         if bitvec_width is not None:
@@ -234,6 +262,8 @@ class Obligation:
     proc_name: str
     description: str
     seq: int
+    # Abstract contract role (see roles.Role), when the obligation has one.
+    role: Optional[str] = None
 
 
 @dataclass
