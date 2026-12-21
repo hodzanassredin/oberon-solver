@@ -122,6 +122,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         ),
     )
     parser.add_argument(
+        "--check-overflow",
+        dest="check_overflow",
+        action="store_true",
+        help=(
+            "contract mode: INTEGER is 32-bit; every +, -, *, unary minus, ABS and LSL "
+            "must stay within the 32-bit range (extra 'overflow' obligations)"
+        ),
+    )
+    parser.add_argument(
         "--unroll",
         type=int,
         default=3,
@@ -152,6 +161,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
     if args.safety and args.bitvec_width is not None:
         parser.error("--safety models 32-bit INTEGER itself and cannot be combined with --bitvec")
+    if args.check_overflow and args.bitvec_width is not None:
+        parser.error("--check-overflow works on mathematical integers; do not combine it with --bitvec")
     if args.unroll < 0:
         parser.error("--unroll must be non-negative")
 
@@ -237,6 +248,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 timeout_ms=args.timeout_ms,
                 agent=agent,
                 agent_timeout_ms=args.agent_timeout_ms,
+                check_overflow=args.check_overflow,
             )
         except VerifierError as exc:
             if exc.line:

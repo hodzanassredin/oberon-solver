@@ -1,0 +1,234 @@
+MODULE InflateBad;
+
+(* BROKEN TWIN of inflate.obn: the distance of a match is not checked against the
+   output written so far, so a back-reference may point before the start.
+   The verifier must reject it (tests/test_rattle.py). *)
+
+(* Inflate of one fixed-Huffman DEFLATE block (RFC 1951, 3.2.3, 3.2.5,
+   3.2.6), after Rattle's examples/zlib/format/src/deflate.rt (symbols,
+   match_length, match_distance, copy_back, fixed_lengths,
+   fixed_distances) and tables.rt.
+
+   Simplifications against Rattle (see docs/demos/rattle.md):
+   - one block, fixed codes only (BTYPE = 01); stored and dynamic blocks
+     are not ported;
+   - the fixed literal/length code is decoded bit by bit against the RFC
+     3.2.6 table (as puff.c does), not through a Code built from lengths;
+   - the output is a caller-supplied ARRAY OF CHAR; running out of room is
+     a decoding failure (ok = FALSE) instead of growing a Vec;
+   - functional results are proved per step (DecodeLit: the symbol and
+     its code; CopyBack: the copied bytes); the whole-stream equality with
+     Rattle's twin.symbols parser is not.
+
+   Msb is the specification twin of "the next n bits as a Huffman code"
+   (most significant bit first), written as an Oberon-07 fold. *)
+
+CONST
+  MaxIn = 16777216;      (* input bytes; 8 * MaxIn bits fit an INTEGER *)
+  MaxBit = 1073741824;   (* 2^30 *)
+
+(* acc followed by the n bits from bit position p, first bit most
+   significant.  The guard keeps the fold inside the input and away from
+   overflow. *)
+PROCEDURE Msb*(in: ARRAY OF CHAR; p, n, acc: INTEGER): INTEGER;
+VAR q, k, a: INTEGER;
+BEGIN
+  q := p; k := n; a := acc;
+  WHILE (k > 0) & (0 <= q) & (q < MaxBit) & (q DIV 8 < LEN(in)) & (0 <= a) & (a < MaxBit) DO
+    (*@ decreases: k *)
+    ASSERT(TRUE);
+    a := a * 2 + ORD(ODD(ASR(ORD(in[q DIV 8]), q MOD 8)));
+    q := q + 1;
+    k := k - 1
+  END
+  RETURN a
+END Msb;
+
+(* One symbol of the fixed literal/length code (RFC 1951, 3.2.6):
+     0 - 143   8 bits  00110000 - 10111111
+   144 - 255   9 bits 110010000 - 111111111
+   256 - 279   7 bits    0000000 - 0010111
+   280 - 287   8 bits  11000000 - 11000111 *)
+PROCEDURE DecodeLit*(in: ARRAY OF CHAR; VAR pos, sym, code, len: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn)
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: ok -> (len = pos - old pos) & (7 <= len) & (len <= 9)
+    ensures: ok -> (code = Msb(in, old pos, len, 0))
+    ensures: ok -> (0 <= sym) & (sym <= 287)
+    ensures: ok & (sym <= 143) -> (len = 8) & (code = sym + 48)
+    ensures: ok & (144 <= sym) & (sym <= 255) -> (len = 9) & (code = sym + 256)
+    ensures: ok & (256 <= sym) & (sym <= 279) -> (len = 7) & (code = sym - 256)
+    ensures: ok & (280 <= sym) -> (len = 8) & (code = sym - 88) *)
+VAR p0: INTEGER; found: BOOLEAN;
+BEGIN
+  p0 := pos; len := 0; code := 0; found := FALSE; sym := 0;
+  WHILE ~found & (len < 9) & (pos < 8 * LEN(in)) DO
+    (*@ decreases: 9 - len *)
+    ASSERT((0 <= len) & (len <= 9) & (pos = p0 + len) & (pos <= 8 * LEN(in)));
+    ASSERT((0 <= code) & (code < LSL(1, len)));
+    ASSERT(~found OR (7 <= len) & (0 <= sym) & (sym <= 287)
+      & ((sym > 143) OR (len = 8) & (code = sym + 48))
+      & ((sym < 144) OR (sym > 255) OR (len = 9) & (code = sym + 256))
+      & ((sym < 256) OR (sym > 279) OR (len = 7) & (code = sym - 256))
+      & ((sym < 280) OR (len = 8) & (code = sym - 88)));
+    ASSERT((len > 7) OR (Msb(in, pos, 7 - len, code) = Msb(in, p0, 7, 0)));
+    ASSERT((len > 8) OR (Msb(in, pos, 8 - len, code) = Msb(in, p0, 8, 0)));
+    ASSERT(Msb(in, pos, 9 - len, code) = Msb(in, p0, 9, 0));
+    code := code * 2 + ORD(ODD(ASR(ORD(in[pos DIV 8]), pos MOD 8)));
+    pos := pos + 1;
+    len := len + 1;
+    IF (len = 7) & (code <= 23) THEN
+      sym := code + 256; found := TRUE
+    ELSIF (len = 8) & (48 <= code) & (code <= 191) THEN
+      sym := code - 48; found := TRUE
+    ELSIF (len = 8) & (192 <= code) & (code <= 199) THEN
+      sym := code + 88; found := TRUE
+    ELSIF (len = 9) & (400 <= code) THEN
+      sym := code - 256; found := TRUE
+    END
+  END;
+  ok := found
+END DecodeLit;
+
+(* n bits as a number, first bit least significant (extra bits, 3.1.1). *)
+PROCEDURE GetBits*(in: ARRAY OF CHAR; VAR pos: INTEGER; n: INTEGER; VAR v: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13)
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: ok -> (pos = old pos + n)
+    ensures: (0 <= v) & (v < 8192) *)
+VAR k, w, p0: INTEGER;
+BEGIN
+  k := 0; v := 0; w := 1; p0 := pos;
+  WHILE (k < n) & (pos < 8 * LEN(in)) DO
+    (*@ decreases: n - k *)
+    ASSERT((0 <= k) & (k <= n) & (pos <= 8 * LEN(in)) & (pos = p0 + k));
+    ASSERT((w = LSL(1, k)) & (0 <= v) & (v < w));
+    IF ODD(ASR(ORD(in[pos DIV 8]), pos MOD 8)) THEN v := v + w END;
+    w := w * 2;
+    pos := pos + 1;
+    k := k + 1
+  END;
+  ok := k = n
+END GetBits;
+
+(* Table 3.2.5: the least length of the symbol s and its extra bits. *)
+PROCEDURE LengthBase*(s: INTEGER): INTEGER;
+(*@ requires: (257 <= s) & (s <= 285)
+    ensures: (3 <= result) & (result <= 258) *)
+VAR r: INTEGER;
+BEGIN
+  CASE s OF
+    257 .. 264: r := s - 254
+  | 265: r := 11 | 266: r := 13 | 267: r := 15 | 268: r := 17
+  | 269: r := 19 | 270: r := 23 | 271: r := 27 | 272: r := 31
+  | 273: r := 35 | 274: r := 43 | 275: r := 51 | 276: r := 59
+  | 277: r := 67 | 278: r := 83 | 279: r := 99 | 280: r := 115
+  | 281: r := 131 | 282: r := 163 | 283: r := 195 | 284: r := 227
+  | 285: r := 258
+  END
+  RETURN r
+END LengthBase;
+
+PROCEDURE LengthExtra*(s: INTEGER): INTEGER;
+(*@ requires: (257 <= s) & (s <= 285)
+    ensures: (0 <= result) & (result <= 5) *)
+VAR r: INTEGER;
+BEGIN
+  IF (s < 265) OR (s = 285) THEN r := 0 ELSE r := (s - 261) DIV 4 END
+  RETURN r
+END LengthExtra;
+
+PROCEDURE DistBase*(d: INTEGER): INTEGER;
+(*@ requires: (0 <= d) & (d <= 29)
+    ensures: (1 <= result) & (result <= 24577) *)
+VAR r: INTEGER;
+BEGIN
+  CASE d OF
+    0 .. 3: r := d + 1
+  | 4: r := 5 | 5: r := 7 | 6: r := 9 | 7: r := 13
+  | 8: r := 17 | 9: r := 25 | 10: r := 33 | 11: r := 49
+  | 12: r := 65 | 13: r := 97 | 14: r := 129 | 15: r := 193
+  | 16: r := 257 | 17: r := 385 | 18: r := 513 | 19: r := 769
+  | 20: r := 1025 | 21: r := 1537 | 22: r := 2049 | 23: r := 3073
+  | 24: r := 4097 | 25: r := 6145 | 26: r := 8193 | 27: r := 12289
+  | 28: r := 16385 | 29: r := 24577
+  END
+  RETURN r
+END DistBase;
+
+PROCEDURE DistExtra*(d: INTEGER): INTEGER;
+(*@ requires: (0 <= d) & (d <= 29)
+    ensures: (0 <= result) & (result <= 13) *)
+VAR r: INTEGER;
+BEGIN
+  IF d < 4 THEN r := 0 ELSE r := (d - 2) DIV 2 END
+  RETURN r
+END DistExtra;
+
+(* One byte at a time, so that a match may reach into itself. *)
+PROCEDURE CopyBack*(VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; len, dist: INTEGER);
+(*@ requires: (1 <= dist) & (dist <= outLen) & (0 <= len) & (len <= LEN(out) - outLen)
+    ensures: outLen = old outLen + len
+    ensures: FORALL k: (old outLen <= k) & (k < outLen) -> (out[k] = out[k - dist])
+    ensures: FORALL k: (0 <= k) & (k < old outLen) -> (out[k] = old out[k]) *)
+VAR i, start: INTEGER;
+BEGIN
+  start := outLen; i := 0;
+  WHILE i < len DO
+    (*@ decreases: len - i
+        invariant: FORALL k: (start <= k) & (k < outLen) -> (out[k] = out[k - dist])
+        invariant: FORALL k: (0 <= k) & (k < start) -> (out[k] = old out[k]) *)
+    ASSERT((0 <= i) & (i <= len) & (outLen = start + i));
+    out[outLen] := out[outLen - dist];
+    outLen := outLen + 1;
+    i := i + 1
+  END
+END CopyBack;
+
+(* Inflate one final fixed-Huffman block: header bits BFINAL = 1,
+   BTYPE = 01, then symbols up to the end-of-block symbol 256. *)
+PROCEDURE Inflate*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (1 <= LEN(in)) & (LEN(in) <= MaxIn)
+    ensures: (0 <= outLen) & (outLen <= LEN(out)) *)
+VAR pos, sym, code, len, live, hdr, extra, length, d, dist: INTEGER;
+BEGIN
+  pos := 0; outLen := 0;
+  GetBits(in, pos, 3, hdr, ok);
+  ok := ok & (hdr = 3);
+  IF ok THEN live := 1 ELSE live := 0 END;
+  WHILE live = 1 DO
+    (*@ decreases: 2 * (8 * LEN(in) - pos) + live *)
+    ASSERT((0 <= pos) & (pos <= 8 * LEN(in)) & (0 <= outLen) & (outLen <= LEN(out)));
+    DecodeLit(in, pos, sym, code, len, ok);
+    IF ~ok THEN
+      live := 0
+    ELSIF sym < 256 THEN
+      IF outLen < LEN(out) THEN
+        out[outLen] := CHR(sym); outLen := outLen + 1
+      ELSE
+        ok := FALSE; live := 0
+      END
+    ELSIF sym = 256 THEN
+      live := 0
+    ELSIF sym > 285 THEN
+      ok := FALSE; live := 0
+    ELSE
+      GetBits(in, pos, LengthExtra(sym), extra, ok);
+      length := LengthBase(sym) + extra;
+      IF ok THEN GetBits(in, pos, 5, d, ok) END;
+      (* The fixed distance code is five bits, most significant first. *)
+      IF ok THEN
+        d := d MOD 2 * 16 + d DIV 2 MOD 2 * 8 + d DIV 4 MOD 2 * 4 + d DIV 8 MOD 2 * 2 + d DIV 16 MOD 2;
+        ok := d <= 29
+      END;
+      IF ok THEN
+        GetBits(in, pos, DistExtra(d), extra, ok);
+        dist := DistBase(d) + extra;
+        ok := ok & (length <= LEN(out) - outLen)
+      END;
+      IF ok THEN CopyBack(out, outLen, length, dist) ELSE live := 0 END
+    END
+  END
+END Inflate;
+
+END InflateBad.

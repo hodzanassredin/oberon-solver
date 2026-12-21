@@ -227,6 +227,7 @@ class ProcedureVerifier:
         unroll: int = 3,
         bitvec: bool = False,
         assume_terminated_strings: bool = False,
+        check_overflow: bool = False,
     ) -> None:
         self.module = module
         self.proc = proc
@@ -235,6 +236,11 @@ class ProcedureVerifier:
         # INTEGER overflow, bounded unrolling + havoc for loops without
         # invariants, inlining of procedure calls.  See verify_module.
         self.safety = safety
+        # Contract mode with --check-overflow: INTEGER values are 32-bit
+        # (range facts on inputs/havocked values) and +, -, *, unary minus,
+        # ABS and LSL must stay within the 32-bit range (obligations).
+        # Safety mode always does this (with its own arithmetic model).
+        self.check_overflow = check_overflow or safety
         self.unroll = max(0, unroll)
         self.bitvec = bitvec
         self.assume_terminated_strings = assume_terminated_strings
@@ -376,7 +382,7 @@ class ProcedureVerifier:
     def scalar_range(self, term: str, typ: PrimType) -> Optional[str]:
         if typ.kind == "char":
             return self.char_range(term)
-        if typ.kind == "int" and self.safety:
+        if typ.kind == "int" and self.check_overflow:
             return self.int_range(term)
         return None
 
@@ -426,6 +432,9 @@ class ProcedureVerifier:
                     )
                 elif assumptions is not None:
                     assumptions.append(f"(>= {len_name} 0)")
+                    if self.check_overflow:
+                        # LEN is an INTEGER.
+                        assumptions.append(f"(<= {len_name} {INT_MAX})")
             name = self.builder.declare(hint, typ.sort, origin)
             return ArrayVal(name, length_term, typ)
         if isinstance(typ, RecordType):
@@ -1362,7 +1371,10 @@ class ProcedureVerifier:
 
         # (1) Entry: the invariant must hold before the first iteration.
         for inv in invariants:
-            value = self.eval_expr(inv.cond, state.env, state.assumptions, emit_obligations=False, spec=True)
+            value = self.eval_expr(
+                inv.cond, state.env, state.assumptions, emit_obligations=False, spec=True,
+                old_env=self.old_env if getattr(inv, "ghost", False) else None,
+            )
             term = self.require_bool(value, inv.cond, "loop invariant")
             self.add_obligation(
                 "loop_entry",
@@ -1397,7 +1409,10 @@ class ProcedureVerifier:
             if name in head.env and (name in self.module.globals or name in param_names):
                 self.assume_invariants_of_value(head.env[name], head.env, head.assumptions)
         for inv in invariants:
-            value = self.eval_expr(inv.cond, head.env, head.assumptions, emit_obligations=False, spec=True)
+            value = self.eval_expr(
+                inv.cond, head.env, head.assumptions, emit_obligations=False, spec=True,
+                old_env=self.old_env if getattr(inv, "ghost", False) else None,
+            )
             term = self.require_bool(value, inv.cond, "loop invariant")
             head.assumptions.append(term)
 
@@ -1445,7 +1460,10 @@ class ProcedureVerifier:
                         assume=True,
                     )
             for inv in invariants:
-                value = self.eval_expr(inv.cond, final.env, final.assumptions, emit_obligations=False, spec=True)
+                value = self.eval_expr(
+                inv.cond, final.env, final.assumptions, emit_obligations=False, spec=True,
+                old_env=self.old_env if getattr(inv, "ghost", False) else None,
+            )
                 term = self.require_bool(value, inv.cond, "loop invariant")
                 self.add_obligation(
                     "loop_preservation",
@@ -2584,7 +2602,7 @@ class ProcedureVerifier:
             if expr.op == "-":
                 term = self.require_int(operand, expr.operand, "unary '-'")
                 result = f"(- {term})"
-                if self.safety and emit_obligations:
+                if self.check_overflow and emit_obligations:
                     self.add_overflow_obligation(result, expr.pos, "negation", assumptions)
                 return ScalarVal(result, INT)
             if expr.op == "~":
@@ -2770,7 +2788,10 @@ class ProcedureVerifier:
         if fname not in self.builder.fun_definitions:
             formals: list[tuple[str, str]] = []
             env: dict[str, Value] = {}
+            loop_params = set(loop.loop_params)
             for param in function.params:
+                if param.name not in loop_params:
+                    continue
                 sym = f"h_{function.name}_p_{param.name}"
                 if isinstance(param.type, ArrayType):
                     formals.append((sym, param.type.sort))
@@ -2814,7 +2835,10 @@ class ProcedureVerifier:
             self.builder.fun_definitions[fname] = (formals, ret_sort, body)
 
         args: list[str] = []
-        for value in actual_values:
+        loop_params = set(loop.loop_params)
+        for formal, value in zip(function.params, actual_values):
+            if formal.name not in loop_params:
+                continue
             if isinstance(value, ArrayVal):
                 args.extend([value.term, value.length])
             else:
@@ -3127,7 +3151,7 @@ class ProcedureVerifier:
         if name == "ODD":
             return ScalarVal(f"(= (mod {first} 2) 1)", BOOL)
         if name == "ABS":
-            if self.safety and emit_obligations:
+            if self.check_overflow and emit_obligations:
                 self.add_obligation(
                     "overflow",
                     pos,
@@ -3159,7 +3183,11 @@ class ProcedureVerifier:
                 if k == 0:
                     return first
                 product = f"(* {first} {2 ** k})"
-                return self.wrap32(product) if self.safety else product
+                if self.safety:
+                    return self.wrap32(product)
+                if self.check_overflow and emit_obligations:
+                    self.add_overflow_obligation(product, pos, "LSL", assumptions)
+                return product
             # ROR on the 32-bit two's complement representation.
             if k == 0:
                 return first
@@ -3397,7 +3425,10 @@ class ProcedureVerifier:
                             description=f"{op} requires a positive divisor",
                         )
                 return ScalarVal(f"({op.lower()} {a} {b})", INT)
-            return ScalarVal(f"({op} {a} {b})", INT)
+            term = f"({op} {a} {b})"
+            if self.check_overflow and emit_obligations:
+                self.add_overflow_obligation(term, expr.pos, op, assumptions)
+            return ScalarVal(term, INT)
         if op in {"&", "|", "OR"}:
             a = self.require_bool(left, expr.left, f"left operand of {op}")
             b = self.require_bool(right, expr.right, f"right operand of {op}")
@@ -3880,6 +3911,7 @@ def verify_module(
     safety: bool = False,
     unroll: int = 3,
     assume_terminated_strings: bool = False,
+    check_overflow: bool = False,
 ) -> ModuleReport:
     """Verify every procedure of *module*.
 
@@ -3896,6 +3928,8 @@ def verify_module(
     bitvec = getattr(solver, "bitvec_width", None) is not None
     if safety and bitvec:
         raise SemanticError("--safety models 32-bit INTEGER itself; do not combine it with --bitvec")
+    if check_overflow and bitvec:
+        raise SemanticError("--check-overflow works on mathematical integers; do not combine it with --bitvec")
 
     proof_engine: Optional[ProofEngine] = None
     if not bitvec and not safety:
@@ -3925,6 +3959,7 @@ def verify_module(
             unroll=unroll,
             bitvec=bitvec,
             assume_terminated_strings=assume_terminated_strings,
+            check_overflow=check_overflow,
         )
         obligations = verifier.verify()
         results = [

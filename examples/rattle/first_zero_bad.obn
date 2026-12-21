@@ -1,0 +1,35 @@
+MODULE FirstZeroBad;
+
+(* BROKEN TWIN of first_zero.obn: the two tests of the loop condition are swapped, so a
+   string without 0X is read one past its end.
+   The verifier must reject it (tests/test_rattle.py). *)
+
+(* Where the first zero byte is, or the length if there is none.  Ported
+   from Rattle's tests/programs/by_hand/scan (first_zero), whose
+   postcondition is specs.IsFirstZero:
+
+     at <= length bytes
+     & (FORALL index < at: bytes[index] # 0)
+     & (at < length bytes -> bytes[at] = 0)
+
+   Rattle walks the slice through a raw pointer and leaves the loop with
+   "break"; Oberon-07 has neither, so the loop indexes the open array and
+   tests the byte in the loop condition (& is short-circuit). *)
+
+PROCEDURE Find*(s: ARRAY OF CHAR): INTEGER;
+(*@ ensures: (0 <= result) & (result <= LEN(s))
+    ensures: FORALL k: (0 <= k) & (k < result) -> (s[k] # 0X)
+    ensures: (result < LEN(s)) -> (s[result] = 0X) *)
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE (s[i] # 0X) & (i < LEN(s)) DO
+    (*@ decreases: LEN(s) - i
+        invariant: FORALL k: (0 <= k) & (k < i) -> (s[k] # 0X) *)
+    ASSERT((0 <= i) & (i <= LEN(s)));
+    i := i + 1
+  END
+  RETURN i
+END Find;
+
+END FirstZeroBad.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check that every examples/*.obn is valid Oberon-07 by building it with OBNC.
-# Usage: scripts/check_obnc.sh [files...]   (default: examples/*.obn)
+# Usage: scripts/check_obnc.sh [files...]   (default: examples/*.obn examples/rattle/*.obn)
 # Env: OBNC=path/to/obnc (default: obnc on PATH, else ~/.local/bin/obnc)
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -10,7 +10,7 @@ if [ -f "$HOME/.local/include/gc.h" ]; then
   export CFLAGS="${CFLAGS:-} -I$HOME/.local/include"
   export LDFLAGS="${LDFLAGS:-} -L$HOME/.local/lib -Wl,-rpath,$HOME/.local/lib"
 fi
-[ $# -gt 0 ] || set -- "$ROOT"/examples/*.obn
+[ $# -gt 0 ] || set -- "$ROOT"/examples/*.obn "$ROOT"/examples/rattle/*.obn
 fail=0
 for f in "$@"; do
   name="$(basename "$f")"

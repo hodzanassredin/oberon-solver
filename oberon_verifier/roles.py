@@ -186,7 +186,11 @@ class Oberon07RoleSource(RoleSource):
         rest = body[len(invariants):]
         if annotation is not None:
             for expr in annotation.invariants:
-                invariants.append(Assert(expr, None, expr.pos, tag="loop invariant"))
+                ghost = Assert(expr, None, expr.pos, tag="loop invariant")
+                # Annotation-only ("ghost") invariant: never executed, so it
+                # may refer to 'old' (the value on entry to the procedure).
+                ghost.ghost = True  # type: ignore[attr-defined]
+                invariants.append(ghost)
         if not invariants:
             raise SemanticError(
                 "loop needs a loop invariant: write leading ASSERT statements at the "

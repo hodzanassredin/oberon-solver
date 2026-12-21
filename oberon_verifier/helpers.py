@@ -18,8 +18,16 @@ see ``TCB.md``):
   ``ASSERT``s and assignments in the body, final ``RETURN``): the derived
   definition is a recursive function over the loop variables::
 
-      H(p) = H$loop(p, init)
-      H$loop(p, v) = IF cond THEN H$loop(p, update) ELSE result
+      H(p) = H$loop(q, init)
+      H$loop(q, v) = IF cond THEN H$loop(q, update) ELSE result
+
+  where ``q`` are the parameters that the loop (condition, updates, result)
+  actually reads.  A parameter that only feeds the initial values is not a
+  parameter of ``H$loop``, so ``H(a, i, s)`` with ``i``/``s`` copied into the
+  loop variables unfolds to the same ``H$loop`` term for every start state
+  (this lets a caller state "finishing the fold from here gives the answer"
+  as a loop invariant).  Dropping an unread argument does not change the
+  function, so this is sound.
 
   It is emitted to Z3 as ``define-fun-rec``.
 
@@ -65,6 +73,8 @@ class DerivedLoop:
     cond: Expr
     updates: list[Expr]
     result: Expr
+    # Parameters read by the loop condition, updates or result (in order).
+    loop_params: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -74,6 +84,37 @@ class HelperInfo:
     derived_loop: Optional[DerivedLoop] = None
     derived_text: str = ""
     calls: set[str] = field(default_factory=set)
+
+
+# Builtins that a helper may call: pure, total on their checked domain (the
+# helper body is verified like any procedure, so shift counts etc. are
+# proved there), and modelled exactly by the verifier.
+PURE_BUILTINS = {"LEN", "ORD", "ODD", "ABS", "ASR", "LSL"}
+
+
+def free_idents(expr: Expr) -> set[str]:
+    """Identifiers read by *expr* (callee names excluded)."""
+    found: set[str] = set()
+
+    def rec(e: Expr) -> None:
+        if isinstance(e, Ident):
+            found.add(e.name)
+        elif isinstance(e, Index):
+            rec(e.base)
+            rec(e.index)
+        elif isinstance(e, Field):
+            rec(e.base)
+        elif isinstance(e, CallExpr):
+            for arg in e.args:
+                rec(arg)
+        elif isinstance(e, BinOp):
+            rec(e.left)
+            rec(e.right)
+        elif isinstance(e, UnOp):
+            rec(e.operand)
+
+    rec(expr)
+    return found
 
 
 def _err(message: str, pos: Pos) -> SemanticError:
@@ -146,14 +187,15 @@ def _check_pure_expr(
                 raise _err(f"helper {helper!r} is not pure: it uses SYSTEM.{callee.name}", e.pos)
             if not isinstance(callee, Ident):
                 raise _err(f"helper {helper!r}: unsupported call", e.pos)
-            if callee.name == "LEN":
+            if callee.name in PURE_BUILTINS:
                 for arg in e.args:
                     rec(arg)
                 return
             if callee.name not in helper_names:
                 raise _err(
                     f"helper {helper!r} is not pure: it calls {callee.name!r}, which is not a "
-                    "helper (only LEN and other pure helper functions may be called)",
+                    "helper (only the builtins " + ", ".join(sorted(PURE_BUILTINS)) + " and other "
+                    "pure helper functions may be called)",
                     e.pos,
                 )
             calls.add(callee.name)
@@ -193,12 +235,12 @@ def analyze_helper(
                 param.pos,
             )
         ok = (isinstance(param.type, PrimType) and param.type.kind in {"int", "bool"}) or (
-            isinstance(param.type, ArrayType) and param.type.elem.kind == "int"
+            isinstance(param.type, ArrayType) and param.type.elem.kind in {"int", "char"}
         )
         if not ok:
             raise _err(
                 f"helper {name!r}: parameter {param.name!r} must be INTEGER, BOOLEAN or an "
-                "array of INTEGER",
+                "array of INTEGER or CHAR",
                 param.pos,
             )
     if proc.contract.requires or proc.contract.ensures:
@@ -311,15 +353,22 @@ def analyze_helper(
     updates = [current[var] for var in loop_vars]
     result = substitute(ret_expr, loop_env, unassigned=unassigned, helper=name)
     init = [env[var] for var in loop_vars]
+    read: set[str] = set()
+    for e in [cond, result, *updates]:
+        read |= free_idents(e)
+    loop_params = [p.name for p in proc.params if p.name in read]
 
     from .printer import expr_to_source
 
     pnames = [p.name for p in proc.params]
     loop_name = f"{name}$loop"
-    outer = f"{name}({', '.join(pnames)}) = {loop_name}({', '.join(pnames + [expr_to_source(e) for e in init])})"
+    outer = (
+        f"{name}({', '.join(pnames)}) = "
+        f"{loop_name}({', '.join(loop_params + [expr_to_source(e) for e in init])})"
+    )
     inner = (
-        f"{loop_name}({', '.join(pnames + loop_vars)}) = IF {expr_to_source(cond)} THEN "
-        f"{loop_name}({', '.join(pnames + [expr_to_source(e) for e in updates])}) "
+        f"{loop_name}({', '.join(loop_params + loop_vars)}) = IF {expr_to_source(cond)} THEN "
+        f"{loop_name}({', '.join(loop_params + [expr_to_source(e) for e in updates])}) "
         f"ELSE {expr_to_source(result)}"
     )
     return HelperInfo(
@@ -327,6 +376,7 @@ def analyze_helper(
         derived_loop=DerivedLoop(
             loop_vars=[(var, proc.locals[var].type) for var in loop_vars],
             init=init,
+            loop_params=loop_params,
             cond=cond,
             updates=updates,
             result=result,
@@ -336,4 +386,4 @@ def analyze_helper(
     )
 
 
-__all__ = ["DerivedLoop", "HelperInfo", "analyze_helper", "substitute"]
+__all__ = ["DerivedLoop", "HelperInfo", "analyze_helper", "free_idents", "substitute"]

@@ -250,6 +250,101 @@ class SMTBuilder:
         lines.append("(check-sat)")
         return "\n".join(lines) + "\n"
 
+    def build_unfold_once_query(
+        self,
+        assumptions: list[str],
+        goal: str,
+        timeout_ms: Optional[int] = None,
+    ) -> Optional[str]:
+        """The query with every helper function made uninterpreted, plus one
+        unfolding of its definition for each application in the query.
+
+        This is an abstraction of :meth:`build_query`: each added equation is
+        an instance of the definition, and an uninterpreted function admits
+        more models than the defined one.  So ``unsat`` here implies ``unsat``
+        of the full query; any other answer means nothing.  It helps Z3 when
+        the recursive definitions (``define-fun-rec``) make it lose itself in
+        unfolding (the common "fuel 1" situation: an invariant that needs
+        exactly one step of a fold).  Returns ``None`` when it does not apply
+        (no helper functions, or binders whose variables could occur in an
+        application).
+        """
+        combined = [a for a in assumptions if a != "true"]
+        all_text = smt_and(combined) + " " + goal
+        funcs = self.used_functions(all_text)
+        if not funcs:
+            return None
+        if re.search(r"\((forall|exists|let|lambda)\b", all_text):
+            return None
+        apps: list[str] = []
+        seen: set[str] = set()
+        for fname in funcs:
+            pattern = re.compile(rf"\({re.escape(fname)}(?![A-Za-z0-9_$])")
+            for match in pattern.finditer(all_text):
+                depth = 0
+                end = match.start()
+                for k in range(match.start(), len(all_text)):
+                    ch = all_text[k]
+                    if ch == "(":
+                        depth += 1
+                    elif ch == ")":
+                        depth -= 1
+                        if depth == 0:
+                            end = k + 1
+                            break
+                app = all_text[match.start():end]
+                if app not in seen:
+                    seen.add(app)
+                    apps.append(app)
+        used = self.used_names(all_text)
+        lines = ["(set-logic ALL)", "(set-option :produce-models true)"]
+        if timeout_ms is not None and timeout_ms > 0:
+            lines.append(f"(set-option :timeout {timeout_ms})")
+        for name in used:
+            lines.append(f"(declare-const {name} {self.declarations[name]})")
+        for fname in funcs:
+            formals, ret_sort, _body = self.fun_definitions[fname]
+            sorts = " ".join(srt for _n, srt in formals)
+            lines.append(f"(declare-fun {fname} ({sorts}) {ret_sort})")
+        for app in apps:
+            node = _parse_single_sexpr(app)
+            if not isinstance(node, list) or not node:
+                return None
+            fname = node[0]
+            formals, _ret, body = self.fun_definitions[fname]
+            args = _split_top_level(app)
+            if len(args) != len(formals):
+                return None
+            binds = " ".join(f"({n} {a})" for (n, _srt), a in zip(formals, args))
+            lines.append(f"(assert (= {app} (let ({binds}) {body})))")
+        if combined:
+            lines.append(f"(assert (and {' '.join(combined)}))" if len(combined) > 1 else f"(assert {combined[0]})")
+        lines.append(f"(assert (not {goal}))")
+        lines.append("(check-sat)")
+        return "\n".join(lines) + "\n"
+
+
+def _split_top_level(app: str) -> list[str]:
+    """Argument texts of an application ``(f a1 a2 ...)``."""
+    inner = app.strip()[1:-1]
+    parts: list[str] = []
+    depth = 0
+    cur = ""
+    for ch in inner:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch.isspace() and depth == 0:
+            if cur:
+                parts.append(cur)
+                cur = ""
+            continue
+        cur += ch
+    if cur:
+        parts.append(cur)
+    return parts[1:]
+
 
 # ---------------------------------------------------------------------------
 # Obligations and results
@@ -490,6 +585,15 @@ class SolverBackend:
         return proc.stdout, proc.stderr
 
     def check(self, builder: SMTBuilder, assumptions: list[str], goal: str) -> QueryResult:
+        if self.bitvec_width is None:
+            unfold = builder.build_unfold_once_query(
+                assumptions, goal, min(self.timeout_ms, 3000) if self.timeout_ms else 3000
+            )
+            if unfold is not None:
+                stdout, _stderr = self._run(unfold)
+                status = stdout.strip().splitlines()[0].strip() if stdout.strip() else ""
+                if status == "unsat":
+                    return QueryResult("proved", [], output=stdout)
         base = builder.build_query(
             assumptions,
             goal,
