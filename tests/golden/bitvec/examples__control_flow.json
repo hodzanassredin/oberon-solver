@@ -1,0 +1,213 @@
+{
+ "file": "examples/control_flow.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Classify",
+   "status": "proved",
+   "line": 9,
+   "col": 5,
+   "label": "CASE exhaustive"
+  },
+  {
+   "proc": "Classify",
+   "status": "proved",
+   "line": 5,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Classify",
+   "status": "proved",
+   "line": 5,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Classify",
+   "status": "proved",
+   "line": 5,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BoolCase",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BoolCase",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "RangeCase",
+   "status": "proved",
+   "line": 31,
+   "col": 5,
+   "label": "CASE exhaustive"
+  },
+  {
+   "proc": "RangeCase",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "RangeCase",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "RangeCase",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "failed",
+   "line": 47,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 48,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 47,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "unknown",
+   "line": 48,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "unknown",
+   "line": 42,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CountUp",
+   "status": "proved",
+   "line": 59,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CountUp",
+   "status": "proved",
+   "line": 58,
+   "col": 10,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CountUp",
+   "status": "proved",
+   "line": 59,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CountUp",
+   "status": "proved",
+   "line": 58,
+   "col": 10,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CountUp",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Down",
+   "status": "proved",
+   "line": 70,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Down",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Down",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Down",
+   "status": "proved",
+   "line": 70,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Down",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Down",
+   "status": "failed",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Down",
+   "status": "unknown",
+   "line": 66,
+   "col": 3,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

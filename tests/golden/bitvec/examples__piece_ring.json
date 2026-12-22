@@ -1,0 +1,14 @@
+{
+ "file": "examples/piece_ring.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 15,
+   "col": 19
+  }
+ ]
+}

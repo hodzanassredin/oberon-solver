@@ -1,0 +1,31 @@
+{
+ "file": "examples/bad_loop.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 9,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 9,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Bad",
+   "status": "failed",
+   "line": 5,
+   "col": 3,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

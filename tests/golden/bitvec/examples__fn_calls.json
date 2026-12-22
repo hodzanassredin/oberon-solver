@@ -1,0 +1,45 @@
+{
+ "file": "examples/fn_calls.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "AddOne",
+   "status": "proved",
+   "line": 5,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 14,
+   "col": 10,
+   "label": "precondition #1 of AddOne"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 12,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AssertUse",
+   "status": "proved",
+   "line": 21,
+   "col": 10,
+   "label": "precondition #1 of AddOne"
+  },
+  {
+   "proc": "AssertUse",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

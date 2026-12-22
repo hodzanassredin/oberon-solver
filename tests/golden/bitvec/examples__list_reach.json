@@ -1,0 +1,14 @@
+{
+ "file": "examples/list_reach.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 14,
+   "col": 1
+  }
+ ]
+}

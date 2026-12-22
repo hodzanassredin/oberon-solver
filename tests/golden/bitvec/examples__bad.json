@@ -1,0 +1,38 @@
+{
+ "file": "examples/bad.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 5,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "failed",
+   "line": 12,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "WrongCall",
+   "status": "failed",
+   "line": 21,
+   "col": 3,
+   "label": "precondition #1 of Inc"
+  },
+  {
+   "proc": "WrongCall",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

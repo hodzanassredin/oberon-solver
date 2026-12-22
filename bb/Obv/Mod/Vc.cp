@@ -20,7 +20,8 @@ MODULE ObvVc;
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
-		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt, Services, ObvO7Parse, ObvPure, ObvPrinter;
+		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt, Services, ObvO7Parse, ObvPure, ObvPrinter,
+		F := ObvFol, SF := ObvSmtFol, ObvSpecFol;
 
 	CONST
 		intMin = -2147483648; intMax = 2147483647;
@@ -104,7 +105,10 @@ MODULE ObvVc;
 			proc-: C.ProcInfo;
 			inputs-: A.List;	(** of Input (--safety) *)
 			heapEntry-: Map;	(** ключ кучи -> T.Name *)
-			tagEntry-: Str
+			tagEntry-: Str;
+			named-: Map;	(** spec_named_terms: канонический терм -> ObvSmtFol.Named (M7) *)
+			specDefs-: A.List;	(** spec_definitions: ObvFol.Definition помощников; пусто — перевод не удался *)
+			noBuilder-: BOOLEAN	(** отчёт verify_invariant_strengthening: в Python без builder (certify: «no SMT query recorded») *)
 		END;
 
 		Result* = POINTER TO RECORD
@@ -143,8 +147,13 @@ MODULE ObvVc;
 			callSites: A.List;	(* of Pos *)
 			root: C.ProcInfo;
 			inputs: A.List;
-			hMemo: Map	(* "строка:колонка" -> HMemo *)
+			hMemo: Map;	(* "строка:колонка" -> HMemo *)
+			named: Map;	(* spec_named_terms *)
+			namedOn: BOOLEAN;	(* spec_named_enabled *)
+			specDefs: A.List
 		END;
+
+		BDecls = POINTER TO RECORD (SF.Decls) b: S.SmtBuilder END;
 
 		Ctx = POINTER TO RECORD
 			emit, spec, inOld, allowSpec: BOOLEAN;
@@ -166,6 +175,14 @@ MODULE ObvVc;
 		gUnroll: INTEGER;
 		gSolver: S.Solver;
 		gKeepGoing: BOOLEAN;
+		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
+
+	PROCEDURE SetBitvec* (on: BOOLEAN);
+	(** --bitvec для следующих VerifyModule: Reach/ListLen и LSL/ASR/ROR — ошибка,
+		кандидаты ListLen для --pure не предлагаются *)
+	BEGIN
+		gBitvec := on
+	END SetBitvec;
 
 	PROCEDURE (o: Obligation) SetStatus* (st: INTEGER), NEW;
 	BEGIN
@@ -1650,6 +1667,7 @@ MODULE ObvVc;
 			END;
 			RETURN NewScalar(Cat("(ite (< ", first^, " 0) (- ", first^, Cat(") ", first^, ")", "", "")^), T.intT)
 		END;
+		IF gBitvec THEN Fail(Cat(name^, " is not supported in --bitvec mode", "", "", "")^, e.line, e.col); RETURN Dummy() END;
 		shift := RequireInt(args.Get(1)(Value), e.args.Get(1)(A.Expr));
 		lit := S.LiteralInt(shift, x);
 		IF emit & (~lit OR (x < 0) OR (x > 31)) THEN
@@ -1879,6 +1897,7 @@ MODULE ObvVc;
 		VAR name, fname, key, m, xt, yt, term: Str; c2: Ctx; xv, yv: Value; pt: T.Pointer; decl: T.Record; f: T.Field; b: Builder;
 	BEGIN
 		name := e.callee(A.Ident).name;
+		IF gBitvec THEN Fail(Cat(name^, " is not supported with --bitvec", "", "", "")^, e.line, e.col); RETURN Dummy() END;
 		IF (e.args.len # 3) OR ~(e.args.Get(2) IS A.Ident) THEN
 			Fail(Cat(name^, " expects (x, y, field): two pointers and a pointer field name", "", "", "")^, e.line, e.col); RETURN Dummy()
 		END;
@@ -2174,6 +2193,41 @@ MODULE ObvVc;
 		RETURN NewScalar(b.Done(), fn.ret)
 	END EvalDerivedLoop;
 
+	PROCEDURE NamedTermOf (x: Value): Str;
+		VAR t: Str;
+	BEGIN
+		t := NIL;
+		IF x IS Scalar THEN t := x(Scalar).term ELSIF x IS ArrVal THEN t := x(ArrVal).term END;
+		RETURN t
+	END NamedTermOf;
+
+	PROCEDURE (v: Verifier) RecordNamed (fn: C.SpecFunction; vals: A.List; res: Value), NEW;
+	(* _record_named_spec_call: точный встроенный терм -> именованный вызов помощника *)
+		VAR key, t, c, ret: Str; args, lens: Names; i: INTEGER; nc: SF.Named; old: ANYPTR;
+	BEGIN
+		F.Clear;
+		IF ~(res IS Scalar) THEN RETURN END;
+		key := SF.Canonical(res(Scalar).term^); IF key = NIL THEN F.Clear; RETURN END;
+		IF key[0] # "(" THEN RETURN END;
+		args := A.NewNames(); lens := A.NewNames();
+		FOR i := 0 TO vals.len - 1 DO
+			t := NamedTermOf(vals.Get(i)(Value)); IF t = NIL THEN RETURN END;
+			args.Add(t);
+			IF vals.Get(i) IS ArrVal THEN lens.Add(vals.Get(i)(ArrVal).length) ELSE lens.Add(New("")) END
+		END;
+		FOR i := 0 TO args.len - 1 DO
+			c := SF.Canonical(args.Get(i)^); IF c = NIL THEN F.Clear; RETURN END;
+			IF c^ = key^ THEN RETURN END
+		END;
+		IF ~(fn.ret IS T.Prim) THEN RETURN END;
+		IF fn.ret.kind = T.bool THEN ret := New("Bool") ELSE ret := New("Int") END;
+		nc := SF.NewNamed(fn.name, ret, args, lens);
+		old := v.named.Get(key^);
+		IF (old = NIL) OR old(SF.Named).Equal(nc) THEN v.named.Put(key^, nc)
+		ELSIF v.named.Delete(key^) THEN	(* один терм от двух разных вызовов: остаётся раскрытая форма *)
+		END
+	END RecordNamed;
+
 	PROCEDURE (v: Verifier) EvalSpecFunction (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 	(* eval_spec_function: подстановка тела (явного или выведенного) или define-fun-rec *)
 		VAR fn: C.SpecFunction; x: ANYPTR; i: INTEGER; prm: T.Param; val, res: Value; vals: A.List; bodyEnv: Map;
@@ -2204,6 +2258,7 @@ MODULE ObvVc;
 		v.specStack.Set(v.specStack.len - 1, New(""));	(* pop: имя не совпадёт ни с одной функцией *)
 		IF ~Ok() THEN RETURN Dummy() END;
 		IF ~ValueMatches(fn.ret, res) THEN Fail("specification function returned an unexpected type", e.line, e.col); RETURN Dummy() END;
+		IF v.namedOn THEN v.RecordNamed(fn, vals, res) END;
 		RETURN res
 	END EvalSpecFunction;
 
@@ -4548,7 +4603,7 @@ MODULE ObvVc;
 		written := v.ModifiedVars(s.body);
 		texts := ObvPure.RankingCandidates(s.cond, FALSE, written);
 		vs := A.NewNames(); fs := A.NewNames(); ends := A.NewList();
-		v.PointerWalks(s, vs, fs, ends);
+		IF ~gBitvec THEN v.PointerWalks(s, vs, fs, ends) END;
 		FOR i := 0 TO vs.len - 1 DO
 			NEW(vr); vr.expr := Call3("ListLen", NewIdent(vs.Get(i)^, s.line, s.col), ends.Get(i)(A.Expr), NewIdent(fs.Get(i)^, s.line, s.col), s.line, s.col);
 			b := ObvStr.NewBuilder(); b.Add("ListLen("); b.AddStr(vs.Get(i)); b.Add(", "); b.AddStr(ExprKey(ends.Get(i)(A.Expr)));
@@ -5020,6 +5075,11 @@ MODULE ObvVc;
 		v.inlineSpent := 0; v.houdiniDepth := 0; v.houdiniStart := Services.Ticks();
 		v.inlineStack := A.NewList(); v.callSites := A.NewList(); v.root := p; v.inputs := A.NewList();
 		v.hMemo := ObvMap.New();
+		(* spec_named_terms и spec_function_definitions *)
+		v.named := ObvMap.New();
+		v.specDefs := ObvSpecFol.Definitions(m.specFunctions, m.constants);
+		v.namedOn := v.specDefs # NIL;
+		IF ~v.namedOn THEN v.specDefs := A.NewList() END;
 		IF layout.hasHeap THEN
 			v.heapTop := v.b.Declare(Cat(p.name^, "_heap_top", "", "", "")^, "Int");
 			v.AddFact(v.heapTop, Cat("(> ", v.heapTop^, " 0)", "", ""))
@@ -5213,8 +5273,21 @@ MODULE ObvVc;
 		NEW(r); r.name := name; r.moduleBody := body; r.obligations := v.obligations; r.builder := v.b;
 		r.procName := v.p.name; r.helpersUsed := v.helpersUsed;
 		r.proc := v.p; r.inputs := v.inputs; r.heapEntry := v.heapEntry; r.tagEntry := v.tagEntry;
+		r.named := v.named; r.specDefs := v.specDefs;
 		RETURN r
 	END NewReport;
+
+	PROCEDURE (d: BDecls) Sort (IN name: ARRAY OF CHAR): Str;
+	BEGIN
+		RETURN d.b.DeclSort(name)
+	END Sort;
+
+	PROCEDURE ReportDecls* (r: Report): SF.Decls;
+	(** builder.declarations отчёта для моста ObvSmtFol *)
+		VAR d: BDecls;
+	BEGIN
+		NEW(d); d.b := r.builder; RETURN d
+	END ReportDecls;
 
 	PROCEDURE VerifyOne (m: Sm.ModuleInfo; p: C.ProcInfo; name: Str; dyn: Map; body, overflow: BOOLEAN; res: Result);
 		VAR v: Verifier; b: Builder;
@@ -5306,7 +5379,7 @@ MODULE ObvVc;
 					terms := v.EvaluateInvariant(bi, val, env, asm);
 					b := ObvStr.NewBuilder(); b.AddStr(d.record.name); b.Add(" invariant implies "); b.AddStr(bi.record.name); b.Add(" invariant");
 					FOR j := 0 TO terms.len - 1 DO v.AddObligation(d.line, d.col, asm, terms.Get(j), b.Done()) END;
-					IF Ok() THEN res.reports.Add(NewReport(name, FALSE, v)) END
+					IF Ok() THEN res.reports.Add(NewReport(name, FALSE, v)); res.reports.Get(res.reports.len - 1)(Report).noBuilder := TRUE END
 				END
 			END
 		END

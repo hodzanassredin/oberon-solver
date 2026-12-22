@@ -1,0 +1,85 @@
+{
+ "file": "examples/rattle/first_zero.obn",
+ "flags": [
+  "--check-overflow"
+ ],
+ "obligations": [
+  {
+   "line": 25,
+   "col": 5,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 24,
+   "col": 1,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 22,
+   "col": 26,
+   "label": "array bounds",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 23,
+   "col": 5,
+   "label": "loop variant non-negative",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 26,
+   "col": 12,
+   "label": "integer overflow",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 25,
+   "col": 5,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 24,
+   "col": 1,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 23,
+   "col": 5,
+   "label": "loop variant decreases",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 16,
+   "col": 15,
+   "label": "postcondition #1",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 17,
+   "col": 1,
+   "label": "postcondition #2",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 18,
+   "col": 19,
+   "label": "postcondition #3",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  }
+ ]
+}

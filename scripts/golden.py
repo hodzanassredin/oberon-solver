@@ -12,6 +12,9 @@ these files: "identical" = same verdict per obligation and same lines.
   scripts/golden.py --semantics [--check]   # semantic dumps (milestone M3)
   scripts/golden.py --smt [--check]   # SMT-LIB queries of the core subset (milestone M4)
   scripts/golden.py --instrument [--check]   # runtime-ASSERT instrumentation (milestone M6)
+  scripts/golden.py --bitvec [--check]   # verdicts under --bitvec (milestone M7)
+  scripts/golden.py --proof [--check]   # proof-engine outcomes per obligation (milestone M7)
+  scripts/golden.py --certify [--check]   # cvc5/carcara certify summaries (milestone M7)
 
 Modes per directory: examples/*.obn default, examples/pure/*.obn --pure,
 examples/rattle/*.obn --check-overflow.  The data are parsed from the CLI
@@ -52,6 +55,25 @@ OBNC confirmation class CONFIRMED / NOT REPRODUCED / DRIVER FAILED or null).
 Concrete input values are not compared: the safety-mode SMT text of CP is
 not byte-identical, so z3 may pick another model.  CP: ObvCli.Verify ...
 --safety (bin/obv verify FILE --safety).
+
+Bitvec mode (--bitvec, M7) writes tests/golden/bitvec/<key>.json: the
+verdict goldens of the default-mode examples under --bitvec (32-bit signed
+bitvectors).  examples/owned_ring.obn is left out: Python stops with a
+TypeError there (translate_bv_term on the list operator of ((as const ...) 0)).
+CP: ObvCli.Verify ... --bitvec.
+
+Proof mode (--proof, M7) writes tests/golden/proof/<key>.json for
+PROOF_CASES (the examples where Python hands obligations to the proof
+engine): line, col, label and status of every obligation, and "engine" --
+the reason when it comes from the proof pipeline ("proof engine: ...",
+"proof fallback unavailable: ..."), else null.  CP: ObvCli.Verify ...
+--reasons (bin/obv verify FILE --reasons); the reasons must be identical.
+
+Certify mode (--certify, M7) writes tests/golden/certify/<key>.json for
+CERTIFY_CASES: the summary line of verify --certify (cvc5 + carcara from
+PATH, $CVC5/$CARCARA or ~/.local/bin).  The counts depend on the cvc5 and
+carcara versions; the tests skip when cvc5 is missing.  CP: the "certify"
+field of ObvCli.Verify ... --certify.
 
 Verdict goldens are run with the pinned vendor/z3-root z3 (unless --z3 is
 given).  A golden cell may carry the status "unknown-or-failed" (ADR 0004):
@@ -438,7 +460,7 @@ def safety_main(check: bool, only: list[str], z3: str | None) -> int:
 		got = safety_case(path, flags, z3)
 		target = SAFETY_GOLDEN / f"{key}.json"
 		if check:
-			if not target.exists() or not golden_matches(json.loads(target.read_text(encoding="utf-8")), got):
+			if not target.exists() or not match(json.loads(target.read_text(encoding="utf-8")), got):
 				print(f"DIFF {key}")
 				bad += 1
 			else:
@@ -448,6 +470,107 @@ def safety_main(check: bool, only: list[str], z3: str | None) -> int:
 				got = keep_loose(json.loads(target.read_text(encoding="utf-8")), got)
 			target.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 			print(f"wrote {target.relative_to(ROOT)} ({len(got['obligations'])} findings, exit {got['exit']})")
+	return 1 if bad else 0
+
+
+BITVEC_GOLDEN = GOLDEN / "bitvec"
+BITVEC_SKIP = {"examples__owned_ring"}
+PROOF_GOLDEN = GOLDEN / "proof"
+PROOF_CASES = [
+	"examples__binary_search_spec", "rattle__first_zero", "rattle__first_zero_bad", "rattle__inflate", "rattle__inflate_bad",
+]
+CERTIFY_GOLDEN = GOLDEN / "certify"
+CERTIFY_CASES = [
+	"examples__arrays", "examples__bad", "examples__binary_search_spec", "examples__bounded_buffer",
+	"examples__control_flow", "examples__loop", "examples__ring_invariant", "examples__system_memory",
+	"pure__bounded_buffer", "rattle__first_zero",
+]
+
+
+def bitvec_cases() -> list[tuple[str, Path, list[str]]]:
+	return [(key, path, ["--bitvec"]) for key, path, flags in cases() if not flags and key not in BITVEC_SKIP]
+
+
+def proof_matches(want: dict, got: dict) -> bool:
+	"""golden_matches; a LOOSE cell (z3 time limit) also accepts any engine reason."""
+	got = json.loads(json.dumps(got))
+	for a, b in zip(want.get("obligations", []), got.get("obligations", [])):
+		if a["status"] == LOOSE:
+			b["engine"] = a["engine"]
+	return golden_matches(want, got)
+
+
+def engine_reason(reason) -> str | None:
+	text = reason or ""
+	return text if ("proof engine" in text or "proof fallback" in text) else None
+
+
+def proof_case(path: Path, flags: list[str], z3: str | None = None) -> dict:
+	"""Per-obligation verdicts and proof-pipeline reasons (verify_module as the CLI runs it)."""
+	sys.path.insert(0, str(ROOT))
+	from oberon_verifier.parser import parse_module
+	from oberon_verifier.semantics import analyze_module
+	from oberon_verifier.smt import SolverBackend
+	from oberon_verifier.verifier import verify_module
+	import warnings
+
+	rel = path.relative_to(ROOT).as_posix()
+	info = analyze_module(parse_module(path.read_text(encoding="utf-8")), str(path))
+	solver = SolverBackend(z3_path=pinned_z3(z3), timeout_ms=10000)
+	with warnings.catch_warnings():
+		warnings.simplefilter("ignore")
+		report = verify_module(info, solver=solver, timeout_ms=10000, check_overflow="--check-overflow" in flags)
+	rows = []
+	for proc_report in report.procedures:
+		for r in proc_report.results:
+			rows.append({"line": r.obligation.pos.line, "col": r.obligation.pos.col, "label": r.obligation.label,
+				"status": r.status, "engine": engine_reason(r.reason)})
+	return {"file": rel, "flags": flags, "obligations": rows}
+
+
+def certify_case(path: Path, flags: list[str], z3: str | None = None) -> dict:
+	sys.path.insert(0, str(ROOT))
+	from oberon_verifier.cli import main
+
+	rel = path.relative_to(ROOT).as_posix()
+	z3 = pinned_z3(z3)
+	argv = ["--certify"] + list(flags) + ([f"--z3={z3}"] if z3 else []) + [str(path)]
+	out, err = io.StringIO(), io.StringIO()
+	with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+		main(argv)
+	summary = next((l for l in out.getvalue().splitlines() if l.startswith("certify: ") and "proved obligation" in l), None)
+	return {"file": rel, "flags": flags, "summary": summary}
+
+
+def m7_main(mode: str, check: bool, only: list[str], z3: str | None) -> int:
+	"""--bitvec / --proof / --certify goldens (M7)."""
+	if mode == "bitvec":
+		target_dir, items, run = BITVEC_GOLDEN, bitvec_cases(), run_case
+	elif mode == "proof":
+		target_dir, items, run = PROOF_GOLDEN, [c for c in cases() if c[0] in PROOF_CASES], proof_case
+	else:
+		target_dir, items, run = CERTIFY_GOLDEN, [c for c in cases() if c[0] in CERTIFY_CASES], certify_case
+	target_dir.mkdir(parents=True, exist_ok=True)
+	bad = 0
+	for key, path, flags in items:
+		if only and key not in only:
+			continue
+		got = run(path, flags, z3)
+		target = target_dir / f"{key}.json"
+		match = proof_matches if mode == "proof" else golden_matches
+		if check and mode == "proof" and target.exists() and not match(json.loads(target.read_text(encoding="utf-8")), got):
+			got = run(path, flags, z3)  # z3 time limits inside the proof pipeline: one retry
+		if check:
+			if not target.exists() or not match(json.loads(target.read_text(encoding="utf-8")), got):
+				print(f"DIFF {key}")
+				bad += 1
+			else:
+				print(f"ok   {key}")
+		else:
+			if target.exists() and mode == "bitvec":
+				got = keep_loose(json.loads(target.read_text(encoding="utf-8")), got)
+			target.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+			print(f"wrote {target.relative_to(ROOT)}")
 	return 1 if bad else 0
 
 
@@ -488,6 +611,9 @@ def main() -> int:
 	ap.add_argument("--smt", action="store_true", help="SMT-LIB query goldens (tests/golden/smt)")
 	ap.add_argument("--instrument", action="store_true", help="instrumentation goldens (tests/golden/instrument)")
 	ap.add_argument("--safety", action="store_true", help="safety-mode goldens (tests/golden/safety)")
+	ap.add_argument("--bitvec", action="store_true", help="--bitvec verdict goldens (tests/golden/bitvec)")
+	ap.add_argument("--proof", action="store_true", help="proof-engine goldens (tests/golden/proof)")
+	ap.add_argument("--certify", action="store_true", help="certify summaries (tests/golden/certify)")
 	ap.add_argument("--z3", default=None)
 	ap.add_argument("only", nargs="*", help="golden keys to restrict to")
 	args = ap.parse_args()
@@ -501,6 +627,9 @@ def main() -> int:
 		return instrument_main(args.check, args.only)
 	if args.safety:
 		return safety_main(args.check, args.only, args.z3)
+	for mode in ("bitvec", "proof", "certify"):
+		if getattr(args, mode):
+			return m7_main(mode, args.check, args.only, args.z3)
 	GOLDEN.mkdir(parents=True, exist_ok=True)
 	bad = 0
 	for key, path, flags in cases():
@@ -510,7 +639,7 @@ def main() -> int:
 		target = GOLDEN / f"{key}.json"
 		text = json.dumps(got, indent=1, ensure_ascii=False) + "\n"
 		if args.check:
-			if not target.exists() or not golden_matches(json.loads(target.read_text(encoding="utf-8")), got):
+			if not target.exists() or not match(json.loads(target.read_text(encoding="utf-8")), got):
 				print(f"DIFF {key}")
 				bad += 1
 			else:

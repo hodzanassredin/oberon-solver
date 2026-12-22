@@ -10,6 +10,9 @@ MODULE ObvLibc ["libc.so.6"];
 		SIGKILL* = 9; SIGPIPE* = 13;
 		FSETFD* = 2; FDCLOEXEC* = 1;
 		SIGIGN* = 1;
+		POLLOUT* = 4;
+		FSETFL* = 4; ONONBLOCK* = 2048;
+		OWRONLY* = 1; OCREAT* = 64; OTRUNC* = 512;
 
 	TYPE
 		PollFd* = RECORD [untagged]
@@ -30,5 +33,10 @@ MODULE ObvLibc ["libc.so.6"];
 	PROCEDURE [ccall] poll* (fds: S.ADDRESS; n: LONGINT; timeout: INTEGER): INTEGER;
 	PROCEDURE [ccall] signal* (sig: INTEGER; handler: S.ADDRESS): S.ADDRESS;
 	PROCEDURE [ccall] _exit* (code: INTEGER);
+	PROCEDURE [ccall] setsid* (): INTEGER;
+	PROCEDURE [ccall] open* (path: S.ADDRESS; flags, mode: INTEGER): INTEGER;
+	PROCEDURE [ccall] rename* (old, new: S.ADDRESS): INTEGER;
+	PROCEDURE [ccall] unlink* (path: S.ADDRESS): INTEGER;
+	PROCEDURE [ccall] getpid* (): INTEGER;
 
 END ObvLibc.

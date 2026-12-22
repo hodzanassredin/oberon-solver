@@ -49,7 +49,164 @@ MODULE ObvSmt;
 			keys: A.Names; nodes: A.List; map: ObvMap.Map
 		END;
 
+	VAR
+		bvWidth-: INTEGER;	(** --bitvec: ширина, 0 — выключено *)
+		bvError*: Str;	(** первая ошибка перевода в битовые векторы (ValueError Python) или NIL *)
+
 	(* --- термы ---------------------------------------------------------- *)
+
+	(* --- --bitvec (smt.py: translate_bv_sort / translate_bv_term, M7) ------------- *)
+
+	PROCEDURE BCat (a, b: Str): Str;
+		VAR s: Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.AddStr(a); s.AddStr(b); RETURN s.Done()
+	END BCat;
+
+	PROCEDURE SetBitvec* (width: INTEGER);
+	(** ширина битовых векторов INTEGER для Query/Check; 0 — математические целые *)
+	BEGIN
+		ASSERT((width >= 0) & (width <= 62), 20);
+		bvWidth := width
+	END SetBitvec;
+
+	PROCEDURE BvFail (msg: Str);
+	BEGIN
+		IF bvError = NIL THEN bvError := msg END
+	END BvFail;
+
+	PROCEDURE BvSortOf (n: X.Node; s: Builder);
+		VAR b: Builder;
+	BEGIN
+		IF n.atom # NIL THEN
+			IF n.atom^ = "Int" THEN s.Add("(_ BitVec "); s.Int(bvWidth); s.Char(")")
+			ELSIF n.atom^ = "Bool" THEN s.Add("Bool")
+			ELSIF (ObvStr.Len(n.atom^) >= 9) & (ObvStr.Sub(n.atom^, 0, 9)^ = "(_ BitVec") THEN s.AddStr(n.atom)
+			ELSE b := ObvStr.NewBuilder(); b.Add("cannot translate sort "); b.Repr(n.atom^); b.Add(" to bitvectors"); BvFail(b.Done())
+			END
+		ELSIF (n.Len() = 3) & n.Kid(0).Is("Array") THEN
+			s.Add("(Array "); BvSortOf(n.Kid(1), s); s.Char(" "); BvSortOf(n.Kid(2), s); s.Char(")")
+		ELSIF (n.Len() = 3) & n.Kid(0).Is("_") & n.Kid(1).Is("BitVec") THEN X.Print(n, s)
+		ELSE BvFail(ObvStr.New("cannot translate sort to bitvectors"))
+		END
+	END BvSortOf;
+
+	PROCEDURE BvSort* (IN text: ARRAY OF CHAR): Str;
+	(** translate_bv_sort; ошибка — bvError *)
+		VAR l: A.List; s: Builder;
+	BEGIN
+		l := X.Parse(text);
+		IF l.len # 1 THEN BvFail(ObvStr.New("expected one S-expression")); RETURN ObvStr.New(text) END;
+		s := ObvStr.NewBuilder(); BvSortOf(l.Get(0)(X.Node), s);
+		RETURN s.Done()
+	END BvSort;
+
+	PROCEDURE BvLit (IN a: ARRAY OF CHAR; s: Builder);
+	(* _bv_literal(int(a)) *)
+		VAR i: INTEGER; x, m: LONGINT; neg: BOOLEAN;
+	BEGIN
+		i := 0; neg := a[0] = "-"; IF neg THEN i := 1 END; x := 0;
+		m := 1; m := ASH(m, bvWidth);
+		WHILE a[i] # 0X DO x := (x * 10 + ORD(a[i]) - ORD("0")) MOD m; INC(i) END;
+		IF neg THEN x := (m - x) MOD m END;
+		s.Add("(_ bv"); s.Int(x); s.Char(" "); s.Int(bvWidth); s.Char(")")
+	END BvLit;
+
+	PROCEDURE IsIntAtom (IN a: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; IF a[0] = "-" THEN i := 1 END;
+		IF a[i] = 0X THEN RETURN FALSE END;
+		WHILE a[i] # 0X DO IF (a[i] < "0") OR (a[i] > "9") THEN RETURN FALSE END; INC(i) END;
+		RETURN TRUE
+	END IsIntAtom;
+
+	PROCEDURE SignedInt (bv: Str; s: Builder);
+	(* _signed_int_term *)
+		VAR m: LONGINT;
+	BEGIN
+		m := 1; m := ASH(m, bvWidth);
+		s.Add("(ite (bvslt "); s.AddStr(bv); s.Add(" (_ bv0 "); s.Int(bvWidth); s.Add(")) (- (bv2int "); s.AddStr(bv);
+		s.Add(") "); s.Int(m); s.Add(") (bv2int "); s.AddStr(bv); s.Add("))")
+	END SignedInt;
+
+	PROCEDURE Fold (IN op: ARRAY OF CHAR; args: A.Names): Str;
+		VAR r: Str; i: INTEGER;
+	BEGIN
+		IF args.len = 0 THEN BvFail(BCat(ObvStr.New(op), ObvStr.New(" needs at least one argument"))); RETURN ObvStr.New("") END;
+		r := args.Get(0);
+		FOR i := 1 TO args.len - 1 DO r := BCat(BCat(ObvStr.New("("), ObvStr.New(op)), BCat(BCat(ObvStr.New(" "), r), BCat(BCat(ObvStr.New(" "), args.Get(i)), ObvStr.New(")")))) END;
+		RETURN r
+	END Fold;
+
+	PROCEDURE PyRepr (n: X.Node; s: Builder);
+		VAR i: INTEGER;
+	BEGIN
+		IF n.atom # NIL THEN s.Repr(n.atom^)
+		ELSE s.Char("["); FOR i := 0 TO n.Len() - 1 DO IF i > 0 THEN s.Add(", ") END; PyRepr(n.Kid(i), s) END; s.Char("]")
+		END
+	END PyRepr;
+
+	PROCEDURE BvTermOf (n: X.Node): Str;
+		VAR s: Builder; op: Str; args: A.Names; i: INTEGER; l, r: Str; b: X.Node;
+	BEGIN
+		IF n.atom # NIL THEN
+			IF IsIntAtom(n.atom^) THEN s := ObvStr.NewBuilder(); BvLit(n.atom^, s); RETURN s.Done() END;
+			RETURN n.atom
+		END;
+		IF n.Len() = 0 THEN BvFail(ObvStr.New("cannot translate term node []")); RETURN ObvStr.New("") END;
+		IF n.Kid(0).atom = NIL THEN
+			(* Python: список-оператор не хешируется (TypeError) *)
+			s := ObvStr.NewBuilder(); s.Add("unhashable type: 'list' (operator "); PyRepr(n.Kid(0), s); s.Char(")");
+			BvFail(s.Done()); RETURN ObvStr.New("")
+		END;
+		op := n.Kid(0).atom;
+		IF (op^ = "forall") OR (op^ = "exists") THEN
+			IF (n.Len() # 3) OR (n.Kid(1).atom # NIL) THEN BvFail(BCat(op, ObvStr.New(" expects binders and a body"))); RETURN ObvStr.New("") END;
+			s := ObvStr.NewBuilder(); s.Char("("); s.AddStr(op); s.Add(" (");
+			FOR i := 0 TO n.Kid(1).Len() - 1 DO
+				b := n.Kid(1).Kid(i);
+				IF (b.atom # NIL) OR (b.Len() # 2) OR (b.Kid(1).atom = NIL) THEN BvFail(BCat(ObvStr.New("unsupported binder in "), op)); RETURN ObvStr.New("") END;
+				IF i > 0 THEN s.Char(" ") END;
+				s.Char("("); X.Print(b.Kid(0), s); s.Char(" "); s.AddStr(BvSort(b.Kid(1).atom^)); s.Char(")")
+			END;
+			s.Add(") "); s.AddStr(BvTermOf(n.Kid(2))); s.Char(")");
+			RETURN s.Done()
+		END;
+		args := A.NewNames();
+		FOR i := 1 TO n.Len() - 1 DO args.Add(BvTermOf(n.Kid(i))) END;
+		s := ObvStr.NewBuilder();
+		IF op^ = "+" THEN RETURN Fold("bvadd", args)
+		ELSIF op^ = "*" THEN RETURN Fold("bvmul", args)
+		ELSIF op^ = "-" THEN
+			IF args.len = 1 THEN s.Add("(bvneg "); s.AddStr(args.Get(0)); s.Char(")"); RETURN s.Done() END;
+			RETURN Fold("bvsub", args)
+		ELSIF (op^ = "div") OR (op^ = "mod") THEN
+			IF args.len # 2 THEN BvFail(BCat(op, ObvStr.New(" expects two arguments"))); RETURN ObvStr.New("") END;
+			s.Add("((_ int2bv "); s.Int(bvWidth); s.Add(") ("); s.AddStr(op); s.Char(" ");
+			SignedInt(args.Get(0), s); s.Char(" "); SignedInt(args.Get(1), s); s.Add("))");
+			RETURN s.Done()
+		ELSIF (op^ = "<") OR (op^ = "<=") OR (op^ = ">") OR (op^ = ">=") THEN
+			IF args.len # 2 THEN BvFail(BCat(op, ObvStr.New(" expects two arguments"))); RETURN ObvStr.New("") END;
+			IF op^ = "<" THEN s.Add("(bvslt ") ELSIF op^ = "<=" THEN s.Add("(bvsle ") ELSIF op^ = ">" THEN s.Add("(bvsgt ") ELSE s.Add("(bvsge ") END;
+			s.AddStr(args.Get(0)); s.Char(" "); s.AddStr(args.Get(1)); s.Char(")");
+			RETURN s.Done()
+		END;
+		s.Char("("); s.AddStr(op);
+		IF args.len = 0 THEN s.Char(" ") END;
+		FOR i := 0 TO args.len - 1 DO s.Char(" "); s.AddStr(args.Get(i)) END;
+		s.Char(")");
+		RETURN s.Done()
+	END BvTermOf;
+
+	PROCEDURE BvTerm* (IN text: ARRAY OF CHAR): Str;
+	(** translate_bv_term; ошибка — bvError *)
+		VAR l: A.List;
+	BEGIN
+		l := X.Parse(text);
+		IF l.len # 1 THEN BvFail(ObvStr.New("expected one S-expression")); RETURN ObvStr.New(text) END;
+		RETURN BvTermOf(l.Get(0)(X.Node))
+	END BvTerm;
 
 	PROCEDURE Int* (x: LONGINT): Str;
 	(** smt_int *)
@@ -241,6 +398,15 @@ MODULE ObvSmt;
 		END
 	END SortNames;
 
+	PROCEDURE (b: SmtBuilder) DeclSort* (IN name: ARRAY OF CHAR): Str, NEW;
+	(** builder.declarations[name]: текст сорта или NIL *)
+		VAR v: ANYPTR;
+	BEGIN
+		v := b.decls.Get(name);
+		IF v = NIL THEN RETURN NIL END;
+		RETURN v(Box).s
+	END DeclSort;
+
 	PROCEDURE (b: SmtBuilder) UsedNames* (IN text: ARRAY OF CHAR): A.Names, NEW;
 		VAR words: ObvMap.Map; i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT; out: A.Names;
 	BEGIN
@@ -296,7 +462,9 @@ MODULE ObvSmt;
 		IF timeoutMs > 0 THEN s.Add("(set-option :timeout "); s.Int(timeoutMs); s.Char(")"); s.Char(0AX) END;
 		FOR i := 0 TO used.len - 1 DO
 			v := b.decls.Get(used.Get(i)^);
-			s.Add("(declare-const "); s.AddStr(used.Get(i)); s.Char(" "); s.AddStr(v(Box).s); s.Char(")"); s.Char(0AX)
+			s.Add("(declare-const "); s.AddStr(used.Get(i)); s.Char(" ");
+			IF bvWidth > 0 THEN s.AddStr(BvSort(v(Box).s^)) ELSE s.AddStr(v(Box).s) END;
+			s.Char(")"); s.Char(0AX)
 		END
 	END Header;
 
@@ -391,9 +559,15 @@ MODULE ObvSmt;
 			s.Add("(define-fun-rec "); s.AddStr(f.name); s.Add(" (");
 			FOR j := 0 TO f.fnames.len - 1 DO
 				IF j > 0 THEN s.Char(" ") END;
-				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" "); s.AddStr(f.fsorts.Get(j)); s.Char(")")
+				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" ");
+				IF bvWidth > 0 THEN s.AddStr(BvSort(f.fsorts.Get(j)^)) ELSE s.AddStr(f.fsorts.Get(j)) END;
+				s.Char(")")
 			END;
-			s.Add(") "); s.AddStr(f.ret); s.Char(" "); s.AddStr(f.body); s.Char(")"); s.Char(0AX)
+			s.Add(") ");
+			IF bvWidth > 0 THEN s.AddStr(BvSort(f.ret^)); s.Char(" "); s.AddStr(BvTerm(f.body^))
+			ELSE s.AddStr(f.ret); s.Char(" "); s.AddStr(f.body)
+			END;
+			s.Char(")"); s.Char(0AX)
 		END
 	END FunDefs;
 
@@ -408,8 +582,15 @@ MODULE ObvSmt;
 			all := AllText(comb, goal)
 		END;
 		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
-		IF reach THEN ReachPreamble(s) END;
+		IF reach THEN
+			IF bvWidth > 0 THEN BvFail(ObvStr.New("reachability predicates are not supported with --bitvec")) END;
+			ReachPreamble(s)
+		END;
 		FunDefs(s, b.UsedFunctions(all^));
+		IF bvWidth > 0 THEN
+			FOR i := 0 TO comb.len - 1 DO comb.Set(i, BvTerm(comb.Get(i)^)) END;
+			goal := BvTerm(goal^)
+		END;
 		Tail(s, comb, goal);
 		RETURN s.Done()
 	END Query;
@@ -1175,19 +1356,51 @@ MODULE ObvSmt;
 		RETURN cap
 	END MinT;
 
+	PROCEDURE ReasonUnknown (t: Str): Str;
+	(* re.search(r":reason-unknown\s+\"?([^\s)\"]+)\"?", t), иначе первая строка или "unknown" *)
+		VAR i, j, k: INTEGER; pat: ARRAY 20 OF CHAR;
+	BEGIN
+		pat := ":reason-unknown"; i := 0;
+		WHILE t[i] # 0X DO
+			k := 0; WHILE (pat[k] # 0X) & (t[i + k] = pat[k]) DO INC(k) END;
+			IF pat[k] = 0X THEN
+				j := i + k;
+				IF ObvStr.IsSpace(t[j]) THEN
+					WHILE ObvStr.IsSpace(t[j]) DO INC(j) END;
+					IF t[j] = '"' THEN INC(j) END;
+					k := j; WHILE (t[k] # 0X) & ~ObvStr.IsSpace(t[k]) & (t[k] # ")") & (t[k] # '"') DO INC(k) END;
+					IF k > j THEN RETURN ObvStr.Sub(t^, j, k - j) END
+				END
+			END;
+			INC(i)
+		END;
+		i := 0; WHILE ObvStr.IsSpace(t[i]) DO INC(i) END;
+		j := i; WHILE (t[j] # 0X) & (t[j] # 0AX) & (t[j] # 0DX) DO INC(j) END;
+		IF j > i THEN RETURN ObvStr.Sub(t^, i, j - i) END;
+		RETURN ObvStr.New("unknown")
+	END ReasonUnknown;
+
 	PROCEDURE (s: Solver) CheckPlain (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
 	(* SolverBackend._check_plain: развёртка помощников, полный запрос, модель при sat,
 		поиск контрпримера Reach глубины 6 при unknown *)
 		VAR unfold, base, text, more, script: Str; st: INTEGER; live: BOOLEAN;
 	BEGIN
 		s.output := NIL;
-		unfold := b.UnfoldOnceQuery(assumptions, goal, MinT(s.timeoutMs, 2000));
-		IF (unfold # NIL) & (s.RunText(unfold, text) = proved) THEN s.output := text; RETURN proved END;
+		IF bvWidth = 0 THEN
+			unfold := b.UnfoldOnceQuery(assumptions, goal, MinT(s.timeoutMs, 2000));
+			IF (unfold # NIL) & (s.RunText(unfold, text) = proved) THEN s.output := text; RETURN proved END
+		END;
+		bvError := NIL;
 		base := b.Query(assumptions, goal, s.timeoutMs);
+		IF bvError # NIL THEN
+			(* Python: ValueError/TypeError перевода --bitvec обрывает проверку; здесь — UNKNOWN с причиной *)
+			s.reason := BCat(ObvStr.New("bitvec translation failed: "), bvError); bvError := NIL; s.output := ObvStr.New("");
+			RETURN unknown
+		END;
 		st := s.RunText(base, text); live := s.p # NIL;
 		IF st = proved THEN s.output := text; RETURN proved END;
 		IF (st = failed) & live & s.More(ObvStr.New("(get-model)"), more) THEN s.output := Cat(text, more); RETURN failed END;
-		IF (st = unknown) & UsesReach(base^) THEN
+		IF (st = unknown) & (bvWidth = 0) & UsesReach(base^) THEN
 			script := b.BoundedReachQuery(assumptions, goal, 6, MinT(s.timeoutMs, 2000));
 			IF script # NIL THEN
 				st := s.RunText(Cat(script, ObvStr.New("(get-model)" + 0AX)), text);
@@ -1197,6 +1410,10 @@ MODULE ObvSmt;
 		END;
 		IF st = failed THEN
 			st := s.RunText(Cat(base, ObvStr.New("(get-model)" + 0AX)), text); s.output := text; RETURN failed
+		END;
+		IF (st = unknown) & live & s.More(ObvStr.New("(get-info :reason-unknown)"), more) THEN
+			(* _unknown_result: причина из :reason-unknown *)
+			s.reason := ReasonUnknown(Cat(text, more))
 		END;
 		s.output := text;
 		RETURN unknown
@@ -1218,7 +1435,7 @@ MODULE ObvSmt;
 		FOR i := 0 TO assumptions.len - 1 DO
 			IF HasObjinv(assumptions.Get(i)) THEN heavy := TRUE ELSE light.Add(assumptions.Get(i)) END
 		END;
-		IF heavy THEN
+		IF heavy & (bvWidth = 0) THEN
 			saved := s.timeoutMs; s.Limit(10000);
 			first := s.CheckPlain(b, light, goal); firstOut := s.output;
 			s.timeoutMs := saved;

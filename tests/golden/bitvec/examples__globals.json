@@ -1,0 +1,38 @@
+{
+ "file": "examples/globals.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 8,
+   "col": 3,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 9,
+   "col": 3,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Caller",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "precondition #1 of Bump"
+  },
+  {
+   "proc": "Caller",
+   "status": "proved",
+   "line": 16,
+   "col": 17,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

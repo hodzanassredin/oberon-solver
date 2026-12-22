@@ -1,0 +1,160 @@
+{
+ "file": "examples/binary_search_spec.obn",
+ "flags": [],
+ "obligations": [
+  {
+   "line": 17,
+   "col": 5,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 15,
+   "col": 4,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 16,
+   "col": 5,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 14,
+   "col": 5,
+   "label": "loop variant non-negative",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 18,
+   "col": 12,
+   "label": "array bounds",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 18,
+   "col": 24,
+   "label": "array bounds",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 17,
+   "col": 5,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 15,
+   "col": 4,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 16,
+   "col": 5,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 14,
+   "col": 5,
+   "label": "loop variant decreases",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 8,
+   "col": 1,
+   "label": "code agrees with explicit definition",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 33,
+   "col": 5,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 31,
+   "col": 4,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 32,
+   "col": 5,
+   "label": "loop invariant entry",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 30,
+   "col": 5,
+   "label": "loop variant non-negative",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 34,
+   "col": 12,
+   "label": "array bounds",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 33,
+   "col": 5,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 31,
+   "col": 4,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 32,
+   "col": 5,
+   "label": "loop invariant preservation",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 30,
+   "col": 5,
+   "label": "loop variant decreases",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  },
+  {
+   "line": 24,
+   "col": 1,
+   "label": "code agrees with explicit definition",
+   "status": "proved",
+   "engine": null
+  },
+  {
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT",
+   "status": "proved",
+   "engine": "proof engine: agent+kernel"
+  }
+ ]
+}

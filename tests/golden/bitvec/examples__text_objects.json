@@ -1,0 +1,14 @@
+{
+ "file": "examples/text_objects.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 19,
+   "col": 25
+  }
+ ]
+}

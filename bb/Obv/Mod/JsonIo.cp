@@ -6,7 +6,7 @@ MODULE ObvJsonIo;
 	Ограничения: ключи пишутся в порядке документа (вход уже отсортирован),
 	вещественные числа и не-ASCII строки побайтно не сверяются (M7). *)
 
-	IMPORT S := SYSTEM, Files, JsonBase, JsonDom, JsonWrite, ObvBuf;
+	IMPORT S := SYSTEM, Files, JsonBase, JsonDom, JsonWrite, ObvBuf, ObvLibc;
 
 	PROCEDURE Split (IN path: ARRAY OF CHAR; OUT loc: Files.Locator; OUT name: Files.Name);
 		VAR i, k: INTEGER; dir: ARRAY 1024 OF CHAR;
@@ -34,21 +34,33 @@ MODULE ObvJsonIo;
 	END IsDir;
 
 	PROCEDURE ReadFile* (IN path: ARRAY OF CHAR; out: ObvBuf.Buffer): BOOLEAN;
-	(** Дописать в out содержимое файла. *)
-		VAR loc: Files.Locator; name: Files.Name; f: Files.File; r: Files.Reader;
-			bytes: POINTER TO ARRAY OF BYTE; n: INTEGER;
+	(** Дописать в out содержимое файла. Через libc open/read: HostFiles этой сборки
+		BlackBox отдаёт длину файла по модулю 65536 (файлы от 64 КиБ, кэш лемм M7). *)
+		VAR p: POINTER TO ARRAY OF SHORTCHAR; buf: ARRAY 65536 OF SHORTCHAR; fd, i, r: INTEGER; n: LONGINT;
 	BEGIN
 		ASSERT(out # NIL, 20);
-		Split(path, loc, name);
-		f := Files.dir.Old(loc, name, Files.shared);
-		IF f = NIL THEN RETURN FALSE END;
-		n := SHORT(f.Length());
-		IF n > 0 THEN
-			NEW(bytes, n); r := f.NewReader(NIL); r.SetPos(0); r.ReadBytes(bytes^, 0, n);
-			out.AddAddr(S.ADR(bytes[0]), n)
+		NEW(p, LEN(path$) * 3 + 1);
+		(* путь в UTF-8 *)
+		i := 0; r := 0;
+		WHILE path[i] # 0X DO
+			IF path[i] < 80X THEN p[r] := SHORT(path[i]); INC(r)
+			ELSIF path[i] < 800X THEN
+				p[r] := SHORT(CHR(0C0H + ORD(path[i]) DIV 64)); p[r + 1] := SHORT(CHR(80H + ORD(path[i]) MOD 64)); INC(r, 2)
+			ELSE
+				p[r] := SHORT(CHR(0E0H + ORD(path[i]) DIV 4096)); p[r + 1] := SHORT(CHR(80H + ORD(path[i]) DIV 64 MOD 64));
+				p[r + 2] := SHORT(CHR(80H + ORD(path[i]) MOD 64)); INC(r, 3)
+			END;
+			INC(i)
 		END;
-		f.Close;
-		RETURN TRUE
+		p[r] := 0X;
+		fd := ObvLibc.open(S.ADR(p[0]), 0, 0);
+		IF fd < 0 THEN RETURN FALSE END;
+		REPEAT
+			n := ObvLibc.read(fd, S.ADR(buf[0]), LEN(buf));
+			IF n > 0 THEN out.AddBytes(buf, 0, SHORT(n)) END
+		UNTIL n <= 0;
+		r := ObvLibc.close(fd);
+		RETURN n = 0
 	END ReadFile;
 
 	PROCEDURE WriteFile* (IN path: ARRAY OF CHAR; IN data: ARRAY OF SHORTCHAR; len: INTEGER): BOOLEAN;

@@ -1,0 +1,164 @@
+{
+ "file": "examples/binary_search_spec.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 17,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 15,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 16,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 14,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 18,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 18,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 17,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "unknown",
+   "line": 15,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 16,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 14,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "IsSorted",
+   "status": "proved",
+   "line": 8,
+   "col": 1,
+   "label": "code agrees with explicit definition"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 33,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 31,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 32,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 30,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 34,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 33,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllLess",
+   "status": "unknown",
+   "line": 31,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 32,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 30,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllLess",
+   "status": "proved",
+   "line": 24,
+   "col": 1,
+   "label": "code agrees with explicit definition"
+  },
+  {
+   "proc": "BinarySearchStep",
+   "status": "unknown",
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

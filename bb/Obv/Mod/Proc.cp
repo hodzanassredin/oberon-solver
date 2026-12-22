@@ -21,7 +21,9 @@ MODULE ObvProc;
 			toChild, fromChild: INTEGER;
 			argv: ARRAY maxArgs OF Arg;
 			argc: INTEGER;
-			pending: ObvBuf.Buffer	(* прочитанное после маркера *)
+			pending: ObvBuf.Buffer;	(* прочитанное после маркера *)
+			newSession*: BOOLEAN;	(** setsid в дочернем: Kill убивает всю группу (start_new_session) *)
+			stderrPath: Arg	(* # NIL: stderr дочернего — в этот файл *)
 		END;
 
 	VAR
@@ -42,6 +44,7 @@ MODULE ObvProc;
 		NEW(p); p.pid := 0; p.running := FALSE; p.exitCode := -1;
 		p.toChild := -1; p.fromChild := -1;
 		p.argv[0] := Utf8(exe); p.argc := 1; p.pending := ObvBuf.New();
+		p.newSession := FALSE; p.stderrPath := NIL;
 		RETURN p
 	END New;
 
@@ -50,6 +53,13 @@ MODULE ObvProc;
 		ASSERT(~p.running & (p.pid = 0), 20); ASSERT(p.argc < maxArgs - 1, 21);
 		p.argv[p.argc] := Utf8(a); INC(p.argc)
 	END AddArg;
+
+	PROCEDURE (p: Process) SetStderrFile* (IN path: ARRAY OF CHAR), NEW;
+	(** stderr дочернего процесса — в файл path (усекается) *)
+	BEGIN
+		ASSERT(~p.running & (p.pid = 0), 20);
+		p.stderrPath := Utf8(path)
+	END SetStderrFile;
 
 	PROCEDURE (p: Process) Start* (): BOOLEAN, NEW;
 	(** fork + execvp. TRUE — процесс создан; если exec не удался, дочерний
@@ -67,6 +77,11 @@ MODULE ObvProc;
 		IF C.pipe(S.ADR(out)) # 0 THEN res := C.close(inp[0]); res := C.close(inp[1]); RETURN FALSE END;
 		pid := C.fork();
 		IF pid = 0 THEN
+			IF p.newSession THEN res := C.setsid() END;
+			IF p.stderrPath # NIL THEN
+				res := C.open(S.ADR(p.stderrPath[0]), C.OWRONLY + C.OCREAT + C.OTRUNC, 384);
+				IF res >= 0 THEN res := C.dup2(res, 2) END
+			END;
 			res := C.dup2(inp[0], 0); res := C.dup2(out[1], 1);
 			res := C.close(inp[0]); res := C.close(inp[1]); res := C.close(out[0]); res := C.close(out[1]);
 			res := C.execvp(av[0], S.ADR(av)); C._exit(127)
@@ -181,12 +196,56 @@ MODULE ObvProc;
 	BEGIN
 		p.CloseInput;
 		IF p.running THEN
+			IF p.newSession THEN r := C.kill(-p.pid, C.SIGKILL) END;
 			r := C.kill(p.pid, C.SIGKILL);
 			st := 0; r := C.waitpid(p.pid, S.ADR(st), 0);
 			IF r = p.pid THEN p.Reap(st) ELSE p.running := FALSE END
 		END;
 		IF p.fromChild >= 0 THEN r := C.close(p.fromChild); p.fromChild := -1 END
 	END Kill;
+
+	PROCEDURE (p: Process) Communicate* (IN input: ARRAY OF SHORTCHAR; n, timeoutMs: INTEGER; out: ObvBuf.Buffer): INTEGER, NEW;
+	(** Popen.communicate(input, timeout): записать n байт input и закрыть stdin, читать stdout
+		до конца и дождаться выхода. ok — процесс завершён (exitCode); timeout — срок вышел
+		(процесс жив, вызывающий делает Kill); error — сбой poll/read. *)
+		VAR buf: ARRAY chunk OF SHORTCHAR; pfd: ARRAY 2 OF C.PollFd; deadline, now: LONGINT; w, rd: LONGINT;
+			done, r, k, wait: INTEGER;
+	BEGIN
+		ASSERT(out # NIL, 20); ASSERT((n >= 0) & (n <= LEN(input)), 21);
+		deadline := Services.Ticks() + timeoutMs; done := 0;
+		IF p.toChild >= 0 THEN r := C.fcntl(p.toChild, C.FSETFL, C.ONONBLOCK) END;
+		IF n = 0 THEN p.CloseInput END;
+		WHILE (p.toChild >= 0) OR (p.fromChild >= 0) DO
+			now := Services.Ticks();
+			IF now >= deadline THEN RETURN timeout END;
+			k := 0;
+			IF p.toChild >= 0 THEN pfd[k].fd := p.toChild; pfd[k].events := C.POLLOUT; pfd[k].revents := 0; INC(k) END;
+			IF p.fromChild >= 0 THEN pfd[k].fd := p.fromChild; pfd[k].events := C.POLLIN; pfd[k].revents := 0; INC(k) END;
+			r := C.poll(S.ADR(pfd[0]), k, SHORT(MIN(deadline - now, 1000)));
+			IF r > 0 THEN
+				k := 0;
+				IF p.toChild >= 0 THEN
+					IF pfd[0].revents # 0 THEN
+						w := C.write(p.toChild, S.ADR(input[done]), n - done);
+						IF w > 0 THEN INC(done, SHORT(w)) ELSE p.CloseInput END;
+						IF done >= n THEN p.CloseInput END
+					END;
+					k := 1
+				END;
+				IF (p.fromChild >= 0) & (k < 2) & (pfd[k].revents # 0) THEN
+					rd := C.read(p.fromChild, S.ADR(buf[0]), chunk);
+					IF rd > 0 THEN out.AddBytes(buf, 0, SHORT(rd))
+					ELSIF rd = 0 THEN r := C.close(p.fromChild); p.fromChild := -1
+					ELSE RETURN error
+					END
+				END
+			END
+		END;
+		now := Services.Ticks();
+		wait := SHORT(MAX(0, deadline - now));
+		IF ~p.Wait(wait) THEN RETURN timeout END;
+		RETURN ok
+	END Communicate;
 
 	PROCEDURE (p: Process) Close* (timeoutMs: INTEGER), NEW;
 	(** Закрыть stdin, дать процессу timeoutMs мс на выход, затем Kill. *)

@@ -19,7 +19,17 @@ MODULE ObvCli;
 	«unsupported: причина». *)
 
 	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
-		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety;
+		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
+		ObvAgent, ObvCertify;
+
+	VAR
+		engine: ObvEngine.Engine;	(* движок доказательств verify (M7); NIL — --safety, --bitvec, --smt *)
+		agentCmd: ObvStr.Str;	(* --agent-cmd (файлом от bin/obv), NIL — встроенный агент *)
+		agentTimeoutMs: INTEGER;	(* --agent-timeout-ms *)
+		bitvecFlag: ARRAY 32 OF CHAR;	(* --bitvec[=W] как задан (поле flags JSON), "" — нет *)
+		bitvecWidth: INTEGER;	(* 0 — математические целые *)
+		certifier: ObvCertify.Certifier;	(* --certify (bin/obv передаёт --cvc5, --carcara, --certify-dir), NIL — нет *)
+		showReasons: BOOLEAN;	(* --reasons: поле reason у обязательств (сверка с движком Python, M7) *)
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; n: INTEGER;
@@ -176,19 +186,175 @@ MODULE ObvCli;
 		b.Char('"')
 	END JsonStr;
 
+	PROCEDURE Quantified (IN t: ARRAY OF CHAR): BOOLEAN;
+	(* _QUANTIFIER_RE: \((?:forall|exists)\b *)
+		VAR i, k: INTEGER; ch: CHAR;
+	BEGIN
+		i := 0;
+		WHILE t[i] # 0X DO
+			IF t[i] = "(" THEN
+				IF (t[i + 1] = "f") & (t[i + 2] = "o") & (t[i + 3] = "r") & (t[i + 4] = "a") & (t[i + 5] = "l") & (t[i + 6] = "l") THEN k := i + 7
+				ELSIF (t[i + 1] = "e") & (t[i + 2] = "x") & (t[i + 3] = "i") & (t[i + 4] = "s") & (t[i + 5] = "t") & (t[i + 6] = "s") THEN k := i + 7
+				ELSE k := -1
+				END;
+				IF k > 0 THEN
+					ch := t[k];
+					IF ~(((ch >= "a") & (ch <= "z")) OR ((ch >= "A") & (ch <= "Z")) OR ((ch >= "0") & (ch <= "9")) OR (ch = "_") OR (ch >= 80X)) THEN
+						RETURN TRUE
+					END
+				END
+			END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END Quantified;
+
+	PROCEDURE HasQuantifier (o: ObvVc.Obligation): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF Quantified(o.goal^) THEN RETURN TRUE END;
+		FOR i := 0 TO o.asm.len - 1 DO IF Quantified(o.asm.Get(i)^) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END HasQuantifier;
+
+	PROCEDURE ErrorTypeName (kind: INTEGER): ObvStr.Str;
+	BEGIN
+		CASE kind OF
+		| ObvFol.valueError: RETURN ObvStr.New("ValueError")
+		| ObvFol.kernelError: RETURN ObvStr.New("KernelError")
+		| ObvFol.oracleError: RETURN ObvStr.New("OracleError")
+		| ObvFol.keyError: RETURN ObvStr.New("KeyError")
+		| ObvFol.typeError: RETURN ObvStr.New("TypeError")
+		| ObvFol.runtimeError: RETURN ObvStr.New("RuntimeError")
+		| ObvFol.attributeError: RETURN ObvStr.New("AttributeError")
+		| ObvFol.conversionError: RETURN ObvStr.New("FolConversionError")
+		| ObvFol.timeoutError: RETURN ObvStr.New("TimeoutError")
+		ELSE RETURN ObvStr.New("Exception")
+		END
+	END ErrorTypeName;
+
+	PROCEDURE Direct (rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; OUT reason: ObvStr.Str): INTEGER;
+	(* check_obligation: OBJINV_TIMEOUT_MS для «object invariant ...» *)
+		VAR st: INTEGER;
+	BEGIN
+		IF (ObvStr.Len(o.label^) >= 16) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 16), "object invariant") THEN solver.timeoutMs := 4000 ELSE solver.timeoutMs := 10000 END;
+		st := solver.Check(rep.builder, o.asm, o.goal); reason := solver.reason;
+		IF (st = ObvSmt.unknown) & (reason = NIL) THEN reason := ObvStr.New("unknown") END;
+		solver.timeoutMs := 10000;
+		RETURN st
+	END Direct;
+
+	PROCEDURE Joined (direct, text: ObvStr.Str): ObvStr.Str;
+	BEGIN
+		IF (direct # NIL) & (direct^ # "") THEN RETURN ObvFol.Cat(direct^, "; ", text^, "") END;
+		RETURN text
+	END Joined;
+
+	PROCEDURE Contains (IN t, sub: ARRAY OF CHAR): BOOLEAN;
+		VAR i, k: INTEGER;
+	BEGIN
+		i := 0;
+		WHILE t[i] # 0X DO
+			k := 0; WHILE (sub[k] # 0X) & (t[i + k] = sub[k]) DO INC(k) END;
+			IF sub[k] = 0X THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN sub = ""
+	END Contains;
+
+	PROCEDURE UnknownProof (direct: ObvStr.Str; out: ObvEngine.Outcome): ObvStr.Str;
+	(* _unknown_proof_result *)
+		VAR b: ObvStr.Builder; detail: ObvStr.Str;
+	BEGIN
+		detail := out.message; IF detail^ = "" THEN detail := ObvStr.New("no proof") END;
+		b := ObvStr.NewBuilder(); b.Add("proof engine: ");
+		IF out.attempts # 0 THEN
+			IF Contains(detail^, "agent attempted, no proof") THEN b.AddStr(detail)
+			ELSE b.Add("agent attempted, no proof: "); b.AddStr(detail)
+			END
+		ELSE b.Add("proof engine attempted, no proof: "); b.AddStr(detail)
+		END;
+		IF engine.agent = NIL THEN b.Add("; built-in heuristic agent; use --agent-cmd for an external agent") END;
+		RETURN Joined(direct, b.Done())
+	END UnknownProof;
+
+	PROCEDURE RunEngine (p: ObvPacket.Packet; OUT err: ObvStr.Str): ObvEngine.Outcome;
+	(* _run_proof_engine: сбой движка — текст «Тип: сообщение» *)
+		VAR out: ObvEngine.Outcome;
+	BEGIN
+		err := NIL; ObvFol.Clear;
+		out := engine.Prove(p);
+		IF out = NIL THEN
+			IF ObvFol.Ok() THEN err := ObvStr.New("Exception: proof engine failed")
+			ELSE err := ObvFol.Cat(ErrorTypeName(ObvFol.errKind)^, ": ", ObvFol.errMsg^, "")
+			END
+		END;
+		ObvFol.Clear;
+		RETURN out
+	END RunEngine;
+
+	PROCEDURE SolveWithEngine (rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver);
+	(* _solve_obligation с движком доказательств (ADR 0010) *)
+		VAR p: ObvPacket.Packet; berr, eerr, reason: ObvStr.Str; out: ObvEngine.Outcome; st: INTEGER; quant: BOOLEAN;
+	BEGIN
+		quant := HasQuantifier(o);
+		IF quant THEN
+			p := ObvSmtFol.PacketFor(o.asm, o.goal, ObvVc.ReportDecls(rep), rep.named, rep.specDefs, berr);
+			IF p # NIL THEN
+				out := RunEngine(p, eerr);
+				IF (out # NIL) & (out.status^ = "proved") THEN
+					o.SetResult(ObvSmt.proved, FALSE, ObvFol.Cat("proof engine: ", out.method^, "", "")); RETURN
+				END;
+				st := Direct(rep, o, solver, reason);
+				IF st # ObvSmt.unknown THEN o.SetResult(st, FALSE, reason)
+				ELSIF out # NIL THEN o.SetResult(ObvSmt.unknown, FALSE, UnknownProof(reason, out))
+				ELSIF eerr # NIL THEN o.SetResult(ObvSmt.unknown, FALSE, Joined(reason, ObvFol.Cat("proof engine crashed: ", eerr^, "", "")))
+				ELSE o.SetResult(st, FALSE, reason)
+				END;
+				RETURN
+			END;
+			st := Direct(rep, o, solver, reason);
+			IF (st = ObvSmt.unknown) & (berr # NIL) THEN reason := Joined(reason, ObvFol.Cat("proof fallback unavailable: ", berr^, "", "")) END;
+			o.SetResult(st, FALSE, reason); RETURN
+		END;
+		st := Direct(rep, o, solver, reason);
+		IF st # ObvSmt.unknown THEN o.SetResult(st, FALSE, reason); RETURN END;
+		(* бескванторный «unknown» z3 тоже предлагается движку *)
+		p := ObvSmtFol.PacketFor(o.asm, o.goal, ObvVc.ReportDecls(rep), rep.named, rep.specDefs, berr);
+		IF p = NIL THEN
+			IF berr # NIL THEN reason := Joined(reason, ObvFol.Cat("proof fallback unavailable: ", berr^, "", "")) END;
+			o.SetResult(st, FALSE, reason); RETURN
+		END;
+		out := RunEngine(p, eerr);
+		IF (out # NIL) & (out.status^ = "proved") THEN
+			o.SetResult(ObvSmt.proved, FALSE, ObvFol.Cat("proof engine (UNKNOWN fallback): ", out.method^, "", ""))
+		ELSIF out # NIL THEN o.SetResult(ObvSmt.unknown, FALSE, UnknownProof(reason, out))
+		ELSIF eerr # NIL THEN o.SetResult(ObvSmt.unknown, FALSE, Joined(reason, ObvFol.Cat("proof engine crashed: ", eerr^, "", "")))
+		ELSE o.SetResult(st, FALSE, reason)
+		END
+	END SolveWithEngine;
+
+	PROCEDURE NewEngine (solver: ObvSmt.Solver; IN z3: ARRAY OF CHAR);
+	(* verify_module: ProofEngine(agent, timeout_ms решателя, agent_timeout_s) *)
+	BEGIN
+		IF bitvecWidth > 0 THEN engine := NIL; RETURN END;	(* proof pipeline disabled in --bitvec mode *)
+		engine := ObvEngine.NewEngine(solver, z3); engine.timeoutMs := 10000;
+		engine.agentTimeoutMs := agentTimeoutMs;
+		IF agentCmd # NIL THEN engine.agent := ObvAgent.NewExternal(agentCmd^, agentTimeoutMs) END
+	END NewEngine;
+
 	PROCEDURE SolveReport (rep: ObvVc.Report; solver: ObvSmt.Solver);
-	(* _solve_obligation по всем обязательствам отчёта *)
+	(* _solve_obligation по всем обязательствам отчёта; движок доказательств — если engine # NIL
+		(не --safety и не --bitvec) и в построителе нет абстракций *)
 		VAR j, k, st, est: INTEGER; o: ObvVc.Obligation; sel, exact, descs: ObvAst.Names; cand: BOOLEAN; reason, d: ObvStr.Str;
 			b: ObvStr.Builder;
 	BEGIN
 		FOR j := 0 TO rep.obligations.len - 1 DO
 			o := rep.obligations.Get(j)(ObvVc.Obligation);
 			IF o.forced # NIL THEN o.SetStatus(ObvSmt.unknown)
+			ELSIF (engine # NIL) & (rep.builder.abstractions.len = 0) THEN SolveWithEngine(rep, o, solver)
 			ELSE
-				(* check_obligation: OBJINV_TIMEOUT_MS для «object invariant ...» *)
-				IF (ObvStr.Len(o.label^) >= 16) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 16), "object invariant") THEN solver.timeoutMs := 4000 ELSE solver.timeoutMs := 10000 END;
-				st := solver.Check(rep.builder, o.asm, o.goal); cand := FALSE; reason := solver.reason;
-				IF (st = ObvSmt.unknown) & (reason = NIL) THEN reason := ObvStr.New("unknown") END;
+				st := Direct(rep, o, solver, reason); cand := FALSE;
 				IF (st = ObvSmt.failed) & (rep.builder.abstractions.len > 0) THEN
 					(* _solve_with_abstractions: модель с выключенными абстракциями — настоящий контрпример *)
 					sel := rep.builder.UsedAbstractions(o.asm, o.goal);
@@ -345,7 +511,7 @@ MODULE ObvCli;
 			err := ObvTypes.err
 		END;
 		IF err # NIL THEN ObvErrors.Format(err, out); out.Char(0AX); RETURN 2 END;
-		ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000);
+		ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); engine := NIL;
 		res := ObvVc.VerifySafety(info, solver, unroll, assumeTerm, keepGoing);
 		IF res.unsupported # NIL THEN
 			solver.Close; out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX); RETURN 3
@@ -373,13 +539,13 @@ MODULE ObvCli;
 		out: ObvStr.Builder): INTEGER;
 	(** verify в JSON (или печать запросов при smt); результат — код выхода, 3 — вне подмножества.
 		--pure: перебор кандидатов decreases идёт с z3 и при smt (печатаются запросы итогового раунда). *)
-		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, exit, n: INTEGER;
+		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, exit, n, k: INTEGER;
 			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
 			reps: ObvAst.List;
 	BEGIN
 		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
 		IF pure THEN
-			ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000);
+			ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); NewEngine(solver, z3);
 			VerifyPure(src, stubs, overflow, solver, info, res, reps, err)
 		ELSE
 			ObvO7Parse.ParseModule(src, m, err);
@@ -409,8 +575,9 @@ MODULE ObvCli;
 			RETURN 0
 		END;
 		out.Add("{"); out.Char(0AX); out.Add(' "file": '); JsonStr(out, ObvStr.New(name)); out.Char(","); out.Char(0AX);
-		IF overflow OR pure THEN
+		IF overflow OR pure OR (bitvecWidth > 0) THEN
 			out.Add(' "flags": ['); out.Char(0AX);
+			IF bitvecWidth > 0 THEN out.Add('  "'); out.Add(bitvecFlag); out.Char('"'); IF overflow OR pure THEN out.Char(",") END; out.Char(0AX) END;
 			IF pure THEN out.Add('  "--pure"'); IF overflow THEN out.Char(",") END; out.Char(0AX) END;
 			IF overflow THEN out.Add('  "--check-overflow"'); out.Char(0AX) END;
 			out.Add(" ],")
@@ -423,7 +590,7 @@ MODULE ObvCli;
 		(* вердикты считаются до печати exit *)
 		IF err = NIL THEN
 			IF reps = NIL THEN
-				ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000);
+				ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); NewEngine(solver, z3);
 				FOR i := 0 TO res.reports.len - 1 DO SolveReport(res.reports.Get(i)(ObvVc.Report), solver) END;
 				ObvVc.ApplyHelperDependencies(info, res);
 				reps := res.reports
@@ -457,7 +624,12 @@ MODULE ObvCli;
 					out.Add('   "status": '); JsonStr(out, status); out.Char(","); out.Char(0AX);
 					out.Add('   "line": '); out.Int(o.line); out.Char(","); out.Char(0AX);
 					out.Add('   "col": '); out.Int(o.col); out.Char(","); out.Char(0AX);
-					out.Add('   "label": '); JsonStr(out, o.label); out.Char(0AX);
+					out.Add('   "label": '); JsonStr(out, o.label);
+					IF showReasons THEN
+						out.Char(","); out.Char(0AX); out.Add('   "reason": ');
+						IF o.reason # NIL THEN JsonStr(out, o.reason) ELSE out.Add("null") END
+					END;
+					out.Char(0AX);
 					out.Add("  }"); DEC(n); IF n > 0 THEN out.Char(",") END; out.Char(0AX)
 				END
 			END;
@@ -470,19 +642,49 @@ MODULE ObvCli;
 			out.Add('   "col": '); out.Int(err.col); out.Char(0AX); out.Add("  }"); out.Char(0AX); out.Add(" ]")
 		ELSE out.Add(' "errors": []')
 		END;
+		IF certifier # NIL THEN
+			IF err = NIL THEN
+				FOR i := 0 TO reps.len - 1 DO
+					rep := reps.Get(i)(ObvVc.Report);
+					FOR j := 0 TO rep.obligations.len - 1 DO
+						o := rep.obligations.Get(j)(ObvVc.Obligation);
+						IF (o.status = ObvSmt.proved) & rep.noBuilder THEN certifier.NoQuery
+						ELSIF o.status = ObvSmt.proved THEN
+							ObvSmt.SetBitvec(bitvecWidth);
+							k := certifier.Obligation(rep.builder, o.asm, o.goal, o.reason, bitvecWidth > 0)
+						END
+					END
+				END
+			END;
+			out.Char(","); out.Char(0AX); out.Add(' "certify": '); JsonStr(out, certifier.Summary())
+		END;
 		out.Char(0AX); out.Add("}"); out.Char(0AX);
 		RETURN exit
 	END VerifySource;
 
+	PROCEDURE Nat (IN t: ARRAY OF CHAR; OUT x: INTEGER): BOOLEAN;
+		VAR k: INTEGER;
+	BEGIN
+		x := 0; k := 0; IF t = "" THEN RETURN FALSE END;
+		WHILE t[k] # 0X DO
+			IF (t[k] < "0") OR (t[k] > "9") OR (x > 100000000) THEN RETURN FALSE END;
+			x := x * 10 + ORD(t[k]) - ORD("0"); INC(k)
+		END;
+		RETURN TRUE
+	END Nat;
+
 	PROCEDURE Verify*;
 		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st, unroll, k: INTEGER; overflow, smt, pure: BOOLEAN;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
-			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN;
+			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
+			certify: BOOLEAN; cvc5, carcara, certDir: ARRAY 2048 OF CHAR;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
 		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
+		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
+		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := "";
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--safety" THEN safety := TRUE
@@ -498,6 +700,22 @@ MODULE ObvCli;
 					unroll := unroll * 10 + ORD(tok[k]) - ORD("0"); INC(k)
 				END
 			ELSIF tok = "--annotations" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; layers.Add(ObvStr.New(tok))
+			ELSIF tok = "--agent-cmd-file" THEN
+				Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END;
+				raw := ObvBuf.New(); IF ~ObvJsonIo.ReadFile(tok, raw) THEN ObvRun.SetStatus(2); RETURN END;
+				agentCmd := ObvStr.Decode(raw, TRUE)
+			ELSIF tok = "--agent-timeout-ms" THEN
+				Token(par, i, tok); IF ~Nat(tok, k) OR (k <= 0) THEN ObvRun.SetStatus(2); RETURN END; agentTimeoutMs := k
+			ELSIF tok = "--reasons" THEN showReasons := TRUE
+			ELSIF tok = "--certify" THEN certify := TRUE
+			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
+			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
+			ELSIF tok = "--certify-dir" THEN Token(par, i, certDir)
+			ELSIF tok = "--bitvec" THEN bitvecFlag := tok$; bitvecWidth := 32
+			ELSIF (tok[0] = "-") & (tok[1] = "-") & (tok[2] = "b") & (tok[3] = "i") & (tok[4] = "t") & (tok[5] = "v") & (tok[6] = "e")
+				& (tok[7] = "c") & (tok[8] = "=") THEN
+				bitvecFlag := tok$; k := 0; WHILE (tok[9 + k] # 0X) & (k < 20) DO w[k] := tok[9 + k]; INC(k) END; w[k] := 0X;
+				IF ~Nat(w, bitvecWidth) OR (bitvecWidth <= 0) OR (bitvecWidth > 62) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--check-overflow" THEN overflow := TRUE
 			ELSIF tok = "--smt" THEN smt := TRUE
 			ELSIF tok = "--pure" THEN pure := TRUE
@@ -508,10 +726,21 @@ MODULE ObvCli;
 		END;
 		out := ObvStr.NewBuilder();
 		IF safety & (pure OR (layers.len > 0) & pure) THEN ObvRun.SetStatus(2); RETURN END;
-		IF ReadText(in, src) THEN
+		IF certify THEN
+			IF (cvc5 = "") OR (certDir = "") OR safety OR smt THEN ObvRun.SetStatus(2); RETURN END;
+			certifier := ObvCertify.New(cvc5, carcara, certDir, 10000)
+		END;
+		IF (bitvecWidth > 0) & (safety OR overflow) THEN
+			IF safety THEN out.Add("error: --safety models 32-bit INTEGER itself and cannot be combined with --bitvec")
+			ELSE out.Add("error: --check-overflow works on mathematical integers; do not combine it with --bitvec")
+			END;
+			out.Char(0AX); st := 2
+		ELSIF ReadText(in, src) THEN
+			ObvSmt.SetBitvec(bitvecWidth); ObvVc.SetBitvec(bitvecWidth > 0);
 			IF safety THEN st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out)
 			ELSE st := VerifySource(src, name, overflow, smt, pure, stubs, layers, out)
-			END
+			END;
+			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE)
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		bytes := ObvBuf.New(); out.Encode(bytes);

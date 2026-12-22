@@ -1,0 +1,17 @@
+{
+ "file": "examples/function.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "AddOne",
+   "status": "proved",
+   "line": 5,
+   "col": 8,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

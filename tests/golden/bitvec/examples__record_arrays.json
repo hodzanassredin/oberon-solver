@@ -1,0 +1,192 @@
+{
+ "file": "examples/record_arrays.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "SetKey",
+   "status": "proved",
+   "line": 22,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SetKey",
+   "status": "proved",
+   "line": 22,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SetKey",
+   "status": "proved",
+   "line": 20,
+   "col": 12,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 27,
+   "col": 30,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "MoveAt",
+   "status": "proved",
+   "line": 36,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "MoveAt",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "precondition #1 of Move"
+  },
+  {
+   "proc": "MoveAt",
+   "status": "proved",
+   "line": 36,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "MoveAt",
+   "status": "proved",
+   "line": 34,
+   "col": 39,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 44,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 44,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 44,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 44,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 41,
+   "col": 31,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind [m: CopyMsg]",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind [m: CopyMsg]",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind [m: CopyMsg]",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind [m: MoveMsg]",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind [m: MoveMsg]",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind [m: MoveMsg]",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kind",
+   "status": "proved",
+   "line": 48,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Handle [m: CopyMsg]",
+   "status": "proved",
+   "line": 60,
+   "col": 25,
+   "label": "type guard"
+  },
+  {
+   "proc": "Handle [m: CopyMsg]",
+   "status": "proved",
+   "line": 60,
+   "col": 25,
+   "label": "type guard"
+  },
+  {
+   "proc": "Handle",
+   "status": "proved",
+   "line": 60,
+   "col": 25,
+   "label": "type guard"
+  },
+  {
+   "proc": "Handle",
+   "status": "proved",
+   "line": 60,
+   "col": 25,
+   "label": "type guard"
+  }
+ ],
+ "errors": []
+}

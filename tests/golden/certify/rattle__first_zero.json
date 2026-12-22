@@ -1,0 +1,7 @@
+{
+ "file": "examples/rattle/first_zero.obn",
+ "flags": [
+  "--check-overflow"
+ ],
+ "summary": "certify: 11 proved obligation(s); doubly confirmed (Z3 + cvc5): 1 [Alethe proof checked by carcara: 0 valid, 1 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 10"
+}

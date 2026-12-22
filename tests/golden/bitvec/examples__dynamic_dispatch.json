@@ -1,0 +1,122 @@
+{
+ "file": "examples/dynamic_dispatch.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "AddOne",
+   "status": "proved",
+   "line": 19,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AddSome",
+   "status": "failed",
+   "line": 26,
+   "col": 14,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AddSome",
+   "status": "failed",
+   "line": 26,
+   "col": 14,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 37,
+   "col": 26,
+   "label": "precondition #1 of AddSome follows from the contract of Step"
+  },
+  {
+   "proc": "Init",
+   "status": "failed",
+   "line": 37,
+   "col": 26,
+   "label": "postcondition #1 of Step follows from the contract of AddSome"
+  },
+  {
+   "proc": "Init",
+   "status": "failed",
+   "line": 37,
+   "col": 49,
+   "label": "postcondition #1 of Step follows from the contract of AddOne"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 34,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 34,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 45,
+   "col": 15,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 45,
+   "col": 15,
+   "label": "precondition #1 of Step"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 42,
+   "col": 26,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 43,
+   "col": 8,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 53,
+   "col": 3,
+   "label": "precondition #1 of Advance"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 54,
+   "col": 3,
+   "label": "precondition #1 of Advance"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "precondition #1 of Advance"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 49,
+   "col": 15,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

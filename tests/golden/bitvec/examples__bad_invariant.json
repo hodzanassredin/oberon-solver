@@ -1,0 +1,24 @@
+{
+ "file": "examples/bad_invariant.obn",
+ "flags": [
+  "--bitvec"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Break",
+   "status": "failed",
+   "line": 16,
+   "col": 4,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Break",
+   "status": "proved",
+   "line": 14,
+   "col": 1,
+   "label": "type invariant Counter"
+  }
+ ],
+ "errors": []
+}

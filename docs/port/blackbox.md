@@ -42,6 +42,12 @@ OBNC confirmation drivers), `verify --annotations`, `ObvInstrument` + `bin/obv i
 safety goldens `tests/golden/safety` (4/4 cases, verdicts and confirmation classes equal),
 instrument goldens 56/56 byte-identical. Remaining: corpus census in CP (OJB/Texts), proof
 engine and caches (M7).
+M7 done (ADR `docs/adr/0010-m7-proof-stack.md`): proof stack in CP (ObvJson, ObvSha256, ObvFol,
+ObvProof, ObvKernel = "CP kernel" in TCB.md, ObvProofJson, ObvOracle, ObvPacket, ObvAgent,
+ObvEngine, ObvSmtFol, ObvSpecFol, ObvProveCli, ObvCertify), `bin/obv prove`, engine routing in
+`verify`, `verify --bitvec[=W]`, `--certify`, `--reasons`, `--agent-cmd`; lemma caches
+byte-identical to Python; goldens `tests/golden/{proof,bitvec,certify}`, tests
+`tests/test_bb_proof.py`. Remaining: CP-input role source (M8), retiring Python (M9).
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 
