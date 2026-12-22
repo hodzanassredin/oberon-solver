@@ -10,7 +10,12 @@ M3 done (ADR `docs/adr/0003-semantics.md`): ObvTypes, ObvScopes, ObvSemCore, Obv
 ObvHelpers, ObvRoles (full), ObvSema, ObvPure, ObvSemDump, `ObvCli.Check` /
 `bin/obv check FILE [--stubs DIR] [--annotations PATH] [--pure]`; semantic dump goldens
 `scripts/golden.py --semantics` (Python twin `oberon_verifier/semdump.py`) ->
-`tests/golden/semantics/` (153/153 byte-identical incl. 57 semantic errors).
+`tests/golden/semantics/` (153/153 byte-identical incl. 62 semantic errors).
+M4 core subset done (ADR `docs/adr/0004-vc-and-goldens.md`): ObvSmt, ObvVc, `ObvCli.Verify` /
+`bin/obv verify FILE [--check-overflow] [--smt]`; SMT-LIB query goldens `scripts/golden.py --smt`
+-> `tests/golden/smt/` (15/41 examples byte-identical queries and identical verdicts; heap,
+helpers, SYSTEM, record arrays, `--pure` remain for M5-M6). Verdict goldens tolerate
+timeout-sensitive cells marked `unknown-or-failed` (never `proved`).
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

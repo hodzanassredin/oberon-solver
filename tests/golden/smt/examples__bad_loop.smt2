@@ -1,0 +1,23 @@
+;; Bad 9:5 loop invariant entry
+(set-logic ALL)
+(set-option :produce-models true)
+(declare-const v_Bad_n Int)
+(assert (>= v_Bad_n 0))
+(assert (not (and (>= 0 0) (<= 0 v_Bad_n))))
+(check-sat)
+;; Bad 9:5 loop invariant preservation
+(set-logic ALL)
+(set-option :produce-models true)
+(declare-const v_Bad_i_loop Int)
+(declare-const v_Bad_n Int)
+(assert (and (>= v_Bad_n 0) (and (>= v_Bad_i_loop 0) (<= v_Bad_i_loop v_Bad_n)) (< v_Bad_i_loop v_Bad_n)))
+(assert (not (and (>= (+ v_Bad_i_loop 1) 0) (<= (+ v_Bad_i_loop 1) v_Bad_n))))
+(check-sat)
+;; Bad 5:3 postcondition #1
+(set-logic ALL)
+(set-option :produce-models true)
+(declare-const v_Bad_i_loop Int)
+(declare-const v_Bad_n Int)
+(assert (and (>= v_Bad_n 0) (and (>= v_Bad_i_loop 0) (<= v_Bad_i_loop v_Bad_n)) (not (< v_Bad_i_loop v_Bad_n))))
+(assert (not (= v_Bad_i_loop 0)))
+(check-sat)

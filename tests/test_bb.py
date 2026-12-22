@@ -115,6 +115,54 @@ class BlackBoxTest(unittest.TestCase):
                     same += 1
             self.assertEqual(same, len(cases))
 
+    def _verify_all(self, smt: bool) -> tuple[object, dict, str]:
+        spec = importlib.util.spec_from_file_location("golden", ROOT / "scripts" / "golden.py")
+        golden = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(golden)
+        tmp = tempfile.mkdtemp()
+        cmds = []
+        for key, path, flags in golden.smt_cases():
+            rel = path.relative_to(ROOT).as_posix()
+            extra = flags + (["--smt"] if smt else [])
+            cmds.append(" ".join([f"ObvCli.Verify {path} {tmp}/{key}.out {rel}"] + extra))
+        res = obv("run", *cmds, timeout=900)
+        self.assertIn(res.returncode, (0, 1), res.stdout + res.stderr)
+        return golden, {key: Path(tmp, f"{key}.out") for key, _, _ in golden.smt_cases()}, tmp
+
+    def test_vc_smt_matches_python_goldens(self) -> None:
+        """M4: ObvCli.Verify --smt prints the same SMT-LIB queries as Python
+        (tests/golden/smt/*.smt2), byte for byte."""
+        golden, outs, _ = self._verify_all(smt=True)
+        for key, out in outs.items():
+            with self.subTest(key=key):
+                self.assertEqual(out.read_bytes(), (golden.SMT_GOLDEN / f"{key}.smt2").read_bytes())
+
+    def test_vc_verdicts_match_goldens(self) -> None:
+        """M4: ObvCli.Verify (z3 through ObvProc) gives the verdict goldens
+        tests/golden/*.json (ADR 0004 matching rule)."""
+        if obv("z3").returncode != 0:
+            self.skipTest("z3 is not available to bin/obv")
+        golden, outs, _ = self._verify_all(smt=False)
+        import json
+        for key, out in outs.items():
+            with self.subTest(key=key):
+                want = json.loads((golden.GOLDEN / f"{key}.json").read_text(encoding="utf-8"))
+                got = json.loads(out.read_text(encoding="utf-8"))
+                self.assertTrue(golden.golden_matches(want, got), f"{got}\n!=\n{want}")
+
+    def test_verify_command(self) -> None:
+        res = obv("verify", "examples/loop.obn")
+        if res.returncode == 1 and "unknown" in res.stdout:
+            self.skipTest("z3 is not available to bin/obv")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, (ROOT / "tests/golden/examples__loop.json").read_text(encoding="utf-8"))
+        res = obv("verify", "tests/sema_bad/duplicate_decl.obn")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn('"errors": [\n  {\n   "line": 3,\n   "col": 5', res.stdout)
+        res = obv("verify", "examples/list_reach.obn")
+        self.assertEqual(res.returncode, 3)
+        self.assertIn("unsupported:", res.stderr)
+
     def test_check_command(self) -> None:
         res = obv("check", "examples/loop.obn")
         self.assertEqual(res.returncode, 0, res.stderr)

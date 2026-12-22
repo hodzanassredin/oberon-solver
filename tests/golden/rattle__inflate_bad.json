@@ -2184,7 +2184,7 @@
   },
   {
    "proc": "Inflate",
-   "status": "unknown",
+   "status": "unknown-or-failed",
    "line": 229,
    "col": 18,
    "label": "precondition #1 of CopyBack"

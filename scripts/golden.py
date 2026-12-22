@@ -10,6 +10,7 @@ these files: "identical" = same verdict per obligation and same lines.
   scripts/golden.py --check    # compare, exit 1 on difference
   scripts/golden.py --print [--check]   # printer goldens (milestone M2)
   scripts/golden.py --semantics [--check]   # semantic dumps (milestone M3)
+  scripts/golden.py --smt [--check]   # SMT-LIB queries of the core subset (milestone M4)
 
 Modes per directory: examples/*.obn default, examples/pure/*.obn --pure,
 examples/rattle/*.obn --check-overflow.  The data are parsed from the CLI
@@ -27,6 +28,20 @@ of oberon_verifier.semdump.check_source (parse + semantic analysis) or the
 first error "L:C: error: message", for every example (pure ones with
 --pure), every tests/parse_bad and tests/sema_bad input and the stub and
 annotation-layer cases of SEMA_SPECIAL.  CP: ObvCli.Check (bin/obv check).
+
+SMT mode (--smt, milestone M4) writes tests/golden/smt/<key>.smt2 for the
+examples of SMT_CASES (the core subset that the CP port ObvVc covers): for
+every obligation, in solving order, a line ";; <proc> L:C <label>" and the
+canonical query SMTBuilder.build_query(assumptions, goal) without a timeout
+option.  CP: ObvCli.Verify ... --smt (bin/obv verify FILE --smt); its text
+must be byte-identical.  CP verdicts (bin/obv verify FILE) are compared with
+the verdict goldens of the same cases (golden_matches).
+
+Verdict goldens are run with the pinned vendor/z3-root z3 (unless --z3 is
+given).  A golden cell may carry the status "unknown-or-failed" (ADR 0004):
+it marks an obligation whose verdict depends on the solver timeout; it
+matches "unknown" or "failed", never "proved".  Every other status must match
+exactly.  Rewriting keeps such a cell while the new verdict is non-proved.
 """
 from __future__ import annotations
 
@@ -56,8 +71,57 @@ SEMA_SPECIAL = [
 	("stub__classformat", "tests/sema/UseCF.obn", ["--stubs", "corpus_layer/stubs/oberonc"]),
 	("stub__none", "tests/sema/UseDisplay.obn", []),
 ]
+SMT_GOLDEN = GOLDEN / "smt"
+# Examples fully covered by the CP verifier (ObvVc, M4): identical SMT text
+# and identical verdicts.  See docs/adr/0004-vc-and-goldens.md.
+SMT_CASES = [
+	"examples__arrays", "examples__bad", "examples__bad_invariant", "examples__bad_loop",
+	"examples__bounded_buffer", "examples__calls", "examples__control_flow", "examples__fn_calls",
+	"examples__function", "examples__globals", "examples__loop", "examples__ring",
+	"examples__ring_invariant", "rattle__first_zero", "rattle__first_zero_bad",
+]
 MODES = {"": [], "pure": ["--pure"], "rattle": ["--check-overflow"]}
 STATUS = {"PASS": "proved", "FAIL": "failed", "UNKNOWN": "unknown"}
+# timeout-sensitive cell (ADR 0004): non-proved, either unknown or failed
+LOOSE = "unknown-or-failed"
+VENDOR_Z3 = ROOT / "vendor" / "z3-root" / "usr" / "bin" / "z3"
+
+
+def pinned_z3(z3: str | None) -> str | None:
+	"""The explicit z3 if given, else the vendored one if present."""
+	if z3:
+		return z3
+	return str(VENDOR_Z3) if VENDOR_Z3.exists() else None
+
+
+def status_matches(want: str, got: str) -> bool:
+	if want == LOOSE:
+		return got in ("unknown", "failed")
+	return want == got
+
+
+def golden_matches(want: dict, got: dict) -> bool:
+	"""Equal except that LOOSE cells accept unknown/failed (never proved)."""
+	wo, go = want.get("obligations", []), got.get("obligations", [])
+	if len(wo) != len(go):
+		return False
+	for a, b in zip(wo, go):
+		if {k: v for k, v in a.items() if k != "status"} != {k: v for k, v in b.items() if k != "status"}:
+			return False
+		if not status_matches(a["status"], b["status"]):
+			return False
+	rest = lambda d: {k: v for k, v in d.items() if k != "obligations"}
+	return rest(want) == rest(got)
+
+
+def keep_loose(old: dict, got: dict) -> dict:
+	"""Carry LOOSE cells of an old golden into a fresh run where still non-proved."""
+	if len(old.get("obligations", [])) != len(got["obligations"]):
+		return got
+	for a, b in zip(old["obligations"], got["obligations"]):
+		if a["status"] == LOOSE and b["status"] != "proved" and a["line"] == b["line"] and a["col"] == b["col"]:
+			b["status"] = LOOSE
+	return got
 HEADER = re.compile(r"^  (?!note: |warning: |SKIPPED |\d+ obligation|\d+ procedure)\S")
 LINE = re.compile(r"^    (PASS|FAIL|UNKNOWN)\s+(\S+):(\d+):(\d+)  (.*)$")
 
@@ -164,11 +228,63 @@ def sema_main(check: bool, only: list[str]) -> int:
 	return 1 if bad else 0
 
 
+def smt_cases() -> list[tuple[str, Path, list[str]]]:
+	return [case for case in cases() if case[0] in SMT_CASES]
+
+
+def smt_case(path: Path, flags: list[str]) -> str:
+	"""Canonical SMT-LIB text of every obligation of *path*, in solving order
+	(no solver is run)."""
+	sys.path.insert(0, str(ROOT))
+	import oberon_verifier.verifier as V
+	from oberon_verifier.parser import parse_module
+	from oberon_verifier.semantics import analyze_module
+	from oberon_verifier.smt import ObligationResult
+
+	out: list[str] = []
+
+	def solve(_solver, _engine, builder, ob):
+		out.append(f";; {ob.proc_name} {ob.pos.line}:{ob.pos.col} {ob.label}\n")
+		out.append(builder.build_query(ob.assumptions, ob.goal))
+		return ObligationResult(ob, "unknown", [])
+
+	saved = V._solve_obligation, V._solve_all
+	V._solve_obligation = solve
+	V._solve_all = lambda s, e, b, obs: [solve(s, e, b, ob) for ob in obs]
+	try:
+		info = analyze_module(parse_module(path.read_text(encoding="utf-8")), str(path))
+		V.verify_module(info, check_overflow="--check-overflow" in flags)
+	finally:
+		V._solve_obligation, V._solve_all = saved
+	return "".join(out)
+
+
+def smt_main(check: bool, only: list[str]) -> int:
+	SMT_GOLDEN.mkdir(parents=True, exist_ok=True)
+	bad = 0
+	for key, path, flags in smt_cases():
+		if only and key not in only:
+			continue
+		got = smt_case(path, flags)
+		target = SMT_GOLDEN / f"{key}.smt2"
+		if check:
+			if not target.exists() or target.read_text(encoding="utf-8") != got:
+				print(f"DIFF {key}")
+				bad += 1
+			else:
+				print(f"ok   {key}")
+		else:
+			target.write_text(got, encoding="utf-8", newline="\n")
+			print(f"wrote {target.relative_to(ROOT)}")
+	return 1 if bad else 0
+
+
 def run_case(path: Path, flags: list[str], z3: str | None = None) -> dict:
 	sys.path.insert(0, str(ROOT))
 	from oberon_verifier.cli import main
 
 	rel = path.relative_to(ROOT).as_posix()
+	z3 = pinned_z3(z3)
 	argv = list(flags) + ([f"--z3={z3}"] if z3 else []) + [str(path)]
 	out, err = io.StringIO(), io.StringIO()
 	with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -197,6 +313,7 @@ def main() -> int:
 	ap.add_argument("--check", action="store_true", help="compare instead of writing")
 	ap.add_argument("--print", action="store_true", help="printer goldens (tests/golden/print)")
 	ap.add_argument("--semantics", action="store_true", help="semantic dumps (tests/golden/semantics)")
+	ap.add_argument("--smt", action="store_true", help="SMT-LIB query goldens (tests/golden/smt)")
 	ap.add_argument("--z3", default=None)
 	ap.add_argument("only", nargs="*", help="golden keys to restrict to")
 	args = ap.parse_args()
@@ -204,6 +321,8 @@ def main() -> int:
 		return print_main(args.check, args.only)
 	if args.semantics:
 		return sema_main(args.check, args.only)
+	if args.smt:
+		return smt_main(args.check, args.only)
 	GOLDEN.mkdir(parents=True, exist_ok=True)
 	bad = 0
 	for key, path, flags in cases():
@@ -213,12 +332,15 @@ def main() -> int:
 		target = GOLDEN / f"{key}.json"
 		text = json.dumps(got, indent=1, ensure_ascii=False) + "\n"
 		if args.check:
-			if not target.exists() or json.loads(target.read_text(encoding="utf-8")) != got:
+			if not target.exists() or not golden_matches(json.loads(target.read_text(encoding="utf-8")), got):
 				print(f"DIFF {key}")
 				bad += 1
 			else:
 				print(f"ok   {key}")
 		else:
+			if target.exists():
+				got = keep_loose(json.loads(target.read_text(encoding="utf-8")), got)
+				text = json.dumps(got, indent=1, ensure_ascii=False) + "\n"
 			target.write_text(text, encoding="utf-8")
 			print(f"wrote {target.relative_to(ROOT)} ({len(got['obligations'])} obligations, exit {got['exit']})")
 	return 1 if bad else 0

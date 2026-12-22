@@ -7,6 +7,9 @@
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
 #   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure]
 #                                                  # семантика и печать (ObvCli.Check, M3)
+#   bin/obv verify FILE [--check-overflow] [--smt]
+#                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
+#                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 #
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
@@ -93,6 +96,25 @@ case "$cmd" in
 		if [ "$rc" -eq 0 ]; then cat "$res"
 		else sed -e "s|^error: |$file: error: |;t" -e "s|^|$file:|" "$res" >&2
 		fi
+		exit "$rc";;
+	verify)
+		[ $# -ge 1 ] || { echo "obv: verify: нужен файл" >&2; exit 2; }
+		file="$1"; shift
+		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
+		flags=""
+		for f in "$@"; do
+			case "$f" in
+				--check-overflow|--smt) flags="$flags $f";;
+				*) echo "obv: verify: неизвестный флаг $f" >&2; exit 2;;
+			esac
+		done
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-verify.XXXXXX")"
+		trap 'rm -f "$out" "$res"' EXIT
+		printf 'ObvCli.Verify %s %s %s%s\nObvRun.Exit\n' "$src" "$res" "$file" "$flags" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		if [ "$rc" -eq 3 ]; then cat "$res" >&2; else cat "$res"; fi
 		exit "$rc";;
 	test)
 		printf 'Obv_devMain.Load\nUnitRunner.Run Obv quit\n' | bb

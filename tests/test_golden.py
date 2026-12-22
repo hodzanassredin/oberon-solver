@@ -38,7 +38,32 @@ class GoldenTest(unittest.TestCase):
         for key, path, flags in golden.cases():
             with self.subTest(key=key):
                 want = json.loads((golden.GOLDEN / f"{key}.json").read_text(encoding="utf-8"))
-                self.assertEqual(golden.run_case(path, flags), want)
+                got = golden.run_case(path, flags)
+                if not golden.golden_matches(want, got):
+                    self.assertEqual(got, want)
+
+    def test_loose_cells_never_accept_proved(self) -> None:
+        self.assertTrue(golden.status_matches(golden.LOOSE, "unknown"))
+        self.assertTrue(golden.status_matches(golden.LOOSE, "failed"))
+        self.assertFalse(golden.status_matches(golden.LOOSE, "proved"))
+        self.assertFalse(golden.status_matches("unknown", "failed"))
+        self.assertFalse(golden.status_matches("proved", "unknown"))
+
+
+class SmtGoldenTest(unittest.TestCase):
+    """SMT-LIB query goldens (tests/golden/smt, milestone M4): no z3 needed."""
+
+    def test_every_smt_case_has_a_golden(self) -> None:
+        keys = {key for key, _, _ in golden.smt_cases()}
+        self.assertEqual(keys, set(golden.SMT_CASES))
+        files = {p.stem for p in golden.SMT_GOLDEN.glob("*.smt2")}
+        self.assertEqual(keys, files)
+
+    def test_python_matches_smt_goldens(self) -> None:
+        for key, path, flags in golden.smt_cases():
+            with self.subTest(key=key):
+                want = (golden.SMT_GOLDEN / f"{key}.smt2").read_text(encoding="utf-8")
+                self.assertEqual(golden.smt_case(path, flags), want)
 
 
 class PrintGoldenTest(unittest.TestCase):
