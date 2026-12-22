@@ -1,0 +1,283 @@
+{
+ "file": "examples/rattle/huffman_bad.obn",
+ "flags": [
+  "--check-overflow"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 43,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 45,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 46,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 43,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BlCountSpec",
+   "status": "proved",
+   "line": 56,
+   "col": 25,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 69,
+   "col": 19,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 69,
+   "col": 41,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 70,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 84,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 85,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 83,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 86,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 86,
+   "col": 30,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 87,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 87,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 84,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 85,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 83,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 84,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 85,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 83,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 77,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 78,
+   "col": 15,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "BlCount",
+   "status": "failed",
+   "line": 94,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 95,
+   "col": 15,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 112,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 113,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 111,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 114,
+   "col": 19,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 114,
+   "col": 37,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 115,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 112,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 113,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 111,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 105,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 106,
+   "col": 15,
+   "label": "postcondition #2"
+  }
+ ],
+ "errors": []
+}

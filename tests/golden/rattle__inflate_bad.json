@@ -1,0 +1,2551 @@
+{
+ "file": "examples/rattle/inflate_bad.obn",
+ "flags": [
+  "--check-overflow"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 38,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 40,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 40,
+   "col": 36,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 40,
+   "col": 26,
+   "label": "shift count"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 40,
+   "col": 16,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 41,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 42,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 38,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 74,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 75,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 39,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 77,
+   "col": 18,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 77,
+   "col": 42,
+   "label": "array bounds"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 77,
+   "col": 32,
+   "label": "shift count"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 77,
+   "col": 22,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 78,
+   "col": 16,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 79,
+   "col": 16,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 81,
+   "col": 19,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 83,
+   "col": 19,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 85,
+   "col": 19,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 87,
+   "col": 19,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 74,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 75,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 74,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 75,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 74,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 75,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 74,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 75,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 67,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 74,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 75,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 54,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 55,
+   "col": 4,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 56,
+   "col": 4,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 57,
+   "col": 4,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 58,
+   "col": 19,
+   "label": "postcondition #5"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 59,
+   "col": 34,
+   "label": "postcondition #6"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 60,
+   "col": 34,
+   "label": "postcondition #7"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 61,
+   "col": 19,
+   "label": "postcondition #8"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 104,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 102,
+   "col": 28,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 103,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 106,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 106,
+   "col": 12,
+   "label": "shift count"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 106,
+   "col": 60,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 107,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 107,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 108,
+   "col": 16,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 108,
+   "col": 16,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 109,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 109,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 104,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 103,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 104,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 103,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 96,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 97,
+   "col": 4,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 98,
+   "col": 10,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 120,
+   "col": 3,
+   "label": "CASE exhaustive"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 121,
+   "col": 24,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 117,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 137,
+   "col": 54,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 134,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 134,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 146,
+   "col": 3,
+   "label": "CASE exhaustive"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 147,
+   "col": 20,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 143,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 164,
+   "col": 37,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 161,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 161,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 181,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 179,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 180,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 178,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 182,
+   "col": 31,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 182,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 182,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 183,
+   "col": 22,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 184,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 181,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 179,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 180,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 178,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 171,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 172,
+   "col": 1,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 173,
+   "col": 1,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 196,
+   "col": 3,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 202,
+   "col": 5,
+   "label": "precondition #1 of DecodeLit"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 24,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 51,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 216,
+   "col": 24,
+   "label": "precondition #1 of LengthExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 216,
+   "col": 7,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 217,
+   "col": 17,
+   "label": "precondition #1 of LengthBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 217,
+   "col": 33,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 218,
+   "col": 18,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 22,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 43,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 27,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 63,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 47,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 83,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 67,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 87,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 22,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 43,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 27,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 63,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 47,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 83,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 67,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 87,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "failed",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 202,
+   "col": 5,
+   "label": "precondition #1 of DecodeLit"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 24,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 51,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 216,
+   "col": 24,
+   "label": "precondition #1 of LengthExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 216,
+   "col": 7,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 217,
+   "col": 17,
+   "label": "precondition #1 of LengthBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 217,
+   "col": 33,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 218,
+   "col": 18,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 22,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 43,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 27,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 63,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 47,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 83,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 67,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 87,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 22,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 43,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 27,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 63,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 47,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 83,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 67,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 221,
+   "col": 87,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 225,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 226,
+   "col": 29,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 227,
+   "col": 40,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Inflate",
+   "status": "unknown",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 201,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 200,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 192,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 192,
+   "col": 15,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

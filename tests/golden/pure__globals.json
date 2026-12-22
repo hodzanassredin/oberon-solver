@@ -1,0 +1,73 @@
+{
+ "file": "examples/pure/globals.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 14,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 15,
+   "col": 4,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Caller",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Caller",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "precondition #1 of Bump"
+  },
+  {
+   "proc": "Caller",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Caller",
+   "status": "proved",
+   "line": 24,
+   "col": 22,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

@@ -1,6 +1,8 @@
 # Port plan: oberon_verifier (Python) -> BlackBox / Component Pascal
 
-Status: plan plus a working M0 spike (z3 round-trip from CP, see section 2).
+Status: M0 and M1 done on BB64 (ADR `docs/adr/0001-runtime.md`): `scripts/bb_setup.sh`,
+`bin/obv`, `bb/Obv` (ObvLibc, ObvBuf, ObvMap, ObvProc, ObvJsonIo, ObvRun), tests in
+`bb/Obv_dev`, golden harness `scripts/golden.py` -> `tests/golden/`. ObvBigInt deferred.
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

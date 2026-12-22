@@ -1,0 +1,2229 @@
+{
+ "file": "examples/pure/inflate.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 45,
+   "col": 36,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 45,
+   "col": 26,
+   "label": "shift count"
+  },
+  {
+   "proc": "Msb",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 64,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 73,
+   "col": 42,
+   "label": "array bounds"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 73,
+   "col": 32,
+   "label": "shift count"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 64,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 64,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 64,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 64,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 64,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 65,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 71,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 87,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 88,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 89,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 90,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 91,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 93,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 94,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 87,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 88,
+   "col": 10,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 89,
+   "col": 10,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 90,
+   "col": 10,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 91,
+   "col": 27,
+   "label": "postcondition #5"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 92,
+   "col": 44,
+   "label": "postcondition #6"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 93,
+   "col": 44,
+   "label": "postcondition #7"
+  },
+  {
+   "proc": "DecodeLit",
+   "status": "proved",
+   "line": 94,
+   "col": 27,
+   "label": "postcondition #8"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 101,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 104,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 103,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 106,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 106,
+   "col": 12,
+   "label": "shift count"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 104,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 103,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 104,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 103,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 112,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 113,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 114,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 112,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 113,
+   "col": 10,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "GetBits",
+   "status": "proved",
+   "line": 114,
+   "col": 11,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 121,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 122,
+   "col": 3,
+   "label": "CASE exhaustive"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthBase",
+   "status": "proved",
+   "line": 131,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 138,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 140,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 140,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 140,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "LengthExtra",
+   "status": "proved",
+   "line": 140,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 147,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 148,
+   "col": 3,
+   "label": "CASE exhaustive"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistBase",
+   "status": "proved",
+   "line": 158,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 165,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 167,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 167,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 167,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DistExtra",
+   "status": "proved",
+   "line": 167,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Copied",
+   "status": "proved",
+   "line": 177,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Copied",
+   "status": "proved",
+   "line": 179,
+   "col": 63,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copied",
+   "status": "proved",
+   "line": 179,
+   "col": 80,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copied",
+   "status": "proved",
+   "line": 177,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 189,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 192,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 193,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 191,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 194,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 194,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 192,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "unknown",
+   "line": 193,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 191,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 198,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 199,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 198,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CopyBack",
+   "status": "proved",
+   "line": 199,
+   "col": 1,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 207,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "unknown",
+   "line": 212,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 214,
+   "col": 5,
+   "label": "precondition #1 of DecodeLit"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 219,
+   "col": 24,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 219,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 228,
+   "col": 24,
+   "label": "precondition #1 of LengthExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 228,
+   "col": 7,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 17,
+   "label": "precondition #1 of LengthBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 230,
+   "col": 18,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 214,
+   "col": 5,
+   "label": "precondition #1 of DecodeLit"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 219,
+   "col": 24,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 219,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 228,
+   "col": 24,
+   "label": "precondition #1 of LengthExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 228,
+   "col": 7,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 229,
+   "col": 17,
+   "label": "precondition #1 of LengthBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 230,
+   "col": 18,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "precondition #1 of DistExtra"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "precondition #1 of GetBits"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 238,
+   "col": 17,
+   "label": "precondition #1 of DistBase"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 241,
+   "col": 18,
+   "label": "precondition #1 of CopyBack"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 244,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 244,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 244,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Inflate",
+   "status": "proved",
+   "line": 244,
+   "col": 16,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

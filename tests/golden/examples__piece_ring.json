@@ -1,0 +1,260 @@
+{
+ "file": "examples/piece_ring.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 21,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 21,
+   "col": 37,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 21,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 21,
+   "col": 51,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 22,
+   "col": 5,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 22,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 22,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "module invariant #1 (exit of Insert)"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 28,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 29,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 29,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 29,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 29,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 29,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "module invariant #1 (exit of DeleteFirst)"
+  },
+  {
+   "proc": "DeleteFirst",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "module invariant #1 (exit of DeleteFirst)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 38,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 40,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 39,
+   "col": 26,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 41,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 40,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 39,
+   "col": 26,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 43,
+   "col": 5,
+   "label": "module invariant #1 (exit of Count)"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 51,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 53,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 52,
+   "col": 34,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 52,
+   "col": 51,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 54,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 54,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 53,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 52,
+   "col": 51,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindPiece",
+   "status": "proved",
+   "line": 56,
+   "col": 5,
+   "label": "module invariant #1 (exit of FindPiece)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 60,
+   "col": 17,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 60,
+   "col": 35,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 60,
+   "col": 60,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "module invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}

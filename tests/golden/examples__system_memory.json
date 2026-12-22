@@ -1,0 +1,99 @@
+{
+ "file": "examples/system_memory.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 12,
+   "col": 17,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "UsePut",
+   "status": "proved",
+   "line": 19,
+   "col": 17,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "RoundTrip",
+   "status": "proved",
+   "line": 31,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "RoundTrip",
+   "status": "proved",
+   "line": 26,
+   "col": 17,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "MoveCopy",
+   "status": "proved",
+   "line": 36,
+   "col": 17,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "MoveCopy",
+   "status": "proved",
+   "line": 37,
+   "col": 21,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "SizeAndVal",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SizeAndVal",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SizeAndVal",
+   "status": "proved",
+   "line": 48,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SizeAndVal",
+   "status": "proved",
+   "line": 49,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "AddressRoundTrip",
+   "status": "proved",
+   "line": 59,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "LoopPut",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "LoopPut",
+   "status": "proved",
+   "line": 69,
+   "col": 5,
+   "label": "loop invariant preservation"
+  }
+ ],
+ "errors": []
+}

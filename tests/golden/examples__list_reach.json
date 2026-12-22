@@ -1,0 +1,155 @@
+{
+ "file": "examples/list_reach.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Push",
+   "status": "proved",
+   "line": 19,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Push",
+   "status": "proved",
+   "line": 19,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Push",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "module invariant #1 (exit of Push)"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 27,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 26,
+   "col": 22,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 28,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 27,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 26,
+   "col": 22,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 30,
+   "col": 5,
+   "label": "module invariant #1 (exit of Length)"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 38,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 37,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 37,
+   "col": 38,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 39,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 38,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 37,
+   "col": 38,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 41,
+   "col": 5,
+   "label": "module invariant #1 (exit of Find)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 48,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 48,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 49,
+   "col": 5,
+   "label": "module invariant #1 (exit of Pop)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 49,
+   "col": 5,
+   "label": "module invariant #1 (exit of Pop)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "module invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}

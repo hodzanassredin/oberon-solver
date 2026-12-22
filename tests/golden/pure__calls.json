@@ -1,0 +1,59 @@
+{
+ "file": "examples/pure/calls.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 9,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 12,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Test",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Test",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "precondition #1 of Inc"
+  },
+  {
+   "proc": "Test",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Test",
+   "status": "proved",
+   "line": 21,
+   "col": 4,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

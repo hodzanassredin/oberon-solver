@@ -1,0 +1,63 @@
+#!/bin/sh
+# Обёртка над консольным BlackBox (blackboxInt) из .work/bb (ADR docs/adr/0001-runtime.md).
+#
+#   bin/obv [--z3=PATH] run 'Mod.Cmd [par]' ...   # команды CP по строкам, затем ObvRun.Exit
+#   bin/obv [--z3=PATH] test                       # Unit-тесты Obv_dev (UnitRunner.Run Obv)
+#   bin/obv [--z3=PATH] z3                         # дымовой (check-sat) через ObvProc
+#   bin/obv setup [--force]                        # scripts/bb_setup.sh
+#
+# Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
+# (трап, неизвестная команда, ошибка загрузки) — 70. test — 0 только при
+# «failed 0» и коде 0 от UnitRunner. Нет мира BlackBox — 75.
+# z3: --z3=, иначе OBV_Z3, Z3, z3 на PATH, vendor/z3-root (scripts/fetch_z3.sh).
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$ROOT/.work/bb"
+Z3PATH="${OBV_Z3:-${Z3:-}}"
+case "${1:-}" in --z3=*) Z3PATH="${1#--z3=}"; shift;; esac
+
+if [ -z "$Z3PATH" ]; then
+	if command -v z3 >/dev/null 2>&1; then Z3PATH="$(command -v z3)"
+	elif [ -x "$ROOT/vendor/z3-root/usr/bin/z3" ]; then Z3PATH="$ROOT/vendor/z3-root/usr/bin/z3"
+	else Z3PATH=z3
+	fi
+fi
+case "$Z3PATH" in
+	*/z3-root/usr/bin/z3)
+		LD_LIBRARY_PATH="${Z3PATH%/bin/z3}/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+		export LD_LIBRARY_PATH;;
+esac
+
+cmd="${1:-}"; [ $# -gt 0 ] && shift
+if [ "$cmd" = setup ]; then exec "$ROOT/scripts/bb_setup.sh" "$@"; fi
+[ -x "$WORK/blackboxInt" ] || { echo "obv: нет $WORK/blackboxInt — запустите bin/obv setup" >&2; exit 75; }
+
+out="$(mktemp "${TMPDIR:-/tmp}/obv.XXXXXX")"
+trap 'rm -f "$out"' EXIT
+bb() {
+	# stdin — команды; вывод и в терминал, и в $out
+	( cd "$WORK" && ./blackboxInt --Z3="$Z3PATH" ) >"$out" 2>&1
+	rc=$?
+	cat "$out"
+	return $rc
+}
+
+case "$cmd" in
+	run|z3)
+		if [ "$cmd" = z3 ]; then set -- ObvRun.Z3; fi
+		[ $# -gt 0 ] || { echo "obv: run: нет команд" >&2; exit 2; }
+		{ for c in "$@"; do printf '%s\n' "$c"; done; printf 'ObvRun.Exit\n'; } | bb
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		[ "$n" = "$rc" ] || { echo "obv: маркер $n, код процесса $rc" >&2; exit 70; }
+		exit "$rc";;
+	test)
+		printf 'Obv_devMain.Load\nUnitRunner.Run Obv quit\n' | bb
+		rc=$?
+		[ $rc -eq 0 ] && grep -q '^== Unit: passed .*failed 0,' "$out" && exit 0
+		[ $rc -ne 0 ] && exit "$rc"
+		exit 1;;
+	*)
+		sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
+esac

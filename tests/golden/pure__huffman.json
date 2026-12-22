@@ -1,0 +1,276 @@
+{
+ "file": "examples/pure/huffman.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 41,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 43,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CountFrom",
+   "status": "proved",
+   "line": 41,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 63,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "NextFrom",
+   "status": "proved",
+   "line": 63,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 78,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 79,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 77,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 80,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 78,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "unknown",
+   "line": 79,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 77,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 78,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 79,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 77,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 83,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 84,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 83,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 84,
+   "col": 16,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 93,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 93,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 94,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 94,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 93,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 94,
+   "col": 16,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 93,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BlCount",
+   "status": "proved",
+   "line": 94,
+   "col": 16,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 102,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 106,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 104,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 105,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 106,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 104,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 110,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 111,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 110,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "NextCode",
+   "status": "proved",
+   "line": 111,
+   "col": 16,
+   "label": "postcondition #2"
+  }
+ ],
+ "errors": []
+}

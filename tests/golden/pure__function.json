@@ -1,0 +1,31 @@
+{
+ "file": "examples/pure/function.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "AddOne",
+   "status": "proved",
+   "line": 9,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "AddOne",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "AddOne",
+   "status": "proved",
+   "line": 11,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

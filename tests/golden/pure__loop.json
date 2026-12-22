@@ -1,0 +1,59 @@
+{
+ "file": "examples/pure/loop.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 10,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 13,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 13,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 16,
+   "col": 4,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

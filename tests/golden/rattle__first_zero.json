@@ -1,0 +1,87 @@
+{
+ "file": "examples/rattle/first_zero.obn",
+ "flags": [
+  "--check-overflow"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 25,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 24,
+   "col": 1,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 22,
+   "col": 26,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 23,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 26,
+   "col": 12,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 25,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 24,
+   "col": 1,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 23,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 16,
+   "col": 15,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 17,
+   "col": 1,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 18,
+   "col": 19,
+   "label": "postcondition #3"
+  }
+ ],
+ "errors": []
+}

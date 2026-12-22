@@ -1,0 +1,29 @@
+{
+ "file": "examples/loop.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 9,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 9,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 5,
+   "col": 3,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

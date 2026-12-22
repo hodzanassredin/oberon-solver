@@ -1,0 +1,115 @@
+{
+ "file": "examples/pure/arrays.obn",
+ "flags": [
+  "--pure"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 13,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 14,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 14,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 15,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 15,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "IncAt",
+   "status": "proved",
+   "line": 16,
+   "col": 9,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "UseArray",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "UseArray",
+   "status": "proved",
+   "line": 23,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "UseArray",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "precondition #1 of IncAt"
+  },
+  {
+   "proc": "UseArray",
+   "status": "proved",
+   "line": 25,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "UseArray",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "UseArray",
+   "status": "proved",
+   "line": 25,
+   "col": 7,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
