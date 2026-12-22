@@ -10,7 +10,7 @@ MODULE ObvSemCore;
 		reserved = " INTEGER BOOLEAN CHAR ADDRESS BYTE LEN ASSERT SET REAL ";
 		builtinFunctions = " ABS ODD LSL ASR ROR ORD CHR LEN FLOOR FLT ";
 		builtinProcedures = " INC DEC INCL EXCL NEW PACK UNPK ";
-		cpFunctions = " LONG SHORT ASH MIN MAX ENTIER CAP BITS ";	(* --dialect cp, ADR 0012 *)
+		cpFunctions = " LONG SHORT ASH MIN MAX ENTIER CAP BITS SIZE ";	(* --dialect cp, ADR 0012 *)
 		specReserved = " and or not div mod select store len true false forall exists let ";
 
 	TYPE
@@ -71,7 +71,9 @@ MODULE ObvSemCore;
 	VAR
 		lenientFields*: BOOLEAN;
 		selfDecl: Str;	(* ResolveTypeSection: имя объявляемого CP-типа POINTER TO RECORD *)
+		placeholders: Map;	(* ResolveTypeSection, CP: заранее объявленные указатели (владелец -> T.Pointer), ссылки вперёд *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): типы CP — SET, CHAR, LONGINT, SHORTINT ... в SYSTEM.VAL спецификаций *)
+		constTypes*: Map;	(** --dialect cp: типы, видимые константным выражениям (LEN/SIZE/MAX/MIN от имени типа); NIL — только основные *)
 
 	PROCEDURE (h: ErrHandler) Handle- (name: Str; e: ObvErrors.Error), NEW, ABSTRACT;
 
@@ -294,6 +296,165 @@ MODULE ObvSemCore;
 		END
 	END ValueEq;
 
+	PROCEDURE ConcatStr (l, r: ConstValue): ConstValue;
+		VAR b: Builder; cv: ConstValue;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		IF l.type.kind = T.char THEN b.Char(CHR(l.int)) ELSE b.AddStr(l.str) END;
+		IF r.type.kind = T.char THEN b.Char(CHR(r.int)) ELSE b.AddStr(r.str) END;
+		IF (b.len = 1) & (ORD(b.Done()[0]) <= T.charMax) THEN RETURN NewConst(T.charT, ORD(b.Done()[0])) END;
+		cv := NewConst(T.stringT, 0); cv.str := b.Done();
+		RETURN cv
+	END ConcatStr;
+
+	PROCEDURE ConstTypeName (e: A.Expr): Str;
+	(* имя типа в LEN/SIZE/MAX/MIN: идентификатор (в т. ч. M.T) *)
+	BEGIN
+		IF e IS A.Ident THEN RETURN e(A.Ident).name END;
+		IF (e IS A.Field) & (e(A.Field).base IS A.Ident) THEN RETURN Cat3(e(A.Field).base(A.Ident).name^, ".", e(A.Field).name^) END;
+		RETURN NIL
+	END ConstTypeName;
+
+	PROCEDURE NamedConstType (n: Str): T.Type;
+	(* тип по имени из constTypes; основные — по имени (SHORTCHAR отличается от CHAR только по имени) *)
+		VAR x: ANYPTR;
+	BEGIN
+		IF constTypes # NIL THEN
+			x := constTypes.Get(n^);
+			IF (x # NIL) & (x IS T.Type) & ~(x IS T.Unsupported) THEN RETURN x(T.Type) END
+		END;
+		RETURN NIL
+	END NamedConstType;
+
+	PROCEDURE PrimBounds (n: Str; OUT lo, hi: LONGINT): BOOLEAN;
+	(* MIN/MAX целого, символьного типа или SET по имени; псевдоним CHAR/SHORTCHAR неоднозначен — FALSE *)
+		VAR t: T.Type;
+	BEGIN
+		lo := 0; hi := 0;
+		IF n^ = "INTEGER" THEN lo := MIN(INTEGER); hi := MAX(INTEGER)
+		ELSIF n^ = "LONGINT" THEN lo := MIN(LONGINT); hi := MAX(LONGINT)
+		ELSIF n^ = "SHORTINT" THEN lo := MIN(SHORTINT); hi := MAX(SHORTINT)
+		ELSIF n^ = "BYTE" THEN lo := MIN(BYTE); hi := MAX(BYTE)
+		ELSIF n^ = "CHAR" THEN lo := 0; hi := 0FFFFH
+		ELSIF n^ = "SHORTCHAR" THEN lo := 0; hi := 0FFH
+		ELSIF n^ = "SET" THEN lo := 0; hi := T.setBits - 1
+		ELSE
+			t := NamedConstType(n);
+			IF t = T.intT THEN lo := MIN(INTEGER); hi := MAX(INTEGER)
+			ELSIF t = T.longT THEN lo := MIN(LONGINT); hi := MAX(LONGINT)
+			ELSIF t = T.shortT THEN lo := MIN(SHORTINT); hi := MAX(SHORTINT)
+			ELSIF t = T.byteT THEN lo := MIN(BYTE); hi := MAX(BYTE)
+			ELSIF t = T.setT THEN lo := 0; hi := T.setBits - 1
+			ELSE RETURN FALSE
+			END
+		END;
+		RETURN TRUE
+	END PrimBounds;
+
+	PROCEDURE SizeOf (n: Str; OUT size: LONGINT): BOOLEAN;
+	(* SIZE основного типа, указателя (BlackBox 64 бита) или псевдонима целого типа; записи и массивы — FALSE *)
+		VAR t: T.Type;
+	BEGIN
+		size := 0;
+		IF (n^ = "BOOLEAN") OR (n^ = "SHORTCHAR") OR (n^ = "BYTE") THEN size := 1
+		ELSIF (n^ = "CHAR") OR (n^ = "SHORTINT") THEN size := 2
+		ELSIF (n^ = "INTEGER") OR (n^ = "SET") OR (n^ = "SHORTREAL") THEN size := 4
+		ELSIF (n^ = "LONGINT") OR (n^ = "REAL") OR (n^ = "LONGREAL") OR (n^ = "SYSTEM.ADDRESS") OR (n^ = "ANYPTR")
+			OR (n^ = "SYSTEM.PTR") THEN size := 8
+		ELSE
+			t := NamedConstType(n);
+			IF (t = T.intT) OR (t = T.setT) THEN size := 4
+			ELSIF t = T.longT THEN size := 8
+			ELSIF t = T.shortT THEN size := 2
+			ELSIF (t = T.byteT) OR (t = T.boolT) THEN size := 1
+			ELSIF (t # NIL) & (t IS T.Pointer) THEN size := 8
+			ELSE RETURN FALSE
+			END
+		END;
+		RETURN TRUE
+	END SizeOf;
+
+	PROCEDURE SizeOfType* (n: Str; types: Map; OUT size: LONGINT): BOOLEAN;
+	(** SIZE(n) для ObvVc: основные типы, указатели, псевдонимы целых; иначе FALSE (размер записи неизвестен) *)
+		VAR saved: Map; ok: BOOLEAN;
+	BEGIN
+		saved := constTypes; constTypes := types; ok := SizeOf(n, size); constTypes := saved;
+		RETURN ok
+	END SizeOfType;
+
+	PROCEDURE IntConst (x: LONGINT): ConstValue;
+	BEGIN
+		RETURN NewConst(T.intT, x)
+	END IntConst;
+
+	PROCEDURE CpConstCall (e: A.CallExpr; consts: Map): ConstValue;
+	(* --dialect cp: MAX/MIN (тип или два значения), SIZE, LEN (тип-массив или строковая константа), SHORT, LONG,
+		ENTIER, BITS в константных выражениях. NIL без ошибки — не эта функция *)
+		VAR name, tn: Str; lo, hi, size: LONGINT; t: T.Type; a, b: ConstValue; bl: Builder;
+	BEGIN
+		name := e.callee(A.Ident).name;
+		IF ((name^ = "MAX") OR (name^ = "MIN")) & (e.args.len = 1) THEN
+			tn := ConstTypeName(e.args.Get(0)(A.Expr));
+			IF (tn # NIL) & PrimBounds(tn, lo, hi) THEN
+				IF (tn^ = "CHAR") OR (tn^ = "SHORTCHAR") THEN
+					IF name^ = "MAX" THEN RETURN NewConst(T.charT, hi) ELSE RETURN NewConst(T.charT, lo) END
+				END;
+				IF name^ = "MAX" THEN RETURN IntConst(hi) ELSE RETURN IntConst(lo) END
+			END;
+			IF (tn # NIL) & ((tn^ = "REAL") OR (tn^ = "LONGREAL")) THEN
+				IF name^ = "MAX" THEN RETURN NewReal(MAX(REAL)) ELSE RETURN NewReal(MIN(REAL)) END
+			END;
+			T.Fail(Cat(name^, " of this type is not supported in a constant expression"), e.line, e.col); RETURN NIL
+		ELSIF ((name^ = "MAX") OR (name^ = "MIN")) & (e.args.len = 2) THEN
+			a := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+			b := ConstEval(e.args.Get(1)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+			IF (a.type.kind = T.real) OR (b.type.kind = T.real) THEN
+				IF a.type.kind = T.int THEN a := NewReal(a.int) END;
+				IF b.type.kind = T.int THEN b := NewReal(b.int) END;
+				IF (a.type.kind # T.real) OR (b.type.kind # T.real) THEN T.FailS("MAX/MIN needs numbers", e.line, e.col); RETURN NIL END;
+				IF (name^ = "MAX") = (a.real >= b.real) THEN RETURN a ELSE RETURN b END
+			END;
+			IF (a.type.kind # b.type.kind) OR ~((a.type.kind = T.int) OR (a.type.kind = T.char)) THEN
+				T.FailS("MAX/MIN needs two INTEGER or CHAR constants", e.line, e.col); RETURN NIL
+			END;
+			IF (name^ = "MAX") = (a.int >= b.int) THEN RETURN a ELSE RETURN b END
+		ELSIF (name^ = "SIZE") & (e.args.len = 1) THEN
+			tn := ConstTypeName(e.args.Get(0)(A.Expr));
+			IF (tn # NIL) & SizeOf(tn, size) THEN RETURN IntConst(size) END;
+			T.FailS("SIZE of this type is not supported in a constant expression", e.line, e.col); RETURN NIL
+		ELSIF (name^ = "LEN") & (e.args.len = 1) THEN
+			tn := ConstTypeName(e.args.Get(0)(A.Expr));
+			IF (tn # NIL) & ~consts.Has(tn^) THEN
+				t := NamedConstType(tn);
+				IF (t # NIL) & (t IS T.Array) & ~t(T.Array).open THEN RETURN IntConst(t(T.Array).length) END;
+				T.FailS("LEN of this operand is not supported in a constant expression", e.line, e.col); RETURN NIL
+			END;
+			a := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+			IF a.type.kind = T.string THEN RETURN IntConst(ObvStr.Len(a.str^)) END;	(* LEN("abc") = 3 в BlackBox *)
+			IF a.type.kind = T.char THEN RETURN IntConst(1) END;
+			T.FailS("LEN of this operand is not supported in a constant expression", e.line, e.col); RETURN NIL
+		ELSIF ((name^ = "SHORT") OR (name^ = "LONG") OR (name^ = "ENTIER") OR (name^ = "BITS")) & (e.args.len = 1) THEN
+			a := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+			IF name^ = "ENTIER" THEN
+				IF a.type.kind # T.real THEN T.FailS("ENTIER needs a REAL", e.line, e.col); RETURN NIL END;
+				IF (a.real >= 9.2E18) OR (a.real <= -9.2E18) THEN T.FailS("ENTIER constant out of range", e.line, e.col); RETURN NIL END;
+				RETURN IntConst(ENTIER(a.real))
+			ELSIF name^ = "BITS" THEN
+				IF a.type.kind # T.int THEN T.FailS("BITS needs an INTEGER", e.line, e.col); RETURN NIL END;
+				RETURN NewConst(T.setT, a.int MOD 100000000L)
+			ELSIF name^ = "LONG" THEN
+				IF ~((a.type.kind = T.int) OR (a.type.kind = T.char) OR (a.type.kind = T.real)) THEN T.FailS("LONG needs a number", e.line, e.col); RETURN NIL END;
+				RETURN a
+			END;
+			(* SHORT: константа, что не помещается, — ошибка компиляции BlackBox; REAL -> SHORTREAL меняет значение *)
+			IF (a.type.kind = T.int) & (a.int >= MIN(INTEGER)) & (a.int <= MAX(INTEGER)) THEN RETURN a END;
+			IF (a.type.kind = T.char) & (a.int <= 0FFH) THEN RETURN a END;
+			bl := ObvStr.NewBuilder(); bl.Add("SHORT of this constant is not supported");
+			T.FailB(bl, e.line, e.col); RETURN NIL
+		END;
+		RETURN NIL
+	END CpConstCall;
+
 	PROCEDURE ConstEval* (e: A.Expr; consts: Map): ConstValue;
 		VAR cv, l, r, arg: ConstValue; i, res: INTEGER; lo, hi, m, a, b: LONGINT; se: A.SetElem; x: REAL;
 			op: Str; name: Str; bl: Builder; v: ANYPTR; lt: BOOLEAN;
@@ -335,6 +496,14 @@ MODULE ObvSemCore;
 			l := ConstEval(e.left, consts); IF ~T.Ok() THEN RETURN NIL END;
 			r := ConstEval(e.right, consts); IF ~T.Ok() THEN RETURN NIL END;
 			op := e.op;
+			IF cpDialect & (op^ = "+") & ((l.type.kind = T.char) OR (l.type.kind = T.string)) & ((r.type.kind = T.char) OR (r.type.kind = T.string)) THEN
+				RETURN ConcatStr(l, r)	(* CP: "a" + 0DX — конкатенация строковых констант *)
+			END;
+			IF cpDialect & ((op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/")) THEN
+				(* CP: смешанная арифметика REAL и целых, "/" над целыми — REAL *)
+				IF (l.type.kind = T.int) & ((r.type.kind = T.real) OR (op^ = "/") & (r.type.kind = T.int)) THEN l := NewReal(l.int) END;
+				IF (r.type.kind = T.int) & (l.type.kind = T.real) THEN r := NewReal(r.int) END
+			END;
 			IF ((op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/")) & (l.type.kind = T.set) & (r.type.kind = T.set) THEN
 				IF op^ = "+" THEN m := Bits(l.int, r.int, "|")
 				ELSIF op^ = "-" THEN m := Bits(l.int, r.int, "-")
@@ -428,6 +597,7 @@ MODULE ObvSemCore;
 				IF name^ = "ABS" THEN RETURN NewConst(T.intT, ABS(arg.int)) END;
 				RETURN NewBool(ODD(arg.int))
 			END;
+			IF cpDialect & (e.callee IS A.Ident) THEN cv := CpConstCall(e, consts); IF (cv # NIL) OR ~T.Ok() THEN RETURN cv END END;
 			T.FailS("function calls are not allowed in constant expressions", e.line, e.col); RETURN NIL
 		ELSE
 			T.FailS("this expression is not a constant expression", e.line, e.col); RETURN NIL
@@ -444,7 +614,7 @@ MODULE ObvSemCore;
 	END PosStr;
 
 	PROCEDURE ResolveArray (t: A.ArrayType; types, consts: Map; allowOpen: BOOLEAN; owner: Str; pending: A.List): T.Type;
-		VAR inner, outer: A.ArrayType; i: INTEGER; x: ANYPTR; open: BOOLEAN; len: LONGINT; elem: T.Type; le: A.Expr;
+		VAR inner, outer: A.ArrayType; i: INTEGER; x: ANYPTR; open: BOOLEAN; len: LONGINT; elem: T.Type; le: A.Expr; saved: Map;
 	BEGIN
 		IF t.lengths.len > 1 THEN
 			NEW(inner); inner.lengths := A.NewList(); inner.elem := t.elem; inner.line := t.line; inner.col := t.col;
@@ -459,7 +629,8 @@ MODULE ObvSemCore;
 			open := TRUE
 		ELSE
 			le := x(A.Expr); open := FALSE;
-			len := ConstInt(le, consts, "array length"); IF ~T.Ok() THEN RETURN NIL END;
+			saved := constTypes; constTypes := types;
+			len := ConstInt(le, consts, "array length"); constTypes := saved; IF ~T.Ok() THEN RETURN NIL END;
 			IF len < 0 THEN T.FailS("array length must be non-negative", le.line, le.col); RETURN NIL END
 		END;
 		elem := ResolveTypeExpr(t.elem, types, consts, allowOpen, owner, pending); IF ~T.Ok() THEN RETURN NIL END;
@@ -530,8 +701,19 @@ MODULE ObvSemCore;
 		RETURN r
 	END ResolveRecord;
 
+	PROCEDURE Opaque (ptr: T.Pointer; n: Str; line, col: INTEGER): T.Pointer;
+	(* --dialect cp, заглушки импорта (lenientFields): указатель, чью базу не выразить (массив записей, многомерный,
+		указатель на указатель, неразрешимое имя), — непрозрачный: база — запись без полей. Его можно передавать,
+		сравнивать, хранить; разыменование и индекс — ошибка семантики там, где его используют (честно) *)
+		VAR b: Builder;
+	BEGIN
+		IF (n = NIL) OR (n^ = "") THEN b := ObvStr.NewBuilder(); b.Add("<opaque at "); PosStr(b, line, col); b.Char(">"); n := b.Done() END;
+		ptr.target := T.NewRecord(n, NIL); ptr.arr := NIL;
+		RETURN ptr
+	END Opaque;
+
 	PROCEDURE ResolveTypeExpr* (t: A.TypeExpr; types, consts: Map; allowOpen: BOOLEAN; owner: Str; pending: A.List): T.Type;
-		VAR found: ANYPTR; n: Str; params: A.List; seen: Map; i: INTEGER; prm: A.Param; pt, ret, res: T.Type;
+		VAR found, x: ANYPTR; n: Str; params: A.List; seen: Map; i: INTEGER; prm: A.Param; pt, ret, res: T.Type;
 			b: Builder; ptr: T.Pointer; pd: Pending; tn: A.NamedType;
 	BEGIN
 		IF owner = NIL THEN owner := S("") END;
@@ -554,6 +736,8 @@ MODULE ObvSemCore;
 			ELSIF cpDialect & (n^ = "BYTE") THEN RETURN T.byteT
 			ELSIF cpDialect & (n^ = "SHORTCHAR") THEN RETURN T.charT
 			ELSIF cpDialect & (n^ = "SHORTREAL") THEN RETURN T.realT
+			ELSIF cpDialect & ((n^ = "ANYPTR") OR (n^ = "SYSTEM.PTR")) THEN RETURN T.anyPtrT	(* SYSTEM.PTR: строже, чем есть (присваивание без охраны — ошибка) *)
+			ELSIF cpDialect & (n^ = "ANYREC") THEN RETURN T.anyRecT
 			ELSIF cpDialect & (n^ = "SYSTEM.ADDRESS") THEN RETURN T.longT	(* BlackBox 64 бита (.work/bb): ADDRESS = LONGINT *)
 			ELSIF (n^ = "LONGINT") OR (n^ = "ADDRESS") OR (n^ = "BYTE") THEN RETURN T.intT
 			END;
@@ -570,7 +754,7 @@ MODULE ObvSemCore;
 					b := ObvStr.NewBuilder(); b.Add("unsupported parameter type: "); b.AddStr(pt(T.Unsupported).reason);
 					T.FailB(b, prm.line, prm.col); RETURN NIL
 				END;
-				params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col))
+				params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col)); params.Get(params.len - 1)(T.Param).inMode := prm.inMode
 			END;
 			ret := NIL;
 			IF t.returnType # NIL THEN
@@ -582,7 +766,9 @@ MODULE ObvSemCore;
 		| t: A.ArrayType DO RETURN ResolveArray(t, types, consts, allowOpen, owner, pending)
 		| t: A.RecordType DO RETURN ResolveRecord(t, types, consts, owner, pending)
 		| t: A.PointerType DO
-			IF owner^ # "" THEN ptr := T.NewPointer(owner)
+			x := NIL; IF (placeholders # NIL) & (owner^ # "") THEN x := placeholders.Get(owner^) END;
+			IF x # NIL THEN ptr := x(T.Pointer); IF placeholders.Delete(owner^) THEN END
+			ELSIF owner^ # "" THEN ptr := T.NewPointer(owner)
 			ELSE b := ObvStr.NewBuilder(); b.Add("POINTER at "); PosStr(b, t.line, t.col); ptr := T.NewPointer(b.Done())
 			END;
 			IF (t.target IS A.NamedType) & ~types.Has(t.target(A.NamedType).name^) THEN
@@ -593,8 +779,14 @@ MODULE ObvSemCore;
 			END;
 			IF selfDecl # NIL THEN types.Put(selfDecl^, ptr); selfDecl := NIL END;
 			IF owner^ # "" THEN n := Cat(owner^, "^") ELSE n := S("") END;
-			IF cpDialect & (t.target IS A.ArrayType) THEN RETURN ArrayPointer(ptr, t, types, consts, n, pending) END;
-			res := ResolveTypeExpr(t.target, types, consts, FALSE, n, pending); IF ~T.Ok() THEN RETURN NIL END;
+			IF cpDialect & (t.target IS A.ArrayType) THEN
+				res := ArrayPointer(ptr, t, types, consts, n, pending);
+				IF ~T.Ok() & cpDialect & lenientFields THEN T.Reset(); RETURN Opaque(ptr, n, t.line, t.col) END;
+				RETURN res
+			END;
+			res := ResolveTypeExpr(t.target, types, consts, FALSE, n, pending);
+			IF cpDialect & lenientFields & (~T.Ok() OR ~(res IS T.Record)) THEN T.Reset(); RETURN Opaque(ptr, n, t.line, t.col) END;
+			IF ~T.Ok() THEN RETURN NIL END;
 			IF res IS T.Pointer THEN T.FailS("pointer to pointer is not Oberon-07", t.line, t.col); RETURN NIL END;
 			IF ~(res IS T.Record) THEN
 				T.FailS("only pointers to records are supported (Oberon-07 pointer base types are records)", t.line, t.col);
@@ -611,6 +803,9 @@ MODULE ObvSemCore;
 		VAR r: ANYPTR;
 	BEGIN
 		r := types.Get(pd.target.name^);
+		IF cpDialect & lenientFields & ((r = NIL) OR (r IS T.Pointer) OR ~(r IS T.Record)) THEN
+			pd.ptr.target := T.NewRecord(Cat(pd.ptr.name^, "^"), NIL); RETURN	(* непрозрачный, см. Opaque *)
+		END;
 		IF r = NIL THEN T.FailB(Msg("unknown pointer base type ", pd.target.name, ""), pd.target.line, pd.target.col); RETURN END;
 		IF (r IS T.Pointer) OR ~(r IS T.Record) THEN
 			T.FailS("only pointers to records are supported (Oberon-07 pointer base types are records)", pd.target.line, pd.target.col);
@@ -621,9 +816,20 @@ MODULE ObvSemCore;
 
 	PROCEDURE ResolveTypeSection* (decls: A.List; types, consts: Map; IN prefix: ARRAY OF CHAR; onError: ErrHandler);
 		VAR pending, unresolved: A.List; i, j: INTEGER; td: A.TypeDecl; t: T.Type; e: ObvErrors.Error;
-			k: ObvMap.Key; v: ANYPTR; x: LONGINT; hit: BOOLEAN;
+			k: ObvMap.Key; v: ANYPTR; x: LONGINT; hit: BOOLEAN; pre: Map; ptr: T.Pointer;
 	BEGIN
-		pending := A.NewList();
+		pending := A.NewList(); pre := NIL;
+		IF cpDialect THEN
+			(* CP: поле записи может ссылаться на указатель, объявленный ниже в том же разделе TYPE *)
+			pre := ObvMap.New();
+			FOR i := 0 TO decls.len - 1 DO
+				td := decls.Get(i)(A.TypeDecl);
+				IF (td.type IS A.PointerType) & ~types.Has(td.name^) THEN
+					ptr := T.NewPointer(Cat(prefix, td.name^)); pre.Put(Cat(prefix, td.name^)^, ptr); types.Put(td.name^, ptr)
+				END
+			END;
+			placeholders := pre
+		END;
 		FOR i := 0 TO decls.len - 1 DO
 			td := decls.Get(i)(A.TypeDecl);
 			IF cpDialect & (td.type IS A.PointerType) & (td.type(A.PointerType).target IS A.RecordType) THEN
@@ -631,10 +837,16 @@ MODULE ObvSemCore;
 			END;
 			t := ResolveTypeExpr(td.type, types, consts, FALSE, Cat(prefix, td.name^), pending); selfDecl := NIL;
 			IF T.Ok() THEN types.Put(td.name^, t)
-			ELSIF onError = NIL THEN RETURN
-			ELSE e := T.err; T.Reset(); onError.Handle(td.name, e)
+			ELSIF onError = NIL THEN placeholders := NIL; RETURN
+			ELSE
+				e := T.err; T.Reset(); onError.Handle(td.name, e);
+				IF (pre # NIL) & types.Has(td.name^) & (types.Get(td.name^) IS T.Pointer) & (types.Get(td.name^)(T.Pointer).target = NIL) THEN
+					types.Get(td.name^)(T.Pointer).target := T.NewRecord(Cat(prefix, td.name^), NIL);	(* непрозрачный, см. Opaque *)
+					types.Put(td.name^, T.NewUnsupported(td.name, e.msg))
+				END
 			END
 		END;
+		placeholders := NIL;
 		unresolved := A.NewList();
 		FOR i := 0 TO pending.len - 1 DO
 			ResolvePending(pending.Get(i)(Pending), types);

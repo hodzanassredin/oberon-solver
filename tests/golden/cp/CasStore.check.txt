@@ -22,11 +22,11 @@ const maxRef: INTEGER = 64
 const buckets: INTEGER = 256
 type CasHash.Id = ARRAY 32 OF BYTE
 type Block = POINTER Block TO Block^
-type RefName = ARRAY 64 OF CHAR
 type Store = POINTER Store TO Store^
 type Item = POINTER Item TO Item^
 type Ref = POINTER Ref TO Ref^
 type Mem = POINTER Mem TO Mem^
+type RefName = ARRAY 64 OF CHAR
 proc ValidRef [exported] [entry]
   param name: ARRAY OF CHAR
   result: BOOLEAN

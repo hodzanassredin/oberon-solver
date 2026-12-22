@@ -21,8 +21,18 @@ sed -e '1s/^MODULE CommV24__Lin;/MODULE ConfV24Lin;/' -e 's/^END CommV24__Lin\./
 cp "$ROOT/tests/cp_real/confirm/ConfV24.cp" "$WORK/Conf/Mod/V24.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfFiles.cp" "$WORK/Conf/Mod/Files.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfInt.cp" "$WORK/Conf/Mod/Int.cp"
+# CryptoSigState (находка 8) и его импорты — из active_bb без правок, если дерево есть (ACTIVE_BB, только чтение)
+AB="${ACTIVE_BB:-$ROOT/../active_bb}"
+CRYPTO=""
+if [ -f "$AB/Crypto/Mod/SigState.cp" ]; then
+	mkdir -p "$WORK/Crypto/Mod" "$WORK/Crypto/Code" "$WORK/Crypto/Sym"
+	for m in MontAsm Arch AosCompat Cnsa Hashes AosRandom AosRealConversions AosStreams OsRandom AosBigNumbers AosBIT Utils SHA256 SigState; do
+		cp "$AB/Crypto/Mod/$m.cp" "$WORK/Crypto/Mod/$m.cp"; CRYPTO="$CRYPTO Crypto$m"
+	done
+	cp "$ROOT/tests/cp_real/confirm/ConfSig.cp" "$WORK/Conf/Mod/Sig.cp"; CRYPTO="$CRYPTO ConfSig"
+fi
 log="$ROOT/.work/cp-confirm-compile.log"
-( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt\nKernel.Quit(0)\n' | ./blackboxInt ) >"$log" 2>&1
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt%s\nKernel.Quit(0)\n' "$CRYPTO" | ./blackboxInt ) >"$log" 2>&1
 if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
 run() {
 	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
@@ -47,3 +57,7 @@ run ConfFiles.ReadOk
 run ConfFiles.ReadWrap
 run ConfInt.Ok
 run ConfInt.Min
+if [ -n "$CRYPTO" ]; then
+	run ConfSig.Ok
+	run ConfSig.Wrap
+fi

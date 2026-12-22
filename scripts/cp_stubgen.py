@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Заглушки DEFINITION из исходников Component Pascal (active_bb), docs/findings/active_bb.md.
+"""LEGACY (ADR 0011, ADR 0012 п. 21): порт на CP — `bin/obv stubgen ROOT OUTDIR Module...` (bb/Obv/Mod/StubGen.cp),
+вывод байт в байт тот же (сверено на всех 1277 модулях active_bb); скрипт оставлен как эталон.
+
+Заглушки DEFINITION из исходников Component Pascal (active_bb), docs/findings/active_bb.md.
 
   python3 -I scripts/cp_stubgen.py ROOT OUTDIR Module...   # и всё, что они импортируют (транзитивно)
 

@@ -40,7 +40,8 @@ MODULE ObvTypes;
 			arr*: Array	(** --dialect cp: POINTER TO ARRAY; target — запись-носитель с полями lenField, dataField *)
 		END;
 		Param* = POINTER TO RECORD	(** ParamInfo *)
-			name*: Str; type*: Type; byVar*: BOOLEAN; line*, col*: INTEGER
+			name*: Str; type*: Type; byVar*: BOOLEAN; line*, col*: INTEGER;
+			inMode*: BOOLEAN	(** CP IN: запись-параметр сохраняет динамический тип (ObvVc.Variants) *)
 		END;
 		Proc* = POINTER TO RECORD (Type)
 			params*: List;	(** of Param *)
@@ -56,6 +57,7 @@ MODULE ObvTypes;
 		intT-, boolT-, charT-, setT-, realT-, stringT-: Prim;
 		longT-, shortT-, byteT-: Prim;	(** --dialect cp: целые CP со своими диапазонами (вид int) *)
 		nilT-: Pointer;
+		anyRecT-: Record; anyPtrT-: Pointer;	(** --dialect cp: ANYREC (база всех записей, полей нет) и ANYPTR = POINTER TO ANYREC *)
 		err-: ObvErrors.Error;
 
 	(* ошибки *)
@@ -212,6 +214,7 @@ MODULE ObvTypes;
 	PROCEDURE (r: Record) Extends* (other: Record): BOOLEAN, NEW;
 		VAR c: Record;
 	BEGIN
+		IF other = anyRecT THEN RETURN TRUE END;	(* CP: всякая запись — расширение ANYREC *)
 		c := r; WHILE (c # NIL) & (c # other) DO c := c.base END;
 		RETURN c # NIL
 	END Extends;
@@ -307,5 +310,6 @@ BEGIN
 	intT := NewPrim("INTEGER", int); boolT := NewPrim("BOOLEAN", bool); charT := NewPrim("CHAR", char);
 	setT := NewPrim("SET", set); realT := NewPrim("REAL", real); stringT := NewPrim("STRING", string);
 	nilT := NewPointer(ObvStr.New("NIL"));
+	anyRecT := NewRecord(ObvStr.New("ANYREC"), NIL); anyPtrT := NewPointer(ObvStr.New("ANYPTR")); anyPtrT.target := anyRecT;
 	longT := NewPrim("LONGINT", int); shortT := NewPrim("SHORTINT", int); byteT := NewPrim("BYTE", int)
 END ObvTypes.

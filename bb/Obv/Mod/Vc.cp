@@ -1767,7 +1767,10 @@ MODULE ObvVc;
 		ELSIF tn^ = "SHORTINT" THEN t := T.shortT; lo := -32768; hi := 32767
 		ELSIF tn^ = "BYTE" THEN t := T.byteT; lo := -128; hi := 127
 		ELSIF tn^ = "SET" THEN t := T.intT; lo := 0; hi := 31
-		ELSIF (tn^ = "CHAR") OR (tn^ = "SHORTCHAR") THEN
+		ELSIF tn^ = "SHORTCHAR" THEN	(* 0FFX: SHORTCHAR моделируется как CHAR, но MAX — свой *)
+			IF isMax THEN RETURN NewScalar(S.Int(255), T.charT) END;
+			RETURN NewScalar(S.Int(0), T.charT)
+		ELSIF tn^ = "CHAR" THEN
 			IF isMax THEN RETURN NewScalar(S.Int(T.charMax), T.charT) END;
 			RETURN NewScalar(S.Int(0), T.charT)
 		ELSE Fail("MIN/MAX: unsupported type", e.line, e.col); RETURN Dummy()
@@ -1920,7 +1923,7 @@ MODULE ObvVc;
 	PROCEDURE FormalAccepts (f: T.Param; val: Value): BOOLEAN;
 	BEGIN
 		IF (val = NIL) OR (val.type = NIL) THEN RETURN FALSE END;
-		IF f.byVar & (f.type IS T.Record) & (val.type IS T.Record) THEN
+		IF (f.byVar OR f.inMode) & (f.type IS T.Record) & (val.type IS T.Record) THEN
 			RETURN val.type(T.Record).Extends(f.type(T.Record))
 		END;
 		RETURN T.ParamAccepts(f.type, val.type)
@@ -3174,6 +3177,14 @@ MODULE ObvVc;
 			IF cpDialect & ((name^ = "MIN") OR (name^ = "MAX")) & (e.args.len = 1) & (e.args.Get(0) IS A.Ident) THEN
 				RETURN v.MinMaxType(e, e.args.Get(0)(A.Ident).name)
 			END;
+			IF cpDialect & (name^ = "SIZE") & (e.args.len = 1) & (e.args.Get(0) IS A.Ident) THEN
+				(* SIZE(T): основной тип — число; запись, массив — свежее значение >= 0 (размер раскладки BlackBox неизвестен) *)
+				IF C.SizeOfType(e.args.Get(0)(A.Ident).name, v.p.types, n) THEN RETURN NewScalar(S.Int(n), T.intT) END;
+				s := ObvStr.NewBuilder(); s.AddStr(v.p.name); s.Add("_size");
+				val := v.Fresh(T.intT, s.Done()^, NIL, NIL);
+				asm.Add(Cat("(<= 0 ", val(Scalar).term^, ")", "", ""));
+				RETURN val
+			END;
 			IF C.IsBuiltinFunction(name^, v.m.procs) THEN
 				args := A.NewList();
 				FOR i := 0 TO e.args.len - 1 DO args.Add(v.Eval(e.args.Get(i)(A.Expr), env, asm, c)) END;
@@ -3841,7 +3852,7 @@ MODULE ObvVc;
 	END LabelConst;
 
 	PROCEDURE (v: Verifier) ExecCase (s: A.Case; st: State): A.List, NEW;
-		VAR val: Value; kind, i, j, k: INTEGER; term: Str; conds, bt, prev: Names; lo, hi: POINTER TO ARRAY OF LONGINT;
+		VAR val: Value; kind, i, j, k: INTEGER; term: Str; conds, bt, prev: Names; lo, hi, nlo, nhi: POINTER TO ARRAY OF LONGINT;
 			nint: INTEGER; br: A.CaseBranch; lab: A.CaseLabel; a, b: LONGINT; res: A.List; bs: State; t: Str;
 	BEGIN
 		res := A.NewList();
@@ -3865,7 +3876,11 @@ MODULE ObvVc;
 				FOR k := 0 TO nint - 1 DO
 					IF ~((b < lo[k]) OR (a > hi[k])) THEN Fail("overlapping CASE labels are not allowed", lab.start.line, lab.start.col); RETURN res END
 				END;
-				IF nint = LEN(lo^) THEN Unsup("too many CASE labels", s.line); RETURN res END;
+				IF nint = LEN(lo^) THEN	(* растущие массивы: CASE по CHAR в CP бывает с сотнями меток *)
+					NEW(nlo, 2 * nint); NEW(nhi, 2 * nint);
+					FOR k := 0 TO nint - 1 DO nlo[k] := lo[k]; nhi[k] := hi[k] END;
+					lo := nlo; hi := nhi
+				END;
 				lo[nint] := a; hi[nint] := b; INC(nint);
 				IF lab.end # NIL THEN
 					bt.Add(S.And2(Cat("(>= ", term^, " ", S.Int(a)^, ")"), Cat("(<= ", term^, " ", S.Int(b)^, ")")))
@@ -5833,7 +5848,7 @@ MODULE ObvVc;
 		dp := A.NewList(); exts := A.NewList();
 		FOR i := 0 TO p.params.len - 1 DO
 			prm := p.params.Get(i)(T.Param);
-			IF prm.byVar & (prm.type IS T.Record) THEN
+			IF (prm.byVar OR prm.inMode) & (prm.type IS T.Record) THEN	(* CP IN: тоже по ссылке, динамический тип сохраняется *)
 				e := A.NewList();
 				FOR j := 0 TO recs.len - 1 DO
 					r := recs.Get(j)(T.Record);

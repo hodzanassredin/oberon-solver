@@ -174,7 +174,7 @@ MODULE ObvStubs;
 		NEW(drop); drop.stub := stub;
 		FOR i := 0 TO m.consts.len - 1 DO
 			cd := m.consts.Get(i)(A.ConstDecl);
-			cv := C.ConstEval(cd.expr, constants);
+			C.constTypes := types; cv := C.ConstEval(cd.expr, constants); C.constTypes := NIL;
 			IF T.Ok() THEN constants.Put(cd.name^, cv) ELSE DropErr(stub, cd.name) END
 		END;
 		IF ~public THEN
@@ -218,7 +218,7 @@ MODULE ObvStubs;
 					prm := pd.params.Get(k)(A.Param);
 					b := ObvStr.NewBuilder(); b.AddStr(name); b.Char("."); b.AddStr(pd.name); b.Char("."); b.AddStr(prm.name);
 					pt := C.ResolveTypeExpr(prm.type, types, constants, TRUE, b.Done(), NIL);
-					IF T.Ok() THEN params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col)) END;
+					IF T.Ok() THEN params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col)); params.Get(params.len - 1)(T.Param).inMode := prm.inMode END;
 					INC(k)
 				END;
 				rt := NIL;

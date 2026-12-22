@@ -58,7 +58,7 @@ MODULE ObvAst;
 		ConstDecl* = POINTER TO RECORD (Node) name*: Str; expr*: Expr; exported*: BOOLEAN END;
 		TypeDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*: BOOLEAN; annotations*: List END;
 		VarDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*: BOOLEAN END;
-		Param* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; byVar*: BOOLEAN END;
+		Param* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; byVar*, inMode*: BOOLEAN END;	(** inMode — CP IN (значение, но запись сохраняет динамический тип) *)
 		Annotation* = POINTER TO RECORD
 			content*: Str;
 			line*, col*: INTEGER;

@@ -28,6 +28,7 @@ bin/obv verify examples/loop.obn --safety
 bin/obv verify examples/cp/Counter.cp    # Component Pascal: роли по кодам ASSERT (--dialect cp)
 bin/obv check examples/loop.obn          # разбор и семантика
 bin/obv print examples/loop.obn          # печать разобранного модуля
+bin/obv stubgen ../active_bb /tmp/stubs CasStore   # заглушки DEFINITION импорта CP (транзитивно, ADR 0012 п. 21)
 
 # рантайм-ASSERT из аннотаций
 bin/obv instrument examples/ring.obn -o /tmp/ring_rt.obn

@@ -52,13 +52,6 @@ import Libc stub
 import Termios stub
 import Ioctl stub
 import CommV24 stub
-note: stub LinLibc: StrArray dropped (unknown type 'PtrSTR')
-note: stub LinLibc: PtrSigset_t dropped (only pointers to records are supported (Oberon-07 pointer base types are records))
-note: stub LinLibc: sigemptyset dropped (unknown type 'PtrSigset_t')
-note: stub LinLibc: sigfillset dropped (unknown type 'PtrSigset_t')
-note: stub LinLibc: sigaddset dropped (unknown type 'PtrSigset_t')
-note: stub LinLibc: sigprocmask dropped (unknown type 'PtrSigset_t')
-note: stub LinLibc: readdir dropped (type PtrDirent is not supported: pointer base type cannot be resolved)
 const Libc.NULL: INTEGER = 0
 const Libc.CLOCKS_PER_SEC: INTEGER = 1000000
 const Libc.MAP_FAILED: INTEGER = -1
@@ -497,6 +490,7 @@ const inDTR: INTEGER = 11
 const outCTS: INTEGER = 12
 const outDSR: INTEGER = 13
 const nonblocking: INTEGER = 31
+type Libc.StrArray = POINTER LinLibc.StrArray TO LinLibc.StrArray^
 type Libc.PtrSTR = POINTER LinLibc.PtrSTR TO LinLibc.PtrSTR^
 type Libc.PtrVoid = LONGINT
 type Libc.int = INTEGER
@@ -528,19 +522,20 @@ type Libc.rlim_t = LONGINT
 type Libc.sigjmp_buf = ARRAY 25 OF LONGINT
 type Libc.intFlags = SET
 type Libc.sigset_t = ARRAY 128 OF BYTE
+type Libc.PtrSigset_t = POINTER LinLibc.PtrSigset_t TO LinLibc.PtrSigset_t^
 type Libc.pollfd = RECORD LinLibc.pollfd fd: INTEGER; events: SHORTINT; revents: SHORTINT; END
 type Libc.epoll_event = RECORD LinLibc.epoll_event events: INTEGER; data0: INTEGER; data1: INTEGER; END
 type Libc.tm = POINTER LinLibc.tm TO LinLibc.tmDesc
 type Libc.tmDesc = RECORD LinLibc.tmDesc tm_sec: INTEGER; tm_min: INTEGER; tm_hour: INTEGER; tm_mday: INTEGER; tm_mon: INTEGER; tm_year: INTEGER; tm_wday: INTEGER; tm_yday: INTEGER; tm_isdst: INTEGER; tm_gmtoff: LONGINT; tm_zone: LinLibc.PtrSTR; END
-type Libc.Ptrsiginfo_t = UNSUPPORTED Ptrsiginfo_t: pointer base type cannot be resolved
-type Libc.Ptrucontext_t = UNSUPPORTED Ptrucontext_t: pointer base type cannot be resolved
+type Libc.Ptrsiginfo_t = POINTER LinLibc.Ptrsiginfo_t TO LinLibc.Ptrsiginfo_t^
+type Libc.Ptrucontext_t = POINTER LinLibc.Ptrucontext_t TO LinLibc.Ptrucontext_t^
 type Libc.sa_sigaction_t = PROCEDURE PROCEDURE(sig: INTEGER; siginfo: LinLibc.Ptrsiginfo_t; context: LinLibc.Ptrucontext_t)
 type Libc.sigaction_t = RECORD LinLibc.sigaction_t sa_sigaction: PROCEDURE; sa_mask: ARRAY 128 OF BYTE; sa_flags: SET; pad0: INTEGER; sa_restorer: PROCEDURE; END
 type Libc.stack_t = RECORD LinLibc.stack_t ss_sp: LONGINT; ss_flags: SET; pad0: INTEGER; ss_size: LONGINT; END
 type Libc.stat_t = RECORD LinLibc.stat_t st_dev: LONGINT; st_ino: LONGINT; st_nlink: LONGINT; st_mode: SET; st_uid: INTEGER; st_gid: INTEGER; st_rdev: LONGINT; st_size: LONGINT; st_blksize: LinLibc.stat_t.st_blksize; st_blocks: LinLibc.stat_t.st_blocks; st_atim: LinLibc.stat_t.st_atim; st_mtim: LinLibc.stat_t.st_mtim; st_ctim: LinLibc.stat_t.st_ctim; END
 type Libc.PtrFILE = LONGINT
 type Libc.PtrDIR = LONGINT
-type Libc.PtrDirent = UNSUPPORTED PtrDirent: pointer base type cannot be resolved
+type Libc.PtrDirent = POINTER LinLibc.PtrDirent TO LinLibc.PtrDirent^
 type Libc.timespec_t = RECORD LinLibc.timespec_t tv_sec: LONGINT; tv_nsec: LONGINT; END
 type Libc.timeval_t = RECORD LinLibc.timeval_t tv_sec: LONGINT; tv_usec: LONGINT; END
 type Libc.itimerval_t = RECORD LinLibc.itimerval_t it_interval: LinLibc.timeval_t; it_value: LinLibc.timeval_t; END
@@ -553,7 +548,7 @@ type Libc.stat64_t = RECORD LinLibc.stat64_t st_dev: LONGINT; st_ino: LONGINT; s
 type Libc.sigval_t = RECORD LinLibc.sigval_t sival_int: INTEGER; sival_ptr: LONGINT; END
 type Libc.greg_t = LONGINT
 type Libc.gregset_t = ARRAY 23 OF LONGINT
-type Libc.fpregset_t = UNSUPPORTED fpregset_t: pointer base type cannot be resolved
+type Libc.fpregset_t = POINTER LinLibc.fpregset_t TO LinLibc.fpregset_t^
 type Libc.mcontext_t = RECORD LinLibc.mcontext_t gregs: ARRAY 23 OF LONGINT; END
 type Termios.int = INTEGER
 type Termios.tcflag_t = INTEGER
@@ -851,6 +846,21 @@ proc Libc.sigsetjmp [imported]
 proc Libc.siglongjmp [imported]
   param VAR env: ARRAY 25 OF LONGINT
   param val: INTEGER
+proc Libc.sigemptyset [imported]
+  param set: LinLibc.PtrSigset_t
+  result: INTEGER
+proc Libc.sigfillset [imported]
+  param set: LinLibc.PtrSigset_t
+  result: INTEGER
+proc Libc.sigaddset [imported]
+  param set: LinLibc.PtrSigset_t
+  param signo: INTEGER
+  result: INTEGER
+proc Libc.sigprocmask [imported]
+  param how: INTEGER
+  param set: LinLibc.PtrSigset_t
+  param oset: LinLibc.PtrSigset_t
+  result: INTEGER
 proc Libc.sigaction [imported]
   param sig: INTEGER
   param VAR act: LinLibc.sigaction_t
@@ -879,6 +889,9 @@ proc Libc.mktime [imported]
 proc Libc.opendir [imported]
   param filename: LinLibc.PtrSTR
   result: LONGINT
+proc Libc.readdir [imported]
+  param dirp: LONGINT
+  result: LinLibc.PtrDirent
 proc Libc.canonicalize_file_name [imported]
   param path: LinLibc.PtrSTR
   result: LinLibc.PtrSTR

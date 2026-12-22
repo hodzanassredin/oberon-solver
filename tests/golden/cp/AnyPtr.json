@@ -1,0 +1,94 @@
+{
+ "file": "examples/cp/AnyPtr.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 21,
+   "col": 31,
+   "label": "type guard"
+  },
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 21,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Get",
+   "status": "failed",
+   "line": 21,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Guard",
+   "status": "failed",
+   "line": 27,
+   "col": 11,
+   "label": "type guard"
+  },
+  {
+   "proc": "Guard",
+   "status": "failed",
+   "line": 27,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Handle",
+   "status": "proved",
+   "line": 38,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Handle [msg: Ext]",
+   "status": "failed",
+   "line": 38,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Handle [msg: Msg]",
+   "status": "proved",
+   "line": 38,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Consts",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Consts",
+   "status": "proved",
+   "line": 45,
+   "col": 26,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Consts",
+   "status": "proved",
+   "line": 45,
+   "col": 42,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Consts",
+   "status": "proved",
+   "line": 45,
+   "col": 66,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

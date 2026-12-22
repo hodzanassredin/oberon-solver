@@ -50,11 +50,4 @@
     FAIL    tests/cp_real/CommV24__Lin.cp:297:32  type guard may fail
     UNKNOWN tests/cp_real/CommV24__Lin.cp:299:3  ASSERT may fail
   SKIPPED Hook_Open: must be INTEGER (line 90)
-  note: stub LinLibc: StrArray dropped (unknown type 'PtrSTR')
-  note: stub LinLibc: PtrSigset_t dropped (only pointers to records are supported (Oberon-07 pointer base types are records))
-  note: stub LinLibc: sigemptyset dropped (unknown type 'PtrSigset_t')
-  note: stub LinLibc: sigfillset dropped (unknown type 'PtrSigset_t')
-  note: stub LinLibc: sigaddset dropped (unknown type 'PtrSigset_t')
-  note: stub LinLibc: sigprocmask dropped (unknown type 'PtrSigset_t')
-  note: stub LinLibc: readdir dropped (type PtrDirent is not supported: pointer base type cannot be resolved)
 Total: 54 proved, 19 failed, 17 unknown

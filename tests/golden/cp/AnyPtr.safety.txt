@@ -1,0 +1,7 @@
+  Get
+    FAIL    examples/cp/AnyPtr.cp:21:29  array index out of bounds
+  Guard
+    FAIL    examples/cp/AnyPtr.cp:27:11  type guard may fail
+  Handle [msg: Ext]
+    FAIL    examples/cp/AnyPtr.cp:38:30  array index out of bounds
+Total: 9 proved, 3 failed, 0 unknown

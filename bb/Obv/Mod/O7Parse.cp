@@ -433,18 +433,18 @@ MODULE ObvO7Parse;
 	END CheckFormalType;
 
 	PROCEDURE (p: Parser) Formals (oberonParams: BOOLEAN): A.List, NEW;
-		VAR params, names: A.List; byVar: BOOLEAN; t, n: Token; texpr: A.TypeExpr; i: INTEGER; par: A.Param;
+		VAR params, names: A.List; byVar, inMode: BOOLEAN; t, n: Token; texpr: A.TypeExpr; i: INTEGER; par: A.Param;
 	BEGIN
 		params := A.NewList();
 		p.Need(S.lparen);
 		WHILE p.Ok() & ~p.At(S.rparen) DO
 			IF ~p.Accept(S.semicolon) THEN
-				byVar := p.Accept(S.var);
+				byVar := p.Accept(S.var); inMode := FALSE;
 				IF ~byVar & cpDialect THEN
 					(* CP: OUT — параметр по ссылке (как VAR); IN — только для чтения, компилятор CP запрещает
 						запись, поэтому для верификатора это параметр-значение (допущение: нет псевдонимов с
 						изменяемыми глобальными, ADR 0011) *)
-					IF p.Accept(S.in) THEN byVar := FALSE
+					IF p.Accept(S.in) THEN byVar := FALSE; inMode := TRUE
 					ELSIF p.AtIdent("OUT") & ((p.Peek(1).kind = S.ident) OR (p.Peek(1).kind = S.lbrak)) THEN t := p.Advance(); byVar := TRUE
 					END
 				END;
@@ -459,7 +459,7 @@ MODULE ObvO7Parse;
 				IF oberonParams THEN p.CheckFormalType(texpr, t) END;
 				FOR i := 0 TO names.len - 1 DO
 					n := names.Get(i)(Token);
-					NEW(par); par.name := n.s; par.type := texpr; par.byVar := byVar; A.SetPos(par, n.line, n.col);
+					NEW(par); par.name := n.s; par.type := texpr; par.byVar := byVar; par.inMode := inMode; A.SetPos(par, n.line, n.col);
 					params.Add(par)
 				END;
 				IF ~p.Accept(S.semicolon) & ~p.At(S.rparen) THEN p.Error("expected ';' or ')' after formal parameter") END

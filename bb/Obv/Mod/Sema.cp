@@ -1323,7 +1323,8 @@ MODULE ObvSema;
 			IF ~((pt IS T.Prim) OR (pt IS T.Array) OR (pt IS T.Record) OR (pt IS T.Pointer) OR (pt IS T.Proc)) THEN
 				T.FailS("unsupported parameter type", prm.line, prm.col); RETURN NIL
 			END;
-			params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col))
+			params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col));
+			params.Get(params.len - 1)(T.Param).inMode := prm.inMode
 		END;
 		rt := NIL;
 		IF pd.returnType # NIL THEN
@@ -1342,7 +1343,7 @@ MODULE ObvSema;
 			FOR j := 0 TO localConsts.Slots() - 1 DO
 				IF localConsts.At(j, key, v, x) THEN merged.Put(key^, v) END
 			END;
-			cv := C.ConstEval(cd.expr, merged); IF ~Ok() THEN RETURN NIL END;
+			C.constTypes := baseTypes; cv := C.ConstEval(cd.expr, merged); C.constTypes := NIL; IF ~Ok() THEN RETURN NIL END;
 			localConsts.Put(cd.name^, cv)
 		END;
 		merged := ObvScopes.CopyMap(baseConsts);
@@ -1577,7 +1578,7 @@ MODULE ObvSema;
 		FOR i := 0 TO m.consts.len - 1 DO
 			cd := m.consts.Get(i)(A.ConstDecl);
 			CheckName(cd.name, cd.line, cd.col, moduleNames, "constant"); IF ~Ok() THEN RETURN END;
-			cv := C.ConstEval(cd.expr, constants); IF ~Ok() THEN RETURN END;
+			C.constTypes := types; cv := C.ConstEval(cd.expr, constants); C.constTypes := NIL; IF ~Ok() THEN RETURN END;
 			constants.Put(cd.name^, cv)
 		END;
 		FOR i := 0 TO m.types.len - 1 DO

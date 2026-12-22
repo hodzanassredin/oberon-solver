@@ -16,6 +16,7 @@
 #   bin/obv prove PACKET [--cache F] [--json] [--show-proof] [--proof-out F] [--agent-cmd CMD]
 #       [--agent-timeout-ms N] [--timeout-ms N] [--max-attempts N] [--max-proof-nodes N]
 #                                                  # пакет передачи цели: движок доказательств (proof_cli.py, M7)
+#   bin/obv stubgen ROOT OUTDIR Module...           # заглушки DEFINITION из исходников CP (ObvStubGen; был cp_stubgen.py)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 #
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
@@ -168,6 +169,23 @@ case "$cmd" in
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		sed -n "s|^obv: note: |$file:|p" "$out" >&2
 		if [ "$rc" -eq 3 ]; then cat "$res" >&2; else cat "$res"; fi
+		exit "$rc";;
+	stubgen)
+		[ $# -ge 3 ] || { echo "obv: stubgen: нужны ROOT OUTDIR Module..." >&2; exit 2; }
+		case "$1" in /*) root="$1";; *) root="$(pwd)/$1";; esac
+		case "$2" in /*) dest="$2";; *) dest="$(pwd)/$2";; esac
+		shift 2
+		root="${root%/}"; dest="${dest%/}"
+		[ -d "$root" ] || { echo "obv: stubgen: нет каталога $root" >&2; exit 2; }
+		mkdir -p "$dest" || exit 2
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-stubgen.XXXXXX")"; lst="$(mktemp "${TMPDIR:-/tmp}/obv-stubgen.XXXXXX")"
+		trap 'rm -f "$out" "$res" "$lst"' EXIT
+		printf '%s\n' "$@" >"$lst"
+		printf 'ObvStubGen.Run %s %s %s @%s\nObvRun.Exit\n' "$root" "$dest" "$res" "$lst" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		cat "$res" >&2
 		exit "$rc";;
 	instrument)
 		[ $# -ge 1 ] || { echo "obv: instrument: нужен файл" >&2; exit 2; }

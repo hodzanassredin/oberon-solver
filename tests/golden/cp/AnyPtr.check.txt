@@ -1,0 +1,43 @@
+module CpAnyPtr
+const crlf: STRING = '\r\n'
+const n: INTEGER = 2
+const h: INTEGER = 268435456
+const sz: INTEGER = 8
+const top: CHAR = 255
+type Node = POINTER Node TO Node^
+type Msg = RECORD Msg a: INTEGER; END
+type Ext = RECORD Ext (Msg) b: INTEGER; END
+type Buf = ARRAY 10 OF CHAR
+var g: ANYPTR
+var arr: ARRAY 10 OF INTEGER
+var tab: ARRAY 256 OF INTEGER
+proc Get
+  param p: ANYPTR
+  result: INTEGER
+  local a: ARRAY 3 OF INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+proc Guard
+  param p: ANYPTR
+  result: INTEGER
+  modifies: 
+proc Store
+  param x: Node
+  modifies: g
+proc Handle
+  param msg: ANYREC
+  result: INTEGER
+  local a: ARRAY 3 OF INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+proc Consts
+  result: INTEGER
+  local a: ARRAY 3 OF INTEGER
+  local x: INTEGER
+  modifies: 
+  assert 45:3 check
+  assert 45:26 check
+  assert 45:42 check
+  assert 45:66 check
