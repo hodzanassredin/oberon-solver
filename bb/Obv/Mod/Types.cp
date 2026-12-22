@@ -47,6 +47,7 @@ MODULE ObvTypes;
 
 	VAR
 		intT-, boolT-, charT-, setT-, realT-, stringT-: Prim;
+		longT-, shortT-, byteT-: Prim;	(** --dialect cp: целые CP со своими диапазонами (вид int) *)
 		nilT-: Pointer;
 		err-: ObvErrors.Error;
 
@@ -292,5 +293,6 @@ MODULE ObvTypes;
 BEGIN
 	intT := NewPrim("INTEGER", int); boolT := NewPrim("BOOLEAN", bool); charT := NewPrim("CHAR", char);
 	setT := NewPrim("SET", set); realT := NewPrim("REAL", real); stringT := NewPrim("STRING", string);
-	nilT := NewPointer(ObvStr.New("NIL"))
+	nilT := NewPointer(ObvStr.New("NIL"));
+	longT := NewPrim("LONGINT", int); shortT := NewPrim("SHORTINT", int); byteT := NewPrim("BYTE", int)
 END ObvTypes.

@@ -1,0 +1,71 @@
+module CpDialect
+pure clause Val 36 requires: (n # NIL)
+pure clause Buf_Put 45 requires: (b.n >= 0)
+pure clause Buf_Put 45 requires: (b.n < LEN(b.a))
+pure clause Fill 53 ensures: (b.n = 2)
+pure clause Narrow 63 requires: ((x >= (-(128))) & (x <= 127))
+pure loop Find 15:3 [cpLim - i + 1] chosen cpLim - i + 1
+pure loop Scan 25:3 [] chosen <none>
+import SYSTEM system
+type Node = POINTER Node TO Node^
+type Leaf = POINTER Leaf TO Leaf^
+type Buf = RECORD Buf n: INTEGER; a: ARRAY 16 OF INTEGER; END
+proc Find [exported] [entry]
+  param a: ARRAY OF INTEGER
+  param x: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  local cpLim: INTEGER
+  modifies: 
+  loop WHILE 15:3 invariants 1 decreases ((cpLim - i) + 1)
+    ghost invariant TRUE
+proc Scan [exported] [entry]
+  param a: ARRAY OF INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local cpExit: BOOLEAN
+  modifies: 
+  loop WHILE 25:3 invariants 1
+    ghost invariant TRUE
+proc Val [exported] [entry]
+  param n: Node
+  result: INTEGER
+  local r: INTEGER
+  requires: (n # NIL)
+  modifies: 
+  assert 36:3 precondition
+proc Buf_Put [exported] [entry]
+  param VAR b: Buf
+  param x: INTEGER
+  requires: (b.n >= 0)
+  requires: (b.n < LEN(b.a))
+  modifies: 
+  assert 45:3 precondition
+  assert 45:25 precondition
+proc Fill [exported] [entry]
+  param VAR b: Buf
+  ensures: (b.n = 2)
+  modifies: 
+  assert 53:3 postcondition
+proc Wide [exported] [entry]
+  param x: INTEGER
+  result: LONGINT
+  modifies: 
+proc Narrow [exported] [entry]
+  param x: INTEGER
+  result: BYTE
+  requires: ((x >= (-(128))) & (x <= 127))
+  modifies: 
+  assert 63:3 precondition
+proc Mix [exported] [entry]
+  param h: SET
+  param k: INTEGER
+  result: SET
+  modifies: 
+proc Len [exported] [entry]
+  param s: ARRAY OF CHAR
+  result: INTEGER
+  local t: ARRAY 8 OF CHAR
+  modifies: 

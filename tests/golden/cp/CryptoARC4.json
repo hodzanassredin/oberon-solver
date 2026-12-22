@@ -1,0 +1,262 @@
+{
+ "file": "tests/cp_real/CryptoARC4.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 63,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 63,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 64,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 65,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 65,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 66,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 66,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 66,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 66,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 66,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 67,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 67,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 67,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 68,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 68,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 68,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 68,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 68,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 68,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 68,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 69,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 69,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 69,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 69,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 70,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 70,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 70,
+   "col": 53,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 70,
+   "col": 52,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 70,
+   "col": 63,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 70,
+   "col": 70,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 70,
+   "col": 69,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 70,
+   "col": 44,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 70,
+   "col": 34,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "failed",
+   "line": 71,
+   "col": 32,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "unknown",
+   "line": 71,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
+   "line": 64,
+   "col": 3,
+   "label": "loop invariant preservation"
+  }
+ ],
+ "errors": []
+}

@@ -70,7 +70,8 @@ case "$cmd" in
 		case "$1" in /*) src="$1";; *) src="$(pwd)/$1";; esac
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-print.XXXXXX")"
 		trap 'rm -f "$out" "$res"' EXIT
-		printf 'ObvCli.Print %s %s\nObvRun.Exit\n' "$src" "$res" | bb >/dev/null
+		pflag=""; case "$1" in *.cp|*.CP) pflag=" --dialect=cp";; esac
+		printf 'ObvCli.Print %s %s%s\nObvRun.Exit\n' "$src" "$res" "$pflag" | bb >/dev/null
 		rc=$?
 		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
@@ -165,6 +166,7 @@ case "$cmd" in
 		rc=$?
 		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		sed -n "s|^obv: note: |$file:|p" "$out" >&2
 		if [ "$rc" -eq 3 ]; then cat "$res" >&2; else cat "$res"; fi
 		exit "$rc";;
 	instrument)

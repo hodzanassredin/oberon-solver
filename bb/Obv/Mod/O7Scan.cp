@@ -20,7 +20,8 @@ MODULE ObvO7Scan;
 		plus* = 55; minus* = 56; times* = 57; slash* = 58; eql* = 59; neq* = 60; lss* = 61; gtr* = 62;
 		lparen* = 63; rparen* = 64; lbrak* = 65; rbrak* = 66; comma* = 67; semicolon* = 68;
 		colon* = 69; period* = 70; arrow* = 71; and* = 72; bar* = 73; not* = 74; lbrace* = 75; rbrace* = 76;
-		nKinds* = 77;
+		dollar* = 77;	(** только --dialect cp: s$ *)
+		nKinds* = 78;
 		nOne = 22;
 
 	TYPE
@@ -43,6 +44,7 @@ MODULE ObvO7Scan;
 		END;
 
 	VAR
+		cp*: BOOLEAN;	(** Component Pascal: строки '...', $, шестнадцатеричные литералы с суффиксом L *)
 		names: ARRAY nKinds OF ARRAY 12 OF CHAR;
 		oneChars: ARRAY nOne + 1 OF CHAR;	(* однознаковые лексемы firstOne.. по порядку *)
 
@@ -202,7 +204,7 @@ MODULE ObvO7Scan;
 		END;
 		last := word[n - 1];
 		b := ObvStr.NewBuilder();
-		IF (last = "X") OR (last = "H") OR (last = "h") THEN
+		IF (last = "X") OR (last = "H") OR (last = "h") OR cp & (last = "L") & IsDigit(word[0]) THEN
 			ok := n > 1; v := 0; k := 0;
 			WHILE k < n - 1 DO
 				IF ~IsHex(word[k]) THEN ok := FALSE
@@ -258,11 +260,11 @@ MODULE ObvO7Scan;
 	END Identifier;
 
 	PROCEDURE (VAR L: Lexer) String (): Token, NEW;
-		VAR line, col, from: INTEGER;
+		VAR line, col, from: INTEGER; q: CHAR;
 	BEGIN
-		line := L.line; col := L.col;
+		line := L.line; col := L.col; q := L.Peek(0);
 		L.Skip(1); from := L.i;
-		WHILE (L.i < L.n) & (L.Peek(0) # '"') DO
+		WHILE (L.i < L.n) & (L.Peek(0) # q) DO
 			IF L.Advance() = 0AX THEN L.FailS("unterminated string literal", line, col); RETURN NIL END
 		END;
 		IF L.i >= L.n THEN L.FailS("unterminated string literal", line, col); RETURN NIL END;
@@ -284,7 +286,8 @@ MODULE ObvO7Scan;
 			ELSIF L.Starts("(", "*") THEN L.SkipComment
 			ELSIF IsLetter(ch) THEN t := L.Identifier()
 			ELSIF IsDigit(ch) THEN t := L.Number()
-			ELSIF ch = '"' THEN t := L.String()
+			ELSIF (ch = '"') OR cp & (ch = "'") THEN t := L.String()
+			ELSIF cp & (ch = "$") THEN t := NewTok(dollar, ObvStr.New("$"), L.line, L.col); L.Skip(1)
 			ELSE
 				line := L.line; col := L.col;
 				IF L.Starts(":", "=") THEN k := becomes
@@ -328,7 +331,7 @@ MODULE ObvO7Scan;
 		names[procedure] := "PROCEDURE"; names[record] := "RECORD"; names[repeat] := "REPEAT";
 		names[return] := "RETURN"; names[then] := "THEN"; names[to] := "TO"; names[true] := "TRUE";
 		names[type] := "TYPE"; names[until] := "UNTIL"; names[var] := "VAR"; names[while] := "WHILE";
-		names[with] := "WITH";
+		names[with] := "WITH"; names[dollar] := "$";
 		names[becomes] := ":="; names[leq] := "<="; names[geq] := ">="; names[implies] := "->"; names[upto] := "..";
 		oneChars := "+-*/=#<>()[],;:.^&|~{}";
 		FOR k := 0 TO nOne - 1 DO names[firstOne + k][0] := oneChars[k]; names[firstOne + k][1] := 0X END

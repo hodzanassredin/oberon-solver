@@ -1,0 +1,98 @@
+module CryptoBase64
+pure loop Encode 19:3 [len - ix] chosen len - ix
+pure loop Decode 61:3 [] chosen <none>
+pure loop Decode 66:3 [code - 0 + 1] chosen code - 0 + 1
+pure loop Decode 79:4 [] chosen <none>
+pure loop EncodeStream 118:3 [len - ix] chosen len - ix
+pure loop DecodeStream 162:3 [] chosen <none>
+pure loop DecodeStream 166:3 [code - 0 + 1] chosen code - 0 + 1
+pure loop DecodeStream 179:4 [] chosen <none>
+import Streams stub
+import AO stub
+type Streams.Writer = POINTER CryptoAosStreams.Writer TO CryptoAosStreams.WriterDesc
+type Streams.WriterDesc = RECORD CryptoAosStreams.WriterDesc END
+type Streams.Reader = POINTER CryptoAosStreams.Reader TO CryptoAosStreams.ReaderDesc
+type Streams.ReaderDesc = RECORD CryptoAosStreams.ReaderDesc END
+type AO.SIZE = INTEGER
+type AO.ADDRESS = INTEGER
+type AO.UNSIGNED8 = BYTE
+type AO.UNSIGNED16 = SHORTINT
+type AO.UNSIGNED32 = INTEGER
+type AO.UNSIGNED64 = LONGINT
+type AO.SIGNED8 = BYTE
+type AO.SIGNED16 = SHORTINT
+type AO.SIGNED32 = INTEGER
+type AO.SIGNED64 = LONGINT
+type AO.SET32 = SET
+var etab: ARRAY 64 OF CHAR
+var dtab: ARRAY 128 OF SHORTINT
+proc Encode [exported] [entry]
+  param image: ARRAY OF CHAR
+  param len: INTEGER
+  param VAR b64: ARRAY OF CHAR
+  local group: INTEGER
+  local i: INTEGER
+  local ix: INTEGER
+  local ox: INTEGER
+  modifies: 
+  loop WHILE 19:3 invariants 1 decreases (len - ix)
+    ghost invariant TRUE
+proc Decode [exported] [entry]
+  param b64: ARRAY OF CHAR
+  param VAR image: ARRAY OF CHAR
+  result: INTEGER
+  local i: INTEGER
+  local d: INTEGER
+  local code: INTEGER
+  local group: INTEGER
+  local ix: INTEGER
+  local len: INTEGER
+  local c: CHAR
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+  loop REPEAT 61:3 invariants 1
+    ghost invariant TRUE
+  loop WHILE 66:3 invariants 1 decreases ((code - 0) + 1)
+    ghost invariant TRUE
+    loop REPEAT 79:4 invariants 1
+      ghost invariant TRUE
+proc EncodeStream [exported] [entry]
+  param image: ARRAY OF CHAR
+  param len: INTEGER
+  param w: CryptoAosStreams.Writer
+  local group: INTEGER
+  local i: INTEGER
+  local ix: INTEGER
+  local ll: INTEGER
+  modifies: 
+  loop WHILE 118:3 invariants 1 decreases (len - ix)
+    ghost invariant TRUE
+proc DecodeStream [exported] [entry]
+  param r: CryptoAosStreams.Reader
+  param VAR image: ARRAY OF CHAR
+  result: INTEGER
+  local i: INTEGER
+  local rest: INTEGER
+  local code: INTEGER
+  local group: INTEGER
+  local len: INTEGER
+  local c: CHAR
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+  loop REPEAT 162:3 invariants 1
+    ghost invariant TRUE
+  loop WHILE 166:3 invariants 1 decreases ((code - 0) + 1)
+    ghost invariant TRUE
+    loop REPEAT 179:4 invariants 1
+      ghost invariant TRUE
+proc InitTables
+  local i: SHORTINT
+  local j: SHORTINT
+  modifies: dtab, etab
+  loop FOR 218:3 invariants 0
+  loop FOR 222:3 invariants 0
+  loop FOR 226:3 invariants 0
+  loop FOR 232:3 invariants 0
+  loop FOR 235:3 invariants 0

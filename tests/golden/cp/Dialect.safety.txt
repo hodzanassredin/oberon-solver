@@ -1,0 +1,5 @@
+  Find
+    UNKNOWN examples/cp/Dialect.cp:15:3  loop termination
+  Scan
+    UNKNOWN examples/cp/Dialect.cp:25:3  loop termination
+Total: 14 proved, 0 failed, 2 unknown

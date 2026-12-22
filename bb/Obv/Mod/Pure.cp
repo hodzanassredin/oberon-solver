@@ -7,7 +7,7 @@ MODULE ObvPure;
 	как в verify_pure. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, ObvStubs, ObvSema, ObvSemDump,
-		ObvO7Parse, ObvPrinter, ObvRolesCP;
+		ObvO7Parse, ObvPrinter, ObvRolesCP, ObvRoles;
 
 	TYPE
 		Str = ObvStr.Str;
@@ -327,7 +327,7 @@ MODULE ObvPure;
 
 		PROCEDURE Lit (e: A.Expr): BOOLEAN;
 		BEGIN
-			RETURN (e IS A.CharLit) OR (e IS A.StrLit)
+			RETURN (e IS A.CharLit) OR (e IS A.StrLit) OR (e IS A.SetLit)	(* множество — не мера *)
 		END Lit;
 
 		PROCEDURE Diff (p, q: Str; plusOne: BOOLEAN): Str;
@@ -588,11 +588,17 @@ MODULE ObvPure;
 		END
 	END CollectLoops;
 
+	PROCEDURE LoopBody (s: A.Stmt): A.List;
+	BEGIN
+		IF s IS A.While THEN RETURN s(A.While).body END;
+		RETURN s(A.Repeat).body
+	END LoopBody;
+
 	PROCEDURE Purify* (m: A.Module; choices: Map; OUT info: ObvSemDump.PureInfo; OUT err: ObvErrors.Error);
 	(** purify: choices — индекс цикла (как строка) -> номер кандидата, -1 — без варианта *)
 		VAR c: Ctx; inv, helpers, globals, consts: Map; procs: A.List; i, j: INTEGER; pd: A.ProcDecl; fl: Flags;
 			lp: ObvSemDump.Loop; choice: LONGINT; key: ARRAY 16 OF CHAR; la: A.LoopAnnotation; e: A.Expr;
-			k: ObvMap.Key; v: ANYPTR; x: LONGINT;
+			k: ObvMap.Key; v: ANYPTR; x: LONGINT; tl: A.BoolLit;
 	BEGIN
 		err := NIL; cpErr := NIL;
 		info := ObvSemDump.NewPureInfo(); c.info := info; c.sigs := ObvMap.New();
@@ -627,6 +633,9 @@ MODULE ObvPure;
 				IF err # NIL THEN RETURN END
 			END;
 			NEW(la); la.invariants := A.NewList(); la.variant := e; la.pureNoVariant := e = NIL;
+			IF cpDialect & (ObvRoles.LeadingInvariants(LoopBody(lp.stmt)).len = 0) THEN	(* CP без инвариантов цикла: TRUE (ADR 0012) — переменные цикла забываются на входе *)
+				NEW(tl); tl.value := TRUE; A.SetPos(tl, lp.stmt.line, lp.stmt.col); la.invariants.Add(tl)
+			END;
 			IF e # NIL THEN la.variantLine := lp.stmt.line; la.variantCol := lp.stmt.col END;
 			IF lp.stmt IS A.While THEN lp.stmt(A.While).loopAnnotation := la ELSE lp.stmt(A.Repeat).loopAnnotation := la END
 		END

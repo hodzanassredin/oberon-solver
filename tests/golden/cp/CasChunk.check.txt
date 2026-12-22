@@ -1,1 +1,44 @@
-tests/cp_real/CasChunk.cp:47:30: error: RETURN is only allowed once, at the very end of a function procedure body (Oberon-07: ProcedureBody = ... [BEGIN StatementSequence] [RETURN expression] END); use a result variable instead of an early return
+module CasChunk
+pure clause Cut 45 requires: (((beg >= 0) & (beg < end)) & (end <= LEN(data)))
+pure clause Cut 46 requires: ((((p.min >= window) & (p.max >= p.min)) & (p.mask > 0)) & ((SYSTEM.VAL(SET, p.mask) * SYSTEM.VAL(SET, (p.mask + 1))) = {}))
+pure loop Cut 55:3 [lim - i] chosen lim - i
+import SYSTEM system
+const window: INTEGER = 48
+const seed: INTEGER = 314159265
+type Params = RECORD Params min: INTEGER; mask: INTEGER; max: INTEGER; END
+var t: ARRAY 256 OF SET
+var tOut: ARRAY 256 OF SET
+proc Default [exported] [entry]
+  param VAR p: Params
+  modifies: 
+proc Valid
+  param p: Params
+  result: BOOLEAN
+  modifies: 
+proc Cut [exported] [entry]
+  param data: ARRAY OF BYTE
+  param beg: INTEGER
+  param end: INTEGER
+  param p: Params
+  result: INTEGER
+  local i: INTEGER
+  local lim: INTEGER
+  local b: INTEGER
+  local h: SET
+  local m: SET
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  requires: (((beg >= 0) & (beg < end)) & (end <= LEN(data)))
+  requires: ((((p.min >= window) & (p.max >= p.min)) & (p.mask > 0)) & ((SYSTEM.VAL(SET, p.mask) * SYSTEM.VAL(SET, (p.mask + 1))) = {}))
+  modifies: 
+  assert 45:3 precondition
+  assert 46:3 precondition
+  loop FOR 51:3 invariants 0
+  loop WHILE 55:3 invariants 1 decreases (lim - i)
+    ghost invariant TRUE
+  assert 60:3 check
+proc Init
+  local i: INTEGER
+  local x: INTEGER
+  modifies: t, tOut
+  loop FOR 68:3 invariants 0

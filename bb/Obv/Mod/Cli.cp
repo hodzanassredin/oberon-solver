@@ -20,7 +20,7 @@ MODULE ObvCli;
 
 	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
-		ObvAgent, ObvCertify;
+		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower;
 
 	VAR
 		engine: ObvEngine.Engine;	(* движок доказательств verify (M7); NIL — --safety, --bitvec, --smt *)
@@ -81,14 +81,18 @@ MODULE ObvCli;
 		RETURN PrintSource(ObvStr.Decode(raw, TRUE), out)
 	END PrintFile;
 
+	PROCEDURE^ SetDialect (cp: BOOLEAN);
+
 	PROCEDURE Print*;
-		VAR par: ARRAY 4096 OF CHAR; in, outPath: ARRAY 2048 OF CHAR; i, st: INTEGER;
+		VAR par: ARRAY 4096 OF CHAR; in, outPath, tok: ARRAY 2048 OF CHAR; i, st: INTEGER;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath);
 		IF (in = "") OR (outPath = "") THEN ObvRun.SetStatus(2); RETURN END;
 		out := ObvStr.NewBuilder();
+		Token(par, i, tok); SetDialect(tok = "--dialect=cp");	(* CP: печать после ObvCpLower *)
 		st := PrintFile(in, out);
+		SetDialect(FALSE);
 		bytes := ObvBuf.New(); out.Encode(bytes);
 		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN st := 2 END;
 		ObvRun.SetStatus(st)
@@ -125,7 +129,7 @@ MODULE ObvCli;
 	PROCEDURE SetDialect (cp: BOOLEAN);
 	(* --dialect cp (M8, ADR 0011): разбор ASSERT(c, n) и IN/OUT, роли по кодам трапов (ObvRolesCP) поверх --pure *)
 	BEGIN
-		ObvO7Parse.cpDialect := cp; ObvPure.cpDialect := cp
+		ObvO7Parse.cpDialect := cp; ObvPure.cpDialect := cp; ObvPrinter.cpDialect := cp; ObvSemCore.cpDialect := cp; ObvVc.cpDialect := cp
 	END SetDialect;
 
 	PROCEDURE Next (IN par: ARRAY OF CHAR; VAR i: INTEGER; IN want: ARRAY OF CHAR): BOOLEAN;
@@ -522,6 +526,7 @@ MODULE ObvCli;
 	BEGIN
 		ObvTypes.Reset();
 		ObvO7Parse.ParseModule(src, m, err);
+		IF (err = NIL) & ObvO7Parse.cpDialect THEN ObvCpLower.StripCodes(m) END;
 		i := 0;
 		WHILE (err = NIL) & (i < layers.len) DO LoadLayer(layers.Get(i)^, m, err); INC(i) END;
 		IF err = NIL THEN
@@ -559,7 +564,7 @@ MODULE ObvCli;
 		--pure: перебор кандидатов decreases идёт с z3 и при smt (печатаются запросы итогового раунда). *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, exit, n, k: INTEGER;
 			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
-			reps: ObvAst.List;
+			reps: ObvAst.List; nb: ObvStr.Builder;
 	BEGIN
 		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
 		IF pure THEN
@@ -574,6 +579,10 @@ MODULE ObvCli;
 				err := ObvTypes.err
 			END;
 			IF err = NIL THEN res := ObvVc.VerifyModule(info, overflow); err := res.err END
+		END;
+		IF err # NIL THEN
+			nb := ObvStr.NewBuilder(); nb.Int(err.line); nb.Char(":"); nb.Int(err.col); nb.Add(": error: "); nb.AddStr(err.msg);
+			ObvRun.Note(nb.Done()^)
 		END;
 		IF (err = NIL) & (res.unsupported # NIL) THEN
 			IF solver # NIL THEN solver.Close END;
@@ -747,6 +756,7 @@ MODULE ObvCli;
 			Token(par, i, tok)
 		END;
 		out := ObvStr.NewBuilder();
+		IF safety & ObvO7Parse.cpDialect THEN pure := FALSE; confirm := FALSE END;	(* CP: OBNC не подтверждает, ADR 0012 *)
 		IF safety & (pure OR (layers.len > 0) & pure) THEN ObvRun.SetStatus(2); RETURN END;
 		IF certify THEN
 			IF (cvc5 = "") OR (certDir = "") OR safety OR smt THEN ObvRun.SetStatus(2); RETURN END;

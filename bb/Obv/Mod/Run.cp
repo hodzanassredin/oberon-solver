@@ -18,6 +18,12 @@ MODULE ObvRun;
 		IF s > status THEN status := s END
 	END SetStatus;
 
+	PROCEDURE Note* (IN msg: ARRAY OF CHAR);
+	(** Строка «obv: note: msg» в консоль: bin/obv verify переносит такие строки в stderr. *)
+	BEGIN
+		Console.WriteStr("obv: note: "); Console.WriteStr(msg); Console.WriteLn
+	END Note;
+
 	PROCEDURE Exit*;
 		VAR s: ARRAY 16 OF CHAR;
 	BEGIN

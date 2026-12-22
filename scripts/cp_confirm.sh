@@ -1,0 +1,34 @@
+#!/bin/sh
+# Подтверждение находок CP в мире BlackBox (ADR 0012, docs/findings/active_bb.md).
+#
+#   scripts/cp_confirm.sh            # копирует модули в .work/bb, компилирует и зовёт команды-драйверы
+#
+# Каждая команда — отдельный процесс blackboxInt: трап заканчивает процесс. В выводе по команде:
+# «TRAP <текст>» (CONFIRMED) или строки самого драйвера. BB64LIN не меняется: всё в .work/bb.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$ROOT/.work/bb"
+[ -x "$WORK/blackboxInt" ] || { echo "cp_confirm: нет $WORK/blackboxInt — bin/obv setup" >&2; exit 2; }
+for d in Cas Conf; do mkdir -p "$WORK/$d/Mod" "$WORK/$d/Code" "$WORK/$d/Sym"; done
+cp "$ROOT/tests/cp_real/CasChunk.cp" "$WORK/Cas/Mod/Chunk.cp"
+cp "$ROOT/tests/cp_real/CasHash.cp" "$WORK/Cas/Mod/Hash.cp"
+cp "$ROOT/tests/cp_real/confirm/ConfCas.cp" "$WORK/Conf/Mod/Cas.cp"
+cp "$ROOT/tests/cp_real/confirm/ConfBase64.cp" "$WORK/Conf/Mod/Base64.cp"
+log="$ROOT/.work/cp-confirm-compile.log"
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash ConfCas ConfBase64\nKernel.Quit(0)\n' | ./blackboxInt ) >"$log" 2>&1
+if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
+run() {
+	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
+	trap_line="$(printf '%s\n' "$out" | grep -m1 -A1 'TRAP REPORT - BEGIN' | tail -1)"
+	what="$(printf '%s\n' "$out" | grep -m1 -E '^[0-9]+ |TRAP [0-9]|index out of range|ASSERT|precondition|postcondition' )"
+	if [ -n "$trap_line" ]; then
+		echo "$1: TRAP $(printf '%s\n' "$out" | sed -n '/TRAP REPORT - BEGIN/,/TRAP REPORT - END/p' | sed -n '3p') | $(printf '%s\n' "$out" | sed -n '/TRAP REPORT - BEGIN/,/TRAP REPORT - END/p' | grep -m1 -E '^ ?0: ')"
+	else
+		printf '%s\n' "$out" | grep -v '^$' | sed "s|^|$1: |"
+	fi
+}
+run ConfCas.ChunkMaxWrap
+run ConfCas.HashLenOk
+run ConfCas.HashLenWrap
+run ConfBase64.DecodeOk
+run ConfBase64.DecodeHigh

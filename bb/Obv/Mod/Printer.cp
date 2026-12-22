@@ -13,6 +13,9 @@ MODULE ObvPrinter;
 			err: ObvErrors.Error
 		END;
 
+	VAR
+		cpDialect*: BOOLEAN;	(** --dialect cp: печатать множества-литералы (контракты CP через --pure) *)
+
 	PROCEDURE (p: Printer) Fail (kind: INTEGER; IN msg: ARRAY OF CHAR), NEW;
 	BEGIN
 		IF p.err = NIL THEN p.err := ObvErrors.NewS(kind, msg, 0, 0) END
@@ -74,6 +77,15 @@ MODULE ObvPrinter;
 			p.Fail(ObvErrors.verifier, "old is only allowed in specification annotations")
 		| e: A.ResultExpr DO
 			p.Fail(ObvErrors.verifier, "result is only allowed in specification annotations")
+		| e: A.SetLit DO
+			IF ~cpDialect THEN p.Fail(ObvErrors.internal, "cannot print expression"); RETURN END;
+			p.b.Char("{");
+			FOR i := 0 TO e.elements.len - 1 DO
+				IF i > 0 THEN p.b.Add(", ") END;
+				p.Expr(e.elements.Get(i)(A.SetElem).first);
+				IF e.elements.Get(i)(A.SetElem).last # NIL THEN p.b.Add(".."); p.Expr(e.elements.Get(i)(A.SetElem).last) END
+			END;
+			p.b.Char("}")
 		ELSE
 			p.Fail(ObvErrors.internal, "cannot print expression")
 		END

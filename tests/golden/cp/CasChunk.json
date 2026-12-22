@@ -3,12 +3,365 @@
  "flags": [
   "--dialect=cp"
  ],
- "exit": 2,
- "obligations": [],
- "errors": [
+ "exit": 1,
+ "obligations": [
   {
-   "line": 47,
-   "col": 30
+   "proc": "Cut",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 56,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 56,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 57,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 57,
+   "col": 40,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 56,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 56,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 57,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 57,
+   "col": 40,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 52,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Cut",
+   "status": "unknown",
+   "line": 56,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 56,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "unknown",
+   "line": 57,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 57,
+   "col": 40,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Cut",
+   "status": "unknown",
+   "line": 56,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 56,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "unknown",
+   "line": 57,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 57,
+   "col": 40,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Cut",
+   "status": "proved",
+   "line": 55,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Cut",
+   "status": "unknown",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Cut",
+   "status": "unknown",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 68,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 72,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 73,
+   "col": 27,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 73,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 68,
+   "col": 3,
+   "label": "loop invariant preservation"
   }
- ]
+ ],
+ "errors": []
 }

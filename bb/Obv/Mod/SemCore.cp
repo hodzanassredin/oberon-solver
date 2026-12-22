@@ -10,6 +10,7 @@ MODULE ObvSemCore;
 		reserved = " INTEGER BOOLEAN CHAR ADDRESS BYTE LEN ASSERT SET REAL ";
 		builtinFunctions = " ABS ODD LSL ASR ROR ORD CHR LEN FLOOR FLT ";
 		builtinProcedures = " INC DEC INCL EXCL NEW PACK UNPK ";
+		cpFunctions = " LONG SHORT ASH MIN MAX ENTIER CAP ";	(* --dialect cp, ADR 0012 *)
 		specReserved = " and or not div mod select store len true false forall exists let ";
 
 	TYPE
@@ -69,6 +70,7 @@ MODULE ObvSemCore;
 
 	VAR
 		lenientFields*: BOOLEAN;
+		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): типы CP — SET, CHAR, LONGINT, SHORTINT ... в SYSTEM.VAL спецификаций *)
 
 	PROCEDURE (h: ErrHandler) Handle- (name: Str; e: ObvErrors.Error), NEW, ABSTRACT;
 
@@ -144,6 +146,7 @@ MODULE ObvSemCore;
 
 	PROCEDURE IsBuiltinFunction* (IN name: ARRAY OF CHAR; procs: Map): BOOLEAN;
 	BEGIN
+		IF cpDialect & (name # "") & InWords(cpFunctions, name) & ~procs.Has(name) THEN RETURN TRUE END;
 		RETURN (name # "") & InWords(builtinFunctions, name) & ~procs.Has(name)
 	END IsBuiltinFunction;
 
@@ -527,6 +530,11 @@ MODULE ObvSemCore;
 			ELSIF n^ = "CHAR" THEN RETURN T.charT
 			ELSIF n^ = "SET" THEN RETURN T.setT
 			ELSIF (n^ = "REAL") OR (n^ = "LONGREAL") THEN RETURN T.realT
+			ELSIF cpDialect & (n^ = "LONGINT") THEN RETURN T.longT
+			ELSIF cpDialect & (n^ = "SHORTINT") THEN RETURN T.shortT
+			ELSIF cpDialect & (n^ = "BYTE") THEN RETURN T.byteT
+			ELSIF cpDialect & (n^ = "SHORTCHAR") THEN RETURN T.charT
+			ELSIF cpDialect & (n^ = "SHORTREAL") THEN RETURN T.realT
 			ELSIF (n^ = "LONGINT") OR (n^ = "ADDRESS") OR (n^ = "BYTE") THEN RETURN T.intT
 			END;
 			T.FailB(Msg("unknown type ", n, ""), t.line, t.col); RETURN NIL

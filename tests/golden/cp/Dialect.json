@@ -1,0 +1,143 @@
+{
+ "file": "examples/cp/Dialect.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Find",
+   "status": "unknown",
+   "line": 15,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Find",
+   "status": "failed",
+   "line": 16,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Scan",
+   "status": "unknown",
+   "line": 25,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Scan",
+   "status": "proved",
+   "line": 27,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Scan",
+   "status": "failed",
+   "line": 27,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Val",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Val",
+   "status": "proved",
+   "line": 37,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Val",
+   "status": "proved",
+   "line": 37,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Val",
+   "status": "proved",
+   "line": 38,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Buf_Put",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Buf_Put",
+   "status": "proved",
+   "line": 45,
+   "col": 25,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Buf_Put",
+   "status": "proved",
+   "line": 46,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 4,
+   "label": "precondition #1 of Buf_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 4,
+   "label": "precondition #2 of Buf_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "failed",
+   "line": 52,
+   "col": 14,
+   "label": "precondition #1 of Buf_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "failed",
+   "line": 52,
+   "col": 14,
+   "label": "precondition #2 of Buf_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "failed",
+   "line": 53,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Fill",
+   "status": "failed",
+   "line": 53,
+   "col": 6,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Narrow",
+   "status": "proved",
+   "line": 63,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,6 @@
+DEFINITION CryptoAosStreams;
+  (* Заглушка: потоки без методов — процедуры, что их зовут, вне проверяемого подмножества. *)
+  TYPE
+    Writer = POINTER TO WriterDesc; WriterDesc = RECORD END;
+    Reader = POINTER TO ReaderDesc; ReaderDesc = RECORD END;
+END CryptoAosStreams.

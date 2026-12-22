@@ -1,0 +1,49 @@
+  module body
+    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 219)
+    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 223)
+    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 227)
+    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 236)
+  Encode
+    UNKNOWN tests/cp_real/CryptoBase64.cp:20:19  INTEGER overflow
+    FAIL    tests/cp_real/CryptoBase64.cp:20:37  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:22:4  INTEGER overflow
+    UNKNOWN tests/cp_real/CryptoBase64.cp:24:8  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:25:8  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:26:8  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:27:8  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:35:20  INTEGER overflow
+    UNKNOWN tests/cp_real/CryptoBase64.cp:37:7  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:38:7  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:40:8  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:42:8  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:42:31  INTEGER overflow
+    FAIL    tests/cp_real/CryptoBase64.cp:44:7  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:47:6  array index out of bounds
+  Decode
+    UNKNOWN tests/cp_real/CryptoBase64.cp:61:3  loop termination
+    FAIL    tests/cp_real/CryptoBase64.cp:62:12  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:65:38  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:66:3  loop termination
+    UNKNOWN tests/cp_real/CryptoBase64.cp:67:19  INTEGER overflow
+    UNKNOWN tests/cp_real/CryptoBase64.cp:67:24  INTEGER overflow
+    UNKNOWN tests/cp_real/CryptoBase64.cp:68:4  INTEGER overflow
+    UNKNOWN tests/cp_real/CryptoBase64.cp:70:10  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:72:10  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:74:10  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:79:4  loop termination
+    FAIL    tests/cp_real/CryptoBase64.cp:80:13  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:83:39  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:89:19  INTEGER overflow
+    FAIL    tests/cp_real/CryptoBase64.cp:91:12  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:93:20  INTEGER overflow
+    UNKNOWN tests/cp_real/CryptoBase64.cp:96:9  array index out of bounds
+    FAIL    tests/cp_real/CryptoBase64.cp:96:42  CHR argument out of 0..255
+    FAIL    tests/cp_real/CryptoBase64.cp:99:10  array index out of bounds
+  InitTables
+    UNKNOWN tests/cp_real/CryptoBase64.cp:219:8  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:223:8  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:227:8  array index out of bounds
+    UNKNOWN tests/cp_real/CryptoBase64.cp:236:8  array index out of bounds
+  SKIPPED EncodeStream: method calls are not supported (line 123)
+  SKIPPED DecodeStream: method calls are not supported (line 163)
+Total: 82 proved, 17 failed, 25 unknown

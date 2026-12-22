@@ -176,6 +176,7 @@ MODULE ObvVc;
 		gSolver: S.Solver;
 		gKeepGoing: BOOLEAN;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
+		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
 
 	PROCEDURE SetBitvec* (on: BOOLEAN);
 	(** --bitvec для следующих VerifyModule: Reach/ListLen и LSL/ASR/ROR — ошибка,
@@ -415,10 +416,29 @@ MODULE ObvVc;
 
 	(* --- факты типов и обязательства ----------------------------------- *)
 
+	PROCEDURE TypeRange (t: Str; ty: T.Type): Str;
+	(* --dialect cp: диапазон целого типа CP; иначе INTEGER *)
+		CONST longMin = MIN(LONGINT); longMax = MAX(LONGINT);
+	BEGIN
+		IF ty = T.longT THEN RETURN RangeTerm(t, longMin, longMax)
+		ELSIF ty = T.shortT THEN RETURN RangeTerm(t, -32768, 32767)
+		ELSIF ty = T.byteT THEN RETURN RangeTerm(t, -128, 127)
+		END;
+		RETURN IntRange(t)
+	END TypeRange;
+
+	PROCEDURE ArithType (l, r: ANYPTR): T.Type;
+	(* тип результата арифметики CP: LONGINT, если один из операндов LONGINT, иначе INTEGER *)
+	BEGIN
+		IF (l # NIL) & (l(Value).type = T.longT) OR (r # NIL) & (r(Value).type = T.longT) THEN RETURN T.longT END;
+		RETURN T.intT
+	END ArithType;
+
 	PROCEDURE (v: Verifier) ScalarRange (term: Str; t: T.Type): Str, NEW;
 	BEGIN
 		IF T.IsPrimKind(t, T.char) THEN RETURN CharRange(term) END;
-		IF T.IsPrimKind(t, T.int) & v.overflow THEN RETURN IntRange(term) END;
+		IF T.IsPrimKind(t, T.int) & v.overflow THEN RETURN TypeRange(term, t) END;
+		IF cpDialect & ((t = T.byteT) OR (t = T.shortT)) THEN RETURN TypeRange(term, t) END;
 		RETURN NIL
 	END ScalarRange;
 
@@ -1537,6 +1557,13 @@ MODULE ObvVc;
 		END
 	END CheckFreshObjectInvariants;
 
+	PROCEDURE (v: Verifier) AddOverflowT (term: Str; t: T.Type; line, col: INTEGER; asm: Names), NEW;
+		VAR x: LONGINT;
+	BEGIN
+		IF S.LiteralInt(term, x) & ((t = T.longT) OR (x >= intMin) & (x <= intMax)) THEN RETURN END;
+		v.AddObligation(line, col, asm, TypeRange(term, t), New("integer overflow"))
+	END AddOverflowT;
+
 	PROCEDURE (v: Verifier) AddOverflow (term: Str; line, col: INTEGER; asm: Names), NEW;
 		VAR x: LONGINT;
 	BEGIN
@@ -1625,10 +1652,96 @@ MODULE ObvVc;
 		RETURN Wrap32(rot)
 	END Shift;
 
+	PROCEDURE (v: Verifier) MinMaxType (e: A.CallExpr; tn: Str): Value, NEW;
+	(* MIN(T)/MAX(T) CP *)
+		VAR t: T.Type; lo, hi: LONGINT; isMax: BOOLEAN;
+	BEGIN
+		isMax := e.callee(A.Ident).name^ = "MAX";
+		IF tn^ = "LONGINT" THEN t := T.longT; lo := MIN(LONGINT); hi := MAX(LONGINT)
+		ELSIF tn^ = "INTEGER" THEN t := T.intT; lo := intMin; hi := intMax
+		ELSIF tn^ = "SHORTINT" THEN t := T.shortT; lo := -32768; hi := 32767
+		ELSIF tn^ = "BYTE" THEN t := T.byteT; lo := -128; hi := 127
+		ELSIF tn^ = "SET" THEN t := T.intT; lo := 0; hi := 31
+		ELSIF (tn^ = "CHAR") OR (tn^ = "SHORTCHAR") THEN
+			IF isMax THEN RETURN NewScalar(S.Int(T.charMax), T.charT) END;
+			RETURN NewScalar(S.Int(0), T.charT)
+		ELSE Fail("MIN/MAX: unsupported type", e.line, e.col); RETURN Dummy()
+		END;
+		IF isMax THEN RETURN NewScalar(S.Int(hi), t) END;
+		RETURN NewScalar(S.Int(lo), t)
+	END MinMaxType;
+
+	PROCEDURE (v: Verifier) CpBuiltin (e: A.CallExpr; args: A.List; asm: Names; emit: BOOLEAN): Value, NEW;
+	(* LONG, SHORT, ASH, MIN/MAX(a, b), ENTIER, CAP (--dialect cp, ADR 0012). SHORT — усечение без трапа (BlackBox
+		не проверяет диапазон): значение по модулю 2^32 (2^16, 2^8); ASH — сдвиг с проверкой переполнения. *)
+		VAR name, a, n, term, r: Str; a0: Value; x: LONGINT; k: INTEGER; b: Builder; rt: T.Type;
+	BEGIN
+		name := e.callee(A.Ident).name;
+		IF args.len = 0 THEN Fail("wrong number of arguments", e.line, e.col); RETURN Dummy() END;
+		a0 := args.Get(0)(Value);
+		IF name^ = "ENTIER" THEN
+			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_entier");
+			RETURN v.Fresh(T.longT, b.Done()^, NIL, NIL)
+		END;
+		IF name^ = "CAP" THEN
+			IF Kind(a0) # T.char THEN Fail("CAP expects a CHAR", e.line, e.col); RETURN Dummy() END;
+			a := a0(Scalar).term;
+			RETURN NewScalar(Cat("(ite (and (<= 97 ", a^, ") (<= ", a^, Cat(" 122)) (- ", a^, " 32) ", a^, ")")^), T.charT)
+		END;
+		IF ((name^ = "LONG") OR (name^ = "SHORT")) & (Kind(a0) = T.char) THEN
+			(* SHORT(CHAR) — SHORTCHAR: CHAR верификатора уже 0..255 (ADR 0012) *)
+			RETURN a0
+		END;
+		a := RequireInt(a0, e.args.Get(0)(A.Expr));
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF name^ = "LONG" THEN
+			IF a0.type = T.byteT THEN RETURN NewScalar(a, T.shortT)
+			ELSIF a0.type = T.shortT THEN RETURN NewScalar(a, T.intT)
+			END;
+			RETURN NewScalar(a, T.longT)
+		ELSIF name^ = "SHORT" THEN
+			IF a0.type = T.longT THEN RETURN NewScalar(Wrap32(a), T.intT)
+			ELSIF a0.type = T.shortT THEN RETURN NewScalar(Cat("(- (mod (+ ", a^, " 128) 256) 128)", "", ""), T.byteT)
+			END;
+			RETURN NewScalar(Cat("(- (mod (+ ", a^, " 32768) 65536) 32768)", "", ""), T.shortT)
+		END;
+		IF args.len # 2 THEN Fail("wrong number of arguments", e.line, e.col); RETURN Dummy() END;
+		n := RequireInt(args.Get(1)(Value), e.args.Get(1)(A.Expr));
+		IF ~Ok() THEN RETURN Dummy() END;
+		rt := ArithType(a0, args.Get(1));
+		IF (name^ = "MIN") OR (name^ = "MAX") THEN
+			IF name^ = "MIN" THEN RETURN NewScalar(Cat("(ite (<= ", a^, " ", n^, Cat(") ", a^, " ", n^, ")")^), rt) END;
+			RETURN NewScalar(Cat("(ite (>= ", a^, " ", n^, Cat(") ", a^, " ", n^, ")")^), rt)
+		END;
+		(* ASH(x, n) *)
+		rt := ArithType(a0, NIL);
+		IF S.LiteralInt(n, x) & (x >= -62) & (x <= 62) THEN
+			IF x >= 0 THEN term := Cat("(* ", a^, " ", IntStr(Pow2(SHORT(x)))^, ")")
+			ELSE term := Cat("(div ", a^, " ", IntStr(Pow2(SHORT(-x)))^, ")")
+			END
+		ELSE
+			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_ash");
+			r := v.b.Declare(b.Done()^, "Int");
+			FOR k := -62 TO 62 DO
+				b := ObvStr.NewBuilder(); b.Add("(=> (= "); b.AddStr(n); b.Char(" "); b.AddStr(S.Int(k)); b.Add(") (= "); b.AddStr(r);
+				IF k >= 0 THEN b.Add(" (* ") ELSE b.Add(" (div ") END;
+				b.AddStr(a); b.Char(" "); b.AddStr(IntStr(Pow2(ABS(k)))); b.Add(")))");
+				asm.Add(b.Done())
+			END;
+			term := r
+		END;
+		IF emit & (v.overflow OR v.safety) THEN v.AddOverflowT(term, rt, e.line, e.col, asm) END;
+		RETURN NewScalar(term, rt)
+	END CpBuiltin;
+
 	PROCEDURE (v: Verifier) Builtin (e: A.CallExpr; args: A.List; asm: Names; emit: BOOLEAN): Value, NEW;
 		VAR name: Str; arity, k: INTEGER; a0: Value; first, shift, term: Str; x: LONGINT; lit: BOOLEAN; b: Builder;
 	BEGIN
 		name := e.callee(A.Ident).name;
+		IF cpDialect & ((name^ = "LONG") OR (name^ = "SHORT") OR (name^ = "ASH") OR (name^ = "MIN") OR (name^ = "MAX")
+			OR (name^ = "ENTIER") OR (name^ = "CAP")) THEN
+			RETURN v.CpBuiltin(e, args, asm, emit)
+		END;
 		IF (name^ = "ABS") OR (name^ = "ODD") OR (name^ = "ORD") OR (name^ = "CHR") OR (name^ = "FLOOR") OR (name^ = "FLT") THEN arity := 1
 		ELSE arity := 2
 		END;
@@ -2346,26 +2459,28 @@ MODULE ObvVc;
 		RETURN NewScalar(term, T.setT)
 	END EvalSetLit;
 
-	PROCEDURE (v: Verifier) SafetyArith (e: A.BinOp; op, a, b: Str; asm: Names; emit: BOOLEAN): Value, NEW;
-	(** safety_arith: 32-битная арифметика OBNC; DIV/MOD — ловушка при 0 и MIN DIV -1, отрицательный делитель абстрагирован *)
-		VAR al, bl, x: LONGINT; aok, bok: BOOLEAN; term, smtOp, other, sel: Str; s: Builder;
+	PROCEDURE (v: Verifier) SafetyArith (e: A.BinOp; op, a, b: Str; asm: Names; emit: BOOLEAN; rt: T.Type): Value, NEW;
+	(** safety_arith: 32-битная арифметика OBNC; DIV/MOD — ловушка при 0 и MIN DIV -1, отрицательный делитель абстрагирован.
+		rt = T.longT (--dialect cp): 64-битный LONGINT *)
+		VAR al, bl, x, lo, hi: LONGINT; aok, bok: BOOLEAN; term, smtOp, other, sel: Str; s: Builder;
 	BEGIN
+		IF rt = T.longT THEN lo := MIN(LONGINT); hi := MAX(LONGINT) ELSE rt := T.intT; lo := intMin; hi := intMax END;
 		aok := S.LiteralInt(a, al); bok := S.LiteralInt(b, bl);
 		IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") THEN
 			term := S.App(op^, a, b);
-			IF aok & bok THEN
+			IF aok & bok & ((rt # T.longT) OR (al > -80000000L) & (al < 80000000L) & (bl > -80000000L) & (bl < 80000000L)) THEN
 				IF op^ = "+" THEN x := al + bl ELSIF op^ = "-" THEN x := al - bl ELSE x := al * bl END;
-				IF (x >= intMin) & (x <= intMax) THEN RETURN NewScalar(S.Int(x), T.intT) END
+				IF (x >= lo) & (x <= hi) THEN RETURN NewScalar(S.Int(x), rt) END
 			END;
-			IF emit THEN v.AddOverflow(term, e.line, e.col, asm) END;
-			RETURN NewScalar(term, T.intT)
+			IF emit THEN v.AddOverflowT(term, rt, e.line, e.col, asm) END;
+			RETURN NewScalar(term, rt)
 		END;
 		IF op^ = "DIV" THEN smtOp := New("div") ELSE smtOp := New("mod") END;
-		IF bok & (bl > 0) THEN RETURN NewScalar(S.App(smtOp^, a, b), T.intT) END;
+		IF bok & (bl > 0) THEN RETURN NewScalar(S.App(smtOp^, a, b), rt) END;
 		IF emit THEN
 			IF ~bok OR (bl = 0) THEN v.AddObligation(e.line, e.col, asm, Cat("(not (= ", b^, " 0))", "", ""), New("division by zero")) END;
 			IF op^ = "DIV" THEN
-				s := ObvStr.NewBuilder(); s.Add("(not (and (= "); s.AddStr(a); s.Char(" "); s.AddStr(S.Int(intMin)); s.Add(") (= ");
+				s := ObvStr.NewBuilder(); s.Add("(not (and (= "); s.AddStr(a); s.Char(" "); s.AddStr(S.Int(lo)); s.Add(") (= ");
 				s.AddStr(b); s.Add(" (- 1))))");
 				v.AddObligation(e.line, e.col, asm, s.Done(), New("integer overflow"))
 			END
@@ -2376,7 +2491,7 @@ MODULE ObvVc;
 		asm.Add(Cat("(or (> ", b^, " 0) ", sel^, ")"));
 		s := ObvStr.NewBuilder(); s.Add("(ite (> "); s.AddStr(b); s.Add(" 0) ("); s.AddStr(smtOp); s.Char(" "); s.AddStr(a); s.Char(" ");
 		s.AddStr(b); s.Add(") "); s.AddStr(other); s.Char(")");
-		RETURN NewScalar(s.Done(), T.intT)
+		RETURN NewScalar(s.Done(), rt)
 	END SafetyArith;
 
 	PROCEDURE (v: Verifier) EvalBinop (e: A.BinOp; l, r: Value; asm: Names; emit: BOOLEAN): Value, NEW;
@@ -2407,17 +2522,17 @@ MODULE ObvVc;
 		IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "DIV") OR (op^ = "MOD") THEN
 			a := RequireInt(l, e.left); b := RequireInt(r, e.right);
 			IF ~Ok() THEN RETURN Dummy() END;
-			IF v.safety THEN RETURN v.SafetyArith(e, op, a, b, asm, emit) END;
+			IF v.safety THEN RETURN v.SafetyArith(e, op, a, b, asm, emit, ArithType(l, r)) END;
 			IF (op^ = "DIV") OR (op^ = "MOD") THEN
 				IF emit & (~S.LiteralInt(b, x) OR (x <= 0)) THEN
 					v.AddObligation(e.line, e.col, asm, Cat("(> ", b^, " 0)", "", ""), New("positive divisor"))
 				END;
-				IF op^ = "DIV" THEN RETURN NewScalar(S.App("div", a, b), T.intT) END;
-				RETURN NewScalar(S.App("mod", a, b), T.intT)
+				IF op^ = "DIV" THEN RETURN NewScalar(S.App("div", a, b), ArithType(l, r)) END;
+				RETURN NewScalar(S.App("mod", a, b), ArithType(l, r))
 			END;
 			term := S.App(op^, a, b);
-			IF v.overflow & emit THEN v.AddOverflow(term, e.line, e.col, asm) END;
-			RETURN NewScalar(term, T.intT)
+			IF v.overflow & emit THEN v.AddOverflowT(term, ArithType(l, r), e.line, e.col, asm) END;
+			RETURN NewScalar(term, ArithType(l, r))
 		ELSIF (op^ = "&") OR (op^ = "|") OR (op^ = "OR") THEN
 			a := RequireBool(l, e.left); b := RequireBool(r, e.right);
 			IF op^ = "&" THEN RETURN NewScalar(S.And2(a, b), T.boolT) END;
@@ -2536,7 +2651,11 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ResolveTypeName (name: Str; line, col: INTEGER): T.Type, NEW;
 		VAR t: T.Type;
 	BEGIN
-		IF name^ = "INTEGER" THEN RETURN T.intT
+		IF cpDialect & (name^ = "LONGINT") THEN RETURN T.longT
+		ELSIF cpDialect & (name^ = "SHORTINT") THEN RETURN T.shortT
+		ELSIF cpDialect & (name^ = "BYTE") THEN RETURN T.byteT
+		ELSIF cpDialect & (name^ = "SHORTCHAR") THEN RETURN T.charT
+		ELSIF name^ = "INTEGER" THEN RETURN T.intT
 		ELSIF name^ = "BOOLEAN" THEN RETURN T.boolT
 		ELSIF (name^ = "ADDRESS") OR (name^ = "BYTE") OR (name^ = "LONGINT") THEN RETURN T.intT
 		ELSIF (name^ = "REAL") OR (name^ = "LONGREAL") THEN RETURN T.realT
@@ -2612,6 +2731,59 @@ MODULE ObvVc;
 		Fail("unsupported SYSTEM.VAL conversion", line, col); RETURN Dummy()
 	END ConvertSystemValue;
 
+	PROCEDURE (v: Verifier) Shorten (val: Value; asm: Names): Value, NEW;
+	(* --dialect cp: длинный терм скаляра (цепочки SYSTEM.VAL/ROT/LSH удваивают терм) — свежая константа
+		с определяющим равенством в asm, иначе рост экспоненциальный (хеши, генераторы) *)
+		VAR name: Str; b: Builder;
+	BEGIN
+		IF ~cpDialect OR ~(val IS Scalar) OR (val(Scalar).term = NIL) OR (ObvStr.Len(val(Scalar).term^) < 400) THEN RETURN val END;
+		IF ~((Kind(val) = T.int) OR (Kind(val) = T.set)) THEN RETURN val END;
+		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_w");
+		name := v.b.Declare(b.Done()^, Sort(val.type)^);
+		asm.Add(Cat("(= ", name^, " ", val(Scalar).term^, ")"));
+		RETURN NewScalar(name, val.type)
+	END Shorten;
+
+	PROCEDURE (v: Verifier) RotLsh (e: A.CallExpr; name: Str; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* SYSTEM.ROT/LSH над 32-битным словом (ADR 0012): SET — битовый вектор, INTEGER — через int2bv и
+		знаковое обратно. ROT(x, n) — поворот влево на n MOD 32; LSH(x, n) — сдвиг влево при n >= 0,
+		логический вправо при n < 0; |n| >= 32 даёт 0 (так считает bvshl/bvlshr). *)
+		VAR x, n: Value; bx, bn, r: Str; k: LONGINT; b: Builder; isSet: BOOLEAN;
+	BEGIN
+		IF e.args.len # 2 THEN Fail(Cat("SYSTEM.", name^, " expects two arguments", "", "")^, e.line, e.col); RETURN Dummy() END;
+		IF gBitvec THEN Fail(Cat("SYSTEM.", name^, " is not supported in --bitvec mode", "", "")^, e.line, e.col); RETURN Dummy() END;
+		x := v.Eval(e.args.Get(0)(A.Expr), env, asm, c); IF ~Ok() THEN RETURN Dummy() END;
+		n := v.Eval(e.args.Get(1)(A.Expr), env, asm, c); IF ~Ok() THEN RETURN Dummy() END;
+		IF ~(x IS Scalar) OR ~((Kind(x) = T.set) OR (Kind(x) = T.int)) OR (Kind(x) = T.int) & (x.type # T.intT) THEN
+			Fail(Cat("SYSTEM.", name^, " expects an INTEGER or SET word", "", "")^, e.line, e.col); RETURN Dummy()
+		END;
+		IF ~(n IS Scalar) OR (Kind(n) # T.int) THEN Fail(Cat("SYSTEM.", name^, " expects an INTEGER count", "", "")^, e.line, e.col); RETURN Dummy() END;
+		isSet := Kind(x) = T.set;
+		IF isSet THEN bx := x(Scalar).term ELSE bx := BvOf(x(Scalar).term) END;
+		b := ObvStr.NewBuilder();
+		IF S.LiteralInt(n(Scalar).term, k) THEN
+			IF name^ = "ROT" THEN
+				k := k MOD 32;
+				IF k = 0 THEN b.AddStr(bx) ELSE b.Add("((_ rotate_left "); b.Int(k); b.Add(") "); b.AddStr(bx); b.Char(")") END
+			ELSIF k >= 32 THEN b.Add("(_ bv0 32)")
+			ELSIF k >= 0 THEN b.Add("(bvshl "); b.AddStr(bx); b.Add(" (_ bv"); b.Int(k); b.Add(" 32))")
+			ELSIF k > -32 THEN b.Add("(bvlshr "); b.AddStr(bx); b.Add(" (_ bv"); b.Int(-k); b.Add(" 32))")
+			ELSE b.Add("(_ bv0 32)")
+			END
+		ELSIF name^ = "ROT" THEN
+			bn := Cat("((_ int2bv 32) (mod ", n(Scalar).term^, " 32))", "", "");
+			b.Add("(bvor (bvshl "); b.AddStr(bx); b.Char(" "); b.AddStr(bn); b.Add(") (bvlshr "); b.AddStr(bx);
+			b.Add(" (bvsub (_ bv32 32) "); b.AddStr(bn); b.Add(")))")
+		ELSE
+			b.Add("(ite (>= "); b.AddStr(n(Scalar).term); b.Add(" 0) (bvshl "); b.AddStr(bx); b.Add(" ((_ int2bv 32) (ite (> ");
+			b.AddStr(n(Scalar).term); b.Add(" 32) 32 "); b.AddStr(n(Scalar).term); b.Add("))) (bvlshr "); b.AddStr(bx);
+			b.Add(" ((_ int2bv 32) (ite (< "); b.AddStr(n(Scalar).term); b.Add(" (- 32)) 32 (- "); b.AddStr(n(Scalar).term); b.Add(")))))")
+		END;
+		r := b.Done();
+		IF isSet THEN RETURN v.Shorten(NewScalar(r, T.setT), asm) END;
+		RETURN v.Shorten(NewScalar(SetToInt(r), T.intT), asm)
+	END RotLsh;
+
 	PROCEDURE (v: Verifier) EvalSystem (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR name, addr, key: Str; mem: MemVal; t: T.Type; val: Value; c2: Ctx; i: INTEGER;
 	BEGIN
@@ -2637,7 +2809,7 @@ MODULE ObvVc;
 			IF ~Ok() THEN RETURN Dummy() END;
 			val := v.Eval(e.args.Get(1)(A.Expr), env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
-			RETURN v.ConvertSystemValue(t, val, e.line, e.col)
+			RETURN v.Shorten(v.ConvertSystemValue(t, val, e.line, e.col), asm)
 		ELSIF name^ = "ADR" THEN
 			IF e.args.len # 1 THEN Fail("SYSTEM.ADR expects one argument", e.line, e.col); RETURN Dummy() END;
 			IF e.args.Get(0) IS A.Index THEN Fail("SYSTEM.ADR of an array element is not supported in the prototype", e.line, e.col); RETURN Dummy() END;
@@ -2657,6 +2829,7 @@ MODULE ObvVc;
 			END;
 			RETURN NewScalar(v.addrNames.Get(i), T.intT)
 		END;
+		IF (name^ = "ROT") OR (name^ = "LSH") THEN RETURN v.RotLsh(e, name, env, asm, c) END;
 		Fail(Cat("SYSTEM.", name^, " cannot be used in an expression", "", "")^, e.line, e.col); RETURN Dummy()
 	END EvalSystem;
 
@@ -2719,7 +2892,9 @@ MODULE ObvVc;
 		IF c.consts = NIL THEN c := CopyCx(c); c.consts := v.p.consts END;
 		consts := c.consts;
 		WITH e: Frozen DO RETURN e.value
-		| e: A.IntLit DO RETURN NewScalar(S.Int(e.value), T.intT)
+		| e: A.IntLit DO
+			IF cpDialect & ((e.value < intMin) OR (e.value > intMax)) THEN RETURN NewScalar(S.Int(e.value), T.longT) END;
+			RETURN NewScalar(S.Int(e.value), T.intT)
 		| e: A.BoolLit DO RETURN NewScalar(S.Bool(e.value), T.boolT)
 		| e: A.CharLit DO RETURN NewScalar(IntStr(e.value), T.charT)
 		| e: A.NilLit DO RETURN NewScalar(New("0"), T.nilT)
@@ -2738,7 +2913,8 @@ MODULE ObvVc;
 			x := consts.Get(name^);
 			IF x # NIL THEN
 				cv := x(C.ConstValue);
-				IF cv.type.kind = T.int THEN RETURN NewScalar(S.Int(cv.int), cv.type)
+				IF cpDialect & (cv.type.kind = T.int) & ((cv.int < intMin) OR (cv.int > intMax)) THEN RETURN NewScalar(S.Int(cv.int), T.longT)
+				ELSIF cv.type.kind = T.int THEN RETURN NewScalar(S.Int(cv.int), cv.type)
 				ELSIF cv.type.kind = T.char THEN RETURN NewScalar(S.Int(cv.int), cv.type)
 				ELSIF cv.type.kind = T.bool THEN RETURN NewScalar(S.Bool(cv.int # 0), cv.type)
 				ELSIF cv.type.kind = T.string THEN RETURN v.StringValue(cv.str, e.line, e.col)
@@ -2810,6 +2986,9 @@ MODULE ObvVc;
 				IF ~(val IS ArrVal) THEN Fail("LEN requires an array argument", e.line, e.col); RETURN Dummy() END;
 				RETURN NewScalar(val(ArrVal).length, T.intT)
 			END;
+			IF cpDialect & ((name^ = "MIN") OR (name^ = "MAX")) & (e.args.len = 1) & (e.args.Get(0) IS A.Ident) THEN
+				RETURN v.MinMaxType(e, e.args.Get(0)(A.Ident).name)
+			END;
 			IF C.IsBuiltinFunction(name^, v.m.procs) THEN
 				args := A.NewList();
 				FOR i := 0 TO e.args.len - 1 DO args.Add(v.Eval(e.args.Get(i)(A.Expr), env, asm, c)) END;
@@ -2829,8 +3008,8 @@ MODULE ObvVc;
 			IF (e.op^ = "-") & (Kind(val) = T.real) THEN RETURN v.OpaqueReal() END;
 			IF e.op^ = "-" THEN
 				term := Cat("(- ", RequireInt(val, e.operand)^, ")", "", "");
-				IF v.overflow & c.emit THEN v.AddOverflow(term, e.line, e.col, asm) END;
-				RETURN NewScalar(term, T.intT)
+				IF v.overflow & c.emit THEN v.AddOverflowT(term, ArithType(val, NIL), e.line, e.col, asm) END;
+				RETURN NewScalar(term, ArithType(val, NIL))
 			ELSIF e.op^ = "~" THEN
 				RETURN NewScalar(S.Not(RequireBool(val, e.operand)), T.boolT)
 			END;
@@ -4060,6 +4239,30 @@ MODULE ObvVc;
 		RETURN NewArr(name, target.length, target.type)
 	END OpenArrayAssignment;
 
+	PROCEDURE TrapCode* (s: A.Assert): INTEGER;
+	(** код трапа ASSERT(c, n) CP: из code (после ObvRolesCP) или из литерала trap; 0 — нет *)
+	BEGIN
+		IF s.code # 0 THEN RETURN s.code END;
+		IF (s.trap # NIL) & (s.trap IS A.IntLit) & (s.trap(A.IntLit).value > 0) & (s.trap(A.IntLit).value < 10000) THEN
+			RETURN SHORT(s.trap(A.IntLit).value)
+		END;
+		RETURN 0
+	END TrapCode;
+
+	PROCEDURE LeadingPre (body: A.List; s: A.Assert): BOOLEAN;
+	(* s — среди ведущих ASSERT тела и с кодом предусловия 20..59 *)
+		VAR i, k: INTEGER;
+	BEGIN
+		k := TrapCode(s);
+		IF (body = NIL) OR (k < 20) OR (k > 59) THEN RETURN FALSE END;
+		i := 0;
+		WHILE (i < body.len) & (body.Get(i) IS A.Assert) DO
+			IF body.Get(i) = s THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END LeadingPre;
+
 	PROCEDURE (v: Verifier) ExecStmt (s: A.Stmt; st: State): A.List, NEW;
 		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp;
 			amount: A.Expr; ilit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc; lit: A.StrLit;
@@ -4102,6 +4305,12 @@ MODULE ObvVc;
 			c := Cx(TRUE); c.allowSpec := TRUE;
 			val := v.Eval(s.cond, st.env, st.asm, c);
 			term := RequireBool(val, s.cond);
+			IF cpDialect & v.safety & (v.inlineStack.len = 0) & LeadingPre(v.p.body, s) THEN
+				(* предусловие CP: трап здесь — нарушение контракта вызывающим, не ошибка модуля; при встраивании
+					вызова (inlineStack # {}) это проверка в точке вызова *)
+				IF Ok() THEN st.asm.Add(term) END;
+				RETURN One(st)
+			END;
 			IF s.tag # NIL THEN v.AddObligation(s.line, s.col, st.asm, term, Cat("ASSERT (", s.tag^, ")", "", ""))
 			ELSE v.AddObligation(s.line, s.col, st.asm, term, New("ASSERT"))
 			END;
@@ -5547,7 +5756,7 @@ MODULE ObvVc;
 	BEGIN
 		unsupported := NIL; T.SetErr(NIL);
 		NEW(res); res.reports := A.NewList(); res.skipped := A.NewNames();
-		gSafety := FALSE; gAssumeTerm := FALSE; gHoudini := FALSE; gUnroll := 3; gSolver := NIL; gKeepGoing := FALSE;
+		gSafety := FALSE; gAssumeTerm := FALSE; gHoudini := FALSE; gUnroll := 3; gSolver := NIL; gKeepGoing := cpDialect;	(* CP: неподдержанная процедура пропускается (ADR 0012) *)
 		procIds := NIL; procSigs := NIL;
 		layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
 		recs := CollectRecordTypes(m);

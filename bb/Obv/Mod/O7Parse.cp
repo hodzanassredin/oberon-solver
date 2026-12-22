@@ -6,7 +6,7 @@ MODULE ObvO7Parse;
 	всегда отдаёт eof, и все циклы разбора завершаются. Тексты сообщений
 	повторяют Python посимвольно (repr лексем — ObvStr.Builder.Repr). *)
 
-	IMPORT ObvStr, ObvErrors, A := ObvAst, S := ObvO7Scan, ObvRoles;
+	IMPORT ObvStr, ObvErrors, A := ObvAst, S := ObvO7Scan, ObvRoles, ObvCpLower;
 
 	CONST
 		(* наборы терминаторов parse_stmt_list *)
@@ -31,6 +31,9 @@ MODULE ObvO7Parse;
 			spec, interface, isDef: BOOLEAN;
 			aliases, mapAlias, mapReal: A.Names;
 			leftover: A.List;
+			methNames, methTypes: A.Names;	(* --dialect cp: методы модуля (имя, тип приёмника) *)
+			skipProc: BOOLEAN;
+			sysAlias: Str;	(* --dialect cp: IMPORT S := SYSTEM — S *)	(* --dialect cp: ABSTRACT или опережающее объявление — не в модуль *)
 			err: ObvErrors.Error
 		END;
 
@@ -42,6 +45,7 @@ MODULE ObvO7Parse;
 		NEW(p); p.toks := toks; p.i := 0; p.spec := spec; p.interface := interface; p.isDef := FALSE;
 		p.aliases := A.NewNames(); p.mapAlias := A.NewNames(); p.mapReal := A.NewNames();
 		p.leftover := A.NewList(); p.err := NIL;
+		p.methNames := A.NewNames(); p.methTypes := A.NewNames(); p.skipProc := FALSE; p.sysAlias := NIL;
 		RETURN p
 	END NewParser;
 
@@ -327,6 +331,13 @@ MODULE ObvO7Parse;
 			fd: A.FieldDecl; names: A.List; ft: A.TypeExpr; i: INTEGER; b: ObvStr.Builder;
 	BEGIN
 		t := p.Peek(0);
+		IF cpDialect & p.At(S.ident) & (p.Peek(1).kind = S.record)
+			& (p.AtIdent("ABSTRACT") OR p.AtIdent("EXTENSIBLE") OR p.AtIdent("LIMITED")) THEN
+			p.Skip; t := p.Peek(0)	(* атрибут записи CP: разбирается и не влияет на проверку *)
+		END;
+		IF cpDialect & p.At(S.lbrak) THEN	(* системный флаг [untagged] и т. п. *)
+			WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak); t := p.Peek(0)
+		END;
 		IF p.At(S.ident) THEN
 			n := p.Qualident(); NEW(named); named.name := n.s; A.SetPos(named, t.line, t.col);
 			RETURN named
@@ -356,6 +367,7 @@ MODULE ObvO7Parse;
 					REPEAT
 						n := p.ExpectIdent();
 						NEW(fd); fd.name := n.s; A.SetPos(fd, n.line, n.col); fd.exported := p.Accept(S.times);
+						IF cpDialect & ~fd.exported THEN fd.exported := p.Accept(S.minus) END;
 						names.Add(fd)
 					UNTIL ~p.Ok() OR ~p.Accept(S.comma);
 					p.Need(S.colon);
@@ -484,6 +496,7 @@ MODULE ObvO7Parse;
 				p.Need(S.rbrak)
 			ELSIF p.At(S.arrow) THEN
 				t := p.Advance(); NEW(d); d.base := e; A.SetPos(d, t.line, t.col); e := d
+			ELSIF cpDialect & p.At(S.dollar) THEN p.Skip	(* s$ — строка до 0X: значение массива s *)
 			ELSIF p.At(S.lparen) & p.AtTypeGuard() THEN
 				t := p.Advance(); n := p.Qualident(); p.Need(S.rparen);
 				NEW(g); g.base := e; g.typeName := n.s; A.SetPos(g, t.line, t.col); e := g
@@ -497,6 +510,7 @@ MODULE ObvO7Parse;
 		VAR t: Token;
 	BEGIN
 		t := p.Qualident();
+		IF (p.sysAlias # NIL) & (t.s^ = p.sysAlias^) THEN t.s := ObvStr.New("SYSTEM") END;
 		RETURN p.Selectors(A.NewIdent(t.s, t.line, t.col))
 	END Designator;
 
@@ -741,12 +755,12 @@ MODULE ObvO7Parse;
 		VAR l: A.List; b: ObvStr.Builder;
 	BEGIN
 		l := A.NewList();
-		WHILE p.Ok() & ~IsTerm(set, p.Peek(0).kind) DO
+		WHILE p.Ok() & ~IsTerm(set, p.Peek(0).kind) & ~(cpDialect & (set = tEnd) & p.AtIdent("CLOSE")) DO
 			IF p.At(S.annotation) THEN p.AnnotationError(p.Peek(0)) END;
 			IF p.Accept(S.semicolon) THEN (* пусто *)
 			ELSIF p.Ok() THEN
 				l.Add(p.Statement());
-				IF ~p.Accept(S.semicolon) & ~IsTerm(set, p.Peek(0).kind) THEN
+				IF ~p.Accept(S.semicolon) & ~IsTerm(set, p.Peek(0).kind) & ~(cpDialect & p.At(S.return)) THEN
 					b := ObvStr.NewBuilder(); b.Add("expected ';' or ");
 					CASE set OF
 					| tEnd: b.Add("['END']")
@@ -805,6 +819,10 @@ MODULE ObvO7Parse;
 				s.branches.Add(br)
 			END
 		END;
+		IF cpDialect & p.Accept(S.else) THEN
+			s.hasElse := TRUE; s.elseBody := p.StmtList(tEnd); p.Need(S.end);
+			RETURN s
+		END;
 		IF p.At(S.else) THEN
 			b := ObvStr.NewBuilder();
 			b.Add("CASE with ELSE is not Oberon-07 (OBNC rejects it: CaseStatement = ");
@@ -849,14 +867,39 @@ MODULE ObvO7Parse;
 	END Repeat;
 
 	PROCEDURE (p: Parser) Statement (): A.Stmt, NEW;
-		VAR t: Token; as: A.Assert; old: BOOLEAN; b: ObvStr.Builder; d: A.Expr; asg: A.Assign; cs: A.CallStmt;
-			err: ObvErrors.Error;
+		VAR t, n: Token; as: A.Assert; old: BOOLEAN; b: ObvStr.Builder; d: A.Expr; asg: A.Assign; cs: A.CallStmt;
+			err: ObvErrors.Error; ret: A.Return; k: INTEGER; lp: A.Loop; ex: A.Exit; w: A.With; wb: A.WithBranch;
 	BEGIN
 		IF p.At(S.if) THEN RETURN p.If()
 		ELSIF p.At(S.while) THEN RETURN p.While()
 		ELSIF p.At(S.case) THEN RETURN p.Case()
 		ELSIF p.At(S.for) THEN RETURN p.For()
 		ELSIF p.At(S.repeat) THEN RETURN p.Repeat()
+		ELSIF cpDialect & p.At(S.return) THEN
+			t := p.Advance(); NEW(ret); A.SetPos(ret, t.line, t.col); ret.value := NIL;
+			k := p.Peek(0).kind;
+			IF ~((k = S.semicolon) OR (k = S.end) OR (k = S.else) OR (k = S.elsif) OR (k = S.bar) OR (k = S.until)) THEN
+				ret.value := p.Expression()
+			END;
+			RETURN ret
+		ELSIF cpDialect & p.AtIdent("LOOP") THEN
+			t := p.Advance(); NEW(lp); A.SetPos(lp, t.line, t.col); lp.body := p.StmtList(tEnd); p.Need(S.end);
+			RETURN lp
+		ELSIF cpDialect & p.AtIdent("EXIT") THEN
+			t := p.Advance(); NEW(ex); A.SetPos(ex, t.line, t.col);
+			RETURN ex
+		ELSIF cpDialect & p.At(S.with) THEN
+			t := p.Advance(); NEW(w); A.SetPos(w, t.line, t.col); w.branches := A.NewList(); w.elseBody := A.NewList();
+			w.hasElse := FALSE;
+			REPEAT
+				IF p.At(S.bar) THEN p.Skip END;
+				NEW(wb); n := p.ExpectIdent(); wb.var := A.NewIdent(n.s, n.line, n.col);
+				p.Need(S.colon); wb.typeName := p.Qualident().s; p.Need(S.do);
+				wb.body := p.StmtList(tCase); w.branches.Add(wb)
+			UNTIL ~p.Ok() OR ~p.At(S.bar);
+			IF p.Accept(S.else) THEN w.hasElse := TRUE; w.elseBody := p.StmtList(tEnd) END;
+			p.Need(S.end);
+			RETURN w
 		ELSIF p.At(S.return) THEN
 			b := ObvStr.NewBuilder();
 			b.Add("RETURN is only allowed once, at the very end of a function procedure body ");
@@ -964,10 +1007,90 @@ MODULE ObvO7Parse;
 		RETURN r
 	END NewReturn;
 
+	PROCEDURE^ (p: Parser) Procedure (pending: A.List): A.ProcDecl, NEW;
+
+	PROCEDURE (p: Parser) CpProcedure (pending: A.List; start: Token): A.ProcDecl, NEW;
+	(* --dialect cp: приёмник (метод T_M с приёмником первым параметром), атрибуты NEW/ABSTRACT/EMPTY/
+		EXTENSIBLE, опережающее объявление PROCEDURE^, RETURN/LOOP/EXIT/WITH в теле (ObvCpLower) *)
+		VAR pr: A.ProcDecl; name, en, rn, attr: Token; b: ObvStr.Builder; recv: A.Param; rbyVar, fwd, abstract: BOOLEAN;
+			body, params: A.List; rtype: Str; nt: A.NamedType; msg: Str; line, col: INTEGER;
+	BEGIN
+		recv := NIL; fwd := FALSE; abstract := FALSE; rtype := NIL; attr := NIL;
+		IF p.Accept(S.arrow) THEN fwd := TRUE END;
+		IF p.At(S.lbrak) THEN WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak) END;
+		IF p.Accept(S.lparen) THEN
+			rbyVar := p.Accept(S.var);
+			IF ~rbyVar & ~p.Accept(S.in) THEN END;
+			rn := p.ExpectIdent(); p.Need(S.colon);
+			en := p.ExpectIdent(); rtype := en.s; p.Need(S.rparen);
+			NEW(nt); nt.name := en.s; A.SetPos(nt, en.line, en.col);
+			NEW(recv); recv.name := rn.s; recv.type := nt; recv.byVar := rbyVar; A.SetPos(recv, rn.line, rn.col)
+		END;
+		name := p.ExpectIdent();
+		NEW(pr); A.SetPos(pr, start.line, start.col);
+		IF recv # NIL THEN
+			b := ObvStr.NewBuilder(); b.AddStr(rtype); b.Char("_"); b.AddStr(name.s); pr.name := b.Done()
+		ELSE pr.name := name.s
+		END;
+		pr.exported := p.Accept(S.times) OR p.Accept(S.minus);
+		IF p.At(S.lparen) THEN pr.params := p.Formals(TRUE) ELSE pr.params := A.NewList() END;
+		IF recv # NIL THEN params := A.NewList(); params.Add(recv); params.AddAll(pr.params); pr.params := params END;
+		pr.returnType := NIL;
+		IF p.Accept(S.colon) THEN pr.returnType := p.Type() END;
+		WHILE p.Ok() & p.Accept(S.comma) DO
+			attr := p.ExpectIdent();
+			IF attr.s^ = "ABSTRACT" THEN abstract := TRUE END	(* NEW, EMPTY, EXTENSIBLE — без последствий *)
+		END;
+		IF p.isDef THEN p.Opt(S.semicolon) ELSE p.Need(S.semicolon) END;
+		pr.annotations := pending.Copy();
+		pr.consts := A.NewList(); pr.types := A.NewList(); pr.vars := A.NewList(); pr.body := A.NewList();
+		pr.nested := A.NewList(); pr.headingOnly := FALSE;
+		IF p.isDef THEN pr.exported := TRUE; pr.headingOnly := TRUE; RETURN pr END;
+		IF fwd OR abstract OR (attr # NIL) & (attr.s^ = "EMPTY") THEN
+			p.skipProc := fwd OR abstract;
+			IF ~p.skipProc & (recv # NIL) THEN p.methNames.Add(name.s); p.methTypes.Add(rtype) END;
+			RETURN pr
+		END;
+		IF recv # NIL THEN p.methNames.Add(name.s); p.methTypes.Add(rtype) END;
+		IF p.interface THEN
+			p.SkipToEndName(name.s); p.Need(S.end); en := p.ExpectIdent(); p.Opt(S.semicolon);
+			pr.headingOnly := TRUE;
+			RETURN pr
+		END;
+		WHILE p.Ok() & ~p.At(S.begin) & ~p.At(S.end) & ~p.At(S.eof) DO
+			IF p.At(S.annotation) THEN pr.annotations.Add(p.AnnotationBlock(p.Advance()))
+			ELSIF p.At(S.const) THEN p.ConstSection(pr.consts)
+			ELSIF p.At(S.type) THEN p.TypeSection(pr.types); pr.annotations.AddAll(p.leftover)
+			ELSIF p.At(S.var) THEN p.VarSection(pr.vars)
+			ELSIF p.At(S.procedure) THEN
+				pr.nested.Add(p.Procedure(A.NewList()));
+				IF p.skipProc THEN p.skipProc := FALSE; IF pr.nested.Pop() = NIL THEN END END
+			ELSE
+				b := ObvStr.NewBuilder(); b.Add("unexpected token "); S.KindRepr(p.Peek(0).kind, b);
+				b.Add(" in procedure declarations"); p.ErrorB(b)
+			END
+		END;
+		body := A.NewList();
+		IF p.Accept(S.begin) THEN body := p.StmtList(tEnd) END;
+		p.Need(S.end);
+		en := p.ExpectIdent();
+		IF p.Ok() & (en.s^ # name.s^) THEN
+			b := ObvStr.NewBuilder(); b.Add("procedure END name "); b.Repr(en.s^);
+			b.Add(" does not match "); b.Repr(name.s^); p.Fail(b, en.line, en.col)
+		END;
+		p.Opt(S.semicolon);
+		IF p.Ok() THEN
+			ObvCpLower.LowerProc(pr, body, msg, line, col);
+			IF msg # NIL THEN p.FailS(msg^, line, col) END
+		END;
+		RETURN pr
+	END CpProcedure;
+
 	PROCEDURE (p: Parser) Procedure (pending: A.List): A.ProcDecl, NEW;
 		VAR pr: A.ProcDecl; start, name, rt, en: Token; b: ObvStr.Builder;
 	BEGIN
 		start := p.Expect(S.procedure);
+		IF cpDialect THEN RETURN p.CpProcedure(pending, start) END;
 		IF p.At(S.lparen) THEN
 			b := ObvStr.NewBuilder();
 			b.Add("type-bound procedures (PROCEDURE (r: T) Name) are Oberon-2, not Oberon-07; ");
@@ -1042,6 +1165,7 @@ MODULE ObvO7Parse;
 		REPEAT
 			first := p.ExpectIdent().s; real := first;
 			IF p.Accept(S.becomes) THEN real := p.ExpectIdent().s END;
+			IF cpDialect & (real^ = "SYSTEM") & (first^ # "SYSTEM") THEN p.sysAlias := first; first := real END;
 			imports.Add(first);
 			IF p.mapAlias.Index(first^) < 0 THEN p.mapAlias.Add(first); p.mapReal.Add(real)
 			ELSE p.mapReal.Set(p.mapAlias.Index(first^), real)
@@ -1065,6 +1189,7 @@ MODULE ObvO7Parse;
 
 	PROCEDURE (p: Parser) Module (): A.Module, NEW;
 		VAR m: A.Module; start, name, en: Token; pending, section: A.List; i: INTEGER; b: ObvStr.Builder;
+			x: ANYPTR; msg: Str; line, col: INTEGER;
 	BEGIN
 		IF p.AtIdent("DEFINITION") THEN start := p.Advance(); p.isDef := TRUE; p.interface := TRUE
 		ELSE start := p.Expect(S.module)
@@ -1088,7 +1213,8 @@ MODULE ObvO7Parse;
 			ELSIF p.At(S.var) THEN p.VarSection(m.vars)
 			ELSIF p.At(S.procedure) THEN
 				MoveModuleAnnotations(pending, m.annotations);
-				m.procs.Add(p.Procedure(pending)); pending := A.NewList()
+				m.procs.Add(p.Procedure(pending)); pending := A.NewList();
+				IF p.skipProc THEN p.skipProc := FALSE; x := m.procs.Pop() END
 			ELSE
 				b := ObvStr.NewBuilder(); b.Add("unexpected token "); S.KindRepr(p.Peek(0).kind, b);
 				b.Add(" in module declarations"); p.ErrorB(b)
@@ -1097,6 +1223,11 @@ MODULE ObvO7Parse;
 		MoveModuleAnnotations(pending, m.annotations);
 		IF p.interface & p.At(S.begin) THEN p.SkipToEndName(name.s)
 		ELSIF p.Accept(S.begin) THEN m.body := p.StmtList(tEnd)
+		END;
+		IF cpDialect & p.Ok() THEN
+			IF p.AtIdent("CLOSE") THEN p.Skip; x := p.StmtList(tEnd) END;	(* CLOSE: при выгрузке модуля, не проверяется *)
+			ObvCpLower.LowerBody(m.vars, m.body, m.body, msg, line, col);
+			IF msg # NIL THEN p.FailS(msg^, line, col) END
 		END;
 		p.Need(S.end);
 		en := p.ExpectIdent();
@@ -1107,6 +1238,7 @@ MODULE ObvO7Parse;
 		p.Need(S.period);
 		IF p.Ok() & ~p.At(S.eof) THEN p.Error("unexpected token after module end") END;
 		m.importAliases := p.mapAlias; m.importReals := p.mapReal; m.isDefinition := p.isDef;
+		IF cpDialect & p.Ok() THEN ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes); ObvCpLower.ExpandPredicates(m) END;
 		RETURN m
 	END Module;
 
@@ -1117,6 +1249,7 @@ MODULE ObvO7Parse;
 	BEGIN
 		ASSERT(src # NIL, 20);
 		m := NIL;
+		S.cp := cpDialect;
 		S.Lex(src, 0, toks, err);
 		IF err = NIL THEN
 			p := NewParser(toks, FALSE, interface);

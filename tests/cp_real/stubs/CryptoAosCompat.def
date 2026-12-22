@@ -1,0 +1,8 @@
+DEFINITION CryptoAosCompat;
+  (* Заглушка active_bb Crypto/Mod/AosCompat.cp: только синонимы типов (ADR 0012). *)
+  TYPE
+    SIZE = INTEGER; ADDRESS = INTEGER;
+    UNSIGNED8 = BYTE; UNSIGNED16 = SHORTINT; UNSIGNED32 = INTEGER; UNSIGNED64 = LONGINT;
+    SIGNED8 = BYTE; SIGNED16 = SHORTINT; SIGNED32 = INTEGER; SIGNED64 = LONGINT;
+    SET32 = SET;
+END CryptoAosCompat.

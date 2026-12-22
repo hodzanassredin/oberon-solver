@@ -93,6 +93,7 @@ MODULE ObvSema;
 		VAR s: Map;
 	BEGIN
 		s := C.NewSet(); C.InclKeys(s, types); C.InclKeys(s, SetOf("INTEGER", "BOOLEAN", "ADDRESS", "BYTE"));
+		IF C.cpDialect THEN C.InclKeys(s, SetOf("SET", "CHAR", "LONGINT", "SHORTINT")); C.InclKeys(s, SetOf("SHORTCHAR", "REAL", "SHORTREAL", "BYTE")) END;
 		RETURN s
 	END TypeNames;
 
@@ -1059,6 +1060,9 @@ MODULE ObvSema;
 							FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
 						ELSE
 							IF s.callee IS A.Ident THEN callee := ResolveProcName(m, s.callee(A.Ident).name, s.line, s.col)
+							ELSIF C.cpDialect & ((s.callee IS A.Field) OR (s.callee IS A.Deref)) THEN
+								(* CP: метод, не привязанный статически (ObvCpLower), — процедура остаётся вне подмножества VC *)
+								callee := NIL
 							ELSIF s.callee IS A.Field THEN
 								T.FailB(C.Msg("call of ", s.callee(A.Field).name, " through a field designator is not supported: Oberon-07 has no type-bound procedures, and procedure variables are not supported"),
 									s.line, s.col);
@@ -1066,7 +1070,7 @@ MODULE ObvSema;
 							ELSE T.FailS("invalid procedure call", s.line, s.col); RETURN
 							END;
 							IF ~Ok() THEN RETURN END;
-							NoteCall(pn, callee, s.args, s.line, s.col);
+							IF callee # NIL THEN NoteCall(pn, callee, s.args, s.line, s.col) END;
 							FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
 						END
 					END

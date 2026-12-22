@@ -1,0 +1,7 @@
+DEFINITION CryptoCiphers;
+  (* Заглушка active_bb Crypto/Mod/Ciphers.cp: базовый шифр — только поля, что читает CryptoARC4 (ADR 0012).
+     Методы базы (SetNameAndBlocksize, InitKey^) не описаны: процедуры, что их зовут, вне подмножества. *)
+  TYPE
+    Cipher = POINTER TO CipherDesc;
+    CipherDesc = RECORD isKeyInitialized: BOOLEAN; blockSize: INTEGER END;
+END CryptoCiphers.

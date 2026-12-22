@@ -213,7 +213,10 @@ MODULE ObvSmt;
 		VAR b: Builder;
 	BEGIN
 		b := ObvStr.NewBuilder();
-		IF x >= 0 THEN b.Int(x) ELSE b.Add("(- "); b.Int(-x); b.Char(")") END;
+		IF x >= 0 THEN b.Int(x)
+		ELSIF x = MIN(LONGINT) THEN b.Add("(- 9223372036854775808)")
+		ELSE b.Add("(- "); b.Int(-x); b.Char(")")
+		END;
 		RETURN b.Done()
 	END Int;
 

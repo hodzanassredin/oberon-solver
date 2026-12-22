@@ -1,0 +1,143 @@
+module CasHash
+pure clause Of 101 requires: ((beg >= 0) & (len >= 0))
+pure clause Of 101 requires: ((beg + len) <= LEN(data))
+pure clause ToHex 152 requires: (LEN(s) > (2 * size))
+pure loop Of 105:3 [len - 64 + 1] chosen len - 64 + 1
+pure loop Of 109:4 [128 - n] chosen 128 - n
+pure loop Of 112:4 [64 - n] chosen 64 - n
+pure loop Equal 126:3 [size - i] chosen size - i
+pure loop IsNil 142:3 [size - i] chosen size - i
+pure loop FromHex 176:3 [size - i] chosen size - i
+import SYSTEM system
+const size: INTEGER = 32
+const mod32: INTEGER = 4294967296
+type Id = ARRAY 32 OF BYTE
+var k: ARRAY 64 OF INTEGER
+var hexDigit: ARRAY 17 OF CHAR
+proc Fold
+  param x: LONGINT
+  result: INTEGER
+  modifies: 
+proc U
+  param x: INTEGER
+  result: LONGINT
+  modifies: 
+proc Rotr
+  param x: INTEGER
+  param n: INTEGER
+  result: INTEGER
+  modifies: 
+proc Shr
+  param x: INTEGER
+  param n: INTEGER
+  result: INTEGER
+  modifies: 
+proc Xor3
+  param a: INTEGER
+  param b: INTEGER
+  param c: INTEGER
+  result: INTEGER
+  modifies: 
+proc Compress
+  param VAR h: ARRAY OF INTEGER
+  param m: ARRAY OF BYTE
+  param beg: INTEGER
+  local w: ARRAY 64 OF INTEGER
+  local i: INTEGER
+  local a: INTEGER
+  local b: INTEGER
+  local c: INTEGER
+  local d: INTEGER
+  local e: INTEGER
+  local f: INTEGER
+  local g: INTEGER
+  local hh: INTEGER
+  local t1: INTEGER
+  local t2: INTEGER
+  local se: SET
+  local sa: SET
+  modifies: 
+  loop FOR 57:3 invariants 0
+  loop FOR 62:3 invariants 0
+  loop FOR 68:3 invariants 0
+proc PutByte
+  param VAR b: ARRAY OF BYTE
+  param i: INTEGER
+  param v: LONGINT
+  local x: INTEGER
+  modifies: 
+proc Of [exported] [entry]
+  param data: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+  param VAR id: ARRAY 32 OF BYTE
+  local h: ARRAY 8 OF INTEGER
+  local tail: ARRAY 128 OF BYTE
+  local n: INTEGER
+  local i: INTEGER
+  local bits: LONGINT
+  requires: ((beg >= 0) & (len >= 0))
+  requires: ((beg + len) <= LEN(data))
+  modifies: 
+  assert 101:3 precondition
+  assert 101:40 precondition
+  loop WHILE 105:3 invariants 1 decreases ((len - 64) + 1)
+    ghost invariant TRUE
+  loop FOR 106:3 invariants 0
+  loop WHILE 109:4 invariants 1 decreases (128 - n)
+    ghost invariant TRUE
+  loop WHILE 112:4 invariants 1 decreases (64 - n)
+    ghost invariant TRUE
+  loop FOR 115:3 invariants 0
+  loop FOR 118:3 invariants 0
+proc Equal [exported] [entry]
+  param a: ARRAY 32 OF BYTE
+  param b: ARRAY 32 OF BYTE
+  result: BOOLEAN
+  local i: INTEGER
+  modifies: 
+  loop WHILE 126:3 invariants 1 decreases (size - i)
+    ghost invariant TRUE
+proc Clear [exported] [entry]
+  param VAR id: ARRAY 32 OF BYTE
+  local i: INTEGER
+  modifies: 
+  loop FOR 134:3 invariants 0
+proc IsNil [exported] [entry]
+  param id: ARRAY 32 OF BYTE
+  result: BOOLEAN
+  local i: INTEGER
+  modifies: 
+  loop WHILE 142:3 invariants 1 decreases (size - i)
+    ghost invariant TRUE
+proc ToHex [exported] [entry]
+  param id: ARRAY 32 OF BYTE
+  param VAR s: ARRAY OF CHAR
+  local i: INTEGER
+  local v: INTEGER
+  requires: (LEN(s) > (2 * size))
+  modifies: 
+  assert 152:3 precondition
+  loop FOR 153:3 invariants 0
+proc Digit
+  param c: CHAR
+  result: INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+  assert 162:3 check
+proc FromHex [exported] [entry]
+  param s: ARRAY OF CHAR
+  param VAR id: ARRAY 32 OF BYTE
+  param VAR ok: BOOLEAN
+  local i: INTEGER
+  local hi: INTEGER
+  local lo: INTEGER
+  modifies: 
+  loop WHILE 176:3 invariants 1 decreases (size - i)
+    ghost invariant TRUE
+proc Init
+  local i: INTEGER
+  local t: ARRAY 64 OF LONGINT
+  modifies: hexDigit, k
+  loop FOR 208:3 invariants 0

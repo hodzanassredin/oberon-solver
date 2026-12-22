@@ -1,0 +1,640 @@
+{
+ "file": "tests/cp_real/CryptoBase64.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 20,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 24,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 24,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 25,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 25,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 26,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 26,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 27,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 27,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 37,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 37,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 38,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 38,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 38,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 38,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 40,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 42,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 42,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 40,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 42,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 42,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 44,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 44,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 44,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 44,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 47,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 47,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "proved",
+   "line": 47,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 47,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Encode",
+   "status": "failed",
+   "line": 47,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 62,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "unknown",
+   "line": 61,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 62,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 65,
+   "col": 38,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "unknown",
+   "line": 66,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 70,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 70,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 72,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 72,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 74,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 74,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 80,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "unknown",
+   "line": 79,
+   "col": 4,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 80,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 80,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 80,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 83,
+   "col": 39,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 83,
+   "col": 39,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 91,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 96,
+   "col": 42,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 96,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 96,
+   "col": 42,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 96,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 91,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 96,
+   "col": 42,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 96,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 96,
+   "col": 42,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 96,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Decode",
+   "status": "proved",
+   "line": 99,
+   "col": 43,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Decode",
+   "status": "failed",
+   "line": 99,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 218,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 219,
+   "col": 39,
+   "label": "CHR range"
+  },
+  {
+   "proc": "InitTables",
+   "status": "failed",
+   "line": 219,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 218,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 222,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 223,
+   "col": 39,
+   "label": "CHR range"
+  },
+  {
+   "proc": "InitTables",
+   "status": "failed",
+   "line": 223,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 222,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 226,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 227,
+   "col": 39,
+   "label": "CHR range"
+  },
+  {
+   "proc": "InitTables",
+   "status": "failed",
+   "line": 227,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 226,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 232,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 233,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 232,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 235,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 236,
+   "col": 17,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "failed",
+   "line": 236,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "InitTables",
+   "status": "proved",
+   "line": 235,
+   "col": 3,
+   "label": "loop invariant preservation"
+  }
+ ],
+ "errors": []
+}

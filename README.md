@@ -166,11 +166,16 @@ statements of the procedure body`). Дальше работает конвейе
 `result` из `RETURN r`, снимки как `old`, вывод `decreases`; аннотации
 `(*@ *)` запрещены. В заголовке процедуры принимаются режимы CP `IN`
 (для верификатора — параметр-значение: CP запрещает запись в него) и `OUT`
-(как `VAR`). Остальной синтаксис CP (атрибуты записей, методы, `LONGINT`,
-досрочный `RETURN` и т.п.) не поддержан: вход — код в стиле CP на
-пересечении с Oberon-07 (решение — ADR 0011). Примеры и поломанные двойники
-— `examples/cp/`; настоящий модуль `CasChunk` из `active_bb` и разбор того,
-что пришлось в нём поменять, — `tests/cp_real/`.
+(как `VAR`). Сверх пересечения с Oberon-07 (ADR 0011) диалект понимает
+(ADR [0012](docs/adr/0012-cp-dialect-real-modules.md)): досрочный `RETURN`,
+`LOOP`/`EXIT`, `WITH` (понижаются до подмножества), методы (статическая
+диспетчеризация, иначе — по контракту или пропуск), `LONGINT`/`SHORTINT`/`BYTE`
+со своими диапазонами, `SYSTEM.ROT`/`LSH`, `$`, атрибуты записей и процедур.
+`bin/obv verify FILE.cp --safety [--keep-going]` — режим безопасности на CP:
+ведущие `ASSERT` с кодом 20–59 становятся допущениями. Примеры — `examples/cp/`;
+настоящие модули `active_bb` — `tests/cp_real/` (заглушки импорта —
+`tests/cp_real/stubs`), находки на них — [docs/findings/active_bb.md](docs/findings/active_bb.md),
+подтверждение трапами в BlackBox — `scripts/cp_confirm.sh`.
 
 ### Чистый Oberon-07 без аннотаций: `--pure`
 
@@ -1223,7 +1228,7 @@ bb/Obv_dev/Mod/   Unit-тесты CP и сверка эталонов (Obv_devGo
 scripts/gate.sh   ворота CP без Python
 tests/golden/     замороженные эталоны (manifest.tsv, prove/, bb_cases/, cp/)
 examples/cp/      примеры Component Pascal (--dialect cp) с поломанными двойниками
-tests/cp_real/    модуль CasChunk из active_bb (BSD-2) и его O7-совместимая правка
+tests/cp_real/    модули active_bb (BSD-2): Cas Chunk/Hash, Crypto Base64/ARC4; заглушки, драйверы трапов
 oberon_verifier/  LEGACY: эталонная реализация на Python (ADR 0011)
   lexer.py        лексер и разбор комментариев-аннотаций
   parser.py       рекурсивный спуск; выражения контрактов (old/result/->)

@@ -115,12 +115,19 @@ section "M8: --dialect cp"
 mkdir -p "$T/cp"
 for f in examples/cp/*.cp tests/cp_real/*.cp; do
 	stem="$(basename "$f" .cp)"
-	"$OBV" verify "$f" >"$T/cp/$stem.json" 2>/dev/null
+	st=(); case "$f" in tests/cp_real/*) st=(--stubs tests/cp_real/stubs);; esac
+	"$OBV" verify "$f" "${st[@]}" >"$T/cp/$stem.json" 2>/dev/null
 	echo "$?" >"$T/cp/$stem.rc"
-	"$OBV" check "$f" >"$T/cp/$stem.check.txt" 2>&1
+	"$OBV" check "$f" "${st[@]}" >"$T/cp/$stem.check.txt" 2>&1
 	MATCH+=("json cp:$stem $G/cp/$stem.json $T/cp/$stem.json")
 	cmp -s "$G/cp/$stem.rc" "$T/cp/$stem.rc" || bad "cp: exit code of $f: $(cat "$T/cp/$stem.rc") != $(cat "$G/cp/$stem.rc")"
 	cmp -s "$G/cp/$stem.check.txt" "$T/cp/$stem.check.txt" || bad "cp: bin/obv check $f differs"
+done
+# режим безопасности на CP (ADR 0012): вердикты без входов контрпримеров (они зависят от z3)
+for f in examples/cp/Dialect.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp; do
+	stem="$(basename "$f" .cp)"
+	"$OBV" verify "$f" --stubs tests/cp_real/stubs --safety --keep-going 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.safety.txt"
+	cmp -s "$G/cp/$stem.safety.txt" "$T/cp/$stem.safety.txt" || bad "cp: bin/obv verify --safety $f differs"
 done
 # O7-режим не принимает ASSERT с кодом
 "$OBV" check examples/cp/Counter.cp --dialect o7 >/dev/null 2>"$T/cp/o7.err"

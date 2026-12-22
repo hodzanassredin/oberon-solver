@@ -1,0 +1,780 @@
+{
+ "file": "tests/cp_real/CasHash.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 58,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 58,
+   "col": 49,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 59,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 59,
+   "col": 36,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 58,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 63,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 63,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 63,
+   "col": 62,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 64,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 64,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 64,
+   "col": 49,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 64,
+   "col": 69,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 65,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 63,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 42,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 53,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 64,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 75,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 67,
+   "col": 87,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 68,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 72,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 72,
+   "col": 15,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "proved",
+   "line": 68,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 80,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 80,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 80,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 80,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 81,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 81,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 81,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 81,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 82,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 82,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 82,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 82,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 83,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 83,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 83,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Compress",
+   "status": "failed",
+   "line": 83,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "PutByte",
+   "status": "failed",
+   "line": 92,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "PutByte",
+   "status": "failed",
+   "line": 92,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 101,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 101,
+   "col": 40,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 105,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 105,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 106,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "failed",
+   "line": 106,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 106,
+   "col": 32,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 106,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Of",
+   "status": "failed",
+   "line": 107,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 109,
+   "col": 4,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Of",
+   "status": "failed",
+   "line": 109,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 109,
+   "col": 4,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 112,
+   "col": 4,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Of",
+   "status": "failed",
+   "line": 112,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 112,
+   "col": 4,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 115,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 115,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 115,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 115,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 41,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 52,
+   "label": "positive divisor"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 41,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 52,
+   "label": "positive divisor"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 41,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 52,
+   "label": "positive divisor"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 41,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 52,
+   "label": "positive divisor"
+  },
+  {
+   "proc": "Of",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Equal",
+   "status": "failed",
+   "line": 126,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Equal",
+   "status": "failed",
+   "line": 126,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Equal",
+   "status": "proved",
+   "line": 126,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Equal",
+   "status": "proved",
+   "line": 126,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 134,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 134,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 134,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "IsNil",
+   "status": "failed",
+   "line": 142,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "IsNil",
+   "status": "proved",
+   "line": 142,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "IsNil",
+   "status": "proved",
+   "line": 142,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 152,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 153,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 154,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 155,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 155,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 155,
+   "col": 60,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 155,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 153,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ToHex",
+   "status": "proved",
+   "line": 157,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "FromHex",
+   "status": "unknown",
+   "line": 176,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "FromHex",
+   "status": "failed",
+   "line": 177,
+   "col": 44,
+   "label": "array bounds"
+  },
+  {
+   "proc": "FromHex",
+   "status": "failed",
+   "line": 177,
+   "col": 67,
+   "label": "array bounds"
+  },
+  {
+   "proc": "FromHex",
+   "status": "proved",
+   "line": 184,
+   "col": 35,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 208,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 208,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 208,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 208,
+   "col": 3,
+   "label": "loop invariant preservation"
+  }
+ ],
+ "errors": []
+}

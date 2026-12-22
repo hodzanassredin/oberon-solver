@@ -1,0 +1,67 @@
+module CryptoARC4
+import Ciphers stub
+import BIT stub
+import AO stub
+type Ciphers.Cipher = POINTER CryptoCiphers.Cipher TO CryptoCiphers.CipherDesc
+type Ciphers.CipherDesc = RECORD CryptoCiphers.CipherDesc isKeyInitialized: BOOLEAN; blockSize: INTEGER; END
+type AO.SIZE = INTEGER
+type AO.ADDRESS = INTEGER
+type AO.UNSIGNED8 = BYTE
+type AO.UNSIGNED16 = SHORTINT
+type AO.UNSIGNED32 = INTEGER
+type AO.UNSIGNED64 = LONGINT
+type AO.SIGNED8 = BYTE
+type AO.SIGNED16 = SHORTINT
+type AO.SIGNED32 = INTEGER
+type AO.SIGNED64 = LONGINT
+type AO.SET32 = SET
+type Cipher = POINTER Cipher TO Cipher^
+proc Cipher_Init [exported] [entry]
+  param SELF: Cipher
+  modifies: 
+  writes: heap
+proc Cipher_InitKey [exported] [entry]
+  param SELF: Cipher
+  param src: ARRAY OF CHAR
+  param keybits: INTEGER
+  local keydata: ARRAY 256 OF INTEGER
+  local keybytes: INTEGER
+  local i: INTEGER
+  local temp: INTEGER
+  modifies: 
+  writes: heap
+  assert 28:3 check
+  assert 29:3 check
+  assert 30:3 check
+  loop FOR 35:3 invariants 0
+  loop FOR 38:3 invariants 0
+  loop FOR 41:3 invariants 0
+  loop FOR 48:3 invariants 0
+proc Cipher_Encrypt [exported] [entry]
+  param SELF: Cipher
+  param VAR buf: ARRAY OF CHAR
+  param ofs: INTEGER
+  param len: INTEGER
+  local k: INTEGER
+  local temp: INTEGER
+  local ch: CHAR
+  modifies: 
+  writes: heap
+  assert 63:3 check
+  loop FOR 64:3 invariants 0
+proc Cipher_Decrypt [exported] [entry]
+  param SELF: Cipher
+  param VAR buf: ARRAY OF CHAR
+  param ofs: INTEGER
+  param len: INTEGER
+  modifies: 
+  writes: heap
+proc NewCipher [exported] [entry]
+  result: CryptoCiphers.Cipher
+  local c: Cipher
+  modifies: 
+  writes: heap
+proc BIT.CXOR [imported]
+  param x: CHAR
+  param y: CHAR
+  result: CHAR

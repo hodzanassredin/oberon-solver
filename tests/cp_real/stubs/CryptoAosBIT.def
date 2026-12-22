@@ -1,0 +1,4 @@
+DEFINITION CryptoAosBIT;
+  (* Заглушка active_bb Crypto/Mod/AosBIT.cp *)
+  PROCEDURE CXOR(x, y: CHAR): CHAR;
+END CryptoAosBIT.
