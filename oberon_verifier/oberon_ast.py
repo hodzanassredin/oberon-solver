@@ -239,6 +239,9 @@ class AnnotationBlock:
     content: str
     line: int
     col: int
+    # Annotation layer (``--annotations``): ``(*@ procedure Name ... *)``
+    # carries a contract for procedure ``Name`` (see load_annotation_layer).
+    target: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -412,6 +415,13 @@ class Contract:
     # against it proves that the code (its derived definition) and the
     # explicit definition agree.
     helper_equivalence: Optional[Expr] = None
+    # Postconditions that safety mode checks at the procedure's exit and
+    # assumes after a call that is not inlined: those given by an
+    # annotation layer, and inferred return facts (see verifier).
+    summary_ensures: list[Expr] = field(default_factory=list)
+    # Return facts inferred and proved by verifier.infer_return_facts (safety
+    # mode): assumed after calls that are not inlined, not re-checked.
+    inferred_ensures: list[Expr] = field(default_factory=list)
 
 
 __all__ = [

@@ -11,7 +11,10 @@ The fourth round added an inlining budget, a shared Z3 session per thread
 and parallel solving (see "Fourth round: inlining budget and Z3 sessions").
 The fifth round added heap predicates (`Reach`/`ListLen`), global
 invariants, loop-invariant inference in safety mode and term compaction
-(see "Fifth round: heap invariants, precision and speed").
+(see "Fifth round: heap invariants, precision and speed").  The sixth
+round added object (heap) invariants, contracts from the annotation layer
+and a bounded counterexample search for reachability queries (see "Sixth
+round").
 The corpus has three parts:
 
 * **po**: Project Oberon 2013 `Sources/` and `Lola/Sources`.
@@ -426,6 +429,10 @@ procedure with no calls to abstract.  With a 450 s limit it finishes in
   needs heap-object invariants (rows 11, 13, 15 stay); the OJB scope chain
   as a global invariant made real FAILs UNKNOWN and is not in the layer;
   `next`/`prev` consistency is not expressible (one field per predicate).
+  **Sixth round**: object invariants (Texts, rows 11/13/15 reclassified) and
+  the bounded counterexample search (the scope chain keeps its FAILs, but
+  is too expensive as a global invariant); `prev`/`next` consistency and
+  ownership remain open.
 
 ## Fifth round: heap invariants, precision and speed
 
@@ -518,4 +525,159 @@ a precondition layer for third-party procedures (rows 15, 16, 19 and the
 inference of postconditions for abstracted callees (only frames and global
 invariants are used: a callee's result is still unconstrained, e.g.
 `InsertImport` always returns a non-NIL object, which is not inferred).
+
+## Sixth round: object invariants, layer contracts, decidable counterexamples
+
+What changed (README sections "Инварианты объектов кучи", "Контракты из
+слоя аннотаций", "Инварианты кучи"; soundness argument in `TCB.md`):
+
+* **Object invariants** `(*@ object invariant T: P(self) *)` for a pointer
+  type `T`, in the source (on the TYPE declaration) or in a layer.  The
+  discipline is the global-invariant one, quantified over objects: every
+  procedure assumes `forall o. o > 0 & tag[o] extends T -> P(o)` on entry,
+  and at its exit, at every call of a module procedure and before every
+  call through a procedure variable it must show `P'(c)` for an arbitrary
+  object `c` of the current heap (so objects created by `NEW`, objects
+  whose fields were written and objects created by abstracted calls are
+  all covered).  `P` may read only non-exported fields of this module's
+  records.  For an exported record type the invariant must also hold for a
+  freshly allocated object (clients can `NEW` it).  Procedures that cannot
+  read or change the invariant's footprint skip it.  Queries carrying the
+  quantified assumption are solved first without it (a proof of the weaker
+  query is a proof; its counterexample counts only if the full query is
+  satisfiable with the same scalar values).  Example
+  `examples/text_objects.obn`, broken twins in `tests/test_objinv.py`.
+* **Bounded counterexample search** for reachability (`smt.py`,
+  `bounded_reach_formulas`).  After `unknown`, the query is strengthened:
+  asserted `reach_ll` becomes "met within 6 steps", negated `reach_ll`
+  becomes "not stuck at NIL within 6 steps", `closed_ll` gets its exact
+  definition, and instances of the unfolding axioms (valid) become `true`.
+  A model of the strengthening is a model of the original query, so `sat`
+  is a genuine FAIL; `unsat` is ignored.
+* **Contracts from the layer**: `(*@ procedure P requires: .. ensures: .. *)`
+  for a procedure of the module (requires checked at calls; ensures checked
+  at its exit in safety mode and assumed after a call that is not inlined)
+  or of an imported interface, `(*@ procedure Files.Status ... *)` (trusted
+  like a stub contract; the call is no longer "stub without contract").
+* **Inferred return facts**: `result # NIL` for functions returning a
+  pointer, kept only if a separate run proves it at every RETURN; assumed
+  after calls that are not inlined.
+
+Results (`corpus_safety.py --stub-tree corpus_layer/stubs --annotations
+corpus_layer`; Texts with `--seconds 300`, OJB with the default 90 s):
+
+| run | before (5th round) | now |
+|---|---|---|
+| OJB + layer: proved / failed / unknown | 1451 / 14 / 164 | 1452 / 55 / **122** |
+| OJB time, 26 procedures | 2 min 43 s | 3 min 12 s |
+| OJB, `OBERON_VERIFIER_RETURN_FACTS=0` | - | 1451 / 55 / 123 (return facts: one UNKNOWN fewer) |
+| OJB with the scope chain as a global invariant (not adopted) | - | 924 / 21 / 81 with `InType`, `Import` over 90 s; 5 min 11 s |
+| Texts + layer: analysed, timeouts | 34 / 35, 0 | 34 / 35, 0 (with a 300 s limit; 3 timeouts with 90 s) |
+| Texts + layer: proved / failed / unknown | 590 / 164 / 229 | 658 / 126 / 342, of which 84 new object-invariant obligations (5 FAIL, 79 UNKNOWN) |
+| Texts + layer: NIL checks failed / unknown | 95 / 61 | 62 / 76 |
+| Texts time | about 4 min (90 s limit) | 17 min 25 s |
+| obnc `Strings` | 78 / 26 / 19 | 78 / 26 / 19, 26/26 FAIL CONFIRMED (unchanged) |
+| oberonc `Strings` (current HEAD before this round) | 213 / 14 / 52 | 213 / 14 / 52, 14 FAIL CONFIRMED (unchanged) |
+
+(The oberonc `Strings` row of the earlier tables, 105 / 14 / 122, predates
+the fourth-round changes; the HEAD before this round gives 213 / 14 / 52,
+and this round does not change it.)
+
+OJB.  The UNKNOWNs of round 5 were mostly checks whose counterexample went
+through a `Files` call without a contract (Status, ReadNum, Open, Create,
+WriteNum, ...: 49 + 23 + 14 + 4 reasons) and loop termination (43).  The
+layer now gives `Files.Status`/`ReadNum`/`ReadInt`/`Open`/`Create` and the
+writers contracts that describe everything the Java runtime
+(`src/java/Files.java`) can return; `ReadAsciiStr` gets none (it leaves
+`str` unchanged when `file.err # OK`, so "any content" would not be
+exact).  These UNKNOWNs become exact: 41 are FAILs now, all of the classes
+already listed:
+
+* `InMod` l.290 `LModtab[-ref]` and `InType` l.305 `LTyptab[-form]`
+  (bounds/overflow): `ref`/`form` come from the symbol file, a corrupt file
+  traps (input-dependent; row 17 and the fifth round).
+* `OutType` l.455-494: `OutMod(f, GModtab[-t.typobj.lev])` and its inlined
+  copies in the recursive `OutType` calls (bounds, NIL in `OutMod` l.436,
+  `INC(nofLMods)` overflow l.438): the heap fact `lev <= 0` for type
+  objects and a bound on the number of modules (rows 10 and 17).
+* The FAILs of round 5 are all still FAIL.
+
+The remaining UNKNOWNs: termination of list walks and of loops driven by
+file contents (43), checks through `ReadAsciiStr` (48) and other
+contract-less stubs (`OJS.Mark`, `Strings.*`, `Files.Seek/Size`), and
+checks after the abstracted recursive `OutType` call (12).
+
+**OJB scope chain.**  With the bounded search, the trial global invariant
+`Reach(topScope, NIL, dsc) & Reach(universe, NIL, dsc)` keeps the real
+FAILs: `thisObj` l.131, `CheckUnused` l.185 and `CloseScope` are FAIL
+again (they were UNKNOWN in round 5), and the scope walk of `thisObj`
+(and its inlined copies in `FindObj`) is proved to terminate.  But every
+query of OJB then carries the reachability axioms: `InType` and `Import`
+exceed 90 s and 33 inlined `OutType` FAILs become UNKNOWN.  Precision
+does not improve overall, so the invariant is not in `OJB.ann` (the file
+documents the trial).  Row 19 stays a missing precondition.
+
+**Texts piece list (rows 11, 13, 15).**  `corpus_layer/Texts.ann` states
+the object invariant
+
+```
+(*@ object invariant Text: (self.trailer # NIL) ->
+      (Reach(self.trailer.next, self.trailer, next) & Reach(self.pce, self.trailer, next)) *)
+```
+
+and the preconditions `FindPiece: (T # NIL) & (T.trailer # NIL)`,
+`SplitPiece: p # NIL`.  Reclassification:
+
+* Row 11 (`FindPiece` and its callers): the forward walk
+  `p := p.next` (l.178) is NIL-free under the invariant (the loop invariant
+  `Reach(p, T.trailer, next)` is inferred from the object invariant), and
+  `T`/`T.pce` (l.176, l.178) are proved under the precondition.  The
+  precondition FAILs at the exported callers (`Attributes`, `OpenReader`,
+  `Insert`, `Delete`, `ChangeLooks`, `Save`, `OpenScanner`, `Append`) are
+  the convention "a text is opened before use" (missing precondition, same
+  class as row 12; 8 such FAILs).  The backward walk `p := p.prev`
+  (l.179-180) is not proved (l.179 NIL UNKNOWN, l.180 overflow FAIL): the
+  `prev` ring needs `prev`/`next` consistency, which is not expressible
+  (gap).
+* Row 13 (`SplitPiece`): l.190 (`p.fnt`) is proved under `p # NIL`;
+  `q.next.prev` (l.195) needs `p.next # NIL`, i.e. that `p` is on a ring:
+  it stays FAIL in `SplitPiece` alone and is UNKNOWN where `SplitPiece` is
+  inlined after `FindPiece`.
+* Row 15 (`Delete`, `ChangeLooks`, `Save`): the walks over the ring are
+  NIL-free where they go forwards from a piece found by `FindPiece`; the
+  rest is the buffer (`B.header`, `B.last`, row 12), the `prev` links, and
+  overflow of positions.
+* Re-establishing the invariant is proved where a procedure builds a new
+  ring or does not touch pieces (`Open`, `Trailer`, `OpenBuf`,
+  `OpenWriter`, `Read`); it is FAIL at the exits of `Insert`, `Append`,
+  `Delete`, `ChangeLooks` and `Save` and UNKNOWN elsewhere (79, mostly the
+  writers `Write*`/`Scan`, which link buffer pieces): the check is for every
+  text, and without ownership the model lets two texts (or a text and a
+  buffer) share pieces, so a write into one list breaks another.  These
+  FAILs are genuine for the stated invariant, not for Texts: the missing
+  invariant is disjointness (ownership).  PROVED results that use the
+  invariant are conditional on these obligations, like any `requires`.
+* Row 14 (`notify`) stays FAIL in `Insert`/`Append`/`ChangeLooks`; in
+  `Delete` (l.264) it is UNKNOWN with the layer (Z3 timeout under the
+  quantified invariant; FAIL without the layer).
+* Precision lost with the layer: 36 FAILs of round 5 are UNKNOWN, all of
+  them in the classes of rows 11-15 (missing invariant/precondition, none
+  a confirmed bug): overflow and NIL checks of `FindPiece` inlined into its
+  callers (the walk loops are abstracted with the inferred ring invariant,
+  and the remaining counterexamples go through the abstraction), the
+  `ChangeLooks` walk l.275-278, `Delete` l.260-261, `Copy` l.222,
+  `OpenReader` l.294 and `Delete` l.264.  Without `corpus_layer/Texts.ann`
+  the results are those of round 5.
+* The cost: the quantified assumption and the reachability axioms make
+  Texts slower (17 min 25 s with a 300 s limit per procedure, instead of
+  about 4 min; with the default 90 s, `Scan`, `WriteRealFix` and
+  `WriteClock` time out).
+
+Gaps left: the cost of the quantified object invariant (Texts is 4 times
+slower and loses 36 FAILs to UNKNOWN); `prev`/`next` consistency (the backward walks of `FindPiece`,
+`SplitPiece` l.195); ownership/disjointness of the structures of different
+objects (the mutators' invariant obligations); the OJB scope chain is
+correct but too expensive as a global invariant; `ReadAsciiStr` and the
+other `OJS`/`Strings` stubs without contracts; termination of walks over
+file contents.
 

@@ -529,6 +529,8 @@ class ProcedureVerifier:
         self._heap_entry: dict[str, str] = {}
         self._tag_entry = "0"
         self.alloc_count = 0
+        # The object invariant being evaluated (restricts its field reads).
+        self._objinv_reading = None
         self.heap_top = "0"
         if self.layout.has_heap:
             self.heap_top = builder.declare(f"{proc.name}_heap_top", "Int", "first address allocated by this procedure")
@@ -1420,6 +1422,11 @@ class ProcedureVerifier:
         # site in the module checks it (see check_global_invariant).
         if not self.proc.is_module_body:
             self.assume_global_invariant(state)
+        elif self.module.object_invariants:
+            # No object of this module's types exists before its body runs:
+            # the quantified assumption is vacuously true there.
+            self.check_fresh_object_invariants(State(dict(state.env), []))
+            self.assume_object_invariants(state)
 
         # Type invariants are assumed at procedure entry for globals and for
         # parameters (both by-value and VAR).  Locals start without an
@@ -1470,9 +1477,17 @@ class ProcedureVerifier:
             # Safety mode reports runtime errors only: postconditions and
             # type invariants are not runtime checks.  (The module invariant
             # is checked above also in safety mode: entry points assume it.)
-            return
+            # Exception: summary postconditions (annotation layer, inferred
+            # return facts) are assumed after calls that are not inlined, so
+            # they are checked here.
+            ensures = [(idx, ens) for idx, ens in enumerate(self.proc.contract.ensures, 1)
+                       if any(ens is e for e in self.proc.contract.summary_ensures)]
+            if not ensures:
+                return
+        else:
+            ensures = list(enumerate(self.proc.contract.ensures, 1))
         post_env = self.contract_env(state.env)
-        for idx, ens in enumerate(self.proc.contract.ensures, 1):
+        for idx, ens in ensures:
             value = self.eval_expr(
                 ens,
                 post_env,
@@ -1492,6 +1507,8 @@ class ProcedureVerifier:
                 label=f"postcondition #{idx}",
                 description=f"postcondition #{idx} of {self.proc.name}",
             )
+        if self.safety:
+            return
         equivalence = self.proc.contract.helper_equivalence
         if equivalence is not None:
             value = self.eval_expr(
@@ -1545,11 +1562,135 @@ class ProcedureVerifier:
     def assume_global_invariant(self, state: State) -> None:
         if self.module.global_invariants:
             state.assumptions.extend(self.global_invariant_terms(state.env, state.assumptions))
+        self.assume_object_invariants(state)
+
+    # -- object invariants ----------------------------------------------------
+    # ``(*@ object invariant T: P(self) *)``: P holds for every allocated
+    # object of pointer type T (dynamic type extending T's record) at entry
+    # and exit of every procedure of the module and at every call of one
+    # (the global-invariant discipline, TCB.md).  Assumed as
+    #   forall o. o > 0 & tag[o] extends T  ->  P(o)
+    # and checked for an arbitrary object c (a fresh constant):
+    #   c > 0 & tag'[c] extends T  ->  P'(c)
+    # over the current heap, so objects allocated here (NEW stores their
+    # tag) and objects whose fields were written are both covered.
+    def _object_guard(self, oi, addr: str, env: dict[str, Value]) -> str:
+        tag = env.get(TAG_VAR)
+        if not isinstance(tag, HeapVal) or oi.ptype.target is None:
+            raise SemanticError(f"object invariant of {oi.type_name}: no heap model", oi.pos.line, oi.pos.col)
+        return f"(and (> {addr} 0) (select {self.ext_array(oi.ptype.target)} (select {tag.term} {addr})))"
+
+    def object_invariant_term(self, oi, addr: str, env: dict[str, Value], assumptions: list[str]) -> str:
+        inv_env = {name: env[name] for name in self.shared_names() if name in env}
+        if TAG_VAR in env:
+            inv_env[TAG_VAR] = env[TAG_VAR]
+        inv_env["self"] = ScalarVal(addr, oi.ptype)  # type: ignore[arg-type]
+        saved = self._objinv_reading
+        self._objinv_reading = oi
+        try:
+            value = self.eval_expr(
+                oi.expr, inv_env, assumptions, emit_obligations=False, spec=True, consts=self.module.constants
+            )
+        finally:
+            self._objinv_reading = saved
+        return self.require_bool(value, oi.expr, f"object invariant of {oi.type_name}")
+
+    def _object_invariants_apply(self) -> bool:
+        if not self.module.object_invariants:
+            return False
+        return self.proc.name not in object_invariant_irrelevant(self.module)
+
+    def assume_object_invariants(self, state: State) -> None:
+        if not self._object_invariants_apply():
+            return
+        for oi in self.module.object_invariants:
+            bound = self.fresh_quantifier_name()
+            before = set(self.builder.declarations)
+            scratch = list(state.assumptions)
+            term = self.object_invariant_term(oi, bound, state.env, scratch)
+            # Type-extension tables (ext_array) are global constants.
+            if set(self.builder.declarations) - before - set(self._ext_arrays.values()):
+                # A fresh constant would stand for a term over the bound
+                # object: the quantified assumption would be wrong.
+                raise SemanticError(
+                    f"object invariant of {oi.type_name} is too complex to quantify "
+                    "(it needs auxiliary constants)", oi.pos.line, oi.pos.col,
+                )
+            tag = state.env[TAG_VAR].term  # type: ignore[union-attr]
+            # Trigger: a field read of the object in the invariant (its
+            # first one), else the tag read.  Triggers affect only which
+            # instances Z3 tries, never what is valid.
+            pattern = _field_read_pattern(term, bound) or f"(select {tag} {bound})"
+            state.assumptions.append(
+                f"(forall (({bound} Int)) (! (=> {self._object_guard(oi, bound, state.env)} {term}) "
+                f":pattern ({pattern}) :qid objinv))"
+            )
+
+    def check_object_invariants(self, state: State, pos: Pos, what: str) -> None:
+        if not self._object_invariants_apply():
+            return
+        for idx, oi in enumerate(self.module.object_invariants, 1):
+            c = self.builder.declare(f"{self.proc.name}_obj_{oi.type_name}", "Int", f"an object of type {oi.type_name}")
+            assumptions = list(state.assumptions)
+            note_list_copy(state.assumptions, assumptions, len(assumptions))
+            term = self.object_invariant_term(oi, c, state.env, assumptions)
+            self.add_obligation(
+                "module_invariant",
+                pos,
+                assumptions,
+                f"(=> {self._object_guard(oi, c, state.env)} {term})",
+                role=Role.MODULE_INVARIANT.value,
+                label=f"object invariant #{idx} of {oi.type_name} ({what})",
+                description=f"object invariant #{idx} of {oi.type_name} at {what} (line {oi.pos.line})",
+            )
+
+    def _check_objinv_field(self, rec: RecordType, expr: Field) -> None:
+        """An object invariant may read only non-exported fields of this
+        module's records: no other module can write them."""
+        decl = declaring_record(rec, expr.name)
+        if decl is None or (id(decl), expr.name) not in self.module.private_fields:
+            oi = self._objinv_reading
+            raise SemanticError(
+                f"object invariant of {oi.type_name} reads field {expr.name!r}, which is exported or "
+                "declared in another module (other modules could write it)",
+                expr.pos.line, expr.pos.col,
+            )
+
+    def check_fresh_object_invariants(self, state: State) -> None:
+        """A zeroed object (pointer fields NIL, other fields unknown) must
+        satisfy the invariant: clients may allocate objects of exported
+        types with NEW and pass them in before our module initialises them."""
+        for idx, oi in enumerate(self.module.object_invariants, 1):
+            if not oi.client_allocatable:
+                continue
+            rec = oi.ptype.target
+            assert rec is not None
+            c = self.builder.declare(f"fresh_obj_{oi.type_name}", "Int", f"a new object of type {oi.type_name}")
+            env = dict(state.env)
+            tag = env.get(TAG_VAR)
+            if isinstance(tag, HeapVal):
+                env[TAG_VAR] = HeapVal(f"(store {tag.term} {c} {self.layout.type_ids[id(rec)]})", tag.sort)
+            for fld in rec.all_fields():
+                decl = declaring_record(rec, fld.name)
+                assert decl is not None
+                self._nil_pointer_leaves(env, decl, fld.name, fld.type, c)
+            assumptions = [f"(> {c} 0)"]
+            term = self.object_invariant_term(oi, c, env, assumptions)
+            self.add_obligation(
+                "module_invariant",
+                oi.pos,
+                assumptions,
+                term,
+                role=Role.MODULE_INVARIANT.value,
+                label=f"object invariant #{idx} of {oi.type_name} (new object)",
+                description=f"object invariant #{idx} of {oi.type_name} holds for a newly allocated object",
+            )
 
     def check_global_invariant(self, state: State, pos: Pos, what: str) -> None:
         """``(*@ global invariant: P *)`` must hold here: at the exit of every
         procedure, at the end of the module body and before every call of a
         procedure of this module that assumes it on entry."""
+        self.check_object_invariants(state, pos, what)
         if not self.module.global_invariants:
             return
         for idx, (inv, term) in enumerate(
@@ -2521,8 +2662,46 @@ class ProcedureVerifier:
                         ends.append(c.right)
                     elif isinstance(c.right, Ident) and c.right.name == v and not isinstance(c.left, NilLit):
                         ends.append(c.left)
+            ends += self._object_invariant_ends(f, local_names)
             for end in ends:
                 out.append((v, f, end))
+        return out
+
+    def _object_invariant_ends(self, f: str, local_names: set[str]) -> list[Expr]:
+        """Ends E[self := x] of ``Reach(_, E, f)`` in object invariants, for
+        parameters and locals x of the invariant's pointer type (a walk over
+        a text's pieces ends at T.trailer)."""
+        import copy
+
+        from .scopes import rename_expr
+
+        out: list[Expr] = []
+        for oi in self.module.object_invariants:
+            reaches: list[Expr] = []
+            todo: list = [oi.expr]
+            while todo:
+                e = todo.pop()
+                if isinstance(e, CallExpr) and isinstance(e.callee, Ident) and e.callee.name == "Reach":
+                    if len(e.args) == 3 and isinstance(e.args[2], Ident) and e.args[2].name == f:
+                        reaches.append(e.args[1])
+                for attr in ("left", "right", "operand", "base", "args", "body"):
+                    sub = getattr(e, attr, None)
+                    if isinstance(sub, list):
+                        todo.extend(x for x in sub if hasattr(x, "pos"))
+                    elif sub is not None and hasattr(sub, "pos"):
+                        todo.append(sub)
+            if not reaches:
+                continue
+            for name in sorted(local_names):
+                info = self.proc.locals.get(name)
+                typ = info.type if info is not None else next(
+                    (p.type for p in self.proc.params if p.name == name), None
+                )
+                if isinstance(typ, PointerType) and typ.target is oi.ptype.target:
+                    for end in reaches:
+                        e2 = copy.deepcopy(end)
+                        rename_expr(e2, {"self": name})
+                        out.append(e2)
         return out
 
     def merge_states(
@@ -4438,9 +4617,13 @@ class ProcedureVerifier:
                     raise SemanticError("field selection on NIL", expr.pos.line, expr.pos.col)
                 if emit_obligations:
                     self.nil_check(base.term, expr.base.pos, assumptions, True)
+                if self._objinv_reading is not None:
+                    self._check_objinv_field(base.type.target, expr)
                 return self.heap_load_field(env, base.type.target, expr.name, base.term, assumptions, expr.pos)
             if not isinstance(base, RecordVal):
                 raise SemanticError("field selection on a non-record value", expr.pos.line, expr.pos.col)
+            if self._objinv_reading is not None:
+                self._check_objinv_field(base.type, expr)
             fld = base.type.field(expr.name)
             if fld is None:
                 raise SemanticError(
@@ -5565,7 +5748,7 @@ class ProcedureVerifier:
             child_assumptions = list(base)
             note_list_copy(assumptions, child_assumptions, len(base))
             state = State(child_env, child_assumptions)
-            if callee.parent is None and self.module.global_invariants:
+            if callee.parent is None and self.module.has_summary_invariants:
                 # The callee, verified on its own, assumes the global
                 # invariant on entry.
                 self.proc = saved_proc
@@ -5671,9 +5854,12 @@ class ProcedureVerifier:
         # A top-level callee is verified on its own: it assumes the global
         # invariant on entry and re-establishes it on exit (nested procedures
         # are checked only where they are inlined, so they give nothing).
-        summarised = callee.parent is None and bool(self.module.global_invariants)
+        summarised = callee.parent is None and self.module.has_summary_invariants
         if summarised:
             self.check_global_invariant(state, call_pos, f"call of {callee.name}")
+        pre_shared: dict[str, Value] = {
+            name: state.env[name] for name in self.shared_names(callee) if name in state.env
+        }
         selector = self.new_abstraction(
             f"call of {callee.name} at line {call_pos.line} not inlined ({why})"
         )
@@ -5697,9 +5883,35 @@ class ProcedureVerifier:
                 self.write_lvalue(state, arg, fresh, allow_open_array=True)
         if summarised:
             self.assume_global_invariant(state)
+        result: Optional[Value] = None
         if callee.return_type is not None:
-            return self.fresh_value(callee.return_type, f"{self.proc.name}_{callee.name}_result", f"result of {callee.name}")
-        return None
+            result = self.fresh_value(callee.return_type, f"{self.proc.name}_{callee.name}_result", f"result of {callee.name}")
+        summary = list(callee.contract.summary_ensures) + list(callee.contract.inferred_ensures)
+        if summary and callee.parent is None:
+            # Summary postconditions (annotation layer, inferred return
+            # facts) are checked at the exit of the callee's own run.
+            old_env = {name: pre_shared[name] for name in pre_shared}
+            post_env: dict[str, Value] = {
+                name: state.env[name] for name in self.shared_names(callee) if name in state.env
+            }
+            for formal, arg, value in zip(callee.params, args, actual_values):
+                old_env[formal.name] = value
+                post_env[formal.name] = (
+                    self.eval_expr(arg, state.env, state.assumptions, emit_obligations=False)
+                    if formal.by_var else value
+                )
+            saved_proc = self.proc
+            self.proc = callee
+            try:
+                for ens in summary:
+                    value = self.eval_expr(
+                        ens, post_env, state.assumptions, emit_obligations=False,
+                        old_env=old_env, result_value=result, spec=True, consts=callee.consts,
+                    )
+                    state.assumptions.append(self.require_bool(value, ens, f"postcondition of {callee.name}"))
+            finally:
+                self.proc = saved_proc
+        return result
 
     def _value_equality(self, a: Value, b: Value, expr: Expr) -> str:
         if isinstance(a, (MemVal, HeapVal)) and isinstance(b, (MemVal, HeapVal)):
@@ -6405,6 +6617,8 @@ def verify_module(
 
     skipped: list[tuple[str, str]] = [(name, msg) for name, msg in module.unsupported.items()]
     record_types = collect_record_types(module)
+    if safety and RETURN_FACTS:
+        infer_return_facts(module, solver, unroll=unroll)
     for name in module.proc_order:
         if only is not None and name not in only:
             continue
@@ -6416,7 +6630,7 @@ def verify_module(
             continue
         for variant_name, dynamic_types in procedure_variants(module, proc, record_types):
             verify_one(proc, variant_name, dynamic_types)
-    if module.module_body.body and (only is None or module.module_body.name in only):
+    if (module.module_body.body or module.object_invariants) and (only is None or module.module_body.name in only):
         verify_one(module.module_body, module.module_body.name, {}, is_module_body=True)
     if not safety and only is None:
         reports.extend(
@@ -6448,6 +6662,179 @@ def expr_key(expr: Expr) -> str:
         return expr_to_source(expr)
     except TypeError:
         return "NIL" if isinstance(expr, NilLit) else repr(expr)
+
+
+def _field_read_pattern(term: str, bound: str) -> Optional[str]:
+    """The first ``(select M bound)`` in *term* whose map M does not
+    mention *bound* (a trigger for a quantifier over *bound*)."""
+    from .smt import _parse_sexprs, _sexpr_to_str
+
+    def mentions(node) -> bool:
+        return node == bound if isinstance(node, str) else any(mentions(n) for n in node)
+
+    def walk(node) -> Optional[str]:
+        if isinstance(node, str):
+            return None
+        if len(node) == 3 and node[0] == "select" and node[2] == bound and not mentions(node[1]):
+            return _sexpr_to_str(node)
+        for sub in node:
+            found = walk(sub)
+            if found:
+                return found
+        return None
+
+    nodes = _parse_sexprs(term)
+    return walk(nodes[0]) if nodes else None
+
+
+def _ast_walk(node, seen=None):
+    """Every AST node (dataclass instance) reachable from *node*."""
+    import dataclasses
+
+    if seen is None:
+        seen = set()
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (list, tuple)):
+            stack.extend(n)
+            continue
+        if not dataclasses.is_dataclass(n) or isinstance(n, type) or id(n) in seen:
+            continue
+        seen.add(id(n))
+        yield n
+        for f in dataclasses.fields(n):
+            stack.append(getattr(n, f.name, None))
+
+
+def object_invariant_irrelevant(module: ModuleInfo) -> set[str]:
+    """Procedures that can neither read nor change what the object
+    invariants depend on: neither they nor anything they may call (calls of
+    module procedures, transitively) select a field named in an invariant,
+    assign through ``p^``, execute NEW, call through a procedure variable,
+    or assign a module variable named in an invariant.  For them the
+    invariant is useless on entry and trivially preserved (its heap maps,
+    the tag map and its variables are unchanged; imported procedures cannot
+    write our fields), so assumption and check are both skipped.  Cached."""
+    cached = getattr(module, "_objinv_irrelevant", None)
+    if cached is not None:
+        return cached
+    names: set[str] = set()
+    for oi in module.object_invariants:
+        for n in _ast_walk(oi.expr):
+            if isinstance(n, Field):
+                names.add(n.name)
+            elif isinstance(n, Ident):
+                names.add(n.name)
+    direct: dict[str, bool] = {}
+    calls: dict[str, set[str]] = {}
+    for pname, proc in list(module.procs.items()) + [("<module>", module.module_body)]:
+        if proc is None or proc.is_imported:
+            continue
+        hit = False
+        out: set[str] = set()
+        for n in _ast_walk(proc.body):
+            if isinstance(n, Field) and n.name in names:
+                hit = True
+            elif isinstance(n, Assign) and (
+                isinstance(n.target, Deref) or (isinstance(n.target, Ident) and n.target.name in names)
+            ):
+                hit = True
+            elif isinstance(n, (CallStmt, CallExpr)):
+                callee = n.callee if hasattr(n, "callee") else None
+                if isinstance(callee, Ident):
+                    if callee.name == "NEW":
+                        hit = True
+                    elif callee.name in module.procs:
+                        out.add(callee.name)
+                    elif callee.name in proc.locals or callee.name in module.globals or any(
+                        p.name == callee.name for p in proc.params
+                    ):
+                        hit = True  # call through a procedure variable
+                elif callee is not None and not (
+                    isinstance(callee, Field) and isinstance(callee.base, Ident)
+                    and (callee.base.name in module.imports or callee.base.name == "SYSTEM")
+                ):
+                    hit = True  # call through a field or element
+        direct[pname] = hit
+        calls[pname] = out
+    relevant = {p for p, h in direct.items() if h}
+    changed = True
+    while changed:
+        changed = False
+        for p, cs in calls.items():
+            if p not in relevant and cs & relevant:
+                relevant.add(p)
+                changed = True
+    result = {p for p in direct if p not in relevant}
+    module._objinv_irrelevant = result  # type: ignore[attr-defined]
+    return result
+
+
+# Inferred return facts for calls that are not inlined (safety mode).
+RETURN_FACTS = os.environ.get("OBERON_VERIFIER_RETURN_FACTS", "1") != "0"
+RETURN_FACT_MAX_SIZE = 300
+
+
+def infer_return_facts(module: ModuleInfo, solver: SolverBackend, *, unroll: int = 3) -> None:
+    """Safety mode: ``result # NIL`` for top-level functions returning a
+    pointer, when every RETURN provably yields a non-NIL value.
+
+    The candidate is checked by a separate safety run of the function (same
+    entry assumptions as its own run: requires, module/global invariants;
+    no loop-invariant inference) and kept only if every postcondition
+    obligation is ``unsat``.  A kept fact is assumed after calls of the
+    function that are not inlined (abstract_call), like a summary
+    postcondition from an annotation layer; the result is conditional on the
+    same entry assumptions as the function's other checks.  Done once per
+    module (cached on *module*)."""
+    if getattr(module, "_return_facts_done", False):
+        return
+    module._return_facts_done = True  # type: ignore[attr-defined]
+    for name in module.proc_order:
+        proc = module.procs.get(name)
+        if (
+            proc is None
+            or proc.parent is not None
+            or not isinstance(proc.return_type, PointerType)
+            or statement_count(proc.body) > RETURN_FACT_MAX_SIZE
+        ):
+            continue
+        cand = Parser.parse_spec_expression("result # NIL", proc.pos.line)
+        saved = proc.contract
+        trial = Contract(
+            requires=list(saved.requires),
+            ensures=list(saved.ensures) + [cand],
+            helper_equivalence=saved.helper_equivalence,
+            summary_ensures=list(saved.summary_ensures) + [cand],
+        )
+        proc.contract = trial
+        ok = False
+        try:
+            builder = SMTBuilder()
+            verifier = ProcedureVerifier(module, proc, builder, safety=True, unroll=unroll)
+            verifier.houdini = False
+            obligations = [
+                ob for ob in verifier.verify()
+                if ob.kind == "postcondition" and ob.description.endswith(f"of {proc.name}")
+                and ob.label == f"postcondition #{len(trial.ensures)}"
+            ]
+            ok = bool(obligations) and all(
+                ob.forced_unknown is None and solver.check(builder, ob.assumptions, ob.goal).status == "proved"
+                for ob in obligations
+            )
+        except SemanticError:
+            ok = False
+        finally:
+            proc.contract = saved
+        if ok:
+            proc.contract = Contract(
+                requires=list(saved.requires),
+                ensures=list(saved.ensures),
+                helper_equivalence=saved.helper_equivalence,
+                summary_ensures=list(saved.summary_ensures),
+                inferred_ensures=list(saved.inferred_ensures) + [cand],
+            )
 
 
 # Ghost list-segment functions usable in annotations (see eval_reach).

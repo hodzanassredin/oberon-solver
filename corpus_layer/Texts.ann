@@ -1,0 +1,21 @@
+(* Annotation layer for Project Oberon Texts.Mod (third-party source, not
+   edited).
+
+   Object invariant: the piece list of every text is a ring along next with
+   the sentinel T.trailer, and the cache T.pce lies on it.  It is guarded by
+   trailer # NIL: a text that a client allocated with NEW and has not opened
+   yet has no pieces.  The prev links are not covered (prev/next
+   consistency is not expressible), so the backward walk of FindPiece is not
+   proved. *)
+(*@ object invariant Text: (self.trailer # NIL) ->
+      (Reach(self.trailer.next, self.trailer, next)
+       & Reach(self.pce, self.trailer, next)) *)
+
+(* FindPiece walks the pieces of an opened text: every caller passes a text
+   it got from a client (convention: opened with Open/Load first). *)
+(*@ procedure FindPiece
+      requires: (T # NIL) & (T.trailer # NIL) *)
+
+(* SplitPiece gets a piece found by FindPiece. *)
+(*@ procedure SplitPiece
+      requires: p # NIL *)

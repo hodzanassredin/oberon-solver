@@ -228,6 +228,46 @@ class ModuleInfo:
     # top-level procedure of the module (not only entry points), so it may
     # also be assumed after a call that is not inlined.
     global_invariants: list[Expr] = field(default_factory=list)
+    # ``(*@ object invariant T: P *)``: P (over ``self``) holds for every
+    # allocated object of pointer type T at entry and exit of every
+    # procedure (see TCB.md, "Инварианты объектов").
+    object_invariants: list["ObjectInvariant"] = field(default_factory=list)
+    # (id(record), field) of record fields declared in this module without
+    # an export mark: the only fields an object invariant may read.
+    private_fields: set = field(default_factory=set)
+
+    @property
+    def has_summary_invariants(self) -> bool:
+        return bool(self.global_invariants or self.object_invariants)
+
+
+@dataclass
+class ObjectInvariant:
+    type_name: str
+    ptype: PointerType
+    expr: Expr
+    pos: Pos
+    client_allocatable: bool = True
+
+
+_OBJINV_RE = re.compile(r"\s*object\s+invariant\s+([A-Za-z][A-Za-z0-9_]*)\s*:(.*)\Z", re.IGNORECASE | re.DOTALL)
+
+
+def _private_fields(module: Module, types: dict) -> set:
+    """(id(record), name) of the non-exported fields of this module's
+    record types (named records and records of named pointer types)."""
+    out: set = set()
+    for td in module.types:
+        texpr = td.type_expr if hasattr(td, "type_expr") else getattr(td, "texpr", None)
+        rec = types.get(td.name)
+        if isinstance(texpr, PointerTypeExpr):
+            texpr = texpr.target
+            rec = rec.target if isinstance(rec, PointerType) else None
+        if isinstance(texpr, RecordTypeExpr) and isinstance(rec, RecordType):
+            for fd in texpr.fields:
+                if not fd.exported:
+                    out.add((id(rec), fd.name))
+    return out
 
 
 @dataclass
@@ -916,6 +956,33 @@ def _check_contract_expr(
 
     rec(expr, in_old, set(bound or ()))
 
+def _attach_layer_contracts(module: Module) -> None:
+    """Move ``(*@ procedure Name ... *)`` blocks of an annotation layer to
+    the declaration of procedure Name (top level or nested)."""
+    kept: list[AnnotationBlock] = []
+
+    def find(decls, name):
+        for pd in decls:
+            if pd.name == name:
+                return pd
+            hit = find(pd.nested, name)
+            if hit is not None:
+                return hit
+        return None
+
+    for block in module.annotations:
+        if block.target is None or "." in block.target:
+            # Contracts of imported procedures (``M.P``) are attached when
+            # the interface is loaded.
+            kept.append(block)
+            continue
+        pd = find(module.procs, block.target)
+        if pd is None:
+            raise SemanticError(f"annotation layer: no procedure {block.target!r}", block.line, block.col)
+        pd.annotations.append(block)
+    module.annotations = kept
+
+
 def build_contract(
     proc_name: str,
     blocks: list[AnnotationBlock],
@@ -932,6 +999,7 @@ def build_contract(
 ) -> Contract:
     requires: list[Expr] = []
     ensures: list[Expr] = []
+    summary: list[Expr] = []
     for block in blocks:
         for clause in split_annotation(block):
             if clause.keyword in {"function", "definition"}:
@@ -977,7 +1045,9 @@ def build_contract(
                     spec_functions=spec_functions,
                 )
                 ensures.append(expr)
-    return Contract(requires=requires, ensures=ensures)
+                if block.target is not None:
+                    summary.append(expr)
+    return Contract(requires=requires, ensures=ensures, summary_ensures=summary)
 
 
 # ---------------------------------------------------------------------------
@@ -2106,6 +2176,7 @@ def _analyze_module(
     loader = stub_loader if stub_loader is not None else StubLoader(stub_dirs)
     system_available = "SYSTEM" in module.imports
     unsupported: dict[str, str] = {}
+    _attach_layer_contracts(module)
 
     constants: dict[str, ConstValue] = {}
     types: dict[str, Type] = {}
@@ -2137,6 +2208,18 @@ def _analyze_module(
         for k, v in stub.vars.items():
             imported_vars[f"{alias}.{k}"] = VarInfo(f"{alias}.{k}", v.type, v.pos, is_global=True)
         for k, v in stub.procs.items():
+            layer_blocks = [b for b in module.annotations if b.target == f"{alias}.{k}"]
+            if layer_blocks:
+                # Annotation layer: a contract for a procedure of a
+                # third-party interface, in the interface's own names.
+                extra = build_contract(
+                    f"{alias}.{k}", layer_blocks, v.params, set(), v.consts, set(), v.return_type is not None
+                )
+                v = copy.copy(v)
+                v.contract = Contract(
+                    requires=list(v.contract.requires) + extra.requires,
+                    ensures=list(v.contract.ensures) + extra.ensures,
+                )
             imported_procs[f"{alias}.{k}"] = ProcInfo(
                 name=f"{alias}.{k}",
                 params=v.params,
@@ -2152,6 +2235,10 @@ def _analyze_module(
             )
         for k, msg in stub.dropped.items():
             stub_notes.append(f"stub {real}: {k} dropped ({msg})")
+    for block in module.annotations:
+        if block.target is not None and block.target not in imported_procs:
+            raise SemanticError(f"annotation layer: no imported procedure {block.target!r}", block.line, block.col)
+    module.annotations = [b for b in module.annotations if b.target is None]
     imported_records: set[int] = set()
     for stub in loader.cache.values():
         if stub is not None:
@@ -2530,7 +2617,43 @@ def _analyze_module(
 
     module_invariants: list[Expr] = []
     global_invariants: list[Expr] = []
+    object_invariants: list[ObjectInvariant] = []
+    private_fields = _private_fields(module, types)
     for block in module.annotations:
+        objinv = _OBJINV_RE.match(block.content)
+        if objinv is not None:
+            tname, text = objinv.group(1), objinv.group(2).strip()
+            line = block.line + block.content[: objinv.start(2)].count("\n")
+            ptype = types.get(tname)
+            if not isinstance(ptype, PointerType) or ptype.target is None:
+                raise SemanticError(
+                    f"object invariant: {tname!r} is not a pointer-to-record type of this module", line, block.col
+                )
+            if not text:
+                raise SemanticError("empty object invariant", line, block.col)
+            expr = Parser.parse_spec_expression(text, line)
+            # Only module variables (not imported ones), constants and self:
+            # nothing another module can write.
+            _check_contract_expr(
+                expr,
+                allowed=set(globals_) | set(constants) | {"self"},
+                local_names=set(),
+                allow_old=False,
+                allow_result=False,
+                where=f"object invariant of {tname}",
+                type_names=set(types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
+                system_available=system_available,
+                spec_functions=spec_functions,
+            )
+            # Clients can allocate objects of the type with NEW if the
+            # record type or a pointer type to it is exported.
+            allocatable = any(
+                td.exported and (types.get(td.name) is ptype.target or (
+                    isinstance(types.get(td.name), PointerType) and types[td.name].target is ptype.target))
+                for td in module.types
+            )
+            object_invariants.append(ObjectInvariant(tname, ptype, expr, Pos(line, block.col), allocatable))
+            continue
         for clause in split_annotation(block):
             if clause.keyword not in ("module invariant", "global invariant"):
                 raise SemanticError(
@@ -2596,6 +2719,8 @@ def _analyze_module(
         stub_notes=stub_notes,
         module_invariants=module_invariants,
         global_invariants=global_invariants,
+        object_invariants=object_invariants,
+        private_fields=private_fields,
     )
     compute_effects(info, lenient=lenient)
     return info

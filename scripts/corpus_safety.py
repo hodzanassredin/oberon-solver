@@ -70,7 +70,7 @@ def main() -> int:
     loader = StubLoader(args.stubs + [d for t in args.stub_tree for d in stub_tree_dirs(t, path)] + [str(path.parent)])
     info = analyze_module(module, path.name, stub_loader=loader, lenient=True, asserts_make_helpers=False)
     solver = SolverBackend(timeout_ms=args.timeout_ms)
-    names = list(info.proc_order) + (["<module>"] if info.module_body.body else [])
+    names = list(info.proc_order) + (["<module>"] if info.module_body.body or info.object_invariants else [])
     if args.procs:
         wanted = set(args.procs.split(","))
         names = [n for n in names if n in wanted]

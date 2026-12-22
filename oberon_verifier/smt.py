@@ -225,8 +225,141 @@ REACH_PREAMBLE = [
 ]
 
 
+# Attribute of the quantified object-invariant assumptions (verifier.py):
+# SolverBackend.check solves without them first.
+OBJINV_QID = ":qid objinv"
+
+
 def uses_reach(text: str) -> bool:
     return "reach_ll" in text or "llen_ll" in text
+
+
+# ---------------------------------------------------------------------------
+# Counterexample search for reachability queries (bounded, polarity-aware).
+#
+# The quantified REACH_PREAMBLE often makes Z3 answer ``unknown`` on queries
+# that do have counterexamples.  ``bounded_reach_formulas`` rewrites the
+# query into a quantifier-free (in reach) *strengthening* F' of the query F:
+# every occurrence of ``reach_ll`` that the query asserts positively is
+# replaced by the K-step unfolding ``reach_lo`` (true only when y is met
+# within K steps through non-NIL nodes, so it implies the real reach), every
+# negative occurrence by ``reach_hi`` (false only when the walk hits NIL
+# within K steps without meeting y, so it is implied by the real reach), and
+# ``closed_ll`` by its exact definition.  Then every model of F' is a model
+# of F with reach_ll/closed_ll read as the real predicates (which satisfy the
+# preamble axioms), so ``sat`` of F' is a genuine counterexample.  ``unsat``
+# of F' means nothing and is never used.  Occurrences of mixed polarity,
+# ``llen_ll`` and ``let`` make the rewrite inapplicable (None).
+# ---------------------------------------------------------------------------
+
+
+class _NoBound(Exception):
+    pass
+
+
+def _bounded_preamble(k: int) -> list[str]:
+    lines = [
+        f"(define-fun reach_lo0 ((m {_A}) (x Int) (y Int)) Bool (= x y))",
+        f"(define-fun reach_hi0 ((m {_A}) (x Int) (y Int)) Bool (or (= x y) (not (= x 0))))",
+    ]
+    for i in range(1, k + 1):
+        for kind in ("lo", "hi"):
+            lines.append(
+                f"(define-fun reach_{kind}{i} ((m {_A}) (x Int) (y Int)) Bool "
+                f"(or (= x y) (and (not (= x 0)) (reach_{kind}{i - 1} m (select m x) y))))"
+            )
+    lines.append(
+        f"(define-fun closed_ll ((m {_A}) (b Int)) Bool (forall ((z Int)) "
+        "(=> (and (< 0 z) (< z b)) (and (<= 0 (select m z)) (< (select m z) b)))))"
+    )
+    return lines
+
+
+def _contains_reach(node) -> bool:
+    if isinstance(node, str):
+        return node in ("reach_ll", "llen_ll")
+    return any(_contains_reach(n) for n in node)
+
+
+def _bound_rewrite(node, pol: int, k: int):
+    """Rewrite with polarity *pol* (+1 asserted, -1 negated, 0 both)."""
+    if isinstance(node, str) or not node:
+        if node in ("reach_ll", "llen_ll"):
+            raise _NoBound()
+        return node
+    if _is_unfolding_instance(node) or _is_llen_unfolding_instance(node):
+        # A valid formula (an axiom instance) is equivalent to true for the
+        # real predicates, wherever it occurs.
+        return "true"
+    head = node[0]
+    if head == "reach_ll":
+        if pol == 0 or len(node) != 4 or any(_contains_reach(a) for a in node[1:]):
+            raise _NoBound()
+        return [f"reach_{'lo' if pol > 0 else 'hi'}{k}"] + node[1:]
+    if head in ("llen_ll", "let"):
+        if _contains_reach(node):
+            raise _NoBound()
+        return node
+    if not _contains_reach(node):
+        return node
+    if head in ("and", "or"):
+        return [head] + [_bound_rewrite(a, pol, k) for a in node[1:]]
+    if head == "not" and len(node) == 2:
+        return ["not", _bound_rewrite(node[1], -pol, k)]
+    if head == "=>" and len(node) == 3:
+        return ["=>", _bound_rewrite(node[1], -pol, k), _bound_rewrite(node[2], pol, k)]
+    if head == "ite" and len(node) == 4:
+        return ["ite", _bound_rewrite(node[1], 0, k), _bound_rewrite(node[2], pol, k), _bound_rewrite(node[3], pol, k)]
+    if head in ("forall", "exists") and len(node) == 3:
+        return [head, node[1], _bound_rewrite(node[2], pol, k)]
+    if head == "!":
+        return _bound_rewrite(node[1], pol, k)
+    raise _NoBound()
+
+
+def _is_unfolding_instance(node) -> bool:
+    """``(= (reach_ll m x y) (or (= x y) (and (not (= x 0)) (reach_ll m
+    (select m x) y))))``: an instance of the (valid) one-step unfolding axiom
+    of REACH_PREAMBLE.  Such an assumption holds for the real predicate, so
+    the strengthening may drop it."""
+    if not (isinstance(node, list) and len(node) == 3 and node[0] == "="):
+        return False
+    lhs, rhs = node[1], node[2]
+    if not (isinstance(lhs, list) and len(lhs) == 4 and lhs[0] == "reach_ll"):
+        return False
+    _, m, x, y = lhs
+    expected = ["or", ["=", x, y], ["and", ["not", ["=", x, "0"]], ["reach_ll", m, ["select", m, x], y]]]
+    return rhs == expected
+
+
+def _is_llen_unfolding_instance(node) -> bool:
+    """``(=> (and (reach_ll m x y) (not (= x y))) (= (llen_ll m x y) (+ 1
+    (llen_ll m (select m x) y))))``: an instance of the length equation."""
+    if not (isinstance(node, list) and len(node) == 3 and node[0] == "=>"):
+        return False
+    ante, cons = node[1], node[2]
+    if not (isinstance(ante, list) and len(ante) == 3 and ante[0] == "and"):
+        return False
+    r = ante[1]
+    if not (isinstance(r, list) and len(r) == 4 and r[0] == "reach_ll"):
+        return False
+    _, m, x, y = r
+    return ante[2] == ["not", ["=", x, y]] and cons == [
+        "=", ["llen_ll", m, x, y], ["+", "1", ["llen_ll", m, ["select", m, x], y]]
+    ]
+
+
+def bounded_reach_formulas(assumptions: list[str], goal: str, k: int) -> Optional[tuple[list[str], str]]:
+    """The strengthened query (assumptions, goal) or None; see above."""
+    try:
+        parsed = [_parse_single_sexpr(a) for a in assumptions]
+        new_assumptions = [
+            _sexpr_to_str(_bound_rewrite(a, 1, k)) for a in parsed
+        ]
+        new_goal = _sexpr_to_str(_bound_rewrite(_parse_single_sexpr(goal), -1, k))
+    except (_NoBound, ValueError):
+        return None
+    return new_assumptions, new_goal
 
 
 class SMTBuilder:
@@ -345,6 +478,88 @@ class SMTBuilder:
         lines.append(f"(assert (not {translated_goal}))")
         lines.append("(check-sat)")
         return "\n".join(lines) + "\n"
+
+    def build_bounded_reach_query(
+        self,
+        assumptions: list[str],
+        goal: str,
+        k: int,
+        timeout_ms: Optional[int] = None,
+    ) -> Optional[str]:
+        """Counterexample search for a query with reach_ll (see
+        bounded_reach_formulas): ``sat`` is a genuine counterexample of
+        :meth:`build_query`; any other answer means nothing."""
+        combined = [a for a in assumptions if a != "true"]
+        if not uses_reach(smt_and(combined) + " " + goal):
+            return None
+        combined = combined + list(self.reach_facts)
+        rewritten = bounded_reach_formulas(combined, goal, k)
+        if rewritten is None:
+            return None
+        combined, goal = rewritten
+        all_text = smt_and(combined) + " " + goal
+        lines = ["(set-logic ALL)", "(set-option :produce-models true)"]
+        if timeout_ms is not None and timeout_ms > 0:
+            lines.append(f"(set-option :timeout {timeout_ms})")
+        for name in self.used_names(all_text):
+            lines.append(f"(declare-const {name} {self.declarations[name]})")
+        lines.extend(_bounded_preamble(k))
+        for fname in self.used_functions(all_text):
+            formals, ret_sort, body = self.fun_definitions[fname]
+            params = " ".join(f"({n} {srt})" for n, srt in formals)
+            lines.append(f"(define-fun-rec {fname} ({params}) {ret_sort} {body})")
+        if combined:
+            lines.append(f"(assert (and {' '.join(combined)}))" if len(combined) > 1 else f"(assert {combined[0]})")
+        lines.append(f"(assert (not {goal}))")
+        lines.append("(check-sat)")
+        return "\n".join(lines) + "\n"
+
+    def build_pinned_query(self, assumptions: list[str], goal: str, model_text: str,
+                           timeout_ms: Optional[int] = None) -> str:
+        """:meth:`build_query` with the declared constants fixed to their
+        values in *model_text* (a model of a weaker query; auxiliary model
+        functions are copied).  ``sat`` means that model extends to a model
+        of the full query: a genuine counterexample."""
+        pins: list[str] = []
+        aux: dict[str, list] = {}
+        consts: list[tuple[str, object]] = []
+        for node in _find_define_funs(_parse_sexprs(model_text)):
+            if len(node) < 5:
+                continue
+            name = _sexpr_to_str(node[1])
+            if node[2] == [] and name in self.declarations and not self.declarations[name].startswith("(Array"):
+                # Scalars only: the heap maps of a model of the weaker query
+                # rarely satisfy the dropped invariants; they stay free.
+                consts.append((name, node[4]))
+            elif node[2] != [] and name not in self.declarations:
+                aux[name] = node
+
+        def inline(value):
+            # (_ as-array k!N) -> (lambda ((x!0 Int)) body of k!N)
+            if isinstance(value, list):
+                if len(value) == 3 and value[0] == "_" and value[1] == "as-array" and value[2] in aux:
+                    fn = aux[value[2]]
+                    return ["lambda", fn[2], inline(fn[4])]
+                return [inline(v) for v in value]
+            if isinstance(value, str) and value in aux:
+                raise ValueError("model function used as a value")
+            return value
+
+        try:
+            for name, value in consts:
+                pins.append(f"(= {name} {_sexpr_to_str(inline(value))})")
+        except (ValueError, RecursionError):
+            pins = []
+        script = None
+        if uses_reach(smt_and(list(assumptions)) + " " + goal):
+            # The reachability axioms are quantified: check the candidate
+            # against the bounded strengthening (sat is still genuine).
+            script = self.build_bounded_reach_query(
+                list(assumptions) + pins, goal, SolverBackend.BOUNDED_REACH_DEPTHS[-1], timeout_ms
+            )
+        if script is None:
+            script = self.build_query(list(assumptions) + pins, goal, timeout_ms)
+        return script
 
     def build_unfold_once_query(
         self,
@@ -749,6 +964,7 @@ class SolverBackend:
         incremental: Optional[bool] = None,
     ) -> None:
         self.z3_path, self.lib_dir = find_z3(z3_path)
+        self._local = threading.local()
         self.timeout_ms = timeout_ms
         if bitvec_width is not None and bitvec_width <= 0:
             raise SolverError("bitvec width must be positive")
@@ -762,6 +978,32 @@ class SolverBackend:
         self._local = threading.local()
         self._all_sessions: list[Z3Session] = []
         self._lock = threading.Lock()
+
+    # The time limit is per thread when temporarily lowered (obligations are
+    # solved in parallel over one backend): see _limited.
+    @property
+    def timeout_ms(self) -> int:
+        override = getattr(self._local, "timeout_override", None)
+        return self._timeout_ms if override is None else override
+
+    @timeout_ms.setter
+    def timeout_ms(self, value: int) -> None:
+        self._timeout_ms = value
+
+    def _limited(self, limit_ms: int):
+        import contextlib
+
+        @contextlib.contextmanager
+        def ctx():
+            saved = getattr(self._local, "timeout_override", None)
+            current = self.timeout_ms
+            self._local.timeout_override = min(current, limit_ms) if current else limit_ms
+            try:
+                yield
+            finally:
+                self._local.timeout_override = saved
+
+        return ctx()
 
     @property
     def _session(self) -> Optional[Z3Session]:
@@ -839,9 +1081,32 @@ class SolverBackend:
         return bool(stdout.strip()) and stdout.strip().splitlines()[0].strip() == "unsat"
 
     def check(self, builder: SMTBuilder, assumptions: list[str], goal: str) -> QueryResult:
+        heavy = [a for a in assumptions if OBJINV_QID in a]
+        if heavy and self.bitvec_width is None:
+            # Quantified object-invariant assumptions make Z3 slow and often
+            # ``unknown``.  Solve without them first: ``unsat`` of the weaker
+            # query is a proof; a model of it is a counterexample if the full
+            # query is satisfiable with the same constant values.
+            light = [a for a in assumptions if OBJINV_QID not in a]
+            with self._limited(self.LIGHT_TIMEOUT_MS):
+                first = self._check_plain(builder, light, goal)
+            if first.status == "proved":
+                return first
+            if first.status == "failed" and first.output:
+                pinned = builder.build_pinned_query(
+                    assumptions, goal, first.output, min(self.timeout_ms, 3000) if self.timeout_ms else 3000
+                )
+                stdout, _ = self._run(pinned)
+                # Z3 skips an erroneous command and goes on: only a clean
+                # "sat" counts.
+                if stdout.strip().splitlines()[:1] == ["sat"] and "(error" not in stdout:
+                    return first
+        return self._check_plain(builder, assumptions, goal)
+
+    def _check_plain(self, builder: SMTBuilder, assumptions: list[str], goal: str) -> QueryResult:
         if self.bitvec_width is None:
             unfold = builder.build_unfold_once_query(
-                assumptions, goal, min(self.timeout_ms, 3000) if self.timeout_ms else 3000
+                assumptions, goal, min(self.timeout_ms, 2000) if self.timeout_ms else 2000
             )
             if unfold is not None:
                 stdout, _stderr = self._run(unfold)
@@ -868,6 +1133,14 @@ class SolverBackend:
             if more is not None:
                 model_stdout = stdout + more
                 return QueryResult("failed", parse_model(model_stdout, builder.origins), output=model_stdout)
+        if status == "unknown" and self.bitvec_width is None and uses_reach(base):
+            reason_out = ""
+            if session_live:
+                reason_out = self._session.more("(get-info :reason-unknown)", self._deadline()) or ""  # type: ignore[union-attr]
+            found = self._bounded_reach_counterexample(builder, assumptions, goal)
+            if found is not None:
+                return found
+            return self._unknown_result(stdout + reason_out, "")
         if status == "unknown" and session_live:
             more = self._session.more("(get-info :reason-unknown)", self._deadline())  # type: ignore[union-attr]
             if more is not None:
@@ -881,6 +1154,33 @@ class SolverBackend:
             )
         reason_stdout, reason_stderr = self._run(base + "(get-info :reason-unknown)\n")
         return self._unknown_result(reason_stdout, reason_stderr)
+
+    BOUNDED_REACH_DEPTHS = (6,)
+    LIGHT_TIMEOUT_MS = 10000
+    # Re-establishing an object invariant is often not provable without
+    # ownership (UNKNOWN anyway): a shorter limit for these obligations.
+    OBJINV_TIMEOUT_MS = 4000
+
+    def _bounded_reach_counterexample(
+        self, builder: SMTBuilder, assumptions: list[str], goal: str
+    ) -> Optional[QueryResult]:
+        """After ``unknown`` on a reachability query: search for a genuine
+        counterexample with the bounded strengthening (see
+        bounded_reach_formulas).  Only ``sat`` is used."""
+        for k in self.BOUNDED_REACH_DEPTHS:
+            script = builder.build_bounded_reach_query(
+                assumptions, goal, k, min(self.timeout_ms, 2000) if self.timeout_ms else 2000
+            )
+            if script is None:
+                return None
+            stdout, _ = self._run(script + "(get-model)\n")
+            lines = stdout.strip().splitlines()
+            if lines and lines[0].strip() == "sat" and "(error" not in stdout:
+                return QueryResult(
+                    "failed", parse_model(stdout, builder.origins),
+                    reason=f"bounded reachability (depth {k})", output=stdout,
+                )
+        return None
 
     @staticmethod
     def _unknown_result(reason_stdout: str, reason_stderr: str) -> QueryResult:
@@ -896,7 +1196,11 @@ class SolverBackend:
         return QueryResult("unknown", [], reason=reason, output=reason_stdout + reason_stderr)
 
     def check_obligation(self, builder: SMTBuilder, obligation: Obligation) -> ObligationResult:
-        result = self.check(builder, obligation.assumptions, obligation.goal)
+        if obligation.label.startswith("object invariant"):
+            with self._limited(self.OBJINV_TIMEOUT_MS):
+                result = self.check(builder, obligation.assumptions, obligation.goal)
+        else:
+            result = self.check(builder, obligation.assumptions, obligation.goal)
         return ObligationResult(
             obligation,
             result.status,

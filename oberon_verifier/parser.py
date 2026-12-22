@@ -166,7 +166,13 @@ class Parser:
             elif self.at("CONST"):
                 consts.extend(self.parse_const_section())
             elif self.at("TYPE"):
-                types.extend(self.parse_type_section())
+                section = self.parse_type_section()
+                for td in section:
+                    # ``(*@ object invariant T: P *)`` written on a type
+                    # declaration is a module-level annotation.
+                    module_annotations.extend(b for b in td.annotations if _is_module_annotation(b))
+                    td.annotations = [b for b in td.annotations if not _is_module_annotation(b)]
+                types.extend(section)
                 pending_annotations.extend(self.leftover_annotations)
             elif self.at("VAR"):
                 vars_.extend(self.parse_var_section())
@@ -1012,8 +1018,14 @@ class Parser:
 _LOOP_CLAUSE_RE = re.compile(r"^\s*(decreases|invariant)\s*:\s*(.*)$", re.IGNORECASE)
 
 
+_LAYER_PROC_RE = re.compile(r"\s*procedure\s+([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)?)\s*(?:\n|$)")
+
+
 def _is_module_annotation(block: AnnotationBlock) -> bool:
-    return re.match(r"\s*(module|global)\s+invariant\s*:", block.content, re.IGNORECASE) is not None
+    return re.match(
+        r"\s*(?:(?:module|global)\s+invariant|object\s+invariant\s+[A-Za-z][A-Za-z0-9_]*)\s*:",
+        block.content, re.IGNORECASE,
+    ) is not None
 
 
 def _split_loop_clauses(text: str, tok: Token) -> list[tuple[str, str, int]]:
@@ -1076,10 +1088,21 @@ def load_annotation_layer(path: str, module_name: str) -> list[AnnotationBlock]:
         if tok.kind != "ANNOTATION":
             continue
         block = AnnotationBlock(str(tok.value), tok.line, tok.col)
+        match = _LAYER_PROC_RE.match(block.content)
+        if match:
+            # (*@ procedure Name
+            #       requires: P
+            #       ensures: Q *)  -- a contract for a third-party procedure.
+            head = block.content[: match.end()]
+            blocks.append(AnnotationBlock(
+                block.content[match.end():], tok.line + head.count("\n"), tok.col, target=match.group(1)
+            ))
+            continue
         if not _is_module_annotation(block):
             raise ParseError(
-                f"{path}: only '(*@ module invariant: P *)' and '(*@ global invariant: P *)' blocks "
-                "are allowed in an annotation file",
+                f"{path}: only '(*@ module invariant: P *)', '(*@ global invariant: P *)', "
+                "'(*@ object invariant T: P *)' and '(*@ procedure Name requires: P ensures: Q *)' "
+                "blocks are allowed in an annotation file",
                 tok.line,
                 tok.col,
             )

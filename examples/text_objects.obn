@@ -1,0 +1,100 @@
+MODULE TextObjects;
+(* Object (heap) invariants: a property of every allocated object of a
+   pointer type, in the style of the Project Oberon Texts piece list.  Each
+   text owns a ring of pieces closed by its sentinel trailer; a counter is
+   never negative.  The invariants hold at entry and exit of every
+   procedure, for every object of the type (TCB.md).  A text allocated by a
+   client with NEW and not opened has trailer = NIL, so the ring part is
+   guarded by trailer # NIL.  Counter is not exported, so only this module
+   allocates counters (the module body initialises the only one). *)
+
+  TYPE
+    Piece = POINTER TO PieceDesc;
+    PieceDesc = RECORD len: INTEGER; next: Piece END;
+
+    Text* = POINTER TO TextDesc;
+    TextDesc* = RECORD
+      trailer: Piece
+    END;
+    (*@ object invariant Text: (self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next) *)
+
+    Counter = POINTER TO CounterDesc;
+    CounterDesc = RECORD n: INTEGER END;
+    (*@ object invariant Counter: self.n >= 0 *)
+
+  VAR count: Counter;
+
+  (* A new, empty ring (replaces any old one). *)
+  PROCEDURE Open*(T: Text);
+    VAR Q: Piece;
+  BEGIN
+    IF T # NIL THEN NEW(Q); Q.len := 0; Q.next := Q; T.trailer := Q END
+  END Open;
+
+  (* A ring with one piece of length len. *)
+  PROCEDURE OpenWith*(T: Text; len: INTEGER);
+    VAR Q, q: Piece;
+  BEGIN
+    IF T # NIL THEN
+      NEW(Q); Q.len := 0; NEW(q); q.len := len; q.next := Q; Q.next := q; T.trailer := Q
+    END
+  END OpenWith;
+
+  (* Number of pieces (at most 1000): the walk needs the ring of T. *)
+  PROCEDURE Count*(T: Text): INTEGER;
+    VAR p: Piece; n: INTEGER;
+  BEGIN n := 0;
+    IF (T # NIL) & (T.trailer # NIL) THEN
+      p := T.trailer.next;
+      WHILE p # T.trailer DO (*@ decreases: ListLen(p, T.trailer, next)
+                                 invariant: Reach(p, T.trailer, next) *)
+        IF n < 1000 THEN INC(n) END; p := p.next
+      END
+    END
+    RETURN n
+  END Count;
+
+  (* The piece containing position pos, like Texts.FindPiece (forward). *)
+  PROCEDURE FindPiece*(T: Text; pos: INTEGER; VAR org: INTEGER): INTEGER;
+    VAR p: Piece; len: INTEGER;
+  BEGIN org := 0; len := 0;
+    IF (T # NIL) & (T.trailer # NIL) & (pos >= 0) THEN
+      p := T.trailer.next;
+      WHILE (p # T.trailer) & (p.len >= 0) & (org <= pos - p.len) DO
+        (*@ decreases: ListLen(p, T.trailer, next)
+            invariant: Reach(p, T.trailer, next) & (org >= 0) *)
+        org := org + p.len; p := p.next
+      END;
+      len := p.len
+    END
+    RETURN len
+  END FindPiece;
+
+  PROCEDURE Inc(c: Counter);
+  BEGIN
+    IF (c # NIL) & (c.n < 1000) THEN INC(c.n) END
+  END Inc;
+
+  PROCEDURE Dec(c: Counter);
+  BEGIN
+    IF (c # NIL) & (c.n > 0) THEN DEC(c.n) END
+  END Dec;
+
+  PROCEDURE Up*;
+  BEGIN Inc(count)
+  END Up;
+
+  PROCEDURE Down*;
+  BEGIN Dec(count)
+  END Down;
+
+  PROCEDURE Value*(): INTEGER;
+    VAR v: INTEGER;
+  BEGIN v := 0;
+    IF count # NIL THEN v := count.n END
+    RETURN v
+  END Value;
+
+BEGIN
+  NEW(count); count.n := 0
+END TextObjects.

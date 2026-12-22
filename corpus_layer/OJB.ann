@@ -13,3 +13,42 @@
 (*@ global invariant: (0 <= nofGMods) & (nofGMods <= MaxGModtab)
       & (FORALL i: (0 <= i) & (i < nofGMods) -> (GModtab[i] # NIL))
       & (nofLMods >= 0) & (nofLTypes >= 0) *)
+
+(* Sixth round.  The scope chain (topScope and universe head NIL-terminated
+   lists along dsc) is NOT stated here: as a global invariant
+     global invariant: Reach(topScope, NIL, dsc) & Reach(universe, NIL, dsc)
+   it keeps the real FAILs of thisObj/CheckUnused/CloseScope (the bounded
+   counterexample search finds them) and proves the termination of the
+   scope walk in thisObj, but every query of the module then carries the
+   reachability axioms: InType and Import exceed 90 s and 33 checks of
+   OutType become UNKNOWN (docs/findings/corpus.md, sixth round). *)
+
+(* Contracts for procedures of the third-party interface Files (oberonc's
+   Java runtime, src/java/Files.java), trusted like any stub contract.  They
+   say only what the implementation can return for some file contents, so
+   that a counterexample through these calls is exact (not "stub without
+   contract"):  Status returns file.err (OK, EOF, IOERROR or UTF8ERROR);
+   ReadNum/ReadInt decode any INTEGER from the file; Open/Create return NIL
+   or a file; the writers change only the file.  ReadAsciiStr is left
+   without a contract: it leaves str unchanged when file.err # OK, so "any
+   content" would not be exact. *)
+(*@ procedure Files.Status
+      ensures: (result = OK) OR (result = EOF) OR (result = IOERROR) OR (result = UTF8ERROR) *)
+(*@ procedure Files.ReadNum
+      ensures: TRUE *)
+(*@ procedure Files.ReadInt
+      ensures: TRUE *)
+(*@ procedure Files.Open
+      ensures: TRUE *)
+(*@ procedure Files.Create
+      ensures: TRUE *)
+(*@ procedure Files.WriteNum
+      ensures: TRUE *)
+(*@ procedure Files.WriteInt
+      ensures: TRUE *)
+(*@ procedure Files.WriteAsciiStr
+      ensures: TRUE *)
+(*@ procedure Files.WriteStr
+      ensures: TRUE *)
+(*@ procedure Files.Close
+      ensures: TRUE *)
