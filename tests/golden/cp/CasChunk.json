@@ -238,7 +238,7 @@
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 56,
    "col": 13,
    "label": "array bounds"
@@ -252,7 +252,7 @@
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 57,
    "col": 13,
    "label": "array bounds"
@@ -280,7 +280,7 @@
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 56,
    "col": 13,
    "label": "array bounds"
@@ -294,7 +294,7 @@
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 57,
    "col": 13,
    "label": "array bounds"
@@ -315,14 +315,14 @@
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 60,
    "col": 3,
    "label": "ASSERT"
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 60,
    "col": 3,
    "label": "ASSERT"

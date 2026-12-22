@@ -635,9 +635,66 @@ MODULE ObvVc;
 		RETURN Cat("(- (bv2int ", t^, ") (ite (bvslt ", t^, " (_ bv0 32)) 4294967296 0))")
 	END SetToInt;
 
-	PROCEDURE BvOf (t: Str): Str;
-		VAR x: LONGINT; b: Builder;
+	PROCEDURE SexpEnd (IN s: ARRAY OF CHAR; i: INTEGER): INTEGER;
+	(* позиция за s-выражением, начатым в s[i] (атом или скобки) *)
+		VAR d: INTEGER;
 	BEGIN
+		IF s[i] = "(" THEN
+			d := 0;
+			REPEAT
+				IF s[i] = "(" THEN INC(d) ELSIF s[i] = ")" THEN DEC(d) END;
+				INC(i)
+			UNTIL (d = 0) OR (s[i] = 0X)
+		ELSE
+			WHILE (s[i] # 0X) & (s[i] # " ") & (s[i] # "(") & (s[i] # ")") DO INC(i) END
+		END;
+		RETURN i
+	END SexpEnd;
+
+	PROCEDURE HasPrefix (IN s, p: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (p[i] # 0X) & (s[i] = p[i]) DO INC(i) END;
+		RETURN p[i] = 0X
+	END HasPrefix;
+
+	PROCEDURE UnSetToInt (t: Str): Str;
+	(* t = SetToInt(x) — x, иначе NIL *)
+		VAR j: INTEGER; x: Str;
+	BEGIN
+		IF (t = NIL) OR ~HasPrefix(t^, "(- (bv2int ") THEN RETURN NIL END;
+		j := SexpEnd(t^, 11); x := ObvStr.Sub(t^, 11, j - 11);
+		IF SetToInt(x)^ = t^ THEN RETURN x END;
+		RETURN NIL
+	END UnSetToInt;
+
+	PROCEDURE ^ BvOf (t: Str): Str;
+
+	PROCEDURE BvArith (t: Str): Str;
+	(* --dialect cp: int2bv — гомоморфизм по модулю 2^32: (+ a b) -> bvadd, (- a b) -> bvsub, (- a) -> bvneg,
+		ORD(x) -> x; без круга int -> bv -> int в цепочках ROT/LSH/SYSTEM.VAL (ADR 0012). Иначе NIL. *)
+		VAR x, a, c: Str; i, j, k, n: INTEGER;
+	BEGIN
+		x := UnSetToInt(t); IF x # NIL THEN RETURN x END;
+		IF ~(HasPrefix(t^, "(+ ") OR HasPrefix(t^, "(- ")) THEN RETURN NIL END;
+		n := ObvStr.Len(t^); IF (n < 5) OR (t[n - 1] # ")") THEN RETURN NIL END;
+		i := 3; j := SexpEnd(t^, i); a := ObvStr.Sub(t^, i, j - i);
+		IF t[j] = ")" THEN
+			IF (t[1] = "-") & (j = n - 1) THEN RETURN Cat("(bvneg ", BvOf(a)^, ")", "", "") END;
+			RETURN NIL
+		END;
+		IF t[j] # " " THEN RETURN NIL END;
+		k := SexpEnd(t^, j + 1);
+		IF k # n - 1 THEN RETURN NIL END;
+		c := ObvStr.Sub(t^, j + 1, k - j - 1);
+		IF t[1] = "+" THEN RETURN Cat("(bvadd ", BvOf(a)^, " ", BvOf(c)^, ")") END;
+		RETURN Cat("(bvsub ", BvOf(a)^, " ", BvOf(c)^, ")")
+	END BvArith;
+
+	PROCEDURE BvOf (t: Str): Str;
+		VAR x: LONGINT; b: Builder; r: Str;
+	BEGIN
+		IF cpDialect THEN r := BvArith(t); IF r # NIL THEN RETURN r END END;
 		IF S.LiteralInt(t, x) & (x >= 0) & (x < 4294967296) THEN
 			b := ObvStr.NewBuilder(); b.Add("(_ bv"); b.Int(x); b.Add(" 32)"); RETURN b.Done()
 		END;
@@ -2713,6 +2770,7 @@ MODULE ObvVc;
 		END;
 		IF T.IsPrimKind(target, T.set) THEN
 			IF Kind(val) = T.set THEN RETURN val END;
+			IF cpDialect & (Kind(val) = T.int) THEN RETURN NewScalar(BvOf(val(Scalar).term), T.setT) END;
 			IF (Kind(val) = T.int) OR (Kind(val) = T.char) THEN RETURN NewScalar(Cat("((_ int2bv 32) ", val(Scalar).term^, ")", "", ""), T.setT) END
 		END;
 		IF T.IsPrimKind(target, T.int) & (Kind(val) = T.set) THEN RETURN NewScalar(SetToInt(val(Scalar).term), T.intT) END;
@@ -2734,11 +2792,18 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) Shorten (val: Value; asm: Names): Value, NEW;
 	(* --dialect cp: длинный терм скаляра (цепочки SYSTEM.VAL/ROT/LSH удваивают терм) — свежая константа
 		с определяющим равенством в asm, иначе рост экспоненциальный (хеши, генераторы) *)
-		VAR name: Str; b: Builder;
+		VAR name, bv: Str; b: Builder;
 	BEGIN
 		IF ~cpDialect OR ~(val IS Scalar) OR (val(Scalar).term = NIL) OR (ObvStr.Len(val(Scalar).term^) < 400) THEN RETURN val END;
 		IF ~((Kind(val) = T.int) OR (Kind(val) = T.set)) THEN RETURN val END;
 		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_w");
+		bv := UnSetToInt(val(Scalar).term);
+		IF (Kind(val) = T.int) & (bv # NIL) THEN
+			(* ORD(слово): константа — само слово (BitVec 32), без круга int -> bv *)
+			name := v.b.Declare(b.Done()^, Sort(T.setT)^);
+			asm.Add(Cat("(= ", name^, " ", bv^, ")"));
+			RETURN NewScalar(SetToInt(name), val.type)
+		END;
 		name := v.b.Declare(b.Done()^, Sort(val.type)^);
 		asm.Add(Cat("(= ", name^, " ", val(Scalar).term^, ")"));
 		RETURN NewScalar(name, val.type)

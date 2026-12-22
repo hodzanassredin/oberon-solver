@@ -51,6 +51,8 @@ MODULE ObvSmt;
 
 	VAR
 		bvWidth-: INTEGER;	(** --bitvec: ширина, 0 — выключено *)
+		liftInt2bv*: BOOLEAN;	(** --dialect cp (ADR 0012): Query выносит ((_ int2bv 32) x) в свежую константу-слово *)
+		liftOff: BOOLEAN;	(* CheckPlain: первая короткая попытка без выноса *)
 		bvError*: Str;	(** первая ошибка перевода в битовые векторы (ValueError Python) или NIL *)
 
 	(* --- термы ---------------------------------------------------------- *)
@@ -574,9 +576,62 @@ MODULE ObvSmt;
 		END
 	END FunDefs;
 
+	PROCEDURE ^ HasBinder (IN t: ARRAY OF CHAR): BOOLEAN;
+
+	PROCEDURE LiftInt2bv (t: Str; names: ObvMap.Map; defs: A.Names; decls: Builder): Str;
+	(* ((_ int2bv 32) x) -> ib__N с определением ORD(ib__N) = (ite (x в 32 битах) x (x по модулю 2^32 со знаком)):
+		то же значение, что int2bv (ib__N единственно), но без аксиом int2bv — на них z3 4.8 зависает
+		(раунды SHA-256 в CasHash, ADR 0012) *)
+		VAR i, j, k, d, n, m: INTEGER; o: Builder; arg, name, ord: Str; x: LONGINT; nb: Builder; pat: ARRAY 20 OF CHAR;
+	BEGIN
+		pat := "((_ int2bv 32) ";
+		n := ObvStr.Len(t^); m := ObvStr.Len(pat);
+		o := ObvStr.NewBuilder(); i := 0; j := 0;
+		WHILE i < n DO
+			k := 0; WHILE (k < m) & (t[i + k] = pat[k]) DO INC(k) END;
+			IF k = m THEN
+				o.AddStr(ObvStr.Sub(t^, j, i - j));
+				k := i + m;
+				IF t[k] = "(" THEN
+					d := 0;
+					REPEAT
+						IF t[k] = "(" THEN INC(d) ELSIF t[k] = ")" THEN DEC(d) END;
+						INC(k)
+					UNTIL (d = 0) OR (k >= n)
+				ELSE
+					WHILE (k < n) & (t[k] # " ") & (t[k] # "(") & (t[k] # ")") DO INC(k) END
+				END;
+				arg := LiftInt2bv(ObvStr.Sub(t^, i + m, k - i - m), names, defs, decls);
+				IF names.GetInt(arg^, x) THEN
+					nb := ObvStr.NewBuilder(); nb.Add("ib__"); nb.Int(x); name := nb.Done()
+				ELSE
+					x := names.Count();
+					nb := ObvStr.NewBuilder(); nb.Add("ib__"); nb.Int(x); name := nb.Done();
+					names.PutInt(arg^, x);
+					decls.Add("(declare-const "); decls.AddStr(name); decls.Add(" (_ BitVec 32))"); decls.Char(0AX);
+					nb := ObvStr.NewBuilder();
+					nb.Add("(- (bv2int "); nb.AddStr(name); nb.Add(") (ite (bvslt "); nb.AddStr(name); nb.Add(" (_ bv0 32)) 4294967296 0))");
+					ord := nb.Done();
+					nb := ObvStr.NewBuilder();
+					nb.Add("(= "); nb.AddStr(ord); nb.Add(" (ite (and (<= (- 2147483648) "); nb.AddStr(arg); nb.Add(") (<= "); nb.AddStr(arg);
+					nb.Add(" 2147483647)) "); nb.AddStr(arg); nb.Add(" (- (mod (+ "); nb.AddStr(arg); nb.Add(" 2147483648) 4294967296) 2147483648)))");
+					defs.Add(nb.Done())
+				END;
+				o.AddStr(name);
+				(* k — за аргументом; закрывающая скобка int2bv *)
+				IF (k < n) & (t[k] = ")") THEN INC(k) END;
+				i := k; j := k
+			ELSE INC(i)
+			END
+		END;
+		IF j = 0 THEN RETURN t END;
+		o.AddStr(ObvStr.Sub(t^, j, n - j));
+		RETURN o.Done()
+	END LiftInt2bv;
+
 	PROCEDURE (b: SmtBuilder) Query* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
 	(** build_query(assumptions, goal, timeout) *)
-		VAR comb: A.Names; i: INTEGER; s: Builder; all: Str; reach: BOOLEAN;
+		VAR comb, defs: A.Names; i: INTEGER; s: Builder; all: Str; reach: BOOLEAN; names: ObvMap.Map;
 	BEGIN
 		comb := Combined(assumptions); all := AllText(comb, goal);
 		reach := UsesReach(all^);
@@ -593,6 +648,12 @@ MODULE ObvSmt;
 		IF bvWidth > 0 THEN
 			FOR i := 0 TO comb.len - 1 DO comb.Set(i, BvTerm(comb.Get(i)^)) END;
 			goal := BvTerm(goal^)
+		ELSIF liftInt2bv & ~liftOff & ~HasBinder(all^) THEN
+			names := ObvMap.New(); defs := A.NewNames();
+			FOR i := 0 TO comb.len - 1 DO comb.Set(i, LiftInt2bv(comb.Get(i), names, defs, s)) END;
+			goal := LiftInt2bv(goal, names, defs, s);
+			FOR i := 0 TO comb.len - 1 DO defs.Add(comb.Get(i)) END;
+			comb := defs
 		END;
 		Tail(s, comb, goal);
 		RETURN s.Done()
@@ -1316,7 +1377,7 @@ MODULE ObvSmt;
 		VAR text: Str; saved, st: INTEGER;
 	BEGIN
 		saved := s.timeoutMs; s.timeoutMs := timeoutMs;
-		st := s.RunText(b.Query(assumptions, goal, timeoutMs), text);
+		liftOff := TRUE; st := s.RunText(b.Query(assumptions, goal, timeoutMs), text); liftOff := FALSE;
 		s.timeoutMs := saved;
 		RETURN st = proved
 	END QuickValid;
@@ -1394,13 +1455,26 @@ MODULE ObvSmt;
 			IF (unfold # NIL) & (s.RunText(unfold, text) = proved) THEN s.output := text; RETURN proved END
 		END;
 		bvError := NIL;
-		base := b.Query(assumptions, goal, s.timeoutMs);
-		IF bvError # NIL THEN
-			(* Python: ValueError/TypeError перевода --bitvec обрывает проверку; здесь — UNKNOWN с причиной *)
-			s.reason := BCat(ObvStr.New("bitvec translation failed: "), bvError); bvError := NIL; s.output := ObvStr.New("");
-			RETURN unknown
+		IF liftInt2bv & (bvWidth = 0) THEN
+			(* --dialect cp: сначала запрос как есть с коротким сроком (int2bv в простых запросах z3 упрощает
+				быстро), при unknown — с вынесенным int2bv (LiftInt2bv), затем снова как есть с полным сроком *)
+			liftOff := TRUE; base := b.Query(assumptions, goal, MinT(s.timeoutMs, 2000)); liftOff := FALSE;
+			st := s.RunText(base, text);
+			IF st = unknown THEN base := b.Query(assumptions, goal, s.timeoutMs); st := s.RunText(base, text) END;
+			IF (st = unknown) & (s.timeoutMs > 2000) THEN
+				liftOff := TRUE; base := b.Query(assumptions, goal, s.timeoutMs); liftOff := FALSE;
+				st := s.RunText(base, text)
+			END
+		ELSE
+			base := b.Query(assumptions, goal, s.timeoutMs);
+			IF bvError # NIL THEN
+				(* Python: ValueError/TypeError перевода --bitvec обрывает проверку; здесь — UNKNOWN с причиной *)
+				s.reason := BCat(ObvStr.New("bitvec translation failed: "), bvError); bvError := NIL; s.output := ObvStr.New("");
+				RETURN unknown
+			END;
+			st := s.RunText(base, text)
 		END;
-		st := s.RunText(base, text); live := s.p # NIL;
+		live := s.p # NIL;
 		IF st = proved THEN s.output := text; RETURN proved END;
 		IF (st = failed) & live & s.More(ObvStr.New("(get-model)"), more) THEN s.output := Cat(text, more); RETURN failed END;
 		IF (st = unknown) & (bvWidth = 0) & UsesReach(base^) THEN

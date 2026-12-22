@@ -1,0 +1,15 @@
+  Rotr
+    FAIL    tests/cp_real/slice/CasHashRound.cp:43:24  INTEGER overflow
+  Shr
+    FAIL    tests/cp_real/slice/CasHashRound.cp:48:24  INTEGER overflow
+  Round
+    FAIL    tests/cp_real/slice/CasHashRound.cp:63:12  INTEGER overflow
+    FAIL    tests/cp_real/slice/CasHashRound.cp:64:4  INTEGER overflow
+    FAIL    tests/cp_real/slice/CasHashRound.cp:65:4  INTEGER overflow
+    FAIL    tests/cp_real/slice/CasHashRound.cp:65:9  INTEGER overflow
+    FAIL    tests/cp_real/slice/CasHashRound.cp:68:4  INTEGER overflow
+    FAIL    tests/cp_real/slice/CasHashRound.cp:70:35  INTEGER overflow
+    FAIL    tests/cp_real/slice/CasHashRound.cp:71:35  INTEGER overflow
+  Start
+    FAIL    tests/cp_real/slice/CasHashRound.cp:78:51  INTEGER overflow
+Total: 29 proved, 10 failed, 0 unknown

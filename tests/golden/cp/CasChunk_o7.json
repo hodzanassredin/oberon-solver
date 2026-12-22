@@ -168,7 +168,7 @@
   },
   {
    "proc": "Cut",
-   "status": "unknown",
+   "status": "failed",
    "line": 69,
    "col": 3,
    "label": "ASSERT"
