@@ -1,0 +1,4 @@
+MODULE M;
+CONST n = 1;
+VAR n: INTEGER;
+END M.

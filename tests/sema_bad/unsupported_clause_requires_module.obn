@@ -1,0 +1,2 @@
+MODULE M; VAR x: INTEGER; (*@ module invariant: x > 0
+ requires: x > 1 *) END M.

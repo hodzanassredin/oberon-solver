@@ -1,0 +1,5 @@
+(* Layer with a contract for a procedure the module does not have. *)
+(*@ procedure Get
+      requires: (0 <= i) & (i < 10) *)
+(*@ procedure Nope
+      ensures: TRUE *)

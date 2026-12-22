@@ -1,0 +1,4 @@
+MODULE M;
+CONST n = 2;
+VAR a: ARRAY n - 5 OF INTEGER;
+END M.

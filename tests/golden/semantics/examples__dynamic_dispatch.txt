@@ -1,0 +1,34 @@
+module DynamicDispatch
+type Step = PROCEDURE Step(x: INTEGER): INTEGER
+type Counter = RECORD Counter value: INTEGER; step: Step; END
+proc AddOne [exported] [escapes] [entry]
+  param x: INTEGER
+  result: INTEGER
+  ensures: (result = (x + 1))
+  modifies: 
+proc AddSome [exported] [escapes] [entry]
+  param x: INTEGER
+  result: INTEGER
+  local r: INTEGER
+  requires: (x >= 0)
+  ensures: ((result > x) & (result <= (x + 3)))
+  modifies: 
+proc Init [exported] [entry]
+  param VAR c: Counter
+  param fast: BOOLEAN
+  ensures: ((c.value = 0) & (c.step # NIL))
+  modifies: 
+proc Advance [exported] [entry]
+  param VAR c: Counter
+  requires: ((c.value >= 0) & (c.step # NIL))
+  ensures: ((c.value >= old(c.value)) & (c.value <= (old(c.value) + 10)))
+  ensures: (c.step = old(c.step))
+  modifies: 
+  writes: heap
+proc Run [exported] [entry]
+  param fast: BOOLEAN
+  result: INTEGER
+  local c: Counter
+  ensures: ((result >= 0) & (result <= 30))
+  modifies: 
+  writes: heap

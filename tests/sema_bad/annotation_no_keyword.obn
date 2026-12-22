@@ -1,0 +1,6 @@
+MODULE M;
+PROCEDURE P(a: INTEGER);
+(*@ a > 0 *)
+BEGIN
+END P;
+END M.

@@ -1,0 +1,5 @@
+
+        MODULE M;
+        TYPE (*@ invariant: Nope *) R = RECORD x: INTEGER END;
+        END M.
+        

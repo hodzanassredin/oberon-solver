@@ -1,0 +1,1 @@
+5:12: error: procedure of type F expects 1 argument(s), got 2

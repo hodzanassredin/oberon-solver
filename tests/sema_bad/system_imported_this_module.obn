@@ -1,0 +1,9 @@
+
+        MODULE M;
+        PROCEDURE P*(adr, x: INTEGER);
+        (*@ ensures: SYSTEM.GET(adr) = x *)
+        BEGIN
+          SYSTEM.PUT(adr, x)
+        END P;
+        END M.
+        

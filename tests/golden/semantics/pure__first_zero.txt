@@ -1,0 +1,31 @@
+module FirstZero
+pure clause Find 32 ensures: ((0 <= result) & (result <= LEN(s)))
+pure clause Find 33 ensures: NoZeroBefore(s, result)
+pure clause Find 34 ensures: ((result = LEN(s)) OR (s[result] = 00X))
+pure loop NoZeroBefore 15:3 [LEN(s) - k + 1 | k - 0] chosen LEN(s) - k + 1
+pure loop Find 27:3 [LEN(s) - i] chosen LEN(s) - i
+proc NoZeroBefore [exported] [entry] [helper]
+  param s: ARRAY OF CHAR
+  param n: INTEGER
+  result: BOOLEAN
+  local k: INTEGER
+  local ok: BOOLEAN
+  modifies: 
+  loop WHILE 15:3 invariants 1 decreases ((LEN(s) - k) + 1)
+    assert 16:5 loop invariant
+proc Find [exported] [entry]
+  param s: ARRAY OF CHAR
+  result: INTEGER
+  local i: INTEGER
+  ensures: ((0 <= result) & (result <= LEN(s)))
+  ensures: NoZeroBefore(s, result)
+  ensures: ((result = LEN(s)) OR (s[result] = 00X))
+  modifies: 
+  loop WHILE 27:3 invariants 2 decreases (LEN(s) - i)
+    assert 28:5 loop invariant
+    assert 29:5 loop invariant
+  assert 32:3 postcondition
+  assert 33:3 postcondition
+  assert 34:3 postcondition
+spec function NoZeroBefore helper(s: ARRAY OF CHAR; n: INTEGER): BOOLEAN
+  derived: NoZeroBefore(s, n) = NoZeroBefore$loop(s, TRUE, n); NoZeroBefore$loop(s, ok, k) = IF ((ok & (k > 0)) & (k <= LEN(s))) THEN NoZeroBefore$loop(s, (ORD(s[(k - 1)]) # 0), (k - 1)) ELSE ok

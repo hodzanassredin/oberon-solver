@@ -1,0 +1,11 @@
+
+            MODULE M;
+            PROCEDURE H(x: INTEGER): INTEGER;
+            VAR y: INTEGER;
+            BEGIN
+              IF x > 0 THEN y := x ELSE y := 0 END
+              RETURN y
+            END H;
+            PROCEDURE P*(x: INTEGER); BEGIN ASSERT(H(x) >= 0) END P;
+            END M.
+            

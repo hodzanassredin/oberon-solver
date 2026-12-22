@@ -1,0 +1,1024 @@
+MODULE ObvSemCore;
+(** Ядро семантического прохода (semantics.py, часть без анализа модуля):
+	константы и их вычисление, разрешение типов, разбиение аннотаций на
+	предложения, проверка выражений спецификаций, вывод типа определений
+	спецификационных функций, сборка контракта. Ошибки — ObvTypes.Fail. *)
+
+	IMPORT Strings, ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, ObvScopes, ObvO7Parse;
+
+	CONST
+		reserved = " INTEGER BOOLEAN CHAR ADDRESS BYTE LEN ASSERT SET REAL ";
+		builtinFunctions = " ABS ODD LSL ASR ROR ORD CHR LEN FLOOR FLT ";
+		builtinProcedures = " INC DEC INCL EXCL NEW PACK UNPK ";
+		specReserved = " and or not div mod select store len true false forall exists let ";
+
+	TYPE
+		Str* = ObvStr.Str;
+		Map* = ObvMap.Map;
+		Builder = ObvStr.Builder;
+
+		ConstValue* = POINTER TO RECORD
+			type*: T.Prim;
+			int*: LONGINT;	(** INTEGER, CHAR, маска SET, BOOLEAN (0/1) *)
+			real*: REAL;
+			str*: Str	(** STRING *)
+		END;
+
+		VarInfo* = POINTER TO RECORD
+			name*: Str; type*: T.Type; line*, col*: INTEGER; isGlobal*: BOOLEAN
+		END;
+
+		ProcInfo* = POINTER TO RECORD
+			name*, sourceName*, parent*: Str;
+			params*: A.List;	(** of T.Param *)
+			ret*: T.Type;
+			consts*, types*, locals*: Map;	(** ConstValue, T.Type, VarInfo *)
+			body*: A.List;
+			contract*: A.Contract;
+			line*, col*: INTEGER;
+			isModuleBody*, isImported*, opaque*, exported*, escapes*: BOOLEAN;
+			modified*: Map;	(** множество имён *)
+			writesMemory*, writesHeap*: BOOLEAN;
+			outer*: Map	(** VarInfo *)
+		END;
+
+		SpecFunction* = POINTER TO RECORD
+			name*: Str;
+			params*: A.List;	(** of T.Param *)
+			ret*: T.Type;
+			body*: A.Expr;
+			line*, col*: INTEGER;
+			kind*: Str;	(** "ghost" | "helper" *)
+			explicit*: BOOLEAN;
+			derivedBody*: A.Expr;
+			derivedLoop*: ANYPTR;
+			derivedText*: Str
+		END;
+
+		RawClause* = POINTER TO RECORD keyword*, text*: Str; line*: INTEGER END;
+
+		ErrHandler* = POINTER TO ABSTRACT RECORD END;	(** on_error(decl, exc) *)
+
+		Pending = POINTER TO RECORD ptr: T.Pointer; target: A.NamedType END;
+
+		Chk = RECORD
+			allowed, localNames, typeNames, spec: Map;
+			allowOld, allowResult, system: BOOLEAN;
+			where: Str
+		END;
+
+	VAR
+		lenientFields*: BOOLEAN;
+
+	PROCEDURE (h: ErrHandler) Handle- (name: Str; e: ObvErrors.Error), NEW, ABSTRACT;
+
+	(* --- множества и строки ------------------------------------------- *)
+
+	PROCEDURE NewSet* (): Map;
+	BEGIN
+		RETURN ObvMap.New()
+	END NewSet;
+
+	PROCEDURE Incl* (s: Map; name: Str);
+	BEGIN
+		s.Put(name^, NIL)
+	END Incl;
+
+	PROCEDURE InclKeys* (s, m: Map);
+	(** s |= set(m) *)
+		VAR i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT;
+	BEGIN
+		IF m = NIL THEN RETURN END;
+		FOR i := 0 TO m.Slots() - 1 DO
+			IF m.At(i, k, v, x) THEN s.Put(k^, NIL) END
+		END
+	END InclKeys;
+
+	PROCEDURE Keys* (m: Map): A.Names;
+		VAR i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT; n: A.Names;
+	BEGIN
+		n := A.NewNames();
+		FOR i := 0 TO m.Slots() - 1 DO
+			IF m.At(i, k, v, x) THEN n.Add(ObvStr.New(k^)) END
+		END;
+		RETURN n
+	END Keys;
+
+	PROCEDURE Sort* (n: A.Names);
+	(** sorted(): по кодам символов *)
+		VAR i, j: INTEGER; x: Str;
+	BEGIN
+		FOR i := 1 TO n.len - 1 DO
+			x := n.Get(i); j := i;
+			WHILE (j > 0) & (n.Get(j - 1)^ > x^) DO n.Set(j, n.Get(j - 1)); DEC(j) END;
+			n.Set(j, x)
+		END
+	END Sort;
+
+	PROCEDURE SortedKeys* (m: Map): A.Names;
+		VAR n: A.Names;
+	BEGIN
+		n := Keys(m); Sort(n);
+		RETURN n
+	END SortedKeys;
+
+	PROCEDURE InWords (IN words, name: ARRAY OF CHAR): BOOLEAN;
+		VAR b: ARRAY 64 OF CHAR; i, n: INTEGER;
+	BEGIN
+		n := ObvStr.Len(name);
+		IF n > 60 THEN RETURN FALSE END;
+		b[0] := " "; FOR i := 0 TO n - 1 DO b[i + 1] := name[i] END; b[n + 1] := " "; b[n + 2] := 0X;
+		Strings.Find(words, b, 0, i);
+		RETURN i >= 0
+	END InWords;
+
+	PROCEDURE Reserved* (IN name: ARRAY OF CHAR): BOOLEAN;
+	BEGIN
+		RETURN (name # "") & (ObvStr.Len(name) < 60) & InWords(reserved, name)
+	END Reserved;
+
+	PROCEDURE SpecReserved* (IN name: ARRAY OF CHAR): BOOLEAN;
+	BEGIN
+		RETURN (name # "") & InWords(specReserved, name)
+	END SpecReserved;
+
+	PROCEDURE IsBuiltinFunction* (IN name: ARRAY OF CHAR; procs: Map): BOOLEAN;
+	BEGIN
+		RETURN (name # "") & InWords(builtinFunctions, name) & ~procs.Has(name)
+	END IsBuiltinFunction;
+
+	PROCEDURE IsBuiltinProcedure* (IN name: ARRAY OF CHAR; procs: Map): BOOLEAN;
+	BEGIN
+		RETURN (name # "") & InWords(builtinProcedures, name) & ~procs.Has(name)
+	END IsBuiltinProcedure;
+
+	PROCEDURE S* (IN s: ARRAY OF CHAR): Str;
+	BEGIN
+		RETURN ObvStr.New(s)
+	END S;
+
+	PROCEDURE Cat* (IN a, b: ARRAY OF CHAR): Str;
+		VAR x: Builder;
+	BEGIN
+		x := ObvStr.NewBuilder(); x.Add(a); x.Add(b);
+		RETURN x.Done()
+	END Cat;
+
+	PROCEDURE Cat3* (IN a, b, c: ARRAY OF CHAR): Str;
+		VAR x: Builder;
+	BEGIN
+		x := ObvStr.NewBuilder(); x.Add(a); x.Add(b); x.Add(c);
+		RETURN x.Done()
+	END Cat3;
+
+	PROCEDURE Has* (IN s: ARRAY OF CHAR; ch: CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (s[i] # 0X) & (s[i] # ch) DO INC(i) END;
+		RETURN s[i] # 0X
+	END Has;
+
+	PROCEDURE Msg* (IN a: ARRAY OF CHAR; name: Str; IN b: ARRAY OF CHAR): Builder;
+	(** a + repr(name) + b *)
+		VAR x: Builder;
+	BEGIN
+		x := ObvStr.NewBuilder(); x.Add(a); x.Repr(name^); x.Add(b);
+		RETURN x
+	END Msg;
+
+	PROCEDURE ParseErr* (e: ObvErrors.Error);
+	(** ошибка разборщика спецификаций как первая ошибка прохода *)
+	BEGIN
+		IF (e # NIL) & T.Ok() THEN T.SetErr(e) END
+	END ParseErr;
+
+	(* --- конструкторы -------------------------------------------------- *)
+
+	PROCEDURE NewConst* (t: T.Prim; x: LONGINT): ConstValue;
+		VAR c: ConstValue;
+	BEGIN
+		NEW(c); c.type := t; c.int := x;
+		RETURN c
+	END NewConst;
+
+	PROCEDURE NewVar* (name: Str; t: T.Type; line, col: INTEGER; global: BOOLEAN): VarInfo;
+		VAR v: VarInfo;
+	BEGIN
+		NEW(v); v.name := name; v.type := t; v.line := line; v.col := col; v.isGlobal := global;
+		RETURN v
+	END NewVar;
+
+	PROCEDURE NewContract* (): A.Contract;
+		VAR c: A.Contract;
+	BEGIN
+		NEW(c); c.requires := A.NewList(); c.ensures := A.NewList(); c.summaryEnsures := A.NewList();
+		c.inferredEnsures := A.NewList();
+		RETURN c
+	END NewContract;
+
+	PROCEDURE NewProcInfo* (name: Str; line, col: INTEGER): ProcInfo;
+		VAR p: ProcInfo;
+	BEGIN
+		NEW(p); p.name := name; p.sourceName := ObvStr.New(""); p.params := A.NewList();
+		p.consts := ObvMap.New(); p.types := ObvMap.New(); p.locals := ObvMap.New(); p.body := A.NewList();
+		p.contract := NewContract(); p.line := line; p.col := col; p.modified := NewSet(); p.outer := ObvMap.New();
+		RETURN p
+	END NewProcInfo;
+
+	(* --- константы ----------------------------------------------------- *)
+
+	PROCEDURE Bits (a, b: LONGINT; op: CHAR): LONGINT;
+	(* побитовые операции над масками 0..2^32-1: | & ^ и a & ~b ("-") *)
+		VAR r, p: LONGINT; i: INTEGER; x, y, z: BOOLEAN;
+	BEGIN
+		r := 0; p := 1;
+		FOR i := 0 TO 31 DO
+			x := ODD(a DIV p); y := ODD(b DIV p);
+			CASE op OF
+			| "|": z := x OR y
+			| "&": z := x & y
+			| "^": z := x # y
+			| "-": z := x & ~y
+			END;
+			IF z THEN INC(r, p) END;
+			p := p * 2
+		END;
+		RETURN r
+	END Bits;
+
+	PROCEDURE^ ConstEval* (e: A.Expr; consts: Map): ConstValue;
+
+	PROCEDURE ConstInt* (e: A.Expr; consts: Map; IN what: ARRAY OF CHAR): LONGINT;
+		VAR cv: ConstValue;
+	BEGIN
+		cv := ConstEval(e, consts);
+		IF ~T.Ok() THEN RETURN 0 END;
+		IF cv.type.kind # T.int THEN T.Fail(Cat(what, " must be an INTEGER"), e.line, e.col); RETURN 0 END;
+		RETURN cv.int
+	END ConstInt;
+
+	PROCEDURE SetMask (lo, hi: LONGINT; e: A.Expr): LONGINT;
+		VAR m, k, p: LONGINT;
+	BEGIN
+		IF ~((lo >= 0) & (lo <= T.setBits - 1) & (hi >= 0) & (hi <= T.setBits - 1)) THEN
+			T.FailS("set element out of range 0..31", e.line, e.col); RETURN 0
+		END;
+		m := 0;
+		FOR k := lo TO hi DO
+			p := 1; p := ASH(p, SHORT(k)); m := Bits(m, p, "|")
+		END;
+		RETURN m
+	END SetMask;
+
+	PROCEDURE NewReal (x: REAL): ConstValue;
+		VAR c: ConstValue;
+	BEGIN
+		c := NewConst(T.realT, 0); c.real := x;
+		RETURN c
+	END NewReal;
+
+	PROCEDURE NewBool (b: BOOLEAN): ConstValue;
+	BEGIN
+		IF b THEN RETURN NewConst(T.boolT, 1) ELSE RETURN NewConst(T.boolT, 0) END
+	END NewBool;
+
+	PROCEDURE ValueEq (a, b: ConstValue): BOOLEAN;
+	BEGIN
+		IF a.type.kind = T.real THEN RETURN a.real = b.real
+		ELSIF a.type.kind = T.string THEN RETURN a.str^ = b.str^
+		ELSE RETURN a.int = b.int
+		END
+	END ValueEq;
+
+	PROCEDURE ConstEval* (e: A.Expr; consts: Map): ConstValue;
+		VAR cv, l, r, arg: ConstValue; i, res: INTEGER; lo, hi, m, a, b: LONGINT; se: A.SetElem; x: REAL;
+			op: Str; name: Str; bl: Builder; v: ANYPTR; lt: BOOLEAN;
+	BEGIN
+		WITH e: A.IntLit DO RETURN NewConst(T.intT, e.value)
+		| e: A.RealLit DO Strings.StringToReal(e.text^, x, res); RETURN NewReal(x)
+		| e: A.SetLit DO
+			m := 0;
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem);
+				lo := ConstInt(se.first, consts, "set element"); IF ~T.Ok() THEN RETURN NIL END;
+				IF se.last = NIL THEN hi := lo ELSE hi := ConstInt(se.last, consts, "set element") END;
+				IF ~T.Ok() THEN RETURN NIL END;
+				m := Bits(m, SetMask(lo, hi, se.first), "|"); IF ~T.Ok() THEN RETURN NIL END
+			END;
+			RETURN NewConst(T.setT, m)
+		| e: A.CharLit DO RETURN NewConst(T.charT, e.value)
+		| e: A.StrLit DO
+			IF (ObvStr.Len(e.value^) = 1) & (ORD(e.value[0]) <= T.charMax) THEN RETURN NewConst(T.charT, ORD(e.value[0])) END;
+			cv := NewConst(T.stringT, 0); cv.str := e.value; RETURN cv
+		| e: A.BoolLit DO RETURN NewBool(e.value)
+		| e: A.Ident DO
+			v := consts.Get(e.name^);
+			IF consts.Has(e.name^) & (v # NIL) THEN RETURN v(ConstValue) END;
+			T.FailB(Msg("unknown constant ", e.name, ""), e.line, e.col); RETURN NIL
+		| e: A.UnOp DO
+			cv := ConstEval(e.operand, consts); IF ~T.Ok() THEN RETURN NIL END;
+			IF e.op^ = "-" THEN
+				IF cv.type.kind = T.real THEN RETURN NewReal(-cv.real) END;
+				IF cv.type.kind = T.set THEN RETURN NewConst(T.setT, 0FFFFFFFFL - cv.int) END;
+				IF cv.type.kind # T.int THEN T.FailS("unary '-' requires an INTEGER operand", e.line, e.col); RETURN NIL END;
+				RETURN NewConst(T.intT, -cv.int)
+			ELSIF e.op^ = "~" THEN
+				IF cv.type.kind # T.bool THEN T.FailS("unary '~' requires a BOOLEAN operand", e.line, e.col); RETURN NIL END;
+				RETURN NewBool(cv.int = 0)
+			END;
+			T.FailB(Msg("unsupported unary operator ", e.op, " in constant expression"), e.line, e.col); RETURN NIL
+		| e: A.BinOp DO
+			l := ConstEval(e.left, consts); IF ~T.Ok() THEN RETURN NIL END;
+			r := ConstEval(e.right, consts); IF ~T.Ok() THEN RETURN NIL END;
+			op := e.op;
+			IF ((op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/")) & (l.type.kind = T.set) & (r.type.kind = T.set) THEN
+				IF op^ = "+" THEN m := Bits(l.int, r.int, "|")
+				ELSIF op^ = "-" THEN m := Bits(l.int, r.int, "-")
+				ELSIF op^ = "*" THEN m := Bits(l.int, r.int, "&")
+				ELSE m := Bits(l.int, r.int, "^")
+				END;
+				RETURN NewConst(T.setT, m)
+			END;
+			IF ((op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/")) & (l.type.kind = T.real) & (r.type.kind = T.real) THEN
+				IF (op^ = "/") & (r.real = 0.0) THEN T.FailS("REAL constant division by zero", e.line, e.col); RETURN NIL END;
+				IF op^ = "+" THEN x := l.real + r.real
+				ELSIF op^ = "-" THEN x := l.real - r.real
+				ELSIF op^ = "*" THEN x := l.real * r.real
+				ELSE x := l.real / r.real
+				END;
+				RETURN NewReal(x)
+			END;
+			IF (op^ = "IN") & (l.type.kind = T.int) & (r.type.kind = T.set) THEN
+				IF (l.int < 0) OR (l.int >= T.setBits) THEN T.FailS("set element out of range", e.line, e.col); RETURN NIL END;
+				RETURN NewBool(ODD(ASH(r.int, -SHORT(l.int))))
+			END;
+			IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "DIV") OR (op^ = "MOD") THEN
+				IF (l.type.kind # T.int) OR (r.type.kind # T.int) THEN
+					T.FailB(Msg("operator ", op, " requires INTEGER operands"), e.line, e.col); RETURN NIL
+				END;
+				a := l.int; b := r.int;
+				IF op^ = "+" THEN RETURN NewConst(T.intT, a + b)
+				ELSIF op^ = "-" THEN RETURN NewConst(T.intT, a - b)
+				ELSIF op^ = "*" THEN RETURN NewConst(T.intT, a * b)
+				END;
+				IF b <= 0 THEN
+					bl := ObvStr.NewBuilder(); bl.AddStr(op); bl.Add(" with non-positive constant divisor "); bl.Int(b);
+					T.FailB(bl, e.line, e.col); RETURN NIL
+				END;
+				IF op^ = "DIV" THEN RETURN NewConst(T.intT, a DIV b) END;
+				RETURN NewConst(T.intT, a MOD b)
+			END;
+			IF (op^ = "=") OR (op^ = "#") THEN
+				IF l.type.kind # r.type.kind THEN
+					bl := ObvStr.NewBuilder(); bl.Add("cannot compare "); bl.AddStr(l.type.name); bl.Add(" and ");
+					bl.AddStr(r.type.name); T.FailB(bl, e.line, e.col); RETURN NIL
+				END;
+				RETURN NewBool(ValueEq(l, r) = (op^ = "="))
+			END;
+			IF (op^ = "<") OR (op^ = "<=") OR (op^ = ">") OR (op^ = ">=") THEN
+				IF (l.type.kind # r.type.kind) OR ~((l.type.kind = T.int) OR (l.type.kind = T.char) OR (l.type.kind = T.real)) THEN
+					T.FailB(Msg("operator ", op, " requires INTEGER or CHAR operands"), e.line, e.col); RETURN NIL
+				END;
+				IF l.type.kind = T.real THEN
+					IF op^ = "<" THEN lt := l.real < r.real ELSIF op^ = "<=" THEN lt := l.real <= r.real
+					ELSIF op^ = ">" THEN lt := l.real > r.real ELSE lt := l.real >= r.real
+					END
+				ELSE
+					IF op^ = "<" THEN lt := l.int < r.int ELSIF op^ = "<=" THEN lt := l.int <= r.int
+					ELSIF op^ = ">" THEN lt := l.int > r.int ELSE lt := l.int >= r.int
+					END
+				END;
+				RETURN NewBool(lt)
+			END;
+			IF (op^ = "&") OR (op^ = "|") OR (op^ = "OR") THEN
+				IF (l.type.kind # T.bool) OR (r.type.kind # T.bool) THEN
+					T.FailB(Msg("operator ", op, " requires BOOLEAN operands"), e.line, e.col); RETURN NIL
+				END;
+				IF op^ = "&" THEN RETURN NewBool((l.int # 0) & (r.int # 0)) END;
+				RETURN NewBool((l.int # 0) OR (r.int # 0))
+			END;
+			T.FailB(Msg("operator ", op, " is not allowed in a constant expression"), e.line, e.col); RETURN NIL
+		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.args.len = 1) & InWords(" ORD CHR ABS ODD FLT FLOOR ", e.callee(A.Ident).name^) THEN
+				arg := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+				name := e.callee(A.Ident).name;
+				IF name^ = "ORD" THEN
+					IF arg.type.kind = T.bool THEN RETURN NewConst(T.intT, arg.int) END;
+					IF arg.type.kind = T.set THEN
+						IF arg.int >= 80000000L THEN RETURN NewConst(T.intT, arg.int - 100000000L) END;
+						RETURN NewConst(T.intT, arg.int)
+					END;
+					RETURN NewConst(T.intT, arg.int)
+				END;
+				IF (name^ = "FLT") & (arg.type.kind = T.int) THEN RETURN NewReal(arg.int) END;
+				IF (name^ = "FLOOR") & (arg.type.kind = T.real) THEN RETURN NewConst(T.intT, ENTIER(arg.real)) END;
+				IF (name^ = "ABS") & (arg.type.kind = T.real) THEN RETURN NewReal(ABS(arg.real)) END;
+				IF arg.type.kind # T.int THEN T.Fail(Cat(name^, " requires an INTEGER argument"), e.line, e.col); RETURN NIL END;
+				IF name^ = "CHR" THEN
+					IF (arg.int < 0) OR (arg.int > T.charMax) THEN
+						bl := ObvStr.NewBuilder(); bl.Add("CHR argument "); bl.Int(arg.int); bl.Add(" is out of range 0..255");
+						T.FailB(bl, e.line, e.col); RETURN NIL
+					END;
+					RETURN NewConst(T.charT, arg.int)
+				END;
+				IF name^ = "ABS" THEN RETURN NewConst(T.intT, ABS(arg.int)) END;
+				RETURN NewBool(ODD(arg.int))
+			END;
+			T.FailS("function calls are not allowed in constant expressions", e.line, e.col); RETURN NIL
+		ELSE
+			T.FailS("this expression is not a constant expression", e.line, e.col); RETURN NIL
+		END
+	END ConstEval;
+
+	(* --- типы ---------------------------------------------------------- *)
+
+	PROCEDURE^ ResolveTypeExpr* (t: A.TypeExpr; types, consts: Map; allowOpen: BOOLEAN; owner: Str; pending: A.List): T.Type;
+
+	PROCEDURE PosStr (b: Builder; line, col: INTEGER);
+	BEGIN
+		b.Int(line); b.Char(":"); b.Int(col)
+	END PosStr;
+
+	PROCEDURE ResolveArray (t: A.ArrayType; types, consts: Map; allowOpen: BOOLEAN; owner: Str; pending: A.List): T.Type;
+		VAR inner, outer: A.ArrayType; i: INTEGER; x: ANYPTR; open: BOOLEAN; len: LONGINT; elem: T.Type; le: A.Expr;
+	BEGIN
+		IF t.lengths.len > 1 THEN
+			NEW(inner); inner.lengths := A.NewList(); inner.elem := t.elem; inner.line := t.line; inner.col := t.col;
+			FOR i := 1 TO t.lengths.len - 1 DO inner.lengths.Add(t.lengths.Get(i)) END;
+			NEW(outer); outer.lengths := A.NewList(); outer.lengths.Add(t.lengths.Get(0)); outer.elem := inner;
+			outer.line := t.line; outer.col := t.col;
+			RETURN ResolveTypeExpr(outer, types, consts, allowOpen, owner, pending)
+		END;
+		x := t.lengths.Get(0); len := 0;
+		IF x = NIL THEN
+			IF ~allowOpen THEN T.FailS("open arrays are only allowed as formal parameter types", t.line, t.col); RETURN NIL END;
+			open := TRUE
+		ELSE
+			le := x(A.Expr); open := FALSE;
+			len := ConstInt(le, consts, "array length"); IF ~T.Ok() THEN RETURN NIL END;
+			IF len < 0 THEN T.FailS("array length must be non-negative", le.line, le.col); RETURN NIL END
+		END;
+		elem := ResolveTypeExpr(t.elem, types, consts, allowOpen, owner, pending); IF ~T.Ok() THEN RETURN NIL END;
+		IF (elem IS T.Array) & elem(T.Array).open THEN
+			T.FailS("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", t.elem.line, t.elem.col);
+			RETURN NIL
+		END;
+		IF ~((elem IS T.Prim) OR (elem IS T.Pointer) OR (elem IS T.Array) OR (elem IS T.Record)) THEN
+			T.FailS("arrays of this element type are not supported", t.elem.line, t.elem.col); RETURN NIL
+		END;
+		RETURN T.NewArray(open, len, elem)
+	END ResolveArray;
+
+	PROCEDURE ResolveRecord (t: A.RecordType; types, consts: Map; owner: Str; pending: A.List): T.Type;
+		VAR baseT: T.Record; base: ANYPTR; name: Str; b: Builder; seen: Map; i: INTEGER; fd: A.FieldDecl;
+			ft: T.Type; saved: ObvErrors.Error; f: T.Field; r: T.Record;
+	BEGIN
+		baseT := NIL;
+		IF t.base # NIL THEN
+			base := types.Get(t.base^);
+			IF base = NIL THEN T.FailB(Msg("unknown base type ", t.base, ""), t.line, t.col); RETURN NIL END;
+			IF (base IS T.Pointer) & (base(T.Pointer).target # NIL) THEN base := base(T.Pointer).target END;
+			IF ~(base IS T.Record) THEN T.FailB(Msg("base type ", t.base, " is not a record type"), t.line, t.col); RETURN NIL END;
+			baseT := base(T.Record)
+		END;
+		IF (owner # NIL) & (owner^ # "") THEN name := owner
+		ELSE b := ObvStr.NewBuilder(); b.Add("<anonymous record at "); PosStr(b, t.line, t.col); b.Char(">"); name := b.Done()
+		END;
+		r := T.NewRecord(name, baseT); seen := NewSet();
+		FOR i := 0 TO t.fields.len - 1 DO
+			fd := t.fields.Get(i)(A.FieldDecl);
+			IF seen.Has(fd.name^) THEN T.FailB(Msg("duplicate record field ", fd.name, ""), fd.line, fd.col); RETURN NIL END;
+			IF baseT # NIL THEN
+				f := baseT.FieldOf(fd.name^); IF ~T.Ok() THEN RETURN NIL END;
+				IF f # NIL THEN
+					b := Msg("field ", fd.name, " is already inherited from "); b.AddStr(baseT.name);
+					T.FailB(b, fd.line, fd.col); RETURN NIL
+				END
+			END;
+			Incl(seen, fd.name);
+			ft := ResolveTypeExpr(fd.type, types, consts, FALSE, Cat3(name^, ".", fd.name^), pending);
+			IF ~T.Ok() THEN
+				IF ~lenientFields THEN RETURN NIL END;
+				saved := T.err; T.Reset();
+				ft := T.NewUnsupported(Cat3(name^, ".", fd.name^), saved.msg)
+			END;
+			IF (ft IS T.Array) & ft(T.Array).open THEN T.FailS("record fields cannot be open arrays", fd.line, fd.col); RETURN NIL END;
+			r.fields.Add(T.NewField(fd.name, ft))
+		END;
+		RETURN r
+	END ResolveRecord;
+
+	PROCEDURE ResolveTypeExpr* (t: A.TypeExpr; types, consts: Map; allowOpen: BOOLEAN; owner: Str; pending: A.List): T.Type;
+		VAR found: ANYPTR; n: Str; params: A.List; seen: Map; i: INTEGER; prm: A.Param; pt, ret, res: T.Type;
+			b: Builder; ptr: T.Pointer; pd: Pending; tn: A.NamedType;
+	BEGIN
+		IF owner = NIL THEN owner := S("") END;
+		WITH t: A.NamedType DO
+			n := t.name; found := types.Get(n^);
+			IF found # NIL THEN
+				IF found IS T.Unsupported THEN
+					b := ObvStr.NewBuilder(); b.Add("type "); b.AddStr(n); b.Add(" is not supported: ");
+					b.AddStr(found(T.Unsupported).reason); T.FailB(b, t.line, t.col); RETURN NIL
+				END;
+				RETURN found(T.Type)
+			END;
+			IF n^ = "INTEGER" THEN RETURN T.intT
+			ELSIF n^ = "BOOLEAN" THEN RETURN T.boolT
+			ELSIF n^ = "CHAR" THEN RETURN T.charT
+			ELSIF n^ = "SET" THEN RETURN T.setT
+			ELSIF (n^ = "REAL") OR (n^ = "LONGREAL") THEN RETURN T.realT
+			ELSIF (n^ = "LONGINT") OR (n^ = "ADDRESS") OR (n^ = "BYTE") THEN RETURN T.intT
+			END;
+			T.FailB(Msg("unknown type ", n, ""), t.line, t.col); RETURN NIL
+		| t: A.ProcType DO
+			params := A.NewList(); seen := NewSet();
+			FOR i := 0 TO t.params.len - 1 DO
+				prm := t.params.Get(i)(A.Param);
+				IF seen.Has(prm.name^) THEN T.FailB(Msg("duplicate formal parameter ", prm.name, ""), prm.line, prm.col); RETURN NIL END;
+				Incl(seen, prm.name);
+				pt := ResolveTypeExpr(prm.type, types, consts, TRUE, Cat3(owner^, ".", prm.name^), pending);
+				IF ~T.Ok() THEN RETURN NIL END;
+				IF pt IS T.Unsupported THEN
+					b := ObvStr.NewBuilder(); b.Add("unsupported parameter type: "); b.AddStr(pt(T.Unsupported).reason);
+					T.FailB(b, prm.line, prm.col); RETURN NIL
+				END;
+				params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col))
+			END;
+			ret := NIL;
+			IF t.returnType # NIL THEN
+				ret := ResolveTypeExpr(t.returnType, types, consts, FALSE, Cat(owner^, ".result"), pending);
+				IF ~T.Ok() THEN RETURN NIL END
+			END;
+			IF (owner^ # "") & ~Has(owner^, ".") & ~Has(owner^, " ") THEN n := owner ELSE n := S("PROCEDURE") END;
+			RETURN T.NewProc(n, params, ret)
+		| t: A.ArrayType DO RETURN ResolveArray(t, types, consts, allowOpen, owner, pending)
+		| t: A.RecordType DO RETURN ResolveRecord(t, types, consts, owner, pending)
+		| t: A.PointerType DO
+			IF owner^ # "" THEN ptr := T.NewPointer(owner)
+			ELSE b := ObvStr.NewBuilder(); b.Add("POINTER at "); PosStr(b, t.line, t.col); ptr := T.NewPointer(b.Done())
+			END;
+			IF (t.target IS A.NamedType) & ~types.Has(t.target(A.NamedType).name^) THEN
+				tn := t.target(A.NamedType);
+				IF pending = NIL THEN T.FailB(Msg("unknown pointer base type ", tn.name, ""), tn.line, tn.col); RETURN NIL END;
+				NEW(pd); pd.ptr := ptr; pd.target := tn; pending.Add(pd);
+				RETURN ptr
+			END;
+			IF owner^ # "" THEN n := Cat(owner^, "^") ELSE n := S("") END;
+			res := ResolveTypeExpr(t.target, types, consts, FALSE, n, pending); IF ~T.Ok() THEN RETURN NIL END;
+			IF res IS T.Pointer THEN T.FailS("pointer to pointer is not Oberon-07", t.line, t.col); RETURN NIL END;
+			IF ~(res IS T.Record) THEN
+				T.FailS("only pointers to records are supported (Oberon-07 pointer base types are records)", t.line, t.col);
+				RETURN NIL
+			END;
+			ptr.target := res(T.Record);
+			RETURN ptr
+		ELSE
+			T.FailS("unsupported type expression", t.line, t.col); RETURN NIL
+		END
+	END ResolveTypeExpr;
+
+	PROCEDURE ResolvePending (pd: Pending; types: Map);
+		VAR r: ANYPTR;
+	BEGIN
+		r := types.Get(pd.target.name^);
+		IF r = NIL THEN T.FailB(Msg("unknown pointer base type ", pd.target.name, ""), pd.target.line, pd.target.col); RETURN END;
+		IF (r IS T.Pointer) OR ~(r IS T.Record) THEN
+			T.FailS("only pointers to records are supported (Oberon-07 pointer base types are records)", pd.target.line, pd.target.col);
+			RETURN
+		END;
+		pd.ptr.target := r(T.Record)
+	END ResolvePending;
+
+	PROCEDURE ResolveTypeSection* (decls: A.List; types, consts: Map; IN prefix: ARRAY OF CHAR; onError: ErrHandler);
+		VAR pending, unresolved: A.List; i, j: INTEGER; td: A.TypeDecl; t: T.Type; e: ObvErrors.Error;
+			k: ObvMap.Key; v: ANYPTR; x: LONGINT; hit: BOOLEAN;
+	BEGIN
+		pending := A.NewList();
+		FOR i := 0 TO decls.len - 1 DO
+			td := decls.Get(i)(A.TypeDecl);
+			t := ResolveTypeExpr(td.type, types, consts, FALSE, Cat(prefix, td.name^), pending);
+			IF T.Ok() THEN types.Put(td.name^, t)
+			ELSIF onError = NIL THEN RETURN
+			ELSE e := T.err; T.Reset(); onError.Handle(td.name, e)
+			END
+		END;
+		unresolved := A.NewList();
+		FOR i := 0 TO pending.len - 1 DO
+			ResolvePending(pending.Get(i)(Pending), types);
+			IF ~T.Ok() THEN
+				IF onError = NIL THEN RETURN END;
+				T.Reset(); unresolved.Add(pending.Get(i)(Pending).ptr)
+			END
+		END;
+		IF unresolved.len > 0 THEN
+			FOR i := 0 TO types.Slots() - 1 DO
+				IF types.At(i, k, v, x) THEN
+					hit := FALSE; FOR j := 0 TO unresolved.len - 1 DO IF unresolved.Get(j) = v THEN hit := TRUE END END;
+					IF hit THEN types.Put(k^, T.NewUnsupported(S(k^), S("pointer base type cannot be resolved"))) END
+				END
+			END
+		END
+	END ResolveTypeSection;
+
+	(* --- аннотации ----------------------------------------------------- *)
+
+	PROCEDURE Lower (ch: CHAR): CHAR;
+	BEGIN
+		RETURN ObvStr.Lower(ch)
+	END Lower;
+
+	PROCEDURE MatchWord (IN s: ARRAY OF CHAR; VAR i: INTEGER; IN w: ARRAY OF CHAR): BOOLEAN;
+	(* w без учёта регистра; пробел в w — \s+ *)
+		VAR j, k: INTEGER;
+	BEGIN
+		j := i; k := 0;
+		WHILE w[k] # 0X DO
+			IF w[k] = " " THEN
+				IF ~ObvStr.IsSpace(s[j]) THEN RETURN FALSE END;
+				WHILE ObvStr.IsSpace(s[j]) DO INC(j) END
+			ELSE
+				IF Lower(s[j]) # w[k] THEN RETURN FALSE END;
+				INC(j)
+			END;
+			INC(k)
+		END;
+		i := j;
+		RETURN TRUE
+	END MatchWord;
+
+	PROCEDURE ClauseHead (IN s: ARRAY OF CHAR; OUT kw: ARRAY OF CHAR; OUT rest: INTEGER): BOOLEAN;
+	(* _CLAUSE_RE на строке без краевых пробелов: kw — нормализованное слово, rest — начало хвоста *)
+		CONST words = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma|";
+		VAR w: ARRAY 32 OF CHAR; i, k, n: INTEGER; ws: ARRAY 256 OF CHAR;
+	BEGIN
+		ws := words; k := 0;
+		WHILE ws[k] # 0X DO
+			n := 0; WHILE ws[k] # "|" DO w[n] := ws[k]; INC(n); INC(k) END; w[n] := 0X; INC(k);
+			i := 0;
+			IF MatchWord(s, i, w) THEN
+				WHILE ObvStr.IsSpace(s[i]) DO INC(i) END;
+				IF s[i] = ":" THEN
+					INC(i); WHILE ObvStr.IsSpace(s[i]) DO INC(i) END;
+					kw := w$; rest := i;
+					RETURN TRUE
+				END
+			END
+		END;
+		RETURN FALSE
+	END ClauseHead;
+
+	PROCEDURE StripStr (IN s: ARRAY OF CHAR; from, to: INTEGER): Str;
+	BEGIN
+		WHILE (from < to) & ObvStr.IsSpace(s[from]) DO INC(from) END;
+		WHILE (to > from) & ObvStr.IsSpace(s[to - 1]) DO DEC(to) END;
+		RETURN ObvStr.Sub(s, from, to - from)
+	END StripStr;
+
+	PROCEDURE SplitAnnotation* (blk: A.Annotation): A.List;
+	(** split_annotation: список RawClause; ошибка — T.Fail. *)
+		VAR out: A.List; cur: RawClause; c: Str; i, start, idx, rest, n: INTEGER; text: Str; kw: ARRAY 32 OF CHAR;
+			b: Builder;
+	BEGIN
+		out := A.NewList(); cur := NIL; c := blk.content; n := ObvStr.Len(c^);
+		i := 0; idx := 0;
+		WHILE i < n DO
+			start := i;
+			WHILE (i < n) & ~ObvStr.IsLineBreak(c[i]) DO INC(i) END;
+			text := StripStr(c^, start, i);
+			IF i < n THEN
+				IF (c[i] = 0DX) & (i + 1 < n) & (c[i + 1] = 0AX) THEN INC(i) END;
+				INC(i)
+			END;
+			IF text^ # "" THEN
+				IF ClauseHead(text^, kw, rest) THEN
+					IF cur # NIL THEN out.Add(cur) END;
+					NEW(cur); cur.keyword := S(kw); cur.text := StripStr(text^, rest, ObvStr.Len(text^)); cur.line := blk.line + idx
+				ELSE
+					IF cur = NIL THEN
+						T.FailS("annotation must start with a clause keyword (requires/ensures/...)", blk.line + idx, blk.col);
+						RETURN out
+					END;
+					b := ObvStr.NewBuilder(); b.AddStr(cur.text); b.Char(" "); b.AddStr(text);
+					c := b.Done(); cur.text := StripStr(c^, 0, ObvStr.Len(c^)); c := blk.content
+				END
+			END;
+			INC(idx)
+		END;
+		IF cur # NIL THEN out.Add(cur) END;
+		RETURN out
+	END SplitAnnotation;
+
+	(* --- проверка выражений спецификаций ------------------------------- *)
+
+	PROCEDURE SpecCount (fn: SpecFunction; got: INTEGER; e: A.Expr);
+		VAR b: Builder;
+	BEGIN
+		b := Msg("specification function ", fn.name, " expects "); b.Int(fn.params.len); b.Add(" argument(s), got ");
+		b.Int(got); T.FailB(b, e.line, e.col)
+	END SpecCount;
+
+	PROCEDURE CheckRec (VAR c: Chk; e: A.Expr; inOld: BOOLEAN; bound: Map);
+		VAR i: INTEGER; se: A.SetElem; inner: Map; b: Builder; dup: BOOLEAN; name: Str; fn: SpecFunction;
+			cal: A.Field; a0: A.Expr;
+	BEGIN
+		IF ~T.Ok() THEN RETURN END;
+		WITH e: A.IntLit DO
+		| e: A.BoolLit DO
+		| e: A.CharLit DO
+		| e: A.StrLit DO
+		| e: A.NilLit DO
+		| e: A.RealLit DO
+		| e: A.Deref DO CheckRec(c, e.base, inOld, bound)
+		| e: A.TypeGuard DO CheckRec(c, e.base, inOld, bound)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); CheckRec(c, se.first, inOld, bound);
+				IF se.last # NIL THEN CheckRec(c, se.last, inOld, bound) END
+			END
+		| e: A.Ident DO
+			IF bound.Has(e.name^) OR c.allowed.Has(e.name^) THEN RETURN END;
+			b := ObvStr.NewBuilder();
+			IF c.localNames.Has(e.name^) THEN b.Add("local variable "); b.Repr(e.name^); b.Add(" may not be referenced in ")
+			ELSE b.Add("unknown identifier "); b.Repr(e.name^); b.Add(" in ")
+			END;
+			b.AddStr(c.where); T.FailB(b, e.line, e.col)
+		| e: A.QuantExpr DO
+			IF (e.kind^ # "forall") & (e.kind^ # "exists") THEN
+				b := Msg("unknown quantifier ", e.kind, " in "); b.AddStr(c.where); T.FailB(b, e.line, e.col); RETURN
+			END;
+			dup := FALSE; FOR i := 0 TO e.vars.len - 1 DO IF e.vars.Index(e.vars.Get(i)^) # i THEN dup := TRUE END END;
+			IF (e.vars.len = 0) OR dup THEN
+				T.FailS("quantifier bound variables must be distinct and non-empty", e.line, e.col); RETURN
+			END;
+			FOR i := 0 TO e.vars.len - 1 DO
+				IF c.spec.Has(e.vars.Get(i)^) THEN
+					T.FailB(Msg("quantifier variable ", e.vars.Get(i), " collides with a specification function"), e.line, e.col);
+					RETURN
+				END
+			END;
+			inner := ObvScopes.CopyMap(bound);
+			FOR i := 0 TO e.vars.len - 1 DO Incl(inner, e.vars.Get(i)) END;
+			CheckRec(c, e.domain, inOld, inner); CheckRec(c, e.body, inOld, inner)
+		| e: A.ResultExpr DO
+			IF ~c.allowResult THEN b := ObvStr.NewBuilder(); b.Add("'result' is not allowed in "); b.AddStr(c.where); T.FailB(b, e.line, e.col)
+			ELSIF inOld THEN T.FailS("'result' cannot appear inside 'old(...)'", e.line, e.col)
+			END
+		| e: A.OldExpr DO
+			IF ~c.allowOld THEN b := ObvStr.NewBuilder(); b.Add("'old' is not allowed in "); b.AddStr(c.where); T.FailB(b, e.line, e.col); RETURN END;
+			CheckRec(c, e.inner, TRUE, bound)
+		| e: A.Field DO CheckRec(c, e.base, inOld, bound)
+		| e: A.Index DO CheckRec(c, e.base, inOld, bound); CheckRec(c, e.index, inOld, bound)
+		| e: A.CallExpr DO
+			IF e.callee IS A.Ident THEN name := e.callee(A.Ident).name ELSE name := NIL END;
+			IF (name # NIL) & (name^ = "LEN") THEN
+				IF e.args.len # 1 THEN T.FailS("LEN expects exactly one argument", e.line, e.col); RETURN END;
+				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); RETURN
+			END;
+			IF (name # NIL) & ((name^ = "ORD") OR (name^ = "CHR") OR (name^ = "ABS") OR (name^ = "ODD")) THEN
+				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
+				RETURN
+			END;
+			IF (name # NIL) & ((name^ = "Reach") OR (name^ = "ListLen")) & ~c.spec.Has(name^) THEN
+				IF (e.args.len # 3) OR ~(e.args.Get(2) IS A.Ident) THEN
+					b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(" expects (x, y, field): two pointers and a pointer field name");
+					T.FailB(b, e.line, e.col); RETURN
+				END;
+				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); CheckRec(c, e.args.Get(1)(A.Expr), inOld, bound);
+				RETURN
+			END;
+			IF (name # NIL) & c.spec.Has(name^) THEN
+				fn := c.spec.Get(name^)(SpecFunction);
+				IF e.args.len # fn.params.len THEN SpecCount(fn, e.args.len, e); RETURN END;
+				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
+				RETURN
+			END;
+			IF (e.callee IS A.Field) & (e.callee(A.Field).base IS A.Ident) & (e.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
+				cal := e.callee(A.Field);
+				IF ~c.system THEN T.FailS("SYSTEM is not imported in this module", e.line, e.col); RETURN END;
+				IF cal.name^ = "GET" THEN
+					IF e.args.len # 1 THEN T.FailS("SYSTEM.GET in a specification expects exactly one address argument", e.line, e.col); RETURN END;
+					CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); RETURN
+				END;
+				IF e.args.len > 0 THEN a0 := e.args.Get(0)(A.Expr) ELSE a0 := NIL END;
+				IF cal.name^ = "SIZE" THEN
+					IF (e.args.len # 1) OR ~(a0 IS A.Ident) OR ~c.typeNames.Has(a0(A.Ident).name^) THEN
+						T.FailS("SYSTEM.SIZE expects a known type name", e.line, e.col)
+					END;
+					RETURN
+				END;
+				IF cal.name^ = "VAL" THEN
+					IF (e.args.len # 2) OR ~(a0 IS A.Ident) OR ~c.typeNames.Has(a0(A.Ident).name^) THEN
+						T.FailS("SYSTEM.VAL expects a known type name and a value expression", e.line, e.col); RETURN
+					END;
+					CheckRec(c, e.args.Get(1)(A.Expr), inOld, bound); RETURN
+				END;
+				b := ObvStr.NewBuilder(); b.Add("SYSTEM."); b.AddStr(cal.name);
+				b.Add(" is not allowed in specifications (only GET/SIZE/VAL are supported)"); T.FailB(b, e.line, e.col);
+				RETURN
+			END;
+			T.FailS("user-defined function calls in specifications are not supported in this prototype (only declared specification helpers are allowed)", e.line, e.col)
+		| e: A.BinOp DO CheckRec(c, e.left, inOld, bound); CheckRec(c, e.right, inOld, bound)
+		| e: A.UnOp DO CheckRec(c, e.operand, inOld, bound)
+		ELSE
+			b := ObvStr.NewBuilder(); b.Add("unsupported expression in "); b.AddStr(c.where); T.FailB(b, e.line, e.col)
+		END
+	END CheckRec;
+
+	PROCEDURE CheckContractExpr* (e: A.Expr; allowed, localNames: Map; allowOld, allowResult: BOOLEAN; where: Str;
+		typeNames: Map; system: BOOLEAN; spec: Map);
+	(** _check_contract_expr *)
+		VAR c: Chk;
+	BEGIN
+		c.allowed := allowed; c.localNames := localNames; c.allowOld := allowOld; c.allowResult := allowResult;
+		c.where := where; c.system := system;
+		IF typeNames = NIL THEN c.typeNames := NewSet() ELSE c.typeNames := typeNames END;
+		IF spec = NIL THEN c.spec := ObvMap.New() ELSE c.spec := spec END;
+		CheckRec(c, e, FALSE, NewSet())
+	END CheckContractExpr;
+
+	(* --- вывод типа определений ---------------------------------------- *)
+
+	PROCEDURE SpecComparable (a, b: T.Type): BOOLEAN;
+	BEGIN
+		IF (a IS T.Prim) & (b IS T.Prim) THEN RETURN a.kind = b.kind END;
+		IF (a IS T.Array) & (b IS T.Array) THEN
+			IF (a(T.Array).elem IS T.Record) OR (b(T.Array).elem IS T.Record) THEN RETURN FALSE END;
+			RETURN a(T.Array).elem.kind = b(T.Array).elem.kind
+		END;
+		RETURN FALSE
+	END SpecComparable;
+
+	PROCEDURE SpecSameType* (a, b: T.Type): BOOLEAN;
+		VAR x, y: T.Array;
+	BEGIN
+		IF (a IS T.Prim) & (b IS T.Prim) THEN RETURN a.kind = b.kind END;
+		IF (a IS T.Array) & (b IS T.Array) THEN
+			x := a(T.Array); y := b(T.Array);
+			IF (x.elem IS T.Record) OR (y.elem IS T.Record) THEN
+				RETURN (x.elem = y.elem) & (x.open = y.open) & (x.open OR (x.length = y.length))
+			END;
+			RETURN (x.elem.kind = y.elem.kind) & (x.open = y.open) & (x.open OR (x.length = y.length))
+		END;
+		RETURN a = b
+	END SpecSameType;
+
+	PROCEDURE InferSpecType* (e: A.Expr; env: Map; spec: Map; where: Str): T.Type;
+		VAR b: Builder; i: INTEGER; dup: BOOLEAN; env2: Map; dt, bt, base, idx, at, l, r, opd: T.Type; f: T.Field;
+			fn: SpecFunction; prm: T.Param; arg: A.Expr; op: Str; x: ANYPTR;
+
+		PROCEDURE Is (t: T.Type; k: INTEGER): BOOLEAN;
+		BEGIN
+			RETURN T.IsPrimKind(t, k)
+		END Is;
+
+	BEGIN
+		WITH e: A.IntLit DO RETURN T.intT
+		| e: A.BoolLit DO RETURN T.boolT
+		| e: A.CharLit DO RETURN T.charT
+		| e: A.Ident DO
+			x := env.Get(e.name^);
+			IF x = NIL THEN
+				b := Msg("unknown identifier ", e.name, " in "); b.AddStr(where); T.FailB(b, e.line, e.col); RETURN NIL
+			END;
+			RETURN x(T.Type)
+		| e: A.QuantExpr DO
+			dup := FALSE; FOR i := 0 TO e.vars.len - 1 DO IF e.vars.Index(e.vars.Get(i)^) # i THEN dup := TRUE END END;
+			IF (e.vars.len = 0) OR dup THEN T.FailS("quantifier bound variables must be distinct and non-empty", e.line, e.col); RETURN NIL END;
+			FOR i := 0 TO e.vars.len - 1 DO
+				IF spec.Has(e.vars.Get(i)^) THEN
+					T.FailB(Msg("quantifier variable ", e.vars.Get(i), " collides with a specification function"), e.line, e.col);
+					RETURN NIL
+				END
+			END;
+			env2 := ObvScopes.CopyMap(env);
+			FOR i := 0 TO e.vars.len - 1 DO env2.Put(e.vars.Get(i)^, T.intT) END;
+			dt := InferSpecType(e.domain, env2, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			bt := InferSpecType(e.body, env2, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			IF ~Is(dt, T.bool) THEN T.FailS("quantifier domain must be BOOLEAN", e.domain.line, e.domain.col); RETURN NIL END;
+			IF ~Is(bt, T.bool) THEN T.FailS("quantifier body must be BOOLEAN", e.body.line, e.body.col); RETURN NIL END;
+			RETURN T.boolT
+		| e: A.Field DO
+			base := InferSpecType(e.base, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			IF ~(base IS T.Record) THEN T.FailB(Msg("field ", e.name, " is selected from a non-record value"), e.line, e.col); RETURN NIL END;
+			f := base(T.Record).FieldOf(e.name^); IF ~T.Ok() THEN RETURN NIL END;
+			IF f = NIL THEN
+				b := ObvStr.NewBuilder(); b.Add("record "); b.Repr(base.name^); b.Add(" has no field "); b.Repr(e.name^);
+				T.FailB(b, e.line, e.col); RETURN NIL
+			END;
+			RETURN f.type
+		| e: A.Index DO
+			base := InferSpecType(e.base, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			idx := InferSpecType(e.index, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			IF ~(base IS T.Array) THEN T.FailS("index selection requires an array", e.line, e.col); RETURN NIL END;
+			IF ~Is(idx, T.int) THEN T.FailS("array index must have type INTEGER", e.index.line, e.index.col); RETURN NIL END;
+			RETURN base(T.Array).elem
+		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "LEN") THEN
+				IF e.args.len # 1 THEN T.FailS("LEN expects one argument", e.line, e.col); RETURN NIL END;
+				arg := e.args.Get(0)(A.Expr);
+				at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				IF ~(at IS T.Array) THEN T.FailS("LEN expects an array argument", arg.line, arg.col); RETURN NIL END;
+				RETURN T.intT
+			END;
+			IF (e.callee IS A.Ident) & spec.Has(e.callee(A.Ident).name^) THEN
+				fn := spec.Get(e.callee(A.Ident).name^)(SpecFunction);
+				IF e.args.len # fn.params.len THEN SpecCount(fn, e.args.len, e); RETURN NIL END;
+				FOR i := 0 TO e.args.len - 1 DO
+					prm := fn.params.Get(i)(T.Param); arg := e.args.Get(i)(A.Expr);
+					at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+					IF ~T.ParamAccepts(prm.type, at) THEN
+						b := Msg("argument for ", prm.name, " of specification function "); b.Repr(fn.name^);
+						b.Add(": expected "); T.Ref(prm.type, b); b.Add(", got "); T.Ref(at, b);
+						T.FailB(b, arg.line, arg.col); RETURN NIL
+					END
+				END;
+				RETURN fn.ret
+			END;
+			b := ObvStr.NewBuilder(); b.Add("only LEN and declared specification helpers may be called in "); b.AddStr(where);
+			T.FailB(b, e.line, e.col); RETURN NIL
+		| e: A.BinOp DO
+			l := InferSpecType(e.left, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			r := InferSpecType(e.right, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			op := e.op;
+			IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "DIV") OR (op^ = "MOD") THEN
+				IF ~(Is(l, T.int) & Is(r, T.int)) THEN T.FailB(Msg("operator ", op, " requires INTEGER operands"), e.line, e.col); RETURN NIL END;
+				RETURN T.intT
+			END;
+			IF (op^ = "&") OR (op^ = "OR") OR (op^ = "->") THEN
+				IF ~(Is(l, T.bool) & Is(r, T.bool)) THEN T.FailB(Msg("operator ", op, " requires BOOLEAN operands"), e.line, e.col); RETURN NIL END;
+				RETURN T.boolT
+			END;
+			IF (op^ = "<") OR (op^ = "<=") OR (op^ = ">") OR (op^ = ">=") THEN
+				IF ~(Is(l, T.int) & Is(r, T.int)) THEN T.FailB(Msg("operator ", op, " requires INTEGER operands"), e.line, e.col); RETURN NIL END;
+				RETURN T.boolT
+			END;
+			IF (op^ = "=") OR (op^ = "#") THEN
+				IF ~SpecComparable(l, r) THEN T.FailB(Msg("operator ", op, " requires compatible operands"), e.line, e.col); RETURN NIL END;
+				RETURN T.boolT
+			END;
+			b := Msg("operator ", op, " is not supported in "); b.AddStr(where); T.FailB(b, e.line, e.col); RETURN NIL
+		| e: A.UnOp DO
+			opd := InferSpecType(e.operand, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+			IF e.op^ = "-" THEN
+				IF ~Is(opd, T.int) THEN T.FailS("unary '-' requires an INTEGER operand", e.line, e.col); RETURN NIL END;
+				RETURN T.intT
+			END;
+			IF e.op^ = "~" THEN
+				IF ~Is(opd, T.bool) THEN T.FailS("unary '~' requires a BOOLEAN operand", e.line, e.col); RETURN NIL END;
+				RETURN T.boolT
+			END;
+			b := Msg("operator ", e.op, " is not supported in "); b.AddStr(where); T.FailB(b, e.line, e.col); RETURN NIL
+		ELSE
+			IF (e IS A.StrLit) & (ObvStr.Len(e(A.StrLit).value^) = 1) THEN RETURN T.charT END;
+			b := ObvStr.NewBuilder(); b.Add("expression is not allowed in "); b.AddStr(where); T.FailB(b, e.line, e.col);
+			RETURN NIL
+		END
+	END InferSpecType;
+
+	(* --- контракты ----------------------------------------------------- *)
+
+	PROCEDURE BuildContract* (procName: Str; blocks, params: A.List; globalNames, consts, localNames: Map; hasResult: BOOLEAN;
+		typeNames: Map; system: BOOLEAN; spec: Map; rename: Map): A.Contract;
+	(** build_contract *)
+		VAR c: A.Contract; i, j, k: INTEGER; blk: A.Annotation; clauses: A.List; cl: RawClause; e: A.Expr;
+			err: ObvErrors.Error; allowed: Map; b: Builder; where: Str;
+	BEGIN
+		c := NewContract();
+		FOR i := 0 TO blocks.len - 1 DO
+			blk := blocks.Get(i)(A.Annotation);
+			clauses := SplitAnnotation(blk); IF ~T.Ok() THEN RETURN c END;
+			FOR j := 0 TO clauses.len - 1 DO
+				cl := clauses.Get(j)(RawClause);
+				IF (cl.keyword^ # "function") & (cl.keyword^ # "definition") THEN
+					IF (cl.keyword^ # "requires") & (cl.keyword^ # "ensures") THEN
+						T.FailB(Msg("annotation keyword ", cl.keyword, " is not supported in the Phase-1 prototype"), cl.line, blk.col);
+						RETURN c
+					END;
+					IF cl.text^ = "" THEN
+						b := ObvStr.NewBuilder(); b.Add("empty "); b.AddStr(cl.keyword); b.Add(" clause");
+						T.FailB(b, cl.line, blk.col); RETURN c
+					END;
+					ObvO7Parse.ParseSpecExpression(cl.text, cl.line, e, err);
+					IF err # NIL THEN ParseErr(err); RETURN c END;
+					IF (rename # NIL) & (rename.Count() > 0) THEN ObvScopes.RenameExpr(e, rename) END;
+					allowed := NewSet();
+					FOR k := 0 TO params.len - 1 DO Incl(allowed, params.Get(k)(T.Param).name) END;
+					InclKeys(allowed, globalNames); InclKeys(allowed, consts);
+					b := ObvStr.NewBuilder(); b.AddStr(cl.keyword); b.Add(" of "); b.AddStr(procName); where := b.Done();
+					IF cl.keyword^ = "requires" THEN
+						CheckContractExpr(e, allowed, localNames, FALSE, FALSE, where, typeNames, system, spec);
+						IF ~T.Ok() THEN RETURN c END;
+						c.requires.Add(e)
+					ELSE
+						CheckContractExpr(e, allowed, localNames, TRUE, hasResult, where, typeNames, system, spec);
+						IF ~T.Ok() THEN RETURN c END;
+						c.ensures.Add(e);
+						IF blk.target # NIL THEN c.summaryEnsures.Add(e) END
+					END
+				END
+			END
+		END;
+		RETURN c
+	END BuildContract;
+
+END ObvSemCore.

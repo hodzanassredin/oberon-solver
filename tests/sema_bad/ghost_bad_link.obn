@@ -1,0 +1,5 @@
+MODULE M;
+TYPE P = POINTER TO PD; PD = RECORD next: P; n: INTEGER END;
+  T = POINTER TO TD; TD = RECORD trailer: P END;
+(*@ ghost field P.owner: T links: n roots: trailer *)
+END M.

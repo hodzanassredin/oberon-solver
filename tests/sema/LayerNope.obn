@@ -1,0 +1,33 @@
+
+MODULE C;
+  TYPE N* = POINTER TO ND; ND* = RECORD v*: INTEGER; next*: N END;
+  VAR a: ARRAY 10 OF INTEGER;
+
+  PROCEDURE Get(i: INTEGER): INTEGER;
+  BEGIN RETURN a[i]
+  END Get;
+
+  PROCEDURE Use*(): INTEGER;
+  BEGIN RETURN Get(3)
+  END Use;
+
+  PROCEDURE UseBad*(): INTEGER;
+  BEGIN RETURN Get(12)
+  END UseBad;
+
+  PROCEDURE Make(k: INTEGER): N;
+    VAR n: N;
+  BEGIN IF k > 0 THEN n := Make(k - 1) ELSE NEW(n) END
+    RETURN n
+  END Make;
+
+  PROCEDURE Size(k: INTEGER): INTEGER;
+    VAR r: INTEGER;
+  BEGIN IF k > 0 THEN r := Size(k - 1) + 0 ELSE r := 5 END
+    RETURN r
+  END Size;
+
+  PROCEDURE Pick*(k: INTEGER): INTEGER;
+  BEGIN RETURN a[Size(k)]
+  END Pick;
+END C.

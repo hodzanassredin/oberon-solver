@@ -1,0 +1,3 @@
+MODULE M;
+CONST a = 1; b = TRUE; c = a = b;
+END M.

@@ -1,0 +1,1 @@
+2:27: error: unsupported clause 'requires' in a module annotation; only 'module invariant: P' and 'global invariant: P' are allowed here

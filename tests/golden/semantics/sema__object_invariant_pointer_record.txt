@@ -1,0 +1,1 @@
+1:43: error: object invariant: 'R' is not a pointer-to-record type of this module

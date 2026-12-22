@@ -1,0 +1,12 @@
+module Functions
+pure clause AddOne 9 requires: (x >= 0)
+pure clause AddOne 11 ensures: (result = (x + 1))
+proc AddOne [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  local r: INTEGER
+  requires: (x >= 0)
+  ensures: (result = (x + 1))
+  modifies: 
+  assert 9:3 precondition
+  assert 11:3 postcondition

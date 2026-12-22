@@ -1,0 +1,1 @@
+7:16: error: call of 'Invariant' through a field designator is not supported: Oberon-07 has no type-bound procedures, and procedure variables are not supported

@@ -1,0 +1,1 @@
+3:1: error: specification function declarations are incomplete: definition without signature for 'F'

@@ -1,0 +1,12 @@
+(* Layer for UseFiles: module invariant and contracts of Files. *)
+(*@ module invariant: (0 <= count) & (count <= Max) *)
+(*@ global invariant: count >= 0 *)
+(*@ procedure Files.Status
+      ensures: (result = OK) OR (result = EOF) OR (result = IOERROR) OR (result = UTF8ERROR) *)
+(*@ procedure Files.ReadInt
+      ensures: TRUE *)
+(*@ procedure Files.Open
+      requires: LEN(name) > 0
+      ensures: TRUE *)
+(*@ procedure Load
+      requires: LEN(name) > 0 *)

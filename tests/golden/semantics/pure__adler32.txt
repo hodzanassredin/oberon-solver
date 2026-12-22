@@ -1,0 +1,81 @@
+module Adler32
+pure clause Checksum 60 ensures: (a = SumA(s, 0, 1, 0))
+pure clause Checksum 61 ensures: (b = SumB(s, 0, 1, 0))
+pure clause Checksum 62 ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
+pure clause ChecksumBlocked 94 ensures: (a = SumA(s, 0, 1, 0))
+pure clause ChecksumBlocked 95 ensures: (b = SumB(s, 0, 1, 0))
+pure clause ChecksumBlocked 96 ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
+pure loop SumA 25:3 [LEN(s) - i | i - 0 + 1] chosen LEN(s) - i
+pure loop SumB 39:3 [LEN(s) - i | i - 0 + 1] chosen LEN(s) - i
+pure loop Checksum 52:3 [LEN(s) - i] chosen LEN(s) - i
+pure loop ChecksumBlocked 75:3 [LEN(s) - i] chosen LEN(s) - i
+pure loop ChecksumBlocked 81:5 [stop - i] chosen stop - i
+const M: INTEGER = 65521
+proc SumA [exported] [entry] [helper]
+  param s: ARRAY OF CHAR
+  param i0: INTEGER
+  param a0: INTEGER
+  param b0: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local a: INTEGER
+  local b: INTEGER
+  modifies: 
+  loop WHILE 25:3 invariants 1 decreases (LEN(s) - i)
+    assert 26:9 loop invariant
+proc SumB [exported] [entry] [helper]
+  param s: ARRAY OF CHAR
+  param i0: INTEGER
+  param a0: INTEGER
+  param b0: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local a: INTEGER
+  local b: INTEGER
+  modifies: 
+  loop WHILE 39:3 invariants 1 decreases (LEN(s) - i)
+    assert 40:9 loop invariant
+proc Checksum [exported] [entry]
+  param s: ARRAY OF CHAR
+  param VAR a: INTEGER
+  param VAR b: INTEGER
+  local i: INTEGER
+  ensures: (a = SumA(s, 0, 1, 0))
+  ensures: (b = SumB(s, 0, 1, 0))
+  ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
+  modifies: 
+  loop WHILE 52:3 invariants 3 decreases (LEN(s) - i)
+    assert 53:9 loop invariant
+    assert 54:5 loop invariant
+    assert 55:5 loop invariant
+  assert 60:3 postcondition
+  assert 61:3 postcondition
+  assert 62:3 postcondition
+proc ChecksumBlocked [exported] [entry]
+  param s: ARRAY OF CHAR
+  param VAR a: INTEGER
+  param VAR b: INTEGER
+  local i: INTEGER
+  local start: INTEGER
+  local stop: INTEGER
+  ensures: (a = SumA(s, 0, 1, 0))
+  ensures: (b = SumB(s, 0, 1, 0))
+  ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
+  modifies: 
+  loop WHILE 75:3 invariants 3 decreases (LEN(s) - i)
+    assert 76:9 loop invariant
+    assert 77:5 loop invariant
+    assert 78:5 loop invariant
+    loop WHILE 81:5 invariants 5 decreases (stop - i)
+      assert 82:13 loop invariant
+      assert 83:7 loop invariant
+      assert 84:7 loop invariant
+      assert 85:7 loop invariant
+      assert 86:7 loop invariant
+  assert 94:3 postcondition
+  assert 95:3 postcondition
+  assert 96:3 postcondition
+spec function SumA helper(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER
+  derived: SumA(s, i0, a0, b0) = SumA$loop(s, (a0 MOD M), (b0 MOD M), i0); SumA$loop(s, a, b, i) = IF ((0 <= i) & (i < LEN(s))) THEN SumA$loop(s, ((a + ORD(s[i])) MOD M), ((b + ((a + ORD(s[i])) MOD M)) MOD M), (i + 1)) ELSE a
+spec function SumB helper(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER
+  derived: SumB(s, i0, a0, b0) = SumB$loop(s, (a0 MOD M), (b0 MOD M), i0); SumB$loop(s, a, b, i) = IF ((0 <= i) & (i < LEN(s))) THEN SumB$loop(s, ((a + ORD(s[i])) MOD M), ((b + ((a + ORD(s[i])) MOD M)) MOD M), (i + 1)) ELSE b

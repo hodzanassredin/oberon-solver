@@ -1,0 +1,1 @@
+8:26: error: helper 'H' is not pure: it calls 'F', which is not a helper (only the builtins ABS, ASR, LEN, LSL, ODD, ORD and other pure helper functions may be called)

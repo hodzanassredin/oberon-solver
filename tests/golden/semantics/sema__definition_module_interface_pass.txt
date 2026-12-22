@@ -1,0 +1,1 @@
+2:1: error: a DEFINITION module is an interface; pass it with --stubs

@@ -1,0 +1,122 @@
+module UseCF
+import CF stub
+const CF.nestedIdLen: INTEGER = 5
+const CF.INT: INTEGER = 3
+const CF.FLOAT: INTEGER = 4
+type CF.Descriptor = ARRAY 500 OF CHAR
+type CF.CF = POINTER ClassFormat.CF TO ClassFormat.CFDesc
+type CF.CFDesc = RECORD ClassFormat.CFDesc END
+type CF.MethodInfo = POINTER ClassFormat.MethodInfo TO ClassFormat.MethodInfoDesc
+type CF.MethodInfoDesc = RECORD ClassFormat.MethodInfoDesc i: INTEGER; curStack: INTEGER; END
+var cf: ClassFormat.CF
+var mi: ClassFormat.MethodInfo
+proc Start [exported] [entry]
+  modifies: cf, mi
+  writes: heap
+proc CF.Init [imported]
+proc CF.addField [imported]
+  param cf: ClassFormat.CF
+  param access: INTEGER
+  param name: ARRAY OF CHAR
+  param desc: ARRAY OF CHAR
+proc CF.addConstField [imported]
+  param cf: ClassFormat.CF
+  param name: ARRAY OF CHAR
+  param desc: ARRAY OF CHAR
+  param val: INTEGER
+proc CF.finalizeMethod [imported]
+  param cf: ClassFormat.CF
+  param mi: ClassFormat.MethodInfo
+proc CF.toFile [imported]
+  param cf: ClassFormat.CF
+  param path: ARRAY OF CHAR
+proc CF.NewCF [imported]
+  param acc: INTEGER
+  param n: ARRAY OF CHAR
+  param sn: ARRAY OF CHAR
+  result: ClassFormat.CF
+  ensures: (result # NIL)
+proc CF.NewMI [imported]
+  param classFormat: ClassFormat.CF
+  param acc: INTEGER
+  param n: ARRAY OF CHAR
+  param desc: ARRAY OF CHAR
+  result: ClassFormat.MethodInfo
+  ensures: (result # NIL)
+proc CF.FixLink [imported]
+  param mi: ClassFormat.MethodInfo
+  param L: INTEGER
+proc CF.FixLinkWith [imported]
+  param mi: ClassFormat.MethodInfo
+  param L0: INTEGER
+  param dst: INTEGER
+proc CF.merged [imported]
+  param mi: ClassFormat.MethodInfo
+  param L0: INTEGER
+  param L1: INTEGER
+  result: INTEGER
+proc CF.putMethodInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+  param owner: ARRAY OF CHAR
+  param name: ARRAY OF CHAR
+  param desc: ARRAY OF CHAR
+  param args: INTEGER
+proc CF.addLineNumber [imported]
+  param mi: ClassFormat.MethodInfo
+  param line: INTEGER
+proc CF.putTypeInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+  param type: ARRAY OF CHAR
+proc CF.putMultiANewArrayInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param desc: ARRAY OF CHAR
+  param dims: INTEGER
+proc CF.putTableSwitchInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param min: INTEGER
+  param max: INTEGER
+  param dflt: INTEGER
+  param nLables: INTEGER
+  param labels: ARRAY OF INTEGER
+proc CF.putIincInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param var: INTEGER
+  param increment: INTEGER
+proc CF.putLdcInsnInt [imported]
+  param mi: ClassFormat.MethodInfo
+  param type: INTEGER
+  param c: INTEGER
+proc CF.putLdcInsnStr [imported]
+  param mi: ClassFormat.MethodInfo
+  param c: ARRAY OF CHAR
+  param add0X: BOOLEAN
+proc CF.putVarInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+  param var: INTEGER
+proc CF.putFieldInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+  param owner: ARRAY OF CHAR
+  param name: ARRAY OF CHAR
+  param desc: ARRAY OF CHAR
+proc CF.putIntInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+  param operand: INTEGER
+proc CF.putJumpInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+  param to: INTEGER
+proc CF.putGotoInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param to: INTEGER
+  param incr: INTEGER
+proc CF.putInsn [imported]
+  param mi: ClassFormat.MethodInfo
+  param opcode: INTEGER
+proc CF.setMaxVars [imported]
+  param mi: ClassFormat.MethodInfo
+  param locals: INTEGER

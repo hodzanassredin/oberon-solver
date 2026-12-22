@@ -1,0 +1,38 @@
+MODULE Texts;
+(* A cut-down Project Oberon Texts for the corpus_layer/Texts.ann layer. *)
+  TYPE
+    Piece = POINTER TO PieceDesc;
+    PieceDesc = RECORD f: INTEGER; off, len: INTEGER; prev, next: Piece END;
+    Text* = POINTER TO TextDesc;
+    TextDesc* = RECORD len*: INTEGER; trailer: Piece; pce: Piece; org: INTEGER END;
+    Buffer* = POINTER TO BufDesc;
+    BufDesc* = RECORD len*: INTEGER; header, last: Piece END;
+
+  PROCEDURE FindPiece(T: Text; pos: INTEGER; VAR org: INTEGER; VAR pce: Piece);
+    VAR p: Piece; porg: INTEGER;
+  BEGIN p := T.pce; porg := T.org;
+    IF pos >= porg THEN
+      WHILE pos >= porg + p.len DO ASSERT(p # NIL); INC(porg, p.len); p := p.next END
+    ELSE p := p.prev; DEC(porg, p.len);
+      WHILE pos < porg DO ASSERT(p # NIL); p := p.prev; DEC(porg, p.len) END
+    END;
+    T.pce := p; T.org := porg; pce := p; org := porg
+  END FindPiece;
+
+  PROCEDURE SplitPiece(p: Piece; off: INTEGER; VAR pr: Piece);
+    VAR q: Piece;
+  BEGIN
+    IF off > 0 THEN NEW(q);
+      q.f := p.f; q.len := p.len - off; q.off := p.off + off;
+      p.len := off;
+      q.next := p.next; p.next := q;
+      q.prev := p; q.next.prev := q;
+      pr := q
+    ELSE pr := p
+    END
+  END SplitPiece;
+
+  PROCEDURE Len*(T: Text): INTEGER;
+  BEGIN RETURN T.len
+  END Len;
+END Texts.

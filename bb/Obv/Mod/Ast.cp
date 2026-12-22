@@ -69,13 +69,14 @@ MODULE ObvAst;
 		Stmt* = POINTER TO ABSTRACT RECORD (Node) END;
 		Assign* = POINTER TO RECORD (Stmt) target*, value*: Expr END;
 		CallStmt* = POINTER TO RECORD (Stmt) callee*: Expr; args*: List END;
-		Assert* = POINTER TO RECORD (Stmt) cond*, trap*: Expr; tag*: Str END;	(** tag = NIL: без тега *)
+		Assert* = POINTER TO RECORD (Stmt) cond*, trap*: Expr; tag*: Str; ghost*: BOOLEAN END;	(** tag = NIL: без тега *)
 		IfBranch* = POINTER TO RECORD cond*: Expr; body*: List END;
 		If* = POINTER TO RECORD (Stmt) branches*: List; elseBody*: List END;
 		LoopAnnotation* = POINTER TO RECORD
 			variant*: Expr;
 			variantLine*, variantCol*: INTEGER;
-			invariants*: List
+			invariants*: List;
+			pureNoVariant*: BOOLEAN	(** M3, pure.py *)
 		END;
 		While* = POINTER TO RECORD (Stmt) cond*: Expr; body*: List; loopAnnotation*: LoopAnnotation END;
 		CaseLabel* = POINTER TO RECORD start*, end*: Expr END;
@@ -92,7 +93,9 @@ MODULE ObvAst;
 			consts*, types*, vars*, body*, annotations*: List;
 			exported*: BOOLEAN;
 			nested*: List;
-			headingOnly*: BOOLEAN
+			headingOnly*: BOOLEAN;
+			sourceName*: Str;	(** M3, scopes.py: имя в источнике у поднятой процедуры *)
+			renameMap*: ANYPTR	(** M3: ObvMap имя -> внутреннее имя (rename_map) *)
 		END;
 
 		Module* = POINTER TO RECORD (Node)

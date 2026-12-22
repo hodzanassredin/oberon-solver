@@ -1,0 +1,1 @@
+5:19: error: helper 'H' is not pure: it assigns to something other than a local variable

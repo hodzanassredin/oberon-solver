@@ -1,0 +1,1 @@
+5:26: error: field 'x' is already inherited from A

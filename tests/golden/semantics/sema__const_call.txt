@@ -1,0 +1,1 @@
+2:11: error: function calls are not allowed in constant expressions

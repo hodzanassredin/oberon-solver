@@ -1,0 +1,7 @@
+
+                MODULE M;
+                TYPE (*@ invariant: RInv *) R = RECORD x: INTEGER END;
+                PROCEDURE RInv(r: R);
+                BEGIN ASSERT(TRUE) END RInv;
+                END M.
+                

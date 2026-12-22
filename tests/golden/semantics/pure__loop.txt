@@ -1,0 +1,14 @@
+module Loop
+pure clause Count 10 requires: (n >= 0)
+pure clause Count 16 ensures: (i = n)
+pure loop Count 12:3 [n - i] chosen n - i
+proc Count [exported] [entry]
+  param n: INTEGER
+  param VAR i: INTEGER
+  requires: (n >= 0)
+  ensures: (i = n)
+  modifies: 
+  assert 10:3 precondition
+  loop WHILE 12:3 invariants 1 decreases (n - i)
+    assert 13:5 loop invariant
+  assert 16:3 postcondition

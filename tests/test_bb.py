@@ -84,6 +84,47 @@ class BlackBoxTest(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertTrue(res.stderr.startswith("tests/parse_bad/unknown_tag.obn:3:22: error: unknown ASSERT role tag"))
 
+    def test_semantics_matches_python_goldens(self) -> None:
+        """M3: ObvCli.Check output is byte-identical to tests/golden/semantics/*.txt
+        (oberon_verifier/semdump.py: examples, --pure, bad and semantic-error
+        inputs, stubs and annotation layers)."""
+        spec = importlib.util.spec_from_file_location("golden", ROOT / "scripts" / "golden.py")
+        golden = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(golden)
+        cases = golden.sema_cases()
+        with tempfile.TemporaryDirectory() as tmp:
+            cmds = []
+            for key, path, flags in cases:
+                args, i = [], 0
+                while i < len(flags):
+                    if flags[i] in ("--stubs", "--annotations"):
+                        args += [flags[i], str(ROOT / flags[i + 1])]
+                        i += 2
+                    else:
+                        args.append(flags[i])
+                        i += 1
+                cmds.append(" ".join([f"ObvCli.Check {path} {tmp}/{key}.txt"] + args))
+            res = obv("run", *cmds)
+            self.assertIn(res.returncode, (0, 1), res.stdout + res.stderr)
+            same = 0
+            for key, _, _ in cases:
+                with self.subTest(key=key):
+                    got = Path(tmp, f"{key}.txt").read_bytes()
+                    want = (golden.SEMA_GOLDEN / f"{key}.txt").read_bytes()
+                    self.assertEqual(got, want)
+                    same += 1
+            self.assertEqual(same, len(cases))
+
+    def test_check_command(self) -> None:
+        res = obv("check", "examples/loop.obn")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, (ROOT / "tests/golden/semantics/examples__loop.txt").read_text(encoding="utf-8"))
+        res = obv("check", "tests/sema/UseDisplay.obn", "--stubs", "corpus_layer/stubs/po")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        res = obv("check", "tests/sema_bad/duplicate_decl.obn")
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual(res.stderr, "tests/sema_bad/duplicate_decl.obn:3:5: error: duplicate declaration of 'n' in this scope\n")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,1 @@
+4:3: error: type R has more than one invariant annotation

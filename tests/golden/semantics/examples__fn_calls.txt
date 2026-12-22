@@ -1,0 +1,19 @@
+module FnCalls
+proc AddOne [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  requires: (x >= 0)
+  ensures: (result = (x + 1))
+  modifies: 
+proc Use [exported] [entry]
+  param y: INTEGER
+  result: INTEGER
+  requires: (y >= 0)
+  ensures: (result = (y + 1))
+  modifies: 
+proc AssertUse [exported] [entry]
+  param y: INTEGER
+  requires: (y >= 0)
+  ensures: TRUE
+  modifies: 
+  assert 21:3 check

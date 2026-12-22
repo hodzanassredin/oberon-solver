@@ -1,0 +1,1 @@
+5:30: error: helper 'H' is not pure: it reads 'g', which is not a parameter, local variable or constant (helpers may not read globals)

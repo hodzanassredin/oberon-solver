@@ -31,7 +31,7 @@ for d in "$ROOT"/bb/*/; do
 done
 
 # Порядок важен: импортируемые раньше импортирующих.
-MODS="${OBV_MODS:-JsonBase JsonNative JsonDom JsonWrite UnitAssert UnitRunner ObvLibc ObvBuf ObvMap ObvProc ObvJsonIo ObvRun ObvStr ObvErrors ObvAst ObvO7Scan ObvRoles ObvO7Parse ObvPrinter ObvCli Obv_devBuf Obv_devMap Obv_devProc Obv_devJson Obv_devFront Obv_devMain}"
+MODS="${OBV_MODS:-JsonBase JsonNative JsonDom JsonWrite UnitAssert UnitRunner ObvLibc ObvBuf ObvMap ObvProc ObvJsonIo ObvRun ObvStr ObvErrors ObvAst ObvO7Scan ObvRoles ObvO7Parse ObvPrinter ObvTypes ObvScopes ObvSemCore ObvStubs ObvHelpers ObvSema ObvSemDump ObvPure ObvCli Obv_devBuf Obv_devMap Obv_devProc Obv_devJson Obv_devFront Obv_devSema Obv_devMain}"
 log="$ROOT/.work/bb-compile.log"
 ( cd "$WORK" && printf 'DevCompiler.CompileThis %s\nKernel.Quit(0)\n' "$MODS" | ./blackboxInt ) >"$log" 2>&1 || true
 if grep -qiE ': error|errors? detected|not found|incompatible' "$log"; then

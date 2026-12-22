@@ -1,0 +1,39 @@
+module RecordArrays
+type Entry = RECORD Entry key: INTEGER; name: ARRAY 8 OF CHAR; pos: Entry.pos; END
+type Msg = RECORD Msg id: INTEGER; END
+type MoveMsg = RECORD MoveMsg (Msg) dx: INTEGER; END
+type CopyMsg = RECORD CopyMsg (Msg) n: INTEGER; END
+var tab: ARRAY 16 OF Entry
+proc SetKey [exported] [entry]
+  param i: INTEGER
+  param v: INTEGER
+  requires: ((i >= 0) & (i < 16))
+  ensures: (tab[i].key = v)
+  modifies: tab
+proc Move [exported] [entry]
+  param VAR e: Entry
+  param dx: INTEGER
+  requires: ((((e.pos.x >= 0) & (e.pos.x <= 1000)) & (dx >= 0)) & (dx <= 1000))
+  ensures: ((e.pos.x = (old(e.pos.x) + dx)) & (e.key = old(e.key)))
+  modifies: 
+proc MoveAt [exported] [entry]
+  param i: INTEGER
+  requires: ((((i >= 0) & (i < 16)) & (tab[i].pos.x >= 0)) & (tab[i].pos.x <= 1000))
+  ensures: ((tab[i].pos.x = (old(tab[i].pos.x) + 1)) & (tab[i].key = old(tab[i].key)))
+  modifies: tab
+proc Swap [exported] [entry]
+  param i: INTEGER
+  param j: INTEGER
+  local t: Entry
+  requires: ((((i >= 0) & (i < 16)) & (j >= 0)) & (j < 16))
+  ensures: ((tab[i].key = old(tab[j].key)) & (tab[j].key = old(tab[i].key)))
+  modifies: tab
+proc Kind [exported] [entry]
+  param VAR m: Msg
+  result: INTEGER
+  local k: INTEGER
+  ensures: ((result >= 0) & (result <= 2))
+  modifies: 
+proc Handle [exported] [entry]
+  param VAR m: Msg
+  modifies: 

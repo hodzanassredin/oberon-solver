@@ -1,0 +1,1 @@
+6:1: error: quantifier variable 'F' collides with a specification function

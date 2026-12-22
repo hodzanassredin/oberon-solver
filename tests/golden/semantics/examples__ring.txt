@@ -1,0 +1,35 @@
+module Ring
+const Size: INTEGER = 16
+type Ring = RECORD Ring data: ARRAY 16 OF INTEGER; head: INTEGER; count: INTEGER; END
+proc Push [exported] [entry]
+  param VAR r: Ring
+  param x: INTEGER
+  local tail: INTEGER
+  local oldCount: INTEGER
+  local oldHead: INTEGER
+  requires: ((((r.count >= 0) & (r.count < Size)) & (r.head >= 0)) & (r.head < Size))
+  ensures: (r.count = (old(r.count) + 1))
+  ensures: (r.head = old(r.head))
+  ensures: (r.data[((old(r.head) + old(r.count)) MOD Size)] = x)
+  modifies: 
+  assert 21:3 precondition
+  assert 22:3 precondition
+  assert 26:3 check
+  assert 29:3 postcondition
+  assert 30:3 postcondition
+  assert 31:3 postcondition
+proc Pop [exported] [entry]
+  param VAR r: Ring
+  param VAR x: INTEGER
+  local oldHead: INTEGER
+  local oldCount: INTEGER
+  requires: ((((r.count > 0) & (r.count <= Size)) & (r.head >= 0)) & (r.head < Size))
+  ensures: (r.count = (old(r.count) - 1))
+  ensures: (r.head = ((old(r.head) + 1) MOD Size))
+  ensures: (x = old(r.data[old(r.head)]))
+  ensures: (r.data = old(r.data))
+  modifies: 
+  assert 43:3 precondition
+  assert 44:3 precondition
+  assert 50:3 postcondition
+  assert 51:3 postcondition

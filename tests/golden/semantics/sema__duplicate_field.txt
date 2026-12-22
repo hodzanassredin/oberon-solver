@@ -1,0 +1,1 @@
+2:32: error: duplicate record field 'x'

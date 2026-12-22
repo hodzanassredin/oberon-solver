@@ -1,0 +1,1 @@
+2:11: error: CHR argument 300 is out of range 0..255

@@ -1,0 +1,8 @@
+
+            MODULE M;
+            VAR g: INTEGER;
+            PROCEDURE H(x: INTEGER): BOOLEAN;
+            BEGIN g := x RETURN x > 0 END H;
+            PROCEDURE P*(x: INTEGER); (*@ requires: H(x) *) BEGIN ASSERT(TRUE) END P;
+            END M.
+            

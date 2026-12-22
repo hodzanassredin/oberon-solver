@@ -5,11 +5,13 @@
 #   bin/obv [--z3=PATH] test                       # Unit-тесты Obv_dev (UnitRunner.Run Obv)
 #   bin/obv [--z3=PATH] z3                         # дымовой (check-sat) через ObvProc
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
+#   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure]
+#                                                  # семантика и печать (ObvCli.Check, M3)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 #
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
 # (трап, неизвестная команда, ошибка загрузки) — 70. print: текст в stdout, код 0;
-# ошибка разбора — «FILE:L:C: error: ...» в stderr, код 1; файл не прочитан — 2. test — 0 только при
+# ошибка разбора — «FILE:L:C: error: ...» в stderr, код 1 (check — так же); файл не прочитан — 2. test — 0 только при
 # «failed 0» и коде 0 от UnitRunner. Нет мира BlackBox — 75.
 # z3: --z3=, иначе OBV_Z3, Z3, z3 на PATH, vendor/z3-root (scripts/fetch_z3.sh).
 set -u
@@ -67,6 +69,31 @@ case "$cmd" in
 		else sed -e "s|^error: |$1: error: |;t" -e "s|^|$1:|" "$res" >&2
 		fi
 		exit "$rc";;
+	check)
+		[ $# -ge 1 ] || { echo "obv: check: нужен файл" >&2; exit 2; }
+		file="$1"; shift
+		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
+		flags=""
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--pure) flags="$flags --pure"; shift;;
+				--stubs|--annotations)
+					[ $# -ge 2 ] || { echo "obv: check: $1 без значения" >&2; exit 2; }
+					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
+					flags="$flags $1 $p"; shift 2;;
+				*) echo "obv: check: неизвестный флаг $1" >&2; exit 2;;
+			esac
+		done
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-check.XXXXXX")"
+		trap 'rm -f "$out" "$res"' EXIT
+		printf 'ObvCli.Check %s %s%s\nObvRun.Exit\n' "$src" "$res" "$flags" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		if [ "$rc" -eq 0 ]; then cat "$res"
+		else sed -e "s|^error: |$file: error: |;t" -e "s|^|$file:|" "$res" >&2
+		fi
+		exit "$rc";;
 	test)
 		printf 'Obv_devMain.Load\nUnitRunner.Run Obv quit\n' | bb
 		rc=$?
@@ -74,5 +101,5 @@ case "$cmd" in
 		[ $rc -ne 0 ] && exit "$rc"
 		exit 1;;
 	*)
-		sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
+		sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
 esac

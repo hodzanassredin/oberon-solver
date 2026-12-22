@@ -1,0 +1,8 @@
+MODULE M;
+TYPE T = POINTER TO TD; TD = RECORD trailer: P END;
+  P = POINTER TO PD; PD = RECORD next: P END;
+(*@ ghost field P.owner: T links: next roots: trailer *)
+PROCEDURE X(p: P);
+BEGIN p.owner := NIL
+END X;
+END M.

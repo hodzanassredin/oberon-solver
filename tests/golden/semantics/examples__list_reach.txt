@@ -1,0 +1,28 @@
+module ListReach
+type Node = POINTER Node TO NodeDesc
+type NodeDesc = RECORD NodeDesc val: INTEGER; next: Node; END
+var head: Node
+proc Push [exported] [entry]
+  param v: INTEGER
+  local q: Node
+  modifies: head
+  writes: heap
+proc Length [exported] [entry]
+  result: INTEGER
+  local p: Node
+  local n: INTEGER
+  modifies: 
+  loop WHILE 26:5 invariants 1 decreases ListLen(p, NIL, next)
+    ghost invariant Reach(p, NIL, next)
+proc Find [exported] [entry]
+  param v: INTEGER
+  result: Node
+  local p: Node
+  modifies: 
+  loop WHILE 37:5 invariants 1 decreases ListLen(p, NIL, next)
+    ghost invariant Reach(p, NIL, next)
+proc Pop [exported] [entry]
+  result: INTEGER
+  local v: INTEGER
+  modifies: head
+module invariant: Reach(head, NIL, next)

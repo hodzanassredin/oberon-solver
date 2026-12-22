@@ -1,0 +1,9 @@
+MODULE M;
+TYPE
+  (*@ invariant: RInv *)
+  (*@ invariant: RInv *)
+  R = RECORD x: INTEGER END;
+PROCEDURE RInv(VAR r: R);
+BEGIN ASSERT(r.x >= 0)
+END RInv;
+END M.

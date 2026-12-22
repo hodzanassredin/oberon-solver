@@ -1,0 +1,11 @@
+
+        MODULE M;
+        IMPORT SYSTEM;
+        PROCEDURE P*(adr: INTEGER);
+        (*@ requires: SYSTEM.ADR(adr) >= 0
+            ensures:  TRUE *)
+        BEGIN
+          ASSERT(TRUE)
+        END P;
+        END M.
+        

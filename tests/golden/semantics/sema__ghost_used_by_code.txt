@@ -1,0 +1,1 @@
+6:8: error: ghost field 'owner' is used by program code

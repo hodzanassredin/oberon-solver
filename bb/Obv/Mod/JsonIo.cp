@@ -22,6 +22,17 @@ MODULE ObvJsonIo;
 		END
 	END Split;
 
+	PROCEDURE IsDir* (IN path: ARRAY OF CHAR): BOOLEAN;
+	(** path — существующий каталог (Files.dir.LocList родителя). *)
+		VAR loc: Files.Locator; name: Files.Name; l: Files.LocInfo;
+	BEGIN
+		Split(path, loc, name);
+		IF name = "" THEN RETURN TRUE END;
+		l := Files.dir.LocList(loc);
+		WHILE (l # NIL) & (l.name # name) DO l := l.next END;
+		RETURN l # NIL
+	END IsDir;
+
 	PROCEDURE ReadFile* (IN path: ARRAY OF CHAR; out: ObvBuf.Buffer): BOOLEAN;
 	(** Дописать в out содержимое файла. *)
 		VAR loc: Files.Locator; name: Files.Name; f: Files.File; r: Files.Reader;

@@ -1,0 +1,7 @@
+module Functions
+proc AddOne [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  requires: (x >= 0)
+  ensures: (result = (x + 1))
+  modifies: 

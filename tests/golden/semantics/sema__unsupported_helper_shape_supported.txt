@@ -1,0 +1,1 @@
+6:15: error: unsupported helper shape in 'H': supported are (a) assignments to local variables followed by RETURN, and (b) assignments, one WHILE loop whose body is leading invariant ASSERTs plus assignments to locals, then RETURN

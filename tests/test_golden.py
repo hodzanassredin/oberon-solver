@@ -62,5 +62,26 @@ class PrintGoldenTest(unittest.TestCase):
                     self.assertRegex(golden.print_case(path), r"^(\d+:\d+: )?error: ")
 
 
+class SemanticsGoldenTest(unittest.TestCase):
+    """Semantic dump goldens (tests/golden/semantics, milestone M3): no z3 needed."""
+
+    def test_every_case_has_a_semantics_golden(self) -> None:
+        keys = {key for key, _, _ in golden.sema_cases()}
+        files = {p.stem for p in golden.SEMA_GOLDEN.glob("*.txt")}
+        self.assertEqual(keys, files)
+
+    def test_python_matches_semantics_goldens(self) -> None:
+        for key, path, flags in golden.sema_cases():
+            with self.subTest(key=key):
+                want = (golden.SEMA_GOLDEN / f"{key}.txt").read_text(encoding="utf-8")
+                self.assertEqual(golden.sema_case(path, flags), want)
+
+    def test_semantic_errors_have_position(self) -> None:
+        for key, path, flags in golden.sema_cases():
+            if key.startswith("sema__"):
+                with self.subTest(key=key):
+                    self.assertRegex(golden.sema_case(path, flags), r"^\d+:\d+: error: ")
+
+
 if __name__ == "__main__":
     unittest.main()

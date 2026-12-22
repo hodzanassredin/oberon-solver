@@ -1,0 +1,1 @@
+2:8: error: open arrays are only allowed as formal parameter types

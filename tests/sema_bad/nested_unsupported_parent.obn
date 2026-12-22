@@ -1,0 +1,10 @@
+MODULE M;
+VAR g: INTEGER;
+PROCEDURE P(a: INTEGER);
+  VAR x: INTEGER;
+  PROCEDURE N(VAR y: INTEGER);
+  BEGIN y := x + g
+  END N;
+BEGIN N(x); N(g); N(a + 1)
+END P;
+END M.

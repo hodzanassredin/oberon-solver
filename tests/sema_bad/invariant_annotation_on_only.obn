@@ -1,0 +1,7 @@
+
+        MODULE M;
+        TYPE (*@ invariant: P *) A = ARRAY 3 OF INTEGER;
+        PROCEDURE P(VAR a: A);
+        BEGIN ASSERT(a[0] >= 0) END P;
+        END M.
+        

@@ -1,0 +1,6 @@
+
+MODULE R;
+  TYPE N = POINTER TO D; D = RECORD next: N END;
+  VAR h: N;
+(*@ module invariant: Reach(h, NIL) *)
+END R.

@@ -1,0 +1,1 @@
+8:1: error: user-defined function calls in specifications are not supported in this prototype (only declared specification helpers are allowed)

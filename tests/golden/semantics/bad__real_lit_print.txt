@@ -1,0 +1,2 @@
+module M
+var r: REAL

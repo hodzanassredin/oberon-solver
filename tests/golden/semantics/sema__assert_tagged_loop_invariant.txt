@@ -1,0 +1,1 @@
+8:13: error: ASSERT tagged (*@ loop invariant *) must be one of the leading statements of a WHILE/REPEAT/FOR body

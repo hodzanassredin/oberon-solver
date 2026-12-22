@@ -1,0 +1,1 @@
+3:33: error: quantifier body must be BOOLEAN

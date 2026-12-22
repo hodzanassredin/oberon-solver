@@ -1,0 +1,1 @@
+2:23: error: base type 'A' is not a record type

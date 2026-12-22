@@ -1,0 +1,1 @@
+4:17: error: invariant procedure 'RInv' must have the signature PROCEDURE RInv(VAR x: R) (exactly one VAR parameter of the type, no result)

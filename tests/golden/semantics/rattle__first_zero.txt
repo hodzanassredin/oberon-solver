@@ -1,0 +1,12 @@
+module FirstZero
+proc Find [exported] [entry]
+  param s: ARRAY OF CHAR
+  result: INTEGER
+  local i: INTEGER
+  ensures: ((0 <= result) & (result <= LEN(s)))
+  ensures: (FORALL k: ((0 <= k) & (k < result)) -> (s[k] # 00X))
+  ensures: ((result < LEN(s)) -> (s[result] = 00X))
+  modifies: 
+  loop WHILE 22:3 invariants 2 decreases (LEN(s) - i)
+    assert 25:5 loop invariant
+    ghost invariant (FORALL k: ((0 <= k) & (k < i)) -> (s[k] # 00X))

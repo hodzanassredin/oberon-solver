@@ -1,0 +1,1 @@
+MODULE M; (*@ module invariant: y > 0 *) VAR x: INTEGER; END M.

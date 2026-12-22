@@ -1,0 +1,38 @@
+module Texts
+type Text = POINTER Text TO TextDesc
+type Piece = POINTER Piece TO PieceDesc
+type PieceDesc = RECORD PieceDesc f: INTEGER; off: INTEGER; len: INTEGER; prev: Piece; next: Piece; owner: Text; END
+type TextDesc = RECORD TextDesc len: INTEGER; trailer: Piece; pce: Piece; org: INTEGER; END
+type Buffer = POINTER Buffer TO BufDesc
+type BufDesc = RECORD BufDesc len: INTEGER; header: Piece; last: Piece; END
+proc FindPiece
+  param T: Text
+  param pos: INTEGER
+  param VAR org: INTEGER
+  param VAR pce: Piece
+  local p: Piece
+  local porg: INTEGER
+  requires: ((T # NIL) & (T.trailer # NIL))
+  modifies: 
+  writes: heap
+  loop WHILE 15:7 invariants 1
+    assert 15:36 loop invariant
+  loop WHILE 17:7 invariants 1
+    assert 17:27 loop invariant
+proc SplitPiece
+  param p: Piece
+  param off: INTEGER
+  param VAR pr: Piece
+  local q: Piece
+  requires: ((p # NIL) & (p.owner # NIL))
+  modifies: 
+  writes: heap
+proc Len [exported] [entry]
+  param T: Text
+  result: INTEGER
+  modifies: 
+object invariant Piece 23:1: ((self.owner # NIL) -> (((self.next # NIL) & (self.next.prev = self)) & (self.next.owner = self.owner)))
+object invariant Piece 25:1: ((self.owner # NIL) -> (((self.prev # NIL) & (self.prev.next = self)) & (self.prev.owner = self.owner)))
+object invariant Text 27:1 [allocatable]: ((self.trailer # NIL) -> (((self.trailer.owner = self) & (self.pce # NIL)) & (self.pce.owner = self)))
+object invariant Buffer 33:1 [allocatable]: (((self.last # NIL) -> (self.last.owner = NIL)) & ((self.header # NIL) -> ((self.last # NIL) & (self.header.owner = NIL))))
+ghost field Piece.owner: Text links: next, prev roots: trailer

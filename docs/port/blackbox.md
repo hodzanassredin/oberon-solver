@@ -6,6 +6,11 @@ Status: M0 and M1 done on BB64 (ADR `docs/adr/0001-runtime.md`): `scripts/bb_set
 M2 done (ADR `docs/adr/0002-frontend.md`): ObvStr, ObvErrors, ObvAst, ObvO7Scan, ObvRoles
 (tags only), ObvO7Parse, ObvPrinter, `ObvCli.Print` / `bin/obv print FILE`; printer goldens
 `scripts/golden.py --print` -> `tests/golden/print/` (83/83 byte-identical incl. 42 parse errors).
+M3 done (ADR `docs/adr/0003-semantics.md`): ObvTypes, ObvScopes, ObvSemCore, ObvStubs,
+ObvHelpers, ObvRoles (full), ObvSema, ObvPure, ObvSemDump, `ObvCli.Check` /
+`bin/obv check FILE [--stubs DIR] [--annotations PATH] [--pure]`; semantic dump goldens
+`scripts/golden.py --semantics` (Python twin `oberon_verifier/semdump.py`) ->
+`tests/golden/semantics/` (153/153 byte-identical incl. 57 semantic errors).
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

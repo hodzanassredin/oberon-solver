@@ -1,0 +1,1 @@
+2:30: error: cannot compare INTEGER and BOOLEAN

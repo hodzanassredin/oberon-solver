@@ -1,0 +1,48 @@
+module ControlFlow
+proc Classify [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  local res: INTEGER
+  requires: TRUE
+  ensures: (result >= 0)
+  modifies: 
+proc BoolCase [exported] [entry]
+  param b: BOOLEAN
+  param VAR r: INTEGER
+  requires: TRUE
+  ensures: (r >= 0)
+  modifies: 
+proc RangeCase [exported] [entry]
+  param x: INTEGER
+  param VAR y: INTEGER
+  requires: TRUE
+  ensures: (y >= 0)
+  modifies: 
+proc Sum [exported] [entry]
+  param n: INTEGER
+  param VAR s: INTEGER
+  local i: INTEGER
+  requires: (n >= 0)
+  ensures: (s = ((n * (n + 1)) DIV 2))
+  modifies: 
+  loop FOR 46:3 invariants 2
+    assert 47:5 loop invariant
+    assert 48:5 loop invariant
+proc CountUp [exported] [entry]
+  param n: INTEGER
+  param VAR i: INTEGER
+  requires: (n >= 1)
+  ensures: (i = n)
+  modifies: 
+  loop REPEAT 58:3 invariants 1 decreases (n - i)
+    assert 59:5 loop invariant
+proc Down [exported] [entry]
+  param n: INTEGER
+  param VAR s: INTEGER
+  local i: INTEGER
+  requires: (n >= 1)
+  ensures: (s = ((n * (n + 1)) DIV 2))
+  modifies: 
+  loop FOR 70:3 invariants 2
+    assert 71:5 loop invariant
+    assert 72:5 loop invariant

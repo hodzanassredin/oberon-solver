@@ -1,0 +1,1 @@
+3:13: error: helper 'H' must not have requires/ensures: its meaning is its code (state the intended meaning with '(*@ definition: ... *)')

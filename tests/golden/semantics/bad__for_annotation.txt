@@ -1,0 +1,1 @@
+5:22: error: FOR loops terminate by construction and get their range invariant automatically; write invariants as leading ASSERTs, no loop-head annotation

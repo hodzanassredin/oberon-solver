@@ -1,13 +1,23 @@
 MODULE ObvRoles;
-(** Роли ASSERT (roles.py), часть для парсера: виды ролей и проверка тега
-	ASSERT(c) (*@ tag *). Источник ролей Oberon-07 (RoleSource) — M3. *)
+(** Роли ASSERT (roles.py): виды ролей, проверка тега ASSERT(c) (*@ tag *)
+	(для парсера) и источник ролей Oberon-07 (Oberon07RoleSource, M3):
+	роль ASSERT, ведущие инварианты цикла, контракт цикла, предикаты
+	инварианта типа, проверка тела. Ошибки — через OUT err. *)
 
-	IMPORT ObvStr, ObvErrors;
+	IMPORT ObvStr, ObvErrors, A := ObvAst;
 
 	CONST
 		precondition* = 0; postcondition* = 1; loopInvariant* = 2; loopVariant* = 3;
 		typeInvariant* = 4; moduleInvariant* = 5; check* = 6;
 		allowedTags = "loop invariant, check, requires [#n], ensures [#n]";
+
+	TYPE
+		LoopContract* = POINTER TO RECORD
+			invariants*: A.List;	(** of A.Assert *)
+			variant*: A.Expr;
+			variantLine*, variantCol*: INTEGER;
+			body*: A.List
+		END;
 
 	PROCEDURE Prefix (IN s, p: ARRAY OF CHAR): BOOLEAN;
 		VAR i: INTEGER;
@@ -80,5 +90,128 @@ MODULE ObvRoles;
 		ELSE ASSERT(Prefix(tag, "ensures"), 20); RETURN postcondition
 		END
 	END TagRole;
+
+	PROCEDURE RoleName* (role: INTEGER; OUT s: ARRAY OF CHAR);
+	(** Role.value *)
+	BEGIN
+		CASE role OF
+		| precondition: s := "precondition"
+		| postcondition: s := "postcondition"
+		| loopInvariant: s := "loop invariant"
+		| loopVariant: s := "loop variant"
+		| typeInvariant: s := "type invariant"
+		| moduleInvariant: s := "module invariant"
+		| check: s := "check"
+		END
+	END RoleName;
+
+	PROCEDURE Sem (IN msg: ARRAY OF CHAR; line, col: INTEGER): ObvErrors.Error;
+	BEGIN
+		RETURN ObvErrors.NewS(ObvErrors.semantic, msg, line, col)
+	END Sem;
+
+	PROCEDURE AssertRole* (s: A.Assert; OUT role: INTEGER; OUT err: ObvErrors.Error);
+	(** Oberon07RoleSource.assert_role *)
+	BEGIN
+		err := NIL; role := check;
+		IF s.trap # NIL THEN err := Sem("Oberon-07 ASSERT takes exactly one argument", s.line, s.col); RETURN END;
+		IF s.tag = NIL THEN RETURN END;
+		role := TagRole(s.tag^);
+		IF role = loopInvariant THEN
+			err := Sem("ASSERT tagged (*@ loop invariant *) must be one of the leading statements of a WHILE/REPEAT/FOR body",
+				s.line, s.col)
+		END
+	END AssertRole;
+
+	PROCEDURE LeadingInvariants* (body: A.List): A.List;
+		VAR out: A.List; i: INTEGER; x: ANYPTR;
+	BEGIN
+		out := A.NewList(); i := 0;
+		LOOP
+			IF i >= body.len THEN EXIT END;
+			x := body.Get(i);
+			IF ~(x IS A.Assert) THEN EXIT END;
+			IF (x(A.Assert).tag # NIL) & (TagRole(x(A.Assert).tag^) # loopInvariant) THEN EXIT END;
+			out.Add(x); INC(i)
+		END;
+		RETURN out
+	END LeadingInvariants;
+
+	PROCEDURE GetLoopContract* (body: A.List; ann: A.LoopAnnotation; line, col: INTEGER; OUT lc: LoopContract;
+		OUT err: ObvErrors.Error);
+	(** loop_contract: ведущие ASSERT и (*@ invariant *) заголовка (ghost) *)
+		VAR i: INTEGER; g: A.Assert; e: A.Expr;
+	BEGIN
+		err := NIL; NEW(lc); lc.invariants := LeadingInvariants(body); lc.body := A.NewList();
+		FOR i := lc.invariants.len TO body.len - 1 DO lc.body.Add(body.Get(i)) END;
+		IF ann # NIL THEN
+			FOR i := 0 TO ann.invariants.len - 1 DO
+				e := ann.invariants.Get(i)(A.Expr);
+				NEW(g); g.cond := e; g.trap := NIL; g.tag := ObvStr.New("loop invariant"); g.ghost := TRUE;
+				A.SetPos(g, e.line, e.col); lc.invariants.Add(g)
+			END;
+			lc.variant := ann.variant; lc.variantLine := ann.variantLine; lc.variantCol := ann.variantCol
+		END;
+		IF lc.invariants.len = 0 THEN
+			err := Sem("loop needs a loop invariant: write leading ASSERT statements at the beginning of its body (ASSERT(TRUE) if there is nothing to state), or an annotation (*@ invariant: P *) right after DO/REPEAT",
+				line, col);
+			lc := NIL
+		END
+	END GetLoopContract;
+
+	PROCEDURE TypeInvariantPredicates* (body: A.List; procName: ObvStr.Str; OUT preds: A.List; OUT err: ObvErrors.Error);
+		VAR i: INTEGER; x: ANYPTR; b: ObvStr.Builder;
+	BEGIN
+		err := NIL; preds := A.NewList();
+		FOR i := 0 TO body.len - 1 DO
+			x := body.Get(i);
+			IF (x IS A.Assert) & (x(A.Assert).tag # NIL) THEN
+				b := ObvStr.NewBuilder(); b.Add("ASSERT in invariant procedure "); b.Repr(procName^);
+				b.Add(" must not carry a role tag; its role is 'type invariant' by position");
+				err := ObvErrors.New(ObvErrors.semantic, b.Done(), x(A.Assert).line, x(A.Assert).col);
+				RETURN
+			END
+		END;
+		FOR i := 0 TO body.len - 1 DO
+			x := body.Get(i); IF x IS A.Assert THEN preds.Add(x(A.Assert).cond) END
+		END
+	END TypeInvariantPredicates;
+
+	PROCEDURE Walk (stmts, leading: A.List; OUT err: ObvErrors.Error);
+		VAR i, j, role: INTEGER; s: A.Stmt; lead: BOOLEAN;
+	BEGIN
+		err := NIL;
+		FOR i := 0 TO stmts.len - 1 DO
+			IF err # NIL THEN RETURN END;
+			s := stmts.Get(i)(A.Stmt);
+			WITH s: A.Assert DO
+				IF s.trap # NIL THEN err := Sem("Oberon-07 ASSERT takes exactly one argument", s.line, s.col); RETURN END;
+				IF (s.tag # NIL) & (TagRole(s.tag^) = loopInvariant) THEN
+					lead := FALSE; FOR j := 0 TO leading.len - 1 DO IF leading.Get(j) = s THEN lead := TRUE END END;
+					IF ~lead THEN AssertRole(s, role, err) END
+				END
+			| s: A.While DO Walk(s.body, LeadingInvariants(s.body), err)
+			| s: A.Repeat DO Walk(s.body, LeadingInvariants(s.body), err)
+			| s: A.For DO Walk(s.body, LeadingInvariants(s.body), err)
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					IF err = NIL THEN Walk(s.branches.Get(j)(A.IfBranch).body, A.NewList(), err) END
+				END;
+				IF err = NIL THEN Walk(s.elseBody, A.NewList(), err) END
+			| s: A.Case DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					IF err = NIL THEN Walk(s.branches.Get(j)(A.CaseBranch).body, A.NewList(), err) END
+				END;
+				IF err = NIL THEN Walk(s.elseBody, A.NewList(), err) END
+			ELSE
+			END
+		END
+	END Walk;
+
+	PROCEDURE ValidateBody* (body: A.List; OUT err: ObvErrors.Error);
+	(** validate_body: роль-теги в невозможной позиции, ASSERT с кодом *)
+	BEGIN
+		Walk(body, A.NewList(), err)
+	END ValidateBody;
 
 END ObvRoles.

@@ -1,0 +1,266 @@
+MODULE ObvStubs;
+(** Интерфейсы импортируемых модулей из файлов-заглушек (stubs.py):
+	M.def, M.obn, M.Mod, M.mod в каталогах --stubs. Объявления, которые
+	не разрешаются, отбрасываются (dropped); поля неподдержанных типов —
+	заглушки Unsupported (lenient fields). *)
+
+	IMPORT ObvStr, ObvBuf, ObvMap, ObvErrors, ObvJsonIo, A := ObvAst, T := ObvTypes, C := ObvSemCore, ObvO7Parse;
+
+	TYPE
+		Str = ObvStr.Str;
+		Map = ObvMap.Map;
+
+		StubModule* = POINTER TO RECORD
+			name*, path*: Str;
+			constants*, types*, vars*, procs*: Map;	(** ConstValue, T.Type, VarInfo, ProcInfo *)
+			records*: A.List;	(** T.Record, объявленные здесь *)
+			dropped*: Map;	(** имя -> T.Name (сообщение) *)
+			notes*: A.List	(** T.Name *)
+		END;
+
+		Loader* = POINTER TO RECORD
+			dirs*: A.Names;
+			cache*: Map;	(** имя -> StubModule или NIL (нет заглушки) *)
+			loading: Map
+		END;
+
+		Drop = POINTER TO RECORD (C.ErrHandler) stub: StubModule END;
+
+	PROCEDURE NewLoader* (dirs: A.Names): Loader;
+		VAR l: Loader;
+	BEGIN
+		NEW(l); l.dirs := dirs; IF l.dirs = NIL THEN l.dirs := A.NewNames() END;
+		l.cache := ObvMap.New(); l.loading := ObvMap.New();
+		RETURN l
+	END NewLoader;
+
+	PROCEDURE (d: Drop) Handle- (name: Str; e: ObvErrors.Error);
+	BEGIN
+		d.stub.dropped.Put(name^, T.Box(e.msg))
+	END Handle;
+
+	PROCEDURE DropErr (stub: StubModule; name: Str);
+	(* drop(decl, exc) по текущей ошибке; ошибка снимается *)
+		VAR e: ObvErrors.Error;
+	BEGIN
+		e := T.err; T.Reset(); stub.dropped.Put(name^, T.Box(e.msg))
+	END DropErr;
+
+	PROCEDURE Latin1 (raw: ObvBuf.Buffer): Str;
+	(* read_text(encoding="latin-1"): байт -> CHAR, переводы строк универсальные *)
+		VAR b: ObvStr.Builder; i: INTEGER; c: CHAR;
+	BEGIN
+		b := ObvStr.NewBuilder(); i := 0;
+		WHILE i < raw.len DO
+			c := CHR(ORD(raw.data[i]) MOD 256); INC(i);
+			IF c = 0DX THEN
+				IF (i < raw.len) & (raw.data[i] = 0AX) THEN INC(i) END;
+				c := 0AX
+			END;
+			b.Char(c)
+		END;
+		RETURN b.Done()
+	END Latin1;
+
+	PROCEDURE PathOf (IN dir, name, ext: ARRAY OF CHAR): Str;
+	(* str(Path(dir) / f"{name}{ext}") *)
+		VAR b: ObvStr.Builder; n: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder(); n := ObvStr.Len(dir);
+		WHILE (n > 1) & (dir[n - 1] = "/") DO DEC(n) END;
+		b.AddStr(ObvStr.Sub(dir, 0, n));
+		IF (n > 0) & (dir[n - 1] # "/") THEN b.Char("/") END;
+		b.Add(name); b.Add(ext);
+		RETURN b.Done()
+	END PathOf;
+
+	PROCEDURE (l: Loader) Find (IN name: ARRAY OF CHAR; OUT text: Str): Str, NEW;
+		VAR i, k: INTEGER; p: Str; raw: ObvBuf.Buffer; ext: ARRAY 8 OF CHAR;
+	BEGIN
+		text := NIL;
+		FOR i := 0 TO l.dirs.len - 1 DO
+			FOR k := 0 TO 3 DO
+				CASE k OF 0: ext := ".def" | 1: ext := ".obn" | 2: ext := ".Mod" | 3: ext := ".mod" END;
+				p := PathOf(l.dirs.Get(i)^, name, ext);
+				raw := ObvBuf.New();
+				IF ObvJsonIo.ReadFile(p^, raw) THEN text := Latin1(raw); RETURN p END
+			END
+		END;
+		RETURN NIL
+	END Find;
+
+	PROCEDURE HidePrivate (t: A.TypeExpr);
+		VAR keep: A.List; i: INTEGER; fd: A.FieldDecl;
+	BEGIN
+		IF t = NIL THEN RETURN END;
+		WITH t: A.RecordType DO
+			keep := A.NewList();
+			FOR i := 0 TO t.fields.len - 1 DO
+				fd := t.fields.Get(i)(A.FieldDecl); IF fd.exported THEN keep.Add(fd) END
+			END;
+			t.fields := keep;
+			FOR i := 0 TO keep.len - 1 DO HidePrivate(keep.Get(i)(A.FieldDecl).type) END
+		| t: A.PointerType DO HidePrivate(t.target)
+		| t: A.ArrayType DO HidePrivate(t.elem)
+		ELSE
+		END
+	END HidePrivate;
+
+	PROCEDURE RecordsIn* (t: T.Type; out, seen: A.List);
+	(** _records_in *)
+		VAR i: INTEGER;
+	BEGIN
+		IF t = NIL THEN RETURN END;
+		FOR i := 0 TO seen.len - 1 DO IF seen.Get(i) = t THEN RETURN END END;
+		seen.Add(t);
+		WITH t: T.Pointer DO RecordsIn(t.target, out, seen)
+		| t: T.Array DO RecordsIn(t.elem, out, seen)
+		| t: T.Record DO
+			out.Add(t);
+			FOR i := 0 TO t.fields.len - 1 DO RecordsIn(t.fields.Get(i)(T.Field).type, out, seen) END;
+			RecordsIn(t.base, out, seen)
+		ELSE
+		END
+	END RecordsIn;
+
+	PROCEDURE AddRecords (stub: StubModule; t: T.Type);
+		VAR out: A.List;
+	BEGIN
+		out := A.NewList(); RecordsIn(t, out, A.NewList()); stub.records.AddAll(out)
+	END AddRecords;
+
+	PROCEDURE^ (l: Loader) Load* (name: Str): StubModule, NEW;
+
+	PROCEDURE (l: Loader) LoadImpl (name, path, text: Str): StubModule, NEW;
+		VAR m: A.Module; err: ObvErrors.Error; b: ObvStr.Builder; stub: StubModule; public: BOOLEAN;
+			constants, types, typeNames: Map; i, j, k: INTEGER; alias, real: Str; sub: StubModule;
+			key: ObvMap.Key; v: ANYPTR; x: LONGINT; drop: Drop; before: A.List; known: BOOLEAN;
+			cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl; prm: A.Param; cv: C.ConstValue;
+			t, pt, rt: T.Type; params: A.List; contract: A.Contract; pi: C.ProcInfo; saved: ObvErrors.Error;
+	BEGIN
+		ObvO7Parse.ParseInterface(text, m, err);
+		IF err # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("cannot parse stub "); b.AddStr(path); b.Add(": "); b.AddStr(err.msg);
+			b.Add(" (line "); b.Int(err.line); b.Add(")"); T.FailB(b, 0, 0); RETURN NIL
+		END;
+		IF m.name^ # name^ THEN
+			b := ObvStr.NewBuilder(); b.Add("stub "); b.AddStr(path); b.Add(" declares module "); b.Repr(m.name^);
+			b.Add(", expected "); b.Repr(name^); T.FailB(b, 0, 0); RETURN NIL
+		END;
+		NEW(stub); stub.name := name; stub.path := path;
+		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
+		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList();
+		public := m.isDefinition;
+		constants := ObvMap.New(); types := ObvMap.New();
+		FOR i := 0 TO m.importAliases.len - 1 DO
+			alias := m.importAliases.Get(i); real := m.importReals.Get(i);
+			IF real^ # "SYSTEM" THEN
+				sub := l.Load(real);
+				IF ~T.Ok() THEN
+					saved := T.err; T.Reset();
+					b := ObvStr.NewBuilder(); b.AddStr(real); b.Add(": "); b.AddStr(saved.msg);
+					stub.notes.Add(T.Box(b.Done())); sub := NIL
+				END;
+				IF sub # NIL THEN
+					FOR j := 0 TO sub.constants.Slots() - 1 DO
+						IF sub.constants.At(j, key, v, x) THEN constants.Put(C.Cat3(alias^, ".", key^)^, v) END
+					END;
+					FOR j := 0 TO sub.types.Slots() - 1 DO
+						IF sub.types.At(j, key, v, x) THEN types.Put(C.Cat3(alias^, ".", key^)^, v) END
+					END
+				END
+			END
+		END;
+		NEW(drop); drop.stub := stub;
+		FOR i := 0 TO m.consts.len - 1 DO
+			cd := m.consts.Get(i)(A.ConstDecl);
+			cv := C.ConstEval(cd.expr, constants);
+			IF T.Ok() THEN constants.Put(cd.name^, cv) ELSE DropErr(stub, cd.name) END
+		END;
+		IF ~public THEN
+			FOR i := 0 TO m.types.len - 1 DO HidePrivate(m.types.Get(i)(A.TypeDecl).type) END
+		END;
+		before := A.NewList();
+		FOR i := 0 TO types.Slots() - 1 DO IF types.At(i, key, v, x) THEN before.Add(v) END END;
+		C.ResolveTypeSection(m.types, types, constants, C.Cat(name^, ".")^, drop);
+		FOR i := 0 TO types.Slots() - 1 DO
+			IF types.At(i, key, v, x) THEN
+				known := FALSE; FOR j := 0 TO before.len - 1 DO IF before.Get(j) = v THEN known := TRUE END END;
+				IF ~known THEN AddRecords(stub, v(T.Type)) END
+			END
+		END;
+		FOR i := 0 TO m.consts.len - 1 DO
+			cd := m.consts.Get(i)(A.ConstDecl);
+			IF (public OR cd.exported) & constants.Has(cd.name^) THEN stub.constants.Put(cd.name^, constants.Get(cd.name^)) END
+		END;
+		FOR i := 0 TO m.types.len - 1 DO
+			td := m.types.Get(i)(A.TypeDecl);
+			IF (public OR td.exported) & types.Has(td.name^) THEN stub.types.Put(td.name^, types.Get(td.name^)) END
+		END;
+		FOR i := 0 TO m.vars.len - 1 DO
+			vd := m.vars.Get(i)(A.VarDecl);
+			IF public OR vd.exported THEN
+				t := C.ResolveTypeExpr(vd.type, types, constants, FALSE, C.Cat3(name^, ".", vd.name^), NIL);
+				IF T.Ok() THEN
+					AddRecords(stub, t);
+					stub.vars.Put(vd.name^, C.NewVar(vd.name, t, vd.line, vd.col, TRUE))
+				ELSE DropErr(stub, vd.name)
+				END
+			END
+		END;
+		typeNames := C.NewSet();
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF public OR pd.exported THEN
+				params := A.NewList();
+				k := 0;
+				WHILE T.Ok() & (k < pd.params.len) DO
+					prm := pd.params.Get(k)(A.Param);
+					b := ObvStr.NewBuilder(); b.AddStr(name); b.Char("."); b.AddStr(pd.name); b.Char("."); b.AddStr(prm.name);
+					pt := C.ResolveTypeExpr(prm.type, types, constants, TRUE, b.Done(), NIL);
+					IF T.Ok() THEN params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col)) END;
+					INC(k)
+				END;
+				rt := NIL;
+				IF T.Ok() & (pd.returnType # NIL) THEN
+					b := ObvStr.NewBuilder(); b.AddStr(name); b.Char("."); b.AddStr(pd.name); b.Add(".result");
+					rt := C.ResolveTypeExpr(pd.returnType, types, constants, FALSE, b.Done(), NIL)
+				END;
+				contract := NIL;
+				IF T.Ok() THEN
+					contract := C.BuildContract(C.Cat3(name^, ".", pd.name^), pd.annotations, params, C.NewSet(), constants,
+						C.NewSet(), rt # NIL, typeNames, FALSE, NIL, NIL)
+				END;
+				IF T.Ok() THEN
+					pi := C.NewProcInfo(pd.name, pd.line, pd.col);
+					pi.params := params; pi.ret := rt; pi.consts := constants; pi.types := types; pi.contract := contract;
+					pi.isImported := TRUE;
+					stub.procs.Put(pd.name^, pi)
+				ELSE DropErr(stub, pd.name)
+				END
+			END
+		END;
+		RETURN stub
+	END LoadImpl;
+
+	PROCEDURE (l: Loader) Load* (name: Str): StubModule, NEW;
+	(** load: NIL — нет заглушки (или цикл импорта); ошибка — T.Fail. *)
+		VAR path, text: Str; stub: StubModule; saved: BOOLEAN; v: ANYPTR;
+	BEGIN
+		IF l.cache.Has(name^) THEN
+			v := l.cache.Get(name^); IF v = NIL THEN RETURN NIL ELSE RETURN v(StubModule) END
+		END;
+		IF l.loading.Has(name^) THEN RETURN NIL END;
+		path := l.Find(name^, text);
+		IF path = NIL THEN l.cache.Put(name^, NIL); RETURN NIL END;
+		l.loading.Put(name^, NIL);
+		saved := C.lenientFields; C.lenientFields := TRUE;
+		stub := l.LoadImpl(name, path, text);
+		C.lenientFields := saved;
+		IF l.loading.Delete(name^) THEN END;
+		IF ~T.Ok() THEN RETURN NIL END;
+		l.cache.Put(name^, stub);
+		RETURN stub
+	END Load;
+
+END ObvStubs.

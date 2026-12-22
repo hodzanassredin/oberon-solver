@@ -1,0 +1,1 @@
+2:10: error: only pointers to records are supported (Oberon-07 pointer base types are records)

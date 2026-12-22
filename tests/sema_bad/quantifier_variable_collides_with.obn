@@ -1,0 +1,12 @@
+
+        MODULE M;
+        (*@ function: F(x: INTEGER): BOOLEAN
+            definition: F(x) = (x = 0) *)
+        PROCEDURE P*(x: INTEGER);
+        (*@ requires: FORALL F: (F = 0) -> TRUE
+            ensures:  TRUE *)
+        BEGIN
+          ASSERT(TRUE)
+        END P;
+        END M.
+        

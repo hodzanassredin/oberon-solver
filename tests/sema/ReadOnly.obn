@@ -1,0 +1,6 @@
+MODULE ReadOnly;
+IMPORT Display;
+PROCEDURE P;
+BEGIN Display.Base := 3
+END P;
+END ReadOnly.

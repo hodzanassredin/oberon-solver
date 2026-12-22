@@ -1,0 +1,1 @@
+3:37: error: invariant procedure 'Nope' of type R is not declared

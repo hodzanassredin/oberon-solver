@@ -1,0 +1,28 @@
+module PieceRing
+type Piece = POINTER Piece TO PieceDesc
+type PieceDesc = RECORD PieceDesc len: INTEGER; prev: Piece; next: Piece; END
+var trailer: Piece
+proc Insert [exported] [entry]
+  param len: INTEGER
+  local p: Piece
+  modifies: 
+  writes: heap
+proc DeleteFirst [exported] [entry]
+  modifies: 
+  writes: heap
+proc Count [exported] [entry]
+  result: INTEGER
+  local p: Piece
+  local n: INTEGER
+  modifies: 
+  loop WHILE 39:5 invariants 1 decreases ListLen(p, trailer, next)
+    ghost invariant Reach(p, trailer, next)
+proc FindPiece [exported] [entry]
+  param pos: INTEGER
+  param VAR org: INTEGER
+  result: Piece
+  local p: Piece
+  modifies: 
+  loop WHILE 52:5 invariants 1 decreases ListLen(p, trailer, next)
+    ghost invariant Reach(p, trailer, next)
+module invariant: ((trailer # NIL) & Reach(trailer.next, trailer, next))

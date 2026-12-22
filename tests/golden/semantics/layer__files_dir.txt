@@ -1,0 +1,38 @@
+module UseFiles
+import Files stub
+const Files.OK: INTEGER = 0
+const Files.EOF: INTEGER = 1
+const Files.IOERROR: INTEGER = 2
+const Files.UTF8ERROR: INTEGER = 3
+const Max: INTEGER = 8
+type Files.File = POINTER Files.File TO Files.FileDesc
+type Files.FileDesc = RECORD Files.FileDesc END
+var f: Files.File
+var sum: INTEGER
+var count: INTEGER
+var buf: ARRAY 8 OF INTEGER
+proc Load [exported] [entry]
+  param name: ARRAY OF CHAR
+  local x: INTEGER
+  requires: (LEN(name) > 0)
+  modifies: buf, count, f, sum
+  writes: heap
+  loop WHILE 11:7 invariants 1
+    assert 12:9 loop invariant
+proc Files.Open [imported]
+  param name: ARRAY OF CHAR
+  result: Files.File
+  requires: (LEN(name) > 0)
+  ensures: TRUE
+proc Files.Status [imported]
+  param f: Files.File
+  result: INTEGER
+  ensures: ((((result = OK) OR (result = EOF)) OR (result = IOERROR)) OR (result = UTF8ERROR))
+proc Files.ReadInt [imported]
+  param f: Files.File
+  param VAR x: INTEGER
+  ensures: TRUE
+proc Files.Close [imported]
+  param f: Files.File
+module invariant: ((0 <= count) & (count <= Max))
+global invariant: (count >= 0)

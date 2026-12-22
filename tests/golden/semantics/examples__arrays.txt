@@ -1,0 +1,15 @@
+module Arrays
+type Vec4 = ARRAY 4 OF INTEGER
+proc IncAt [exported] [entry]
+  param VAR a: ARRAY OF INTEGER
+  param i: INTEGER
+  requires: ((i >= 0) & (i < LEN(a)))
+  ensures: (a[i] = (old(a[i]) + 1))
+  ensures: (LEN(a) = old(LEN(a)))
+  modifies: 
+proc UseArray [exported] [entry]
+  param VAR b: ARRAY 4 OF INTEGER
+  param j: INTEGER
+  requires: ((j >= 0) & (j < 4))
+  ensures: (b[j] = (old(b[j]) + 1))
+  modifies: 

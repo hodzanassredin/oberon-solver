@@ -1,0 +1,58 @@
+module TextObjects
+type Piece = POINTER Piece TO PieceDesc
+type PieceDesc = RECORD PieceDesc len: INTEGER; next: Piece; END
+type Text = POINTER Text TO TextDesc
+type TextDesc = RECORD TextDesc trailer: Piece; END
+type Counter = POINTER Counter TO CounterDesc
+type CounterDesc = RECORD CounterDesc n: INTEGER; END
+var count: Counter
+proc Open [exported] [entry]
+  param T: Text
+  local Q: Piece
+  modifies: 
+  writes: heap
+proc OpenWith [exported] [entry]
+  param T: Text
+  param len: INTEGER
+  local Q: Piece
+  local q: Piece
+  modifies: 
+  writes: heap
+proc Count [exported] [entry]
+  param T: Text
+  result: INTEGER
+  local p: Piece
+  local n: INTEGER
+  modifies: 
+  loop WHILE 49:7 invariants 1 decreases ListLen(p, T.trailer, next)
+    ghost invariant Reach(p, T.trailer, next)
+proc FindPiece [exported] [entry]
+  param T: Text
+  param pos: INTEGER
+  param VAR org: INTEGER
+  result: INTEGER
+  local p: Piece
+  local len: INTEGER
+  modifies: 
+  loop WHILE 63:7 invariants 1 decreases ListLen(p, T.trailer, next)
+    ghost invariant (Reach(p, T.trailer, next) & (org >= 0))
+proc Inc
+  param c: Counter
+  modifies: 
+  writes: heap
+proc Dec
+  param c: Counter
+  modifies: 
+  writes: heap
+proc Up [exported] [entry]
+  modifies: 
+  writes: heap
+proc Down [exported] [entry]
+  modifies: 
+  writes: heap
+proc Value [exported] [entry]
+  result: INTEGER
+  local v: INTEGER
+  modifies: 
+object invariant Text 19:5 [allocatable]: ((self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next))
+object invariant Counter 23:5: (self.n >= 0)

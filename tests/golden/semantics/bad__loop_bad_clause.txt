@@ -1,0 +1,1 @@
+7:5: error: loop-head annotation must consist of 'decreases: V' and/or 'invariant: P' clauses

@@ -1,0 +1,11 @@
+
+            MODULE M;
+            PROCEDURE F(x: INTEGER): INTEGER;
+            (*@ requires: TRUE
+                ensures: result = x *)
+            BEGIN RETURN x END F;
+            PROCEDURE H(x: INTEGER): BOOLEAN;
+            BEGIN RETURN F(x) > 0 END H;
+            PROCEDURE P*(x: INTEGER); (*@ requires: H(x) *) BEGIN ASSERT(TRUE) END P;
+            END M.
+            

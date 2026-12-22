@@ -1,0 +1,41 @@
+module BinarySearchSpec
+proc IsSorted [exported] [entry] [helper]
+  param a: ARRAY OF INTEGER
+  result: BOOLEAN
+  local k: INTEGER
+  local ok: BOOLEAN
+  helper equivalence: (result = (FORALL i, j: (((0 <= i) & (i < j)) & (j < LEN(a))) -> (a[i] <= a[j])))
+  modifies: 
+  loop WHILE 13:3 invariants 3 decreases (LEN(a) - k)
+    assert 17:5 loop invariant
+    ghost invariant (ok -> (FORALL i, j: ((((0 <= i) & (i < j)) & (j < k)) & (j < LEN(a))) -> (a[i] <= a[j])))
+    ghost invariant ((~(ok)) -> (((2 <= k) & (k <= LEN(a))) & (a[(k - 2)] > a[(k - 1)])))
+proc AllLess [exported] [entry] [helper]
+  param a: ARRAY OF INTEGER
+  param lo: INTEGER
+  param key: INTEGER
+  result: BOOLEAN
+  local i: INTEGER
+  local ok: BOOLEAN
+  helper equivalence: (result = (FORALL i: (((lo <= i) & (0 <= i)) & (i < LEN(a))) -> (a[i] < key)))
+  modifies: 
+  loop WHILE 29:3 invariants 3 decreases (i + 1)
+    assert 33:5 loop invariant
+    ghost invariant (ok -> (FORALL j: ((((i < j) & (lo <= j)) & (0 <= j)) & (j < LEN(a))) -> (a[j] < key)))
+    ghost invariant ((~(ok)) -> ((((lo <= (i + 1)) & (0 <= (i + 1))) & ((i + 1) < LEN(a))) & (a[(i + 1)] >= key)))
+proc BinarySearchStep [exported] [entry]
+  param a: ARRAY OF INTEGER
+  param lo: INTEGER
+  param mid: INTEGER
+  param hi: INTEGER
+  param key: INTEGER
+  requires: (((((((0 <= lo) & (mid < hi)) & (hi <= LEN(a))) & (lo <= mid)) & IsSorted(a)) & AllLess(a, lo, key)) & (a[mid] < key))
+  ensures: TRUE
+  modifies: 
+  assert 45:3 check
+spec function AllLess helper explicit(a: ARRAY OF INTEGER; lo: INTEGER; key: INTEGER): BOOLEAN
+  body: (FORALL i: (((lo <= i) & (0 <= i)) & (i < LEN(a))) -> (a[i] < key))
+  derived: AllLess(a, lo, key) = AllLess$loop(a, lo, key, TRUE, (LEN(a) - 1)); AllLess$loop(a, lo, key, ok, i) = IF ((ok & (i >= lo)) & (i >= 0)) THEN AllLess$loop(a, lo, key, (a[i] < key), (i - 1)) ELSE ok
+spec function IsSorted helper explicit(a: ARRAY OF INTEGER): BOOLEAN
+  body: (FORALL i, j: (((0 <= i) & (i < j)) & (j < LEN(a))) -> (a[i] <= a[j]))
+  derived: IsSorted(a) = IsSorted$loop(a, TRUE, 1); IsSorted$loop(a, ok, k) = IF (ok & (k < LEN(a))) THEN IsSorted$loop(a, (a[(k - 1)] <= a[k]), (k + 1)) ELSE ok

@@ -1,0 +1,7 @@
+MODULE M;
+PROCEDURE P(a: INTEGER);
+(*@ requires: b > 0 *)
+VAR b: INTEGER;
+BEGIN b := a
+END P;
+END M.

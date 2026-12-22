@@ -1,0 +1,28 @@
+module Arrays
+pure clause IncAt 12 requires: ((i >= 0) & (i < LEN(a)))
+pure clause IncAt 15 ensures: (a[i] = (old (a[i]) + 1))
+pure clause IncAt 16 ensures: (LEN(a) = old (LEN(a)))
+pure clause UseArray 22 requires: ((j >= 0) & (j < 4))
+pure clause UseArray 25 ensures: (b[j] = (old (b[j]) + 1))
+type Vec4 = ARRAY 4 OF INTEGER
+proc IncAt [exported] [entry]
+  param VAR a: ARRAY OF INTEGER
+  param i: INTEGER
+  local ai: INTEGER
+  local n: INTEGER
+  requires: ((i >= 0) & (i < LEN(a)))
+  ensures: (a[i] = (old(a[i]) + 1))
+  ensures: (LEN(a) = old(LEN(a)))
+  modifies: 
+  assert 12:3 precondition
+  assert 15:3 postcondition
+  assert 16:3 postcondition
+proc UseArray [exported] [entry]
+  param VAR b: ARRAY 4 OF INTEGER
+  param j: INTEGER
+  local bj: INTEGER
+  requires: ((j >= 0) & (j < 4))
+  ensures: (b[j] = (old(b[j]) + 1))
+  modifies: 
+  assert 22:3 precondition
+  assert 25:3 postcondition

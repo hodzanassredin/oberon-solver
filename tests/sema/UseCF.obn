@@ -1,0 +1,12 @@
+MODULE UseCF;
+(* corpus_layer/stubs/oberonc/ClassFormat.def imports OJS, which has no stub. *)
+  IMPORT CF := ClassFormat;
+  VAR cf: CF.CF; mi: CF.MethodInfo;
+  PROCEDURE Start*;
+  BEGIN
+    cf := CF.NewCF(CF.INT, "A", "B");
+    mi := CF.NewMI(cf, 1, "m", "()V");
+    mi.curStack := 0;
+    CF.FixLink(mi, 3)
+  END Start;
+END UseCF.

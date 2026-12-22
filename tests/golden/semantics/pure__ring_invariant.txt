@@ -1,0 +1,68 @@
+module RingInvariant
+pure link Ring RingInvariant
+pure clause Push 43 requires: (r.count < Size)
+pure clause Push 52 ensures: (r.count = (old (r.count) + 1))
+pure clause Push 53 ensures: (r.head = old (r.head))
+pure clause Push 54 ensures: (r.data[((old (r.head) + old (r.count)) MOD Size)] = x)
+pure clause Pop 61 requires: (r.count > 0)
+pure clause Pop 71 ensures: (r.count = (old (r.count) - 1))
+pure clause Pop 72 ensures: (r.head = ((old (r.head) + 1) MOD Size))
+pure clause Pop 73 ensures: (x = old (r.data[r.head]))
+pure clause Pop 74 ensures: SameData(r.data, old (r.data))
+pure loop SameData 31:3 [Size - i] chosen Size - i
+const Size: INTEGER = 16
+type Data = ARRAY 16 OF INTEGER
+type Ring = RECORD Ring data: ARRAY 16 OF INTEGER; head: INTEGER; count: INTEGER; END
+proc RingInvariant [exported] [entry] [invariant]
+  param VAR r: Ring
+  modifies: 
+  assert 22:3 check
+  assert 23:3 check
+proc SameData [exported] [entry] [helper]
+  param a: ARRAY 16 OF INTEGER
+  param b: ARRAY 16 OF INTEGER
+  result: BOOLEAN
+  local i: INTEGER
+  local ok: BOOLEAN
+  modifies: 
+  loop WHILE 31:3 invariants 1 decreases (Size - i)
+    assert 32:5 loop invariant
+proc Push [exported] [entry]
+  param VAR r: Ring
+  param x: INTEGER
+  local tail: INTEGER
+  local oldCount: INTEGER
+  local oldHead: INTEGER
+  requires: (r.count < Size)
+  ensures: (r.count = (old(r.count) + 1))
+  ensures: (r.head = old(r.head))
+  ensures: (r.data[((old(r.head) + old(r.count)) MOD Size)] = x)
+  modifies: 
+  assert 43:3 precondition
+  assert 48:3 check
+  assert 52:3 postcondition
+  assert 53:3 postcondition
+  assert 54:3 postcondition
+proc Pop [exported] [entry]
+  param VAR r: Ring
+  param VAR x: INTEGER
+  local oldHead: INTEGER
+  local oldCount: INTEGER
+  local oldX: INTEGER
+  local oldData: ARRAY 16 OF INTEGER
+  requires: (r.count > 0)
+  ensures: (r.count = (old(r.count) - 1))
+  ensures: (r.head = ((old(r.head) + 1) MOD Size))
+  ensures: (x = old(r.data[r.head]))
+  ensures: SameData(r.data, old(r.data))
+  modifies: 
+  assert 61:3 precondition
+  assert 71:3 postcondition
+  assert 72:3 postcondition
+  assert 73:3 postcondition
+  assert 74:3 postcondition
+spec function SameData helper(a: ARRAY 16 OF INTEGER; b: ARRAY 16 OF INTEGER): BOOLEAN
+  derived: SameData(a, b) = SameData$loop(a, b, TRUE, 0); SameData$loop(a, b, ok, i) = IF (ok & (i < Size)) THEN SameData$loop(a, b, (a[i] = b[i]), (i + 1)) ELSE ok
+type invariant Ring: RingInvariant(r)
+  pred: ((r.count >= 0) & (r.count <= Size))
+  pred: ((r.head >= 0) & (r.head < Size))

@@ -1,0 +1,5 @@
+module M
+var x: INTEGER
+proc P [exported] [entry]
+  modifies: 
+  assert 5:3 check

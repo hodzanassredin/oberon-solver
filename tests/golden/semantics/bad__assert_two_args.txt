@@ -1,0 +1,1 @@
+3:20: error: Oberon-07 ASSERT takes exactly one argument; the trap code is not used for roles: leading ASSERTs of a loop body are loop invariants, other ASSERTs are checks, and a tag 'ASSERT(c) (*@ check *)' / '(*@ loop invariant *)' can state the role explicitly

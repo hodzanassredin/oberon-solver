@@ -1,0 +1,11 @@
+module Calls
+proc Inc [exported] [entry]
+  param VAR x: INTEGER
+  requires: (x >= 0)
+  ensures: (x = (old(x) + 1))
+  modifies: 
+proc Test [exported] [entry]
+  param VAR y: INTEGER
+  requires: (y >= 0)
+  ensures: (y = (old(y) + 1))
+  modifies: 

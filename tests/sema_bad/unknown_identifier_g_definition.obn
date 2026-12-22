@@ -1,0 +1,9 @@
+
+        MODULE M;
+        VAR g: INTEGER;
+        (*@ function: F(x: INTEGER): BOOLEAN
+            definition: F(x) = (g = x) *)
+        PROCEDURE P*;
+        BEGIN ASSERT(TRUE) END P;
+        END M.
+        

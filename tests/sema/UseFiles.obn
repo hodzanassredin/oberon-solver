@@ -1,0 +1,19 @@
+MODULE UseFiles;
+(* Contracts for Files from an annotation layer (as corpus_layer/OJB.ann). *)
+  IMPORT Files;
+  CONST Max = 8;
+  VAR f: Files.File; sum, count: INTEGER; buf: ARRAY Max OF INTEGER;
+  PROCEDURE Load*(name: ARRAY OF CHAR);
+    VAR x: INTEGER;
+  BEGIN
+    f := Files.Open(name); count := 0;
+    IF f # NIL THEN
+      WHILE (Files.Status(f) = Files.OK) & (count < Max) DO
+        ASSERT((0 <= count) & (count <= Max));
+        Files.ReadInt(f, x); buf[count] := x; INC(count); INC(sum, x)
+      END;
+      Files.Close(f)
+    END
+  END Load;
+BEGIN count := 0; sum := 0
+END UseFiles.

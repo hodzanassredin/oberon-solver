@@ -1,0 +1,32 @@
+module BoundedBuffer
+const Limit: INTEGER = 16
+type Buffer = RECORD Buffer data: ARRAY 16 OF INTEGER; len: INTEGER; cap: INTEGER; END
+type Bounded = RECORD Bounded (Buffer) bound: INTEGER; END
+proc BufferInvariant [exported] [entry] [invariant]
+  param VAR b: Buffer
+  modifies: 
+  assert 20:3 check
+proc BoundedInvariant [exported] [entry] [invariant]
+  param VAR b: Bounded
+  modifies: 
+  assert 25:3 check
+  assert 26:3 check
+proc Push [exported] [entry]
+  param VAR b: Buffer
+  param x: INTEGER
+  requires: (b.len < b.cap)
+  ensures: (b.len = (old(b.len) + 1))
+  ensures: (b.data[old(b.len)] = x)
+  modifies: 
+proc PushBounded [exported] [entry]
+  param VAR b: Bounded
+  param x: INTEGER
+  requires: (b.len < b.cap)
+  ensures: (b.len = (old(b.len) + 1))
+  ensures: (b.data[old(b.len)] = x)
+  modifies: 
+type invariant Buffer: BufferInvariant(b)
+  pred: (((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= Limit))
+type invariant Bounded: BoundedInvariant(b)
+  pred: (((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= b.bound))
+  pred: ((b.bound >= 0) & (b.bound <= Limit))

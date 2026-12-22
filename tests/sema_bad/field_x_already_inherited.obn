@@ -1,0 +1,7 @@
+
+        MODULE M;
+        TYPE
+          A = RECORD x: INTEGER END;
+          B = RECORD (A) x: INTEGER END;
+        END M.
+        

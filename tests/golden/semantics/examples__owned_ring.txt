@@ -1,0 +1,48 @@
+module OwnedRing
+type Text = POINTER Text TO TextDesc
+type Piece = POINTER Piece TO PieceDesc
+type PieceDesc = RECORD PieceDesc len: INTEGER; prev: Piece; next: Piece; owner: Text; END
+type TextDesc = RECORD TextDesc trailer: Piece; pce: Piece; END
+proc Open [exported] [entry]
+  param T: Text
+  local Q: Piece
+  modifies: 
+  writes: heap
+proc OpenWith [exported] [entry]
+  param T: Text
+  param len: INTEGER
+  local Q: Piece
+  local q: Piece
+  modifies: 
+  writes: heap
+proc Move [exported] [entry]
+  param T: Text
+  param n: INTEGER
+  local p: Piece
+  modifies: 
+  writes: heap
+  loop WHILE 60:9 invariants 1 decreases n
+    ghost invariant (((p # NIL) & (p.owner = T)) & (n >= 0))
+  loop WHILE 65:9 invariants 1 decreases (-(n))
+    ghost invariant (((p # NIL) & (p.owner = T)) & (n <= 0))
+proc Split
+  param p: Piece
+  param off: INTEGER
+  local q: Piece
+  requires: ((p # NIL) & (p.owner # NIL))
+  modifies: 
+  writes: heap
+proc SplitCache [exported] [entry]
+  param T: Text
+  param off: INTEGER
+  modifies: 
+  writes: heap
+proc CacheLen [exported] [entry]
+  param T: Text
+  result: INTEGER
+  local n: INTEGER
+  modifies: 
+object invariant Piece 25:5: ((self.owner # NIL) -> (((self.next # NIL) & (self.next.prev = self)) & (self.next.owner = self.owner)))
+object invariant Piece 27:5: ((self.owner # NIL) -> (((self.prev # NIL) & (self.prev.next = self)) & (self.prev.owner = self.owner)))
+object invariant Text 29:5 [allocatable]: ((self.trailer # NIL) -> (((self.trailer.owner = self) & (self.pce # NIL)) & (self.pce.owner = self)))
+ghost field Piece.owner: Text links: next, prev roots: trailer

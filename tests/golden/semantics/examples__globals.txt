@@ -1,0 +1,12 @@
+module Globals
+var g: INTEGER
+var h: INTEGER
+proc Bump [exported] [entry]
+  requires: (g >= 0)
+  ensures: (g = (old(g) + 1))
+  ensures: (h = old(h))
+  modifies: g
+proc Caller [exported] [entry]
+  requires: ((g >= 0) & (h >= 0))
+  ensures: ((g = (old(g) + 1)) & (h = old(h)))
+  modifies: g

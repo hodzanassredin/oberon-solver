@@ -1,0 +1,1 @@
+2:13: error: expected ';', found 'ANNOTATION' (' x\n\t"y\' ')

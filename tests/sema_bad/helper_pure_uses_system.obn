@@ -1,0 +1,8 @@
+
+            MODULE M;
+            IMPORT SYSTEM;
+            PROCEDURE H(x: INTEGER): BOOLEAN;
+            BEGIN RETURN SYSTEM.SIZE(INTEGER) = x END H;
+            PROCEDURE P*(x: INTEGER); (*@ requires: H(x) *) BEGIN ASSERT(TRUE) END P;
+            END M.
+            

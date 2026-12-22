@@ -1,0 +1,12 @@
+
+            MODULE M;
+            PROCEDURE H(n: INTEGER): INTEGER;
+            VAR i: INTEGER;
+            BEGIN
+              i := 0;
+              WHILE i < n DO ASSERT(TRUE); i := i + 1 END
+              RETURN i
+            END H;
+            PROCEDURE P*(x: INTEGER); BEGIN ASSERT(H(x) >= 0) END P;
+            END M.
+            

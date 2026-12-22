@@ -1,0 +1,48 @@
+module BoundedBuffer
+pure link Buffer BufferInvariant
+pure link Bounded BoundedInvariant
+pure clause Push 33 requires: (b.len < b.cap)
+pure clause Push 37 ensures: (b.len = (old (b.len) + 1))
+pure clause Push 38 ensures: (b.data[old (b.len)] = x)
+pure clause PushBounded 44 requires: (b.len < b.cap)
+pure clause PushBounded 48 ensures: (b.len = (old (b.len) + 1))
+pure clause PushBounded 49 ensures: (b.data[old (b.len)] = x)
+const Limit: INTEGER = 16
+type Buffer = RECORD Buffer data: ARRAY 16 OF INTEGER; len: INTEGER; cap: INTEGER; END
+type Bounded = RECORD Bounded (Buffer) bound: INTEGER; END
+proc BufferInvariant [exported] [entry] [invariant]
+  param VAR b: Buffer
+  modifies: 
+  assert 21:3 check
+proc BoundedInvariant [exported] [entry] [invariant]
+  param VAR b: Bounded
+  modifies: 
+  assert 26:3 check
+  assert 27:3 check
+proc Push [exported] [entry]
+  param VAR b: Buffer
+  param x: INTEGER
+  local n: INTEGER
+  requires: (b.len < b.cap)
+  ensures: (b.len = (old(b.len) + 1))
+  ensures: (b.data[old(b.len)] = x)
+  modifies: 
+  assert 33:3 precondition
+  assert 37:3 postcondition
+  assert 38:3 postcondition
+proc PushBounded [exported] [entry]
+  param VAR b: Bounded
+  param x: INTEGER
+  local n: INTEGER
+  requires: (b.len < b.cap)
+  ensures: (b.len = (old(b.len) + 1))
+  ensures: (b.data[old(b.len)] = x)
+  modifies: 
+  assert 44:3 precondition
+  assert 48:3 postcondition
+  assert 49:3 postcondition
+type invariant Buffer: BufferInvariant(b)
+  pred: (((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= Limit))
+type invariant Bounded: BoundedInvariant(b)
+  pred: (((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= b.bound))
+  pred: ((b.bound >= 0) & (b.bound <= Limit))

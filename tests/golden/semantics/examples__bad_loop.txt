@@ -1,0 +1,9 @@
+module BadLoop
+proc Bad [exported] [entry]
+  param n: INTEGER
+  param VAR i: INTEGER
+  requires: (n >= 0)
+  ensures: (i = 0)
+  modifies: 
+  loop WHILE 8:3 invariants 1
+    assert 9:5 loop invariant

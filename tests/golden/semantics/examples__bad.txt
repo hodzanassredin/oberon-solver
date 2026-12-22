@@ -1,0 +1,16 @@
+module Bad
+proc Inc [exported] [entry]
+  param VAR x: INTEGER
+  requires: (x >= 0)
+  ensures: (x = (old(x) + 1))
+  modifies: 
+proc WrongPost [exported] [entry]
+  param VAR y: INTEGER
+  requires: (y >= 0)
+  ensures: (y = (old(y) + 2))
+  modifies: 
+proc WrongCall [exported] [entry]
+  param VAR z: INTEGER
+  requires: (z >= (-(1)))
+  ensures: (z = (old(z) + 1))
+  modifies: 

@@ -1,0 +1,1650 @@
+MODULE ObvSema;
+(** Семантический анализ модуля (semantics.py, analyze_module): импорт по
+	заглушкам и слою аннотаций, константы, типы, переменные, подъём
+	вложенных процедур, сигнатуры и локальные объявления, спецификационные
+	функции и помощники, контракты, инварианты типов, модуля, объектов,
+	призрачные поля владения и эффекты (изменяемые глобальные, память, куча).
+	Первая ошибка — ObvTypes.err (как первое исключение Python). *)
+
+	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, ObvScopes, ObvRoles,
+		ObvStubs, ObvHelpers, ObvO7Parse;
+
+	TYPE
+		Str = ObvStr.Str;
+		Map = ObvMap.Map;
+		Builder = ObvStr.Builder;
+
+		InvariantInfo* = POINTER TO RECORD
+			record*: T.Record;
+			procName*, paramName*: Str;
+			proc*: C.ProcInfo;
+			predicates*: A.List;
+			line*, col*: INTEGER
+		END;
+
+		ObjectInvariant* = POINTER TO RECORD
+			typeName*: Str;
+			ptype*: T.Pointer;
+			expr*: A.Expr;
+			line*, col*: INTEGER;
+			clientAllocatable*: BOOLEAN
+		END;
+
+		GhostSpec = POINTER TO RECORD
+			tname, fname, oname: Str; links, roots: A.Names; line, col: INTEGER
+		END;
+
+		GhostOwner* = POINTER TO RECORD
+			typeName*, field*, ownerName*: Str;
+			ptype*, owner*: T.Pointer;
+			record*: T.Record;
+			links*, roots*: A.Names;
+			line*, col*: INTEGER
+		END;
+
+		SigRec = POINTER TO RECORD name: Str; params: A.List; ret: A.TypeExpr; line: INTEGER END;
+		DefRec = POINTER TO RECORD args: A.Names; body: A.Expr; line: INTEGER END;
+
+		PrivateField* = POINTER TO RECORD record*: T.Record; name*: Str END;
+
+		ModuleInfo* = POINTER TO RECORD
+			name*, filename*: Str;
+			constants*, types*, globals*, procs*: Map;
+			procOrder*: A.Names;
+			moduleBody*: C.ProcInfo;
+			imports*: A.Names;
+			typeInvariants*: A.List;	(** InvariantInfo в порядке объявления *)
+			invariantProcs*: Map;	(** имя -> InvariantInfo *)
+			specFunctions*: Map;	(** C.SpecFunction *)
+			helperProcs*: Map;
+			importedVars*: Map;
+			opaqueImports*: Map;
+			unsupported*: Map;
+			importedRecords*: A.List;
+			stubNotes*: A.List;	(** T.Name *)
+			moduleInvariants*, globalInvariants*: A.List;
+			objectInvariants*: A.List;
+			privateFields*: A.List;
+			ghostOwners*: A.List
+		END;
+
+		IsProc = POINTER TO RECORD (ObvScopes.IsProc) names: Map END;
+		Escapes = POINTER TO RECORD (ObvScopes.Visitor)
+			m: ModuleInfo; proc: C.ProcInfo; out: Map
+		END;
+		GhostUse = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
+
+	(* --- общее --------------------------------------------------------- *)
+
+	PROCEDURE Ok (): BOOLEAN;
+	BEGIN
+		RETURN T.Ok()
+	END Ok;
+
+	PROCEDURE SetOf (IN a, b, c, d: ARRAY OF CHAR): Map;
+		VAR s: Map;
+	BEGIN
+		s := C.NewSet(); s.Put(a, NIL); s.Put(b, NIL); s.Put(c, NIL); s.Put(d, NIL);
+		RETURN s
+	END SetOf;
+
+	PROCEDURE TypeNames (types: Map): Map;
+	(* set(types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"} *)
+		VAR s: Map;
+	BEGIN
+		s := C.NewSet(); C.InclKeys(s, types); C.InclKeys(s, SetOf("INTEGER", "BOOLEAN", "ADDRESS", "BYTE"));
+		RETURN s
+	END TypeNames;
+
+	PROCEDURE (p: IsProc) Is- (IN name: ARRAY OF CHAR): BOOLEAN;
+	BEGIN
+		RETURN p.names.Has(name)
+	END Is;
+
+	PROCEDURE ParseExpr (text: Str; line: INTEGER): A.Expr;
+		VAR e: A.Expr; err: ObvErrors.Error;
+	BEGIN
+		ObvO7Parse.ParseSpecExpression(text, line, e, err);
+		IF err # NIL THEN C.ParseErr(err); RETURN NIL END;
+		RETURN e
+	END ParseExpr;
+
+	PROCEDURE RootIdent* (e: A.Expr): A.Ident;
+	BEGIN
+		LOOP
+			IF e IS A.Field THEN e := e(A.Field).base
+			ELSIF e IS A.Index THEN e := e(A.Index).base
+			ELSIF e IS A.Deref THEN e := e(A.Deref).base
+			ELSIF e IS A.TypeGuard THEN e := e(A.TypeGuard).base
+			ELSE EXIT
+			END
+		END;
+		IF e IS A.Ident THEN RETURN e(A.Ident) END;
+		RETURN NIL
+	END RootIdent;
+
+	(* --- слой аннотаций, призрачные поля -------------------------------- *)
+
+	PROCEDURE FindDecl (decls: A.List; IN name: ARRAY OF CHAR): A.ProcDecl;
+		VAR i: INTEGER; pd, hit: A.ProcDecl;
+	BEGIN
+		FOR i := 0 TO decls.len - 1 DO
+			pd := decls.Get(i)(A.ProcDecl);
+			IF pd.name^ = name THEN RETURN pd END;
+			hit := FindDecl(pd.nested, name); IF hit # NIL THEN RETURN hit END
+		END;
+		RETURN NIL
+	END FindDecl;
+
+	PROCEDURE AttachLayerContracts (m: A.Module);
+		VAR kept: A.List; i: INTEGER; blk: A.Annotation; pd: A.ProcDecl;
+	BEGIN
+		kept := A.NewList();
+		FOR i := 0 TO m.annotations.len - 1 DO
+			blk := m.annotations.Get(i)(A.Annotation);
+			IF (blk.target = NIL) OR C.Has(blk.target^, ".") THEN kept.Add(blk)
+			ELSE
+				pd := FindDecl(m.procs, blk.target^);
+				IF pd = NIL THEN T.FailB(C.Msg("annotation layer: no procedure ", blk.target, ""), blk.line, blk.col); RETURN END;
+				pd.annotations.Add(blk)
+			END
+		END;
+		m.annotations := kept
+	END AttachLayerContracts;
+
+	PROCEDURE IsLetter (ch: CHAR): BOOLEAN;
+	BEGIN
+		RETURN (ch >= "A") & (ch <= "Z") OR (ch >= "a") & (ch <= "z")
+	END IsLetter;
+
+	PROCEDURE IsWordCh (ch: CHAR): BOOLEAN;
+	BEGIN
+		RETURN IsLetter(ch) OR (ch >= "0") & (ch <= "9") OR (ch = "_") OR (ch >= 0C0X) & (ch # 0D7X) & (ch # 0F7X)
+	END IsWordCh;
+
+	PROCEDURE Ws (IN s: ARRAY OF CHAR; VAR i: INTEGER);
+	BEGIN
+		WHILE ObvStr.IsSpace(s[i]) DO INC(i) END
+	END Ws;
+
+	PROCEDURE Ws1 (IN s: ARRAY OF CHAR; VAR i: INTEGER): BOOLEAN;
+	BEGIN
+		IF ~ObvStr.IsSpace(s[i]) THEN RETURN FALSE END;
+		Ws(s, i); RETURN TRUE
+	END Ws1;
+
+	PROCEDURE Lit (IN s: ARRAY OF CHAR; VAR i: INTEGER; IN w: ARRAY OF CHAR; ignoreCase: BOOLEAN): BOOLEAN;
+		VAR k: INTEGER;
+	BEGIN
+		k := 0;
+		WHILE (w[k] # 0X) & ((s[i + k] = w[k]) OR ignoreCase & (ObvStr.Lower(s[i + k]) = w[k])) DO INC(k) END;
+		IF w[k] = 0X THEN INC(i, k); RETURN TRUE END;
+		RETURN FALSE
+	END Lit;
+
+	PROCEDURE Name (IN s: ARRAY OF CHAR; VAR i: INTEGER; OUT n: Str): BOOLEAN;
+	(* [A-Za-z][A-Za-z0-9_]* *)
+		VAR from: INTEGER;
+	BEGIN
+		n := NIL;
+		IF ~IsLetter(s[i]) THEN RETURN FALSE END;
+		from := i; INC(i);
+		WHILE IsLetter(s[i]) OR (s[i] >= "0") & (s[i] <= "9") OR (s[i] = "_") DO INC(i) END;
+		n := ObvStr.Sub(s, from, i - from);
+		RETURN TRUE
+	END Name;
+
+	PROCEDURE GhostMatch (IN s: ARRAY OF CHAR; g: GhostSpec): BOOLEAN;
+	(* _GHOST_RE и разбор links/roots *)
+		VAR i, j: INTEGER; kind: ARRAY 8 OF CHAR; n: Str; list: A.Names;
+	BEGIN
+		i := 0; Ws(s, i);
+		IF ~(Lit(s, i, "ghost", FALSE) & Ws1(s, i) & Lit(s, i, "field", FALSE) & Ws1(s, i)) THEN RETURN FALSE END;
+		IF ~Name(s, i, g.tname) OR (s[i] # ".") THEN RETURN FALSE END;
+		INC(i); IF ~Name(s, i, g.fname) THEN RETURN FALSE END;
+		Ws(s, i); IF s[i] # ":" THEN RETURN FALSE END; INC(i); Ws(s, i);
+		IF ~Name(s, i, g.oname) THEN RETURN FALSE END;
+		g.links := A.NewNames(); g.roots := A.NewNames();
+		LOOP
+			j := i;
+			IF ~Ws1(s, j) THEN EXIT END;
+			IF Lit(s, j, "links", FALSE) THEN kind := "links" ELSIF Lit(s, j, "roots", FALSE) THEN kind := "roots" ELSE EXIT END;
+			Ws(s, j); IF s[j] # ":" THEN EXIT END; INC(j); Ws(s, j);
+			IF kind = "links" THEN list := g.links ELSE list := g.roots END;
+			IF ~Name(s, j, n) THEN EXIT END;
+			list.Add(n); i := j;
+			LOOP
+				Ws(s, j); IF s[j] # "," THEN EXIT END; INC(j); Ws(s, j);
+				IF ~Name(s, j, n) THEN EXIT END;
+				list.Add(n); i := j
+			END
+		END;
+		Ws(s, i);
+		RETURN s[i] = 0X
+	END GhostMatch;
+
+	PROCEDURE GhostRecordExpr (m: A.Module; tname: Str): A.RecordType;
+		VAR decls: Map; i: INTEGER; td: A.TypeDecl; x: ANYPTR; target: A.TypeExpr;
+	BEGIN
+		decls := ObvMap.New();
+		FOR i := 0 TO m.types.len - 1 DO td := m.types.Get(i)(A.TypeDecl); decls.Put(td.name^, td) END;
+		x := decls.Get(tname^);
+		IF (x = NIL) OR ~(x(A.TypeDecl).type IS A.PointerType) THEN RETURN NIL END;
+		target := x(A.TypeDecl).type(A.PointerType).target;
+		IF target IS A.NamedType THEN
+			x := decls.Get(target(A.NamedType).name^);
+			IF x # NIL THEN target := x(A.TypeDecl).type ELSE target := NIL END
+		END;
+		IF (target # NIL) & (target IS A.RecordType) THEN RETURN target(A.RecordType) END;
+		RETURN NIL
+	END GhostRecordExpr;
+
+	PROCEDURE (v: GhostUse) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	BEGIN
+		IF Ok() & (e IS A.Field) & v.names.Has(e(A.Field).name^) THEN
+			T.FailB(C.Msg("ghost field ", e(A.Field).name, " is used by program code"), e.line, e.col)
+		END
+	END Visit;
+
+	PROCEDURE GhostUses (procs: A.List; v: GhostUse);
+		VAR i: INTEGER; pd: A.ProcDecl;
+	BEGIN
+		FOR i := 0 TO procs.len - 1 DO
+			pd := procs.Get(i)(A.ProcDecl);
+			ObvScopes.VisitStmtExprs(pd.body, v); GhostUses(pd.nested, v)
+		END
+	END GhostUses;
+
+	PROCEDURE InjectGhostFields (m: A.Module): A.List;
+		VAR out, kept: A.List; i, j, k, first, oidx: INTEGER; blk: A.Annotation; g: GhostSpec; c: Str;
+			rexpr: A.RecordType; b: Builder; odecl, td: A.TypeDecl; fd: A.FieldDecl; nt: A.NamedType;
+			use: GhostUse; newTypes: A.List;
+	BEGIN
+		out := A.NewList(); kept := A.NewList();
+		FOR i := 0 TO m.annotations.len - 1 DO
+			blk := m.annotations.Get(i)(A.Annotation); c := blk.content;
+			NEW(g);
+			IF ~GhostMatch(c^, g) THEN
+				k := 0; Ws(c^, k);
+				IF Lit(c^, k, "ghost", FALSE) & Ws1(c^, k) & Lit(c^, k, "field", FALSE) & ~IsWordCh(c[k]) THEN
+					T.FailS("malformed ghost field declaration (expected 'ghost field T.f: O links: l1, l2 roots: r1')", blk.line, blk.col);
+					RETURN out
+				END;
+				kept.Add(blk)
+			ELSE
+				g.line := blk.line; g.col := blk.col;
+				rexpr := GhostRecordExpr(m, g.tname);
+				IF rexpr = NIL THEN
+					T.FailB(C.Msg("ghost field: ", g.tname, " is not a pointer-to-record type of this module"), blk.line, blk.col);
+					RETURN out
+				END;
+				FOR j := 0 TO rexpr.fields.len - 1 DO
+					IF rexpr.fields.Get(j)(A.FieldDecl).name^ = g.fname^ THEN
+						b := ObvStr.NewBuilder(); b.Add("ghost field "); b.AddStr(g.tname); b.Char("."); b.AddStr(g.fname);
+						b.Add(": the record already has a field "); b.Repr(g.fname^); T.FailB(b, blk.line, blk.col);
+						RETURN out
+					END
+				END;
+				odecl := NIL; oidx := -1;
+				FOR j := 0 TO m.types.len - 1 DO
+					td := m.types.Get(j)(A.TypeDecl);
+					IF (odecl = NIL) & (td.name^ = g.oname^) THEN odecl := td END;
+					IF (oidx < 0) & (td.name^ = g.oname^) THEN oidx := j END
+				END;
+				IF (odecl # NIL) & (odecl.type IS A.PointerType) THEN
+					first := -1;
+					FOR j := 0 TO m.types.len - 1 DO
+						td := m.types.Get(j)(A.TypeDecl);
+						IF (first < 0) & ((td.name^ = g.tname^) OR (td.type = rexpr)) THEN first := j END
+					END;
+					IF oidx > first THEN
+						newTypes := A.NewList();
+						FOR j := 0 TO m.types.len - 1 DO
+							IF j = first THEN newTypes.Add(odecl) END;
+							IF m.types.Get(j) # odecl THEN newTypes.Add(m.types.Get(j)) END
+						END;
+						m.types := newTypes
+					END
+				END;
+				NEW(nt); nt.name := g.oname; A.SetPos(nt, blk.line, blk.col);
+				NEW(fd); fd.name := g.fname; fd.type := nt; fd.exported := FALSE; A.SetPos(fd, blk.line, blk.col);
+				rexpr.fields.Add(fd);
+				out.Add(g)
+			END
+		END;
+		m.annotations := kept;
+		IF out.len > 0 THEN
+			NEW(use); use.names := C.NewSet();
+			FOR i := 0 TO out.len - 1 DO C.Incl(use.names, out.Get(i)(GhostSpec).fname) END;
+			ObvScopes.VisitStmtExprs(m.body, use);
+			GhostUses(m.procs, use)
+		END;
+		RETURN out
+	END InjectGhostFields;
+
+	PROCEDURE ResolveGhostOwners (specs: A.List; types: Map): A.List;
+		VAR out: A.List; i, j: INTEGER; g: GhostSpec; pt, ow: ANYPTR; rec: T.Record; f: T.Field; b: Builder;
+			go: GhostOwner; nm: Str;
+	BEGIN
+		out := A.NewList();
+		FOR i := 0 TO specs.len - 1 DO
+			g := specs.Get(i)(GhostSpec);
+			pt := types.Get(g.tname^); ow := types.Get(g.oname^);
+			IF (ow = NIL) OR ~(ow IS T.Pointer) OR (ow(T.Pointer).target = NIL) THEN
+				b := ObvStr.NewBuilder(); b.Add("ghost field "); b.AddStr(g.tname); b.Char("."); b.AddStr(g.fname);
+				b.Add(": owner "); b.Repr(g.oname^); b.Add(" is not a pointer-to-record type of this module");
+				T.FailB(b, g.line, g.col); RETURN out
+			END;
+			rec := pt(T.Pointer).target;
+			FOR j := 0 TO g.links.len + g.roots.len - 1 DO
+				IF j < g.links.len THEN nm := g.links.Get(j); f := rec.FieldOf(nm^)
+				ELSE nm := g.roots.Get(j - g.links.len); f := ow(T.Pointer).target.FieldOf(nm^)
+				END;
+				IF ~Ok() THEN RETURN out END;
+				IF (f = NIL) OR ~(f.type IS T.Pointer) OR (f.type(T.Pointer).target # rec) THEN
+					b := ObvStr.NewBuilder(); b.Add("ghost field "); b.AddStr(g.tname); b.Char("."); b.AddStr(g.fname);
+					IF j < g.links.len THEN b.Add(": link "); b.Repr(nm^); b.Add(" is not a field of type "); b.AddStr(g.tname)
+					ELSE b.Add(": root "); b.Repr(nm^); b.Add(" is not a field of "); b.AddStr(g.oname); b.Add(" of type "); b.AddStr(g.tname)
+					END;
+					T.FailB(b, g.line, g.col); RETURN out
+				END
+			END;
+			NEW(go); go.typeName := g.tname; go.field := g.fname; go.ownerName := g.oname;
+			go.ptype := pt(T.Pointer); go.owner := ow(T.Pointer); go.record := rec; go.links := g.links; go.roots := g.roots;
+			go.line := g.line; go.col := g.col; out.Add(go)
+		END;
+		RETURN out
+	END ResolveGhostOwners;
+
+	PROCEDURE PrivateFields (m: A.Module; types: Map): A.List;
+		VAR out: A.List; i, j: INTEGER; td: A.TypeDecl; te: A.TypeExpr; r: ANYPTR; fd: A.FieldDecl; pf: PrivateField;
+	BEGIN
+		out := A.NewList();
+		FOR i := 0 TO m.types.len - 1 DO
+			td := m.types.Get(i)(A.TypeDecl); te := td.type; r := types.Get(td.name^);
+			IF te IS A.PointerType THEN
+				te := te(A.PointerType).target;
+				IF (r # NIL) & (r IS T.Pointer) THEN r := r(T.Pointer).target ELSE r := NIL END
+			END;
+			IF (te IS A.RecordType) & (r # NIL) & (r IS T.Record) THEN
+				FOR j := 0 TO te(A.RecordType).fields.len - 1 DO
+					fd := te(A.RecordType).fields.Get(j)(A.FieldDecl);
+					IF ~fd.exported THEN NEW(pf); pf.record := r(T.Record); pf.name := fd.name; out.Add(pf) END
+				END
+			END
+		END;
+		RETURN out
+	END PrivateFields;
+
+	(* --- обходы выражений ---------------------------------------------- *)
+
+	PROCEDURE SpecExprCalls (e: A.Expr; out: Map);
+	(** _spec_expr_calls *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.CallExpr DO
+			IF e.callee IS A.Ident THEN C.Incl(out, e.callee(A.Ident).name) END;
+			SpecExprCalls(e.callee, out);
+			FOR i := 0 TO e.args.len - 1 DO SpecExprCalls(e.args.Get(i)(A.Expr), out) END
+		| e: A.QuantExpr DO SpecExprCalls(e.domain, out); SpecExprCalls(e.body, out)
+		| e: A.OldExpr DO SpecExprCalls(e.inner, out)
+		| e: A.Field DO SpecExprCalls(e.base, out)
+		| e: A.Index DO SpecExprCalls(e.base, out); SpecExprCalls(e.index, out)
+		| e: A.BinOp DO SpecExprCalls(e.left, out); SpecExprCalls(e.right, out)
+		| e: A.UnOp DO SpecExprCalls(e.operand, out)
+		ELSE
+		END
+	END SpecExprCalls;
+
+	PROCEDURE IterExprCalls (e: A.Expr; out: A.List);
+	(** _iter_expr_calls: вызовы в e, вызов раньше вложенных *)
+		VAR i: INTEGER; se: A.SetElem;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.OldExpr DO IterExprCalls(e.inner, out)
+		| e: A.Field DO IterExprCalls(e.base, out)
+		| e: A.Deref DO IterExprCalls(e.base, out)
+		| e: A.TypeGuard DO IterExprCalls(e.base, out)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); IterExprCalls(se.first, out);
+				IF se.last # NIL THEN IterExprCalls(se.last, out) END
+			END
+		| e: A.Index DO IterExprCalls(e.base, out); IterExprCalls(e.index, out)
+		| e: A.UnOp DO IterExprCalls(e.operand, out)
+		| e: A.BinOp DO IterExprCalls(e.left, out); IterExprCalls(e.right, out)
+		| e: A.CallExpr DO
+			out.Add(e);
+			IF ~(e.callee IS A.Ident) & ~(e.callee IS A.Field) THEN IterExprCalls(e.callee, out) END;
+			FOR i := 0 TO e.args.len - 1 DO IterExprCalls(e.args.Get(i)(A.Expr), out) END
+		ELSE
+		END
+	END IterExprCalls;
+
+	PROCEDURE StmtExprs (s: A.Stmt; out: A.List);
+	(** _stmt_exprs *)
+		VAR i: INTEGER;
+	BEGIN
+		WITH s: A.Assign DO out.Add(s.value)
+		| s: A.Assert DO out.Add(s.cond)
+		| s: A.While DO out.Add(s.cond)
+		| s: A.Repeat DO out.Add(s.cond)
+		| s: A.If DO FOR i := 0 TO s.branches.len - 1 DO out.Add(s.branches.Get(i)(A.IfBranch).cond) END
+		| s: A.Return DO IF s.value # NIL THEN out.Add(s.value) END
+		ELSE
+		END
+	END StmtExprs;
+
+	(* --- помощники спецификаций ---------------------------------------- *)
+
+	PROCEDURE Clauses (blk: A.Annotation): A.List;
+	BEGIN
+		RETURN C.SplitAnnotation(blk)
+	END Clauses;
+
+	PROCEDURE AnnotationSpecExprs (m: A.Module): A.List;
+		VAR out, cls, sts: A.List; i, j, k: INTEGER; pd: A.ProcDecl; cl: C.RawClause; e: A.Expr; n: Str;
+			args: A.Names; err: ObvErrors.Error; s: ANYPTR; ann: A.LoopAnnotation;
+	BEGIN
+		out := A.NewList();
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			FOR j := 0 TO pd.annotations.len - 1 DO
+				cls := Clauses(pd.annotations.Get(j)(A.Annotation)); IF ~Ok() THEN RETURN out END;
+				FOR k := 0 TO cls.len - 1 DO
+					cl := cls.Get(k)(C.RawClause);
+					IF ((cl.keyword^ = "requires") OR (cl.keyword^ = "ensures")) & (cl.text^ # "") THEN
+						e := ParseExpr(cl.text, cl.line); IF ~Ok() THEN RETURN out END;
+						out.Add(e)
+					ELSIF cl.keyword^ = "definition" THEN
+						ObvO7Parse.ParseSpecDefinition(cl.text, cl.line, n, args, e, err);
+						IF err # NIL THEN C.ParseErr(err); RETURN out END;
+						out.Add(e)
+					END
+				END
+			END;
+			sts := ObvScopes.AllStmts(pd.body);
+			FOR j := 0 TO sts.len - 1 DO
+				s := sts.Get(j); ann := NIL;
+				IF s IS A.While THEN ann := s(A.While).loopAnnotation ELSIF s IS A.Repeat THEN ann := s(A.Repeat).loopAnnotation END;
+				IF ann # NIL THEN
+					out.AddAll(ann.invariants);
+					IF ann.variant # NIL THEN out.Add(ann.variant) END
+				END
+			END
+		END;
+		RETURN out
+	END AnnotationSpecExprs;
+
+	PROCEDURE AddCalls (e: A.Expr; procs, except, helpers: Map);
+	(* helpers |= (calls(e) & procs) - except *)
+		VAR calls: Map; i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT;
+	BEGIN
+		calls := C.NewSet(); SpecExprCalls(e, calls);
+		FOR i := 0 TO calls.Slots() - 1 DO
+			IF calls.At(i, k, v, x) & procs.Has(k^) & ~except.Has(k^) THEN helpers.Put(k^, NIL) END
+		END
+	END AddCalls;
+
+	PROCEDURE FindHelperProcedures (m: A.Module; procs: Map; assertsMakeHelpers: BOOLEAN): Map;
+		VAR hasContract, helpers, calls: Map; i, j, k, q: INTEGER; pd: A.ProcDecl; cls, exprs, sts, se: A.List;
+			cl: C.RawClause; n: Str; args: A.Names; e: A.Expr; err: ObvErrors.Error; s: ANYPTR; changed: BOOLEAN;
+			key: ObvMap.Key; v: ANYPTR; x: LONGINT;
+	BEGIN
+		hasContract := C.NewSet(); helpers := C.NewSet();
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			FOR j := 0 TO pd.annotations.len - 1 DO
+				cls := Clauses(pd.annotations.Get(j)(A.Annotation)); IF ~Ok() THEN RETURN helpers END;
+				FOR k := 0 TO cls.len - 1 DO
+					cl := cls.Get(k)(C.RawClause);
+					IF (cl.keyword^ = "requires") OR (cl.keyword^ = "ensures") THEN C.Incl(hasContract, pd.name)
+					ELSIF cl.keyword^ = "definition" THEN
+						ObvO7Parse.ParseSpecDefinition(cl.text, cl.line, n, args, e, err);
+						IF err # NIL THEN C.ParseErr(err); RETURN helpers END;
+						IF procs.Has(n^) THEN C.Incl(helpers, n) END
+					END
+				END
+			END
+		END;
+		exprs := AnnotationSpecExprs(m); IF ~Ok() THEN RETURN helpers END;
+		FOR i := 0 TO exprs.len - 1 DO AddCalls(exprs.Get(i)(A.Expr), procs, hasContract, helpers) END;
+		IF assertsMakeHelpers THEN
+			FOR i := 0 TO m.procs.len - 1 DO
+				sts := ObvScopes.AllStmts(m.procs.Get(i)(A.ProcDecl).body);
+				FOR j := 0 TO sts.len - 1 DO
+					s := sts.Get(j);
+					IF s IS A.Assert THEN AddCalls(s(A.Assert).cond, procs, hasContract, helpers) END
+				END
+			END
+		END;
+		REPEAT
+			changed := FALSE;
+			FOR i := 0 TO m.procs.len - 1 DO
+				pd := m.procs.Get(i)(A.ProcDecl);
+				IF helpers.Has(pd.name^) THEN
+					sts := ObvScopes.AllStmts(pd.body);
+					FOR j := 0 TO sts.len - 1 DO
+						se := A.NewList(); StmtExprs(sts.Get(j)(A.Stmt), se);
+						FOR k := 0 TO se.len - 1 DO
+							calls := C.NewSet(); SpecExprCalls(se.Get(k)(A.Expr), calls);
+							FOR q := 0 TO calls.Slots() - 1 DO
+								IF calls.At(q, key, v, x) & procs.Has(key^) & ~helpers.Has(key^) & ~hasContract.Has(key^)
+									& (procs.Get(key^)(C.ProcInfo).ret # NIL) THEN
+									helpers.Put(key^, NIL); changed := TRUE
+								END
+							END
+						END
+					END
+				END
+			END
+		UNTIL ~changed;
+		RETURN helpers
+	END FindHelperProcedures;
+
+	PROCEDURE NameList (n: A.Names): Str;
+	(* ", ".join(repr(x) for x in n) *)
+		VAR b: Builder; i: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		FOR i := 0 TO n.len - 1 DO IF i > 0 THEN b.Add(", ") END; b.Repr(n.Get(i)^) END;
+		RETURN b.Done()
+	END NameList;
+
+	PROCEDURE VisitSpec (name: Str; functions, deps, state: Map);
+		VAR st: LONGINT; fn: C.SpecFunction; d: A.Names; i: INTEGER;
+	BEGIN
+		IF ~Ok() THEN RETURN END;
+		IF ~state.GetInt(name^, st) THEN st := 0 END;
+		IF st = 2 THEN RETURN END;
+		IF st = 1 THEN
+			fn := functions.Get(name^)(C.SpecFunction);
+			T.FailB(C.Msg("recursive specification function ", name, " is not supported"), fn.line, fn.col); RETURN
+		END;
+		state.PutInt(name^, 1);
+		d := C.SortedKeys(deps.Get(name^)(Map));
+		FOR i := 0 TO d.len - 1 DO VisitSpec(d.Get(i), functions, deps, state) END;
+		state.PutInt(name^, 2)
+	END VisitSpec;
+
+	PROCEDURE CollectSpecFunctions (m: A.Module; moduleNames, types, constants, helperStubs: Map): Map;
+		VAR sigNames, defNames, helperDefNames: A.Names; sigs, defs, hdefs, functions, typeNames, specNames, env, deps,
+			state, allProcNames, imports, calls, dset: Map;
+			i, j, k: INTEGER; pd: A.ProcDecl; cls: A.List; cl: C.RawClause; blk: A.Annotation;
+			name: Str; params: A.List; ret: A.TypeExpr; args: A.Names; body: A.Expr; err: ObvErrors.Error;
+			sig: SigRec; def: DefRec; missing, extra: A.Names; b: Builder; fl, fc: INTEGER; prm: A.Param;
+			pnames: A.Names; dup: BOOLEAN; pt, rt, bt: T.Type; infos: A.List; fn: C.SpecFunction; ownerB: Builder;
+			key: ObvMap.Key; v: ANYPTR; x: LONGINT; tp: T.Param; first: BOOLEAN; sorted: A.Names;
+
+		PROCEDURE SameNames (a, b: A.Names): BOOLEAN;
+			VAR q: INTEGER;
+		BEGIN
+			IF a.len # b.len THEN RETURN FALSE END;
+			FOR q := 0 TO a.len - 1 DO IF a.Get(q)^ # b.Get(q)^ THEN RETURN FALSE END END;
+			RETURN TRUE
+		END SameNames;
+
+	BEGIN
+		functions := ObvMap.New();
+		sigs := ObvMap.New(); defs := ObvMap.New(); hdefs := ObvMap.New();
+		allProcNames := C.NewSet();
+		FOR i := 0 TO m.procs.len - 1 DO C.Incl(allProcNames, m.procs.Get(i)(A.ProcDecl).name) END;
+		imports := C.NewSet(); FOR i := 0 TO m.imports.len - 1 DO C.Incl(imports, m.imports.Get(i)) END;
+		typeNames := TypeNames(types);
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			FOR j := 0 TO pd.annotations.len - 1 DO
+				blk := pd.annotations.Get(j)(A.Annotation);
+				cls := Clauses(blk); IF ~Ok() THEN RETURN functions END;
+				FOR k := 0 TO cls.len - 1 DO
+					cl := cls.Get(k)(C.RawClause);
+					IF cl.keyword^ = "function" THEN
+						ObvO7Parse.ParseSpecSignature(cl.text, cl.line, name, params, ret, err);
+						IF err # NIL THEN C.ParseErr(err); RETURN functions END;
+						IF sigs.Has(name^) THEN
+							T.FailB(C.Msg("duplicate specification function signature ", name, ""), cl.line, 1); RETURN functions
+						END;
+						IF moduleNames.Has(name^) OR C.Reserved(name^) OR C.SpecReserved(name^) OR imports.Has(name^)
+							OR allProcNames.Has(name^) THEN
+							T.FailB(C.Msg("specification function ", name, " collides with a module identifier"), cl.line, 1);
+							RETURN functions
+						END;
+						NEW(sig); sig.name := name; sig.params := params; sig.ret := ret; sig.line := cl.line;
+						sigs.Put(name^, sig)
+					ELSIF cl.keyword^ = "definition" THEN
+						ObvO7Parse.ParseSpecDefinition(cl.text, cl.line, name, args, body, err);
+						IF err # NIL THEN C.ParseErr(err); RETURN functions END;
+						IF defs.Has(name^) OR hdefs.Has(name^) THEN
+							T.FailB(C.Msg("duplicate specification function definition ", name, ""), cl.line, 1); RETURN functions
+						END;
+						NEW(def); def.args := args; def.body := body; def.line := cl.line;
+						IF helperStubs.Has(name^) THEN hdefs.Put(name^, def) ELSE defs.Put(name^, def) END
+					END
+				END
+			END
+		END;
+		missing := A.NewNames(); extra := A.NewNames();
+		sigNames := C.Keys(sigs); defNames := C.Keys(defs);
+		FOR i := 0 TO sigNames.len - 1 DO IF ~defs.Has(sigNames.Get(i)^) THEN missing.Add(sigNames.Get(i)) END END;
+		FOR i := 0 TO defNames.len - 1 DO IF ~sigs.Has(defNames.Get(i)^) THEN extra.Add(defNames.Get(i)) END END;
+		IF (missing.len > 0) OR (extra.len > 0) THEN
+			C.Sort(missing); C.Sort(extra);
+			b := ObvStr.NewBuilder(); b.Add("specification function declarations are incomplete: ");
+			IF missing.len > 0 THEN b.Add("missing definition for "); b.AddStr(NameList(missing)) END;
+			IF extra.len > 0 THEN
+				IF missing.len > 0 THEN b.Add("; ") END;
+				b.Add("definition without signature for "); b.AddStr(NameList(extra))
+			END;
+			IF sigNames.len > 0 THEN fl := sigs.Get(sigNames.Get(0)^)(SigRec).line; fc := 1
+			ELSIF defNames.len > 0 THEN fl := defs.Get(defNames.Get(0)^)(DefRec).line; fc := 1
+			ELSE fl := 1; fc := 1
+			END;
+			T.FailB(b, fl, fc); RETURN functions
+		END;
+		FOR i := 0 TO sigNames.len - 1 DO
+			sig := sigs.Get(sigNames.Get(i)^)(SigRec); def := defs.Get(sig.name^)(DefRec);
+			pnames := A.NewNames();
+			FOR j := 0 TO sig.params.len - 1 DO pnames.Add(sig.params.Get(j)(A.Param).name) END;
+			IF ~SameNames(pnames, def.args) THEN
+				T.FailB(C.Msg("definition of specification function ", sig.name,
+					" must use the same parameter names and order as its signature"), sig.line, 1);
+				RETURN functions
+			END;
+			dup := FALSE; FOR j := 0 TO pnames.len - 1 DO IF pnames.Index(pnames.Get(j)^) # j THEN dup := TRUE END END;
+			IF dup THEN T.FailB(C.Msg("duplicate parameter name in specification function ", sig.name, ""), sig.line, 1); RETURN functions END;
+			params := A.NewList();
+			FOR j := 0 TO sig.params.len - 1 DO
+				prm := sig.params.Get(j)(A.Param);
+				IF prm.byVar THEN
+					T.FailB(C.Msg("specification function ", sig.name, " may not have VAR parameters"), prm.line, prm.col);
+					RETURN functions
+				END;
+				IF C.Reserved(prm.name^) THEN
+					T.FailB(C.Msg("specification parameter ", prm.name, " shadows a reserved identifier"), prm.line, prm.col);
+					RETURN functions
+				END;
+				ownerB := ObvStr.NewBuilder(); ownerB.Add("spec."); ownerB.AddStr(sig.name); ownerB.Char("."); ownerB.AddStr(prm.name);
+				pt := C.ResolveTypeExpr(prm.type, types, constants, TRUE, ownerB.Done(), NIL); IF ~Ok() THEN RETURN functions END;
+				IF ~(T.IsPrimKind(pt, T.int) OR T.IsPrimKind(pt, T.bool)) & ~((pt IS T.Array) & (pt(T.Array).elem.kind = T.int)) THEN
+					T.FailS("specification helper parameters must be INTEGER, BOOLEAN, or an array of INTEGER", prm.line, prm.col);
+					RETURN functions
+				END;
+				params.Add(T.NewParam(prm.name, pt, FALSE, prm.line, prm.col))
+			END;
+			ownerB := ObvStr.NewBuilder(); ownerB.Add("spec."); ownerB.AddStr(sig.name); ownerB.Add(".result");
+			rt := C.ResolveTypeExpr(sig.ret, types, constants, FALSE, ownerB.Done(), NIL); IF ~Ok() THEN RETURN functions END;
+			IF ~(T.IsPrimKind(rt, T.int) OR T.IsPrimKind(rt, T.bool)) THEN
+				T.FailS("specification helpers must return INTEGER or BOOLEAN", sig.line, 1); RETURN functions
+			END;
+			NEW(fn); fn.name := sig.name; fn.params := params; fn.ret := rt; fn.body := def.body; fn.line := sig.line; fn.col := 1;
+			fn.kind := C.S("ghost"); fn.derivedText := C.S("");
+			functions.Put(sig.name^, fn)
+		END;
+		FOR i := 0 TO helperStubs.Slots() - 1 DO
+			IF helperStubs.At(i, key, v, x) THEN
+				fn := v(C.SpecFunction);
+				IF functions.Has(key^) THEN
+					T.FailB(C.Msg("specification function ", fn.name, " collides with a module identifier"), fn.line, fn.col);
+					RETURN functions
+				END;
+				functions.Put(key^, fn)
+			END
+		END;
+		FOR i := 0 TO hdefs.Slots() - 1 DO
+			IF hdefs.At(i, key, v, x) THEN
+				def := v(DefRec); fn := helperStubs.Get(key^)(C.SpecFunction);
+				pnames := A.NewNames(); FOR j := 0 TO fn.params.len - 1 DO pnames.Add(fn.params.Get(j)(T.Param).name) END;
+				IF ~SameNames(def.args, pnames) THEN
+					T.FailB(C.Msg("explicit definition of helper ", fn.name, " must use the same parameter names and order as the procedure"), def.line, 1);
+					RETURN functions
+				END;
+				fn.body := def.body; fn.explicit := TRUE
+			END
+		END;
+		specNames := C.NewSet(); C.InclKeys(specNames, functions);
+		FOR i := 0 TO functions.Slots() - 1 DO
+			IF functions.At(i, key, v, x) THEN
+				fn := v(C.SpecFunction);
+				IF fn.body # NIL THEN
+					FOR j := 0 TO fn.params.len - 1 DO
+						tp := fn.params.Get(j)(T.Param);
+						IF specNames.Has(tp.name^) THEN
+							b := C.Msg("parameter ", tp.name, " of specification function "); b.Repr(fn.name^);
+							b.Add(" collides with a specification function"); T.FailB(b, tp.line, tp.col); RETURN functions
+						END
+					END;
+					dset := C.NewSet(); FOR j := 0 TO fn.params.len - 1 DO C.Incl(dset, fn.params.Get(j)(T.Param).name) END;
+					C.InclKeys(dset, constants);
+					C.CheckContractExpr(fn.body, dset, C.NewSet(), FALSE, FALSE, C.Cat("definition of ", fn.name^), typeNames,
+						FALSE, functions);
+					IF ~Ok() THEN RETURN functions END;
+					env := ObvMap.New();
+					FOR j := 0 TO constants.Slots() - 1 DO
+						IF constants.At(j, key, v, x) THEN env.Put(key^, v(C.ConstValue).type) END
+					END;
+					FOR j := 0 TO fn.params.len - 1 DO tp := fn.params.Get(j)(T.Param); env.Put(tp.name^, tp.type) END;
+					bt := C.InferSpecType(fn.body, env, functions, C.Cat("definition of ", fn.name^)); IF ~Ok() THEN RETURN functions END;
+					IF ~C.SpecSameType(fn.ret, bt) THEN
+						b := C.Msg("definition of ", fn.name, " has type "); T.Ref(bt, b); b.Add(", expected "); T.Ref(fn.ret, b);
+						T.FailB(b, fn.line, fn.col); RETURN functions
+					END
+				END
+			END
+		END;
+		deps := ObvMap.New();
+		FOR i := 0 TO functions.Slots() - 1 DO
+			IF functions.At(i, key, v, x) THEN
+				fn := v(C.SpecFunction); dset := C.NewSet();
+				IF fn.body # NIL THEN
+					calls := C.NewSet(); SpecExprCalls(fn.body, calls);
+					FOR j := 0 TO calls.Slots() - 1 DO
+						IF calls.At(j, key, v, x) & specNames.Has(key^) THEN dset.Put(key^, NIL) END
+					END
+				END;
+				deps.Put(fn.name^, dset)
+			END
+		END;
+		state := ObvMap.New(); sorted := C.SortedKeys(functions);
+		FOR i := 0 TO sorted.len - 1 DO VisitSpec(sorted.Get(i), functions, deps, state) END;
+		RETURN functions
+	END CollectSpecFunctions;
+
+	PROCEDURE VisitHelper (name: Str; calls, procs, state: Map);
+		VAR st: LONGINT; p: C.ProcInfo; d: A.Names; i: INTEGER; x: ANYPTR;
+	BEGIN
+		IF ~Ok() THEN RETURN END;
+		IF ~state.GetInt(name^, st) THEN st := 0 END;
+		IF st = 2 THEN RETURN END;
+		IF st = 1 THEN
+			p := procs.Get(name^)(C.ProcInfo);
+			T.FailB(C.Msg("helper ", name, " is recursive (directly or through other helpers); helpers must terminate, use a WHILE loop with '(*@ decreases: V *)'"),
+				p.line, p.col);
+			RETURN
+		END;
+		state.PutInt(name^, 1);
+		x := calls.Get(name^);
+		IF x # NIL THEN
+			d := C.SortedKeys(x(Map));
+			FOR i := 0 TO d.len - 1 DO VisitHelper(d.Get(i), calls, procs, state) END
+		END;
+		state.PutInt(name^, 2)
+	END VisitHelper;
+
+	(* --- эффекты ------------------------------------------------------- *)
+
+	PROCEDURE VariableType* (m: ModuleInfo; p: C.ProcInfo; name: Str): T.Type;
+		VAR x: ANYPTR; i: INTEGER; prm: T.Param;
+	BEGIN
+		IF p # NIL THEN
+			x := p.locals.Get(name^); IF x # NIL THEN RETURN x(C.VarInfo).type END;
+			FOR i := 0 TO p.params.len - 1 DO
+				prm := p.params.Get(i)(T.Param); IF prm.name^ = name^ THEN RETURN prm.type END
+			END;
+			x := p.outer.Get(name^); IF x # NIL THEN RETURN x(C.VarInfo).type END
+		END;
+		x := m.globals.Get(name^); IF x # NIL THEN RETURN x(C.VarInfo).type END;
+		x := m.importedVars.Get(name^); IF x # NIL THEN RETURN x(C.VarInfo).type END;
+		RETURN NIL
+	END VariableType;
+
+	PROCEDURE DesignatorType* (m: ModuleInfo; p: C.ProcInfo; e: A.Expr): T.Type;
+		VAR base: T.Type; f: T.Field; x: ANYPTR;
+	BEGIN
+		WITH e: A.Ident DO RETURN VariableType(m, p, e.name)
+		| e: A.Field DO
+			base := DesignatorType(m, p, e.base); IF ~Ok() THEN RETURN NIL END;
+			IF (base # NIL) & (base IS T.Pointer) THEN base := base(T.Pointer).target END;
+			IF (base # NIL) & (base IS T.Record) THEN
+				f := base(T.Record).FieldOf(e.name^);
+				IF f # NIL THEN RETURN f.type END
+			END;
+			RETURN NIL
+		| e: A.Index DO
+			base := DesignatorType(m, p, e.base);
+			IF (base # NIL) & (base IS T.Array) THEN RETURN base(T.Array).elem END;
+			RETURN NIL
+		| e: A.Deref DO
+			base := DesignatorType(m, p, e.base);
+			IF (base # NIL) & (base IS T.Pointer) THEN RETURN base(T.Pointer).target END;
+			RETURN NIL
+		| e: A.TypeGuard DO
+			IF p # NIL THEN x := p.types.Get(e.typeName^) ELSE x := m.types.Get(e.typeName^) END;
+			IF x = NIL THEN RETURN NIL END;
+			RETURN x(T.Type)
+		ELSE RETURN NIL
+		END
+	END DesignatorType;
+
+	PROCEDURE OnHeap* (m: ModuleInfo; p: C.ProcInfo; e: A.Expr): BOOLEAN;
+		VAR base: T.Type;
+	BEGIN
+		WITH e: A.Ident DO RETURN FALSE
+		| e: A.Deref DO RETURN TRUE
+		| e: A.Field DO
+			base := DesignatorType(m, p, e.base); IF ~Ok() THEN RETURN TRUE END;
+			IF (base = NIL) OR (base IS T.Pointer) THEN RETURN TRUE END;
+			RETURN OnHeap(m, p, e.base)
+		| e: A.Index DO RETURN OnHeap(m, p, e.base)
+		| e: A.TypeGuard DO RETURN OnHeap(m, p, e.base)
+		ELSE RETURN TRUE
+		END
+	END OnHeap;
+
+	PROCEDURE ResolveProcName* (m: ModuleInfo; name: Str; line, col: INTEGER): C.ProcInfo;
+		VAR x: ANYPTR; i: INTEGER; alias: Str; p: C.ProcInfo; b: Builder;
+	BEGIN
+		x := m.procs.Get(name^); IF x # NIL THEN RETURN x(C.ProcInfo) END;
+		i := 0; WHILE (name[i] # 0X) & (name[i] # ".") DO INC(i) END;
+		IF name[i] = "." THEN
+			alias := ObvStr.Sub(name^, 0, i);
+			IF m.opaqueImports.Has(alias^) THEN
+				p := C.NewProcInfo(name, line, col); p.isImported := TRUE; p.opaque := TRUE; p.sourceName := name;
+				RETURN p
+			END
+		END;
+		x := m.unsupported.Get(name^);
+		IF x # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("calls "); b.AddStr(name); b.Add(", which was skipped: "); b.AddStr(x(T.Name).s);
+			T.FailB(b, line, col); RETURN NIL
+		END;
+		T.FailB(C.Msg("undefined procedure ", name, ""), line, col); RETURN NIL
+	END ResolveProcName;
+
+	PROCEDURE (v: Escapes) Visit- (e: A.Expr; isCallee: BOOLEAN);
+		VAR x: ANYPTR;
+	BEGIN
+		IF ~isCallee & (e IS A.Ident) THEN
+			x := v.m.procs.Get(e(A.Ident).name^);
+			IF (x # NIL) & ~x(C.ProcInfo).isImported & (VariableType(v.m, v.proc, e(A.Ident).name) = NIL) THEN
+				C.Incl(v.out, e(A.Ident).name)
+			END
+		END
+	END Visit;
+
+	PROCEDURE AddNew (dst, src: Map): BOOLEAN;
+		VAR i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT; added: BOOLEAN;
+	BEGIN
+		added := FALSE;
+		FOR i := 0 TO src.Slots() - 1 DO
+			IF src.At(i, k, v, x) & ~dst.Has(k^) THEN dst.Put(k^, NIL); added := TRUE END
+		END;
+		RETURN added
+	END AddNew;
+
+	PROCEDURE ComputeEffects* (m: ModuleInfo);
+		VAR own: A.Names; direct, edges, varGlobal, modified: Map; directMemory, directHeap, importedNames, escaping: Map;
+			i, j: INTEGER; pname: Str; p: C.ProcInfo; esc: Escapes; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
+			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur: Map; ks: A.Names;
+
+		PROCEDURE SetAt (mm: Map; n: Str): Map;
+		BEGIN
+			RETURN mm.Get(n^)(Map)
+		END SetAt;
+
+		PROCEDURE Shared (pn: Str; IN name: ARRAY OF CHAR): BOOLEAN;
+		BEGIN
+			RETURN m.globals.Has(name) OR m.procs.Get(pn^)(C.ProcInfo).outer.Has(name)
+		END Shared;
+
+		PROCEDURE ProcOf (pn: Str): C.ProcInfo;
+		BEGIN
+			RETURN m.procs.Get(pn^)(C.ProcInfo)
+		END ProcOf;
+
+		PROCEDURE IndirectType (pn: Str; callee: A.Expr): T.Proc;
+			VAR t: T.Type;
+		BEGIN
+			IF callee IS A.Ident THEN t := VariableType(m, ProcOf(pn), callee(A.Ident).name)
+			ELSIF (callee IS A.Field) OR (callee IS A.Index) OR (callee IS A.Deref) OR (callee IS A.TypeGuard) THEN
+				IF (callee IS A.Field) & (callee(A.Field).base IS A.Ident) & (callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
+					RETURN NIL
+				END;
+				t := DesignatorType(m, ProcOf(pn), callee)
+			ELSE RETURN NIL
+			END;
+			IF (t # NIL) & (t IS T.Proc) THEN RETURN t(T.Proc) END;
+			RETURN NIL
+		END IndirectType;
+
+		PROCEDURE NoteWrite (pn: Str; target: A.Expr);
+			VAR root: A.Ident; heap: BOOLEAN;
+		BEGIN
+			root := RootIdent(target);
+			heap := OnHeap(m, ProcOf(pn), target); IF ~Ok() THEN RETURN END;
+			IF (root # NIL) & Shared(pn, root.name^) & ~heap THEN C.Incl(SetAt(direct, pn), root.name) END;
+			IF (root # NIL) & importedNames.Has(root.name^) & ~heap THEN
+				T.FailB(C.Msg("imported variable ", root.name, " is read-only"), target.line, target.col); RETURN
+			END;
+			IF heap THEN C.Incl(directHeap, pn) END
+		END NoteWrite;
+
+		PROCEDURE NoteIndirect (pn: Str; pt: T.Proc; args: A.List; line, col: INTEGER);
+			VAR q: INTEGER; b: Builder; formal: T.Param; actual: A.Expr; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+		BEGIN
+			IF args.len # pt.params.len THEN
+				b := ObvStr.NewBuilder(); b.Add("procedure of type "); b.AddStr(pt.name); b.Add(" expects "); b.Int(pt.params.len);
+				b.Add(" argument(s), got "); b.Int(args.len); T.FailB(b, line, col); RETURN
+			END;
+			FOR q := 0 TO escaping.Slots() - 1 DO
+				IF escaping.At(q, k2, v2, x2) & (ProcOf(C.S(k2^)).parent = NIL) THEN SetAt(edges, pn).Put(k2^, NIL) END
+			END;
+			C.InclKeys(SetAt(direct, pn), importedNames);
+			C.Incl(directHeap, pn);
+			FOR q := 0 TO args.len - 1 DO
+				formal := pt.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
+				IF formal.byVar THEN
+					IF RootIdent(actual) = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;
+					NoteWrite(pn, actual); IF ~Ok() THEN RETURN END
+				END
+			END
+		END NoteIndirect;
+
+		PROCEDURE NoteCall (pn: Str; callee: C.ProcInfo; args: A.List; line, col: INTEGER);
+			VAR q: INTEGER; b: Builder; formal: T.Param; actual: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
+		BEGIN
+			IF callee.opaque THEN
+				FOR q := 0 TO args.len - 1 DO
+					actual := args.Get(q)(A.Expr);
+					IF RootIdent(actual) # NIL THEN
+						saved := T.err; NoteWrite(pn, actual); T.SetErr(saved)
+					END
+				END;
+				C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn);
+				RETURN
+			END;
+			IF args.len # callee.params.len THEN
+				b := C.Msg("procedure ", callee.name, " expects "); b.Int(callee.params.len); b.Add(" argument(s), got ");
+				b.Int(args.len); T.FailB(b, line, col); RETURN
+			END;
+			IF callee.isImported THEN C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn)
+			ELSE C.Incl(SetAt(edges, pn), callee.name)
+			END;
+			FOR q := 0 TO args.len - 1 DO
+				formal := callee.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
+				IF formal.byVar THEN
+					root := RootIdent(actual);
+					IF root = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;
+					heap := OnHeap(m, ProcOf(pn), actual); IF ~Ok() THEN RETURN END;
+					IF Shared(pn, root.name^) & ~heap THEN C.Incl(SetAt(varGlobal, pn), root.name) END;
+					IF importedNames.Has(root.name^) & ~heap THEN
+						T.FailB(C.Msg("imported variable ", root.name, " is read-only"), actual.line, actual.col); RETURN
+					END;
+					IF heap THEN C.Incl(directHeap, pn) END
+				END
+			END
+		END NoteCall;
+
+		PROCEDURE VisitExpression (owner: Str; e: A.Expr);
+			VAR calls: A.List; q: INTEGER; call: A.CallExpr; pt: T.Proc; name: Str; x2: ANYPTR; callee: C.ProcInfo;
+				cf: A.Field;
+		BEGIN
+			IF (e = NIL) OR ~Ok() THEN RETURN END;
+			calls := A.NewList(); IterExprCalls(e, calls);
+			FOR q := 0 TO calls.len - 1 DO
+				IF ~Ok() THEN RETURN END;
+				call := calls.Get(q)(A.CallExpr);
+				IF (call.callee IS A.Field) & (call.callee(A.Field).base IS A.Ident) & (call.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
+					(* skip *)
+				ELSE
+					pt := IndirectType(owner, call.callee); IF ~Ok() THEN RETURN END;
+					IF pt # NIL THEN
+						IF pt.ret = NIL THEN T.FailS("a proper procedure cannot be called in an expression", call.line, call.col); RETURN END;
+						NoteIndirect(owner, pt, call.args, call.line, call.col)
+					ELSIF call.callee IS A.Ident THEN
+						name := call.callee(A.Ident).name;
+						IF C.IsBuiltinFunction(name^, m.procs) OR m.specFunctions.Has(name^)
+							OR (VariableType(m, ProcOf(owner), name) # NIL) THEN
+							(* builtin, specification function or type guard v(T) *)
+						ELSE
+							x2 := m.procs.Get(name^);
+							IF x2 = NIL THEN
+								callee := ResolveProcName(m, name, call.line, call.col); IF ~Ok() THEN RETURN END;
+								T.FailB(C.Msg("undefined function ", name, ""), call.line, call.col); RETURN
+							END;
+							callee := x2(C.ProcInfo);
+							IF callee.ret = NIL THEN
+								T.FailB(C.Msg("procedure ", name, " has no return value and cannot be used in an expression"), call.line, call.col);
+								RETURN
+							END;
+							NoteCall(owner, callee, call.args, call.line, call.col)
+						END
+					ELSE
+						T.FailS("calls through procedure variables or fields are not supported", call.line, call.col); RETURN
+					END
+				END
+			END
+		END VisitExpression;
+
+		PROCEDURE VisitProc (pn: Str; p: C.ProcInfo);
+			VAR sts: A.List; q, r, lim: INTEGER; s: A.Stmt; name: Str; pt: T.Proc; callee: C.ProcInfo; tgt: A.Expr;
+				cf: A.Field;
+		BEGIN
+			sts := ObvScopes.AllStmts(p.body);
+			FOR q := 0 TO sts.len - 1 DO
+				IF ~Ok() THEN RETURN END;
+				s := sts.Get(q)(A.Stmt);
+				WITH s: A.Assign DO
+					NoteWrite(pn, s.target); VisitExpression(pn, s.target); VisitExpression(pn, s.value)
+				| s: A.CallStmt DO
+					IF (s.callee IS A.Ident) & C.IsBuiltinProcedure(s.callee(A.Ident).name^, m.procs) THEN
+						name := s.callee(A.Ident).name;
+						IF s.args.len = 0 THEN T.Fail(C.Cat(name^, " expects arguments"), s.line, s.col); RETURN END;
+						IF name^ = "UNPK" THEN lim := 2 ELSE lim := 1 END;
+						IF lim > s.args.len THEN lim := s.args.len END;
+						FOR r := 0 TO lim - 1 DO
+							tgt := s.args.Get(r)(A.Expr);
+							IF RootIdent(tgt) = NIL THEN
+								T.Fail(C.Cat3("the first argument of ", name^, " must be a variable"), tgt.line, tgt.col); RETURN
+							END;
+							NoteWrite(pn, tgt); IF ~Ok() THEN RETURN END
+						END;
+						IF name^ = "NEW" THEN C.Incl(directHeap, pn) END;
+						FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
+					ELSIF (s.callee IS A.Ident) & m.invariantProcs.Has(s.callee(A.Ident).name^) THEN
+						IF s.args.len # 1 THEN
+							T.FailB(C.Msg("type invariant procedure ", s.callee(A.Ident).name, " takes exactly one argument"), s.line, s.col);
+							RETURN
+						END;
+						VisitExpression(pn, s.args.Get(0)(A.Expr))
+					ELSIF (s.callee IS A.Field) & (s.callee(A.Field).base IS A.Ident) & (s.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
+						cf := s.callee(A.Field);
+						IF (cf.name^ = "PUT") OR (cf.name^ = "MOVE") OR (cf.name^ = "COPY") THEN C.Incl(directMemory, pn) END;
+						IF (cf.name^ = "GET") & (s.args.len >= 2) THEN NoteWrite(pn, s.args.Get(1)(A.Expr)) END;
+						FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
+					ELSE
+						pt := IndirectType(pn, s.callee); IF ~Ok() THEN RETURN END;
+						IF pt # NIL THEN
+							NoteIndirect(pn, pt, s.args, s.line, s.col);
+							FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
+						ELSE
+							IF s.callee IS A.Ident THEN callee := ResolveProcName(m, s.callee(A.Ident).name, s.line, s.col)
+							ELSIF s.callee IS A.Field THEN
+								T.FailB(C.Msg("call of ", s.callee(A.Field).name, " through a field designator is not supported: Oberon-07 has no type-bound procedures, and procedure variables are not supported"),
+									s.line, s.col);
+								RETURN
+							ELSE T.FailS("invalid procedure call", s.line, s.col); RETURN
+							END;
+							IF ~Ok() THEN RETURN END;
+							NoteCall(pn, callee, s.args, s.line, s.col);
+							FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
+						END
+					END
+				| s: A.Assert DO VisitExpression(pn, s.cond)
+				| s: A.If DO
+					FOR r := 0 TO s.branches.len - 1 DO VisitExpression(pn, s.branches.Get(r)(A.IfBranch).cond) END
+				| s: A.While DO VisitExpression(pn, s.cond)
+				| s: A.Case DO VisitExpression(pn, s.expr)
+				| s: A.For DO
+					NoteWrite(pn, s.var); VisitExpression(pn, s.start); VisitExpression(pn, s.end);
+					IF s.step # NIL THEN VisitExpression(pn, s.step) END
+				| s: A.Repeat DO VisitExpression(pn, s.cond)
+				| s: A.Return DO IF s.value # NIL THEN VisitExpression(pn, s.value) END
+				ELSE
+				END
+			END
+		END VisitProc;
+
+		PROCEDURE Closure (seed: Map): Map;
+			VAR res: Map; ch: BOOLEAN; q, r: INTEGER; es: A.Names;
+		BEGIN
+			res := C.NewSet(); C.InclKeys(res, seed);
+			REPEAT
+				ch := FALSE;
+				FOR q := 0 TO own.len - 1 DO
+					IF ~res.Has(own.Get(q)^) THEN
+						es := C.Keys(SetAt(edges, own.Get(q)));
+						FOR r := 0 TO es.len - 1 DO
+							IF res.Has(es.Get(r)^) & ~res.Has(own.Get(q)^) THEN C.Incl(res, own.Get(q)); ch := TRUE END
+						END
+					END
+				END
+			UNTIL ~ch;
+			RETURN res
+		END Closure;
+
+	BEGIN
+		own := A.NewNames();
+		FOR i := 0 TO m.procs.Slots() - 1 DO
+			IF m.procs.At(i, key, v, x) & ~v(C.ProcInfo).isImported THEN own.Add(C.S(key^)) END
+		END;
+		direct := ObvMap.New(); edges := ObvMap.New(); varGlobal := ObvMap.New();
+		FOR i := 0 TO own.len - 1 DO
+			direct.Put(own.Get(i)^, C.NewSet()); edges.Put(own.Get(i)^, C.NewSet()); varGlobal.Put(own.Get(i)^, C.NewSet())
+		END;
+		directMemory := C.NewSet(); directHeap := C.NewSet();
+		importedNames := C.NewSet(); C.InclKeys(importedNames, m.importedVars);
+		escaping := C.NewSet();
+		NEW(esc); esc.m := m; esc.out := escaping;
+		FOR i := 0 TO own.len - 1 DO
+			esc.proc := ProcOf(own.Get(i)); ObvScopes.VisitStmtExprs(esc.proc.body, esc)
+		END;
+		esc.proc := NIL; ObvScopes.VisitStmtExprs(m.moduleBody.body, esc);
+		FOR i := 0 TO escaping.Slots() - 1 DO
+			IF escaping.At(i, key, v, x) THEN m.procs.Get(key^)(C.ProcInfo).escapes := TRUE END
+		END;
+		FOR i := 0 TO own.len - 1 DO
+			VisitProc(own.Get(i), ProcOf(own.Get(i))); IF ~Ok() THEN RETURN END
+		END;
+		FOR i := 0 TO own.len - 1 DO
+			cur := SetAt(edges, own.Get(i)); eset := C.NewSet();
+			FOR j := 0 TO cur.Slots() - 1 DO IF cur.At(j, key, v, x) & m.procs.Has(key^) THEN eset.Put(key^, NIL) END END;
+			edges.Put(own.Get(i)^, eset)
+		END;
+		modified := ObvMap.New();
+		FOR i := 0 TO own.len - 1 DO
+			mset := C.NewSet(); C.InclKeys(mset, SetAt(direct, own.Get(i))); C.InclKeys(mset, SetAt(varGlobal, own.Get(i)));
+			modified.Put(own.Get(i)^, mset)
+		END;
+		REPEAT
+			changed := FALSE;
+			FOR i := 0 TO own.len - 1 DO
+				pname := own.Get(i); ks := C.Keys(SetAt(edges, pname));
+				FOR j := 0 TO ks.len - 1 DO
+					cur := SetAt(modified, ks.Get(j)); mset := SetAt(modified, pname);
+					IF AddNew(mset, cur) THEN changed := TRUE END
+				END
+			END
+		UNTIL ~changed;
+		memW := Closure(directMemory); heapW := Closure(directHeap);
+		FOR i := 0 TO own.len - 1 DO
+			p := ProcOf(own.Get(i));
+			p.modified := SetAt(modified, own.Get(i));
+			p.writesMemory := memW.Has(own.Get(i)^); p.writesHeap := heapW.Has(own.Get(i)^)
+		END
+	END ComputeEffects;
+
+	(* --- анализ модуля ------------------------------------------------- *)
+
+	PROCEDURE CheckName (name: Str; line, col: INTEGER; seen: Map; IN kind: ARRAY OF CHAR);
+		VAR b: Builder;
+	BEGIN
+		IF C.Reserved(name^) THEN
+			b := ObvStr.NewBuilder(); b.Add(kind); b.Char(" "); b.Repr(name^); b.Add(" shadows a predeclared identifier");
+			T.FailB(b, line, col); RETURN
+		END;
+		IF seen.Has(name^) THEN T.FailB(C.Msg("duplicate declaration of ", name, " in this scope"), line, col); RETURN END;
+		C.Incl(seen, name)
+	END CheckName;
+
+	PROCEDURE Real (m: A.Module; alias: Str): Str;
+		VAR k: INTEGER;
+	BEGIN
+		k := m.importAliases.Index(alias^);
+		IF k >= 0 THEN RETURN m.importReals.Get(k) END;
+		RETURN alias
+	END Real;
+
+	PROCEDURE ImportStubs (m: A.Module; loader: ObvStubs.Loader; constants, types, importedVars, importedProcs,
+		opaque: Map; notes: A.List);
+		VAR i, j, k: INTEGER; alias, real, qn: Str; stub: ObvStubs.StubModule; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
+			vi: C.VarInfo; sp, pi: C.ProcInfo; layer: A.List; blk: A.Annotation; extra, nc: A.Contract; b: Builder;
+	BEGIN
+		FOR i := 0 TO m.imports.len - 1 DO
+			alias := m.imports.Get(i); real := Real(m, alias);
+			IF real^ # "SYSTEM" THEN
+				stub := loader.Load(real); IF ~Ok() THEN RETURN END;
+				IF stub = NIL THEN C.Incl(opaque, alias)
+				ELSE
+					FOR j := 0 TO stub.constants.Slots() - 1 DO
+						IF stub.constants.At(j, key, v, x) THEN constants.Put(C.Cat3(alias^, ".", key^)^, v) END
+					END;
+					FOR j := 0 TO stub.types.Slots() - 1 DO
+						IF stub.types.At(j, key, v, x) THEN types.Put(C.Cat3(alias^, ".", key^)^, v) END
+					END;
+					FOR j := 0 TO stub.vars.Slots() - 1 DO
+						IF stub.vars.At(j, key, v, x) THEN
+							qn := C.Cat3(alias^, ".", key^); vi := v(C.VarInfo);
+							importedVars.Put(qn^, C.NewVar(qn, vi.type, vi.line, vi.col, TRUE))
+						END
+					END;
+					FOR j := 0 TO stub.procs.Slots() - 1 DO
+						IF stub.procs.At(j, key, v, x) THEN
+							qn := C.Cat3(alias^, ".", key^); sp := v(C.ProcInfo);
+							layer := A.NewList();
+							FOR k := 0 TO m.annotations.len - 1 DO
+								blk := m.annotations.Get(k)(A.Annotation);
+								IF (blk.target # NIL) & (blk.target^ = qn^) THEN layer.Add(blk) END
+							END;
+							nc := sp.contract;
+							IF layer.len > 0 THEN
+								extra := C.BuildContract(qn, layer, sp.params, C.NewSet(), sp.consts, C.NewSet(), sp.ret # NIL,
+									C.NewSet(), FALSE, NIL, NIL);
+								IF ~Ok() THEN RETURN END;
+								nc := C.NewContract();
+								nc.requires.AddAll(sp.contract.requires); nc.requires.AddAll(extra.requires);
+								nc.ensures.AddAll(sp.contract.ensures); nc.ensures.AddAll(extra.ensures)
+							END;
+							pi := C.NewProcInfo(qn, sp.line, sp.col);
+							pi.params := sp.params; pi.ret := sp.ret; pi.consts := sp.consts; pi.types := sp.types;
+							pi.contract := nc; pi.isImported := TRUE; pi.sourceName := qn;
+							importedProcs.Put(qn^, pi)
+						END
+					END;
+					FOR j := 0 TO stub.dropped.Slots() - 1 DO
+						IF stub.dropped.At(j, key, v, x) THEN
+							b := ObvStr.NewBuilder(); b.Add("stub "); b.AddStr(real); b.Add(": "); b.Add(key^); b.Add(" dropped (");
+							b.AddStr(v(T.Name).s); b.Char(")"); notes.Add(T.Box(b.Done()))
+						END
+					END
+				END
+			END
+		END
+	END ImportStubs;
+
+	PROCEDURE FirstPass (pd: A.ProcDecl; parent: Str; constants, types: Map; procs: Map): C.ProcInfo;
+		VAR baseConsts, baseTypes, outer, paramNames, localNames, localConsts, merged, localTypes, localVars: Map;
+			pinfo, p: C.ProcInfo; i, j: INTEGER; prm: A.Param; tp: T.Param; pt, rt, vt: T.Type; cd: A.ConstDecl;
+			td: A.TypeDecl; vd: A.VarDecl; cv: C.ConstValue; params: A.List; b: Builder; key: ObvMap.Key; v: ANYPTR;
+			x: LONGINT;
+	BEGIN
+		IF parent = NIL THEN baseConsts := constants; baseTypes := types; outer := ObvMap.New()
+		ELSE
+			pinfo := procs.Get(parent^)(C.ProcInfo);
+			baseConsts := pinfo.consts; baseTypes := pinfo.types;
+			outer := ObvScopes.CopyMap(pinfo.outer);
+			FOR i := 0 TO pinfo.params.len - 1 DO
+				tp := pinfo.params.Get(i)(T.Param); outer.Put(tp.name^, C.NewVar(tp.name, tp.type, tp.line, tp.col, FALSE))
+			END;
+			FOR i := 0 TO pinfo.locals.Slots() - 1 DO
+				IF pinfo.locals.At(i, key, v, x) THEN outer.Put(key^, v) END
+			END
+		END;
+		params := A.NewList(); paramNames := C.NewSet();
+		FOR i := 0 TO pd.params.len - 1 DO
+			prm := pd.params.Get(i)(A.Param);
+			IF paramNames.Has(prm.name^) THEN T.FailB(C.Msg("duplicate formal parameter ", prm.name, ""), prm.line, prm.col); RETURN NIL END;
+			C.Incl(paramNames, prm.name);
+			b := ObvStr.NewBuilder(); b.AddStr(pd.name); b.Char("."); b.AddStr(prm.name);
+			pt := C.ResolveTypeExpr(prm.type, baseTypes, baseConsts, TRUE, b.Done(), NIL); IF ~Ok() THEN RETURN NIL END;
+			IF ~((pt IS T.Prim) OR (pt IS T.Array) OR (pt IS T.Record) OR (pt IS T.Pointer) OR (pt IS T.Proc)) THEN
+				T.FailS("unsupported parameter type", prm.line, prm.col); RETURN NIL
+			END;
+			params.Add(T.NewParam(prm.name, pt, prm.byVar, prm.line, prm.col))
+		END;
+		rt := NIL;
+		IF pd.returnType # NIL THEN
+			rt := C.ResolveTypeExpr(pd.returnType, baseTypes, baseConsts, FALSE, C.Cat(pd.name^, ".result"), NIL);
+			IF ~Ok() THEN RETURN NIL END
+		END;
+		localNames := C.NewSet(); C.InclKeys(localNames, paramNames);
+		localConsts := ObvMap.New();
+		FOR i := 0 TO pd.consts.len - 1 DO
+			cd := pd.consts.Get(i)(A.ConstDecl);
+			IF localNames.Has(cd.name^) OR C.Reserved(cd.name^) THEN
+				T.FailB(C.Msg("duplicate or shadowing local constant ", cd.name, ""), cd.line, cd.col); RETURN NIL
+			END;
+			C.Incl(localNames, cd.name);
+			merged := ObvScopes.CopyMap(baseConsts);
+			FOR j := 0 TO localConsts.Slots() - 1 DO
+				IF localConsts.At(j, key, v, x) THEN merged.Put(key^, v) END
+			END;
+			cv := C.ConstEval(cd.expr, merged); IF ~Ok() THEN RETURN NIL END;
+			localConsts.Put(cd.name^, cv)
+		END;
+		merged := ObvScopes.CopyMap(baseConsts);
+		FOR i := 0 TO localConsts.Slots() - 1 DO IF localConsts.At(i, key, v, x) THEN merged.Put(key^, v) END END;
+		localTypes := ObvScopes.CopyMap(baseTypes);
+		FOR i := 0 TO pd.types.len - 1 DO
+			td := pd.types.Get(i)(A.TypeDecl);
+			IF localNames.Has(td.name^) OR C.Reserved(td.name^) THEN
+				T.FailB(C.Msg("duplicate or shadowing local type ", td.name, ""), td.line, td.col); RETURN NIL
+			END;
+			C.Incl(localNames, td.name)
+		END;
+		C.ResolveTypeSection(pd.types, localTypes, merged, C.Cat(pd.name^, ".")^, NIL); IF ~Ok() THEN RETURN NIL END;
+		localVars := ObvMap.New();
+		FOR i := 0 TO pd.vars.len - 1 DO
+			vd := pd.vars.Get(i)(A.VarDecl);
+			IF localNames.Has(vd.name^) OR C.Reserved(vd.name^) THEN
+				T.FailB(C.Msg("duplicate or shadowing local variable ", vd.name, ""), vd.line, vd.col); RETURN NIL
+			END;
+			C.Incl(localNames, vd.name);
+			vt := C.ResolveTypeExpr(vd.type, localTypes, merged, FALSE, C.Cat3(pd.name^, ".", vd.name^), NIL);
+			IF ~Ok() THEN RETURN NIL END;
+			localVars.Put(vd.name^, C.NewVar(vd.name, vt, vd.line, vd.col, FALSE))
+		END;
+		p := C.NewProcInfo(pd.name, pd.line, pd.col);
+		p.params := params; p.ret := rt; p.consts := merged; p.types := localTypes; p.locals := localVars; p.body := pd.body;
+		p.parent := parent; p.outer := outer;
+		IF pd.sourceName # NIL THEN p.sourceName := pd.sourceName ELSE p.sourceName := pd.name END;
+		p.exported := pd.exported & (parent = NIL);
+		RETURN p
+	END FirstPass;
+
+	PROCEDURE TypeInvariants (m: A.Module; types, constants, globals, procs, spec: Map; system: BOOLEAN;
+		invs: A.List; invProcs: Map);
+		VAR i, j, k: INTEGER; td: A.TypeDecl; x: ANYPTR; pt: T.Proc; link, cl: C.RawClause; blk: A.Annotation;
+			cls: A.List; rec: T.Record; pname: Str; proc: C.ProcInfo; pd: A.ProcDecl; b: Builder; ok: BOOLEAN;
+			preds: A.List; err: ObvErrors.Error; allowed: Map; inv: InvariantInfo; param: T.Param; c: Str;
+	BEGIN
+		FOR i := 0 TO m.types.len - 1 DO
+			td := m.types.Get(i)(A.TypeDecl); x := types.Get(td.name^);
+			IF (x # NIL) & (x IS T.Proc) THEN
+				pt := x(T.Proc); pt.consts := constants;
+				IF (td.annotations.len > 0) & (pt.name^ = td.name^) THEN
+					pt.contract := C.BuildContract(td.name, td.annotations, pt.params, C.NewSet(), constants, C.NewSet(),
+						pt.ret # NIL, TypeNames(types), system, spec, NIL);
+					IF ~Ok() THEN RETURN END
+				ELSIF td.annotations.len > 0 THEN
+					T.Fail(C.Cat("a contract annotation must be on the declaration of the procedure type itself, not on ", td.name^),
+						td.line, td.col);
+					RETURN
+				END
+			ELSE
+				link := NIL;
+				FOR j := 0 TO td.annotations.len - 1 DO
+					blk := td.annotations.Get(j)(A.Annotation);
+					cls := C.SplitAnnotation(blk); IF ~Ok() THEN RETURN END;
+					FOR k := 0 TO cls.len - 1 DO
+						cl := cls.Get(k)(C.RawClause);
+						IF cl.keyword^ # "invariant" THEN
+							b := C.Msg("unsupported annotation clause ", cl.keyword, " on type "); b.AddStr(td.name);
+							b.Add("; only 'invariant: ProcName' is allowed here"); T.FailB(b, cl.line, blk.col); RETURN
+						END;
+						IF link # NIL THEN
+							b := ObvStr.NewBuilder(); b.Add("type "); b.AddStr(td.name); b.Add(" has more than one invariant annotation");
+							T.FailB(b, cl.line, blk.col); RETURN
+						END;
+						link := cl
+					END
+				END;
+				IF link # NIL THEN
+					IF (x = NIL) OR ~(x IS T.Record) THEN
+						b := ObvStr.NewBuilder(); b.Add("invariant annotation on "); b.AddStr(td.name);
+						b.Add(": only record types can have a type invariant"); T.FailB(b, td.line, td.col); RETURN
+					END;
+					rec := x(T.Record);
+					c := link.text; pname := ObvStr.New(c^);	(* уже без краевых пробелов *)
+					ok := (pname[0] # 0X) & IsLetter(pname[0]);
+					j := 1; WHILE ok & (pname[j] # 0X) DO ok := IsLetter(pname[j]) OR (pname[j] >= "0") & (pname[j] <= "9"); INC(j) END;
+					IF ~ok THEN
+						b := ObvStr.NewBuilder(); b.Add("invariant annotation on "); b.AddStr(td.name);
+						b.Add(" must name a procedure: '(*@ invariant: ProcName *)'"); T.FailB(b, link.line, td.col); RETURN
+					END;
+					x := procs.Get(pname^);
+					IF x = NIL THEN
+						b := C.Msg("invariant procedure ", pname, " of type "); b.AddStr(td.name); b.Add(" is not declared");
+						T.FailB(b, link.line, td.col); RETURN
+					END;
+					proc := x(C.ProcInfo);
+					pd := NIL; FOR j := 0 TO m.procs.len - 1 DO IF m.procs.Get(j)(A.ProcDecl).name^ = pname^ THEN pd := m.procs.Get(j)(A.ProcDecl) END END;
+					IF (proc.params.len # 1) OR ~proc.params.Get(0)(T.Param).byVar OR (proc.params.Get(0)(T.Param).type # rec)
+						OR (proc.ret # NIL) THEN
+						b := C.Msg("invariant procedure ", pname, " must have the signature PROCEDURE "); b.AddStr(pname);
+						b.Add("(VAR x: "); b.AddStr(td.name); b.Add(") (exactly one VAR parameter of the type, no result)");
+						T.FailB(b, proc.line, proc.col); RETURN
+					END;
+					x := invProcs.Get(pname^);
+					IF x # NIL THEN
+						b := C.Msg("procedure ", pname, " is already the invariant of "); b.AddStr(x(InvariantInfo).record.name);
+						T.FailB(b, link.line, td.col); RETURN
+					END;
+					IF (pd.consts.len > 0) OR (pd.types.len > 0) OR (pd.vars.len > 0) THEN
+						T.FailB(C.Msg("invariant procedure ", pname, " must not have local declarations"), proc.line, proc.col); RETURN
+					END;
+					IF pd.annotations.len > 0 THEN
+						T.FailB(C.Msg("annotations are not supported on invariant procedure ", pname, "; write ASSERT statements in its body"),
+							proc.line, proc.col);
+						RETURN
+					END;
+					ok := proc.body.len > 0;
+					FOR j := 0 TO proc.body.len - 1 DO IF ~(proc.body.Get(j) IS A.Assert) THEN ok := FALSE END END;
+					IF ~ok THEN
+						b := C.Msg("invariant procedure ", pname, " of "); b.AddStr(td.name);
+						b.Add(" must consist of top-level ASSERT statements only"); T.FailB(b, proc.line, proc.col); RETURN
+					END;
+					param := proc.params.Get(0)(T.Param);
+					ObvRoles.TypeInvariantPredicates(proc.body, pname, preds, err);
+					IF err # NIL THEN T.SetErr(err); RETURN END;
+					allowed := C.NewSet(); C.Incl(allowed, param.name); C.InclKeys(allowed, globals); C.InclKeys(allowed, constants);
+					FOR j := 0 TO preds.len - 1 DO
+						C.CheckContractExpr(preds.Get(j)(A.Expr), allowed, C.NewSet(), FALSE, FALSE, C.Cat("invariant of ", rec.name^),
+							NIL, FALSE, spec);
+						IF ~Ok() THEN RETURN END
+					END;
+					NEW(inv); inv.record := rec; inv.procName := pname; inv.proc := proc; inv.paramName := param.name;
+					inv.predicates := preds; inv.line := proc.line; inv.col := proc.col;
+					invs.Add(inv); invProcs.Put(pname^, inv)
+				END
+			END
+		END
+	END TypeInvariants;
+
+	PROCEDURE ObjInvMatch (IN s: ARRAY OF CHAR; OUT tname: Str; OUT start: INTEGER): BOOLEAN;
+	(* _OBJINV_RE: object invariant Name: хвост, без учёта регистра *)
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; Ws(s, i);
+		IF ~(Lit(s, i, "object", TRUE) & Ws1(s, i) & Lit(s, i, "invariant", TRUE) & Ws1(s, i)) THEN RETURN FALSE END;
+		IF ~Name(s, i, tname) THEN RETURN FALSE END;
+		Ws(s, i); IF s[i] # ":" THEN RETURN FALSE END;
+		start := i + 1;
+		RETURN TRUE
+	END ObjInvMatch;
+
+	PROCEDURE ModuleAnnotations (m: A.Module; types, constants, globals, spec: Map; system: BOOLEAN; info: ModuleInfo);
+		VAR i, j, k, line, n: INTEGER; blk: A.Annotation; tname, text: Str; c: Str; x, y: ANYPTR; pt: T.Pointer;
+			e: A.Expr; allowed: Map; alloc: BOOLEAN; td: A.TypeDecl; oi: ObjectInvariant; cls: A.List; cl: C.RawClause;
+			b: Builder;
+	BEGIN
+		FOR i := 0 TO m.annotations.len - 1 DO
+			blk := m.annotations.Get(i)(A.Annotation); c := blk.content;
+			IF ObjInvMatch(c^, tname, k) THEN
+				n := ObvStr.Len(c^);
+				line := blk.line; FOR j := 0 TO k - 1 DO IF c[j] = 0AX THEN INC(line) END END;
+				x := types.Get(tname^);
+				IF (x = NIL) OR ~(x IS T.Pointer) OR (x(T.Pointer).target = NIL) THEN
+					T.FailB(C.Msg("object invariant: ", tname, " is not a pointer-to-record type of this module"), line, blk.col);
+					RETURN
+				END;
+				pt := x(T.Pointer);
+				WHILE (k < n) & ObvStr.IsSpace(c[k]) DO INC(k) END;
+				WHILE (n > k) & ObvStr.IsSpace(c[n - 1]) DO DEC(n) END;
+				text := ObvStr.Sub(c^, k, n - k);
+				IF text^ = "" THEN T.FailS("empty object invariant", line, blk.col); RETURN END;
+				e := ParseExpr(text, line); IF ~Ok() THEN RETURN END;
+				allowed := C.NewSet(); C.InclKeys(allowed, globals); C.InclKeys(allowed, constants); C.Incl(allowed, C.S("self"));
+				C.CheckContractExpr(e, allowed, C.NewSet(), FALSE, FALSE, C.Cat("object invariant of ", tname^), TypeNames(types),
+					system, spec);
+				IF ~Ok() THEN RETURN END;
+				alloc := FALSE;
+				FOR j := 0 TO m.types.len - 1 DO
+					td := m.types.Get(j)(A.TypeDecl);
+					IF td.exported THEN
+						y := types.Get(td.name^);
+						IF (y # NIL) & ((y = pt.target) OR (y IS T.Pointer) & (y(T.Pointer).target = pt.target)) THEN alloc := TRUE END
+					END
+				END;
+				NEW(oi); oi.typeName := tname; oi.ptype := pt; oi.expr := e; oi.line := line; oi.col := blk.col;
+				oi.clientAllocatable := alloc; info.objectInvariants.Add(oi)
+			ELSE
+				cls := C.SplitAnnotation(blk); IF ~Ok() THEN RETURN END;
+				FOR j := 0 TO cls.len - 1 DO
+					cl := cls.Get(j)(C.RawClause);
+					IF (cl.keyword^ # "module invariant") & (cl.keyword^ # "global invariant") THEN
+						T.FailB(C.Msg("unsupported clause ", cl.keyword, " in a module annotation; only 'module invariant: P' and 'global invariant: P' are allowed here"),
+							cl.line, blk.col);
+						RETURN
+					END;
+					IF cl.text^ = "" THEN T.FailS("empty module invariant", cl.line, blk.col); RETURN END;
+					e := ParseExpr(cl.text, cl.line); IF ~Ok() THEN RETURN END;
+					allowed := C.NewSet(); C.InclKeys(allowed, globals); C.InclKeys(allowed, constants);
+					C.CheckContractExpr(e, allowed, C.NewSet(), FALSE, FALSE, C.S("module invariant"), TypeNames(types), system, spec);
+					IF ~Ok() THEN RETURN END;
+					IF cl.keyword^ = "global invariant" THEN info.globalInvariants.Add(e) ELSE info.moduleInvariants.Add(e) END
+				END
+			END
+		END
+	END ModuleAnnotations;
+
+	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
+		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
+			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
+			allowedGlobals, helperCalls, state, helperSet, locals: Map;
+			i, j: INTEGER; blk: A.Annotation; cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl;
+			cv: C.ConstValue; vt: T.Type; lf: ObvScopes.Lifted; isp: IsProc; p, pinfo: C.ProcInfo; sorted: A.Names;
+			fn: C.SpecFunction; key: ObvMap.Key; v: ANYPTR; x: LONGINT; b: Builder; hi: ObvHelpers.HelperInfo;
+			err: ObvErrors.Error; eq: A.BinOp; res: A.ResultExpr; stub: ObvStubs.StubModule; plist: A.Names;
+			rename: Map;
+	BEGIN
+		IF m.isDefinition THEN
+			T.FailS("a DEFINITION module is an interface; pass it with --stubs", m.line, m.col); RETURN
+		END;
+		system := m.imports.Index("SYSTEM") >= 0;
+		AttachLayerContracts(m); IF ~Ok() THEN RETURN END;
+		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
+		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
+		opaque := C.NewSet(); notes := A.NewList();
+		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
+		kept := A.NewList();
+		FOR i := 0 TO m.annotations.len - 1 DO
+			blk := m.annotations.Get(i)(A.Annotation);
+			IF (blk.target # NIL) & ~importedProcs.Has(blk.target^) THEN
+				T.FailB(C.Msg("annotation layer: no imported procedure ", blk.target, ""), blk.line, blk.col); RETURN
+			END;
+			IF blk.target = NIL THEN kept.Add(blk) END
+		END;
+		m.annotations := kept;
+		records := A.NewList();
+		FOR i := 0 TO loader.cache.Slots() - 1 DO
+			IF loader.cache.At(i, key, v, x) & (v # NIL) THEN records.AddAll(v(ObvStubs.StubModule).records) END
+		END;
+		moduleNames := C.NewSet();
+		FOR i := 0 TO m.consts.len - 1 DO
+			cd := m.consts.Get(i)(A.ConstDecl);
+			CheckName(cd.name, cd.line, cd.col, moduleNames, "constant"); IF ~Ok() THEN RETURN END;
+			cv := C.ConstEval(cd.expr, constants); IF ~Ok() THEN RETURN END;
+			constants.Put(cd.name^, cv)
+		END;
+		FOR i := 0 TO m.types.len - 1 DO
+			td := m.types.Get(i)(A.TypeDecl); CheckName(td.name, td.line, td.col, moduleNames, "type"); IF ~Ok() THEN RETURN END
+		END;
+		C.ResolveTypeSection(m.types, types, constants, "", NIL); IF ~Ok() THEN RETURN END;
+		globals := ObvMap.New();
+		FOR i := 0 TO m.vars.len - 1 DO
+			vd := m.vars.Get(i)(A.VarDecl);
+			CheckName(vd.name, vd.line, vd.col, moduleNames, "variable"); IF ~Ok() THEN RETURN END;
+			vt := C.ResolveTypeExpr(vd.type, types, constants, FALSE, C.Cat("variable ", vd.name^), NIL); IF ~Ok() THEN RETURN END;
+			globals.Put(vd.name^, C.NewVar(vd.name, vt, vd.line, vd.col, TRUE))
+		END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); CheckName(pd.name, pd.line, pd.col, moduleNames, "procedure"); IF ~Ok() THEN RETURN END
+		END;
+		names := C.NewSet(); C.InclKeys(names, moduleNames); C.InclKeys(names, importedProcs); C.InclKeys(names, constants);
+		C.InclKeys(names, types);
+		lifted := ObvScopes.LiftProcedures(m.procs, names);
+		m.procs := A.NewList();
+		FOR i := 0 TO lifted.len - 1 DO m.procs.Add(lifted.Get(i)(ObvScopes.Lifted).decl) END;
+		NEW(isp); isp.names := C.NewSet();
+		FOR i := 0 TO m.procs.len - 1 DO C.Incl(isp.names, m.procs.Get(i)(A.ProcDecl).name) END;
+		C.InclKeys(isp.names, importedProcs);
+		FOR i := 0 TO m.procs.len - 1 DO ObvScopes.CallsMisparsedAsGuards(m.procs.Get(i)(A.ProcDecl).body, isp) END;
+		ObvScopes.CallsMisparsedAsGuards(m.body, isp);
+		procs := ObvMap.New();
+		FOR i := 0 TO lifted.len - 1 DO
+			lf := lifted.Get(i)(ObvScopes.Lifted);
+			p := FirstPass(lf.decl, lf.parent, constants, types, procs); IF ~Ok() THEN RETURN END;
+			procs.Put(lf.decl.name^, p)
+		END;
+		declsByName := ObvMap.New();
+		FOR i := 0 TO m.procs.len - 1 DO pd := m.procs.Get(i)(A.ProcDecl); IF procs.Has(pd.name^) THEN declsByName.Put(pd.name^, pd) END END;
+		helperNames := FindHelperProcedures(m, procs, TRUE); IF ~Ok() THEN RETURN END;
+		sorted := C.SortedKeys(helperNames);
+		helperStubs := ObvMap.New();
+		FOR i := 0 TO sorted.len - 1 DO
+			p := procs.Get(sorted.Get(i)^)(C.ProcInfo);
+			IF p.ret # NIL THEN
+				NEW(fn); fn.name := sorted.Get(i); fn.params := p.params.Copy(); fn.ret := p.ret; fn.line := p.line; fn.col := p.col;
+				fn.kind := C.S("helper"); fn.derivedText := C.S("");
+				helperStubs.Put(fn.name^, fn)
+			END
+		END;
+		FOR i := 0 TO sorted.len - 1 DO
+			p := procs.Get(sorted.Get(i)^)(C.ProcInfo);
+			IF p.ret = NIL THEN
+				T.FailB(C.Msg("procedure ", sorted.Get(i), " is used as a specification helper but is not a function procedure"),
+					p.line, p.col);
+				RETURN
+			END
+		END;
+		spec := CollectSpecFunctions(m, moduleNames, types, constants, helperStubs); IF ~Ok() THEN RETURN END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); v := procs.Get(pd.name^);
+			IF v # NIL THEN
+				p := v(C.ProcInfo);
+				plist := A.NewNames();
+				FOR j := 0 TO p.params.len - 1 DO plist.Add(p.params.Get(j)(T.Param).name) END;
+				FOR j := 0 TO p.locals.Slots() - 1 DO IF p.locals.At(j, key, v, x) THEN plist.Add(C.S(key^)) END END;
+				FOR j := 0 TO plist.len - 1 DO
+					IF spec.Has(plist.Get(j)^) & Ok() THEN
+						T.FailB(C.Msg("local identifier ", plist.Get(j), " collides with a specification function"), p.line, p.col)
+					END
+				END;
+				IF ~Ok() THEN RETURN END;
+				allowedGlobals := C.NewSet(); C.InclKeys(allowedGlobals, globals); C.InclKeys(allowedGlobals, p.outer);
+				C.InclKeys(allowedGlobals, importedVars);
+				locals := C.NewSet(); C.InclKeys(locals, p.locals);
+				IF pd.renameMap # NIL THEN rename := pd.renameMap(Map) ELSE rename := NIL END;
+				p.contract := C.BuildContract(p.name, pd.annotations, p.params, allowedGlobals, p.consts, locals, p.ret # NIL,
+					TypeNames(p.types), system, spec, rename);
+				IF ~Ok() THEN RETURN END
+			END
+		END;
+		FOR i := 0 TO importedProcs.Slots() - 1 DO
+			IF importedProcs.At(i, key, v, x) THEN procs.Put(key^, v) END
+		END;
+		helperCalls := ObvMap.New(); helperSet := C.NewSet(); C.InclKeys(helperSet, helperStubs);
+		FOR i := 0 TO helperStubs.Slots() - 1 DO
+			IF helperStubs.At(i, key, v, x) THEN
+				fn := v(C.SpecFunction); p := procs.Get(key^)(C.ProcInfo);
+				hi := ObvHelpers.Analyze(p, helperSet, p.consts); IF ~Ok() THEN RETURN END;
+				fn.derivedBody := hi.derivedBody; fn.derivedLoop := hi.derivedLoop; fn.derivedText := hi.derivedText;
+				helperCalls.Put(key^, hi.calls);
+				IF fn.explicit THEN
+					NEW(res); A.SetPos(res, fn.line, fn.col);
+					p.contract.helperEquivalence := A.NewBinOp(C.S("="), res, fn.body, fn.line, fn.col)
+				ELSE fn.body := hi.derivedBody
+				END
+			END
+		END;
+		state := ObvMap.New(); sorted := C.SortedKeys(helperCalls);
+		FOR i := 0 TO sorted.len - 1 DO VisitHelper(sorted.Get(i), helperCalls, procs, state) END;
+		IF ~Ok() THEN RETURN END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF procs.Has(pd.name^) THEN ObvRoles.ValidateBody(pd.body, err); IF err # NIL THEN T.SetErr(err); RETURN END END
+		END;
+		NEW(info);
+		info.name := m.name; info.filename := filename; info.constants := constants; info.types := types;
+		info.globals := globals; info.procs := procs; info.imports := m.imports;
+		info.typeInvariants := A.NewList(); info.invariantProcs := ObvMap.New();
+		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars;
+		info.opaqueImports := opaque; info.unsupported := ObvMap.New(); info.importedRecords := records;
+		info.stubNotes := notes; info.moduleInvariants := A.NewList(); info.globalInvariants := A.NewList();
+		info.objectInvariants := A.NewList();
+		TypeInvariants(m, types, constants, globals, procs, spec, system, info.typeInvariants, info.invariantProcs);
+		IF ~Ok() THEN RETURN END;
+		info.privateFields := PrivateFields(m, types);
+		ModuleAnnotations(m, types, constants, globals, spec, system, info); IF ~Ok() THEN RETURN END;
+		pinfo := C.NewProcInfo(C.S("<module>"), m.line, m.col);
+		pinfo.consts := constants; pinfo.types := types; pinfo.body := m.body; pinfo.isModuleBody := TRUE;
+		info.moduleBody := pinfo;
+		info.procOrder := A.NewNames();
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF ~info.invariantProcs.Has(pd.name^) & procs.Has(pd.name^) THEN info.procOrder.Add(pd.name) END
+		END;
+		info.ghostOwners := ResolveGhostOwners(ghostSpecs, types); IF ~Ok() THEN RETURN END;
+		ComputeEffects(info)
+	END AnalyzeImpl;
+
+	PROCEDURE Analyze* (mod: A.Module; filename: Str; loader: ObvStubs.Loader; OUT info: ModuleInfo);
+	(** analyze_module (lenient = False, asserts_make_helpers = TRUE); ошибка — T.err, info = NIL. *)
+	BEGIN
+		info := NIL; T.Reset();
+		AnalyzeImpl(mod, filename, loader, info);
+		IF ~Ok() THEN info := NIL END
+	END Analyze;
+
+END ObvSema.

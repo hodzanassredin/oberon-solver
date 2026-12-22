@@ -1,0 +1,7 @@
+MODULE M;
+(*@ function: F(n: INTEGER): BOOLEAN
+    definition: F(n) = FORALL i: (0 <= i) -> (i + n) *)
+PROCEDURE P(a: INTEGER);
+BEGIN
+END P;
+END M.

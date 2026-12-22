@@ -1,0 +1,3 @@
+MODULE M;
+CONST c = CHR(300);
+END M.

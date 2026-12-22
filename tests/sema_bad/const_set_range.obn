@@ -1,0 +1,3 @@
+MODULE M;
+CONST s = {1, 3..40};
+END M.

@@ -1,0 +1,7 @@
+MODULE M;
+(*@ function: F(x: INTEGER): BOOLEAN
+    definition: F(x) = x *)
+PROCEDURE P(a: INTEGER);
+BEGIN
+END P;
+END M.

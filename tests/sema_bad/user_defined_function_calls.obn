@@ -1,0 +1,11 @@
+
+        MODULE M;
+        PROCEDURE F*(x: INTEGER): INTEGER;
+        (*@ requires: x >= 0
+            ensures:  result = x + 1 *)
+        BEGIN RETURN x + 1 END F;
+        PROCEDURE P*(x: INTEGER);
+        (*@ requires: F(x) >= 0 *)
+        BEGIN ASSERT(TRUE) END P;
+        END M.
+        

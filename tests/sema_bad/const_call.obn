@@ -1,0 +1,3 @@
+MODULE M;
+CONST a = LSL(1, 3);
+END M.

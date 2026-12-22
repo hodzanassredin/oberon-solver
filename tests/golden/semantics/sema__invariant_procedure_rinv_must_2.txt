@@ -1,0 +1,1 @@
+4:9: error: invariant procedure 'RInv' of R must consist of top-level ASSERT statements only

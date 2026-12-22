@@ -1,0 +1,86 @@
+module UseDisplay
+import D stub
+import Input stub
+import Fonts opaque
+const D.black: INTEGER = 0
+const D.white: INTEGER = 1
+const D.replace: INTEGER = 0
+const D.paint: INTEGER = 1
+const D.invert: INTEGER = 2
+type D.Frame = POINTER Display.Frame TO Display.FrameDesc
+type D.FrameMsg = RECORD Display.FrameMsg END
+type D.Handler = PROCEDURE PROCEDURE(F: Display.Frame; VAR M: Display.FrameMsg)
+type D.FrameDesc = RECORD Display.FrameDesc next: Display.Frame; dsc: Display.Frame; X: INTEGER; Y: INTEGER; W: INTEGER; H: INTEGER; handle: PROCEDURE; END
+var keys: SET
+var x: INTEGER
+var y: INTEGER
+var f: Display.Frame
+import var D.Base: INTEGER
+import var D.Width: INTEGER
+import var D.Height: INTEGER
+import var D.arrow: INTEGER
+import var D.star: INTEGER
+import var D.hook: INTEGER
+import var D.updown: INTEGER
+import var D.block: INTEGER
+import var D.cross: INTEGER
+import var D.grey: INTEGER
+proc Track [exported] [entry]
+  local ch: CHAR
+  local n: INTEGER
+  modifies: D.Base, D.Height, D.Width, D.arrow, D.block, D.cross, D.grey, D.hook, D.star, D.updown, keys, x, y
+  writes: heap
+proc Width [exported] [entry]
+  result: INTEGER
+  ensures: (result >= 0)
+  modifies: 
+proc D.Handle [imported]
+  param F: Display.Frame
+  param VAR M: Display.FrameMsg
+proc D.Dot [imported]
+  param col: INTEGER
+  param x: INTEGER
+  param y: INTEGER
+  param mode: INTEGER
+proc D.ReplConst [imported]
+  param col: INTEGER
+  param x: INTEGER
+  param y: INTEGER
+  param w: INTEGER
+  param h: INTEGER
+  param mode: INTEGER
+proc D.CopyPattern [imported]
+  param col: INTEGER
+  param patadr: INTEGER
+  param x: INTEGER
+  param y: INTEGER
+  param mode: INTEGER
+proc D.CopyBlock [imported]
+  param sx: INTEGER
+  param sy: INTEGER
+  param w: INTEGER
+  param h: INTEGER
+  param dx: INTEGER
+  param dy: INTEGER
+  param mode: INTEGER
+proc D.ReplPattern [imported]
+  param col: INTEGER
+  param patadr: INTEGER
+  param x: INTEGER
+  param y: INTEGER
+  param w: INTEGER
+  param h: INTEGER
+  param mode: INTEGER
+proc Input.Available [imported]
+  result: INTEGER
+  ensures: ((0 <= result) & (result <= 1))
+proc Input.Read [imported]
+  param VAR ch: CHAR
+proc Input.Mouse [imported]
+  param VAR keys: SET
+  param VAR x: INTEGER
+  param VAR y: INTEGER
+proc Input.SetMouseLimits [imported]
+  param w: INTEGER
+  param h: INTEGER
+proc Input.Init [imported]

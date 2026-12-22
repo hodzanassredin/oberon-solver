@@ -1,0 +1,1 @@
+4:29: error: CASE with ELSE is not Oberon-07 (OBNC rejects it: CaseStatement = CASE expression OF case {'|' case} END); cover every value with labels, or test the remaining values with an IF around the CASE

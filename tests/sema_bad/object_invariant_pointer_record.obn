@@ -1,0 +1,1 @@
+MODULE E; TYPE R = RECORD n: INTEGER END; (*@ object invariant R: TRUE *) END E.

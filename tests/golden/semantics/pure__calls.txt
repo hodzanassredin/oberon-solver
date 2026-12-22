@@ -1,0 +1,21 @@
+module Calls
+pure clause Inc 9 requires: (x >= 0)
+pure clause Inc 12 ensures: (x = (old (x) + 1))
+pure clause Test 18 requires: (y >= 0)
+pure clause Test 21 ensures: (y = (old (y) + 1))
+proc Inc [exported] [entry]
+  param VAR x: INTEGER
+  local x0: INTEGER
+  requires: (x >= 0)
+  ensures: (x = (old(x) + 1))
+  modifies: 
+  assert 9:3 precondition
+  assert 12:3 postcondition
+proc Test [exported] [entry]
+  param VAR y: INTEGER
+  local y0: INTEGER
+  requires: (y >= 0)
+  ensures: (y = (old(y) + 1))
+  modifies: 
+  assert 18:3 precondition
+  assert 21:3 postcondition

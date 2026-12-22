@@ -1,0 +1,1 @@
+5:7: error: SYSTEM.ADR is not allowed in specifications (only GET/SIZE/VAL are supported)

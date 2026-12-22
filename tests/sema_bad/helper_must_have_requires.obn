@@ -1,0 +1,9 @@
+
+            MODULE M;
+            PROCEDURE H(x: INTEGER): BOOLEAN;
+            (*@ ensures: result = (x > 0)
+                definition: H(x) = x > 0 *)
+            BEGIN RETURN x > 0 END H;
+            PROCEDURE P*(x: INTEGER); BEGIN ASSERT(TRUE) END P;
+            END M.
+            

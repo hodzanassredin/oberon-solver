@@ -1,0 +1,26 @@
+module Globals
+pure clause Bump 11 requires: (g >= 0)
+pure clause Bump 14 ensures: (g = (old (g) + 1))
+pure clause Bump 15 ensures: (h = old (h))
+pure clause Caller 21 requires: ((g >= 0) & (h >= 0))
+pure clause Caller 24 ensures: ((g = (old (g) + 1)) & (h = old (h)))
+var g: INTEGER
+var h: INTEGER
+proc Bump [exported] [entry]
+  local g0: INTEGER
+  local h0: INTEGER
+  requires: (g >= 0)
+  ensures: (g = (old(g) + 1))
+  ensures: (h = old(h))
+  modifies: g
+  assert 11:3 precondition
+  assert 14:3 postcondition
+  assert 15:3 postcondition
+proc Caller [exported] [entry]
+  local g0: INTEGER
+  local h0: INTEGER
+  requires: ((g >= 0) & (h >= 0))
+  ensures: ((g = (old(g) + 1)) & (h = old(h)))
+  modifies: g
+  assert 21:3 precondition
+  assert 24:3 postcondition

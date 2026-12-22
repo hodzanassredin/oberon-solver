@@ -1,0 +1,18 @@
+MODULE UseDisplay;
+(* Stubs from corpus_layer/stubs/po: Display (procedure type field) and Input. *)
+  IMPORT D := Display, Input, Fonts;
+  VAR keys: SET; x, y: INTEGER; f: D.Frame;
+  PROCEDURE Track*;
+    VAR ch: CHAR; n: INTEGER;
+  BEGIN
+    n := Input.Available();
+    IF n > 0 THEN Input.Read(ch) END;
+    Input.Mouse(keys, x, y);
+    D.Dot(D.white, x, y, D.replace);
+    Fonts.Load(x)
+  END Track;
+  PROCEDURE Width*(): INTEGER;
+    (*@ ensures: result >= 0 *)
+  BEGIN RETURN D.Width
+  END Width;
+END UseDisplay.
