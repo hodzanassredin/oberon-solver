@@ -2,7 +2,7 @@ MODULE ObvCli;
 (** Команды консоли (cli.py; фронтенд M2 и семантика M3).
 		ObvCli.Print IN OUT
 		ObvCli.Check IN OUT [--stubs DIR]... [--annotations PATH]... [--pure]
-		ObvCli.Verify IN OUT NAME [--check-overflow] [--smt]
+		ObvCli.Verify IN OUT NAME [--check-overflow] [--pure] [--stubs DIR]... [--smt]
 	разбирает файл IN (UTF-8) и пишет в файл OUT текст ObvPrinter или
 	строку ошибки «L:C: error: msg» / «error: msg» (как CLI Python без имени
 	файла); статус ObvRun: 0 — напечатано, 1 — ошибка разбора или печати,
@@ -13,10 +13,12 @@ MODULE ObvCli;
 	Verify (M4, ObvVc): разбор, семантика, условия верификации и z3; в OUT —
 	JSON вердиктов по обязательствам в формате tests/golden/*.json (поле
 	file — NAME), статус — его exit (0, 1, 2); с --smt — каноническая печать
-	запросов SMT-LIB (scripts/golden.py --smt) без решателя. Вне подмножества
-	M4 — статус 3 и строка «unsupported: причина». *)
+	запросов SMT-LIB (scripts/golden.py --smt) без решателя. --pure — перебор
+	кандидатов decreases по вердиктам z3 (pure.verify_pure, ADR 0008), --stubs —
+	каталоги заглушек импорта. Вне подмножества — статус 3 и строка
+	«unsupported: причина». *)
 
-	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
+	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc;
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
@@ -174,22 +176,165 @@ MODULE ObvCli;
 		b.Char('"')
 	END JsonStr;
 
-	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt: BOOLEAN; out: ObvStr.Builder): INTEGER;
-	(** verify в JSON (или печать запросов при smt); результат — код выхода, 3 — вне M4. *)
-		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, st, exit, n: INTEGER;
-			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
+	PROCEDURE SolveReport (rep: ObvVc.Report; solver: ObvSmt.Solver);
+	(* _solve_obligation по всем обязательствам отчёта *)
+		VAR j, k, st: INTEGER; o: ObvVc.Obligation; sel, exact: ObvAst.Names;
 	BEGIN
-		ObvTypes.Reset(); info := NIL; res := NIL;
-		ObvO7Parse.ParseModule(src, m, err);
-		IF err = NIL THEN
-			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(ObvAst.NewNames()), info);
-			err := ObvTypes.err
+		FOR j := 0 TO rep.obligations.len - 1 DO
+			o := rep.obligations.Get(j)(ObvVc.Obligation);
+			IF o.forced # NIL THEN o.SetStatus(ObvSmt.unknown)
+			ELSE
+				(* check_obligation: OBJINV_TIMEOUT_MS для «object invariant ...» *)
+				IF (ObvStr.Len(o.label^) >= 16) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 16), "object invariant") THEN solver.timeoutMs := 4000 ELSE solver.timeoutMs := 10000 END;
+				st := solver.Check(rep.builder, o.asm, o.goal);
+				IF (st = ObvSmt.failed) & (rep.builder.abstractions.len > 0) THEN
+					(* _solve_with_abstractions: модель с выключенными абстракциями — настоящий контрпример *)
+					sel := rep.builder.UsedAbstractions(o.asm, o.goal);
+					IF sel.len > 0 THEN
+						exact := ObvAst.NewNames();
+						FOR k := 0 TO o.asm.len - 1 DO exact.Add(o.asm.Get(k)) END;
+						FOR k := 0 TO sel.len - 1 DO exact.Add(ObvSmt.Not(sel.Get(k))) END;
+						solver.timeoutMs := 10000;
+						IF solver.Check(rep.builder, exact, o.goal) # ObvSmt.failed THEN st := ObvSmt.unknown END
+					END
+				END;
+				o.SetStatus(st)
+			END
+		END
+	END SolveReport;
+
+	PROCEDURE VariantStatus (reps: ObvAst.List; line, col: INTEGER): INTEGER;
+	(* pure._variant_status: -1 — нет обязательств варианта в этой позиции *)
+		VAR i, j, worst: INTEGER; seen: BOOLEAN; rep: ObvVc.Report; o: ObvVc.Obligation;
+	BEGIN
+		seen := FALSE; worst := ObvSmt.proved;
+		FOR i := 0 TO reps.len - 1 DO
+			rep := reps.Get(i)(ObvVc.Report);
+			FOR j := 0 TO rep.obligations.len - 1 DO
+				o := rep.obligations.Get(j)(ObvVc.Obligation);
+				IF (o.line = line) & (o.col = col) & (ObvStr.Len(o.label^) >= 12) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 12), "loop variant") THEN
+					seen := TRUE;
+					IF o.status = ObvSmt.failed THEN RETURN ObvSmt.failed END;
+					IF (o.status # ObvSmt.proved) & ~o.helperDep THEN worst := ObvSmt.unknown END
+				END
+			END
 		END;
-		IF err = NIL THEN res := ObvVc.VerifyModule(info, overflow); err := res.err END;
+		IF seen THEN RETURN worst ELSE RETURN -1 END
+	END VariantStatus;
+
+	PROCEDURE NextChoice (choices: ObvMap.Map; idx: INTEGER; lp: ObvSemDump.Loop);
+		VAR b: ObvStr.Builder; key: ObvStr.Str; ch: LONGINT;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Int(idx); key := b.Done();
+		IF ~choices.GetInt(key^, ch) OR (ch < 0) THEN ch := 0 END;
+		INC(ch);
+		IF ch >= lp.candidates.len THEN ch := -1 END;
+		choices.PutInt(key^, ch)
+	END NextChoice;
+
+	PROCEDURE VerifyPure (src: ObvStr.Str; stubs: ObvAst.Names; overflow: BOOLEAN; solver: ObvSmt.Solver;
+		OUT info: ObvSema.ModuleInfo; OUT res: ObvVc.Result; OUT reps: ObvAst.List; OUT err: ObvErrors.Error);
+	(* pure.verify_pure: перебор кандидатов decreases по вердиктам z3; reps — итоговые отчёты
+		(процедуры, не переделанные в раунде, сохраняют прежние вердикты) *)
+		VAR choices, redo, top: ObvMap.Map; rounds, done, i, j, st, line: INTEGER; m: ObvAst.Module;
+			pinfo: ObvSemDump.PureInfo; lp: ObvSemDump.Loop; bad, changed: BOOLEAN; failed, unknown, pick: ObvAst.List;
+			rep, old: ObvVc.Report; fresh: ObvAst.List; k: ObvMap.Key; v: ANYPTR; x: LONGINT;
+			loopLine, loopCol: INTEGER;
+	BEGIN
+		info := NIL; res := NIL; reps := NIL;
+		ObvPure.RejectAnnotations(src, err); IF err # NIL THEN RETURN END;
+		choices := ObvMap.New(); redo := NIL; rounds := 12; done := 0;
+		WHILE done <= rounds DO
+			INC(done);
+			ObvTypes.Reset();
+			ObvO7Parse.ParseModule(src, m, err); IF err # NIL THEN RETURN END;
+			ObvPure.Purify(m, choices, pinfo, err); IF err # NIL THEN RETURN END;
+			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(stubs), info);
+			err := ObvTypes.err;
+			IF err # NIL THEN
+				IF err.kind # ObvErrors.semantic THEN RETURN END;
+				line := err.line; bad := FALSE;
+				FOR i := 0 TO pinfo.loops.len - 1 DO
+					lp := pinfo.loops.Get(i)(ObvSemDump.Loop);
+					IF (lp.chosen # NIL) & (lp.stmt.line = line) THEN bad := TRUE; NextChoice(choices, i, lp) END
+				END;
+				IF ~bad THEN RETURN END;
+				err := NIL; INC(rounds); redo := NIL
+			ELSE
+				res := ObvVc.VerifyModule(info, overflow); err := res.err;
+				IF (err # NIL) OR (res.unsupported # NIL) THEN RETURN END;
+				fresh := ObvAst.NewList();
+				FOR i := 0 TO res.reports.len - 1 DO
+					rep := res.reports.Get(i)(ObvVc.Report);
+					IF (reps = NIL) OR (redo = NIL) OR ~rep.moduleBody & redo.Has(rep.procName^) THEN
+						SolveReport(rep, solver); fresh.Add(rep)
+					ELSE
+						old := reps.Get(i)(ObvVc.Report); fresh.Add(old)
+					END
+				END;
+				IF (reps = NIL) OR (redo = NIL) THEN
+					reps := fresh; ObvVc.ApplyHelperDependencies(info, res)
+				ELSE reps := fresh
+				END;
+				failed := ObvAst.NewList(); unknown := ObvAst.NewList();
+				FOR i := 0 TO pinfo.loops.len - 1 DO
+					lp := pinfo.loops.Get(i)(ObvSemDump.Loop);
+					IF lp.chosen # NIL THEN
+						loopLine := lp.stmt.line; loopCol := lp.stmt.col;
+						st := VariantStatus(reps, loopLine, loopCol);
+						IF st = ObvSmt.failed THEN failed.Add(lp) ELSIF st = ObvSmt.unknown THEN unknown.Add(lp) END
+					END
+				END;
+				IF failed.len > 0 THEN pick := failed ELSE pick := unknown END;
+				changed := FALSE; redo := ObvMap.New();
+				FOR i := 0 TO pinfo.loops.len - 1 DO
+					lp := pinfo.loops.Get(i)(ObvSemDump.Loop);
+					FOR j := 0 TO pick.len - 1 DO
+						IF pick.Get(j) = lp THEN NextChoice(choices, i, lp); changed := TRUE; redo.Put(lp.proc^, NIL) END
+					END
+				END;
+				top := ObvMap.New();
+				FOR i := 0 TO m.procs.len - 1 DO top.Put(m.procs.Get(i)(ObvAst.ProcDecl).name^, NIL) END;
+				i := 0;
+				WHILE (redo # NIL) & (i < redo.Slots()) DO
+					IF redo.At(i, k, v, x) & (pinfo.helpers.Has(k^) OR ~top.Has(k^)) THEN redo := NIL END;
+					INC(i)
+				END;
+				FOR i := 0 TO pinfo.loops.len - 1 DO
+					lp := pinfo.loops.Get(i)(ObvSemDump.Loop);
+					IF lp.candidates.len > rounds THEN rounds := lp.candidates.len END
+				END;
+				IF ~changed THEN RETURN END
+			END
+		END
+	END VerifyPure;
+
+	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt, pure: BOOLEAN; stubs: ObvAst.Names;
+		out: ObvStr.Builder): INTEGER;
+	(** verify в JSON (или печать запросов при smt); результат — код выхода, 3 — вне подмножества.
+		--pure: перебор кандидатов decreases идёт с z3 и при smt (печатаются запросы итогового раунда). *)
+		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, exit, n: INTEGER;
+			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
+			reps: ObvAst.List;
+	BEGIN
+		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
+		IF pure THEN
+			ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000);
+			VerifyPure(src, stubs, overflow, solver, info, res, reps, err)
+		ELSE
+			ObvO7Parse.ParseModule(src, m, err);
+			IF err = NIL THEN
+				ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(stubs), info);
+				err := ObvTypes.err
+			END;
+			IF err = NIL THEN res := ObvVc.VerifyModule(info, overflow); err := res.err END
+		END;
 		IF (err = NIL) & (res.unsupported # NIL) THEN
+			IF solver # NIL THEN solver.Close END;
 			out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX); RETURN 3
 		END;
 		IF smt & (err = NIL) THEN
+			IF solver # NIL THEN solver.Close END;
 			FOR i := 0 TO res.reports.len - 1 DO
 				rep := res.reports.Get(i)(ObvVc.Report);
 				FOR j := 0 TO rep.obligations.len - 1 DO
@@ -202,43 +347,41 @@ MODULE ObvCli;
 			RETURN 0
 		END;
 		out.Add("{"); out.Char(0AX); out.Add(' "file": '); JsonStr(out, ObvStr.New(name)); out.Char(","); out.Char(0AX);
-		IF overflow THEN out.Add(' "flags": ['); out.Char(0AX); out.Add('  "--check-overflow"'); out.Char(0AX); out.Add(" ],")
+		IF overflow OR pure THEN
+			out.Add(' "flags": ['); out.Char(0AX);
+			IF pure THEN out.Add('  "--pure"'); IF overflow THEN out.Char(",") END; out.Char(0AX) END;
+			IF overflow THEN out.Add('  "--check-overflow"'); out.Char(0AX) END;
+			out.Add(" ],")
 		ELSE out.Add(' "flags": [],')
 		END;
 		out.Char(0AX);
 		exit := 0; n := 0;
 		IF err # NIL THEN exit := 2 END;
-		solver := NIL;
-		IF err = NIL THEN ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000) END;
 		out.Add(' "exit": ');
 		(* вердикты считаются до печати exit *)
 		IF err = NIL THEN
-			FOR i := 0 TO res.reports.len - 1 DO
-				rep := res.reports.Get(i)(ObvVc.Report);
-				FOR j := 0 TO rep.obligations.len - 1 DO
-					o := rep.obligations.Get(j)(ObvVc.Obligation);
-					(* check_obligation: OBJINV_TIMEOUT_MS для «object invariant ...» *)
-					IF (ObvStr.Len(o.label^) >= 16) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 16), "object invariant") THEN solver.timeoutMs := 4000 ELSE solver.timeoutMs := 10000 END;
-					st := solver.Check(rep.builder, o.asm, o.goal);
-					o.SetStatus(st);
-					INC(n)
-				END
+			IF reps = NIL THEN
+				ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000);
+				FOR i := 0 TO res.reports.len - 1 DO SolveReport(res.reports.Get(i)(ObvVc.Report), solver) END;
+				ObvVc.ApplyHelperDependencies(info, res);
+				reps := res.reports
 			END;
 			solver.Close;
-			ObvVc.ApplyHelperDependencies(info, res);
-			FOR i := 0 TO res.reports.len - 1 DO
-				rep := res.reports.Get(i)(ObvVc.Report);
+			FOR i := 0 TO reps.len - 1 DO
+				rep := reps.Get(i)(ObvVc.Report);
 				FOR j := 0 TO rep.obligations.len - 1 DO
+					INC(n);
 					IF rep.obligations.Get(j)(ObvVc.Obligation).status # ObvSmt.proved THEN exit := 1 END
 				END
 			END
+		ELSIF solver # NIL THEN solver.Close
 		END;
 		out.Int(exit); out.Char(","); out.Char(0AX);
 		IF n = 0 THEN out.Add(' "obligations": [],')
 		ELSE
 			out.Add(' "obligations": ['); out.Char(0AX);
-			FOR i := 0 TO res.reports.len - 1 DO
-				rep := res.reports.Get(i)(ObvVc.Report);
+			FOR i := 0 TO reps.len - 1 DO
+				rep := reps.Get(i)(ObvVc.Report);
 				FOR j := 0 TO rep.obligations.len - 1 DO
 					o := rep.obligations.Get(j)(ObvVc.Obligation);
 					IF o.status = ObvSmt.proved THEN status := ObvStr.New("proved")
@@ -270,22 +413,24 @@ MODULE ObvCli;
 	END VerifySource;
 
 	PROCEDURE Verify*;
-		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st: INTEGER; overflow, smt: BOOLEAN;
-			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str;
+		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st: INTEGER; overflow, smt, pure: BOOLEAN;
+			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs: ObvAst.Names;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
-		overflow := FALSE; smt := FALSE;
+		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames();
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--check-overflow" THEN overflow := TRUE
 			ELSIF tok = "--smt" THEN smt := TRUE
+			ELSIF tok = "--pure" THEN pure := TRUE
+			ELSIF tok = "--stubs" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; stubs.Add(ObvStr.New(tok))
 			ELSE ObvRun.SetStatus(2); RETURN
 			END;
 			Token(par, i, tok)
 		END;
 		out := ObvStr.NewBuilder();
-		IF ReadText(in, src) THEN st := VerifySource(src, name, overflow, smt, out)
+		IF ReadText(in, src) THEN st := VerifySource(src, name, overflow, smt, pure, stubs, out)
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		bytes := ObvBuf.New(); out.Encode(bytes);

@@ -85,6 +85,21 @@ SMT_CASES = [
 	# M5 stages 3-4 (ADR 0007): heap, procedure values, Reach, object invariants, SYSTEM
 	"examples__dynamic_dispatch", "examples__list_reach", "examples__owned_ring", "examples__piece_ring",
 	"examples__text_objects", "examples__system_memory",
+	# M5 (ADR 0008): --pure, decreases candidates chosen by z3
+	"pure__adler32", "pure__arrays", "pure__bounded_buffer", "pure__calls", "pure__first_zero",
+	"pure__function", "pure__globals", "pure__huffman", "pure__inflate", "pure__loop", "pure__ring_invariant",
+]
+# Targeted CP-versus-Python cases outside examples/ (ADR 0008): key, file, flags.
+# Compared live (Python verdicts and queries against CP), no golden files.
+BB_CASES = [
+	("stages__text_broken", "tests/bb_cases/text_broken.obn", []),
+	("stages__ring_broken", "tests/bb_cases/ring_broken.obn", []),
+	("stages__scope_reach", "tests/bb_cases/scope_reach.obn", []),
+	("lang__set_ops", "tests/bb_cases/set_ops.obn", []),
+	("lang__real_ops", "tests/bb_cases/real_ops.obn", []),
+	("lang__strings", "tests/bb_cases/strings.obn", []),
+	("lang__system_val", "tests/bb_cases/system_val.obn", []),
+	("lang__stub_use", "tests/bb_cases/stub_use.obn", ["--stubs", "tests/bb_cases/stubs"]),
 ]
 MODES = {"": [], "pure": ["--pure"], "rattle": ["--check-overflow"]}
 STATUS = {"PASS": "proved", "FAIL": "failed", "UNKNOWN": "unknown"}
@@ -254,11 +269,29 @@ def smt_case(path: Path, flags: list[str]) -> str:
 		out.append(builder.build_query(ob.assumptions, ob.goal))
 		return ObligationResult(ob, "unknown", [])
 
+	source = path.read_text(encoding="utf-8")
+	module = parse_module(source)
+	if "--pure" in flags:
+		# The decreases candidates are chosen by z3 verdicts (pure.verify_pure);
+		# the queries are those of the final choice, printed without a solver.
+		from oberon_verifier.pure import purify, verify_pure
+		from oberon_verifier.smt import SolverBackend
+
+		_, pinfo = verify_pure(source, str(path), verify_kwargs={
+			"solver": SolverBackend(z3_path=pinned_z3(None) or "z3"),
+			"check_overflow": "--check-overflow" in flags,
+		})
+		choices = {
+			idx: (loop.candidates.index(loop.chosen) if loop.chosen is not None else None)
+			for idx, loop in enumerate(pinfo.loops)
+		}
+		purify(module, choices)
 	saved = V._solve_obligation, V._solve_all
 	V._solve_obligation = solve
 	V._solve_all = lambda s, e, b, obs: [solve(s, e, b, ob) for ob in obs]
+	stubs = [str(ROOT / flags[i + 1]) for i, f in enumerate(flags) if f == "--stubs"]
 	try:
-		info = analyze_module(parse_module(path.read_text(encoding="utf-8")), str(path))
+		info = analyze_module(module, str(path), stub_dirs=stubs or None)
 		V.verify_module(info, check_overflow="--check-overflow" in flags)
 	finally:
 		V._solve_obligation, V._solve_all = saved

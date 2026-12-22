@@ -7,7 +7,7 @@
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
 #   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure]
 #                                                  # семантика и печать (ObvCli.Check, M3)
-#   bin/obv verify FILE [--check-overflow] [--smt]
+#   bin/obv verify FILE [--check-overflow] [--pure] [--stubs DIR]... [--smt]
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
 #                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
@@ -102,10 +102,14 @@ case "$cmd" in
 		file="$1"; shift
 		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
 		flags=""
-		for f in "$@"; do
-			case "$f" in
-				--check-overflow|--smt) flags="$flags $f";;
-				*) echo "obv: verify: неизвестный флаг $f" >&2; exit 2;;
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--check-overflow|--smt|--pure) flags="$flags $1"; shift;;
+				--stubs)
+					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
+					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
+					flags="$flags $1 $p"; shift 2;;
+				*) echo "obv: verify: неизвестный флаг $1" >&2; exit 2;;
 			esac
 		done
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-verify.XXXXXX")"

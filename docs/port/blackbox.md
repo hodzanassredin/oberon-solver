@@ -29,6 +29,13 @@ tags, pointer `IS`/guards), procedure values and refinement, indirect calls, `Re
 with `REACH_PREAMBLE`, object invariants and ghost ownership, `SYSTEM`; 30/41 examples
 byte-identical queries and identical verdicts. `--pure` (M6), the object-invariant and
 bounded-Reach solver stages, and the proof engine remain.
+M5 done (ADR `docs/adr/0008-m5-pure-stages-lang.md`): `verify --pure` (z3-driven choice of
+`decreases` candidates, `loop termination` UNKNOWN, snapshot `old`), the full
+`SolverBackend.check` sequence (object-invariant stages, bounded-Reach counterexamples),
+SET/REAL/strings/CHAR in the VC with abstraction selectors, `SYSTEM.VAL` with REAL/SET,
+`verify --stubs` (imported calls and variables); 41/41 examples byte-identical queries and
+identical verdicts; `tests/bb_cases` compared live with Python (`scripts/golden.py` `BB_CASES`).
+Remaining: `--safety`/instrumentation/OBNC confirmation (M6), proof engine and caches (M7).
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

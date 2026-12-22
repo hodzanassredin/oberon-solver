@@ -1,0 +1,12 @@
+DEFINITION Lib;
+  CONST Max = 10;
+  TYPE Buf = ARRAY 16 OF INTEGER;
+  VAR count: INTEGER;
+  PROCEDURE Clamp(x: INTEGER): INTEGER;
+    (*@ ensures: (0 <= result) & (result < Max) *)
+  PROCEDURE Fill(VAR b: Buf; n: INTEGER);
+  PROCEDURE Unknown(): INTEGER;
+  PROCEDURE Pos(x: INTEGER): INTEGER;
+    (*@ requires: x > 0 *)
+    (*@ ensures: result = x + 1 *)
+END Lib.

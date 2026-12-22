@@ -1,0 +1,56 @@
+MODULE Strings0;
+(* Strings and CHAR in the VC: literals as ARRAY OF CHAR, string and
+   one-character constants, assignment to fixed and open arrays, string
+   arguments, CHR/ORD, CHAR comparisons. *)
+  CONST Hello = "hello"; X = "x";
+
+  PROCEDURE Len(s: ARRAY OF CHAR): INTEGER;
+    VAR i: INTEGER;
+  BEGIN
+    i := 0;
+    WHILE (i < LEN(s)) & (s[i] # 0X) DO ASSERT((0 <= i) & (i < LEN(s))); INC(i) END
+    RETURN i
+  END Len;
+
+  PROCEDURE Fixed*;
+    VAR a: ARRAY 8 OF CHAR; b: ARRAY 2 OF CHAR;
+  BEGIN
+    a := "abc";
+    ASSERT(a[0] = "a"); ASSERT(a[2] = "c"); ASSERT(a[3] = 0X);
+    a := Hello;
+    ASSERT(a[4] = "o"); ASSERT(a[5] = 0X);
+    b := X;
+    ASSERT(b[0] = "x"); ASSERT(b[1] = 0X);
+    ASSERT(a[1] = "x")
+  END Fixed;
+
+  PROCEDURE Open*(VAR s: ARRAY OF CHAR);
+  BEGIN
+    s := "ok";
+    ASSERT(s[1] = "k")
+  END Open;
+
+  PROCEDURE Args*(): INTEGER;
+    VAR n: INTEGER;
+  BEGIN
+    n := Len("abcd") + Len(Hello)
+    RETURN n
+  END Args;
+
+  PROCEDURE Chars*(c: CHAR; k: INTEGER): CHAR;
+    VAR d: CHAR;
+  BEGIN
+    IF (c >= "a") & (c <= "z") THEN d := CHR(ORD(c) - 32) ELSE d := c END;
+    ASSERT(d <= 0FFX);
+    ASSERT(ORD(d) >= 0);
+    d := CHR(k)
+    RETURN d
+  END Chars;
+
+  PROCEDURE Copy*(VAR dst: ARRAY OF CHAR; src: ARRAY OF CHAR);
+    VAR a: ARRAY 16 OF CHAR;
+  BEGIN
+    a := src;
+    ASSERT(LEN(src) <= 16)
+  END Copy;
+END Strings0.

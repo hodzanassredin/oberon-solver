@@ -1,0 +1,32 @@
+MODULE ScopeReach;
+  TYPE
+    Object* = POINTER TO ObjDesc;
+    ObjDesc* = RECORD lev*: INTEGER; next, dsc: Object END;
+  VAR topScope*: Object;
+(*@ global invariant: Reach(topScope, NIL, dsc) *)
+
+  PROCEDURE CloseSafe*;
+  BEGIN IF topScope # NIL THEN topScope := topScope.dsc END
+  END CloseSafe;
+
+  PROCEDURE OpenScope*;
+    VAR s: Object;
+  BEGIN NEW(s); s.dsc := topScope; s.next := NIL; topScope := s
+  END OpenScope;
+
+  (* A cycle: the global invariant fails (bounded search finds it). *)
+  PROCEDURE Loop*;
+  BEGIN IF topScope # NIL THEN topScope.dsc := topScope END
+  END Loop;
+
+  (* The second scope points back to the first. *)
+  PROCEDURE Loop2*;
+  BEGIN IF (topScope # NIL) & (topScope.dsc # NIL) THEN topScope.dsc.dsc := topScope END
+  END Loop2;
+
+  (* Cuts the chain: still NIL-terminated. *)
+  PROCEDURE Cut*;
+  BEGIN IF topScope # NIL THEN topScope.dsc := NIL END
+  END Cut;
+BEGIN topScope := NIL; OpenScope
+END ScopeReach.

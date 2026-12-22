@@ -10,9 +10,13 @@ MODULE ObvVc;
 	M5, этап 1 (ADR 0005): массивы записей (ArrVal.cols), IS и охраны записей.
 	M5, этап 2 (ADR 0006): спецификационные функции и помощники (define-fun-rec,
 	helper_equivalence, ApplyHelperDependencies).
-	Нет пока (см. unsupported): указатели и куча, процедурные переменные,
-	SYSTEM, SET и REAL, строки, импорт, --pure, --safety. Встретив такое,
-	генератор запоминает причину (Unsupported) и прекращает работу.
+	M5, этапы 3-4 (ADR 0007): куча, процедурные значения, Reach, объектные
+	инварианты, SYSTEM. M5, завершение (ADR 0008): SET (BitVec 32), REAL
+	(непрозрачные значения под селектором абстракции), строки и строковые
+	константы, SYSTEM.VAL с REAL/SET, вызовы и переменные импортированных
+	модулей (заглушки --stubs), обязательство «loop termination» для --pure.
+	Нет пока (см. unsupported): --safety, --bitvec и редкие конструкции;
+	встретив такое, генератор запоминает причину (Unsupported) и прекращает работу.
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
@@ -58,7 +62,9 @@ MODULE ObvVc;
 			label-, proc-, goal-: Str;
 			line-, col-: INTEGER;
 			asm-: Names;
-			status-: INTEGER	(** ObvSmt.proved/failed/unknown после решателя *)
+			status-: INTEGER;	(** ObvSmt.proved/failed/unknown после решателя *)
+			forced-: Str;	(** forced_unknown: причина, решатель не спрашивают *)
+			helperDep-: BOOLEAN	(** unknown из-за непроверенного помощника (relies on helper) *)
 		END;
 
 		Report* = POINTER TO RECORD
@@ -94,7 +100,9 @@ MODULE ObvVc;
 			allocCount: INTEGER;
 			objinv: Sm.ObjectInvariant;	(* _objinv_reading *)
 			refT, refS: A.List;	(* _refinements_done *)
-			addrKeys, addrNames: Names	(* address_consts *)
+			addrKeys, addrNames: Names;	(* address_consts *)
+			pureTerm: Map;	(* _pure_termination: "строка:колонка" *)
+			realSel: Str	(* _real_selector *)
 		END;
 
 		Ctx = POINTER TO RECORD
@@ -418,12 +426,82 @@ MODULE ObvVc;
 		v.obligations.Add(o)
 	END AddObligation;
 
+	PROCEDURE (v: Verifier) AddUnknownObligation (line, col: INTEGER; reason, label: Str), NEW;
+	(** add_unknown_obligation: UNKNOWN без решателя, запрос — (assert (not true)) без предположений *)
+		VAR o: Obligation;
+	BEGIN
+		IF ~Ok() THEN RETURN END;
+		NEW(o); o.label := label; o.proc := v.p.name; o.goal := ObvStr.New("true"); o.line := line; o.col := col;
+		o.asm := A.NewNames(); o.forced := reason;
+		v.obligations.Add(o)
+	END AddUnknownObligation;
+
 	PROCEDURE (v: Verifier) AddScalarFact (name: Str; t: T.Type), NEW;
 		VAR f: Str;
 	BEGIN
 		f := v.ScalarRange(name, t);
 		IF f # NIL THEN v.AddFact(name, f) END
 	END AddScalarFact;
+
+	(* --- SET, REAL, строки (ADR 0008) ------------------------------------ *)
+
+	PROCEDURE (v: Verifier) TieReal (name: Str), NEW;
+	(* _tie_to_real_abstraction *)
+	BEGIN
+		IF v.realSel = NIL THEN v.realSel := v.b.NewAbstraction("REAL arithmetic is not interpreted") END;
+		v.AddFact(name, v.realSel)
+	END TieReal;
+
+	PROCEDURE (v: Verifier) Opaque (IN suffix, sort: ARRAY OF CHAR; t: T.Type): Value, NEW;
+		VAR b: Builder; name: Str;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add(suffix);
+		name := v.b.Declare(b.Done()^, sort); v.TieReal(name);
+		RETURN NewScalar(name, t)
+	END Opaque;
+
+	PROCEDURE (v: Verifier) OpaqueReal (): Value, NEW;
+	(* opaque_real: REAL не интерпретируется *)
+	BEGIN
+		RETURN v.Opaque("_real", "Real", T.realT)
+	END OpaqueReal;
+
+	PROCEDURE (v: Verifier) OpaqueBool (): Value, NEW;
+	BEGIN
+		RETURN v.Opaque("_rcmp", "Bool", T.boolT)
+	END OpaqueBool;
+
+	PROCEDURE SetToInt (t: Str): Str;
+	(* set_to_int: ORD(s) *)
+	BEGIN
+		RETURN Cat("(- (bv2int ", t^, ") (ite (bvslt ", t^, " (_ bv0 32)) 4294967296 0))")
+	END SetToInt;
+
+	PROCEDURE BvOf (t: Str): Str;
+		VAR x: LONGINT; b: Builder;
+	BEGIN
+		IF S.LiteralInt(t, x) & (x >= 0) & (x < 4294967296) THEN
+			b := ObvStr.NewBuilder(); b.Add("(_ bv"); b.Int(x); b.Add(" 32)"); RETURN b.Done()
+		END;
+		RETURN Cat("((_ int2bv 32) ", t^, ")", "", "")
+	END BvOf;
+
+	PROCEDURE (v: Verifier) StringValue (text: Str; line, col: INTEGER): Value, NEW;
+	(* string_value: литерал как ARRAY OF CHAR с 0X *)
+		VAR name: Str; i, n: INTEGER; b: Builder;
+	BEGIN
+		n := ObvStr.Len(text^);
+		FOR i := 0 TO n - 1 DO
+			IF ORD(text[i]) > T.charMax THEN Fail("string literal contains a character outside 0X..0FFX", line, col); RETURN Dummy() END
+		END;
+		name := v.b.Declare("str", "(Array Int Int)");
+		FOR i := 0 TO n DO
+			b := ObvStr.NewBuilder(); b.Add("(= (select "); b.AddStr(name); b.Char(" "); b.Int(i); b.Char(")");
+			b.Char(" "); IF i < n THEN b.Int(ORD(text[i])) ELSE b.Char("0") END; b.Char(")");
+			v.AddFact(name, b.Done())
+		END;
+		RETURN NewArr(name, S.Int(n + 1), T.NewArray(FALSE, n + 1, T.charT))
+	END StringValue;
 
 	(* --- значения -------------------------------------------------------- *)
 
@@ -1414,9 +1492,18 @@ MODULE ObvVc;
 		END;
 		IF args.len # arity THEN Fail("wrong number of arguments", e.line, e.col); RETURN Dummy() END;
 		a0 := args.Get(0)(Value);
-		IF (name^ = "FLT") OR (name^ = "FLOOR") OR (Kind(a0) = T.real) OR (Kind(a0) = T.set) THEN
-			Unsup("REAL/SET builtin", e.line); RETURN Dummy()
+		IF name^ = "FLT" THEN
+			first := RequireInt(a0, e.args.Get(0)(A.Expr));
+			IF ~Ok() THEN RETURN Dummy() END;
+			RETURN v.OpaqueReal()
 		END;
+		IF name^ = "FLOOR" THEN
+			IF Kind(a0) # T.real THEN Fail("FLOOR expects a REAL argument", e.line, e.col); RETURN Dummy() END;
+			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_floor");
+			RETURN v.Fresh(T.intT, b.Done()^, NIL, NIL)
+		END;
+		IF (name^ = "ABS") & (Kind(a0) = T.real) THEN RETURN v.OpaqueReal() END;
+		IF (name^ = "ORD") & (Kind(a0) = T.set) THEN RETURN NewScalar(SetToInt(a0(Scalar).term), T.intT) END;
 		IF name^ = "ORD" THEN
 			IF Kind(a0) = T.char THEN RETURN NewScalar(a0(Scalar).term, T.intT)
 			ELSIF Kind(a0) = T.bool THEN RETURN NewScalar(Cat("(ite ", a0(Scalar).term^, " 1 0)", "", ""), T.intT)
@@ -1462,16 +1549,29 @@ MODULE ObvVc;
 		RETURN T.ParamAccepts(f.type, val.type)
 	END FormalAccepts;
 
-	PROCEDURE (v: Verifier) StringConst (e: A.Expr; env: Map): BOOLEAN, NEW;
-	(* as_string_literal не None (для M4 — вне подмножества) *)
-		VAR x: ANYPTR;
+	PROCEDURE (v: Verifier) AsStringLiteral (e: A.Expr; env: Map; charOk: BOOLEAN): A.StrLit, NEW;
+	(* as_string_literal: строковая константа (CONST s = "text") как литерал *)
+		VAR x: ANYPTR; cv: C.ConstValue; lit: A.StrLit; ch: ARRAY 2 OF CHAR;
 	BEGIN
 		IF (e IS A.Ident) & ~env.Has(e(A.Ident).name^) THEN
 			x := v.p.consts.Get(e(A.Ident).name^);
-			IF (x # NIL) & (x(C.ConstValue).type.kind = T.string) THEN RETURN TRUE END
+			IF x # NIL THEN
+				cv := x(C.ConstValue);
+				IF cv.type.kind = T.string THEN
+					NEW(lit); lit.value := cv.str; A.SetPos(lit, e.line, e.col); RETURN lit
+				ELSIF (cv.type.kind = T.char) & charOk THEN
+					ch[0] := CHR(cv.int); ch[1] := 0X;
+					NEW(lit); lit.value := ObvStr.New(ch); A.SetPos(lit, e.line, e.col); RETURN lit
+				END
+			END
 		END;
-		RETURN FALSE
-	END StringConst;
+		RETURN NIL
+	END AsStringLiteral;
+
+	PROCEDURE CharArray (t: T.Type): BOOLEAN;
+	BEGIN
+		RETURN (t # NIL) & (t IS T.Array) & T.IsPrimKind(t(T.Array).elem, T.char)
+	END CharArray;
 
 	(* --- процедурные значения ------------------------------------------------ *)
 
@@ -1695,9 +1795,13 @@ MODULE ObvVc;
 	END EvalReach;
 
 	PROCEDURE (v: Verifier) EvalArg (arg: A.Expr; ft: T.Type; env: Map; asm: Names; emit: BOOLEAN; consts: Map): Value, NEW;
-		VAR c: Ctx; val: Value;
+		VAR c: Ctx; val: Value; lit: A.StrLit;
 	BEGIN
-		IF (ft IS T.Array) & (v.StringConst(arg, env) OR (arg IS A.StrLit)) THEN Unsup("string argument", arg.line); RETURN Dummy() END;
+		IF ft IS T.Array THEN
+			lit := v.AsStringLiteral(arg, env, T.IsPrimKind(ft(T.Array).elem, T.char));
+			IF lit # NIL THEN arg := lit END;
+			IF arg IS A.StrLit THEN RETURN v.StringValue(arg(A.StrLit).value, arg.line, arg.col) END
+		END;
 		c := Cx(emit); c.consts := consts;
 		val := v.Eval(arg, env, asm, c);
 		IF (ft IS T.Proc) & emit & Ok() THEN
@@ -1806,6 +1910,8 @@ MODULE ObvVc;
 		RETURN v.ExecIndirectCall(e.callee, pt, e.args, env, asm, e.line, e.col)
 	END IndirectInExpr;
 
+	PROCEDURE^ (v: Verifier) ExecImportedCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+
 	PROCEDURE (v: Verifier) UserCall (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR callee: C.ProcInfo; x: ANYPTR; i: INTEGER; f: T.Param; vals: A.List; val, res: Value; formalEnv: Map;
 			req: A.Expr; term: Str; b: Builder; sc: Ctx; p: C.ProcInfo;
@@ -1819,7 +1925,12 @@ MODULE ObvVc;
 		END;
 		callee := x(C.ProcInfo);
 		IF callee.ret = NIL THEN Fail("procedure does not return a value", e.line, e.col); RETURN Dummy() END;
-		IF callee.isImported THEN Unsup("imported function call", e.line); RETURN Dummy() END;
+		IF callee.isImported THEN
+			IF ~c.emit THEN Fail(Cat("imported function ", callee.name^, " cannot be evaluated here", "", "")^, e.line, e.col); RETURN Dummy() END;
+			res := v.ExecImportedCall(callee, e.args, env, asm, e.line, e.col);
+			IF res = NIL THEN RETURN Dummy() END;
+			RETURN res
+		END;
 		FOR i := 0 TO callee.params.len - 1 DO
 			IF callee.params.Get(i)(T.Param).byVar THEN Fail("function has VAR parameters", e.line, e.col); RETURN Dummy() END
 		END;
@@ -2001,13 +2112,77 @@ MODULE ObvVc;
 		RETURN NewScalar(term, T.boolT)
 	END EvalQuant;
 
+	PROCEDURE (v: Verifier) SetElement (val: Value; e: A.Expr; asm: Names; emit: BOOLEAN): Str, NEW;
+	(* set_element: обязательство «set element range» *)
+		VAR term: Str; x: LONGINT;
+	BEGIN
+		term := RequireInt(val, e);
+		IF ~Ok() THEN RETURN term END;
+		IF emit & (~S.LiteralInt(term, x) OR (x < 0) OR (x >= T.setBits)) THEN
+			v.AddObligation(e.line, e.col, asm, Cat("(and (<= 0 ", term^, ") (< ", term^, " 32))"), New("set element range"))
+		END;
+		RETURN term
+	END SetElement;
+
+	PROCEDURE (v: Verifier) EvalSetLit (e: A.SetLit; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* eval_set_literal *)
+		VAR bits: ARRAY 32 OF BOOLEAN; parts: Names; i, k: INTEGER; el: A.SetElem; a, b, term, part: Str; la, lb, mask: LONGINT;
+			x: Builder;
+	BEGIN
+		FOR i := 0 TO 31 DO bits[i] := FALSE END;
+		parts := A.NewNames();
+		FOR i := 0 TO e.elements.len - 1 DO
+			el := e.elements.Get(i)(A.SetElem);
+			a := v.SetElement(v.Eval(el.first, env, asm, c), el.first, asm, c.emit);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF el.last = NIL THEN
+				IF S.LiteralInt(a, la) & (la >= 0) & (la < 32) THEN bits[SHORT(la)] := TRUE
+				ELSE parts.Add(Cat("(bvshl (_ bv1 32) ", BvOf(a)^, ")", "", ""))
+				END
+			ELSE
+				b := v.SetElement(v.Eval(el.last, env, asm, c), el.last, asm, c.emit);
+				IF ~Ok() THEN RETURN Dummy() END;
+				IF S.LiteralInt(a, la) & S.LiteralInt(b, lb) & (la >= 0) & (la < 32) & (lb >= 0) & (lb < 32) THEN
+					FOR k := SHORT(la) TO SHORT(lb) DO bits[k] := TRUE END
+				ELSE
+					x := ObvStr.NewBuilder(); x.Add("(bvand (bvshl (_ bv4294967295 32) "); x.AddStr(BvOf(a));
+					x.Add(") (bvlshr (_ bv4294967295 32) "); x.AddStr(BvOf(Cat("(- 31 ", b^, ")", "", ""))); x.Add("))");
+					parts.Add(x.Done())
+				END
+			END
+		END;
+		mask := 0; FOR k := 31 TO 0 BY -1 DO mask := mask * 2; IF bits[k] THEN INC(mask) END END;
+		x := ObvStr.NewBuilder(); x.Add("(_ bv"); x.Int(mask); x.Add(" 32)"); term := x.Done();
+		FOR i := 0 TO parts.len - 1 DO
+			part := parts.Get(i);
+			IF term^ # "(_ bv0 32)" THEN term := Cat("(bvor ", term^, " ", part^, ")") ELSE term := part END
+		END;
+		RETURN NewScalar(term, T.setT)
+	END EvalSetLit;
+
 	PROCEDURE (v: Verifier) EvalBinop (e: A.BinOp; l, r: Value; asm: Names; emit: BOOLEAN): Value, NEW;
 		VAR op: Str; lk, rk: INTEGER; a, b, term: Str; x: LONGINT; eq: Str; s: Builder;
 	BEGIN
 		IF ~Ok() THEN RETURN Dummy() END;
 		op := e.op; lk := Kind(l); rk := Kind(r);
-		IF (lk = T.set) OR (rk = T.set) OR (lk = T.real) OR (rk = T.real) OR (op^ = "IN") THEN
-			Unsup("SET/REAL operation", e.line); RETURN Dummy()
+		IF (lk = T.set) & (rk = T.set) & ((op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/")) THEN
+			a := l(Scalar).term; b := r(Scalar).term;
+			IF op^ = "+" THEN term := Cat("(bvor ", a^, " ", b^, ")")
+			ELSIF op^ = "-" THEN term := Cat("(bvand ", a^, " (bvnot ", b^, "))")
+			ELSIF op^ = "*" THEN term := Cat("(bvand ", a^, " ", b^, ")")
+			ELSE term := Cat("(bvxor ", a^, " ", b^, ")")
+			END;
+			RETURN NewScalar(term, T.setT)
+		END;
+		IF (lk = T.real) & (rk = T.real) THEN
+			IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/") THEN RETURN v.OpaqueReal() END;
+			IF (op^ = "=") OR (op^ = "#") OR (op^ = "<") OR (op^ = "<=") OR (op^ = ">") OR (op^ = ">=") THEN RETURN v.OpaqueBool() END
+		END;
+		IF op^ = "IN" THEN
+			IF rk # T.set THEN Fail("right operand of IN must be a SET", e.line, e.col); RETURN Dummy() END;
+			a := v.SetElement(l, e.left, asm, emit);
+			IF ~Ok() THEN RETURN Dummy() END;
+			RETURN NewScalar(Cat("(= ((_ extract 0 0) (bvlshr ", r(Scalar).term^, " ", BvOf(a)^, ")) #b1)"), T.boolT)
 		END;
 		IF op^ = "/" THEN Fail("'/' is defined for REAL and SET only", e.line, e.col); RETURN Dummy() END;
 		IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "DIV") OR (op^ = "MOD") THEN
@@ -2040,7 +2215,7 @@ MODULE ObvVc;
 			RETURN NewScalar(S.App(op^, a, b), T.boolT)
 		END;
 		s := ObvStr.NewBuilder(); s.Add("unsupported operator "); s.AddStr(op);
-		Unsup(s.Done()^, e.line);
+		T.FailB(s, e.line, e.col);
 		RETURN Dummy()
 	END EvalBinop;
 
@@ -2184,12 +2359,24 @@ MODULE ObvVc;
 	END AddressKey;
 
 	PROCEDURE (v: Verifier) ConvertSystemValue (target: T.Type; val: Value; line, col: INTEGER): Value, NEW;
-		VAR t: T.Type;
+		VAR t: T.Type; b: Builder; name: Str;
 	BEGIN
 		IF val IS Scalar THEN t := val.type ELSE t := NIL END;
-		IF (target = T.realT) OR (target = T.setT) OR (t = T.realT) OR (t = T.setT) THEN
-			Unsup("SYSTEM.VAL with REAL or SET", line); RETURN Dummy()
+		IF T.IsPrimKind(target, T.real) THEN
+			IF (Kind(val) = T.real) OR (Kind(val) = T.int) OR (Kind(val) = T.set) THEN RETURN v.OpaqueReal() END;
+			Fail("SYSTEM.VAL(REAL, ...) requires a scalar argument", line, col); RETURN Dummy()
 		END;
+		IF (Kind(val) = T.real) & (T.IsPrimKind(target, T.int) OR T.IsPrimKind(target, T.set)) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_realbits");
+			name := v.b.Declare(b.Done()^, Sort(target)^); v.TieReal(name);
+			IF T.IsPrimKind(target, T.int) & v.overflow THEN v.AddFact(name, IntRange(name)) END;
+			RETURN NewScalar(name, target)
+		END;
+		IF T.IsPrimKind(target, T.set) THEN
+			IF Kind(val) = T.set THEN RETURN val END;
+			IF (Kind(val) = T.int) OR (Kind(val) = T.char) THEN RETURN NewScalar(Cat("((_ int2bv 32) ", val(Scalar).term^, ")", "", ""), T.setT) END
+		END;
+		IF T.IsPrimKind(target, T.int) & (Kind(val) = T.set) THEN RETURN NewScalar(SetToInt(val(Scalar).term), T.intT) END;
 		IF target = T.intT THEN
 			IF (t = T.intT) OR (t = T.charT) THEN RETURN NewScalar(val(Scalar).term, T.intT)
 			ELSIF t = T.boolT THEN RETURN NewScalar(Cat("(ite ", val(Scalar).term^, " 1 0)", "", ""), T.intT)
@@ -2202,7 +2389,7 @@ MODULE ObvVc;
 			Fail("SYSTEM.VAL(BOOLEAN, ...) requires a BOOLEAN or INTEGER argument", line, col); RETURN Dummy()
 		END;
 		IF ValueMatches(target, val) THEN RETURN val END;
-		Unsup("SYSTEM.VAL conversion", line); RETURN Dummy()
+		Fail("unsupported SYSTEM.VAL conversion", line, col); RETURN Dummy()
 	END ConvertSystemValue;
 
 	PROCEDURE (v: Verifier) EvalSystem (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
@@ -2322,7 +2509,9 @@ MODULE ObvVc;
 			RETURN v.HeapLoadRecord(env, pt.target, term, asm, e.line, e.col)
 		| e: A.StrLit DO
 			IF (ObvStr.Len(e.value^) = 1) & (ORD(e.value[0]) <= T.charMax) THEN RETURN NewScalar(IntStr(ORD(e.value[0])), T.charT) END;
-			Unsup("string literal", e.line); RETURN Dummy()
+			RETURN v.StringValue(e.value, e.line, e.col)
+		| e: A.RealLit DO RETURN v.OpaqueReal()
+		| e: A.SetLit DO RETURN v.EvalSetLit(e, env, asm, c)
 		| e: A.Ident DO
 			name := e.name;
 			x := env.Get(name^); IF x # NIL THEN RETURN x(Value) END;
@@ -2332,8 +2521,12 @@ MODULE ObvVc;
 				IF cv.type.kind = T.int THEN RETURN NewScalar(S.Int(cv.int), cv.type)
 				ELSIF cv.type.kind = T.char THEN RETURN NewScalar(S.Int(cv.int), cv.type)
 				ELSIF cv.type.kind = T.bool THEN RETURN NewScalar(S.Bool(cv.int # 0), cv.type)
+				ELSIF cv.type.kind = T.string THEN RETURN v.StringValue(cv.str, e.line, e.col)
+				ELSIF cv.type.kind = T.set THEN
+					s := ObvStr.NewBuilder(); s.Add("(_ bv"); s.Int(cv.int); s.Add(" 32)"); RETURN NewScalar(s.Done(), cv.type)
+				ELSIF cv.type.kind = T.real THEN RETURN v.OpaqueReal()
 				END;
-				Unsup("string/SET/REAL constant", e.line); RETURN Dummy()
+				Fail("unsupported constant", e.line, e.col); RETURN Dummy()
 			END;
 			IF v.m.procs.Has(name^) & ~v.m.specFunctions.Has(name^) THEN RETURN v.ProcValue(name, e.line, e.col) END;
 			x := v.m.globals.Get(name^);
@@ -2412,7 +2605,8 @@ MODULE ObvVc;
 		| e: A.UnOp DO
 			val := v.Eval(e.operand, env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
-			IF (e.op^ = "-") & ((Kind(val) = T.set) OR (Kind(val) = T.real)) THEN Unsup("SET/REAL negation", e.line); RETURN Dummy() END;
+			IF (e.op^ = "-") & (Kind(val) = T.set) THEN RETURN NewScalar(Cat("(bvnot ", val(Scalar).term^, ")", "", ""), T.setT) END;
+			IF (e.op^ = "-") & (Kind(val) = T.real) THEN RETURN v.OpaqueReal() END;
 			IF e.op^ = "-" THEN
 				term := Cat("(- ", RequireInt(val, e.operand)^, ")", "", "");
 				IF v.overflow & c.emit THEN v.AddOverflow(term, e.line, e.col, asm) END;
@@ -3057,12 +3251,20 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecWhile (s: A.While; st: State): A.List, NEW;
 		VAR lc: ObvRoles.LoopContract; err: ObvErrors.Error; i, j: INTEGER; inv: A.Assert; old: Map; term, cond, vh, vf: Str;
 			head, exit, body, fin: State; mod: Map; names: Names; name: Str; x: ANYPTR; finals, res: A.List;
-			vl, vc: INTEGER; sc: Ctx;
+			vl, vc: INTEGER; sc: Ctx; b: Builder;
 	BEGIN
 		res := A.NewList();
 		ObvRoles.GetLoopContract(s.body, s.loopAnnotation, s.line, s.col, lc, err);
 		IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN res END;
-		IF (lc.variant = NIL) & (s.loopAnnotation # NIL) & s.loopAnnotation.pureNoVariant THEN Unsup("--pure loop", s.line); RETURN res END;
+		IF (lc.variant = NIL) & (s.loopAnnotation # NIL) & s.loopAnnotation.pureNoVariant THEN
+			b := ObvStr.NewBuilder(); b.Int(s.line); b.Char(":"); b.Int(s.col);
+			IF ~v.pureTerm.Has(b.Done()^) THEN
+				v.pureTerm.Put(b.Done()^, NIL);
+				v.AddUnknownObligation(s.line, s.col,
+					New("--pure: no ranking function found (tried simple candidates from the loop condition)"),
+					New("loop termination"))
+			END
+		END;
 		FOR i := 0 TO lc.invariants.len - 1 DO
 			inv := lc.invariants.Get(i)(A.Assert);
 			old := NIL; IF inv.ghost THEN old := v.oldEnv END;
@@ -3240,6 +3442,125 @@ MODULE ObvVc;
 		RETURN e
 	END Freeze;
 
+	PROCEDURE RootIdent (e: A.Expr): A.Ident;
+	(* root_ident *)
+	BEGIN
+		LOOP
+			IF e IS A.Field THEN e := e(A.Field).base
+			ELSIF e IS A.Index THEN e := e(A.Index).base
+			ELSIF e IS A.Deref THEN e := e(A.Deref).base
+			ELSIF e IS A.TypeGuard THEN e := e(A.TypeGuard).base
+			ELSE EXIT
+			END
+		END;
+		IF e IS A.Ident THEN RETURN e(A.Ident) END;
+		RETURN NIL
+	END RootIdent;
+
+	PROCEDURE (v: Verifier) HavocImportedState (env: Map; callee: C.ProcInfo), NEW;
+	(* _havoc_imported_state *)
+		VAR n: Names; i: INTEGER; x: ANYPTR;
+	BEGIN
+		n := C.Keys(v.m.importedVars);
+		FOR i := 0 TO n.len - 1 DO
+			x := env.Get(n.Get(i)^);
+			IF x # NIL THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+		END;
+		v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE)
+	END HavocImportedState;
+
+	PROCEDURE (v: Verifier) ExecImportedCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+	(* exec_imported_call: контракт заглушки (requires проверяется, ensures предполагается); без заглушки
+		или без контракта — селектор абстракции; хавок VAR-аргументов, импортированных переменных и
+		импортированных полей кучи *)
+		VAR st: State; sel, term, lenOv: Str; i: INTEGER; arg: A.Expr; val, fresh, res: Value; root: A.Ident; b: Builder;
+			f: T.Param; vals, fargs: A.List; preEnv, postEnv, full: Map; req: A.Expr;
+	BEGIN
+		NEW(st); st.env := env; st.asm := asm;
+		IF callee.opaque THEN
+			b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line);
+			b.Add(" (no stub: signature and effects unknown)");
+			sel := v.b.NewAbstraction(b.Done()^);
+			FOR i := 0 TO args.len - 1 DO
+				arg := args.Get(i)(A.Expr);
+				IF ~(arg IS A.StrLit) THEN
+					val := v.Eval(arg, env, asm, Cx(TRUE));
+					IF ~Ok() THEN RETURN NIL END;
+					root := RootIdent(arg);
+					IF (root # NIL) & env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
+						fresh := v.Havoc(val, Cat(v.p.name^, "_post_", callee.name^, "", "")^);
+						v.Write(st, arg, fresh, TRUE);
+						IF ~Ok() THEN RETURN NIL END
+					END
+				END
+			END;
+			asm.Add(sel);
+			v.HavocImportedState(env, callee);
+			RETURN NIL
+		END;
+		IF args.len # callee.params.len THEN Fail("wrong number of arguments", line, col); RETURN NIL END;
+		vals := A.NewList();
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
+			val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+			IF ~Ok() THEN RETURN NIL END;
+			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN NIL END;
+			IF f.byVar & (RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN NIL END;
+			vals.Add(val)
+		END;
+		fargs := A.NewList();
+		FOR i := 0 TO callee.params.len - 1 DO
+			IF callee.params.Get(i)(T.Param).byVar THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm))
+			ELSE fargs.Add(args.Get(i))
+			END
+		END;
+		IF ~Ok() THEN RETURN NIL END;
+		preEnv := ObvScopes.CopyMap(v.GlobalsWithMemory(env));
+		FOR i := 0 TO callee.params.len - 1 DO preEnv.Put(callee.params.Get(i)(T.Param).name^, vals.Get(i)) END;
+		FOR i := 0 TO callee.contract.requires.len - 1 DO
+			req := callee.contract.requires.Get(i)(A.Expr);
+			term := RequireBool(v.Eval(req, preEnv, asm, SpecCx(NIL, NIL, callee.consts)), req);
+			b := ObvStr.NewBuilder(); b.Add("precondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(callee.name);
+			v.AddObligation(line, col, asm, term, b.Done())
+		END;
+		IF ~Ok() THEN RETURN NIL END;
+		IF (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0) THEN
+			b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line);
+			b.Add(" (stub without contract)");
+			asm.Add(v.b.NewAbstraction(b.Done()^))
+		END;
+		v.HavocImportedState(env, callee);
+		postEnv := ObvMap.New();
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param); val := vals.Get(i)(Value);
+			IF ~f.byVar THEN postEnv.Put(f.name^, val)
+			ELSE
+				lenOv := NIL; IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
+				fresh := v.Fresh(val.type, v.Hint(f.name^, Cat("_post_", callee.name^, "", "", "")^)^, NIL, lenOv);
+				v.AddPointerFacts(fresh, env, FALSE, asm);
+				v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE);
+				IF ~Ok() THEN RETURN NIL END;
+				postEnv.Put(f.name^, fresh)
+			END
+		END;
+		res := NIL;
+		IF callee.ret # NIL THEN
+			res := v.Fresh(callee.ret, v.Hint(callee.name^, "_result")^, NIL, NIL);
+			v.AddPointerFacts(res, env, FALSE, asm)
+		END;
+		IF callee.contract.ensures.len > 0 THEN
+			full := ObvScopes.CopyMap(v.GlobalsWithMemory(env));
+			FOR i := 0 TO callee.params.len - 1 DO
+				f := callee.params.Get(i)(T.Param); full.Put(f.name^, postEnv.Get(f.name^))
+			END;
+			FOR i := 0 TO callee.contract.ensures.len - 1 DO
+				req := callee.contract.ensures.Get(i)(A.Expr);
+				asm.Add(RequireBool(v.Eval(req, full, asm, SpecCx(preEnv, res, callee.consts)), req))
+			END
+		END;
+		RETURN res
+	END ExecImportedCall;
+
 	PROCEDURE (v: Verifier) ExecCall (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 		VAR callee: C.ProcInfo; vals, chains, roots, fargs: A.List; i, j: INTEGER; f: T.Param; val, res, post: Value; root: Str;
 			chain: Names; preG, preEnv, postEnv, oldEnv, postVals: Map; req: A.Expr; term: Str; b: Builder;
@@ -3248,7 +3569,7 @@ MODULE ObvVc;
 		IF ~(calleeE IS A.Ident) THEN Fail("method calls are not supported", calleeE.line, calleeE.col); RETURN END;
 		callee := Sm.ResolveProcName(v.m, calleeE(A.Ident).name, calleeE.line, calleeE.col);
 		IF ~Ok() OR (callee = NIL) THEN RETURN END;
-		IF callee.isImported THEN Unsup("imported procedure call", line); RETURN END;
+		IF callee.isImported THEN res := v.ExecImportedCall(callee, args, st.env, st.asm, line, col); RETURN END;
 		IF callee.isModuleBody THEN Fail("cannot call the module body", calleeE.line, calleeE.col); RETURN END;
 		IF args.len # callee.params.len THEN Fail("wrong number of arguments", line, col); RETURN END;
 		vals := A.NewList(); chains := A.NewList(); roots := A.NewList();
@@ -3442,23 +3763,74 @@ MODULE ObvVc;
 		RETURN A.NewList()
 	END ExecReturn;
 
+	PROCEDURE (v: Verifier) ExecStringAssignment (s: A.Assign; target: ArrVal; st: State), NEW;
+	(* exec_string_assignment: символы и 0X *)
+		VAR text, term, goal: Str; n, i, code: INTEGER; at: T.Array; b: Builder;
+	BEGIN
+		text := s.value(A.StrLit).value; n := ObvStr.Len(text^); at := target.type(T.Array);
+		IF ~T.IsPrimKind(at.elem, T.char) THEN Fail("a string can only be assigned to an ARRAY OF CHAR", s.line, s.col); RETURN END;
+		IF at.open THEN
+			b := ObvStr.NewBuilder(); b.Add("(<= "); b.Int(n + 1); b.Char(" "); b.AddStr(target.length); b.Char(")"); goal := b.Done();
+			v.AddObligation(s.line, s.col, st.asm, goal, New("string fits into array"));
+			st.asm.Add(goal)
+		ELSIF n + 1 > at.length THEN
+			b := ObvStr.NewBuilder(); b.Add("string too long in assignment: "); b.Int(n); b.Add(" + 1 > "); b.Int(at.length);
+			T.FailB(b, s.line, s.col); RETURN
+		END;
+		term := target.term;
+		FOR i := 0 TO n DO
+			IF i < n THEN code := ORD(text[i]) ELSE code := 0 END;
+			IF code > T.charMax THEN Fail("string literal contains a character outside 0X..0FFX", s.line, s.col); RETURN END;
+			b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(term); b.Char(" "); b.Int(i); b.Char(" "); b.Int(code); b.Char(")");
+			term := b.Done()
+		END;
+		v.Write(st, s.target, NewArr(term, target.length, at), at.open)
+	END ExecStringAssignment;
+
+	PROCEDURE (v: Verifier) OpenArrayAssignment (s: A.Assign; val: ArrVal; st: State): Value, NEW;
+	(* open_array_assignment: a := b, b — открытый массив *)
+		VAR tv: Value; target: ArrVal; goal, name, k: Str; b: Builder;
+	BEGIN
+		tv := v.Eval(s.target, st.env, st.asm, Cx(FALSE));
+		IF ~Ok() OR ~(tv IS ArrVal) OR tv.type(T.Array).open THEN RETURN val END;
+		target := tv(ArrVal);
+		IF ~T.ElemCompatible(target.type(T.Array).elem, val.type(T.Array).elem) THEN RETURN val END;
+		goal := Cat("(<= ", val.length^, " ", target.length^, ")");
+		v.AddObligation(s.line, s.col, st.asm, goal, New("source array fits into destination"));
+		st.asm.Add(goal);
+		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_copy");
+		name := v.b.Declare(b.Done()^, Sort(target.type)^);
+		k := v.FreshQ();
+		b := ObvStr.NewBuilder(); b.Add("(forall (("); b.AddStr(k); b.Add(" Int)) (= (select "); b.AddStr(name); b.Char(" "); b.AddStr(k);
+		b.Add(") (ite (and (<= 0 "); b.AddStr(k); b.Add(") (< "); b.AddStr(k); b.Char(" "); b.AddStr(val.length); b.Add(")) (select ");
+		b.AddStr(val.term); b.Char(" "); b.AddStr(k); b.Add(") (select "); b.AddStr(target.term); b.Char(" "); b.AddStr(k); b.Add("))))");
+		st.asm.Add(b.Done());
+		RETURN NewArr(name, target.length, target.type)
+	END OpenArrayAssignment;
+
 	PROCEDURE (v: Verifier) ExecStmt (s: A.Stmt; st: State): A.List, NEW;
 		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp;
-			amount: A.Expr; lit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc;
+			amount: A.Expr; ilit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc; lit: A.StrLit;
+			sl: A.SetLit; se: A.SetElem; b: Builder;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
 		WITH s: A.Assign DO
-			IF v.StringConst(s.value, st.env) THEN Unsup("string constant", s.line); RETURN One(st) END;
-			IF (s.value IS A.Ident) & ~st.env.Has(s.value(A.Ident).name^) & v.p.consts.Has(s.value(A.Ident).name^) THEN
+			lit := v.AsStringLiteral(s.value, st.env, FALSE);
+			IF (lit = NIL) & (s.value IS A.Ident) THEN
 				t := Sm.DesignatorType(v.m, v.p, s.target);
-				IF (t # NIL) & (t IS T.Array) & T.IsPrimKind(t(T.Array).elem, T.char) THEN Unsup("string constant", s.line); RETURN One(st) END
+				IF ~Ok() THEN RETURN One(st) END;
+				IF CharArray(t) THEN lit := v.AsStringLiteral(s.value, st.env, TRUE) END
 			END;
-			IF (s.value IS A.StrLit) & ((ObvStr.Len(s.value(A.StrLit).value^) # 1) OR (Sm.DesignatorType(v.m, v.p, s.target) IS T.Array)) THEN
-				Unsup("string assignment", s.line); RETURN One(st)
+			IF lit # NIL THEN NEW(asg); asg.target := s.target; asg.value := lit; A.SetPos(asg, s.line, s.col); s := asg END;
+			IF s.value IS A.StrLit THEN
+				val := v.Eval(s.target, st.env, st.asm, Cx(FALSE));
+				IF ~Ok() THEN RETURN One(st) END;
+				IF val IS ArrVal THEN v.ExecStringAssignment(s, val(ArrVal), st); RETURN One(st) END
 			END;
 			val := v.Eval(s.value, st.env, st.asm, Cx(TRUE));
 			IF ~Ok() THEN RETURN One(st) END;
-			IF (val IS ArrVal) & val.type(T.Array).open THEN Unsup("open array assignment", s.line); RETURN One(st) END;
+			IF (val IS ArrVal) & val.type(T.Array).open THEN val := v.OpenArrayAssignment(s, val(ArrVal), st) END;
+			IF ~Ok() THEN RETURN One(st) END;
 			IF (val IS Scalar) & ((val.type IS T.Proc) OR (val.type = T.nilT)) THEN
 				t := Sm.DesignatorType(v.m, v.p, s.target);
 				IF ~Ok() THEN RETURN One(st) END;
@@ -3499,13 +3871,40 @@ MODULE ObvVc;
 					v.ExecNew(s.args.Get(0)(A.Expr), val.type(T.Pointer), st);
 					RETURN One(st)
 				END;
-				IF (name^ # "INC") & (name^ # "DEC") THEN Unsup("predeclared procedure", s.line); RETURN One(st) END;
+				IF (name^ = "INCL") OR (name^ = "EXCL") THEN
+					IF s.args.len # 2 THEN Fail(Cat(name^, " expects two arguments", "", "", "")^, s.line, s.col); RETURN One(st) END;
+					val := v.Eval(s.args.Get(0)(A.Expr), st.env, st.asm, Cx(FALSE));
+					IF ~Ok() THEN RETURN One(st) END;
+					IF Kind(val) # T.set THEN Fail(Cat("first argument of ", name^, " must be a SET variable", "", "")^, s.line, s.col); RETURN One(st) END;
+					NEW(se); se.first := s.args.Get(1)(A.Expr); se.last := NIL;
+					NEW(sl); sl.elements := A.NewList(); sl.elements.Add(se); A.SetPos(sl, s.line, s.col);
+					IF name^ = "INCL" THEN op := "+" ELSE op := "-" END;
+					bin := A.NewBinOp(ObvStr.New(op), s.args.Get(0)(A.Expr), sl, s.line, s.col);
+					NEW(asg); asg.target := s.args.Get(0)(A.Expr); asg.value := bin; A.SetPos(asg, s.line, s.col);
+					RETURN v.ExecStmt(asg, st)
+				END;
+				IF (name^ = "PACK") OR (name^ = "UNPK") THEN
+					IF s.args.len # 2 THEN Fail(Cat(name^, " expects two arguments", "", "", "")^, s.line, s.col); RETURN One(st) END;
+					v.Write(st, s.args.Get(0)(A.Expr), v.OpaqueReal(), FALSE);
+					IF ~Ok() THEN RETURN One(st) END;
+					val := v.Eval(s.args.Get(1)(A.Expr), st.env, st.asm, Cx(TRUE));
+					IF ~Ok() THEN RETURN One(st) END;
+					IF name^ = "UNPK" THEN
+						b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_unpk");
+						v.Write(st, s.args.Get(1)(A.Expr), v.Fresh(T.intT, b.Done()^, NIL, NIL), FALSE)
+					ELSE term := RequireInt(val, s.args.Get(1)(A.Expr))
+					END;
+					RETURN One(st)
+				END;
+				IF (name^ # "INC") & (name^ # "DEC") THEN
+					Fail(Cat("predeclared procedure ", name^, " is not supported", "", "")^, s.line, s.col); RETURN One(st)
+				END;
 				IF (s.args.len < 1) OR (s.args.len > 2) THEN Fail("INC/DEC expects one or two arguments", s.line, s.col); RETURN One(st) END;
 				val := v.Eval(s.args.Get(0)(A.Expr), st.env, st.asm, Cx(FALSE));
 				term := RequireInt(val, s.args.Get(0)(A.Expr));
 				IF ~Ok() THEN RETURN One(st) END;
 				IF s.args.len = 2 THEN amount := s.args.Get(1)(A.Expr)
-				ELSE NEW(lit); lit.value := 1; A.SetPos(lit, s.line, s.col); amount := lit
+				ELSE NEW(ilit); ilit.value := 1; A.SetPos(ilit, s.line, s.col); amount := ilit
 				END;
 				IF name^ = "INC" THEN op := "+" ELSE op := "-" END;
 				bin := A.NewBinOp(ObvStr.New(op), s.args.Get(0)(A.Expr), amount, s.line, s.col);
@@ -3549,7 +3948,7 @@ MODULE ObvVc;
 		VAR v: Verifier;
 	BEGIN
 		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
-		v.obligations := A.NewList(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
+		v.obligations := A.NewList(); v.pureTerm := ObvMap.New(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
 		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames();
 		IF v.dyn = NIL THEN v.dyn := ObvMap.New() END;
 		v.extArr := ObvMap.New(); v.heapEntry := ObvMap.New(); v.tagEntry := New("0"); v.heapTop := New("0");
@@ -3604,7 +4003,10 @@ MODULE ObvVc;
 			x := v.dyn.Get(prm.name^); IF x # NIL THEN t := x(T.Type) END;
 			env.Put(prm.name^, v.Fresh(t, v.Hint(prm.name^, "")^, asm, NIL))
 		END;
-		IF v.m.importedVars.Count() > 0 THEN Unsup("imported variables", 0) END;
+		n := C.Keys(v.m.importedVars);
+		FOR i := 0 TO n.len - 1 DO
+			env.Put(n.Get(i)^, v.Fresh(v.m.importedVars.Get(n.Get(i)^)(C.VarInfo).type, v.Hint(n.Get(i)^, "")^, NIL, NIL))
+		END;
 		n := C.Keys(v.p.outer);
 		FOR i := 0 TO n.len - 1 DO
 			env.Put(n.Get(i)^, v.Fresh(v.p.outer.Get(n.Get(i)^)(C.VarInfo).type, v.Hint(n.Get(i)^, "")^, NIL, NIL))
@@ -3850,7 +4252,7 @@ MODULE ObvVc;
 				IF dep THEN
 					FOR k := 0 TO rep.obligations.len - 1 DO
 						o := rep.obligations.Get(k)(Obligation);
-						IF o.status = S.proved THEN o.status := S.unknown END
+						IF o.status = S.proved THEN o.status := S.unknown; o.helperDep := TRUE END
 					END;
 					IF m.helperProcs.Has(rep.procName^) & ~bad.Has(rep.procName^) THEN
 						bad.Put(rep.procName^, NIL); changed := TRUE

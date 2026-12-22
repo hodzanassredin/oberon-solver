@@ -163,8 +163,46 @@ class BlackBoxTest(unittest.TestCase):
             real = Path(tmp, "R.obn")
             real.write_text("MODULE R;\nVAR x: REAL;\nPROCEDURE P*;\nBEGIN x := 1.5\nEND P;\nEND R.\n", encoding="utf-8")
             res = obv("verify", str(real))
-        self.assertEqual(res.returncode, 3)
-        self.assertIn("unsupported:", res.stderr)
+        # REAL is in the VC since M5 (ADR 0008): opaque values, no obligations here.
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn('"obligations": []', res.stdout)
+        res = obv("verify", "examples/pure/loop.obn", "--pure")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, (ROOT / "tests/golden/pure__loop.json").read_text(encoding="utf-8"))
+
+    def test_cases_match_python(self) -> None:
+        """M5 (ADR 0008): tests/bb_cases — obligations that reach the
+        object-invariant and bounded-Reach stages of SolverBackend.check,
+        SET/REAL/strings/CHAR, SYSTEM.VAL with REAL/SET and stub imports.
+        CP prints the same SMT-LIB queries as Python and gives the same
+        verdicts (never PROVED where Python is not)."""
+        if obv("z3").returncode != 0:
+            self.skipTest("z3 is not available to bin/obv")
+        spec = importlib.util.spec_from_file_location("golden", ROOT / "scripts" / "golden.py")
+        golden = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(golden)
+        with tempfile.TemporaryDirectory() as tmp:
+            cmds = []
+            for key, rel, flags in golden.BB_CASES:
+                args = []
+                for i, f in enumerate(flags):
+                    args.append(str(ROOT / f) if i > 0 and flags[i - 1] == "--stubs" else f)
+                cmds.append(" ".join([f"ObvCli.Verify {ROOT / rel} {tmp}/{key}.json {rel}"] + args))
+                cmds.append(" ".join([f"ObvCli.Verify {ROOT / rel} {tmp}/{key}.smt2 {rel}"] + args + ["--smt"]))
+            res = obv("run", *cmds, timeout=900)
+            self.assertIn(res.returncode, (0, 1), res.stdout + res.stderr)
+            import json
+            for key, rel, flags in golden.BB_CASES:
+                with self.subTest(key=key):
+                    path = ROOT / rel
+                    self.assertEqual(Path(tmp, f"{key}.smt2").read_text(encoding="utf-8"), golden.smt_case(path, flags))
+                    pyflags = [str(ROOT / f) if i > 0 and flags[i - 1] == "--stubs" else f for i, f in enumerate(flags)]
+                    want = golden.run_case(path, pyflags)
+                    got = json.loads(Path(tmp, f"{key}.json").read_text(encoding="utf-8"))
+                    got["flags"] = want["flags"]
+                    self.assertTrue(golden.golden_matches(want, got), f"{got}\n!=\n{want}")
+                    for a, b in zip(want["obligations"], got["obligations"]):
+                        self.assertFalse(b["status"] == "proved" and a["status"] != "proved", (a, b))
 
     def test_check_command(self) -> None:
         res = obv("check", "examples/loop.obn")

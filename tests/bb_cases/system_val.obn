@@ -1,0 +1,42 @@
+MODULE SysVal;
+(* SYSTEM.VAL with REAL and SET: bit reinterpretations of REAL are opaque
+   (UNKNOWN, never FAILED); INTEGER/SET conversions are exact. *)
+  IMPORT SYSTEM;
+
+  PROCEDURE Bits*(x: REAL): INTEGER;
+    VAR k: INTEGER; s: SET;
+  BEGIN
+    k := SYSTEM.VAL(INTEGER, x);
+    s := SYSTEM.VAL(SET, x);
+    ASSERT(k = ORD(s))
+    RETURN k
+  END Bits;
+
+  PROCEDURE Sets*(k: INTEGER): INTEGER;
+    VAR s: SET; j: INTEGER;
+  BEGIN
+    s := SYSTEM.VAL(SET, k);
+    j := SYSTEM.VAL(INTEGER, s);
+    ASSERT(j = k);
+    s := SYSTEM.VAL(SET, 5);
+    ASSERT(s = {0, 2});
+    ASSERT(0 IN SYSTEM.VAL(SET, 1));
+    ASSERT(SYSTEM.VAL(INTEGER, {31}) < 0)
+    RETURN j
+  END Sets;
+
+  PROCEDURE ToReal*(k: INTEGER): REAL;
+    VAR r: REAL;
+  BEGIN
+    r := SYSTEM.VAL(REAL, k);
+    ASSERT(r = r)
+    RETURN r
+  END ToReal;
+
+  PROCEDURE Wrong*(k: INTEGER);
+    VAR s: SET;
+  BEGIN
+    s := SYSTEM.VAL(SET, k);
+    ASSERT(ORD(s) > 0)
+  END Wrong;
+END SysVal.

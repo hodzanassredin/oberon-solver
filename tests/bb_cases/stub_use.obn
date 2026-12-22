@@ -1,0 +1,54 @@
+MODULE StubUse;
+(* verify --stubs: stub contracts of imported procedures (requires checked,
+   ensures assumed), stubs without contract and modules without a stub
+   (abstractions: UNKNOWN, never FAILED), imported variables
+   (test_language.ImportTests, contract mode). *)
+  IMPORT L := Lib, Out;
+
+  PROCEDURE P*(x: INTEGER): INTEGER;
+    VAR a: ARRAY L.Max OF INTEGER;
+  BEGIN
+    RETURN a[L.Clamp(x)]
+  END P;
+
+  PROCEDURE Q*(): INTEGER;
+    VAR a: ARRAY L.Max OF INTEGER;
+  BEGIN
+    RETURN a[L.Unknown()]
+  END Q;
+
+  PROCEDURE R*(): INTEGER;
+    VAR b: L.Buf; k, c: INTEGER;
+  BEGIN
+    k := 3; c := L.count; L.Fill(b, 2);
+    ASSERT(k = 3);
+    ASSERT(L.count = c)
+    RETURN b[k]
+  END R;
+
+  PROCEDURE S*(i: INTEGER): INTEGER;
+    VAR a: ARRAY 4 OF INTEGER; k: INTEGER;
+  BEGIN
+    k := 1; Out.Int(i, 0); Out.Ln;
+    ASSERT(k = 1);
+    ASSERT(i = 0)
+    RETURN a[k]
+  END S;
+
+  PROCEDURE T*(x: INTEGER): INTEGER;
+    VAR y: INTEGER;
+  BEGIN
+    y := L.Pos(x);
+    ASSERT(y = x + 1)
+    RETURN y
+  END T;
+
+  PROCEDURE U*(): INTEGER;
+    VAR y: INTEGER;
+  BEGIN
+    y := L.Pos(5);
+    ASSERT(y = 6);
+    ASSERT(y = 7)
+    RETURN y
+  END U;
+END StubUse.

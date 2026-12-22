@@ -367,7 +367,7 @@ MODULE ObvPure;
 
 	(* --- преобразование ------------------------------------------------ *)
 
-	PROCEDURE RejectAnnotations (src: Str; OUT err: ObvErrors.Error);
+	PROCEDURE RejectAnnotations* (src: Str; OUT err: ObvErrors.Error);
 		VAR i, line, lastNl: INTEGER;
 	BEGIN
 		err := NIL; i := 0; line := 1; lastNl := -1;

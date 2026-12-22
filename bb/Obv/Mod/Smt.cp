@@ -4,9 +4,12 @@ MODULE ObvSmt;
 	словам текста (used_names) и сборка запроса build_query (без
 	reach-преамбулы, define-fun-rec и --bitvec — их нет в подмножестве M4).
 	Решатель — постоянный сеанс z3 -in через ObvProc, как Z3Session:
-	(reset), скрипт, (echo маркер); по сроку процесс убивается, ответ unknown. *)
+	(reset), скрипт, (echo маркер); по сроку процесс убивается, ответ unknown.
+	Solver.Check — SolverBackend.check целиком (ADR 0008): ступени объектных
+	инвариантов (лёгкий запрос, наземные экземпляры, закреплённая модель,
+	конечная вселенная) и поиск контрпримера Reach глубины 6. *)
 
-	IMPORT ObvStr, ObvMap, ObvBuf, ObvProc, A := ObvAst;
+	IMPORT ObvStr, ObvMap, ObvBuf, ObvProc, A := ObvAst, X := ObvSexp;
 
 	CONST
 		proved* = 0; failed* = 1; unknown* = 2;
@@ -29,13 +32,21 @@ MODULE ObvSmt;
 			decls-: ObvMap.Map;	(** имя -> сорт (Box) в порядке объявления *)
 			funs-: A.List;	(** FunDef в порядке вставки (как dict в Python) *)
 			reachFacts*: A.Names;	(** reach_facts: замкнутость входных карт кучи *)
+			abstractions-: A.Names;	(** abstraction_selectors: имена в порядке объявления *)
+			absDesc-: ObvMap.Map;	(** имя -> описание (Box) *)
 			counter: INTEGER
 		END;
 
 		Solver* = POINTER TO RECORD
 			path: ARRAY 1024 OF CHAR;
 			p: ObvProc.Process;
-			timeoutMs*: INTEGER
+			timeoutMs*: INTEGER;
+			output-: Str;	(** QueryResult.output последней проверки (модель при failed) *)
+			reason-: Str	(** причина особого вердикта: "finite-universe model", "bounded reachability (depth 6)" или NIL *)
+		END;
+
+		Universe = POINTER TO RECORD	(* упорядоченный dict: текст терма -> терм *)
+			keys: A.Names; nodes: A.List; map: ObvMap.Map
 		END;
 
 	(* --- термы ---------------------------------------------------------- *)
@@ -139,6 +150,7 @@ MODULE ObvSmt;
 		VAR b: SmtBuilder;
 	BEGIN
 		NEW(b); b.decls := ObvMap.New(); b.funs := A.NewList(); b.counter := 0; b.reachFacts := A.NewNames();
+		b.abstractions := A.NewNames(); b.absDesc := ObvMap.New();
 		RETURN b
 	END NewBuilder;
 
@@ -171,6 +183,32 @@ MODULE ObvSmt;
 		NEW(box); box.s := ObvStr.New(sort); b.decls.Put(name^, box);
 		RETURN name
 	END Declare;
+
+	PROCEDURE^ Words* (IN text: ARRAY OF CHAR; out: ObvMap.Map);
+	PROCEDURE^ Combined (assumptions: A.Names): A.Names;
+	PROCEDURE^ AllText (comb: A.Names; goal: Str): Str;
+
+	PROCEDURE (b: SmtBuilder) NewAbstraction* (IN desc: ARRAY OF CHAR): Str, NEW;
+	(** new_abstraction: селектор Bool над переаппроксимацией *)
+		VAR name: Str; box: Box;
+	BEGIN
+		name := b.Declare("abs", "Bool"); b.abstractions.Add(name);
+		NEW(box); box.s := ObvStr.New(desc); b.absDesc.Put(name^, box);
+		RETURN name
+	END NewAbstraction;
+
+	PROCEDURE (b: SmtBuilder) UsedAbstractions* (assumptions: A.Names; goal: Str): A.Names, NEW;
+	(** used_abstractions: селекторы, встречающиеся словом в запросе *)
+		VAR words: ObvMap.Map; out: A.Names; i: INTEGER;
+	BEGIN
+		out := A.NewNames();
+		IF b.abstractions.len = 0 THEN RETURN out END;
+		words := ObvMap.New(); Words(AllText(Combined(assumptions), goal)^, words);
+		FOR i := 0 TO b.abstractions.len - 1 DO
+			IF words.Has(b.abstractions.Get(i)^) THEN out.Add(b.abstractions.Get(i)) END
+		END;
+		RETURN out
+	END UsedAbstractions;
 
 	PROCEDURE Words* (IN text: ARRAY OF CHAR; out: ObvMap.Map);
 	(** word_tokens: максимальные отрезки [A-Za-z0-9_] *)
@@ -338,9 +376,23 @@ MODULE ObvSmt;
 		b.Char(0AX);
 	END ReachPreamble;
 
+	PROCEDURE FunDefs (s: Builder; funs: A.List);
+		VAR i, j: INTEGER; f: FunDef;
+	BEGIN
+		FOR i := 0 TO funs.len - 1 DO
+			f := funs.Get(i)(FunDef);
+			s.Add("(define-fun-rec "); s.AddStr(f.name); s.Add(" (");
+			FOR j := 0 TO f.fnames.len - 1 DO
+				IF j > 0 THEN s.Char(" ") END;
+				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" "); s.AddStr(f.fsorts.Get(j)); s.Char(")")
+			END;
+			s.Add(") "); s.AddStr(f.ret); s.Char(" "); s.AddStr(f.body); s.Char(")"); s.Char(0AX)
+		END
+	END FunDefs;
+
 	PROCEDURE (b: SmtBuilder) Query* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
 	(** build_query(assumptions, goal, timeout) *)
-		VAR comb: A.Names; i, j: INTEGER; s: Builder; all: Str; funs: A.List; f: FunDef; reach: BOOLEAN;
+		VAR comb: A.Names; i: INTEGER; s: Builder; all: Str; reach: BOOLEAN;
 	BEGIN
 		comb := Combined(assumptions); all := AllText(comb, goal);
 		reach := UsesReach(all^);
@@ -350,16 +402,7 @@ MODULE ObvSmt;
 		END;
 		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
 		IF reach THEN ReachPreamble(s) END;
-		funs := b.UsedFunctions(all^);
-		FOR i := 0 TO funs.len - 1 DO
-			f := funs.Get(i)(FunDef);
-			s.Add("(define-fun-rec "); s.AddStr(f.name); s.Add(" (");
-			FOR j := 0 TO f.fnames.len - 1 DO
-				IF j > 0 THEN s.Char(" ") END;
-				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" "); s.AddStr(f.fsorts.Get(j)); s.Char(")")
-			END;
-			s.Add(") "); s.AddStr(f.ret); s.Char(" "); s.AddStr(f.body); s.Char(")"); s.Char(0AX)
-		END;
+		FunDefs(s, b.UsedFunctions(all^));
 		Tail(s, comb, goal);
 		RETURN s.Done()
 	END Query;
@@ -453,6 +496,561 @@ MODULE ObvSmt;
 		RETURN s.Done()
 	END UnfoldOnceQuery;
 
+	(* --- ступени SolverBackend.check (smt.py, ADR 0008) ------------------- *)
+
+	PROCEDURE Contains (IN t, sub: ARRAY OF CHAR): BOOLEAN;
+		VAR i, j, n: INTEGER;
+	BEGIN
+		n := ObvStr.Len(sub); i := 0;
+		WHILE t[i] # 0X DO
+			j := 0; WHILE (j < n) & (t[i + j] = sub[j]) DO INC(j) END;
+			IF j = n THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END Contains;
+
+	PROCEDURE StartsWith (IN t, p: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (p[i] # 0X) & (t[i] = p[i]) DO INC(i) END;
+		RETURN p[i] = 0X
+	END StartsWith;
+
+	PROCEDURE NewUniverse (): Universe;
+		VAR u: Universe;
+	BEGIN
+		NEW(u); u.keys := A.NewNames(); u.nodes := A.NewList(); u.map := ObvMap.New();
+		RETURN u
+	END NewUniverse;
+
+	PROCEDURE (u: Universe) Add (n: X.Node), NEW;
+	(* dict.setdefault(_sexpr_to_str(n), n) *)
+		VAR k: Str;
+	BEGIN
+		k := X.ToStr(n);
+		IF ~u.map.Has(k^) THEN u.map.Put(k^, n); u.keys.Add(k); u.nodes.Add(n) END
+	END Add;
+
+	PROCEDURE (u: Universe) Copy (): Universe, NEW;
+		VAR c: Universe; i: INTEGER;
+	BEGIN
+		c := NewUniverse();
+		FOR i := 0 TO u.nodes.len - 1 DO c.Add(u.nodes.Get(i)(X.Node)) END;
+		RETURN c
+	END Copy;
+
+	PROCEDURE Conjuncts (f: X.Node; out: A.List);
+	(* _conjuncts *)
+		VAR i: INTEGER;
+	BEGIN
+		IF f.HeadIs("and") THEN
+			FOR i := 1 TO f.Len() - 1 DO Conjuncts(f.Kid(i), out) END
+		ELSE out.Add(f)
+		END
+	END Conjuncts;
+
+	PROCEDURE IsList (n: X.Node): BOOLEAN;
+	BEGIN
+		RETURN n.kids # NIL
+	END IsList;
+
+	PROCEDURE IsObjinv (p: X.Node): BOOLEAN;
+	(* _is_objinv: (forall ((o Int)) (! (=> G P) ... :qid objinv)) *)
+		VAR bang, imp: X.Node; i: INTEGER;
+	BEGIN
+		IF ~IsList(p) OR (p.Len() # 3) OR ~p.Kid(0).Is("forall") THEN RETURN FALSE END;
+		bang := p.Kid(2);
+		IF ~bang.HeadIs("!") THEN RETURN FALSE END;
+		i := 0; WHILE (i < bang.Len()) & ~bang.Kid(i).Is(":qid") DO INC(i) END;
+		IF (i + 1 >= bang.Len()) OR ~bang.Kid(i + 1).Is("objinv") THEN RETURN FALSE END;
+		imp := bang.Kid(1);
+		RETURN IsList(imp) & (imp.Len() = 3) & imp.Kid(0).Is("=>") & IsList(p.Kid(1)) & (p.Kid(1).Len() = 1)
+	END IsObjinv;
+
+	PROCEDURE MentionsSet (n: X.Node; names: ObvMap.Map): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF n.atom # NIL THEN RETURN names.Has(n.atom^) END;
+		FOR i := 0 TO n.Len() - 1 DO IF MentionsSet(n.Kid(i), names) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END MentionsSet;
+
+	PROCEDURE CopySet (m: ObvMap.Map): ObvMap.Map;
+		VAR c: ObvMap.Map; i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT;
+	BEGIN
+		c := ObvMap.New();
+		FOR i := 0 TO m.Slots() - 1 DO IF m.At(i, k, v, x) THEN c.Put(k^, v) END END;
+		RETURN c
+	END CopySet;
+
+	PROCEDURE Collect (n: X.Node; bound: ObvMap.Map; u: Universe);
+	(* _objinv_parts.collect: индексы чтений/записей карт кучи и тегов, не связанные кванторами *)
+		VAR i: INTEGER; b: X.Node; arr: Str;
+	BEGIN
+		IF n.atom # NIL THEN RETURN END;
+		IF (n.Len() >= 2) & (n.Kid(0).Is("forall") OR n.Kid(0).Is("exists") OR n.Kid(0).Is("lambda")) & IsList(n.Kid(1)) THEN
+			bound := CopySet(bound);
+			FOR i := 0 TO n.Kid(1).Len() - 1 DO
+				b := n.Kid(1).Kid(i);
+				IF IsList(b) & (b.Len() > 0) THEN bound.Put(X.ToStr(b.Kid(0))^, NIL) END
+			END
+		END;
+		IF ((n.Len() = 3) OR (n.Len() = 4)) & (n.Kid(0).Is("select") OR n.Kid(0).Is("store")) THEN
+			arr := X.ToStr(n.Kid(1));
+			IF (Contains(arr^, "_heap_") OR Contains(arr^, "_tag")) & ~MentionsSet(n.Kid(2), bound) THEN u.Add(n.Kid(2)) END
+		END;
+		FOR i := 0 TO n.Len() - 1 DO Collect(n.Kid(i), bound, u) END
+	END Collect;
+
+	PROCEDURE ObjinvParts (IN script: ARRAY OF CHAR; OUT nodes, quants, others: A.List; OUT u: Universe): BOOLEAN;
+	(* _objinv_parts; FALSE — нет кванторов objinv *)
+		VAR i, j: INTEGER; n, p: X.Node; cs: A.List;
+	BEGIN
+		nodes := NIL; quants := NIL; others := NIL; u := NIL;
+		IF ~Contains(script, ":qid objinv") THEN RETURN FALSE END;
+		nodes := X.Parse(script); quants := A.NewList(); others := A.NewList();
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF n.HeadIs("assert") & (n.Len() = 2) THEN
+				cs := A.NewList(); Conjuncts(n.Kid(1), cs);
+				FOR j := 0 TO cs.len - 1 DO
+					p := cs.Get(j)(X.Node);
+					IF IsObjinv(p) THEN quants.Add(p) ELSE others.Add(p) END
+				END
+			END
+		END;
+		IF quants.len = 0 THEN RETURN FALSE END;
+		u := NewUniverse();
+		FOR i := 0 TO others.len - 1 DO Collect(others.Get(i)(X.Node), ObvMap.New(), u) END;
+		RETURN TRUE
+	END ObjinvParts;
+
+	PROCEDURE Nested (n: X.Node; IN v: ARRAY OF CHAR; inner: Universe);
+		VAR i: INTEGER; s: X.Node;
+	BEGIN
+		IF n.atom # NIL THEN RETURN END;
+		IF (n.Len() = 3) & n.Kid(0).Is("select") THEN
+			s := n.Kid(2);
+			IF IsList(s) & (s.Len() = 3) & s.Kid(0).Is("select") & s.Kid(2).Is(v) THEN inner.Add(s.Kid(1)) END
+		END;
+		FOR i := 0 TO n.Len() - 1 DO Nested(n.Kid(i), v, inner) END
+	END Nested;
+
+	PROCEDURE VarOf (q: X.Node): Str;
+	(* q[1][0][0] *)
+	BEGIN
+		RETURN X.ToStr(q.Kid(1).Kid(0).Kid(0))
+	END VarOf;
+
+	PROCEDURE JoinLines (l: A.Names): Str;
+		VAR b: Builder; i: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		FOR i := 0 TO l.len - 1 DO IF i > 0 THEN b.Char(0AX) END; b.AddStr(l.Get(i)) END;
+		RETURN b.Done()
+	END JoinLines;
+
+	PROCEDURE Cat3 (IN a: ARRAY OF CHAR; b: Str; IN c: ARRAY OF CHAR): Str;
+		VAR s: Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.Add(a); s.AddStr(b); s.Add(c);
+		RETURN s.Done()
+	END Cat3;
+
+	PROCEDURE NameI (IN prefix: ARRAY OF CHAR; i: INTEGER): Str;
+		VAR s: Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.Add(prefix); s.Int(i);
+		RETURN s.Done()
+	END NameI;
+
+	PROCEDURE AndNode (l: A.List): X.Node;
+		VAR n: X.Node; i: INTEGER;
+	BEGIN
+		n := X.List(); n.Add(X.AtomS("and"));
+		FOR i := 0 TO l.len - 1 DO n.Add(l.Get(i)(X.Node)) END;
+		RETURN n
+	END AndNode;
+
+	PROCEDURE InstantiatedObjinv* (script: Str; limit: INTEGER): Str;
+	(** instantiated_objinv_script: кванторы objinv заменены наземными экземплярами
+		(unsat — доказательство исходного запроса); NIL — нечего подставлять *)
+		VAR nodes, rewritten, quants, others, cs, new: A.List; skolems, names, defs, out, lines: A.Names;
+			n, q, body, b, t, p: X.Node; i, j, k, kk: INTEGER; u, terms, inner: Universe; text, v: Str; sb: Builder;
+			placed: BOOLEAN;
+	BEGIN
+		nodes := X.Parse(script^); skolems := A.NewNames(); rewritten := A.NewList();
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF n.HeadIs("assert") & (n.Len() = 2) & IsList(n.Kid(1)) & n.Kid(1).HeadIs("not") & (n.Kid(1).Len() >= 2)
+				& IsList(n.Kid(1).Kid(1)) & n.Kid(1).Kid(1).HeadIs("forall") THEN
+				q := n.Kid(1).Kid(1); body := q.Kid(2);
+				IF IsList(body) & body.HeadIs("!") THEN body := body.Kid(1) END;
+				FOR j := 0 TO q.Kid(1).Len() - 1 DO
+					b := q.Kid(1).Kid(j);
+					v := NameI("sk_", skolems.len);
+					sb := ObvStr.NewBuilder(); sb.Add("(declare-const "); sb.AddStr(v); sb.Char(" "); sb.AddStr(X.ToStr(b.Kid(1))); sb.Char(")");
+					skolems.Add(sb.Done());
+					body := X.Subst(body, b.Kid(0).atom^, X.Atom(v))
+				END;
+				n := X.L2(X.AtomS("assert"), X.L2(X.AtomS("not"), body))
+			END;
+			rewritten.Add(n)
+		END;
+		lines := A.NewNames();
+		FOR i := 0 TO rewritten.len - 1 DO lines.Add(X.ToStr(rewritten.Get(i)(X.Node))) END;
+		text := JoinLines(lines);
+		IF ~ObjinvParts(text^, nodes, quants, others, u) THEN RETURN NIL END;
+		terms := u.Copy();
+		FOR k := 0 TO quants.len - 1 DO
+			q := quants.Get(k)(X.Node); v := VarOf(q);
+			inner := NewUniverse(); Nested(q.Kid(2).Kid(1), v^, inner);
+			FOR i := 0 TO inner.nodes.len - 1 DO
+				FOR j := 0 TO u.nodes.len - 1 DO
+					terms.Add(X.L3(X.AtomS("select"), inner.nodes.Get(i)(X.Node), u.nodes.Get(j)(X.Node)))
+				END
+			END
+		END;
+		IF (terms.nodes.len = 0) OR (terms.nodes.len > limit) THEN RETURN NIL END;
+		defs := A.NewNames(); names := A.NewNames();
+		FOR i := 0 TO terms.nodes.len - 1 DO
+			names.Add(NameI("iu_", i));
+			sb := ObvStr.NewBuilder(); sb.Add("(define-fun iu_"); sb.Int(i); sb.Add(" () Int "); sb.AddStr(terms.keys.Get(i)); sb.Char(")");
+			defs.Add(sb.Done())
+		END;
+		FOR k := 0 TO quants.len - 1 DO
+			q := quants.Get(k)(X.Node); v := VarOf(q);
+			sb := ObvStr.NewBuilder(); sb.Add("(define-fun objinv_"); sb.Int(k); sb.Add(" (("); sb.AddStr(v); sb.Add(" Int)) Bool ");
+			sb.AddStr(X.ToStr(q.Kid(2).Kid(1))); sb.Char(")");
+			defs.Add(sb.Done())
+		END;
+		out := A.NewNames(); placed := FALSE;
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF n.HeadIs("assert") & (n.Len() = 2) THEN
+				IF ~placed THEN FOR j := 0 TO defs.len - 1 DO out.Add(defs.Get(j)) END; placed := TRUE END;
+				new := A.NewList(); cs := A.NewList(); Conjuncts(n.Kid(1), cs);
+				FOR j := 0 TO cs.len - 1 DO
+					p := cs.Get(j)(X.Node);
+					k := -1; kk := 0;
+					WHILE (k < 0) & (kk < quants.len) DO
+						IF (quants.Get(kk) = p) OR X.Equal(quants.Get(kk)(X.Node), p) THEN k := kk END;
+						INC(kk)
+					END;
+					IF k >= 0 THEN
+						FOR kk := 0 TO names.len - 1 DO new.Add(X.L2(X.Atom(NameI("objinv_", k)), X.Atom(names.Get(kk)))) END
+					ELSE new.Add(p)
+					END
+				END;
+				n := X.L2(X.AtomS("assert"), AndNode(new))
+			ELSIF n.HeadIs("declare-const") & (skolems.len > 0) THEN
+				FOR j := 0 TO skolems.len - 1 DO out.Add(skolems.Get(j)) END;
+				skolems := A.NewNames()
+			END;
+			out.Add(X.ToStr(n))
+		END;
+		sb := ObvStr.NewBuilder(); sb.AddStr(JoinLines(out)); sb.Char(0AX);
+		RETURN sb.Done()
+	END InstantiatedObjinv;
+
+	PROCEDURE FiniteUniverse* (script: Str): Str;
+	(** finite_universe_script: усиление запроса с objinv (sat — настоящая модель); NIL — неприменимо *)
+		VAR nodes, quants, others, cs, new, todo, ands: A.List; u: Universe; arrays, defs, leaves, exts, seen: ObvMap.Map;
+			i, j, k, kk: INTEGER; n, o, q, x, p, fa, imp, ng: X.Node; names, head, extra, out, ls, es: A.Names; sb: Builder;
+			t, v: Str; placed: BOOLEAN; key: ObvMap.Key; val: ANYPTR; xi: LONGINT;
+	BEGIN
+		IF ~ObjinvParts(script^, nodes, quants, others, u) THEN RETURN NIL END;
+		IF (u.nodes.len = 0) OR (u.nodes.len > 400) THEN RETURN NIL END;
+		arrays := ObvMap.New();
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF IsList(n) & (n.Len() = 3) & n.Kid(0).Is("declare-const") & IsList(n.Kid(2)) & n.Kid(2).HeadIs("Array")
+				& (n.Kid(2).Len() = 3) & n.Kid(2).Kid(2).Is("Int") & (n.Kid(1).atom # NIL) THEN
+				arrays.Put(n.Kid(1).atom^, NIL)
+			END
+		END;
+		defs := ObvMap.New();
+		FOR i := 0 TO others.len - 1 DO
+			o := others.Get(i)(X.Node);
+			IF IsList(o) & (o.Len() = 3) & o.Kid(0).Is("=") & (o.Kid(1).atom # NIL) & arrays.Has(o.Kid(1).atom^) THEN
+				defs.Put(o.Kid(1).atom^, o.Kid(2))
+			END
+		END;
+		leaves := ObvMap.New(); exts := ObvMap.New();
+		FOR k := 0 TO quants.len - 1 DO
+			q := quants.Get(k)(X.Node);
+			todo := A.NewList(); todo.Add(q.Kid(2).Kid(1).Kid(1)); seen := ObvMap.New();
+			WHILE todo.len > 0 DO
+				x := todo.Pop()(X.Node);
+				IF IsList(x) THEN
+					FOR j := 0 TO x.Len() - 1 DO todo.Add(x.Kid(j)) END
+				ELSIF ~seen.Has(x.atom^) THEN
+					seen.Put(x.atom^, NIL);
+					IF StartsWith(x.atom^, "v_ext_") THEN exts.Put(x.atom^, NIL)
+					ELSIF defs.Has(x.atom^) THEN todo.Add(defs.Get(x.atom^)(X.Node))
+					ELSIF arrays.Has(x.atom^) THEN leaves.Put(x.atom^, NIL)
+					END
+				END
+			END
+		END;
+		names := A.NewNames(); head := A.NewNames();
+		FOR j := 0 TO u.nodes.len - 1 DO
+			names.Add(NameI("fu_u_", j));
+			sb := ObvStr.NewBuilder(); sb.Add("(define-fun fu_u_"); sb.Int(j); sb.Add(" () Int "); sb.AddStr(u.keys.Get(j)); sb.Char(")");
+			head.Add(sb.Done())
+		END;
+		FOR k := 0 TO quants.len - 1 DO
+			q := quants.Get(k)(X.Node); v := VarOf(q); imp := q.Kid(2).Kid(1);
+			sb := ObvStr.NewBuilder(); sb.Add("(define-fun fu_g_"); sb.Int(k); sb.Add(" (("); sb.AddStr(v); sb.Add(" Int)) Bool ");
+			sb.AddStr(X.ToStr(imp.Kid(1))); sb.Char(")"); head.Add(sb.Done());
+			sb := ObvStr.NewBuilder(); sb.Add("(define-fun fu_p_"); sb.Int(k); sb.Add(" (("); sb.AddStr(v); sb.Add(" Int)) Bool ");
+			sb.AddStr(X.ToStr(imp.Kid(2))); sb.Char(")"); head.Add(sb.Done())
+		END;
+		ls := A.NewNames(); FOR i := 0 TO leaves.Slots() - 1 DO IF leaves.At(i, key, val, xi) THEN ls.Add(ObvStr.New(key^)) END END;
+		SortNames(ls);
+		es := A.NewNames(); FOR i := 0 TO exts.Slots() - 1 DO IF exts.At(i, key, val, xi) THEN es.Add(ObvStr.New(key^)) END END;
+		SortNames(es);
+		extra := A.NewNames();
+		FOR i := 0 TO ls.len - 1 DO
+			t := ObvStr.New("((as const (Array Int Int)) 0)");
+			FOR j := 0 TO names.len - 1 DO
+				sb := ObvStr.NewBuilder(); sb.Add("(declare-const fu_"); sb.Int(i); sb.Char("_"); sb.Int(j); sb.Add(" Int)");
+				extra.Add(sb.Done());
+				sb := ObvStr.NewBuilder(); sb.Add("(store "); sb.AddStr(t); sb.Char(" "); sb.AddStr(names.Get(j));
+				sb.Add(" fu_"); sb.Int(i); sb.Char("_"); sb.Int(j); sb.Char(")"); t := sb.Done()
+			END;
+			sb := ObvStr.NewBuilder(); sb.Add("(assert (= "); sb.AddStr(ls.Get(i)); sb.Char(" "); sb.AddStr(t); sb.Add("))");
+			extra.Add(sb.Done())
+		END;
+		FOR i := 0 TO es.len - 1 DO extra.Add(Cat3("(assert (not (select ", es.Get(i), " 0)))")) END;
+		out := A.NewNames(); placed := FALSE;
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF n.HeadIs("check-sat") THEN FOR j := 0 TO extra.len - 1 DO out.Add(extra.Get(j)) END END;
+			IF n.HeadIs("assert") & (n.Len() = 2) THEN
+				IF ~placed THEN FOR j := 0 TO head.len - 1 DO out.Add(head.Get(j)) END; placed := TRUE END;
+				new := A.NewList(); cs := A.NewList(); Conjuncts(n.Kid(1), cs);
+				FOR j := 0 TO cs.len - 1 DO
+					p := cs.Get(j)(X.Node);
+					k := -1; kk := 0;
+					WHILE (k < 0) & (kk < quants.len) DO IF quants.Get(kk) = p THEN k := kk END; INC(kk) END;
+					IF k < 0 THEN new.Add(p)
+					ELSE
+						v := VarOf(p);
+						ands := A.NewList();
+						FOR kk := 0 TO names.len - 1 DO
+							ng := X.L2(X.AtomS("not"), X.L3(X.AtomS("="), X.Atom(v), X.Atom(names.Get(kk))));
+							ands.Add(ng)
+						END;
+						ands.Add(X.L2(X.Atom(NameI("fu_g_", k)), X.Atom(v)));
+						fa := X.L3(X.AtomS("forall"), p.Kid(1), X.L3(X.AtomS("=>"), AndNode(ands), X.AtomS("false")));
+						new.Add(fa);
+						FOR kk := 0 TO names.len - 1 DO
+							new.Add(X.L3(X.AtomS("=>"), X.L2(X.Atom(NameI("fu_g_", k)), X.Atom(names.Get(kk))),
+								X.L2(X.Atom(NameI("fu_p_", k)), X.Atom(names.Get(kk)))))
+						END
+					END
+				END;
+				n := X.L2(X.AtomS("assert"), AndNode(new))
+			END;
+			out.Add(X.ToStr(n))
+		END;
+		sb := ObvStr.NewBuilder(); sb.AddStr(JoinLines(out)); sb.Char(0AX);
+		RETURN sb.Done()
+	END FiniteUniverse;
+
+	(* ограниченный поиск контрпримера Reach (bounded_reach_formulas) *)
+
+	PROCEDURE BoundedPreamble (s: Builder; k: INTEGER);
+		VAR i: INTEGER;
+	BEGIN
+		s.Add("(define-fun reach_lo0 ((m (Array Int Int)) (x Int) (y Int)) Bool (= x y))"); s.Char(0AX);
+		s.Add("(define-fun reach_hi0 ((m (Array Int Int)) (x Int) (y Int)) Bool (or (= x y) (not (= x 0))))"); s.Char(0AX);
+		FOR i := 1 TO k DO
+			s.Add("(define-fun reach_lo"); s.Int(i); s.Add(" ((m (Array Int Int)) (x Int) (y Int)) Bool (or (= x y) (and (not (= x 0)) (reach_lo");
+			s.Int(i - 1); s.Add(" m (select m x) y))))"); s.Char(0AX);
+			s.Add("(define-fun reach_hi"); s.Int(i); s.Add(" ((m (Array Int Int)) (x Int) (y Int)) Bool (or (= x y) (and (not (= x 0)) (reach_hi");
+			s.Int(i - 1); s.Add(" m (select m x) y))))"); s.Char(0AX)
+		END;
+		s.Add("(define-fun closed_ll ((m (Array Int Int)) (b Int)) Bool (forall ((z Int)) (=> (and (< 0 z) (< z b)) (and (<= 0 (select m z)) (< (select m z) b)))))");
+		s.Char(0AX)
+	END BoundedPreamble;
+
+	PROCEDURE ContainsReach (n: X.Node): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF n.atom # NIL THEN RETURN n.Is("reach_ll") OR n.Is("llen_ll") END;
+		FOR i := 0 TO n.Len() - 1 DO IF ContainsReach(n.Kid(i)) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END ContainsReach;
+
+	PROCEDURE IsUnfoldingInstance (n: X.Node): BOOLEAN;
+		VAR lhs, m, x, y, exp: X.Node;
+	BEGIN
+		IF ~(IsList(n) & (n.Len() = 3) & n.Kid(0).Is("=")) THEN RETURN FALSE END;
+		lhs := n.Kid(1);
+		IF ~(IsList(lhs) & (lhs.Len() = 4) & lhs.Kid(0).Is("reach_ll")) THEN RETURN FALSE END;
+		m := lhs.Kid(1); x := lhs.Kid(2); y := lhs.Kid(3);
+		exp := X.L3(X.AtomS("or"), X.L3(X.AtomS("="), x, y),
+			X.L3(X.AtomS("and"), X.L2(X.AtomS("not"), X.L3(X.AtomS("="), x, X.AtomS("0"))),
+				X.L3(X.AtomS("reach_ll"), m, X.L3(X.AtomS("select"), m, x))));
+		exp.Kid(2).Kid(2).Add(y);
+		RETURN X.Equal(n.Kid(2), exp)
+	END IsUnfoldingInstance;
+
+	PROCEDURE IsLlenUnfoldingInstance (n: X.Node): BOOLEAN;
+		VAR ante, cons, r, m, x, y, exp, l1, l2: X.Node;
+	BEGIN
+		IF ~(IsList(n) & (n.Len() = 3) & n.Kid(0).Is("=>")) THEN RETURN FALSE END;
+		ante := n.Kid(1); cons := n.Kid(2);
+		IF ~(IsList(ante) & (ante.Len() = 3) & ante.Kid(0).Is("and")) THEN RETURN FALSE END;
+		r := ante.Kid(1);
+		IF ~(IsList(r) & (r.Len() = 4) & r.Kid(0).Is("reach_ll")) THEN RETURN FALSE END;
+		m := r.Kid(1); x := r.Kid(2); y := r.Kid(3);
+		IF ~X.Equal(ante.Kid(2), X.L2(X.AtomS("not"), X.L3(X.AtomS("="), x, y))) THEN RETURN FALSE END;
+		l1 := X.L3(X.AtomS("llen_ll"), m, x); l1.Add(y);
+		l2 := X.L3(X.AtomS("llen_ll"), m, X.L3(X.AtomS("select"), m, x)); l2.Add(y);
+		exp := X.L3(X.AtomS("="), l1, X.L3(X.AtomS("+"), X.AtomS("1"), l2));
+		RETURN X.Equal(cons, exp)
+	END IsLlenUnfoldingInstance;
+
+	PROCEDURE BoundRewrite (n: X.Node; pol, k: INTEGER; VAR ok: BOOLEAN): X.Node;
+	(* _bound_rewrite; ok := FALSE вместо _NoBound *)
+		VAR h: X.Node; r: X.Node; i: INTEGER; name: Builder;
+	BEGIN
+		IF ~ok THEN RETURN n END;
+		IF (n.atom # NIL) OR (n.Len() = 0) THEN
+			IF n.Is("reach_ll") OR n.Is("llen_ll") THEN ok := FALSE END;
+			RETURN n
+		END;
+		IF IsUnfoldingInstance(n) OR IsLlenUnfoldingInstance(n) THEN RETURN X.AtomS("true") END;
+		h := n.Kid(0);
+		IF h.Is("reach_ll") THEN
+			IF (pol = 0) OR (n.Len() # 4) OR ContainsReach(n.Kid(1)) OR ContainsReach(n.Kid(2)) OR ContainsReach(n.Kid(3)) THEN
+				ok := FALSE; RETURN n
+			END;
+			name := ObvStr.NewBuilder(); name.Add("reach_"); IF pol > 0 THEN name.Add("lo") ELSE name.Add("hi") END; name.Int(k);
+			r := X.List(); r.Add(X.Atom(name.Done())); FOR i := 1 TO 3 DO r.Add(n.Kid(i)) END;
+			RETURN r
+		END;
+		IF h.Is("llen_ll") OR h.Is("let") THEN
+			IF ContainsReach(n) THEN ok := FALSE END;
+			RETURN n
+		END;
+		IF ~ContainsReach(n) THEN RETURN n END;
+		IF h.Is("and") OR h.Is("or") THEN
+			r := X.List(); r.Add(h); FOR i := 1 TO n.Len() - 1 DO r.Add(BoundRewrite(n.Kid(i), pol, k, ok)) END;
+			RETURN r
+		ELSIF h.Is("not") & (n.Len() = 2) THEN
+			RETURN X.L2(h, BoundRewrite(n.Kid(1), -pol, k, ok))
+		ELSIF h.Is("=>") & (n.Len() = 3) THEN
+			RETURN X.L3(h, BoundRewrite(n.Kid(1), -pol, k, ok), BoundRewrite(n.Kid(2), pol, k, ok))
+		ELSIF h.Is("ite") & (n.Len() = 4) THEN
+			r := X.L3(h, BoundRewrite(n.Kid(1), 0, k, ok), BoundRewrite(n.Kid(2), pol, k, ok));
+			r.Add(BoundRewrite(n.Kid(3), pol, k, ok));
+			RETURN r
+		ELSIF (h.Is("forall") OR h.Is("exists")) & (n.Len() = 3) THEN
+			RETURN X.L3(h, n.Kid(1), BoundRewrite(n.Kid(2), pol, k, ok))
+		ELSIF h.Is("!") THEN
+			RETURN BoundRewrite(n.Kid(1), pol, k, ok)
+		END;
+		ok := FALSE; RETURN n
+	END BoundRewrite;
+
+	PROCEDURE BoundedReachFormulas (asm: A.Names; goal: Str; k: INTEGER; OUT na: A.Names; OUT ng: Str): BOOLEAN;
+		VAR i: INTEGER; l: A.List; ok: BOOLEAN; r: X.Node;
+	BEGIN
+		na := A.NewNames(); ng := NIL; ok := TRUE;
+		FOR i := 0 TO asm.len - 1 DO
+			l := X.Parse(asm.Get(i)^);
+			IF l.len # 1 THEN RETURN FALSE END;
+			r := BoundRewrite(l.Get(0)(X.Node), 1, k, ok);
+			IF ~ok THEN RETURN FALSE END;
+			na.Add(X.ToStr(r))
+		END;
+		l := X.Parse(goal^);
+		IF l.len # 1 THEN RETURN FALSE END;
+		r := BoundRewrite(l.Get(0)(X.Node), -1, k, ok);
+		IF ~ok THEN RETURN FALSE END;
+		ng := X.ToStr(r);
+		RETURN TRUE
+	END BoundedReachFormulas;
+
+	PROCEDURE (b: SmtBuilder) BoundedReachQuery* (assumptions: A.Names; goal: Str; k, timeoutMs: INTEGER): Str, NEW;
+	(** build_bounded_reach_query: sat — настоящий контрпример; NIL — неприменимо *)
+		VAR comb, na: A.Names; i: INTEGER; ng, all: Str; s: Builder;
+	BEGIN
+		comb := Combined(assumptions);
+		IF ~UsesReach(AllText(comb, goal)^) THEN RETURN NIL END;
+		FOR i := 0 TO b.reachFacts.len - 1 DO comb.Add(b.reachFacts.Get(i)) END;
+		IF ~BoundedReachFormulas(comb, goal, k, na, ng) THEN RETURN NIL END;
+		all := AllText(na, ng);
+		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		BoundedPreamble(s, k);
+		FunDefs(s, b.UsedFunctions(all^));
+		Tail(s, na, ng);
+		RETURN s.Done()
+	END BoundedReachQuery;
+
+	PROCEDURE FindDefineFuns (n: X.Node; out: A.List);
+		VAR i: INTEGER;
+	BEGIN
+		IF ~IsList(n) THEN RETURN END;
+		IF (n.Len() > 0) & n.Kid(0).Is("define-fun") THEN out.Add(n); RETURN END;
+		FOR i := 0 TO n.Len() - 1 DO IF IsList(n.Kid(i)) THEN FindDefineFuns(n.Kid(i), out) END END
+	END FindDefineFuns;
+
+	PROCEDURE Inline (v: X.Node; aux: ObvMap.Map; VAR ok: BOOLEAN): X.Node;
+		VAR r, fn: X.Node; i: INTEGER;
+	BEGIN
+		IF ~ok THEN RETURN v END;
+		IF IsList(v) THEN
+			IF (v.Len() = 3) & v.Kid(0).Is("_") & v.Kid(1).Is("as-array") & (v.Kid(2).atom # NIL) & aux.Has(v.Kid(2).atom^) THEN
+				fn := aux.Get(v.Kid(2).atom^)(X.Node);
+				RETURN X.L3(X.AtomS("lambda"), fn.Kid(2), Inline(fn.Kid(4), aux, ok))
+			END;
+			r := X.List(); FOR i := 0 TO v.Len() - 1 DO r.Add(Inline(v.Kid(i), aux, ok)) END;
+			RETURN r
+		END;
+		IF aux.Has(v.atom^) THEN ok := FALSE END;
+		RETURN v
+	END Inline;
+
+	PROCEDURE (b: SmtBuilder) PinnedQuery* (assumptions: A.Names; goal: Str; model: Str; timeoutMs: INTEGER): Str, NEW;
+	(** build_pinned_query: скалярные константы закреплены по модели более слабого запроса *)
+		VAR top, node, args: X.Node; l, found, consts, cvals: A.List; aux: ObvMap.Map; pins, all: A.Names; i: INTEGER;
+			name: Str; x: ANYPTR; ok: BOOLEAN; sb: Builder; script: Str;
+	BEGIN
+		l := X.Parse(model^); top := X.List(); FOR i := 0 TO l.len - 1 DO top.Add(l.Get(i)(X.Node)) END;
+		found := A.NewList(); FindDefineFuns(top, found);
+		aux := ObvMap.New(); consts := A.NewList(); cvals := A.NewList();
+		FOR i := 0 TO found.len - 1 DO
+			node := found.Get(i)(X.Node);
+			IF node.Len() >= 5 THEN
+				name := X.ToStr(node.Kid(1)); args := node.Kid(2); x := b.decls.Get(name^);
+				IF IsList(args) & (args.Len() = 0) & (x # NIL) & ~StartsWith(x(Box).s^, "(Array") THEN
+					consts.Add(node.Kid(1)); cvals.Add(node.Kid(4))
+				ELSIF ~(IsList(args) & (args.Len() = 0)) & (x = NIL) THEN
+					aux.Put(name^, node)
+				END
+			END
+		END;
+		pins := A.NewNames(); ok := TRUE;
+		FOR i := 0 TO consts.len - 1 DO
+			sb := ObvStr.NewBuilder(); sb.Add("(= "); sb.AddStr(X.ToStr(consts.Get(i)(X.Node))); sb.Char(" ");
+			sb.AddStr(X.ToStr(Inline(cvals.Get(i)(X.Node), aux, ok))); sb.Char(")");
+			pins.Add(sb.Done())
+		END;
+		IF ~ok THEN pins := A.NewNames() END;
+		all := A.NewNames(); FOR i := 0 TO assumptions.len - 1 DO all.Add(assumptions.Get(i)) END;
+		FOR i := 0 TO pins.len - 1 DO all.Add(pins.Get(i)) END;
+		script := NIL;
+		IF UsesReach(AllText(assumptions, goal)^) THEN script := b.BoundedReachQuery(all, goal, 6, timeoutMs) END;
+		IF script = NIL THEN script := b.Query(all, goal, timeoutMs) END;
+		RETURN script
+	END PinnedQuery;
+
 	(* --- решатель ------------------------------------------------------- *)
 
 	PROCEDURE NewSolver* (IN z3: ARRAY OF CHAR; timeoutMs: INTEGER): Solver;
@@ -468,7 +1066,8 @@ MODULE ObvSmt;
 	END Close;
 
 	PROCEDURE (s: Solver) Exchange (cmds: Str; out: ObvBuf.Buffer): BOOLEAN, NEW;
-		VAR b: Builder; r: INTEGER;
+	(* Z3Session._exchange: срок max(10 с, таймаут + 10 с); out — вывод до маркера *)
+		VAR b: Builder; r, deadline: INTEGER;
 	BEGIN
 		IF s.p = NIL THEN
 			s.p := ObvProc.New(s.path); s.p.AddArg("-in");
@@ -476,39 +1075,169 @@ MODULE ObvSmt;
 		END;
 		b := ObvStr.NewBuilder(); b.AddStr(cmds); b.Char(0AX); b.Add('(echo "' + sentinel + '")'); b.Char(0AX);
 		IF ~s.p.SendString(b.Done()^) THEN s.Close; RETURN FALSE END;
-		r := s.p.ReadUntil(sentinel + 0AX, s.timeoutMs + 5000, out);
+		deadline := s.timeoutMs + 10000; IF deadline < 10000 THEN deadline := 10000 END;
+		r := s.p.ReadUntil(sentinel + 0AX, deadline, out);
 		IF r # ObvProc.ok THEN s.Close; RETURN FALSE END;
+		out.Truncate(out.len - ObvStr.Len(sentinel) - 1);
 		RETURN TRUE
 	END Exchange;
 
-	PROCEDURE (s: Solver) Run (script: Str): INTEGER, NEW;
-	(* первая строка ответа: unsat — proved, sat — failed, иначе unknown *)
-		VAR q: Builder; out: ObvBuf.Buffer; first: ARRAY 64 OF CHAR; i: INTEGER;
+	PROCEDURE FirstLine (t: Str; OUT first: ARRAY OF CHAR);
+	(* stdout.strip().splitlines()[0].strip() *)
+		VAR i, n: INTEGER;
 	BEGIN
-		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(script);
-		out := ObvBuf.New();
-		IF ~s.Exchange(q.Done(), out) THEN RETURN unknown END;
-		i := 0;
-		WHILE (i < out.len) & (i < LEN(first) - 1) & (out.data[i] # 0AX) & (out.data[i] # 0DX) DO
-			first[i] := out.data[i]; INC(i)
-		END;
-		first[i] := 0X;
+		i := 0; WHILE ObvStr.IsSpace(t[i]) DO INC(i) END;
+		n := 0;
+		WHILE (t[i] # 0X) & (t[i] # 0AX) & (t[i] # 0DX) & (n < LEN(first) - 1) DO first[n] := t[i]; INC(n); INC(i) END;
+		WHILE (n > 0) & ObvStr.IsSpace(first[n - 1]) DO DEC(n) END;
+		first[n] := 0X
+	END FirstLine;
+
+	PROCEDURE StatusOf (t: Str): INTEGER;
+		VAR first: ARRAY 64 OF CHAR;
+	BEGIN
+		FirstLine(t, first);
 		IF first = "unsat" THEN RETURN proved
 		ELSIF first = "sat" THEN RETURN failed
 		ELSE RETURN unknown
 		END
+	END StatusOf;
+
+	PROCEDURE CleanSat (t: Str): BOOLEAN;
+	(* первая строка "sat" и нет "(error" *)
+	BEGIN
+		RETURN (StatusOf(t) = failed) & ~Contains(t^, "(error")
+	END CleanSat;
+
+	PROCEDURE (s: Solver) RunText (script: Str; OUT text: Str): INTEGER, NEW;
+	(* SolverBackend._run в сеансе: (reset), скрипт; сбой или срок — "unknown" *)
+		VAR q: Builder; out: ObvBuf.Buffer;
+	BEGIN
+		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(script);
+		out := ObvBuf.New();
+		IF ~s.Exchange(q.Done(), out) THEN text := ObvStr.New("unknown"); RETURN unknown END;
+		text := ObvStr.Decode(out, FALSE);
+		RETURN StatusOf(text)
+	END RunText;
+
+	PROCEDURE (s: Solver) Run (script: Str): INTEGER, NEW;
+		VAR text: Str;
+	BEGIN
+		RETURN s.RunText(script, text)
 	END Run;
 
-	PROCEDURE (s: Solver) Check* (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
-	(** SolverBackend.check -> _check_plain без моделей и причин: запрос с одной развёрткой
-		помощников (unsat — proved), затем полный запрос (unsat — proved, sat — failed,
-		иначе unknown). Ступени объектных инвариантов и Reach — с кучей (этап 3). *)
-		VAR unfold: Str; t: INTEGER;
+	PROCEDURE (s: Solver) More (cmds: Str; OUT text: Str): BOOLEAN, NEW;
+	(* Z3Session.more: без (reset) *)
+		VAR out: ObvBuf.Buffer;
 	BEGIN
-		t := 2000; IF (s.timeoutMs > 0) & (s.timeoutMs < t) THEN t := s.timeoutMs END;
-		unfold := b.UnfoldOnceQuery(assumptions, goal, t);
-		IF (unfold # NIL) & (s.Run(unfold) = proved) THEN RETURN proved END;
-		RETURN s.Run(b.Query(assumptions, goal, s.timeoutMs))
+		text := NIL;
+		IF s.p = NIL THEN RETURN FALSE END;
+		out := ObvBuf.New();
+		IF ~s.Exchange(cmds, out) THEN RETURN FALSE END;
+		text := ObvStr.Decode(out, FALSE);
+		RETURN TRUE
+	END More;
+
+	PROCEDURE (s: Solver) Limit (ms: INTEGER), NEW;
+	(* _limited: min(текущий, ms), без таймаута — ms *)
+	BEGIN
+		IF (s.timeoutMs = 0) OR (s.timeoutMs > ms) THEN s.timeoutMs := ms END
+	END Limit;
+
+	PROCEDURE Cat (a, b: Str): Str;
+		VAR s: Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.AddStr(a); s.AddStr(b);
+		RETURN s.Done()
+	END Cat;
+
+	PROCEDURE MinT (t, cap: INTEGER): INTEGER;
+	(* min(t, cap) if t else cap *)
+	BEGIN
+		IF (t > 0) & (t < cap) THEN RETURN t END;
+		RETURN cap
+	END MinT;
+
+	PROCEDURE (s: Solver) CheckPlain (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
+	(* SolverBackend._check_plain: развёртка помощников, полный запрос, модель при sat,
+		поиск контрпримера Reach глубины 6 при unknown *)
+		VAR unfold, base, text, more, script: Str; st: INTEGER; live: BOOLEAN;
+	BEGIN
+		s.output := NIL;
+		unfold := b.UnfoldOnceQuery(assumptions, goal, MinT(s.timeoutMs, 2000));
+		IF (unfold # NIL) & (s.RunText(unfold, text) = proved) THEN s.output := text; RETURN proved END;
+		base := b.Query(assumptions, goal, s.timeoutMs);
+		st := s.RunText(base, text); live := s.p # NIL;
+		IF st = proved THEN s.output := text; RETURN proved END;
+		IF (st = failed) & live & s.More(ObvStr.New("(get-model)"), more) THEN s.output := Cat(text, more); RETURN failed END;
+		IF (st = unknown) & UsesReach(base^) THEN
+			script := b.BoundedReachQuery(assumptions, goal, 6, MinT(s.timeoutMs, 2000));
+			IF script # NIL THEN
+				st := s.RunText(Cat(script, ObvStr.New("(get-model)" + 0AX)), text);
+				IF CleanSat(text) THEN s.output := text; s.reason := ObvStr.New("bounded reachability (depth 6)"); RETURN failed END
+			END;
+			s.output := text; RETURN unknown
+		END;
+		IF st = failed THEN
+			st := s.RunText(Cat(base, ObvStr.New("(get-model)" + 0AX)), text); s.output := text; RETURN failed
+		END;
+		s.output := text;
+		RETURN unknown
+	END CheckPlain;
+
+	PROCEDURE HasObjinv (a: Str): BOOLEAN;
+	BEGIN
+		RETURN Contains(a^, ":qid objinv")
+	END HasObjinv;
+
+	PROCEDURE (s: Solver) Check* (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
+	(** SolverBackend.check: при предположениях с :qid objinv — лёгкий запрос без них, наземные
+		экземпляры (unsat — proved), закреплённая модель и конечная вселенная (sat — failed),
+		затем полный запрос с коротким сроком; иначе _check_plain. *)
+		VAR light: A.Names; i, first, saved, st, t: INTEGER; heavy: BOOLEAN; firstOut, inst, text, pinned, strong, full: Str;
+	BEGIN
+		s.reason := NIL;
+		heavy := FALSE; light := A.NewNames();
+		FOR i := 0 TO assumptions.len - 1 DO
+			IF HasObjinv(assumptions.Get(i)) THEN heavy := TRUE ELSE light.Add(assumptions.Get(i)) END
+		END;
+		IF heavy THEN
+			saved := s.timeoutMs; s.Limit(10000);
+			first := s.CheckPlain(b, light, goal); firstOut := s.output;
+			s.timeoutMs := saved;
+			IF first = proved THEN RETURN proved END;
+			t := s.timeoutMs; IF t = 0 THEN t := 5000 END; IF t > 5000 THEN t := 5000 END;
+			inst := InstantiatedObjinv(b.Query(assumptions, goal, t), 400);
+			IF inst # NIL THEN
+				st := s.RunText(inst, text);
+				IF st = proved THEN s.output := text; RETURN proved END
+			END;
+			IF (first = failed) & (firstOut # NIL) & (firstOut^ # "") THEN
+				pinned := b.PinnedQuery(assumptions, goal, firstOut, MinT(s.timeoutMs, 3000));
+				st := s.RunText(pinned, text);
+				IF CleanSat(text) THEN s.output := firstOut; RETURN failed END;
+				strong := FiniteUniverse(pinned);
+				IF strong # NIL THEN
+					st := s.RunText(strong, text);
+					IF CleanSat(text) THEN s.output := firstOut; RETURN failed END
+				END
+			END;
+			IF first = failed THEN
+				full := b.Query(assumptions, goal, MinT(s.timeoutMs, 3000));
+				strong := FiniteUniverse(full);
+				IF strong # NIL THEN
+					st := s.RunText(Cat(strong, ObvStr.New("(get-model)" + 0AX)), text);
+					IF CleanSat(text) THEN s.output := text; s.reason := ObvStr.New("finite-universe model"); RETURN failed END
+				END
+			END;
+			IF inst # NIL THEN
+				saved := s.timeoutMs; s.Limit(3000);
+				st := s.CheckPlain(b, assumptions, goal);
+				s.timeoutMs := saved;
+				RETURN st
+			END
+		END;
+		RETURN s.CheckPlain(b, assumptions, goal)
 	END Check;
 
 END ObvSmt.

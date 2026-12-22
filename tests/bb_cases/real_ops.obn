@@ -1,0 +1,37 @@
+MODULE RealOps;
+(* REAL in the VC (test_language.RealTests, contract mode): REAL values are
+   opaque; checks that depend on them are UNKNOWN, never FAILED. *)
+  CONST Half = 0.5;
+
+  PROCEDURE P*(x: REAL): INTEGER;
+    VAR y: REAL; a: ARRAY 4 OF INTEGER; k: INTEGER;
+  BEGIN
+    y := x * 2.0 + 1.5E3;
+    k := FLOOR(y);
+    ASSERT(FLT(3) > 0.0)
+    RETURN a[k MOD 4]
+  END P;
+
+  PROCEDURE Q*(x: REAL): INTEGER;
+    VAR a: ARRAY 4 OF INTEGER;
+  BEGIN
+    RETURN a[FLOOR(x)]
+  END Q;
+
+  PROCEDURE R*(x: REAL): REAL;
+    VAR y: REAL;
+  BEGIN
+    y := -x; y := ABS(y) / Half;
+    ASSERT(y >= 0.0)
+    RETURN y
+  END R;
+
+  PROCEDURE S*(x: REAL): INTEGER;
+    VAR k: INTEGER;
+  BEGIN
+    k := 1;
+    IF x < 1.0 THEN k := 2 END;
+    ASSERT(k > 0)
+    RETURN k
+  END S;
+END RealOps.
