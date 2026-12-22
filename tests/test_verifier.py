@@ -531,16 +531,14 @@ class VerificationTests(unittest.TestCase):
             analyze_module(parse_module(source))
         self.assertIn("ASSERT", ctx.exception.message)
 
-    @unittest.skip(
-        "examples/pending/dynamic_dispatch.obn uses Oberon-2 type-bound procedures; "
-        "awaits rewrite to Oberon-07 procedure-variable fields"
-    )
     def test_dynamic_dispatch_success(self) -> None:
+        # Oberon-07 dispatch through a record field of procedure type: the
+        # type Step has a contract, the assigned procedures refine it.
         report = self.verify(read_example("dynamic_dispatch.obn"), "dynamic_dispatch.obn")
         self.assertTrue(report.ok)
-        names = [p.name for p in report.procedures]
-        self.assertIn("Bump", names)
-        self.assertIn("Bump [b: Derived]", names)
+        kinds = [r.obligation.kind for p in report.procedures for r in p.results]
+        self.assertEqual(kinds.count("proc_refinement"), 3)
+        self.assertIn("nil", kinds)
 
     def test_dynamic_dispatch_detects_derived_violation(self) -> None:
         source = """

@@ -108,7 +108,18 @@ def type_to_source(texpr: TypeExpr) -> str:
         lines.append("END")
         return "\n".join(lines)
     # ArrayTypeExpr is imported lazily to keep the printer imports readable.
-    from .oberon_ast import ArrayTypeExpr
+    from .oberon_ast import ArrayTypeExpr, ProcTypeExpr
+
+    if isinstance(texpr, ProcTypeExpr):
+        text = "PROCEDURE"
+        if texpr.params or texpr.return_type is not None:
+            params = [
+                f"{'VAR ' if p.by_var else ''}{p.name}: {type_to_source(p.type_expr)}" for p in texpr.params
+            ]
+            text += " (" + "; ".join(params) + ")"
+        if texpr.return_type is not None:
+            text += ": " + type_to_source(texpr.return_type)
+        return text
 
     if isinstance(texpr, ArrayTypeExpr):
         if any(length is None for length in texpr.lengths):
@@ -283,6 +294,8 @@ def module_to_source(module: Module) -> str:
     lines = [f"MODULE {module.name};"]
     for import_name in module.imports:
         lines.append(f"IMPORT {import_name};")
+    for annotation in module.annotations:
+        lines.append(f"(*@{annotation.content}*)")
     lines.extend(_decls_lines(module.consts, module.types, module.vars))
     for proc in module.procs:
         lines.extend(_proc_lines(proc))

@@ -1,0 +1,5 @@
+(* Annotation layer for oberonc OJB.Mod (third-party source, not edited).
+   topScope and universe are set by the module body (OpenScope; universe :=
+   topScope) and only replaced by non-NIL scopes afterwards, except in
+   CloseScope, which may pop the outermost scope. *)
+(*@ module invariant: (topScope # NIL) & (universe # NIL) *)

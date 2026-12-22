@@ -58,12 +58,19 @@ _KIND_TEXT = {
     "nil": "NIL dereference",
     "type_guard": "type guard may fail",
     "set_range": "set element out of 0..31",
+    "module_invariant": "module invariant not re-established",
+    "array_copy": "destination array too short for assignment",
+    "proc_refinement": "procedure does not refine the contract of its procedure type",
 }
+
+# Obligations that are not runtime traps: never replayed with OBNC.
+_NON_TRAP_KINDS = {"module_invariant", "proc_refinement"}
 
 
 # OBNC trap messages per obligation kind.
 _TRAP_TEXT = {
     "bounds": "array index out of bounds",
+    "array_copy": "destination array too short",
     "nil": "nil pointer dereference",
     "type_guard": "type guard failure",
     "assert": "assertion failure",
@@ -863,6 +870,8 @@ def analyse_findings(
             if finding.status == "failed" or (finding.status == "unknown" and finding.candidate):
                 finding.counterexample = concrete_counterexample(solver, finding.proc_report, finding.result)
                 if confirmer is None:
+                    continue
+                if finding.kind in _NON_TRAP_KINDS:
                     continue
                 if finding.status == "unknown" and not confirm_candidates:
                     continue

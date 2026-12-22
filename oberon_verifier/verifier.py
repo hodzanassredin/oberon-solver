@@ -65,6 +65,7 @@ from .semantics import (
     designator_on_heap,
     resolve_proc_name,
     variable_type,
+    designator_type,
 )
 from .fol import App as FolApp, BoolConst as FolBoolConst, formula_key
 from .proof_engine import HandoffPacket, ProofEngine
@@ -101,9 +102,11 @@ from .typesys import (
     ArrayType,
     PointerType,
     PrimType,
+    ProcType,
     RecordType,
     Type,
     elem_compatible,
+    proc_signature_matches,
     pointer_accepts,
     UnsupportedType,
     describe_type,
@@ -758,7 +761,7 @@ class ProcedureVerifier:
             name = self.builder.declare(hint, typ.sort, origin)
             self.add_scalar_fact(name, typ)
             return ScalarVal(name, typ)
-        if isinstance(typ, PointerType):
+        if isinstance(typ, (PointerType, ProcType)):
             name = self.builder.declare(hint, "Int", origin)
             self.type_facts.append((name, f"(>= {name} 0)"))
             return ScalarVal(name, typ)  # type: ignore[arg-type]
@@ -1096,6 +1099,16 @@ class ProcedureVerifier:
             term = self.require_bool(value, req, f"precondition #{idx} of {self.proc.name}")
             state.assumptions.append(term)
 
+        # Module invariant: an entry point (exported or escaping procedure)
+        # may assume it.  Sound under the documented assumptions: no
+        # reentrancy (an entry point is not called back while another one is
+        # running with the invariant broken) and no writes to module
+        # variables from other modules (Oberon-07 exports variables
+        # read-only).  Every entry point re-establishes it on exit, the
+        # module body establishes it, and calls inside the module check it.
+        if self.proc.entry_point:
+            self.assume_module_invariant(state)
+
         # Type invariants are assumed at procedure entry for globals and for
         # parameters (both by-value and VAR).  Locals start without an
         # assumed invariant; assigning a complete value will establish it.
@@ -1134,9 +1147,13 @@ class ProcedureVerifier:
         *,
         pos: Optional[Pos] = None,
     ) -> None:
+        if self.proc.entry_point or self.proc.is_module_body:
+            what = "module body" if self.proc.is_module_body else f"exit of {self.proc.name}"
+            self.check_module_invariant(state, pos or self.proc.pos, what)
         if self.safety:
             # Safety mode reports runtime errors only: postconditions and
-            # type invariants are not runtime checks.
+            # type invariants are not runtime checks.  (The module invariant
+            # is checked above also in safety mode: entry points assume it.)
             return
         post_env = self.contract_env(state.env)
         for idx, ens in enumerate(self.proc.contract.ensures, 1):
@@ -1183,6 +1200,37 @@ class ProcedureVerifier:
                 ),
             )
         self.check_exit_invariants(state, result_value, pos=pos or self.proc.pos)
+
+    # -- module invariant ---------------------------------------------------
+    def module_invariant_terms(self, env: dict[str, Value], assumptions: list[str]) -> list[str]:
+        inv_env = {name: env[name] for name in self.shared_names() if name in env}
+        terms: list[str] = []
+        for inv in self.module.module_invariants:
+            value = self.eval_expr(
+                inv, inv_env, assumptions, emit_obligations=False, spec=True, consts=self.module.constants
+            )
+            terms.append(self.require_bool(value, inv, "module invariant"))
+        return terms
+
+    def assume_module_invariant(self, state: State) -> None:
+        if self.module.module_invariants:
+            state.assumptions.extend(self.module_invariant_terms(state.env, state.assumptions))
+
+    def check_module_invariant(self, state: State, pos: Pos, what: str) -> None:
+        if not self.module.module_invariants:
+            return
+        for idx, (inv, term) in enumerate(
+            zip(self.module.module_invariants, self.module_invariant_terms(state.env, state.assumptions)), 1
+        ):
+            self.add_obligation(
+                "module_invariant",
+                pos,
+                state.assumptions,
+                term,
+                role=Role.MODULE_INVARIANT.value,
+                label=f"module invariant #{idx} ({what})",
+                description=f"module invariant #{idx} at {what} (line {inv.pos.line})",
+            )
 
     def check_exit_invariants(
         self,
@@ -1239,6 +1287,13 @@ class ProcedureVerifier:
 
     def exec_stmt(self, stmt: Stmt, state: State) -> list[State]:
         if isinstance(stmt, Assign):
+            string_const = self.as_string_literal(stmt.value, state.env)
+            if string_const is None and isinstance(stmt.value, Ident):
+                tt = designator_type(self.module, self.proc, stmt.target)
+                if isinstance(tt, ArrayType) and getattr(tt.elem, "kind", "") == "char":
+                    string_const = self.as_string_literal(stmt.value, state.env, char_ok=True)
+            if string_const is not None:
+                stmt = Assign(stmt.target, string_const, stmt.pos)
             if isinstance(stmt.value, StrLit):
                 target_value = self.eval_expr(
                     stmt.target, state.env, state.assumptions, emit_obligations=False
@@ -1247,6 +1302,18 @@ class ProcedureVerifier:
                     self.exec_string_assignment(stmt, target_value, state)
                     return [state]
             value = self.eval_expr(stmt.value, state.env, state.assumptions, emit_obligations=True)
+            if isinstance(value, ArrayVal) and value.type.length is None:
+                value = self.open_array_assignment(stmt, value, state)
+            if isinstance(value, ScalarVal) and (isinstance(value.type, ProcType) or value.type is NIL_TYPE):
+                target_type = designator_type(self.module, self.proc, stmt.target)
+                if target_type is None:
+                    target_type = value_type(
+                        self.eval_expr(stmt.target, state.env, state.assumptions, emit_obligations=False)
+                    )
+                if isinstance(target_type, ProcType):
+                    self.check_proc_flow(target_type, value, stmt.value)
+                    # Stored values carry the static type (its contract).
+                    value = ScalarVal(value.term, target_type)  # type: ignore[arg-type]
             self.write_lvalue(state, stmt.target, value)
             self.check_assignment_invariants(state, stmt.target)
             return [state]
@@ -1299,6 +1366,10 @@ class ProcedureVerifier:
             if self.exec_explicit_invariant_call(stmt, state):
                 return [state]
             if self.exec_system_statement(stmt, state):
+                return [state]
+            ptype = self.callee_proc_type(stmt.callee, state.env)
+            if ptype is not None:
+                self.exec_indirect_call(stmt.callee, ptype, stmt.args, state.env, state.assumptions, stmt.pos)
                 return [state]
             if self.safety:
                 callee = self.resolve_callee(stmt.callee)
@@ -1393,6 +1464,43 @@ class ProcedureVerifier:
                 self.add_scalar_fact(fresh, typ)
             env[key] = HeapVal(f"(store {hmap.term} {addr} {fresh})", hmap.sort)
 
+    def as_string_literal(self, expr: Expr, env: dict[str, Value], char_ok: bool = False) -> Optional[StrLit]:
+        """A string constant (CONST s = "text") used as a value."""
+        if isinstance(expr, Ident) and expr.name not in env:
+            cv = self.proc.consts.get(expr.name)
+            if cv is not None and cv.type.kind == "string":
+                return StrLit(str(cv.value), expr.pos)
+            if cv is not None and cv.type.kind == "char" and char_ok:
+                # A one-character string constant assigned to an array.
+                return StrLit(chr(int(cv.value)), expr.pos)
+        return None
+
+    def open_array_assignment(self, stmt: Assign, value: "ArrayVal", state: State) -> Value:
+        """``a := b`` with b an open array (Oberon-07, OBNC): LEN(b) must not
+        exceed LEN(a) (a trap otherwise); a[0..LEN(b)-1] becomes b, the rest
+        of a is unchanged."""
+        target = self.eval_expr(stmt.target, state.env, state.assumptions, emit_obligations=False)
+        if not isinstance(target, ArrayVal) or target.type.length is None:
+            return value
+        if not elem_compatible(target.type.elem, value.type.elem):
+            return value
+        self.add_obligation(
+            "array_copy",
+            stmt.pos,
+            state.assumptions,
+            f"(<= {value.length} {target.length})",
+            label="source array fits into destination",
+            description="assignment of an open array: LEN(source) <= LEN(destination)",
+        )
+        state.assumptions.append(f"(<= {value.length} {target.length})")
+        name = self.builder.declare(f"{self.proc.name}_copy", target.type.sort, "array after open-array assignment")
+        k = self.fresh_quantifier_name()
+        state.assumptions.append(
+            f"(forall (({k} Int)) (= (select {name} {k}) "
+            f"(ite (and (<= 0 {k}) (< {k} {value.length})) (select {value.term} {k}) (select {target.term} {k}))))"
+        )
+        return ArrayVal(name, target.length, target.type)
+
     def exec_string_assignment(self, stmt: Assign, target: ArrayVal, state: State) -> None:
         """``a := "text"``: copy the characters and the 0X terminator."""
         assert isinstance(stmt.value, StrLit)
@@ -1400,10 +1508,17 @@ class ProcedureVerifier:
         if target.type.elem.kind != "char":
             raise SemanticError("a string can only be assigned to an ARRAY OF CHAR", stmt.pos.line, stmt.pos.col)
         if target.type.length is None:
-            raise SemanticError(
-                "assignment of a string to an open array is not supported", stmt.pos.line, stmt.pos.col
+            # Open array (VAR ARRAY OF CHAR): the string and its 0X must fit.
+            self.add_obligation(
+                "array_copy",
+                stmt.pos,
+                state.assumptions,
+                f"(<= {len(text) + 1} {target.length})",
+                label="string fits into array",
+                description=f"assignment of a {len(text)}-character string to an open ARRAY OF CHAR",
             )
-        if len(text) + 1 > target.type.length:
+            state.assumptions.append(f"(<= {len(text) + 1} {target.length})")
+        elif len(text) + 1 > target.type.length:
             raise SemanticError(
                 f"string too long in assignment: {len(text)} + 1 > {target.type.length}",
                 stmt.pos.line,
@@ -1415,7 +1530,8 @@ class ProcedureVerifier:
             if code > CHAR_MAX:
                 raise SemanticError("string literal contains a character outside 0X..0FFX", stmt.pos.line, stmt.pos.col)
             term = f"(store {term} {idx} {code})"
-        self.write_lvalue(state, stmt.target, ArrayVal(term, target.length, target.type))
+        self.write_lvalue(state, stmt.target, ArrayVal(term, target.length, target.type),
+                          allow_open_array=target.type.length is None)
 
     def _case_label_const(
         self,
@@ -1956,7 +2072,7 @@ class ProcedureVerifier:
             return HeapVal(self.builder.declare(hint, value.sort, origin), value.sort)
         if isinstance(value, ScalarVal):
             name = self.builder.declare(hint, value.type.sort, origin)
-            if isinstance(value.type, PointerType):
+            if isinstance(value.type, (PointerType, ProcType)):
                 self.type_facts.append((name, f"(>= {name} 0)"))
             else:
                 self.add_scalar_fact(name, value.type)
@@ -2107,6 +2223,11 @@ class ProcedureVerifier:
 
     # -- assignments and lvalues ------------------------------------------
     def value_matches(self, expected: Type, value: Value) -> bool:
+        if isinstance(expected, ProcType):
+            return isinstance(value, ScalarVal) and (
+                value.type is NIL_TYPE
+                or (isinstance(value.type, ProcType) and proc_signature_matches(expected, value.type))
+            )
         if isinstance(expected, PointerType):
             return (
                 isinstance(value, ScalarVal)
@@ -2748,6 +2869,299 @@ class ProcedureVerifier:
                 assumptions.append(self.require_bool(value, ens, f"ensures of {callee.name}"))
         return result
 
+    # -- procedure values ----------------------------------------------------
+    def proc_value(self, name: str, pos: Pos) -> ScalarVal:
+        """The procedure *name* used as a value (assigned or passed)."""
+        callee = self.module.procs[name]
+        if callee.parent is not None:
+            raise SemanticError(
+                f"local procedure {callee.source_name or name} cannot be used as a value (Oberon-07)",
+                pos.line,
+                pos.col,
+            )
+        if callee.is_module_body or name in self.module.invariant_procs:
+            raise SemanticError(f"{name} cannot be used as a value", pos.line, pos.col)
+        ids = getattr(self.module, "_proc_value_ids", None)
+        if ids is None:
+            ids = {n: k + 1 for k, n in enumerate(sorted(self.module.procs))}
+            sigs: dict[str, ProcType] = {}
+            self.module._proc_value_ids = ids  # type: ignore[attr-defined]
+            self.module._proc_value_sigs = sigs  # type: ignore[attr-defined]
+        sigs = self.module._proc_value_sigs  # type: ignore[attr-defined]
+        if name not in sigs:
+            sigs[name] = ProcType(f"PROCEDURE {name}", callee.params, callee.return_type, None, proc=callee)
+        return ScalarVal(str(ids[name]), sigs[name])  # type: ignore[arg-type]
+
+    def callee_proc_type(self, callee: Expr, env: dict[str, Value]) -> Optional[ProcType]:
+        """The procedure type of a call through a procedure variable, or None
+        for an ordinary call of a declared procedure."""
+        if isinstance(callee, Ident):
+            if callee.name not in env:
+                return None
+            # The static type of the variable (its contract), never the
+            # signature of the procedure value it currently holds.
+            static = variable_type(self.module, self.proc, callee.name)
+            return static if isinstance(static, ProcType) else None
+        if isinstance(callee, Field) and isinstance(callee.base, Ident) and callee.base.name == "SYSTEM":
+            return None
+        if not isinstance(callee, (Field, Index, Deref, TypeGuard)):
+            return None
+        typ = designator_type(self.module, self.proc, callee)
+        return typ if isinstance(typ, ProcType) else None
+
+    def _escaping_effects(self) -> tuple[set[str], bool, bool]:
+        """Module variables, heap and SYSTEM memory that a procedure called
+        through a procedure variable may change: the union over every
+        procedure of this module used as a value.  Procedures of other
+        modules cannot write our variables (Oberon-07 exports are
+        read-only), only the heap and their own state."""
+        globals_: set[str] = set()
+        heap = True  # imported procedures may be stored too
+        memory = False
+        for p in self.module.procs.values():
+            if p.escapes:
+                globals_ |= {g for g in p.modified_globals if g in self.module.globals}
+                memory = memory or p.writes_memory
+        return globals_, heap, memory
+
+    def check_proc_flow(self, target: ProcType, value: Value, expr: Expr) -> None:
+        """A procedure value flows into a variable/parameter of type *target*:
+        its contract must refine the contract of *target*."""
+        if not isinstance(value, ScalarVal):
+            raise SemanticError(f"expected a procedure of type {target}", expr.pos.line, expr.pos.col)
+        src = value.type
+        if src is NIL_TYPE:
+            return
+        if not isinstance(src, ProcType) or not proc_signature_matches(target, src):
+            raise SemanticError(
+                f"procedure of type {describe_type(src)} is not compatible with {describe_type(target)} "
+                "(formal parameters and result must match)",
+                expr.pos.line,
+                expr.pos.col,
+            )
+        if src is target:
+            return
+        src_contract = src.proc.contract if src.proc is not None else src.contract
+        if src.proc is None and src_contract is target.contract:
+            return
+        key = (id(target), id(src.proc) if src.proc is not None else id(src))
+        done = getattr(self, "_refinements_done", None)
+        if done is None:
+            done = self._refinements_done = set()
+        if key in done:
+            return
+        done.add(key)
+        self.emit_refinement(target, src, expr.pos)
+
+    def emit_refinement(self, target: ProcType, src: ProcType, pos: Pos) -> None:
+        tgt_req = list(target.contract.requires) if target.contract is not None else []
+        tgt_ens = list(target.contract.ensures) if target.contract is not None else []
+        proc = src.proc
+        if proc is not None:
+            src_req, src_ens, src_consts = list(proc.contract.requires), list(proc.contract.ensures), proc.consts
+            src_name = proc.name
+        else:
+            src_req = list(src.contract.requires) if src.contract is not None else []
+            src_ens = list(src.contract.ensures) if src.contract is not None else []
+            src_consts, src_name = src.consts or self.module.constants, f"type {src.name}"
+        if not src_req and not tgt_ens:
+            return
+        tconsts = target.consts or self.module.constants
+        tag = f"{self.proc.name}_ref{len(getattr(self, '_refinements_done', ()))}"
+        assumptions: list[str] = []
+        pre_vals: list[Value] = []
+        for k, prm in enumerate(target.params):
+            pre_vals.append(
+                self.fresh_value(prm.type, f"{tag}_{prm.name}", f"{prm.name} (refinement check)", assumptions=assumptions)
+            )
+        world: dict[str, Value] = {}
+        if proc is not None:
+            for gname, info in self.module.globals.items():
+                if isinstance(info.type, UnsupportedType):
+                    continue
+                world[gname] = self.fresh_value(info.type, f"{tag}_{gname}", f"{gname} (refinement check)")
+        tgt_env = {prm.name: v for prm, v in zip(target.params, pre_vals)}
+        src_params = proc.params if proc is not None else src.params
+        src_env = dict(world)
+        src_env.update({prm.name: v for prm, v in zip(src_params, pre_vals)})
+        for req in tgt_req:
+            val = self.eval_expr(req, tgt_env, assumptions, emit_obligations=False, spec=True, consts=tconsts)
+            assumptions.append(self.require_bool(val, req, f"requires of {target.name}"))
+        if proc is not None and proc.entry_point and self.module.module_invariants:
+            for inv in self.module.module_invariants:
+                val = self.eval_expr(inv, world, assumptions, emit_obligations=False, spec=True,
+                                     consts=self.module.constants)
+                assumptions.append(self.require_bool(val, inv, "module invariant"))
+        for idx, req in enumerate(src_req, 1):
+            val = self.eval_expr(req, src_env, assumptions, emit_obligations=False, spec=True, consts=src_consts)
+            term = self.require_bool(val, req, f"requires of {src_name}")
+            self.add_obligation(
+                "proc_refinement",
+                pos,
+                assumptions,
+                term,
+                label=f"precondition #{idx} of {src_name} follows from the contract of {target.name}",
+                description=f"{src_name} assigned to a procedure of type {target.name}: requires #{idx}",
+            )
+            assumptions = assumptions + [term]
+        if not tgt_ens:
+            return
+        post_src = dict(world)
+        post_tgt: dict[str, Value] = {}
+        if proc is not None:
+            for gname in proc.modified_globals:
+                if gname in post_src:
+                    post_src[gname] = self.havoc_value(post_src[gname], f"{tag}_{gname}_post", f"{gname} (after {src_name})")
+        for prm_t, prm_s, v in zip(target.params, src_params, pre_vals):
+            if prm_t.by_var:
+                length = v.length if isinstance(v, ArrayVal) else None
+                post = self.fresh_value(value_type(v), f"{tag}_{prm_t.name}_post", f"{prm_t.name} (after call)",
+                                        length_override=length)
+            else:
+                post = v
+            post_tgt[prm_t.name] = post
+            post_src[prm_s.name] = post
+        result = None
+        if target.return_type is not None:
+            result = self.fresh_value(target.return_type, f"{tag}_result", "result (refinement check)")
+        for ens in src_ens:
+            val = self.eval_expr(ens, post_src, assumptions, emit_obligations=False, old_env=src_env,
+                                 result_value=result, spec=True, consts=src_consts)
+            assumptions.append(self.require_bool(val, ens, f"ensures of {src_name}"))
+        for idx, ens in enumerate(tgt_ens, 1):
+            val = self.eval_expr(ens, post_tgt, assumptions, emit_obligations=False, old_env=tgt_env,
+                                 result_value=result, spec=True, consts=tconsts)
+            term = self.require_bool(val, ens, f"ensures of {target.name}")
+            self.add_obligation(
+                "proc_refinement",
+                pos,
+                assumptions,
+                term,
+                label=f"postcondition #{idx} of {target.name} follows from the contract of {src_name}",
+                description=f"{src_name} assigned to a procedure of type {target.name}: ensures #{idx}",
+            )
+
+    def exec_indirect_call(
+        self,
+        callee_expr: Expr,
+        ptype: ProcType,
+        args: list[Expr],
+        env: dict[str, Value],
+        assumptions: list[str],
+        call_pos: Pos,
+    ) -> Optional[Value]:
+        """Call through a procedure variable: the contract of its type.
+
+        The target is NIL (a trap) or a procedure whose contract refines the
+        type's contract (checked where the value was stored).  It may be any
+        procedure of this module used as a value, or one of another module;
+        the module invariant must hold before the call and holds after it
+        (every such procedure is an entry point).  Effects: VAR arguments,
+        the module variables written by procedures used as values, the heap
+        and imported variables."""
+        state = State(env, assumptions)
+        pv = self.eval_expr(callee_expr, env, assumptions, emit_obligations=True)
+        assert isinstance(pv, ScalarVal)
+        self.add_obligation(
+            "nil",
+            call_pos,
+            assumptions,
+            f"(not (= {pv.term} 0))",
+            label="procedure variable is not NIL",
+            description="call through a NIL procedure variable",
+        )
+        assumptions.append(f"(not (= {pv.term} 0))")
+        if len(args) != len(ptype.params):
+            raise SemanticError(
+                f"procedure of type {ptype.name} expects {len(ptype.params)} argument(s), got {len(args)}",
+                call_pos.line,
+                call_pos.col,
+            )
+        actual_values: list[Value] = []
+        for formal, arg in zip(ptype.params, args):
+            value = self.eval_arg(arg, formal.type, env, assumptions)
+            if not self.formal_accepts(formal, value):
+                raise SemanticError(
+                    f"argument for {formal.name!r} of a {ptype.name}: expected {describe_type(formal.type)}, "
+                    f"got {describe_type(value_type(value))}",
+                    arg.pos.line,
+                    arg.pos.col,
+                )
+            if formal.by_var and root_ident(arg) is None:
+                raise SemanticError("a VAR argument must be a variable designator", arg.pos.line, arg.pos.col)
+            actual_values.append(value)
+        args = [
+            self.freeze_designator(arg, env, assumptions) if formal.by_var else arg
+            for formal, arg in zip(ptype.params, args)
+        ]
+        for formal, value in zip(ptype.params, actual_values):
+            self.assert_invariants_of_value(
+                value, env, assumptions, call_pos, f"argument for {formal.name!r} of a {ptype.name}", assume=True
+            )
+        self.check_module_invariant(state, call_pos, f"call through a {ptype.name}")
+        consts = ptype.consts or self.module.constants
+        pre_env: dict[str, Value] = {f.name: v for f, v in zip(ptype.params, actual_values)}
+        requires = list(ptype.contract.requires) if ptype.contract is not None else []
+        ensures = list(ptype.contract.ensures) if ptype.contract is not None else []
+        for idx, req in enumerate(requires, 1):
+            value = self.eval_expr(req, pre_env, assumptions, emit_obligations=False, spec=True, consts=consts)
+            term = self.require_bool(value, req, f"precondition #{idx} of {ptype.name}")
+            self.add_obligation(
+                "precondition",
+                call_pos,
+                assumptions,
+                term,
+                label=f"precondition #{idx} of {ptype.name}",
+                description=f"call through a {ptype.name}: requires clause #{idx}",
+            )
+        modified, heap, memory = self._escaping_effects()
+        for name in sorted(modified):
+            if name in env:
+                env[name] = self.havoc_value(env[name], f"{self.proc.name}_{name}_post_ind", f"{name} (after indirect call)")
+        for name in self.module.imported_vars:
+            if name in env:
+                env[name] = self.havoc_value(env[name], f"{self.proc.name}_{name}_post_ind", f"{name} (after indirect call)")
+        if heap:
+            self.havoc_heap(env, f"{self.proc.name}_post_ind")
+        if memory and MEMORY_VAR in env:
+            env[MEMORY_VAR] = self.havoc_value(env[MEMORY_VAR], f"{self.proc.name}_memory_post_ind", "memory")
+        for gname in sorted(modified):
+            if gname in env:
+                for term, pt in self.pointer_leaves(env[gname]):
+                    assumptions.extend(self.pointer_facts(term, pt, env))
+        post_env: dict[str, Value] = {}
+        for formal, arg, value in zip(ptype.params, args, actual_values):
+            if not formal.by_var:
+                post_env[formal.name] = value
+                continue
+            length = value.length if isinstance(value, ArrayVal) else None
+            fresh = self.fresh_value(
+                value_type(value),
+                f"{self.proc.name}_{formal.name}_post_ind",
+                f"{formal.name} (after indirect call)",
+                length_override=length,
+            )
+            for term, pt in self.pointer_leaves(fresh):
+                assumptions.extend(self.pointer_facts(term, pt, env))
+            self.write_lvalue(state, arg, fresh, allow_open_array=True)
+            post_env[formal.name] = fresh
+        result: Optional[Value] = None
+        if ptype.return_type is not None:
+            result = self.fresh_value(ptype.return_type, f"{self.proc.name}_ind_result", "result of indirect call")
+            for term, pt in self.pointer_leaves(result):
+                assumptions.extend(self.pointer_facts(term, pt, env))
+        for ens in ensures:
+            value = self.eval_expr(ens, post_env, assumptions, emit_obligations=False, old_env=pre_env,
+                                   result_value=result, spec=True, consts=consts)
+            assumptions.append(self.require_bool(value, ens, f"ensures of {ptype.name}"))
+        self.assume_module_invariant(state)
+        for name in sorted(modified):
+            if name in env:
+                self.assume_invariants_of_value(env[name], env, assumptions)
+        if result is not None:
+            self.assume_invariants_of_value(result, env, assumptions)
+        return result
+
     def _havoc_imported_state(self, env: dict[str, Value], callee: ProcInfo) -> None:
         for name in self.module.imported_vars:
             if name in env:
@@ -2821,6 +3235,11 @@ class ProcedureVerifier:
         # Snapshot the pre-call state for old(...) and for by-value formals.
         # SYSTEM memory is global-like mutable state and participates in old.
         pre_globals = self.globals_with_memory(state.env)
+
+        # A call of an entry point inside the module: the callee assumes the
+        # module invariant, so it must hold here; it holds again afterwards.
+        if callee.entry_point:
+            self.check_module_invariant(state, call_pos, f"call of {callee.name}")
 
         # Precondition obligations (caller must prove them).
         pre_formal_env: dict[str, Value] = dict(pre_globals)
@@ -2946,6 +3365,9 @@ class ProcedureVerifier:
             term = self.require_bool(value, ens, f"ensures of {callee.name}")
             state.assumptions.append(term)
 
+        if callee.entry_point:
+            self.assume_module_invariant(state)
+
         # The type invariants of globals and VAR arguments are guaranteed by
         # the callee's exit discipline and may therefore be assumed by the
         # caller.
@@ -3067,11 +3489,15 @@ class ProcedureVerifier:
                 return env[expr.name]
             if expr.name in consts:
                 cv = consts[expr.name]
+                if cv.type.kind == "string":
+                    return self.string_value(str(cv.value), expr.pos)
                 if cv.type.kind == "set":
                     return ScalarVal(f"(_ bv{int(cv.value)} {SET_BITS})", cv.type)
                 if cv.type.kind == "real":
                     return self.opaque_real(f"REAL constant {expr.name}")
                 return ScalarVal(smt_int(int(cv.value)) if cv.type.kind != "bool" else smt_bool(bool(cv.value)), cv.type)
+            if expr.name in self.module.procs and expr.name not in self.module.spec_functions:
+                return self.proc_value(expr.name, expr.pos)
             info = self.module.globals.get(expr.name)
             if info is not None and isinstance(info.type, UnsupportedType):
                 raise SemanticError(
@@ -3334,6 +3760,17 @@ class ProcedureVerifier:
                     in_old=in_old,
                     allow_spec_calls=allow_spec,
                 )
+            ptype = None if spec else self.callee_proc_type(expr.callee, env)
+            if ptype is not None:
+                if not emit_obligations:
+                    raise SemanticError("a call through a procedure variable cannot be evaluated here",
+                                        expr.pos.line, expr.pos.col)
+                if ptype.return_type is None:
+                    raise SemanticError("a proper procedure cannot be called in an expression",
+                                        expr.pos.line, expr.pos.col)
+                result = self.exec_indirect_call(expr.callee, ptype, expr.args, env, assumptions, expr.pos)
+                assert result is not None
+                return result
             return self.eval_user_function_call(
                 expr,
                 env,
@@ -4133,9 +4570,18 @@ class ProcedureVerifier:
     ) -> Value:
         """Evaluate an actual parameter; a string literal passed to an array
         formal is an ARRAY OF CHAR value (LEN = length + 1)."""
+        if isinstance(formal_type, ArrayType):
+            lit = self.as_string_literal(arg, env, char_ok=getattr(formal_type.elem, "kind", "") == "char")
+            if lit is not None:
+                arg = lit
         if isinstance(arg, StrLit) and isinstance(formal_type, ArrayType):
             return self.string_value(arg.value, arg.pos)
-        return self.eval_expr(arg, env, assumptions, emit_obligations=emit_obligations, spec=False, consts=consts)
+        value = self.eval_expr(arg, env, assumptions, emit_obligations=emit_obligations, spec=False, consts=consts)
+        if isinstance(formal_type, ProcType) and emit_obligations:
+            self.check_proc_flow(formal_type, value, arg)
+            if isinstance(value, ScalarVal):
+                value = ScalarVal(value.term, formal_type)  # type: ignore[arg-type]
+        return value
 
     MAX_INLINE_DEPTH = 8
 
@@ -4304,6 +4750,16 @@ class ProcedureVerifier:
 
     def _value_equality(self, a: Value, b: Value, expr: Expr) -> str:
         if isinstance(a, (MemVal, HeapVal)) and isinstance(b, (MemVal, HeapVal)):
+            return f"(= {a.term} {b.term})"
+        if (
+            isinstance(a, ScalarVal)
+            and isinstance(b, ScalarVal)
+            and (isinstance(a.type, ProcType) or isinstance(b.type, ProcType))
+        ):
+            ok = all(isinstance(v.type, ProcType) or v.type is NIL_TYPE for v in (a, b))
+            if not ok:
+                raise SemanticError("a procedure value can only be compared with a procedure or NIL",
+                                    expr.pos.line, expr.pos.col)
             return f"(= {a.term} {b.term})"
         if (
             isinstance(a, ScalarVal)
@@ -4876,8 +5332,11 @@ def verify_module(
     assume_terminated_strings: bool = False,
     check_overflow: bool = False,
     keep_going: bool = False,
+    only: Optional[set[str]] = None,
 ) -> ModuleReport:
     """Verify every procedure of *module*.
+
+    *only*: verify just these procedures ("<module>" names the module body).
 
     With *keep_going*, a procedure that uses an unsupported construct is
     listed in ``ModuleReport.skipped`` instead of aborting the module.
@@ -4958,6 +5417,8 @@ def verify_module(
     skipped: list[tuple[str, str]] = [(name, msg) for name, msg in module.unsupported.items()]
     record_types = collect_record_types(module)
     for name in module.proc_order:
+        if only is not None and name not in only:
+            continue
         proc = module.procs[name]
         if safety and proc.parent is not None:
             # Nested procedures cannot be called from outside; safety mode
@@ -4966,9 +5427,9 @@ def verify_module(
             continue
         for variant_name, dynamic_types in procedure_variants(module, proc, record_types):
             verify_one(proc, variant_name, dynamic_types)
-    if module.module_body.body:
+    if module.module_body.body and (only is None or module.module_body.name in only):
         verify_one(module.module_body, module.module_body.name, {}, is_module_body=True)
-    if not safety:
+    if not safety and only is None:
         reports.extend(
             verify_invariant_strengthening(module, solver, proof_engine)
         )

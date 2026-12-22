@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from .errors import VerifierError
-from .parser import parse_module
+from .parser import load_annotation_layer, parse_module
 from .proof_agent import ExternalAgent
 from .semantics import analyze_module
 from .smt import SolverBackend
@@ -76,6 +76,13 @@ def _print_skipped(report: ModuleReport, filename: str, out) -> None:
     if report.skipped:
         print(f"  {len(report.skipped)} procedure(s) skipped (unsupported constructs)", file=out)
         print("", file=out)
+
+
+def _parse_with_layers(source: str, layers: list[str]):
+    module = parse_module(source)
+    for layer in layers:
+        module.annotations.extend(load_annotation_layer(layer, module.name))
+    return module
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -175,6 +182,30 @@ def main(argv: Optional[list[str]] = None) -> int:
         ),
     )
     parser.add_argument(
+        "--certify",
+        action="store_true",
+        help=(
+            "re-check every PROVED obligation with cvc5 and an Alethe proof, checked by "
+            "carcara when installed (TCB reduction; never changes a verdict)"
+        ),
+    )
+    parser.add_argument(
+        "--certify-out",
+        default=None,
+        metavar="DIR",
+        help="with --certify: keep the SMT problems and Alethe proofs in DIR",
+    )
+    parser.add_argument(
+        "--annotations",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help=(
+            "annotation layer kept outside the source: a file, or a directory with "
+            "<Module>.ann, holding '(*@ module invariant: P *)' blocks; may be repeated"
+        ),
+    )
+    parser.add_argument(
         "--keep-going",
         action="store_true",
         help="skip procedures that use unsupported constructs instead of rejecting the module",
@@ -221,6 +252,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"error: {exc.message}", file=sys.stderr)
         return 2
 
+    certifier = None
+    if args.certify:
+        from .certify import Certifier
+
+        try:
+            certifier = Certifier(timeout_ms=args.timeout_ms, out_dir=args.certify_out)
+        except FileNotFoundError as exc:
+            print(f"error: --certify: {exc}", file=sys.stderr)
+            return 2
+        if certifier.carcara is None:
+            print("warning: carcara not found; cvc5 proofs are reported as unchecked", file=sys.stderr)
+
     for filename in args.files:
         path = Path(filename)
         try:
@@ -232,7 +275,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             continue
         if args.safety:
             try:
-                module = parse_module(source)
+                module = _parse_with_layers(source, args.annotations)
                 info = analyze_module(
                     module,
                     filename,
@@ -268,13 +311,15 @@ def main(argv: Optional[list[str]] = None) -> int:
                 continue
             counts = print_safety_report(findings, report, filename, sys.stdout, show_proved=args.show_proved)
             _print_skipped(report, filename, sys.stdout)
+            if certifier is not None:
+                certifier.certify_report(report)
             for key in overall_counts:
                 overall_counts[key] += counts[key]
             if counts["failed"] or counts["unknown"]:
                 overall_ok = False
             continue
         try:
-            module = parse_module(source)
+            module = _parse_with_layers(source, args.annotations)
             info = analyze_module(module, filename, stub_dirs=args.stubs, lenient=args.keep_going)
             report = verify_module(
                 info,
@@ -313,6 +358,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         else:
             _print_report(report, filename, sys.stdout)
         _print_skipped(report, filename, sys.stdout)
+        if certifier is not None:
+            certifier.certify_report(report, bitvec_width=args.bitvec_width)
         counts = report.result_count()
         for key in overall_counts:
             overall_counts[key] += counts[key]
@@ -324,6 +371,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         f"{overall_counts['unknown']} unknown",
         file=sys.stdout,
     )
+    if certifier is not None:
+        print(certifier.stats.summary(), file=sys.stdout)
+        if args.certify_out:
+            print(f"certify: problems and proofs in {args.certify_out}", file=sys.stdout)
+        certifier.close()
     if had_error:
         return 2
     return 0 if overall_ok else 1

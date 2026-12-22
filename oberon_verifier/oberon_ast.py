@@ -194,9 +194,11 @@ class PointerTypeExpr(TypeExpr):
 
 @dataclass
 class ProcTypeExpr(TypeExpr):
-    """``PROCEDURE (formals): T`` (procedure types are parsed, then rejected)."""
+    """``PROCEDURE (formals): T``."""
 
     pos: Pos
+    params: list["Param"] = field(default_factory=list)
+    return_type: Optional["TypeExpr"] = None
 
 
 @dataclass
@@ -392,6 +394,8 @@ class Module:
     import_map: dict[str, str] = field(default_factory=dict)
     # True for a ``DEFINITION M; ... END M.`` interface.
     is_definition: bool = False
+    # Module-level ``(*@ module invariant: P *)`` annotation blocks.
+    annotations: list[AnnotationBlock] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

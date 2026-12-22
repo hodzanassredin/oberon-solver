@@ -68,7 +68,9 @@ from .typesys import (
     REAL,
     SET,
     SET_BITS,
+    STRING,
     PointerType,
+    ProcType,
     UnsupportedType,
     ArrayType,
     Field as FieldInfo,
@@ -167,6 +169,18 @@ class ProcInfo:
     outer: dict[str, "VarInfo"] = field(default_factory=dict)
     # Source name of the procedure (nested procedures are lifted as "P.N").
     source_name: str = ""
+    # Exported top-level procedure (an entry point of the module).
+    exported: bool = False
+    # The procedure is used as a value (assigned to a procedure variable or
+    # passed as a procedure-typed argument): it may be called from anywhere.
+    escapes: bool = False
+
+    @property
+    def entry_point(self) -> bool:
+        """Callable from outside the module (directly or through a procedure
+        variable): assumes the module invariant on entry and re-establishes
+        it on exit."""
+        return (self.exported or self.escapes) and not self.is_imported and not self.is_module_body
 
     @property
     def param_names(self) -> list[str]:
@@ -208,6 +222,8 @@ class ModuleInfo:
     imported_records: set[int] = field(default_factory=set)
     # Informational messages about stubs (dropped declarations, ...).
     stub_notes: list[str] = field(default_factory=list)
+    # ``(*@ module invariant: P *)`` predicates over module variables.
+    module_invariants: list[Expr] = field(default_factory=list)
 
 
 @dataclass
@@ -291,12 +307,7 @@ def const_eval(expr: Expr, constants: dict[str, ConstValue]) -> ConstValue:
     if isinstance(expr, StrLit):
         if len(expr.value) == 1 and ord(expr.value) <= CHAR_MAX:
             return ConstValue(ord(expr.value), CHAR)
-        raise SemanticError(
-            "string constants other than one-character strings are not supported "
-            "in constant declarations",
-            expr.pos.line,
-            expr.pos.col,
-        )
+        return ConstValue(expr.value, STRING)  # type: ignore[arg-type]
     if isinstance(expr, BoolLit):
         return ConstValue(expr.value, BOOL)
     if isinstance(expr, Ident):
@@ -456,11 +467,25 @@ def resolve_type_expr(
         raise SemanticError(f"unknown type {texpr.name!r}", texpr.pos.line, texpr.pos.col)
 
     if isinstance(texpr, ProcTypeExpr):
-        raise SemanticError(
-            "procedure types (procedure variables) are not supported",
-            texpr.pos.line,
-            texpr.pos.col,
-        )
+        params: list[ParamInfo] = []
+        seen: set[str] = set()
+        for prm in texpr.params:
+            if prm.name in seen:
+                raise SemanticError(f"duplicate formal parameter {prm.name!r}", prm.pos.line, prm.pos.col)
+            seen.add(prm.name)
+            ptype = resolve_type_expr(
+                prm.type_expr, types, constants, allow_open=True, owner_name=f"{owner_name}.{prm.name}", pending=pending
+            )
+            if isinstance(ptype, UnsupportedType):
+                raise SemanticError(f"unsupported parameter type: {ptype.reason}", prm.pos.line, prm.pos.col)
+            params.append(ParamInfo(prm.name, ptype, prm.by_var, prm.pos))
+        ret = None
+        if texpr.return_type is not None:
+            ret = resolve_type_expr(
+                texpr.return_type, types, constants, allow_open=False, owner_name=f"{owner_name}.result", pending=pending
+            )
+        name = owner_name if owner_name and "." not in owner_name and " " not in owner_name else "PROCEDURE"
+        return ProcType(name, params, ret)
 
     if isinstance(texpr, ArrayTypeExpr):
         if len(texpr.lengths) > 1:
@@ -631,7 +656,7 @@ def resolve_type_section(
 # ---------------------------------------------------------------------------
 
 _CLAUSE_RE = re.compile(
-    r"^(requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma)\s*:\s*(.*)$",
+    r"^(module\s+invariant|requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma)\s*:\s*(.*)$",
     re.IGNORECASE,
 )
 
@@ -658,7 +683,7 @@ def split_annotation(block: AnnotationBlock) -> list[RawClause]:
         if match:
             if current is not None:
                 clauses.append(current)
-            current = RawClause(match.group(1).lower(), match.group(2).strip(), line_no)
+            current = RawClause(" ".join(match.group(1).lower().split()), match.group(2).strip(), line_no)
         else:
             if current is None:
                 raise SemanticError(
@@ -1110,6 +1135,70 @@ def compute_effects(module: ModuleInfo, *, lenient: bool = False) -> None:
     def shared(pname: str) -> set[str]:
         return set(module.globals) | set(module.procs[pname].outer)
 
+    # Procedures used as values (assigned, passed, compared): they may be
+    # called through procedure variables from anywhere.
+    from .scopes import visit_stmt_exprs
+
+    escaping: set[str] = set()
+
+    def scan_escapes(stmts, proc: Optional[ProcInfo]) -> None:
+        callee_ids: set[int] = set()
+
+        def callees(e) -> None:
+            if isinstance(e, CallExpr):
+                callee_ids.add(id(e.callee))
+
+        visit_stmt_exprs(stmts, callees)
+        for st in _iter_stmts(stmts):
+            if isinstance(st, CallStmt):
+                callee_ids.add(id(st.callee))
+
+        def mark(e) -> None:
+            if (
+                isinstance(e, Ident)
+                and id(e) not in callee_ids
+                and e.name in module.procs
+                and not module.procs[e.name].is_imported
+                and variable_type(module, proc, e.name) is None
+            ):
+                escaping.add(e.name)
+
+        visit_stmt_exprs(stmts, mark)
+
+    for pname in own:
+        scan_escapes(module.procs[pname].body, module.procs[pname])
+    scan_escapes(module.module_body.body, None)
+    for pname in escaping:
+        module.procs[pname].escapes = True
+
+    def indirect_type(pname: str, callee: Expr) -> Optional[ProcType]:
+        proc = module.procs[pname]
+        if isinstance(callee, Ident):
+            t = variable_type(module, proc, callee.name)
+        elif isinstance(callee, (Field, Index, Deref, TypeGuard)):
+            if isinstance(callee, Field) and isinstance(callee.base, Ident) and callee.base.name == "SYSTEM":
+                return None
+            t = designator_type(module, proc, callee)
+        else:
+            return None
+        return t if isinstance(t, ProcType) else None
+
+    def note_indirect(pname: str, ptype: ProcType, args: list[Expr], pos: Pos) -> None:
+        if len(args) != len(ptype.params):
+            raise SemanticError(
+                f"procedure of type {ptype.name} expects {len(ptype.params)} argument(s), got {len(args)}",
+                pos.line,
+                pos.col,
+            )
+        edges[pname] |= {n for n in escaping if module.procs[n].parent is None}
+        direct[pname] |= imported_names
+        direct_heap.add(pname)
+        for formal, actual in zip(ptype.params, args):
+            if formal.by_var:
+                if root_ident(actual) is None:
+                    raise SemanticError("a VAR argument must be a variable designator", actual.pos.line, actual.pos.col)
+                note_write(pname, actual)
+
     def note_write(pname: str, target: Expr) -> None:
         root = root_ident(target)
         on_heap = designator_on_heap(module, module.procs[pname], target)
@@ -1171,6 +1260,12 @@ def compute_effects(module: ModuleInfo, *, lenient: bool = False) -> None:
                 and isinstance(call.callee.base, Ident)
                 and call.callee.base.name == "SYSTEM"
             ):
+                continue
+            ptype = indirect_type(owner, call.callee)
+            if ptype is not None:
+                if ptype.return_type is None:
+                    raise SemanticError("a proper procedure cannot be called in an expression", call.pos.line, call.pos.col)
+                note_indirect(owner, ptype, call.args, call.pos)
                 continue
             if isinstance(call.callee, Ident):
                 name = call.callee.name
@@ -1244,6 +1339,12 @@ def compute_effects(module: ModuleInfo, *, lenient: bool = False) -> None:
                         note_write(pname, stmt.args[1])
                     for arg in stmt.args:
                         visit_expression(pname, arg)
+                    continue
+                ptype = indirect_type(pname, stmt.callee)
+                if ptype is not None:
+                    note_indirect(pname, ptype, stmt.args, stmt.pos)
+                    for actual in stmt.args:
+                        visit_expression(pname, actual)
                     continue
                 callee = _resolve_statement_callee(module, stmt.callee, stmt.pos)
                 note_call(pname, callee, stmt.args, stmt.pos)
@@ -2121,7 +2222,7 @@ def _analyze_module(
                     allow_open=True,
                     owner_name=f"{pd.name}.{param.name}",
                 )
-                if not isinstance(ptype, (PrimType, ArrayType, RecordType, PointerType)):
+                if not isinstance(ptype, (PrimType, ArrayType, RecordType, PointerType, ProcType)):
                     raise SemanticError("unsupported parameter type", param.pos.line, param.pos.col)
                 params.append(ParamInfo(param.name, ptype, param.by_var, param.pos))
             return_type = None
@@ -2173,6 +2274,7 @@ def _analyze_module(
                 parent=parent,
                 outer=outer,
                 source_name=getattr(pd, "source_name", pd.name),
+                exported=bool(pd.exported) and parent is None,
             )
         except SemanticError as exc:
             if not lenient:
@@ -2275,6 +2377,31 @@ def _analyze_module(
     invariant_procs: dict[str, InvariantInfo] = {}
     proc_decls = {pd.name: pd for pd in module.procs}
     for td in module.types:
+        ptype_decl = types.get(td.name)
+        if isinstance(ptype_decl, ProcType):
+            # Contract of a procedure type: requires/ensures over its formal
+            # names (no module variables: the type may be used anywhere).
+            ptype_decl.consts = constants
+            if td.annotations and ptype_decl.name == td.name:
+                ptype_decl.contract = build_contract(
+                    td.name,
+                    td.annotations,
+                    ptype_decl.params,
+                    set(),
+                    constants,
+                    set(),
+                    ptype_decl.return_type is not None,
+                    type_names=set(types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
+                    system_available=system_available,
+                    spec_functions=spec_functions,
+                )
+            elif td.annotations:
+                raise SemanticError(
+                    f"a contract annotation must be on the declaration of the procedure type itself, not on {td.name}",
+                    td.pos.line,
+                    td.pos.col,
+                )
+            continue
         link: Optional[RawClause] = None
         for block in td.annotations:
             for clause in split_annotation(block):
@@ -2378,6 +2505,32 @@ def _analyze_module(
         type_invariants[record_type] = inv
         invariant_procs[pname] = inv
 
+    module_invariants: list[Expr] = []
+    for block in module.annotations:
+        for clause in split_annotation(block):
+            if clause.keyword != "module invariant":
+                raise SemanticError(
+                    f"unsupported clause {clause.keyword!r} in a module annotation; "
+                    "only 'module invariant: P' is allowed here",
+                    clause.line,
+                    block.col,
+                )
+            if not clause.text:
+                raise SemanticError("empty module invariant", clause.line, block.col)
+            expr = Parser.parse_spec_expression(clause.text, clause.line)
+            _check_contract_expr(
+                expr,
+                allowed=set(globals_) | set(constants),
+                local_names=set(),
+                allow_old=False,
+                allow_result=False,
+                where="module invariant",
+                type_names=set(types) | {"INTEGER", "BOOLEAN", "ADDRESS", "BYTE"},
+                system_available=system_available,
+                spec_functions=spec_functions,
+            )
+            module_invariants.append(expr)
+
     module_body = ProcInfo(
         name="<module>",
         params=[],
@@ -2414,6 +2567,7 @@ def _analyze_module(
         unsupported=unsupported,
         imported_records=imported_records,
         stub_notes=stub_notes,
+        module_invariants=module_invariants,
     )
     compute_effects(info, lenient=lenient)
     return info

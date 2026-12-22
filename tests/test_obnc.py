@@ -26,7 +26,7 @@ def find_obnc() -> str | None:
 @unittest.skipUnless(find_obnc(), "OBNC (Oberon-07 compiler) is not installed; install obnc or set OBNC=path")
 class ObncCompileTests(unittest.TestCase):
     def test_all_examples_compile_with_obnc(self) -> None:
-        examples = sorted((ROOT / "examples").glob("*.obn"))  # not examples/pending/
+        examples = sorted((ROOT / "examples").glob("*.obn"))
         examples += sorted((ROOT / "examples" / "rattle").glob("*.obn"))
         self.assertTrue(examples)
         proc = subprocess.run(

@@ -370,11 +370,18 @@ class PointerTests(Base):
         st = self.statuses(self.run_mode(source))
         self.assertEqual(st["Find"]["nil"], {"proved"})
 
-    def test_procedure_types_rejected(self) -> None:
-        source = "MODULE M; TYPE H = PROCEDURE (x: INTEGER); VAR h: H; END M."
+    def test_procedure_variable_signature_mismatch_rejected(self) -> None:
+        source = """
+        MODULE M;
+        TYPE H = PROCEDURE (x: INTEGER);
+        VAR h: H;
+        PROCEDURE P(VAR x: INTEGER); BEGIN x := 0 END P;
+        PROCEDURE Q*; BEGIN h := P END Q;
+        END M.
+        """
         with self.assertRaises(SemanticError) as ctx:
-            analyze_module(parse_module(source))
-        self.assertIn("procedure types", ctx.exception.message)
+            self.run_mode(source)
+        self.assertIn("not compatible", ctx.exception.message)
 
 
 @unittest.skipUnless(z3_available(), "Z3 is not available; run scripts/fetch_z3.sh")

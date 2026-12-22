@@ -70,6 +70,7 @@ class Role(enum.Enum):
     LOOP_INVARIANT = "loop invariant"
     LOOP_VARIANT = "loop variant"
     TYPE_INVARIANT = "type invariant"
+    MODULE_INVARIANT = "module invariant"
     CHECK = "check"
 
 

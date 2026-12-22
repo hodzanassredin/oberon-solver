@@ -34,6 +34,9 @@ BOOL = PrimType("BOOLEAN", "bool")
 CHAR = PrimType("CHAR", "char")
 SET = PrimType("SET", "set")
 REAL = PrimType("REAL", "real")
+# The type of a string constant (CONST s = "text", more than one character):
+# only usable where an ARRAY OF CHAR value is expected.
+STRING = PrimType("STRING", "string")
 SET_BITS = 32
 
 CHAR_MAX = 255
@@ -134,11 +137,62 @@ class PointerType:
         return self.name
 
 
+class ProcType:
+    """``PROCEDURE (formals): T``, the type of procedure variables.
+
+    A procedure value is an SMT Int: 0 is NIL, every procedure that is used
+    as a value has its own positive number.  Procedure types are structural
+    (Oberon-07: same formal parameters and result).  *contract* is the
+    optional contract of a named procedure type (``(*@ requires/ensures *)``
+    on its TYPE declaration), stated over the formal names of *params*;
+    every procedure assigned to a variable of the type must refine it.
+    *proc* is set for the signature type of a procedure constant (the
+    procedure named ``P`` used as a value)."""
+
+    kind = "proc"
+    sort = "Int"
+
+    def __init__(self, name: str, params: list, return_type=None, contract=None, proc=None) -> None:
+        self.name = name
+        self.params = params  # objects with name, type, by_var (ParamInfo)
+        self.return_type = return_type
+        self.contract = contract
+        self.proc = proc
+        self.consts: dict = {}
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"ProcType({self.name!r})"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+def _formal_same(a, b) -> bool:
+    if isinstance(a, ArrayType) and isinstance(b, ArrayType):
+        return a.length == b.length and _formal_same(a.elem, b.elem)
+    return same_type(a, b) and same_type(b, a)
+
+
+def proc_signature_matches(a: ProcType, b: ProcType) -> bool:
+    """Oberon-07 compatibility of procedure types: same number of formals,
+    same VAR-ness, identical formal types, identical result type."""
+    if len(a.params) != len(b.params):
+        return False
+    for pa, pb in zip(a.params, b.params):
+        if pa.by_var != pb.by_var or not _formal_same(pa.type, pb.type):
+            return False
+    if (a.return_type is None) != (b.return_type is None):
+        return False
+    if a.return_type is not None and not _formal_same(a.return_type, b.return_type):
+        return False
+    return True
+
+
 # The type of NIL: compatible with every pointer type.
 NIL_TYPE = PointerType("NIL", None)
 
 
-Type = Union[PrimType, ArrayType, RecordType, PointerType]
+Type = Union[PrimType, ArrayType, RecordType, PointerType, "ProcType"]
 
 
 def pointer_accepts(formal: "PointerType", actual: "PointerType") -> bool:
@@ -157,6 +211,10 @@ def same_type(a: Type, b: Type) -> bool:
         return a.kind == b.kind
     if isinstance(a, PointerType) and isinstance(b, PointerType):
         return pointer_accepts(a, b)
+    if isinstance(a, ProcType) and isinstance(b, ProcType):
+        return proc_signature_matches(a, b)
+    if isinstance(a, ProcType) and b is NIL_TYPE:
+        return True
     if isinstance(a, ArrayType) and isinstance(b, ArrayType):
         return a.length == b.length and elem_compatible(a.elem, b.elem)
     if isinstance(a, RecordType) and isinstance(b, RecordType):
@@ -191,6 +249,8 @@ def elem_compatible(a, b) -> bool:
             and a.length == b.length
             and elem_compatible(a.elem, b.elem)
         )
+    if isinstance(a, ProcType) or isinstance(b, ProcType):
+        return isinstance(a, ProcType) and isinstance(b, ProcType) and proc_signature_matches(a, b)
     if isinstance(a, PointerType) or isinstance(b, PointerType):
         return isinstance(a, PointerType) and isinstance(b, PointerType) and (
             pointer_accepts(a, b) or pointer_accepts(b, a)
@@ -218,8 +278,11 @@ __all__ = [
     "CHAR",
     "SET",
     "REAL",
+    "STRING",
     "SET_BITS",
     "PointerType",
+    "ProcType",
+    "proc_signature_matches",
     "NIL_TYPE",
     "pointer_accepts",
     "elem_compatible",

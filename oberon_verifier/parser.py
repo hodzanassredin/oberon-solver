@@ -155,6 +155,8 @@ class Parser:
         vars_: list[VarDecl] = []
         procs: list[ProcDecl] = []
         pending_annotations: list[AnnotationBlock] = []
+        # ``(*@ module invariant: P *)`` blocks at declaration level.
+        module_annotations: list[AnnotationBlock] = []
 
         while not self.at("BEGIN") and not self.at("END") and not self.at("EOF"):
             if self.at("ANNOTATION"):
@@ -169,10 +171,13 @@ class Parser:
             elif self.at("VAR"):
                 vars_.extend(self.parse_var_section())
             elif self.at("PROCEDURE"):
+                module_annotations.extend(b for b in pending_annotations if _is_module_annotation(b))
+                pending_annotations = [b for b in pending_annotations if not _is_module_annotation(b)]
                 procs.append(self.parse_procedure(pending_annotations))
                 pending_annotations = []
             else:
                 self.error(f"unexpected token {self.peek().kind!r} in module declarations")
+        module_annotations.extend(b for b in pending_annotations if _is_module_annotation(b))
 
         body: list[object] = []
         if self.interface and self.at("BEGIN"):
@@ -201,6 +206,7 @@ class Parser:
             pos=Pos(start.line, start.col),
             import_map=dict(self.import_map),
             is_definition=self.is_definition,
+            annotations=module_annotations,
         )
 
     def _skip_to_end_name(self, name: str) -> None:
@@ -318,11 +324,13 @@ class Parser:
             return NamedTypeExpr(qtok.value, Pos(tok.line, tok.col))
         if self.at("PROCEDURE"):
             self.advance()
+            params = []
+            ret = None
             if self.at("("):
-                self.parse_formals(oberon_params=False)
+                params = self.parse_formals(oberon_params=False)
             if self.accept(":"):
-                self.parse_type()
-            return ProcTypeExpr(Pos(tok.line, tok.col))
+                ret = self.parse_type()
+            return ProcTypeExpr(Pos(tok.line, tok.col), params, ret)
         if self.at("ARRAY"):
             self.advance()
             lengths = []
@@ -1004,6 +1012,10 @@ class Parser:
 _LOOP_CLAUSE_RE = re.compile(r"^\s*(decreases|invariant)\s*:\s*(.*)$", re.IGNORECASE)
 
 
+def _is_module_annotation(block: AnnotationBlock) -> bool:
+    return re.match(r"\s*module\s+invariant\s*:", block.content, re.IGNORECASE) is not None
+
+
 def _split_loop_clauses(text: str, tok: Token) -> list[tuple[str, str, int]]:
     clauses: list[list] = []
     for idx, raw in enumerate(text.splitlines()):
@@ -1039,3 +1051,36 @@ def parse_interface(source: str) -> Module:
     headings and their contract annotations are kept)."""
     tokens = lex(source)
     return Parser(tokens, interface=True).parse_module()
+
+
+def load_annotation_layer(path: str, module_name: str) -> list[AnnotationBlock]:
+    """Annotations kept outside a (third-party) source file.
+
+    *path* is a file, or a directory holding ``<Module>.ann``.  The file
+    contains ``(*@ module invariant: P *)`` blocks (any other text is
+    ignored, ordinary comments included).  The blocks are added to the
+    module as if they were written at its declaration level; a missing
+    per-module file in a directory means no extra annotations."""
+    import os
+
+    from .lexer import lex
+
+    if os.path.isdir(path):
+        path = os.path.join(path, f"{module_name}.ann")
+        if not os.path.exists(path):
+            return []
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    blocks: list[AnnotationBlock] = []
+    for tok in lex(text):
+        if tok.kind != "ANNOTATION":
+            continue
+        block = AnnotationBlock(str(tok.value), tok.line, tok.col)
+        if not _is_module_annotation(block):
+            raise ParseError(
+                f"{path}: only '(*@ module invariant: P *)' blocks are allowed in an annotation file",
+                tok.line,
+                tok.col,
+            )
+        blocks.append(block)
+    return blocks
