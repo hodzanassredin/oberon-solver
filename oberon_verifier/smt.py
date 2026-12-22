@@ -230,6 +230,232 @@ REACH_PREAMBLE = [
 OBJINV_QID = ":qid objinv"
 
 
+def instantiated_objinv_script(script: str, limit: int = 400) -> Optional[str]:
+    """A weakening of *script* without the quantified object invariants
+    (``:qid objinv``): each ``forall o. G(o) => P(o)`` is replaced by its
+    instances ``G(u) => P(u)`` for the ground index terms u of heap/tag map
+    reads and writes in the rest of the query, and for the pointer
+    neighbours ``m[u]`` of those terms (m a map whose read at o is itself
+    used as an index in P).  A negated universal goal ``not (forall x. B)``
+    is skolemized first (an equivalent query), so its witness is one of the
+    terms.  Instances of a true universal statement are true, so ``unsat``
+    of the result proves the original query; ``sat`` means nothing.  The
+    result has no quantifiers from these assumptions (no matching loops).
+    None if there is nothing to instantiate."""
+    nodes = _parse_sexprs(script)
+    skolems: list[str] = []
+    rewritten: list = []
+    for n in nodes:
+        if (isinstance(n, list) and n[:1] == ["assert"] and len(n) == 2 and isinstance(n[1], list)
+                and n[1][:1] == ["not"] and isinstance(n[1][1], list) and n[1][1][:1] == ["forall"]):
+            q = n[1][1]
+            body = q[2]
+            if isinstance(body, list) and body[:1] == ["!"]:
+                body = body[1]
+            for b in q[1]:
+                name = f"sk_{len(skolems)}"
+                skolems.append(f"(declare-const {name} {_sexpr_to_str(b[1])})")
+                body = _subst(body, b[0], name)
+            n = ["assert", ["not", body]]
+        rewritten.append(n)
+    text = "\n".join(_sexpr_to_str(n) for n in rewritten)
+    parsed = _objinv_parts(text)
+    if parsed is None:
+        return None
+    nodes, quants, others, universe = parsed
+    terms = dict(universe)
+    for q in quants:
+        v = q[1][0][0]
+        inner: dict[str, object] = {}
+
+        def nested(node) -> None:
+            if isinstance(node, str):
+                return
+            if len(node) == 3 and node[0] == "select" and isinstance(node[2], list) \
+                    and len(node[2]) == 3 and node[2][0] == "select" and node[2][2] == v:
+                inner.setdefault(_sexpr_to_str(node[2][1]), node[2][1])
+            for x in node:
+                nested(x)
+
+        nested(q[2][1])
+        for arr in inner.values():
+            for u in list(universe.values()):
+                t = ["select", arr, u]
+                terms.setdefault(_sexpr_to_str(t), t)
+    if not terms or len(terms) > limit:
+        return None
+    defs: list[str] = []
+    names: list[str] = []
+    for i, t in enumerate(terms.values()):
+        names.append(f"iu_{i}")
+        defs.append(f"(define-fun iu_{i} () Int {_sexpr_to_str(t)})")
+    funcs: dict[int, str] = {}
+    for k, q in enumerate(quants):
+        v = q[1][0][0]
+        defs.append(f"(define-fun objinv_{k} (({v} Int)) Bool {_sexpr_to_str(q[2][1])})")
+        funcs[id(q)] = f"objinv_{k}"
+    out: list[str] = []
+    placed = False
+    for n in nodes:
+        if isinstance(n, list) and n[:1] == ["assert"] and len(n) == 2:
+            if not placed:
+                out.extend(defs)
+                placed = True
+            new: list = []
+            for p in _conjuncts(n[1]):
+                hit = next((f for qq, f in ((qq, funcs[id(qq)]) for qq in quants) if qq is p or qq == p), None)
+                if hit is not None:
+                    new.extend([hit, u] for u in names)
+                else:
+                    new.append(p)
+            n = ["assert", ["and"] + new]
+        elif isinstance(n, list) and n[:1] == ["declare-const"] and skolems:
+            out.extend(skolems)
+            skolems = []
+        out.append(_sexpr_to_str(n))
+    return "\n".join(out) + "\n"
+
+
+def _subst(node, v, t):
+    if isinstance(node, str):
+        return t if node == v else node
+    return [_subst(x, v, t) for x in node]
+
+
+def _conjuncts(f) -> list:
+    if isinstance(f, list) and f[:1] == ["and"]:
+        return [q for x in f[1:] for q in _conjuncts(x)]
+    return [f]
+
+
+def _is_objinv(p) -> bool:
+    return (isinstance(p, list) and len(p) == 3 and p[0] == "forall" and isinstance(p[2], list)
+            and p[2][:1] == ["!"] and ":qid" in p[2] and p[2][p[2].index(":qid") + 1] == "objinv"
+            and isinstance(p[2][1], list) and len(p[2][1]) == 3 and p[2][1][0] == "=>" and len(p[1]) == 1)
+
+
+def _objinv_parts(script: str):
+    """(nodes, objinv quantifiers, other conjuncts, ground heap index
+    terms) of *script*, or None without objinv quantifiers."""
+    if OBJINV_QID not in script:
+        return None
+    nodes = _parse_sexprs(script)
+    quants: list = []
+    others: list = []
+    for n in nodes:
+        if isinstance(n, list) and n[:1] == ["assert"] and len(n) == 2:
+            for p in _conjuncts(n[1]):
+                (quants if _is_objinv(p) else others).append(p)
+    if not quants:
+        return None
+
+    def mentions(node, names) -> bool:
+        return node in names if isinstance(node, str) else any(mentions(x, names) for x in node)
+
+    universe: dict[str, object] = {}
+
+    def collect(node, bound: frozenset) -> None:
+        if isinstance(node, str):
+            return
+        if node[:1] in (["forall"], ["exists"], ["lambda"]) and len(node) >= 2 and isinstance(node[1], list):
+            bound = bound | {b[0] for b in node[1] if isinstance(b, list) and b}
+        if len(node) in (3, 4) and node[0] in ("select", "store"):
+            arr = _sexpr_to_str(node[1])
+            if ("_heap_" in arr or "_tag" in arr) and not mentions(node[2], bound):
+                universe.setdefault(_sexpr_to_str(node[2]), node[2])
+        for x in node:
+            collect(x, bound)
+
+    for o in others:
+        collect(o, frozenset())
+    return nodes, quants, others, universe
+
+
+def finite_universe_script(script: str) -> Optional[str]:
+    """A strengthening of *script* for finding models of queries with
+    quantified object invariants ``forall o. G(o) => P(o)`` (``:qid
+    objinv``), which Z3 rarely satisfies by itself.
+
+    U is the set of ground index terms of heap/tag map reads and writes in
+    the rest of the query.  Each invariant is replaced by its instances
+    ``G(u) => P(u)`` for u in U together with ``forall o. o not in U =>
+    not G(o)`` ("no other object is constrained"); as a hint, the leaf map
+    constants that G reads are fixed to 0 outside U (``not ext[0]`` for the
+    type tables).  Every model of the result satisfies the original
+    invariant (objects in U by the instances, all others because G is
+    false for them), so ``sat`` is a genuine model of *script*; ``unsat``
+    means nothing.  None if there is nothing to rewrite."""
+    parsed = _objinv_parts(script)
+    if parsed is None:
+        return None
+    nodes, quants, others, universe = parsed
+    if not universe or len(universe) > 400:
+        return None
+    arrays = {
+        n[1] for n in nodes
+        if isinstance(n, list) and len(n) == 3 and n[0] == "declare-const"
+        and isinstance(n[2], list) and n[2][:1] == ["Array"] and n[2][2:] == ["Int"]
+    }
+    defs = {o[1]: o[2] for o in others if isinstance(o, list) and len(o) == 3 and o[0] == "=" and isinstance(o[1], str) and o[1] in arrays}
+    leaves: set[str] = set()
+    exts: set[str] = set()
+    for q in quants:
+        todo = [q[2][1][1]]
+        seen: set[str] = set()
+        while todo:
+            x = todo.pop()
+            if isinstance(x, list):
+                todo.extend(x)
+                continue
+            if x in seen:
+                continue
+            seen.add(x)
+            if x.startswith("v_ext_"):
+                exts.add(x)
+            elif x in defs:
+                todo.append(defs[x])
+            elif x in arrays:
+                leaves.add(x)
+    names = [f"fu_u_{j}" for j in range(len(universe))]
+    head: list[str] = [f"(define-fun {nm} () Int {_sexpr_to_str(u)})" for nm, u in zip(names, universe.values())]
+    funcs: dict[int, tuple[str, str]] = {}
+    for k, q in enumerate(quants):
+        v = q[1][0][0]
+        head.append(f"(define-fun fu_g_{k} (({v} Int)) Bool {_sexpr_to_str(q[2][1][1])})")
+        head.append(f"(define-fun fu_p_{k} (({v} Int)) Bool {_sexpr_to_str(q[2][1][2])})")
+        funcs[k] = (f"fu_g_{k}", f"fu_p_{k}")
+    extra: list[str] = []
+    for i, leaf in enumerate(sorted(leaves)):
+        t = "((as const (Array Int Int)) 0)"
+        for j, nm in enumerate(names):
+            extra.append(f"(declare-const fu_{i}_{j} Int)")
+            t = f"(store {t} {nm} fu_{i}_{j})"
+        extra.append(f"(assert (= {leaf} {t}))")
+    extra.extend(f"(assert (not (select {e} 0)))" for e in sorted(exts))
+    out: list[str] = []
+    placed = False
+    for n in nodes:
+        if isinstance(n, list) and n[:1] == ["check-sat"]:
+            out.extend(extra)
+        if isinstance(n, list) and n[:1] == ["assert"] and len(n) == 2:
+            if not placed:
+                out.extend(head)
+                placed = True
+            new: list = []
+            for p in _conjuncts(n[1]):
+                k = next((i for i, qq in enumerate(quants) if qq is p), None)
+                if k is None:
+                    new.append(p)
+                    continue
+                g, b = funcs[k]
+                v = p[1][0][0]
+                new.append(["forall", p[1], ["=>", ["and"] + [["not", ["=", v, nm]] for nm in names] + [[g, v]], "false"]])
+                new.extend(["=>", [g, nm], [b, nm]] for nm in names)
+            n = ["assert", ["and"] + new]
+        out.append(_sexpr_to_str(n))
+    return "\n".join(out) + "\n"
+
+
 def uses_reach(text: str) -> bool:
     return "reach_ll" in text or "llen_ll" in text
 
@@ -764,8 +990,24 @@ def run_smt2(
     except FileNotFoundError as exc:
         raise SolverError(f"cannot execute Z3 at {path!r}: {exc}") from exc
     except subprocess.TimeoutExpired as exc:
-        return "unknown", (exc.stdout or "") + (exc.stderr or "")
+        return "unknown", _timeout_output(exc)
     return proc.stdout, proc.stderr
+
+
+def _as_text(data) -> str:
+    """Normalise captured subprocess output to ``str``.
+
+    ``TimeoutExpired.stdout``/``stderr`` may be ``bytes`` (or ``None``) even
+    when the process was started with ``text=True``."""
+    if data is None:
+        return ""
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data).decode("utf-8", errors="replace")
+    return str(data)
+
+
+def _timeout_output(exc: subprocess.TimeoutExpired) -> str:
+    return _as_text(exc.stdout) + _as_text(exc.stderr)
 
 
 def z3_python_version() -> str:
@@ -1068,8 +1310,7 @@ class SolverBackend:
         except FileNotFoundError as exc:
             raise SolverError(f"cannot execute Z3 at {self.z3_path!r}: {exc}") from exc
         except subprocess.TimeoutExpired as exc:
-            output = (exc.stdout or "") + (exc.stderr or "")
-            return "unknown", output
+            return "unknown", _timeout_output(exc)
         return proc.stdout, proc.stderr
 
     def quick_valid(self, builder: SMTBuilder, assumptions: list[str], goal: str, timeout_ms: int) -> bool:
@@ -1092,6 +1333,16 @@ class SolverBackend:
                 first = self._check_plain(builder, light, goal)
             if first.status == "proved":
                 return first
+            # Ground instances of the invariants (no matching loops): unsat
+            # is a proof.
+            inst = instantiated_objinv_script(
+                builder.build_query(assumptions, goal, min(self.timeout_ms or self.INST_TIMEOUT_MS, self.INST_TIMEOUT_MS),
+                                    bitvec_width=self.bitvec_width)
+            )
+            if inst is not None:
+                stdout, _ = self._run(inst)
+                if stdout.strip().splitlines()[:1] == ["unsat"]:
+                    return QueryResult("proved", [], output=stdout)
             if first.status == "failed" and first.output:
                 pinned = builder.build_pinned_query(
                     assumptions, goal, first.output, min(self.timeout_ms, 3000) if self.timeout_ms else 3000
@@ -1101,6 +1352,30 @@ class SolverBackend:
                 # "sat" counts.
                 if stdout.strip().splitlines()[:1] == ["sat"] and "(error" not in stdout:
                     return first
+                # Finite-universe strengthening of the pinned query: its
+                # models are models of the full query (finite_universe_script).
+                strong = finite_universe_script(pinned)
+                if strong is not None:
+                    stdout, _ = self._run(strong)
+                    if stdout.strip().splitlines()[:1] == ["sat"] and "(error" not in stdout:
+                        return first
+            if first.status == "failed":
+                # The model of the weaker query does not extend: look for
+                # another one, in the finite-universe strengthening of the
+                # full query (its models are models of the full query).
+                full = builder.build_query(assumptions, goal, min(self.timeout_ms, 3000) if self.timeout_ms else 3000,
+                                           bitvec_width=self.bitvec_width)
+                strong = finite_universe_script(full)
+                if strong is not None:
+                    stdout, _ = self._run(strong + "(get-model)\n")
+                    if stdout.strip().splitlines()[:1] == ["sat"] and "(error" not in stdout:
+                        return QueryResult("failed", parse_model(stdout, builder.origins),
+                                           reason="finite-universe model", output=stdout)
+            if inst is not None:
+                # The ground instances did not prove it: the quantified
+                # query rarely does better, so it gets a short limit.
+                with self._limited(self.AFTER_INST_TIMEOUT_MS):
+                    return self._check_plain(builder, assumptions, goal)
         return self._check_plain(builder, assumptions, goal)
 
     def _check_plain(self, builder: SMTBuilder, assumptions: list[str], goal: str) -> QueryResult:
@@ -1157,6 +1432,10 @@ class SolverBackend:
 
     BOUNDED_REACH_DEPTHS = (6,)
     LIGHT_TIMEOUT_MS = 10000
+    # Object invariants: the query with ground instances, and the quantified
+    # query after it (see check).
+    INST_TIMEOUT_MS = 5000
+    AFTER_INST_TIMEOUT_MS = 3000
     # Re-establishing an object invariant is often not provable without
     # ownership (UNKNOWN anyway): a shorter limit for these obligations.
     OBJINV_TIMEOUT_MS = 4000

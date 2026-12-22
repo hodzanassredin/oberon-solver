@@ -1,0 +1,101 @@
+MODULE OwnedRing;
+(* Ownership for object invariants, in the style of the Project Oberon
+   Texts piece list (TCB.md, "Владение").  Every piece has a ghost field
+   owner (it exists only for the verifier; OBNC does not see it): the text
+   whose ring the piece is on, or NIL.  The piece invariant is local: an
+   owned piece has non-NIL neighbours that point back to it and have the
+   same owner.  So the pieces of different texts are disjoint (an owner is
+   one text), a write into one text's ring cannot break another's, and the
+   ring can be walked forwards and backwards without NIL checks.
+
+   The ghost field changes only automatically: linking a new piece behind
+   an owned one (p.next := q, q unowned) makes it owned by the same text
+   (link claim); T.trailer := Q makes Q and its unowned neighbours owned by
+   T (root claim). *)
+
+  TYPE
+    Piece = POINTER TO PieceDesc;
+    PieceDesc = RECORD len: INTEGER; prev, next: Piece END;
+
+    Text* = POINTER TO TextDesc;
+    TextDesc* = RECORD
+      trailer, pce: Piece
+    END;
+    (*@ ghost field Piece.owner: Text links: next, prev roots: trailer *)
+    (*@ object invariant Piece: (self.owner # NIL) ->
+          ((self.next # NIL) & (self.next.prev = self) & (self.next.owner = self.owner)) *)
+    (*@ object invariant Piece: (self.owner # NIL) ->
+          ((self.prev # NIL) & (self.prev.next = self) & (self.prev.owner = self.owner)) *)
+    (*@ object invariant Text: (self.trailer # NIL) ->
+          ((self.trailer.owner = self) & (self.pce # NIL) & (self.pce.owner = self)) *)
+
+  (* An empty ring: the trailer alone. *)
+  PROCEDURE Open*(T: Text);
+    VAR Q: Piece;
+  BEGIN
+    IF T # NIL THEN
+      NEW(Q); Q.len := 1; Q.next := Q; Q.prev := Q; T.trailer := Q; T.pce := Q
+    END
+  END Open;
+
+  (* A ring with one piece of length len. *)
+  PROCEDURE OpenWith*(T: Text; len: INTEGER);
+    VAR Q, q: Piece;
+  BEGIN
+    IF T # NIL THEN
+      NEW(Q); Q.len := 1; NEW(q); q.len := len;
+      Q.next := q; q.prev := Q; q.next := Q; Q.prev := q;
+      T.trailer := Q; T.pce := Q
+    END
+  END OpenWith;
+
+  (* Walk n pieces forwards or backwards from the cache (Texts.FindPiece):
+     no NIL checks fail, and the cache stays on the ring of T. *)
+  PROCEDURE Move*(T: Text; n: INTEGER);
+    VAR p: Piece;
+  BEGIN
+    IF (T # NIL) & (T.trailer # NIL) THEN
+      p := T.pce;
+      IF n >= 0 THEN
+        WHILE n > 0 DO (*@ invariant: (p # NIL) & (p.owner = T) & (n >= 0)
+                           decreases: n *)
+          p := p.next; DEC(n)
+        END
+      ELSE
+        WHILE n < 0 DO (*@ invariant: (p # NIL) & (p.owner = T) & (n <= 0)
+                           decreases: -n *)
+          p := p.prev; INC(n)
+        END
+      END;
+      T.pce := p
+    END
+  END Move;
+
+  (* Split the piece p of a ring after off characters (Texts.SplitPiece):
+     the new piece q is linked behind p and q.next.prev := q is NIL-free. *)
+  PROCEDURE Split(p: Piece; off: INTEGER);
+    (*@ requires: (p # NIL) & (p.owner # NIL) *)
+    VAR q: Piece;
+  BEGIN
+    IF (off > 0) & (off < p.len) THEN
+      NEW(q); q.len := p.len - off; p.len := off;
+      q.next := p.next; p.next := q;
+      q.prev := p; q.next.prev := q
+    END
+  END Split;
+
+  (* Split the cached piece of T. *)
+  PROCEDURE SplitCache*(T: Text; off: INTEGER);
+  BEGIN
+    IF (T # NIL) & (T.trailer # NIL) THEN Split(T.pce, off) END
+  END SplitCache;
+
+  (* Length of the cached piece. *)
+  PROCEDURE CacheLen*(T: Text): INTEGER;
+    VAR n: INTEGER;
+  BEGIN n := 0;
+    IF (T # NIL) & (T.trailer # NIL) THEN n := T.pce.prev.next.len END
+    RETURN n
+  END CacheLen;
+
+END OwnedRing.

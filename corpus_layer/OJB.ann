@@ -52,3 +52,23 @@
       ensures: TRUE *)
 (*@ procedure Files.Close
       ensures: TRUE *)
+
+(* Seventh round: the remaining contract-less calls that are obvious.
+   OJS.Mark (oberonc src/OJS.Mod) only reports an error (it changes errcnt,
+   errpos and the output); Strings.Copy/Append/AppendInt (src/Strings.Mod)
+   change only their VAR array.  Strings.Write returns -1 or the index of
+   the terminating 0X it wrote into dest, so its result lies in
+   [-1, LEN(dest)); OJB uses that result only as the start index of the
+   next Strings.Write/WriteChar or compares it with -1, so the range is all
+   that matters.  Imported calls still havoc every imported variable (as
+   for the Files writers). *)
+(*@ procedure OJS.Mark
+      ensures: TRUE *)
+(*@ procedure Strings.Copy
+      ensures: TRUE *)
+(*@ procedure Strings.Append
+      ensures: TRUE *)
+(*@ procedure Strings.AppendInt
+      ensures: TRUE *)
+(*@ procedure Strings.Write
+      ensures: (result >= -1) & (result < LEN(dest)) *)

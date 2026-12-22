@@ -681,3 +681,130 @@ correct but too expensive as a global invariant; `ReadAsciiStr` and the
 other `OJS`/`Strings` stubs without contracts; termination of walks over
 file contents.
 
+
+## Seventh round: ownership, prev/next consistency, model search under object invariants
+
+What changed (README "Владение: призрачное поле `owner`"; soundness in
+`TCB.md`, "Владение" and "Поиск модели при кванторных инвариантах
+объектов"):
+
+* **Ownership ghost field** `(*@ ghost field Piece.owner: Text links: next,
+  prev roots: trailer *)` (in a source or a layer).  The field exists only
+  in the heap model; code cannot name it, `NEW` sets it to NIL, `p^ := r`
+  does not copy it.  It changes only by automatic claims: `a.next := v`
+  gives an unowned `v` the owner of `a`; `T.trailer := v` gives `v` (and
+  its unowned neighbours) the owner `T`.  Ghost state does not influence
+  the program, so the claim rule affects completeness only.  An object
+  invariant of the owned type covers every object with a non-NIL owner
+  as well as the objects of the type.
+* **Local invariants instead of `Reach`**: `corpus_layer/Texts.ann` now
+  says "an owned piece has non-NIL neighbours that point back to it and
+  have the same owner" (two invariants, one per link), "the trailer and the
+  cache of an opened text are owned by it", and "the last piece and the
+  header of a buffer are unowned".  Disjointness of the rings of different
+  texts follows (an owner is one text).  The quantifier trigger is a link
+  read, never an owner read (that would be a matching loop).  Houdini
+  proposes `v # NIL & v.owner # NIL`, `v # NIL & v.owner = X` and, for a
+  loop that writes the heap, the object invariants themselves.
+* **Solving with quantified object invariants** (`SolverBackend.check`):
+  after the query without them (unsat = proof), a query with their ground
+  instances at the heap index terms of the query and their link neighbours
+  (`instantiated_objinv_script`, a weakening: unsat = proof, no matching
+  loops; a negated universal goal is skolemized first); a counterexample
+  of the weak query is confirmed by the pinned full query, then by the
+  finite-universe strengthening of the pinned and of the unpinned query
+  (`finite_universe_script`: instances on the terms U plus "no object
+  outside U satisfies the guard"; its models are models of the full
+  query, so sat is a genuine FAIL).  The quantified query comes last, with
+  3 s.
+* **OJB layer**: contracts for `OJS.Mark` and `Strings.Copy/Append/
+  AppendInt` (`ensures: TRUE`: they change only their module's state or
+  their VAR array) and `Strings.Write` (`-1 <= result < LEN(dest)`, all that
+  OJB uses).  `Files.ReadAsciiStr` still has none.
+
+Results (`corpus_safety.py --stub-tree corpus_layer/stubs --annotations
+corpus_layer`; Texts with `--seconds 300`, OJB with the default 90 s):
+
+| run | 6th round | now |
+|---|---|---|
+| OJB + layer: proved / failed / unknown | 1452 / 55 / 122 | 1452 / 69 / **108** |
+| OJB time, 26 procedures | 3 min 12 s | 3 min 13 s |
+| Texts + layer: analysed, timeouts (300 s) | 34 / 35, 0 | 34 / 35, 0 |
+| Texts + layer: proved / failed / unknown (all obligations) | 658 / 126 / 342 | 1037 / 75 / 374 |
+| Texts: object-invariant obligations failed / unknown | 5 / 79 (one invariant) | 0 / 105 (four invariants) |
+| Texts: other checks failed / unknown | 121 / 263 | 75 / 269 |
+| Texts: NIL checks failed / unknown | 60 / 74 | 21 / 73 |
+| Texts time | 17 min 25 s | 22 min 32 s |
+| obnc `Strings` | 78 / 26 / 19, 26/26 FAIL CONFIRMED | 78 / 26 / 19, 26/26 FAIL CONFIRMED (unchanged) |
+| oberonc `Strings` | 213 / 14 / 52, 14 FAIL CONFIRMED | 213 / 14 / 52, 14 FAIL CONFIRMED (unchanged) |
+
+(The "other checks" row of the 6th round counts the FAIL/UNKNOWN lines of
+`corpus_safety.py`, which merge equal findings of inlined copies; the
+totals row counts obligations.  Texts has more obligations now: four
+invariants are checked at every exit and call instead of one.)
+
+**OJB.**  14 UNKNOWNs become FAIL, no FAIL is lost; all of them belong to
+known classes: `generateAnonymousTypeObj` l.120 (`type.typobj` with a NIL
+`type`, missing precondition) and l.121 (`INC(anonRecIdx)` overflow of an
+unbounded counter), `enter` l.613 (NIL `type` for a type object), `Import`
+l.384-388 (`InMod` l.290 `LModtab[-ref]` from a corrupt symbol file, NIL
+`mod0` when the file is bad, rows 17), `Export` l.532-550 (`OutMod` l.436,
+`OutType` l.463 bounds/overflow, `obj.type` NIL, rows 10 and 17).  The
+remaining 108 UNKNOWNs are dominated by `Files.ReadAsciiStr` (no contract),
+loop termination over file contents and the abstracted recursive
+`OutType`.
+
+**Texts, what ownership proves** (transitions against the 6th round, by
+finding line):
+
+* The backward walk of `FindPiece` (l.179-180) and its inlined copies: NIL
+  checks PROVED (the loop invariant `p # NIL & p.owner = T` is inferred);
+  the overflow checks of the walk (`DEC(porg, p.len)` l.179 included) are
+  FAIL (genuine: positions are not bounded).
+* `SplitPiece` l.195 `q.next.prev := q`: PROVED under the precondition
+  `p.owner # NIL` (an owned piece has a successor); the precondition is
+  PROVED at the calls after `FindPiece`.
+* Object-invariant checks PROVED in `Open`, `OpenBuf`, `FindPiece`,
+  `SplitPiece`, `Attributes`, `OpenReader`, `Read`, `OpenScanner`, `Scan`,
+  `OpenWriter`, `Write`, `WriteLn`, `WritePair`, `WriteClock` and the
+  procedures without heap writes; in `Store`/`Close` two of four are
+  UNKNOWN (the call of `T.notify` after the walks) (the 6th round could not prove `FindPiece`/`SplitPiece`, and
+  reported FAIL at the exits of `Insert`, `Append`, `Delete`, `ChangeLooks`,
+  `Save`).  No object-invariant check FAILs now.
+* 33 FAILs and 90 UNKNOWNs of the 6th round are PROVED (NIL checks on the
+  ring, `pb.prev`/`per.prev`/`pl` in `Insert`/`Delete`, the cache
+  `T.pce.prev`, `p.prev.len`).  18 UNKNOWNs are FAIL again (the overflow
+  checks of `FindPiece` inlined into `Append`, `Attributes`, `ChangeLooks`,
+  `Delete`, `Insert`, `OpenReader`, `OpenScanner`; `OpenReader` l.294;
+  `Copy` l.221-222; `Write` l.422; `Save` l.205 precondition) — among them
+  most of the 36 FAILs lost in the 6th round.
+
+**What it does not prove (gaps).**
+
+* The object-invariant checks of `Insert`, `Append`, `Delete`, `Load`
+  (and through them `Open` of a file) stay UNKNOWN: these move a chain of
+  unknown length between owners (the buffer's pieces into the ring, a
+  segment of the ring into the buffer, the loaded chain), and the claim
+  rule gives an owner only to the ends; there is no release of
+  ownership.  A transfer of ownership along a chain (with `Reach`) is the
+  next step.
+* `Save`, `Copy`, `ChangeLooks` and the writers `WriteString`/`WriteInt`/
+  `WriteHex`/`WriteRealFix`: their invariant checks are UNKNOWN by
+  timeouts (the invariants are true there: the procedures link only fresh,
+  unowned pieces behind `B.last`); Houdini cannot prove the object
+  invariants at the entry of their heap-writing loops in the 2 s it gives a
+  candidate.
+* 37 FAILs of the 6th round are UNKNOWN (timeouts), all in the mutators
+  `Insert` (9), `ChangeLooks` (8), `Delete` (7), `Save` (7), `Append` (5),
+  `Copy` (1): overflow of positions and lengths (`T.len + B.len`,
+  `org + p.len`), `T.notify` (row 14) and buffer NIL checks (row 12).  The
+  counterexample of the query without the invariants exists, but neither
+  the pinned query nor the finite-universe strengthening is solved in 3 s
+  (in `Insert` the strengthening takes about 20 s even without
+  quantifiers).
+* Time: Texts takes 22.5 min (17.4 in the 6th round, about 4 in the 5th).
+  The quantified reachability axioms are gone, but there are four
+  invariants instead of one and each unresolved check now runs up to six
+  queries (weak, instances, pinned, two strengthenings, full).  Reducing
+  this (cheaper confirmation of counterexamples, typed choice of the
+  instance terms) is open.

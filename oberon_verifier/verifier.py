@@ -197,6 +197,15 @@ Value = Union[ScalarVal, ArrayVal, RecordVal, RecArrayVal, MemVal, HeapVal]
 ARRAY_VALUES = (ArrayVal, RecArrayVal)
 
 @dataclass
+class ObjInvAll(Expr):
+    """All object invariants of the module, for every object of the current
+    heap (a Houdini loop-invariant candidate in safety mode)."""
+
+    pos: Pos
+    index: Optional[int] = None  # one invariant (0-based), or all
+
+
+@dataclass
 class FrozenExpr(Expr):
     """An already evaluated sub-expression (index or pointer of a VAR
     actual): the location of a VAR argument is fixed at the call."""
@@ -928,6 +937,40 @@ class ProcedureVerifier:
             self.nil_check(value.term, expr.pos, assumptions, True)
         return value.term, value.type
 
+    def _ghost_claims(self, env: dict[str, Value], assumptions: list[str], decl: RecordType, name: str, a: str, v: str) -> None:
+        """Automatic updates of ownership ghost fields after ``a.name := v``
+        (see semantics.GhostOwner): link claim and root claim.  Ghost state
+        never influences the program, so these updates cannot make a
+        verdict about the program unsound; they decide only what the
+        object invariants over the ghost field say."""
+        for g in self.module.ghost_owners:
+            key = self.layout.keys.get((id(g.record), g.field))
+            if key is None or key not in env:
+                continue
+            m = self.heap_map(env, key).term
+            if decl is g.record and name in g.links:
+                new = (f"(store {m} {v} (ite (and (not (= {v} 0)) (= (select {m} {v}) 0) "
+                       f"(not (= (select {m} {a}) 0))) (select {m} {a}) (select {m} {v})))")
+                env[key] = HeapVal(new, env[key].sort)  # type: ignore[union-attr]
+            elif g.owner.target is not None and decl is declaring_record(g.owner.target, name) and name in g.roots:
+                m1 = f"(store {m} {v} (ite (and (not (= {v} 0)) (= (select {m} {v}) 0)) {a} (select {m} {v})))"
+                name1 = self.builder.declare(f"{self.proc.name}_own", env[key].sort, "ownership after a root claim")  # type: ignore[union-attr]
+                cur = name1
+                facts = [f"(= {name1} {m1})"]
+                for link in g.links:
+                    lkey = self.layout.keys.get((id(g.record), link))
+                    if lkey is None or lkey not in env:
+                        continue
+                    w = f"(select {self.heap_map(env, lkey).term} {v})"
+                    nxt = self.builder.declare(f"{self.proc.name}_own", env[key].sort, "ownership after a root claim")  # type: ignore[union-attr]
+                    facts.append(
+                        f"(= {nxt} (store {cur} {w} (ite (and (not (= {w} 0)) (= (select {cur} {w}) 0) "
+                        f"(= (select {cur} {v}) {a})) {a} (select {cur} {w}))))"
+                    )
+                    cur = nxt
+                assumptions.extend(facts)
+                env[key] = HeapVal(cur, env[key].sort)  # type: ignore[union-attr]
+
     def havoc_heap(self, env: dict[str, Value], hint: str, *, imported_only: bool = False) -> None:
         for key in self.layout.maps:
             if imported_only and key not in self.layout.imported_keys:
@@ -1578,7 +1621,15 @@ class ProcedureVerifier:
         tag = env.get(TAG_VAR)
         if not isinstance(tag, HeapVal) or oi.ptype.target is None:
             raise SemanticError(f"object invariant of {oi.type_name}: no heap model", oi.pos.line, oi.pos.col)
-        return f"(and (> {addr} 0) (select {self.ext_array(oi.ptype.target)} (select {tag.term} {addr})))"
+        typed = f"(select {self.ext_array(oi.ptype.target)} (select {tag.term} {addr}))"
+        for g in self.module.ghost_owners:
+            # Owned objects are covered too (an owner is set only on objects
+            # stored in fields of the owned type); assumption and check use
+            # the same set, so the discipline is unchanged.
+            key = self.layout.keys.get((id(g.record), g.field))
+            if oi.ptype.target is g.record and key is not None and key in env:
+                typed = f"(or {typed} (not (= (select {self.heap_map(env, key).term} {addr}) 0)))"
+        return f"(and (> {addr} 0) {typed})"
 
     def object_invariant_term(self, oi, addr: str, env: dict[str, Value], assumptions: list[str]) -> str:
         inv_env = {name: env[name] for name in self.shared_names() if name in env}
@@ -1603,6 +1654,12 @@ class ProcedureVerifier:
     def assume_object_invariants(self, state: State) -> None:
         if not self._object_invariants_apply():
             return
+        state.assumptions.extend(self.object_invariant_assumptions(state.env))
+
+    def object_invariant_assumptions(self, env: dict[str, Value]) -> list[str]:
+        """``forall o. guard(o) => P(o)`` per object invariant, over *env*."""
+        out: list[str] = []
+        state = State(env, [])
         for oi in self.module.object_invariants:
             bound = self.fresh_quantifier_name()
             before = set(self.builder.declarations)
@@ -1620,11 +1677,22 @@ class ProcedureVerifier:
             # Trigger: a field read of the object in the invariant (its
             # first one), else the tag read.  Triggers affect only which
             # instances Z3 tries, never what is valid.
-            pattern = _field_read_pattern(term, bound) or f"(select {tag} {bound})"
-            state.assumptions.append(
+            # A read of the ghost owner map is not used as the trigger: the
+            # invariant reads the owner of neighbours, which would make a
+            # matching loop (o, next(o), next(next(o)), ...).
+            avoid = {
+                self.heap_map(state.env, k).term
+                for g in self.module.ghost_owners
+                for k in [self.layout.keys.get((id(g.record), g.field))]
+                if k is not None and k in state.env
+            }
+            pattern = (_field_read_pattern(term, bound, avoid) or _field_read_pattern(term, bound)
+                       or f"(select {tag} {bound})")
+            out.append(
                 f"(forall (({bound} Int)) (! (=> {self._object_guard(oi, bound, state.env)} {term}) "
                 f":pattern ({pattern}) :qid objinv))"
             )
+        return out
 
     def check_object_invariants(self, state: State, pos: Pos, what: str) -> None:
         if not self._object_invariants_apply():
@@ -2610,6 +2678,30 @@ class ProcedureVerifier:
                 add(BinOp("#", Ident(name, stmt.pos), NilLit(stmt.pos), stmt.pos), ("nonnil", name))
             elif getattr(value.type, "kind", None) == "int":
                 add(BinOp(">=", Ident(name, stmt.pos), IntLit(0, stmt.pos), stmt.pos), ("nonneg", name))
+        for name in sorted(modified):
+            # Ownership ghost fields: ``v.owner # NIL`` and ``v.owner = X``
+            # for an unmodified local/parameter X of the owner type.
+            value = state.env.get(name)
+            if name not in local_names or not isinstance(value, ScalarVal) or not isinstance(value.type, PointerType):
+                continue
+            for g in self.module.ghost_owners:
+                if value.type.target is None or not value.type.target.extends(g.record):
+                    continue
+                own = Field(Ident(name, stmt.pos), g.field, stmt.pos)
+                nonnil = BinOp("#", Ident(name, stmt.pos), NilLit(stmt.pos), stmt.pos)
+                add(BinOp("&", nonnil, BinOp("#", own, NilLit(stmt.pos), stmt.pos), stmt.pos), ("owned", name, g.field))
+                for x in sorted(local_names - modified):
+                    xv = state.env.get(x)
+                    if isinstance(xv, ScalarVal) and isinstance(xv.type, PointerType) and xv.type.target is g.owner.target:
+                        add(BinOp("&", nonnil, BinOp("=", own, Ident(x, stmt.pos), stmt.pos), stmt.pos),
+                            ("owner", name, g.field, x))
+        if self.module.object_invariants and self._object_invariants_apply() and not self.bitvec and any(
+            k in modified for k in self.heap_keys()
+        ):
+            # The loop writes the heap: its havoc loses the object
+            # invariants assumed at entry; propose them again.
+            for idx in range(len(self.module.object_invariants)):
+                add(ObjInvAll(stmt.pos, idx), ("objinv", idx))
         if not self.bitvec:
             for v, f, end in self._pointer_walks(stmt):
                 reach = CallExpr(Ident("Reach", stmt.pos), [Ident(v, stmt.pos), end, Ident(f, stmt.pos)], stmt.pos)
@@ -3249,7 +3341,10 @@ class ProcedureVerifier:
                 addr, ptype = self.eval_pointer_base(target.base, state.env, state.assumptions, True)
                 if not isinstance(value, RecordVal) or not value.type is ptype.target:
                     raise SemanticError("assignment to p^ needs a record of the same type", target.pos.line, target.pos.col)
+                ghosts = {(id(g.record), g.field) for g in self.module.ghost_owners}
                 for fld in ptype.target.all_fields():  # type: ignore[union-attr]
+                    if (id(declaring_record(ptype.target, fld.name)), fld.name) in ghosts:
+                        continue  # a ghost field is not copied by p^ := r
                     self.heap_store_field(state.env, ptype.target, fld.name, addr, value.fields[fld.name], target.pos)  # type: ignore[arg-type]
                 return
             guard_base = target.base if isinstance(target, TypeGuard) else target.callee
@@ -3283,6 +3378,8 @@ class ProcedureVerifier:
                 assert fld is not None
                 self.require_value(fld.type, value, target, f"assignment to field {target.name}")
                 self.heap_store_field(state.env, rec, target.name, base_val.term, value, target.pos)
+                if self.module.ghost_owners and isinstance(value, ScalarVal):
+                    self._ghost_claims(state.env, state.assumptions, decl, target.name, base_val.term, value.term)
                 return
             if not isinstance(base_val, RecordVal):
                 raise SemanticError("field selection on a non-record value", target.pos.line, target.pos.col)
@@ -4453,6 +4550,11 @@ class ProcedureVerifier:
         allow_spec = spec if allow_spec_calls is None else allow_spec_calls
         if isinstance(expr, FrozenExpr):
             return expr.value
+        if isinstance(expr, ObjInvAll):
+            terms = self.object_invariant_assumptions(env)
+            if expr.index is not None:
+                terms = terms[expr.index:expr.index + 1]
+            return ScalarVal(smt_and(terms) if terms else "true", BOOL)
         if isinstance(expr, IntLit):
             return ScalarVal(smt_int(expr.value), INT)
         if isinstance(expr, BoolLit):
@@ -6664,7 +6766,7 @@ def expr_key(expr: Expr) -> str:
         return "NIL" if isinstance(expr, NilLit) else repr(expr)
 
 
-def _field_read_pattern(term: str, bound: str) -> Optional[str]:
+def _field_read_pattern(term: str, bound: str, avoid: frozenset | set = frozenset()) -> Optional[str]:
     """The first ``(select M bound)`` in *term* whose map M does not
     mention *bound* (a trigger for a quantifier over *bound*)."""
     from .smt import _parse_sexprs, _sexpr_to_str
@@ -6675,7 +6777,8 @@ def _field_read_pattern(term: str, bound: str) -> Optional[str]:
     def walk(node) -> Optional[str]:
         if isinstance(node, str):
             return None
-        if len(node) == 3 and node[0] == "select" and node[2] == bound and not mentions(node[1]):
+        if (len(node) == 3 and node[0] == "select" and node[2] == bound and not mentions(node[1])
+                and _sexpr_to_str(node[1]) not in avoid):
             return _sexpr_to_str(node)
         for sub in node:
             found = walk(sub)
@@ -6726,6 +6829,11 @@ def object_invariant_irrelevant(module: ModuleInfo) -> set[str]:
                 names.add(n.name)
             elif isinstance(n, Ident):
                 names.add(n.name)
+    for g in module.ghost_owners:
+        if g.field in names:
+            # The ghost field changes when a link or root field is written.
+            names.update(g.links)
+            names.update(g.roots)
     direct: dict[str, bool] = {}
     calls: dict[str, set[str]] = {}
     for pname, proc in list(module.procs.items()) + [("<module>", module.module_body)]:

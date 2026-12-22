@@ -1023,7 +1023,8 @@ _LAYER_PROC_RE = re.compile(r"\s*procedure\s+([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z]
 
 def _is_module_annotation(block: AnnotationBlock) -> bool:
     return re.match(
-        r"\s*(?:(?:module|global)\s+invariant|object\s+invariant\s+[A-Za-z][A-Za-z0-9_]*)\s*:",
+        r"\s*(?:(?:module|global)\s+invariant|object\s+invariant\s+[A-Za-z][A-Za-z0-9_]*"
+        r"|ghost\s+field\s+[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*)\s*:",
         block.content, re.IGNORECASE,
     ) is not None
 
@@ -1101,7 +1102,8 @@ def load_annotation_layer(path: str, module_name: str) -> list[AnnotationBlock]:
         if not _is_module_annotation(block):
             raise ParseError(
                 f"{path}: only '(*@ module invariant: P *)', '(*@ global invariant: P *)', "
-                "'(*@ object invariant T: P *)' and '(*@ procedure Name requires: P ensures: Q *)' "
+                "'(*@ object invariant T: P *)', '(*@ ghost field T.f: O links: .. roots: .. *)' and "
+                "'(*@ procedure Name requires: P ensures: Q *)' "
                 "blocks are allowed in an annotation file",
                 tok.line,
                 tok.col,

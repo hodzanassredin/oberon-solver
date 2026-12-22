@@ -14,6 +14,8 @@ from typing import Optional, Union
 from .errors import Pos, SemanticError
 from .oberon_ast import (
     AnnotationBlock,
+    LoopAnnotation,
+    FieldDecl,
     ArrayTypeExpr,
     Assert,
     Assign,
@@ -235,10 +237,152 @@ class ModuleInfo:
     # (id(record), field) of record fields declared in this module without
     # an export mark: the only fields an object invariant may read.
     private_fields: set = field(default_factory=set)
+    # ``(*@ ghost field T.f: O links: .. roots: .. *)``: ownership ghost
+    # fields (see GhostOwner and TCB.md, "Владение").
+    ghost_owners: list["GhostOwner"] = field(default_factory=list)
 
     @property
     def has_summary_invariants(self) -> bool:
         return bool(self.global_invariants or self.object_invariants)
+
+
+@dataclass
+class GhostOwner:
+    """``(*@ ghost field Piece.owner: Text links: next, prev roots: trailer *)``.
+
+    A ghost pointer field *field* of the records of pointer type *ptype*
+    (the "owned" objects), holding an object of pointer type *owner* or
+    NIL.  Program code cannot name it; NEW sets it to NIL, record
+    assignment ``p^ := r`` leaves it unchanged.  It changes only by two
+    automatic ghost updates (verifier.py, ``_ghost_claims``):
+
+    * link claim: ``a.l := v`` for a link field l: if a is owned and v is a
+      non-NIL unowned object, v gets a's owner;
+    * root claim: ``X.r := v`` (X of type *owner*, r a root field): if v is
+      non-NIL and unowned, v gets owner X; then each unowned non-NIL
+      ``v.l`` (l a link field) gets owner X too (one step).
+
+    Ghost state never influences the program, so any update rule is sound;
+    the rule only decides which object invariants over ``owner`` can be
+    proved."""
+
+    type_name: str
+    ptype: PointerType
+    record: RecordType
+    field: str
+    owner_name: str
+    owner: PointerType
+    links: tuple[str, ...]
+    roots: tuple[str, ...]
+    pos: Pos
+
+
+_GHOST_RE = re.compile(
+    r"\s*ghost\s+field\s+([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)\s*:\s*([A-Za-z][A-Za-z0-9_]*)"
+    r"((?:\s+(?:links|roots)\s*:\s*[A-Za-z][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z][A-Za-z0-9_]*)*)*)\s*\Z",
+    re.DOTALL,
+)
+
+
+def _ghost_record_expr(module: Module, tname: str):
+    """The RECORD expression of pointer type *tname* of *module*."""
+    decls = {td.name: td for td in module.types}
+    td = decls.get(tname)
+    if td is None or not isinstance(td.type_expr, PointerTypeExpr):
+        return None
+    target = td.type_expr.target
+    if isinstance(target, NamedTypeExpr):
+        rd = decls.get(target.name)
+        target = rd.type_expr if rd is not None else None
+    return target if isinstance(target, RecordTypeExpr) else None
+
+
+def _inject_ghost_fields(module: Module) -> list[tuple]:
+    """Add the ghost fields declared by ``(*@ ghost field T.f: O ... *)``
+    blocks to the record declarations (not exported, so only this module's
+    specifications see them).  Returns (type, field, owner, links, roots,
+    pos) per declaration; the blocks are removed."""
+    out: list[tuple] = []
+    kept: list[AnnotationBlock] = []
+    for block in module.annotations:
+        m = _GHOST_RE.match(block.content)
+        if m is None:
+            if re.match(r"\s*ghost\s+field\b", block.content):
+                raise SemanticError("malformed ghost field declaration (expected "
+                                    "'ghost field T.f: O links: l1, l2 roots: r1')", block.line, block.col)
+            kept.append(block)
+            continue
+        tname, fname, oname, rest = m.group(1), m.group(2), m.group(3), m.group(4)
+        links: list[str] = []
+        roots: list[str] = []
+        for kind, names in re.findall(r"(links|roots)\s*:\s*([A-Za-z0-9_,\s]+?)(?=\s+(?:links|roots)\s*:|\s*\Z)", rest):
+            (links if kind == "links" else roots).extend(n.strip() for n in names.split(",") if n.strip())
+        rexpr = _ghost_record_expr(module, tname)
+        if rexpr is None:
+            raise SemanticError(f"ghost field: {tname!r} is not a pointer-to-record type of this module",
+                                block.line, block.col)
+        if any(fd.name == fname for fd in rexpr.fields):
+            raise SemanticError(f"ghost field {tname}.{fname}: the record already has a field {fname!r}",
+                                block.line, block.col)
+        # Program code must not name the ghost field (it does not exist for
+        # the compiler); a source that does is rejected.
+        # The owner type may be declared after the record: move its pointer
+        # declaration (whose target may be a forward reference) in front.
+        order = [td.name for td in module.types]
+        odecl = next((td for td in module.types if td.name == oname), None)
+        if odecl is not None and isinstance(odecl.type_expr, PointerTypeExpr):
+            first = min(i for i, td in enumerate(module.types)
+                        if td.name == tname or td.type_expr is rexpr)
+            if order.index(oname) > first:
+                module.types.remove(odecl)
+                module.types.insert(first, odecl)
+        rexpr.fields.append(FieldDecl(fname, NamedTypeExpr(oname, Pos(block.line, block.col)),
+                                      Pos(block.line, block.col), exported=False))
+        out.append((tname, fname, oname, tuple(links), tuple(roots), Pos(block.line, block.col)))
+    module.annotations = kept
+    if out:
+        names = {o[1] for o in out}
+        stack: list = [module.procs, module.body]
+        seen: set = set()
+        while stack:
+            n = stack.pop()
+            if isinstance(n, (list, tuple)):
+                stack.extend(n)
+                continue
+            if not hasattr(n, "__dataclass_fields__") or isinstance(n, type) or id(n) in seen:
+                continue
+            seen.add(id(n))
+            if isinstance(n, (AnnotationBlock, LoopAnnotation)):
+                continue  # specifications may name it
+            if isinstance(n, Field) and n.name in names:
+                raise SemanticError(f"ghost field {n.name!r} is used by program code", n.pos.line, n.pos.col)
+            for f in n.__dataclass_fields__:
+                stack.append(getattr(n, f, None))
+    return out
+
+
+def _resolve_ghost_owners(specs: list[tuple], types: dict) -> list[GhostOwner]:
+    out: list[GhostOwner] = []
+    for tname, fname, oname, links, roots, pos in specs:
+        ptype = types.get(tname)
+        owner = types.get(oname)
+        if not isinstance(owner, PointerType) or owner.target is None:
+            raise SemanticError(f"ghost field {tname}.{fname}: owner {oname!r} is not a pointer-to-record type "
+                                "of this module", pos.line, pos.col)
+        assert isinstance(ptype, PointerType) and ptype.target is not None
+        rec = ptype.target
+        for l in links:
+            fld = rec.field(l)
+            if fld is None or not isinstance(fld.type, PointerType) or fld.type.target is not rec:
+                raise SemanticError(f"ghost field {tname}.{fname}: link {l!r} is not a field of type {tname}",
+                                    pos.line, pos.col)
+        for r in roots:
+            fld = owner.target.field(r)
+            if fld is None or not isinstance(fld.type, PointerType) or fld.type.target is not rec:
+                raise SemanticError(f"ghost field {tname}.{fname}: root {r!r} is not a field of {oname} of type {tname}",
+                                    pos.line, pos.col)
+        out.append(GhostOwner(tname, ptype, rec, fname, oname, owner, links, roots, pos))
+    return out
 
 
 @dataclass
@@ -2177,6 +2321,7 @@ def _analyze_module(
     system_available = "SYSTEM" in module.imports
     unsupported: dict[str, str] = {}
     _attach_layer_contracts(module)
+    ghost_specs = _inject_ghost_fields(module)
 
     constants: dict[str, ConstValue] = {}
     types: dict[str, Type] = {}
@@ -2721,6 +2866,7 @@ def _analyze_module(
         global_invariants=global_invariants,
         object_invariants=object_invariants,
         private_fields=private_fields,
+        ghost_owners=_resolve_ghost_owners(ghost_specs, types),
     )
     compute_effects(info, lenient=lenient)
     return info
