@@ -14,12 +14,12 @@ scripts/cp_confirm.sh                                                      # т�
 | модуль (active_bb) | строк | процедур | разобрано | контракты: proved / failed / unknown | безопасность: proved / failed / unknown | пропущено |
 |---|---|---|---|---|---|---|
 | Cas/Mod/Chunk.cp → `CasChunk` | 79 | 4 | все | 45 / 0 / 6 | 30 / 2 / 3 | — |
-| Cas/Mod/Hash.cp → `CasHash` | 213 | 15 | все | 70 / 39 / 1 | 312 / 6 / 1 ¹ | — |
+| Cas/Mod/Hash.cp → `CasHash` | 213 | 15 | все | 70 / 39 / 1 | 251 / 8 / 36 ¹ | — |
 | Crypto/Mod/Base64.cp → `CryptoBase64` | 242 | 5 + тело | все | 49 / 38 / 3 | 82 / 17 / 25 | `EncodeStream`, `DecodeStream` (методы потоков) |
 | Crypto/Mod/ARC4.cp → `CryptoARC4` | 89 | 5 | все | 10 / 25 / 1 | 45 / 16 / 2 | `Init`, `InitKey`, `NewCipher` (методы базы `CryptoCiphers`) |
 | Cas/Mod/Store.cp | — | — | нет | — | — | `POINTER TO ARRAY OF BYTE` не поддержан |
 
-¹ прогон до исправления печати `MIN(LONGINT)` в SMT; 102:30 из него — ложная тревога,
+¹ текущая сборка, 1018 с; 36 unknown — тайм-ауты в `Compress` (прогон до правок LONGINT давал 312 / 6 / 1, возможна регрессия скорости). 102:30 из раннего прогона — ложная тревога,
 устранена (см. ниже). Режим безопасности на `CasHash` идёт минуты (64 раунда SHA-256).
 
 Контрактный режим CP без инвариантов цикла слаб (инвариант `TRUE`, ADR 0012 п. 7):
