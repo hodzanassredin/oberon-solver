@@ -7,8 +7,9 @@ MODULE ObvVc;
 	инварианты типов, модуля и глобальные, усиление инварианта расширения.
 	Термы — строки, как в Python; имена констант — ObvSmt.SmtBuilder.
 
-	Нет в M4 (см. unsupported): указатели и куча, процедурные переменные,
-	SYSTEM, SET и REAL, строки, массивы записей, спецификационные функции
+	M5, этап 1 (ADR 0005): массивы записей (ArrVal.cols), IS и охраны записей.
+	Нет пока (см. unsupported): указатели и куча, процедурные переменные,
+	SYSTEM, SET и REAL, строки, спецификационные функции
 	и помощники (define-fun-rec), импорт, --pure, --safety. Встретив такое,
 	генератор запоминает причину (Unsupported) и прекращает работу.
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
@@ -29,7 +30,10 @@ MODULE ObvVc;
 
 		Value* = POINTER TO ABSTRACT RECORD type-: T.Type END;
 		Scalar* = POINTER TO RECORD (Value) term-: Str END;
-		ArrVal* = POINTER TO RECORD (Value) term-, length-: Str END;
+		ArrVal* = POINTER TO RECORD (Value)
+			term-, length-: Str;
+			cols-: Map	(** # NIL: RecArrayVal, массив записей по столбцам (поле -> ArrVal) *)
+		END;
 		RecVal* = POINTER TO RECORD (Value) fields-: Map; inexact: BOOLEAN END;
 		MemVal = POINTER TO RECORD (Value) term: Str END;
 
@@ -154,6 +158,13 @@ MODULE ObvVc;
 		RETURN v
 	END NewArr;
 
+	PROCEDURE NewRecArr (cols: Map; length: Str; t: T.Type): ArrVal;
+		VAR v: ArrVal;
+	BEGIN
+		NEW(v); v.term := ObvStr.New("false"); v.cols := cols; v.length := length; v.type := t;
+		RETURN v
+	END NewRecArr;
+
 	PROCEDURE NewRec (fields: Map; t: T.Type; inexact: BOOLEAN): RecVal;
 		VAR v: RecVal;
 	BEGIN
@@ -238,6 +249,21 @@ MODULE ObvVc;
 		WHILE (t # NIL) & (t IS T.Array) DO t := t(T.Array).elem END;
 		RETURN (t # NIL) & (t IS T.Record)
 	END IsRecordish;
+
+	PROCEDURE InnermostRecord (t: T.Type): T.Record;
+	BEGIN
+		WHILE t IS T.Array DO t := t(T.Array).elem END;
+		RETURN t(T.Record)
+	END InnermostRecord;
+
+	PROCEDURE ReplaceInnermost (t, ft: T.Type): T.Type;
+	(* typesys.replace_innermost *)
+	BEGIN
+		IF t IS T.Array THEN
+			RETURN T.NewArray(t(T.Array).open, t(T.Array).length, ReplaceInnermost(t(T.Array).elem, ft))
+		END;
+		RETURN ft
+	END ReplaceInnermost;
 
 	PROCEDURE EntryPoint (p: C.ProcInfo): BOOLEAN;
 	BEGIN
@@ -364,6 +390,31 @@ MODULE ObvVc;
 
 	(* --- значения -------------------------------------------------------- *)
 
+	PROCEDURE^ (v: Verifier) InvariantFor (t: T.Type): Sm.InvariantInfo, NEW;
+
+	PROCEDURE (v: Verifier) RejectInvariantElements (a: T.Array), NEW;
+		VAR t: T.Type; cur: T.Record; fl: A.List; i: INTEGER; f: T.Field; b: Builder;
+	BEGIN
+		t := a; WHILE t IS T.Array DO t := t(T.Array).elem END;
+		cur := t(T.Record);
+		WHILE cur # NIL DO
+			IF v.InvariantFor(cur) # NIL THEN
+				b := ObvStr.NewBuilder(); b.Add("arrays of records with a type invariant ("); b.AddStr(cur.name);
+				b.Add(") are not supported"); T.FailB(b, 0, 0); RETURN
+			END;
+			cur := cur.base
+		END;
+		fl := Fields(t(T.Record));
+		FOR i := 0 TO fl.len - 1 DO
+			f := fl.Get(i)(T.Field);
+			IF (f.type IS T.Record) & (v.InvariantFor(f.type) # NIL) THEN
+				b := ObvStr.NewBuilder(); b.Add("arrays of records with a type invariant ("); b.AddStr(f.type(T.Record).name);
+				b.Add(") are not supported"); T.FailB(b, 0, 0); RETURN
+			END;
+			IF (f.type IS T.Array) & IsRecordish(f.type) THEN v.RejectInvariantElements(f.type(T.Array)) END
+		END
+	END RejectInvariantElements;
+
 	PROCEDURE (v: Verifier) Fresh (t: T.Type; IN hint: ARRAY OF CHAR; asm: Names; lenOv: Str): Value, NEW;
 		VAR name, len: Str; a: T.Array; fl: A.List; i: INTEGER; f: T.Field; fields: Map; b: Builder;
 	BEGIN
@@ -378,7 +429,17 @@ MODULE ObvVc;
 			RETURN NewScalar(name, t)
 		ELSIF t IS T.Array THEN
 			a := t(T.Array);
-			IF IsRecordish(a) THEN Unsup("array of records", 0); RETURN Dummy() END;
+			IF IsRecordish(a) & ~a.open & (lenOv = NIL) THEN lenOv := S.Int(a.length) END;
+			IF IsRecordish(a) & (lenOv # NIL) THEN
+				v.RejectInvariantElements(a);
+				fl := Fields(InnermostRecord(a)); fields := ObvMap.New();
+				FOR i := 0 TO fl.len - 1 DO
+					f := fl.Get(i)(T.Field);
+					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.AddStr(f.name);
+					fields.Put(f.name^, v.Fresh(ReplaceInnermost(a, f.type), b.Done()^, asm, lenOv))
+				END;
+				RETURN NewRecArr(fields, lenOv, a)
+			END;
 			IF lenOv # NIL THEN len := lenOv
 			ELSIF ~a.open THEN len := S.Int(a.length)
 			ELSE
@@ -389,6 +450,7 @@ MODULE ObvVc;
 					IF v.overflow THEN asm.Add(Cat("(<= ", len^, " ", IntStr(intMax)^, ")")) END
 				END
 			END;
+			IF IsRecordish(a) THEN RETURN v.Fresh(a, hint, asm, len) END;
 			name := v.b.Declare(hint, Sort(a)^);
 			RETURN NewArr(name, len, a)
 		ELSIF t IS T.Record THEN
@@ -416,6 +478,15 @@ MODULE ObvVc;
 		| val: MemVal DO
 			NEW(val); val.term := v.b.Declare(hint, "(Array Int Int)"); RETURN val
 		| val: ArrVal DO
+			IF val.cols # NIL THEN
+				fl := Fields(InnermostRecord(val.type)); fields := ObvMap.New();
+				FOR i := 0 TO fl.len - 1 DO
+					f := fl.Get(i)(T.Field);
+					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.AddStr(f.name);
+					fields.Put(f.name^, v.Havoc(Get(val.cols, f.name^), b.Done()^))
+				END;
+				RETURN NewRecArr(fields, val.length, val.type)
+			END;
 			name := v.b.Declare(hint, Sort(val.type)^);
 			RETURN NewArr(name, val.length, val.type)
 		| val: RecVal DO
@@ -432,8 +503,18 @@ MODULE ObvVc;
 	END Havoc;
 
 	PROCEDURE (v: Verifier) Project (arr: ArrVal; idx: Str; asm: Names; spec: BOOLEAN): Value, NEW;
-		VAR term, f: Str; elem: T.Type;
+		VAR term, f: Str; elem: T.Type; fl: A.List; i: INTEGER; fd: T.Field; cols: Map;
 	BEGIN
+		IF arr.cols # NIL THEN
+			elem := arr.type(T.Array).elem;
+			fl := Fields(InnermostRecord(arr.type)); cols := ObvMap.New();
+			FOR i := 0 TO fl.len - 1 DO
+				fd := fl.Get(i)(T.Field);
+				cols.Put(fd.name^, v.Project(Get(arr.cols, fd.name^)(ArrVal), idx, asm, spec))
+			END;
+			IF elem IS T.Record THEN RETURN NewRec(cols, elem, FALSE) END;
+			RETURN NewRecArr(cols, S.Int(elem(T.Array).length), elem)
+		END;
 		term := Cat("(select ", arr.term^, " ", idx^, ")");
 		elem := arr.type(T.Array).elem;
 		IF elem IS T.Array THEN RETURN NewArr(term, S.Int(elem(T.Array).length), elem) END;
@@ -446,8 +527,20 @@ MODULE ObvVc;
 	END Project;
 
 	PROCEDURE Update (arr: ArrVal; idx: Str; val: Value): Value;
-		VAR nt, sel: Str; b: Builder;
+		VAR nt, sel: Str; b: Builder; fl: A.List; i: INTEGER; fd: T.Field; cols, src: Map;
 	BEGIN
+		IF arr.cols # NIL THEN
+			IF val IS RecVal THEN src := val(RecVal).fields
+			ELSIF (val IS ArrVal) & (val(ArrVal).cols # NIL) THEN src := val(ArrVal).cols
+			ELSE Fail("internal: record element expected", 0, 0); RETURN arr
+			END;
+			fl := Fields(InnermostRecord(arr.type)); cols := ObvMap.New();
+			FOR i := 0 TO fl.len - 1 DO
+				fd := fl.Get(i)(T.Field);
+				cols.Put(fd.name^, Update(Get(arr.cols, fd.name^)(ArrVal), idx, Get(src, fd.name^)))
+			END;
+			RETURN NewRecArr(cols, arr.length, arr.type)
+		END;
 		nt := TermOf(val);
 		sel := Cat("(select ", arr.term^, " ", idx^, ")");
 		IF nt^ = sel^ THEN RETURN arr END;
@@ -576,7 +669,15 @@ MODULE ObvVc;
 			END;
 			IF a.type.kind # b.type.kind THEN Fail("cannot compare", e.line, e.col); RETURN New("false") END;
 			RETURN S.App("=", a(Scalar).term, b(Scalar).term)
-		ELSIF (a IS ArrVal) & (b IS ArrVal) THEN
+		ELSIF (a IS ArrVal) & (b IS ArrVal) & (a(ArrVal).cols # NIL) & (b(ArrVal).cols # NIL) THEN
+			n := A.NewNames(); n.Add(S.App("=", a(ArrVal).length, b(ArrVal).length));
+			fl := Fields(InnermostRecord(a.type));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				n.Add(v.ValueEquality(Get(a(ArrVal).cols, f.name^), Get(b(ArrVal).cols, f.name^), e))
+			END;
+			RETURN S.And(n)
+		ELSIF (a IS ArrVal) & (b IS ArrVal) & (a(ArrVal).cols = NIL) & (b(ArrVal).cols = NIL) THEN
 			IF a.type(T.Array).elem.kind # b.type(T.Array).elem.kind THEN
 				Fail("cannot compare arrays of different element types", e.line, e.col); RETURN New("false")
 			END;
@@ -830,8 +931,71 @@ MODULE ObvVc;
 		RETURN Dummy()
 	END EvalBinop;
 
+	PROCEDURE^ CollectRecordTypes (m: Sm.ModuleInfo): A.List;
+	PROCEDURE^ Contains (l: A.List; x: ANYPTR): BOOLEAN;
+
+	PROCEDURE (v: Verifier) LookupType (IN name: ARRAY OF CHAR): T.Type, NEW;
+		VAR x: ANYPTR;
+	BEGIN
+		x := v.p.types.Get(name); IF x = NIL THEN x := v.m.types.Get(name) END;
+		IF x = NIL THEN RETURN NIL END;
+		RETURN x(T.Type)
+	END LookupType;
+
+	PROCEDURE (v: Verifier) RecordDynType (val: Value; target: T.Type; line, col: INTEGER): T.Record, NEW;
+	(* record_dynamic_type *)
+		VAR known: A.List; b: Builder;
+	BEGIN
+		IF ~(val IS RecVal) OR (target = NIL) OR ~(target IS T.Record) THEN
+			Fail("a record type test needs a record variable and a record type", line, col); RETURN NIL
+		END;
+		IF val(RecVal).inexact THEN
+			Fail("type tests and guards on a dereferenced record (p^ passed as a VAR parameter) are not supported", line, col);
+			RETURN NIL
+		END;
+		known := CollectRecordTypes(v.m);
+		IF ~Contains(known, target) OR ~Contains(known, val.type) THEN
+			b := ObvStr.NewBuilder(); b.Add("record type test with "); b.AddStr(target(T.Record).name);
+			b.Add(": type not in this module's closed world"); T.FailB(b, line, col); RETURN NIL
+		END;
+		RETURN val.type(T.Record)
+	END RecordDynType;
+
+	PROCEDURE (v: Verifier) IsGuardCall (e: A.CallExpr; env: Map): BOOLEAN, NEW;
+		VAR root: A.Ident; arg: A.Expr;
+	BEGIN
+		IF e.args.len # 1 THEN RETURN FALSE END;
+		root := Sm.RootIdent(e.callee);
+		IF root = NIL THEN RETURN FALSE END;
+		IF (e.callee IS A.Ident) & v.m.procs.Has(e.callee(A.Ident).name^) THEN RETURN FALSE END;
+		IF ~env.Has(root.name^) THEN RETURN FALSE END;
+		arg := e.args.Get(0)(A.Expr);
+		RETURN (arg IS A.Ident) & v.p.types.Has(arg(A.Ident).name^) & ~env.Has(arg(A.Ident).name^)
+	END IsGuardCall;
+
+	PROCEDURE (v: Verifier) EvalTypeGuard (base: A.Expr; IN tname: ARRAY OF CHAR; line, col: INTEGER; env: Map;
+		asm: Names; c: Ctx): Value, NEW;
+		VAR target: T.Type; val: Value; dyn: T.Record; b: Builder;
+	BEGIN
+		target := v.LookupType(tname);
+		IF target = NIL THEN Fail("unknown type in type guard", line, col); RETURN Dummy() END;
+		val := v.Eval(base, env, asm, c);
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF (val IS RecVal) OR (target IS T.Record) THEN
+			dyn := v.RecordDynType(val, target, line, col);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF ~dyn.Extends(target(T.Record)) THEN
+				IF c.emit THEN v.AddObligation(line, col, asm, New("false"), New("type guard")) END;
+				b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_guard");
+				RETURN v.Fresh(target, b.Done()^, NIL, NIL)
+			END;
+			RETURN val
+		END;
+		Unsup("pointer type guard", line); RETURN Dummy()
+	END EvalTypeGuard;
+
 	PROCEDURE (v: Verifier) Eval (e: A.Expr; env: Map; asm: Names; c: Ctx): Value, NEW;
-		VAR x: ANYPTR; cv: C.ConstValue; val, base, idx: Value; name, term, g: Str; f: T.Field; consts: Map;
+		VAR dyn: T.Record; tt: T.Type; x: ANYPTR; cv: C.ConstValue; val, base, idx: Value; name, term, g: Str; f: T.Field; consts: Map;
 			c2: Ctx; sub, extra: Names; start, i: INTEGER; args: A.List; ix: LONGINT; n: LONGINT; s: Builder;
 			left, right: Value;
 	BEGIN
@@ -892,9 +1056,9 @@ MODULE ObvVc;
 			IF (e.callee IS A.Field) & (e.callee(A.Field).base IS A.Ident) & (e.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
 				Unsup("SYSTEM", e.line); RETURN Dummy()
 			END;
-			IF (e.callee IS A.Ident) & (e.args.len = 1) & (e.args.Get(0) IS A.Ident) & env.Has(e.callee(A.Ident).name^)
-				& ~v.m.procs.Has(e.callee(A.Ident).name^) THEN
-				Unsup("type guard", e.line); RETURN Dummy()
+			IF ((e.callee IS A.Ident) OR (e.callee IS A.Field) OR (e.callee IS A.Index) OR (e.callee IS A.Deref)
+				OR (e.callee IS A.TypeGuard)) & v.IsGuardCall(e, env) THEN
+				RETURN v.EvalTypeGuard(e.callee, e.args.Get(0)(A.Ident).name^, e.line, e.col, env, asm, c)
 			END;
 			IF ~(e.callee IS A.Ident) THEN Unsup("call through a designator", e.line); RETURN Dummy() END;
 			name := e.callee(A.Ident).name;
@@ -932,7 +1096,18 @@ MODULE ObvVc;
 			END;
 			Fail("unsupported unary operator", e.line, e.col); RETURN Dummy()
 		| e: A.BinOp DO
-			IF e.op^ = "IS" THEN Unsup("IS", e.line); RETURN Dummy() END;
+			IF e.op^ = "IS" THEN
+				left := v.Eval(e.left, env, asm, c);
+				IF ~Ok() THEN RETURN Dummy() END;
+				IF ~(e.right IS A.Ident) THEN Fail("IS needs a type name", e.line, e.col); RETURN Dummy() END;
+				tt := v.LookupType(e.right(A.Ident).name^);
+				IF (left IS RecVal) OR ((tt # NIL) & (tt IS T.Record)) THEN
+					dyn := v.RecordDynType(left, tt, e.line, e.col);
+					IF ~Ok() THEN RETURN Dummy() END;
+					RETURN NewScalar(S.Bool(dyn.Extends(tt(T.Record))), T.boolT)
+				END;
+				Unsup("pointer IS", e.line); RETURN Dummy()
+			END;
 			left := v.Eval(e.left, env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
 			IF ((e.op^ = "&") OR (e.op^ = "OR")) & c.emit & ~c.spec THEN
@@ -948,6 +1123,8 @@ MODULE ObvVc;
 			END;
 			right := v.Eval(e.right, env, asm, c);
 			RETURN v.EvalBinop(e, left, right, asm, c.emit)
+		| e: A.TypeGuard DO
+			RETURN v.EvalTypeGuard(e.base, e.typeName^, e.line, e.col, env, asm, c)
 		ELSE
 			Unsup("expression", e.line); RETURN Dummy()
 		END
@@ -1125,9 +1302,21 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) Write (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
 
 	PROCEDURE (v: Verifier) NameLarge (val: Value; asm: Names; IN hint: ARRAY OF CHAR): Value, NEW;
-		VAR name: Str; fields: Map; i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT; nv: Value; same: BOOLEAN; b: Builder;
+		VAR fl: A.List; fd: T.Field; name: Str; fields: Map; i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT; nv: Value; same: BOOLEAN; b: Builder;
 	BEGIN
 		WITH val: ArrVal DO
+			IF val.cols # NIL THEN
+				fields := ObvMap.New(); same := TRUE; fl := Fields(InnermostRecord(val.type));
+				FOR i := 0 TO fl.len - 1 DO
+					fd := fl.Get(i)(T.Field); x := val.cols.Get(fd.name^);
+					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.AddStr(fd.name);
+					nv := v.NameLarge(x(Value), asm, b.Done()^);
+					IF nv # x THEN same := FALSE END;
+					fields.Put(fd.name^, nv)
+				END;
+				IF same THEN RETURN val END;
+				RETURN NewRecArr(fields, val.length, val.type)
+			END;
 			IF ObvStr.Len(val.term^) <= compactChars THEN RETURN val END;
 			name := v.b.Declare(hint, Sort(val.type)^);
 			asm.Add(S.App("=", name, val.term));
@@ -1159,6 +1348,24 @@ MODULE ObvVc;
 			IF nv # val THEN st.env.Put(root.name^, nv) END
 		END
 	END Compact;
+
+	PROCEDURE (v: Verifier) WriteGuarded (st: State; target, base: A.Expr; tname: Str; val: Value; allowOpen: BOOLEAN), NEW;
+		VAR gt: T.Type; brec: Value; dyn: T.Record;
+	BEGIN
+		gt := v.LookupType(tname^);
+		IF (gt # NIL) & (gt IS T.Record) & (val IS RecVal) THEN
+			brec := v.Eval(base, st.env, st.asm, Cx(FALSE));
+			IF ~Ok() THEN RETURN END;
+			dyn := v.RecordDynType(brec, gt, target.line, target.col);
+			IF ~Ok() THEN RETURN END;
+			IF ~dyn.Extends(gt(T.Record)) THEN
+				v.AddObligation(target.line, target.col, st.asm, New("false"), New("type guard")); RETURN
+			END;
+			v.Write(st, base, val, allowOpen); RETURN
+		END;
+		IF (gt # NIL) & (gt IS T.Pointer) THEN Unsup("pointer type guard", target.line); RETURN END;
+		Fail("assignment to a type-guarded designator is not supported", target.line, target.col)
+	END WriteGuarded;
 
 	PROCEDURE (v: Verifier) WriteImpl (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
 		VAR cur, base, idx: Value; f: T.Field; fields: Map; term: Str; arr: ArrVal;
@@ -1198,6 +1405,12 @@ MODULE ObvVc;
 			v.AddBounds(arr, term, target.line, target.col, st.asm);
 			IF ~ValueMatches(arr.type(T.Array).elem, val) THEN Fail("array element assignment: wrong type", target.line, target.col); RETURN END;
 			v.Write(st, target.base, Update(arr, term, val), TRUE)
+		| target: A.TypeGuard DO v.WriteGuarded(st, target, target.base, target.typeName, val, allowOpen)
+		| target: A.CallExpr DO
+			IF (target.args.len = 1) & (target.args.Get(0) IS A.Ident) & v.IsGuardCall(target, st.env) THEN
+				v.WriteGuarded(st, target, target.callee, target.args.Get(0)(A.Ident).name, val, allowOpen)
+			ELSE Unsup("assignment target", target.line)
+			END
 		ELSE
 			Unsup("assignment target", target.line)
 		END
@@ -1887,9 +2100,12 @@ MODULE ObvVc;
 	END ZeroOf;
 
 	PROCEDURE ZeroFacts (val: Value; asm: Names);
-		VAR z: Str; i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT;
+		VAR fl: A.List; z: Str; i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT;
 	BEGIN
-		IF (val IS Scalar) OR (val IS ArrVal) THEN
+		IF (val IS ArrVal) & (val(ArrVal).cols # NIL) THEN
+			fl := Fields(InnermostRecord(val.type));
+			FOR i := 0 TO fl.len - 1 DO ZeroFacts(Get(val(ArrVal).cols, fl.Get(i)(T.Field).name^), asm) END
+		ELSIF (val IS Scalar) OR (val IS ArrVal) THEN
 			z := ZeroOf(val.type); IF z # NIL THEN asm.Add(S.App("=", TermOf(val), z)) END
 		ELSIF val IS RecVal THEN
 			FOR i := 0 TO val(RecVal).fields.Slots() - 1 DO

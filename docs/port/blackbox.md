@@ -16,6 +16,10 @@ M4 core subset done (ADR `docs/adr/0004-vc-and-goldens.md`): ObvSmt, ObvVc, `Obv
 -> `tests/golden/smt/` (15/41 examples byte-identical queries and identical verdicts; heap,
 helpers, SYSTEM, record arrays, `--pure` remain for M5-M6). Verdict goldens tolerate
 timeout-sensitive cells marked `unknown-or-failed` (never `proved`).
+M5 stage 1 done (ADR `docs/adr/0005-m5-record-arrays.md`): arrays of records (column-wise
+`ArrVal.cols`), record `IS`/type guards; 16/41 examples byte-identical. Helpers, heap,
+procedure variables, Reach, object invariants, SYSTEM, stubs, `--pure` and the multi-stage
+solver sequence remain in M5.
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

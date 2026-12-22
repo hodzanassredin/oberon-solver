@@ -78,7 +78,7 @@ SMT_CASES = [
 	"examples__arrays", "examples__bad", "examples__bad_invariant", "examples__bad_loop",
 	"examples__bounded_buffer", "examples__calls", "examples__control_flow", "examples__fn_calls",
 	"examples__function", "examples__globals", "examples__loop", "examples__ring",
-	"examples__ring_invariant", "rattle__first_zero", "rattle__first_zero_bad",
+	"examples__ring_invariant", "examples__record_arrays", "rattle__first_zero", "rattle__first_zero_bad",
 ]
 MODES = {"": [], "pure": ["--pure"], "rattle": ["--check-overflow"]}
 STATUS = {"PASS": "proved", "FAIL": "failed", "UNKNOWN": "unknown"}
