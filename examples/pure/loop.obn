@@ -1,0 +1,19 @@
+MODULE Loop;
+
+(* Pure Oberon-07 twin of examples/loop.obn: no annotations.  The leading
+   ASSERT is the precondition, the trailing one the postcondition, the
+   leading ASSERT of the loop body the loop invariant; the termination
+   measure n - i is inferred from the loop condition. *)
+
+PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
+BEGIN
+  ASSERT(n >= 0);
+  i := 0;
+  WHILE i < n DO
+    ASSERT((i >= 0) & (i <= n));
+    i := i + 1
+  END;
+  ASSERT(i = n)
+END Count;
+
+END Loop.

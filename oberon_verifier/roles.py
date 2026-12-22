@@ -36,6 +36,12 @@ talks to the :class:`RoleSource` interface; the only implementation today is
   annotation, and the loop variant in a loop-head annotation
   ``WHILE c DO (*@ decreases: V *)``.
 
+Pure mode (``--pure``, :mod:`oberon_verifier.pure`) uses this source too: it
+reads ``requires``/``ensures``, ``old``, type-invariant links and loop
+variants from code conventions (leading/trailing ``ASSERT`` statements,
+snapshot locals, ``<T>Inv`` procedures, inferred ranking functions) and
+turns them into the same annotations before the roles are derived.
+
 Seam for a second source: a Component Pascal / BlackBox role source would
 read roles from ASSERT trap codes using the BlackBox convention
 (preconditions 20..59, postconditions 60..99, invariants 100..120).  It would

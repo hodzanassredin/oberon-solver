@@ -1,0 +1,27 @@
+MODULE Globals;
+
+(* Pure twin of examples/globals.obn. *)
+
+VAR
+  g, h: INTEGER;
+
+PROCEDURE Bump*;
+VAR g0, h0: INTEGER;
+BEGIN
+  ASSERT(g >= 0);
+  g0 := g; h0 := h;
+  g := g + 1;
+  ASSERT(g = g0 + 1);
+  ASSERT(h = h0)
+END Bump;
+
+PROCEDURE Caller*;
+VAR g0, h0: INTEGER;
+BEGIN
+  ASSERT((g >= 0) & (h >= 0));
+  g0 := g; h0 := h;
+  Bump;
+  ASSERT((g = g0 + 1) & (h = h0))
+END Caller;
+
+END Globals.

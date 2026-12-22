@@ -28,6 +28,7 @@ class ObncCompileTests(unittest.TestCase):
     def test_all_examples_compile_with_obnc(self) -> None:
         examples = sorted((ROOT / "examples").glob("*.obn"))
         examples += sorted((ROOT / "examples" / "rattle").glob("*.obn"))
+        examples += sorted((ROOT / "examples" / "pure").glob("*.obn"))
         self.assertTrue(examples)
         proc = subprocess.run(
             [str(SCRIPT), *map(str, examples)],

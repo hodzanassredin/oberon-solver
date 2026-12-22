@@ -1,0 +1,99 @@
+MODULE Adler32;
+
+(* Pure twin of examples/rattle/adler32.obn: the ensures clauses are the
+   trailing ASSERTs, every decreases is inferred. *)
+
+(* Adler-32 (RFC 1950, 2.2 and 9), ported from Rattle's
+   examples/zlib/format/src/adler32.rt.
+
+   SumA and SumB are the specification twin: Rattle's
+   "foldl step (1, 0) bytes", written as an ordinary Oberon-07 fold.  The
+   fold starts from an arbitrary state (i0, a0, b0), so "finishing the fold
+   from here gives the answer" can be stated as a loop invariant.
+
+   Simplification: Rattle returns s2 * 65536 + s1 as an unsigned 32-bit
+   word.  That value does not fit a signed 32-bit INTEGER, so Checksum
+   returns the two sums in VAR parameters instead. *)
+
+CONST M = 65521;
+
+(* First sum after folding s[i0 .. LEN(s) - 1] into the state (a0, b0). *)
+PROCEDURE SumA*(s: ARRAY OF CHAR; i0, a0, b0: INTEGER): INTEGER;
+VAR i, a, b: INTEGER;
+BEGIN
+  i := i0; a := a0 MOD M; b := b0 MOD M;
+  WHILE (0 <= i) & (i < LEN(s)) DO
+        ASSERT((0 <= a) & (a < M) & (0 <= b) & (b < M));
+    a := (a + ORD(s[i])) MOD M;
+    b := (b + a) MOD M;
+    i := i + 1
+  END
+  RETURN a
+END SumA;
+
+(* Second sum, same fold. *)
+PROCEDURE SumB*(s: ARRAY OF CHAR; i0, a0, b0: INTEGER): INTEGER;
+VAR i, a, b: INTEGER;
+BEGIN
+  i := i0; a := a0 MOD M; b := b0 MOD M;
+  WHILE (0 <= i) & (i < LEN(s)) DO
+        ASSERT((0 <= a) & (a < M) & (0 <= b) & (b < M));
+    a := (a + ORD(s[i])) MOD M;
+    b := (b + a) MOD M;
+    i := i + 1
+  END
+  RETURN b
+END SumB;
+
+PROCEDURE Checksum*(s: ARRAY OF CHAR; VAR a, b: INTEGER);
+VAR i: INTEGER;
+BEGIN
+  a := 1; b := 0; i := 0;
+  WHILE i < LEN(s) DO
+        ASSERT((0 <= i) & (i <= LEN(s)) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
+    ASSERT(SumA(s, i, a, b) = SumA(s, 0, 1, 0));
+    ASSERT(SumB(s, i, a, b) = SumB(s, 0, 1, 0));
+    a := (a + ORD(s[i])) MOD M;
+    b := (b + a) MOD M;
+    i := i + 1
+  END;
+  ASSERT(a = SumA(s, 0, 1, 0));
+  ASSERT(b = SumB(s, 0, 1, 0));
+  ASSERT((0 <= a) & (a < M) & (0 <= b) & (b < M))
+END Checksum;
+
+(* Deferred reduction, as in Rattle's third_party/adler2 (and zlib's NMAX):
+   the sums are reduced only once per block of Block bytes.  The proof
+   shows that no sum leaves the signed 32-bit range inside a block and that
+   the result is still the per-byte fold.  Block = 2048 keeps
+   b <= (M - 1) + Block * (M - 1 + 255 * Block) < 2^31. *)
+PROCEDURE ChecksumBlocked*(s: ARRAY OF CHAR; VAR a, b: INTEGER);
+CONST Block = 2048;
+VAR i, start, stop: INTEGER;
+BEGIN
+  a := 1; b := 0; i := 0;
+  WHILE i < LEN(s) DO
+        ASSERT((0 <= i) & (i <= LEN(s)) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
+    ASSERT(SumA(s, i, a, b) = SumA(s, 0, 1, 0));
+    ASSERT(SumB(s, i, a, b) = SumB(s, 0, 1, 0));
+    start := i;
+    IF LEN(s) - i < Block THEN stop := LEN(s) ELSE stop := i + Block END;
+    WHILE i < stop DO
+            ASSERT((start <= i) & (i <= stop) & (stop <= LEN(s)) & (stop - start <= Block));
+      ASSERT((0 <= a) & (a <= M - 1 + 255 * (i - start)));
+      ASSERT((0 <= b) & (b <= M - 1 + (i - start) * (M - 1 + 255 * Block)));
+      ASSERT(SumA(s, i, a, b) = SumA(s, 0, 1, 0));
+      ASSERT(SumB(s, i, a, b) = SumB(s, 0, 1, 0));
+      a := a + ORD(s[i]);
+      b := b + a;
+      i := i + 1
+    END;
+    a := a MOD M;
+    b := b MOD M
+  END;
+  ASSERT(a = SumA(s, 0, 1, 0));
+  ASSERT(b = SumB(s, 0, 1, 0));
+  ASSERT((0 <= a) & (a < M) & (0 <= b) & (b < M))
+END ChecksumBlocked;
+
+END Adler32.

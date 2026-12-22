@@ -1,0 +1,38 @@
+MODULE FirstZero;
+
+(* Pure twin of examples/rattle/first_zero.obn.  The quantified parts of
+   Rattle's IsFirstZero ("no 0 before at") cannot be an ASSERT: they degrade
+   to the helper NoZeroBefore, an ordinary function procedure whose meaning
+   the verifier derives from its code.  "->" is written with OR. *)
+
+(* Helper: s[0 .. n - 1] contains no 0X.  It scans downwards, so that
+   NoZeroBefore(s, i + 1) unfolds once to NoZeroBefore(s, i) when s[i] # 0X
+   (the loop invariant of Find needs exactly that step). *)
+PROCEDURE NoZeroBefore*(s: ARRAY OF CHAR; n: INTEGER): BOOLEAN;
+VAR k: INTEGER; ok: BOOLEAN;
+BEGIN
+  ok := TRUE; k := n;
+  WHILE ok & (k > 0) & (k <= LEN(s)) DO
+    ASSERT(TRUE);
+    ok := ORD(s[k - 1]) # 0;
+    k := k - 1
+  END
+  RETURN ok
+END NoZeroBefore;
+
+PROCEDURE Find*(s: ARRAY OF CHAR): INTEGER;
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE (i < LEN(s)) & (s[i] # 0X) DO
+    ASSERT((0 <= i) & (i <= LEN(s)));
+    ASSERT(NoZeroBefore(s, i));
+    i := i + 1
+  END;
+  ASSERT((0 <= i) & (i <= LEN(s)));
+  ASSERT(NoZeroBefore(s, i));
+  ASSERT((i = LEN(s)) OR (s[i] = 0X))
+  RETURN i
+END Find;
+
+END FirstZero.

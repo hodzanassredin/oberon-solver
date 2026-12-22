@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -570,24 +571,174 @@ def parse_model(text: str, origins: Optional[dict[str, str]] = None) -> list[Mod
     return bindings
 
 
+class Z3Session:
+    """One long-lived ``z3 -in`` process for many queries.
+
+    Every query starts with ``(reset)``, which drops all declarations,
+    assertions and options, so a query sees exactly what a fresh process
+    would.  Output is read up to an ``(echo ...)`` sentinel.  After a
+    ``check-sat`` the solver state stays available, so ``(get-model)`` or
+    ``(get-info :reason-unknown)`` can follow without solving again
+    (:meth:`more`).  A query that exceeds its deadline kills the process
+    (the next query starts a new one) and yields ``unknown``.
+    """
+
+    SENTINEL = "@@oberon-verifier-end@@"
+
+    def __init__(self, argv: list[str], env: dict[str, str]) -> None:
+        self.argv = argv
+        self.env = env
+        self.proc: Optional[subprocess.Popen] = None
+        self._buf = b""
+
+    def _start(self) -> subprocess.Popen:
+        if self.proc is None or self.proc.poll() is not None:
+            self.proc = subprocess.Popen(
+                self.argv,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                env=self.env,
+            )
+            self._buf = b""
+        return self.proc
+
+    def close(self) -> None:
+        if self.proc is not None:
+            try:
+                self.proc.kill()
+                self.proc.wait(timeout=5)
+            except Exception:  # pragma: no cover - best effort
+                pass
+            for pipe in (self.proc.stdin, self.proc.stdout):
+                try:
+                    if pipe is not None:
+                        pipe.close()
+                except Exception:  # pragma: no cover
+                    pass
+            self.proc = None
+
+    def __del__(self) -> None:  # pragma: no cover - interpreter shutdown
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    def _exchange(self, commands: str, deadline_s: float) -> Optional[str]:
+        import select
+        import time
+
+        proc = self._start()
+        assert proc.stdin is not None and proc.stdout is not None
+        try:
+            proc.stdin.write((commands + f'\n(echo "{self.SENTINEL}")\n').encode())
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            self.close()
+            return None
+        fd = proc.stdout.fileno()
+        end = time.monotonic() + deadline_s
+        marker = self.SENTINEL.encode()
+        while marker not in self._buf:
+            left = end - time.monotonic()
+            if left <= 0:
+                self.close()
+                return None
+            ready, _, _ = select.select([fd], [], [], left)
+            if not ready:
+                continue
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                self.close()
+                return None
+            self._buf += chunk
+        idx = self._buf.index(marker)
+        out = self._buf[:idx]
+        rest = self._buf[idx + len(marker):]
+        self._buf = rest.lstrip(b"\r\n")
+        return out.decode(errors="replace")
+
+    def query(self, script: str, deadline_s: float) -> Optional[str]:
+        return self._exchange("(reset)\n" + script, deadline_s)
+
+    def more(self, commands: str, deadline_s: float) -> Optional[str]:
+        return self._exchange(commands, deadline_s)
+
+
 class SolverBackend:
     def __init__(
         self,
         z3_path: Optional[str] = None,
         timeout_ms: int = 10000,
         bitvec_width: Optional[int] = None,
+        incremental: Optional[bool] = None,
     ) -> None:
         self.z3_path, self.lib_dir = find_z3(z3_path)
         self.timeout_ms = timeout_ms
         if bitvec_width is not None and bitvec_width <= 0:
             raise SolverError("bitvec width must be positive")
         self.bitvec_width = bitvec_width
+        # One Z3 process for all queries (see Z3Session); set
+        # OBERON_VERIFIER_Z3_PROCESS=1 for a fresh process per query.
+        if incremental is None:
+            incremental = os.environ.get("OBERON_VERIFIER_Z3_PROCESS", "") != "1"
+        self.incremental = incremental
+        # One session per thread (obligations may be solved in parallel).
+        self._local = threading.local()
+        self._all_sessions: list[Z3Session] = []
+        self._lock = threading.Lock()
 
-    def _run(self, script: str) -> tuple[str, str]:
+    @property
+    def _session(self) -> Optional[Z3Session]:
+        if not self.incremental:
+            return None
+        session = getattr(self._local, "session", None)
+        if session is None:
+            session = Z3Session([self.z3_path, "-in"], self._env())
+            self._local.session = session
+            with self._lock:
+                self._all_sessions.append(session)
+        return session
+
+    def parallel_map(self, fn, items: list, jobs: int) -> list:
+        """``[fn(x) for x in items]`` on a pool of *jobs* worker threads
+        kept by this backend (each worker keeps its own Z3 session)."""
+        pool = getattr(self, "_pool", None)
+        if pool is None or getattr(self, "_pool_jobs", 0) != jobs:
+            from concurrent.futures import ThreadPoolExecutor
+
+            if pool is not None:
+                pool.shutdown(wait=True)
+            pool = ThreadPoolExecutor(max_workers=jobs, thread_name_prefix="z3")
+            self._pool, self._pool_jobs = pool, jobs
+        return list(pool.map(fn, items))
+
+    def close(self) -> None:
+        pool = getattr(self, "_pool", None)
+        if pool is not None:
+            pool.shutdown(wait=True)
+            self._pool = None
+        with self._lock:
+            for session in self._all_sessions:
+                session.close()
+            self._all_sessions.clear()
+        self._local = threading.local()
+
+    def _env(self) -> dict[str, str]:
         env = os.environ.copy()
         if self.lib_dir:
             existing = env.get("LD_LIBRARY_PATH", "")
             env["LD_LIBRARY_PATH"] = self.lib_dir + (":" + existing if existing else "")
+        return env
+
+    def _deadline(self) -> float:
+        return max(10.0, self.timeout_ms / 1000.0 + 10.0)
+
+    def _run(self, script: str) -> tuple[str, str]:
+        if self._session is not None:
+            out = self._session.query(script, self._deadline())
+            return ("unknown", "") if out is None else (out, "")
+        env = self._env()
         try:
             proc = subprocess.run(
                 [self.z3_path, "-in"],
@@ -621,12 +772,23 @@ class SolverBackend:
             bitvec_width=self.bitvec_width,
         )
         stdout, stderr = self._run(base)
+        session_live = self._session is not None and self._session.proc is not None
         status = stdout.strip().splitlines()[0].strip() if stdout.strip() else ""
         if status not in {"sat", "unsat", "unknown"}:
             raise SolverError(f"unexpected Z3 response: {stdout!r} {stderr!r}")
 
         if status == "unsat":
             return QueryResult("proved", [], output=stdout)
+        if status == "sat" and session_live:
+            # Same session, solver state kept: no second solve.
+            more = self._session.more("(get-model)", self._deadline())  # type: ignore[union-attr]
+            if more is not None:
+                model_stdout = stdout + more
+                return QueryResult("failed", parse_model(model_stdout, builder.origins), output=model_stdout)
+        if status == "unknown" and session_live:
+            more = self._session.more("(get-info :reason-unknown)", self._deadline())  # type: ignore[union-attr]
+            if more is not None:
+                return self._unknown_result(stdout + more, "")
         if status == "sat":
             model_stdout, model_stderr = self._run(base + "(get-model)\n")
             return QueryResult(
@@ -635,6 +797,10 @@ class SolverBackend:
                 output=model_stdout + model_stderr,
             )
         reason_stdout, reason_stderr = self._run(base + "(get-info :reason-unknown)\n")
+        return self._unknown_result(reason_stdout, reason_stderr)
+
+    @staticmethod
+    def _unknown_result(reason_stdout: str, reason_stderr: str) -> QueryResult:
         reason = None
         match = re.search(r":reason-unknown\s+\"?([^\s)\"]+)\"?", reason_stdout)
         if match:

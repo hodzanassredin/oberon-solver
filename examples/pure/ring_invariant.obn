@@ -1,0 +1,77 @@
+MODULE RingInvariant;
+
+(* Pure twin of examples/ring_invariant.obn.  RingInvariant is linked to the
+   type Ring by its name (<Type>Invariant, one VAR parameter of that type,
+   a body of ASSERTs).  Snapshots taken at entry give the 'old' values.
+   Pop's frame condition "r.data = old r.data" cannot be an ASSERT (Oberon-07
+   has no array comparison): it degrades to the helper SameData. *)
+
+CONST
+  Size = 16;
+
+TYPE
+  Data = ARRAY Size OF INTEGER;
+  Ring* = RECORD
+    data*: Data;
+    head*: INTEGER;
+    count*: INTEGER
+  END;
+
+PROCEDURE RingInvariant*(VAR r: Ring);
+BEGIN
+  ASSERT((r.count >= 0) & (r.count <= Size));
+  ASSERT((r.head >= 0) & (r.head < Size))
+END RingInvariant;
+
+(* Helper: a and b agree on every index. *)
+PROCEDURE SameData*(a, b: Data): BOOLEAN;
+VAR i: INTEGER; ok: BOOLEAN;
+BEGIN
+  ok := TRUE; i := 0;
+  WHILE ok & (i < Size) DO
+    ASSERT((0 <= i) & (i <= Size));
+    ok := a[i] = b[i];
+    i := i + 1
+  END
+  RETURN ok
+END SameData;
+
+PROCEDURE Push*(VAR r: Ring; x: INTEGER);
+VAR
+  tail, oldCount, oldHead: INTEGER;
+BEGIN
+  ASSERT(r.count < Size);
+  RingInvariant(r);
+  oldCount := r.count;
+  oldHead := r.head;
+  tail := (r.head + r.count) MOD Size;
+  ASSERT((tail >= 0) & (tail < Size));
+  r.data[tail] := x;
+  r.count := r.count + 1;
+  RingInvariant(r);
+  ASSERT(r.count = oldCount + 1);
+  ASSERT(r.head = oldHead);
+  ASSERT(r.data[(oldHead + oldCount) MOD Size] = x)
+END Push;
+
+PROCEDURE Pop*(VAR r: Ring; VAR x: INTEGER);
+VAR
+  oldHead, oldCount, oldX: INTEGER; oldData: Data;
+BEGIN
+  ASSERT(r.count > 0);
+  RingInvariant(r);
+  oldHead := r.head;
+  oldCount := r.count;
+  oldX := r.data[r.head];
+  oldData := r.data;
+  x := r.data[r.head];
+  r.head := (r.head + 1) MOD Size;
+  r.count := r.count - 1;
+  RingInvariant(r);
+  ASSERT(r.count = oldCount - 1);
+  ASSERT(r.head = (oldHead + 1) MOD Size);
+  ASSERT(x = oldX);
+  ASSERT(SameData(r.data, oldData))
+END Pop;
+
+END RingInvariant.

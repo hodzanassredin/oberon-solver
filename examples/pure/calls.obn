@@ -1,0 +1,24 @@
+MODULE Calls;
+
+(* Pure twin of examples/calls.obn: 'x0 := x' at entry is a snapshot, read
+   as 'old x' in the postcondition. *)
+
+PROCEDURE Inc*(VAR x: INTEGER);
+VAR x0: INTEGER;
+BEGIN
+  ASSERT(x >= 0);
+  x0 := x;
+  x := x + 1;
+  ASSERT(x = x0 + 1)
+END Inc;
+
+PROCEDURE Test*(VAR y: INTEGER);
+VAR y0: INTEGER;
+BEGIN
+  ASSERT(y >= 0);
+  y0 := y;
+  Inc(y);
+  ASSERT(y = y0 + 1)
+END Test;
+
+END Calls.

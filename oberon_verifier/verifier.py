@@ -359,6 +359,28 @@ def declaring_record(rec: RecordType, name: str) -> Optional[RecordType]:
 # ---------------------------------------------------------------------------
 
 
+_STMT_COUNTS: dict[int, tuple[list, int]] = {}
+
+
+def statement_count(body: list[Stmt]) -> int:
+    """Number of statements in *body*, nested ones included (cached)."""
+    key = id(body)
+    hit = _STMT_COUNTS.get(key)
+    if hit is not None and hit[0] is body:
+        return hit[1]
+    total = 0
+    for stmt in body:
+        total += 1
+        if isinstance(stmt, If):
+            total += sum(statement_count(b) for _, b in stmt.branches) + statement_count(stmt.else_body)
+        elif isinstance(stmt, Case):
+            total += sum(statement_count(b.body) for b in stmt.branches) + statement_count(stmt.else_body)
+        elif isinstance(stmt, (While, Repeat, For)):
+            total += statement_count(stmt.body)
+    _STMT_COUNTS[key] = (body, total)
+    return total
+
+
 def smt_not(term: str) -> str:
     return f"(not {term})"
 
@@ -467,6 +489,7 @@ class ProcedureVerifier:
         # outermost call site, so a procedure without failures is safe for
         # all of its inputs including everything it calls.
         self._inline_stack: list[str] = []
+        self._inline_spent = 0
         self._call_sites: list[Pos] = []
         self.root_proc = proc
         self.input_values: list[tuple[str, Type, Value, bool]] = []
@@ -2155,6 +2178,23 @@ class ProcedureVerifier:
 
     def exec_while_contract(self, stmt: While, state: State, contract: LoopContract) -> list[State]:
         invariants, body_rest = contract.invariants, contract.body
+        # --pure: no inferred ranking function was proved (reported once per
+        # loop, not once per path reaching it).
+        reported = self.__dict__.setdefault("_pure_termination", set())
+        if (
+            contract.variant is None
+            and stmt.loop_annotation is not None
+            and getattr(stmt.loop_annotation, "pure_no_variant", False)
+            and (stmt.pos.line, stmt.pos.col) not in reported
+        ):
+            reported.add((stmt.pos.line, stmt.pos.col))
+            self.add_unknown_obligation(
+                "termination",
+                stmt.pos,
+                "--pure: no ranking function found (tried simple candidates from the loop condition)",
+                label="loop termination",
+                description="loop terminates",
+            )
 
         # (1) Entry: the invariant must hold before the first iteration.
         for inv in invariants:
@@ -4898,6 +4938,15 @@ class ProcedureVerifier:
         return value
 
     MAX_INLINE_DEPTH = 8
+    # Inlining budget (safety mode), in statements of inlined callee bodies
+    # per analysed procedure.  A call that would exceed it is abstracted
+    # (abstract_call: a sound havoc of everything the callee may change,
+    # guarded by an abstraction selector, so dependent checks become
+    # UNKNOWN rather than FAIL, and PROVED stays sound).  Large callees are
+    # abstracted below the outermost level as well.  Without the budget,
+    # recursive-descent parsers (ORP/OJP) inline thousands of statements.
+    INLINE_BUDGET = 1000
+    MAX_INLINED_CALLEE_SIZE = 300
 
     def inline_call(
         self,
@@ -4958,6 +5007,24 @@ class ProcedureVerifier:
 
         if callee.name in self._inline_stack or len(self._inline_stack) >= self.MAX_INLINE_DEPTH:
             return self.abstract_call(callee, args, actual_values, wrapper, call_pos)
+        size = statement_count(callee.body)
+        # A nested procedure is checked only where it is inlined (safety
+        # mode does not verify it on its own), so the budget never
+        # abstracts one: its checks would be lost.
+        nested = callee.parent is not None
+        if nested:
+            size = 0
+        if self._inline_stack and size > self.MAX_INLINED_CALLEE_SIZE:
+            return self.abstract_call(
+                callee, args, actual_values, wrapper, call_pos,
+                why=f"callee too large to inline ({size} statements)",
+            )
+        if self._inline_spent + size > self.INLINE_BUDGET:
+            return self.abstract_call(
+                callee, args, actual_values, wrapper, call_pos,
+                why=f"inlining budget of {self.INLINE_BUDGET} statements exhausted",
+            )
+        self._inline_spent += size
 
         shared = [name for name in self.shared_names(callee) if name in env]
         missing = [name for name in callee.outer if name not in env]
@@ -5060,10 +5127,40 @@ class ProcedureVerifier:
         actual_values: list[Value],
         state: State,
         call_pos: Pos,
+        why: str = "recursion or depth limit",
     ) -> Optional[Value]:
-        """A call that is not inlined: havoc everything it may change."""
+        """A call that is not inlined: havoc everything it may change.
+
+        Annotated preconditions of the callee are still checked here (the
+        callee's own run assumes them)."""
+        if callee.contract.requires:
+            child_env: dict[str, Value] = {
+                name: state.env[name] for name in self.shared_names(callee) if name in state.env
+            }
+            for formal, value in zip(callee.params, actual_values):
+                child_env[formal.name] = value
+            saved_proc = self.proc
+            self.proc = callee
+            try:
+                terms = []
+                for idx, req in enumerate(callee.contract.requires, 1):
+                    value = self.eval_expr(
+                        req, child_env, state.assumptions, emit_obligations=False, spec=True, consts=callee.consts
+                    )
+                    terms.append((idx, self.require_bool(value, req, f"precondition #{idx} of {callee.name}")))
+            finally:
+                self.proc = saved_proc
+            for idx, term in terms:
+                self.add_obligation(
+                    "precondition",
+                    call_pos,
+                    state.assumptions,
+                    term,
+                    label=f"precondition #{idx} of {callee.name}",
+                    description=f"call of {callee.name}: requires clause #{idx}",
+                )
         selector = self.new_abstraction(
-            f"call of {callee.name} at line {call_pos.line} not inlined (recursion or depth limit)"
+            f"call of {callee.name} at line {call_pos.line} not inlined ({why})"
         )
         state.assumptions.append(selector)
         for name in sorted(callee.modified_globals):
@@ -5437,6 +5534,37 @@ def _unknown_bridge_result(
     )
 
 
+def solver_jobs() -> int:
+    """Parallel Z3 queries (OBERON_VERIFIER_JOBS, default: up to 8)."""
+    import os
+
+    raw = os.environ.get("OBERON_VERIFIER_JOBS", "")
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, min(8, os.cpu_count() or 1))
+
+
+def _solve_all(
+    solver: SolverBackend,
+    proof_engine: Optional[ProofEngine],
+    builder: SMTBuilder,
+    obligations: list[Obligation],
+) -> list[ObligationResult]:
+    """Solve *obligations* in order.  Without a proof engine (safety mode,
+    --bitvec) the Z3 queries are independent and read the builder only, so
+    they run on several threads, each with its own Z3 session; the results
+    are the same as sequential solving (same queries, same order)."""
+    jobs = solver_jobs()
+    if (
+        proof_engine is not None
+        or jobs <= 1
+        or len(obligations) < 8
+        or not getattr(solver, "incremental", False)
+    ):
+        return [_solve_obligation(solver, proof_engine, builder, ob) for ob in obligations]
+    return solver.parallel_map(lambda ob: _solve_obligation(solver, None, builder, ob), obligations, jobs)
+
+
 def _solve_obligation(
     solver: SolverBackend,
     proof_engine: Optional[ProofEngine],
@@ -5736,10 +5864,7 @@ def verify_module(
             where = f" (line {exc.line})" if exc.line else ""
             skipped.append((report_name, exc.message + where))
             return
-        results = [
-            _solve_obligation(solver, proof_engine, builder, obligation)
-            for obligation in obligations
-        ]
+        results = _solve_all(solver, proof_engine, builder, obligations)
         reports.append(
             ProcedureReport(
                 report_name,

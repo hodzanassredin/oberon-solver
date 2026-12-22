@@ -1,0 +1,15 @@
+MODULE Functions;
+
+(* Pure twin of examples/function.obn: the local returned by RETURN is read
+   as 'result' in the trailing ASSERT. *)
+
+PROCEDURE AddOne*(x: INTEGER): INTEGER;
+VAR r: INTEGER;
+BEGIN
+  ASSERT(x >= 0);
+  r := x + 1;
+  ASSERT(r = x + 1)
+  RETURN r
+END AddOne;
+
+END Functions.

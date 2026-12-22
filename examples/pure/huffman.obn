@@ -1,0 +1,115 @@
+MODULE Huffman;
+
+(* Pure twin of examples/rattle/huffman.obn: contracts are leading and
+   trailing ASSERTs, every decreases is inferred. *)
+
+(* RFC 1951, 3.2.2: a prefix code given by the code lengths of its symbols
+   (length 0: the symbol has no code).  Ported from Rattle's
+   examples/zlib/format/src/huffman.rt, steps 1 and 2:
+
+     count(ls, n)       how many symbols have length n
+     bl_count(ls, b)    0 for b = 0, else count(ls, b)
+     next_code(ls, 0)   = 0
+     next_code(ls, b+1) = (next_code(ls, b) + bl_count(ls, b)) * 2
+
+   CountFrom, BlCountSpec and NextFrom are the specification twin (Rattle's
+   specs/Huffman.antt), written as ordinary Oberon-07 folds.  A fold starts
+   from an arbitrary state, so a loop invariant can say "finishing the fold
+   from here gives the answer".
+
+   Rattle's Fits precondition is "at most 320 symbols, every length <= 15";
+   next_code needs only the first half here.  Rattle computes in 64-bit
+   usize, where nothing can overflow; here INTEGER is 32-bit, and the proof
+   bounds next_code(ls, b) by 640 * (2^b - 1).  Each twin fold also stops
+   if its state would leave the range where its step cannot overflow
+   (CountFrom: c < MaxInt; NextFrom: code < 2^24 and a count in
+   0 .. MaxSyms).  The implementation proves that this never happens:
+   unfolding the fold by one step requires the guard. *)
+
+CONST
+  MaxSyms = 320;          (* Rattle's Fits: length ls <= 320 *)
+  MaxBits = 15;
+  MaxInt = 2147483647;
+  CodeCap = 16777216;     (* 2^24 *)
+
+(* Twin of count: c0 plus the number of k in i0 .. LEN(ls) - 1 with
+   ls[k] = n. *)
+PROCEDURE CountFrom*(ls: ARRAY OF INTEGER; n, i0, c0: INTEGER): INTEGER;
+VAR i, c: INTEGER;
+BEGIN
+  i := i0; c := c0;
+  WHILE (0 <= i) & (i < LEN(ls)) & (c < MaxInt) DO
+    ASSERT(TRUE);
+    c := c + ORD(ls[i] = n);
+    i := i + 1
+  END
+  RETURN c
+END CountFrom;
+
+(* Twin of bl_count: for b = 0 the fold starts at index -1, where it
+   stops at once with 0. *)
+PROCEDURE BlCountSpec*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR r: INTEGER;
+BEGIN
+  r := CountFrom(ls, b, -ORD(b = 0), 0)
+  RETURN r
+END BlCountSpec;
+
+(* Twin of next_code, folded from (b0, code0) up to len. *)
+PROCEDURE NextFrom*(ls: ARRAY OF INTEGER; len, b0, code0: INTEGER): INTEGER;
+VAR b, code: INTEGER;
+BEGIN
+  b := b0; code := code0;
+  WHILE (b < len) & (0 <= code) & (code < CodeCap)
+      & (0 <= BlCountSpec(ls, b)) & (BlCountSpec(ls, b) <= MaxSyms) DO
+    ASSERT(TRUE);
+    code := (code + BlCountSpec(ls, b)) * 2;
+    b := b + 1
+  END
+  RETURN code
+END NextFrom;
+
+(* Step 0: how many symbols have the length n. *)
+PROCEDURE Count*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
+VAR i, c: INTEGER;
+BEGIN
+  i := 0; c := 0;
+  WHILE i < LEN(ls) DO
+    ASSERT((0 <= i) & (i <= LEN(ls)) & (0 <= c) & (c <= i));
+    ASSERT(CountFrom(ls, n, i, c) = CountFrom(ls, n, 0, 0));
+    IF ls[i] = n THEN c := c + 1 END;
+    i := i + 1
+  END;
+  ASSERT(c = CountFrom(ls, n, 0, 0));
+  ASSERT((0 <= c) & (c <= LEN(ls)))
+  RETURN c
+END Count;
+
+(* Step 1: how many codes have each length. *)
+PROCEDURE BlCount*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR r: INTEGER;
+BEGIN
+  IF b = 0 THEN r := 0 ELSE r := Count(ls, b) END;
+  ASSERT(r = BlCountSpec(ls, b));
+  ASSERT((0 <= r) & (r <= LEN(ls)))
+  RETURN r
+END BlCount;
+
+(* Step 2: the least code of each length. *)
+PROCEDURE NextCode*(ls: ARRAY OF INTEGER; len: INTEGER): INTEGER;
+VAR b, code: INTEGER;
+BEGIN
+  ASSERT((LEN(ls) <= MaxSyms) & (0 <= len) & (len <= MaxBits));
+  b := 0; code := 0;
+  WHILE b < len DO
+    ASSERT((0 <= b) & (b <= len) & (0 <= code) & (code <= 640 * (LSL(1, b) - 1)));
+    ASSERT(NextFrom(ls, len, b, code) = NextFrom(ls, len, 0, 0));
+    code := (code + BlCount(ls, b)) * 2;
+    b := b + 1
+  END;
+  ASSERT(code = NextFrom(ls, len, 0, 0));
+  ASSERT((0 <= code) & (code <= 640 * 32767))
+  RETURN code
+END NextCode;
+
+END Huffman.

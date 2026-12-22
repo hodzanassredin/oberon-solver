@@ -85,6 +85,24 @@ def _parse_with_layers(source: str, layers: list[str]):
     return module
 
 
+def _pure_notes(info) -> list[str]:
+    notes: list[str] = []
+    for tname, pname in info.invariant_links:
+        notes.append(f"pure: type {tname} has invariant procedure {pname} (naming convention)")
+    for c in info.clauses:
+        if c.role == "check":
+            notes.append(f"pure: {c.proc} line {c.line}: ASSERT({c.text}) stays a local check ({c.reason})")
+        else:
+            notes.append(f"pure: {c.proc} line {c.line}: {c.role}: {c.text}")
+    for loop in info.loops:
+        where = f"{loop.proc} line {loop.stmt.pos.line}"
+        if loop.chosen is not None:
+            notes.append(f"pure: {where}: decreases {loop.chosen} (inferred, proved)")
+        else:
+            notes.append(f"pure: {where}: no ranking function proved; termination UNKNOWN")
+    return notes
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="oberon-verifier",
@@ -215,7 +233,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         action="store_true",
         help="safety mode: also list the checks that are proved",
     )
+    parser.add_argument(
+        "--pure",
+        action="store_true",
+        help=(
+            "pure Oberon-07: no (*@ *) annotations; contracts come from code by "
+            "convention (leading ASSERTs = requires, trailing = ensures, local "
+            "snapshots = old, <T>Inv procedures = type invariants, inferred decreases)"
+        ),
+    )
     args = parser.parse_args(argv)
+    if args.pure and (args.safety or args.annotations):
+        parser.error("--pure cannot be combined with --safety or --annotations")
     if args.safety and args.bitvec_width is not None:
         parser.error("--safety models 32-bit INTEGER itself and cannot be combined with --bitvec")
     if args.check_overflow and args.bitvec_width is not None:
@@ -319,17 +348,36 @@ def main(argv: Optional[list[str]] = None) -> int:
                 overall_ok = False
             continue
         try:
-            module = _parse_with_layers(source, args.annotations)
-            info = analyze_module(module, filename, stub_dirs=args.stubs, lenient=args.keep_going)
-            report = verify_module(
-                info,
-                solver=solver,
-                timeout_ms=args.timeout_ms,
-                agent=agent,
-                agent_timeout_ms=args.agent_timeout_ms,
-                check_overflow=args.check_overflow,
-                keep_going=args.keep_going,
-            )
+            if args.pure:
+                from .pure import verify_pure
+
+                report, pure_info = verify_pure(
+                    source,
+                    filename,
+                    analyze_kwargs={"stub_dirs": args.stubs, "lenient": args.keep_going},
+                    verify_kwargs={
+                        "solver": solver,
+                        "timeout_ms": args.timeout_ms,
+                        "agent": agent,
+                        "agent_timeout_ms": args.agent_timeout_ms,
+                        "check_overflow": args.check_overflow,
+                        "keep_going": args.keep_going,
+                    },
+                )
+                for note in _pure_notes(pure_info):
+                    report.notes.append(note)
+            else:
+                module = _parse_with_layers(source, args.annotations)
+                info = analyze_module(module, filename, stub_dirs=args.stubs, lenient=args.keep_going)
+                report = verify_module(
+                    info,
+                    solver=solver,
+                    timeout_ms=args.timeout_ms,
+                    agent=agent,
+                    agent_timeout_ms=args.agent_timeout_ms,
+                    check_overflow=args.check_overflow,
+                    keep_going=args.keep_going,
+                )
         except VerifierError as exc:
             if exc.line:
                 print(f"{filename}:{exc.line}:{exc.col}: error: {exc.message}", file=sys.stderr)

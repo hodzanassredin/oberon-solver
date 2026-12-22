@@ -7,6 +7,8 @@ procedure types with contracts, and string constants (see "Second round"
 below for what changed).  The third round added arrays of records, type
 tests on VAR record parameters, handwritten interfaces for system modules,
 and fixed the performance problems of the safety runs (see "Third round").
+The fourth round added an inlining budget, a shared Z3 session per thread
+and parallel solving (see "Fourth round: inlining budget and Z3 sessions").
 The corpus has three parts:
 
 * **po**: Project Oberon 2013 `Sources/` and `Lola/Sources`.
@@ -38,12 +40,19 @@ corpus a file belongs to (`corpus_layer/stubs/po`, `corpus_layer/stubs/oberonc`,
 chosen by a path component), so that same-named modules of different corpora
 (`Files`, `Input`) do not shadow each other.
 
-| corpus  | modules | procedures | analysable (1st) | analysable (2nd) | analysable (3rd, now) | lines  | lines (1st) | lines (2nd) | lines (3rd, now) |
-|---------|--------:|-----------:|------:|------:|------:|-------:|------:|------:|------:|
-| po      | 48      | 623        | 278   | 305   | 449   | 8054   | 2662  | 2949  | 4984  |
-| obnc    | 28      | 138        | 136   | 137   | 138   | 1037   | 1001  | 1004  | 1037  |
-| oberonc | 19      | 270        | 87    | 98    | 244   | 4951   | 1021  | 1257  | 3990  |
-| **all** | 95      | 1031       | **501 (48.6%)** | **540 (52.4%)** | **831 (80.6%)** | 14042 | **4684 (33.4%)** | **5210 (37.1%)** | **10011 (71.3%)** |
+| corpus  | modules | procedures | analysable (1st) | analysable (2nd) | analysable (3rd) | analysable (4th, now) | lines  | lines (1st) | lines (2nd) | lines (3rd) | lines (4th, now) |
+|---------|--------:|-----------:|------:|------:|------:|------:|-------:|------:|------:|------:|------:|
+| po      | 48      | 623        | 278   | 305   | 449   | 456   | 8054   | 2662  | 2949  | 4984  | 5323  |
+| obnc    | 28      | 138        | 136   | 137   | 138   | 138   | 1037   | 1001  | 1004  | 1037  | 1037  |
+| oberonc | 19      | 270        | 87    | 98    | 244   | 252   | 4951   | 1021  | 1257  | 3990  | 4536  |
+| **all** | 95      | 1031       | **501 (48.6%)** | **540 (52.4%)** | **831 (80.6%)** | **846 (82.1%)** | 14042 | **4684 (33.4%)** | **5210 (37.1%)** | **10011 (71.3%)** | **10896 (77.6%)** |
+
+The fourth round gained 15 procedures and lost none (same files, same 20 s
+per procedure): the recursive-descent core of the two compilers (ORP and OJP
+`term`, `SimpleExpression`, `expression0`, `StatSequence`, `ProcedureDecl`,
+`Module`, `Compile`: 7 + 7) and OJG `For2`. They were all symbolic-execution
+timeouts. The census has 1 timeout left (Stars `Restore`; it was 16), and the
+full census takes 1.6 minutes (it was 9.4).
 
 The third round gained 291 procedures and lost none (same files, 20 s per
 procedure).  By the blocker each procedure had before: 134 the `ClassFormat`
@@ -74,8 +83,10 @@ files: they are interfaces, used as stubs. Most obnc library modules are
 implemented in C, and their `.obn` bodies are short or empty. That is why the
 obnc share is so high.
 
-Remaining blockers after the third round (first error per procedure), from
-the census output:
+Remaining blockers after the fourth round are those of the third round
+(first error per procedure, from the census output), except the timeouts:
+the row "symbolic execution over 20 s" is down from 16 to 1 (Stars
+`Restore`).  Third-round table:
 
 | count | blocker |
 |------:|---------|
@@ -129,6 +140,10 @@ one procedure at a time, with a 90 s limit per procedure.
 | oberonc `OJS` (3rd round, arrays of records) | 10 / 20 | 45 | 10 | 8 | by reading the code |
 | oberonc `OJB` + layer (3rd round, ClassFormat stub) | 23 / 26, body included (3 timeouts) | 358 | 15 | 53 | by reading the code |
 | PO `Texts` (3rd round) | 33 / 35, body included (1 timeout) | 496 | 163 | 257 | by reading the code |
+| obnc `Strings` (4th round) | 9 / 9   | 78  | 26 | 19  | 26/26 FAIL CONFIRMED by OBNC (unchanged) |
+| oberonc `Strings` (4th round) | 15 / 15 | 105 | 14 | 122 | 14/14 FAIL CONFIRMED by OBNC (unchanged) |
+| oberonc `OJB` + layer (4th round, budget + Z3 sessions) | **26 / 26**, body included (0 timeouts) | 1045 | 15 | 291 | by reading the code; the same 15 FAILs |
+| PO `Texts` (4th round) | 33 / 35, body included (1 timeout) | 496 | 163 | 257 | unchanged |
 
 Second-round runs use `scripts/corpus_safety.py` (one procedure at a time,
 90 s each, `--stubs` as before, PO sources as stubs for Texts). The obnc and
@@ -311,18 +326,86 @@ non-NIL scope chain). The tool does not have those yet.
     counts as before, and every FAIL is still confirmed by OBNC (26/26 and
     14/14).
 
+## Fourth round: inlining budget and Z3 sessions
+
+Two of the gaps of the third round (below) were performance problems.
+
+* **Inlining budget** (`ProcedureVerifier.INLINE_BUDGET`,
+  `MAX_INLINED_CALLEE_SIZE` in `verifier.py`).  Safety mode inlines
+  callees up to 8 levels deep.  Now each analysed procedure may inline at
+  most 1000 statements of callee bodies in total.  Below the outermost
+  level, a callee larger than 300 statements is not inlined.  A call over
+  either limit goes to `abstract_call`, the havoc abstraction that
+  recursion already used.  It havocs the module variables, heap, memory
+  and `VAR` arguments that the callee may change, and gives a fresh
+  result, all guarded by an abstraction selector.  A check that depends
+  on such a call is UNKNOWN ("call of X at line N not inlined (inlining
+  budget ...)"), never an exact FAIL, and a PROVED check stays sound,
+  because the havoc over-approximates the callee.  Two soundness details:
+  * `abstract_call` now checks the callee's annotated `requires` at the
+    call.  Before, it did not, and recursive calls in safety mode skipped
+    them.
+  * Nested procedures are never abstracted by the budget: safety mode
+    checks them only where they are inlined, so abstracting them would
+    lose their checks.
+
+  The checks inside an abstracted top-level callee are reported by that
+  callee's own run, which uses unconstrained inputs.
+  `tests/test_budget.py` covers all of this: an abstracted call makes an
+  out-of-bounds index UNKNOWN instead of FAIL, an in-bounds one UNKNOWN
+  instead of PROVED, and the precondition is still checked.
+* **Z3 session** (`Z3Session` in `smt.py`).  One `z3 -in` process per
+  thread replaces a process per query.  `(reset)` runs before each query,
+  so every query sees only its own script.  After `sat`, the model is
+  read in the same session (`(get-model)`), and after `unknown` the
+  reason is read the same way.  Before, each of these re-ran the whole
+  query in a new process.  A query that exceeds its deadline kills the
+  process, and the next query starts a new one.
+  `OBERON_VERIFIER_Z3_PROCESS=1` restores one process per query.
+* **Parallel solving.**  Without a proof engine (safety mode and
+  `--bitvec`), the obligations of a procedure are independent queries
+  over a read-only builder.  They are solved on up to 8 threads, each with
+  its own session (`OBERON_VERIFIER_JOBS=N`).  The results come back in
+  the original order.  The unit tests run in 66 s (about 2 minutes
+  before).
+
+Profiling OJB `Import` showed that per-process cost was not the main
+problem.  Before the budget it had 4000-8000 obligations, because
+`InType`/`OutType` were inlined everywhere.  With the budget it has 270 (193
+proved, 77 UNKNOWN), and Z3 time is about 90 s of 150 s on one thread.
+Results with a single session and with parallel sessions are identical. The
+run times:
+
+| run | before | now |
+|---|---|---|
+| census, ORP + OJP (81 procedures) | 4 min 53 s, 14 timeouts | 27 s, 0 timeouts |
+| census, whole corpus | 9.4 min, 16 timeouts | 1.6 min, 1 timeout (Stars `Restore`) |
+| safety, OJB `Import` alone | over 90 s (timeout); 221 s with the budget only | 38 s |
+| safety, OJB + layer, all 26 procedures | 3 timeouts (`Import`, `InType`, `OutType`) | 1 min 45 s, 0 timeouts |
+| safety, obnc / oberonc `Strings` | 78/26/19, 105/14/122 | the same counts; 26/26 and 14/14 FAILs confirmed by OBNC |
+
+Precision trade-off.  OJB grew from 358 to 1045 proved checks and from 53
+to 291 UNKNOWN.  The 3 procedures that are new in the run account for most
+of it: 238 of the 291 UNKNOWN are in `Import`/`InType`/`OutType`, mostly
+checks after an abstracted call.  The FAIL list is unchanged (rows 7-10 and
+17).  Texts did not change.  Its only timeout, `WriteClock`, is one large
+procedure with no calls to abstract.  With a 450 s limit it finishes in
+3 min 45 s.
+
 ## Gaps found by the run
 
 * **The recursive-descent core of the compilers** (ORP/OJP `expression0`,
-  `term`, `StatSequence`, `ProcedureDecl`, `Module`; 14 procedures) still
-  exceeds 20 s.  Their callees are inlined up to 8 levels deep, and each
-  level is a large procedure, so inlining blows up.  A size budget that
-  abstracts large callees (a sound havoc with an abstraction selector)
-  would trade precision for coverage.
-* **Z3 per obligation**: OJB `Import`/`InType`/`OutType` and Texts
-  `WriteClock` analyse in seconds, but they have thousands of obligations.
-  Each obligation runs its own Z3 process, so the 90 s limit is not enough.
-  An incremental solver session (push/pop) would remove the process cost.
+  `term`, `StatSequence`, `ProcedureDecl`, `Module`; 14 procedures)
+  exceeded 20 s in the third round.  **Resolved in the fourth round** by
+  the inlining budget.  The price is precision: checks after an
+  abstracted call are UNKNOWN.
+* **Z3 per obligation**: OJB `Import`/`InType`/`OutType` exceeded 90 s.
+  **Resolved in the fourth round** (budget, Z3 session, parallel solving:
+  `Import` takes 38 s).  Texts `WriteClock` still exceeds 90 s (it takes
+  3 min 45 s): it is one large procedure, and the budget does not apply.  A real push/pop session
+  that shares the declarations and the path prefix between the
+  obligations of one procedure is still open; the current session only
+  saves process starts and repeated solving.
 * **Graphics/GraphicFrames interfaces** (Curves, Draw, MacroTool): their
   sources do not parse (inline data, and an anonymous procedure type in a
   parameter list), and the interface is large (about 40 procedures, method
