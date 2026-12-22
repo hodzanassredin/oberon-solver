@@ -20,6 +20,10 @@ M5 stage 1 done (ADR `docs/adr/0005-m5-record-arrays.md`): arrays of records (co
 `ArrVal.cols`), record `IS`/type guards; 16/41 examples byte-identical. Helpers, heap,
 procedure variables, Reach, object invariants, SYSTEM, stubs, `--pure` and the multi-stage
 solver sequence remain in M5.
+M5 stages 0 and 2 done (ADR `docs/adr/0006-m5-helpers.md`): record fields walked in
+declaration order; helpers and spec functions (`define-fun-rec`, `helper_equivalence`,
+helper-dependency downgrade, unfold-once retry in `Solver.Check`); 24/41 examples
+byte-identical. Heap, SYSTEM, stubs and `--pure` remain.
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

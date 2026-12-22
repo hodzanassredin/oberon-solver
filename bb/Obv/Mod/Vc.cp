@@ -8,14 +8,15 @@ MODULE ObvVc;
 	Термы — строки, как в Python; имена констант — ObvSmt.SmtBuilder.
 
 	M5, этап 1 (ADR 0005): массивы записей (ArrVal.cols), IS и охраны записей.
+	M5, этап 2 (ADR 0006): спецификационные функции и помощники (define-fun-rec,
+	helper_equivalence, ApplyHelperDependencies).
 	Нет пока (см. unsupported): указатели и куча, процедурные переменные,
-	SYSTEM, SET и REAL, строки, спецификационные функции
-	и помощники (define-fun-rec), импорт, --pure, --safety. Встретив такое,
+	SYSTEM, SET и REAL, строки, импорт, --pure, --safety. Встретив такое,
 	генератор запоминает причину (Unsupported) и прекращает работу.
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
-		ObvScopes, ObvRoles, S := ObvSmt;
+		ObvScopes, ObvRoles, ObvHelpers, S := ObvSmt;
 
 	CONST
 		intMin = -2147483648; intMax = 2147483647;
@@ -52,7 +53,9 @@ MODULE ObvVc;
 			name-: Str;
 			moduleBody-: BOOLEAN;
 			obligations-: A.List;	(** of Obligation *)
-			builder-: S.SmtBuilder
+			builder-: S.SmtBuilder;
+			procName-: Str;	(** proc.name (без варианта) *)
+			helpersUsed-: Map	(** helpers_used *)
 		END;
 
 		Result* = POINTER TO RECORD
@@ -70,7 +73,9 @@ MODULE ObvVc;
 			oldEnv: Map;
 			qCounter, forCounter: INTEGER;
 			overflow: BOOLEAN;
-			dyn: Map	(* имя параметра -> T.Record *)
+			dyn: Map;	(* имя параметра -> T.Record *)
+			helpersUsed: Map;	(* множество имён помощников *)
+			specStack: Names	(* _spec_call_stack *)
 		END;
 
 		Ctx = POINTER TO RECORD
@@ -852,6 +857,116 @@ MODULE ObvVc;
 		RETURN res
 	END UserCall;
 
+	PROCEDURE (v: Verifier) EvalDerivedLoop (fn: C.SpecFunction; bodyEnv: Map; vals: A.List; e: A.CallExpr): Value, NEW;
+	(* eval_derived_loop: вызов помощника с одним WHILE — define-fun-rec h_F_loop *)
+		VAR loop: ObvHelpers.DerivedLoop; fname, sym, cond, res, body: Str; fnames, fsorts, updates, scratch, args: Names;
+			env: Map; i: INTEGER; prm: T.Param; t: T.Type; b: Builder; c: Ctx; val: Value; nParams: INTEGER;
+
+		PROCEDURE Term (x: A.Expr): Str;
+			VAR r: Value;
+		BEGIN
+			r := v.Eval(x, env, scratch, c);
+			IF ~Ok() THEN RETURN New("0") END;
+			IF ~(r IS Scalar) THEN Fail("derived definition must be scalar", x.line, x.col); RETURN New("0") END;
+			RETURN r(Scalar).term
+		END Term;
+
+	BEGIN
+		IF (fn.derivedLoop = NIL) OR ~(fn.derivedLoop IS ObvHelpers.DerivedLoop) THEN
+			Fail("helper has no definition", e.line, e.col); RETURN Dummy()
+		END;
+		loop := fn.derivedLoop(ObvHelpers.DerivedLoop);
+		fname := Cat("h_", fn.name^, "_loop", "", "");
+		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
+		IF v.b.Fun(fname^) = NIL THEN
+			fnames := A.NewNames(); fsorts := A.NewNames(); env := ObvMap.New();
+			FOR i := 0 TO fn.params.len - 1 DO
+				prm := fn.params.Get(i)(T.Param);
+				IF loop.loopParams.Index(prm.name^) >= 0 THEN
+					sym := Cat("h_", fn.name^, "_p_", prm.name^, "");
+					fnames.Add(sym); fsorts.Add(Sort(prm.type));
+					IF prm.type IS T.Array THEN
+						fnames.Add(Cat(sym^, "_len", "", "", "")); fsorts.Add(New("Int"));
+						env.Put(prm.name^, NewArr(sym, Cat(sym^, "_len", "", "", ""), prm.type))
+					ELSE env.Put(prm.name^, NewScalar(sym, prm.type))
+					END
+				END
+			END;
+			nParams := fnames.len;
+			FOR i := 0 TO loop.loopVars.len - 1 DO
+				t := loop.loopVarTypes.Get(i)(T.Type);
+				sym := Cat("h_", fn.name^, "_v_", loop.loopVars.Get(i)^, "");
+				fnames.Add(sym); fsorts.Add(Sort(t)); env.Put(loop.loopVars.Get(i)^, NewScalar(sym, t))
+			END;
+			v.b.SetFun(fname^, fnames, fsorts, Sort(fn.ret), New(""));
+			scratch := A.NewNames();
+			cond := Term(loop.cond);
+			updates := A.NewNames();
+			FOR i := 0 TO loop.updates.len - 1 DO updates.Add(Term(loop.updates.Get(i)(A.Expr))) END;
+			res := Term(loop.result);
+			IF ~Ok() THEN RETURN Dummy() END;
+			b := ObvStr.NewBuilder(); b.Add("(ite "); b.AddStr(cond); b.Add(" ("); b.AddStr(fname);
+			FOR i := 0 TO nParams - 1 DO b.Char(" "); b.AddStr(fnames.Get(i)) END;
+			FOR i := 0 TO updates.len - 1 DO b.Char(" "); b.AddStr(updates.Get(i)) END;
+			b.Add(") "); b.AddStr(res); b.Char(")");
+			body := b.Done();
+			v.b.SetFun(fname^, fnames, fsorts, Sort(fn.ret), body)
+		END;
+		args := A.NewNames();
+		FOR i := 0 TO fn.params.len - 1 DO
+			prm := fn.params.Get(i)(T.Param);
+			IF loop.loopParams.Index(prm.name^) >= 0 THEN
+				val := vals.Get(i)(Value);
+				IF val IS ArrVal THEN args.Add(val(ArrVal).term); args.Add(val(ArrVal).length)
+				ELSE args.Add(TermOf(val))
+				END
+			END
+		END;
+		scratch := A.NewNames();
+		FOR i := 0 TO loop.init.len - 1 DO
+			val := v.Eval(loop.init.Get(i)(A.Expr), bodyEnv, scratch, c);
+			IF ~Ok() THEN RETURN Dummy() END;
+			args.Add(TermOf(val))
+		END;
+		b := ObvStr.NewBuilder(); b.Char("("); b.AddStr(fname);
+		FOR i := 0 TO args.len - 1 DO b.Char(" "); b.AddStr(args.Get(i)) END;
+		b.Char(")");
+		RETURN NewScalar(b.Done(), fn.ret)
+	END EvalDerivedLoop;
+
+	PROCEDURE (v: Verifier) EvalSpecFunction (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* eval_spec_function: подстановка тела (явного или выведенного) или define-fun-rec *)
+		VAR fn: C.SpecFunction; x: ANYPTR; i: INTEGER; prm: T.Param; val, res: Value; vals: A.List; bodyEnv: Map;
+			arg: A.Expr; bc: Ctx;
+	BEGIN
+		x := v.m.specFunctions.Get(e.callee(A.Ident).name^);
+		IF x = NIL THEN Fail("undefined specification function", e.line, e.col); RETURN Dummy() END;
+		fn := x(C.SpecFunction);
+		IF e.args.len # fn.params.len THEN Fail("specification function: wrong number of arguments", e.line, e.col); RETURN Dummy() END;
+		IF v.specStack.Index(fn.name^) >= 0 THEN
+			Fail("recursive specification function is not supported", e.line, e.col); RETURN Dummy()
+		END;
+		IF fn.kind^ = "helper" THEN v.helpersUsed.Put(fn.name^, NIL) END;
+		vals := A.NewList(); bodyEnv := ObvMap.New();
+		FOR i := 0 TO fn.params.len - 1 DO
+			prm := fn.params.Get(i)(T.Param); arg := e.args.Get(i)(A.Expr);
+			val := v.Eval(arg, env, asm, c);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF ~ValueMatches(prm.type, val) THEN
+				Fail("argument of specification function: unexpected type", arg.line, arg.col); RETURN Dummy()
+			END;
+			vals.Add(val); bodyEnv.Put(prm.name^, val)
+		END;
+		IF fn.body = NIL THEN RETURN v.EvalDerivedLoop(fn, bodyEnv, vals, e) END;
+		v.specStack.Add(fn.name);
+		bc := Cx(FALSE); bc.spec := TRUE; bc.allowSpec := TRUE; bc.consts := v.m.constants;
+		res := v.Eval(fn.body, bodyEnv, asm, bc);
+		v.specStack.Set(v.specStack.len - 1, New(""));	(* pop: имя не совпадёт ни с одной функцией *)
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF ~ValueMatches(fn.ret, res) THEN Fail("specification function returned an unexpected type", e.line, e.col); RETURN Dummy() END;
+		RETURN res
+	END EvalSpecFunction;
+
 	PROCEDURE (v: Verifier) FreshQ (): Str, NEW;
 		VAR b: Builder; n: Str;
 	BEGIN
@@ -1077,7 +1192,7 @@ MODULE ObvVc;
 				RETURN v.Builtin(e, args, asm, c.emit)
 			END;
 			IF v.m.specFunctions.Has(name^) & (c.allowSpec OR v.m.helperProcs.Has(name^)) THEN
-				Unsup("specification function / helper", e.line); RETURN Dummy()
+				RETURN v.EvalSpecFunction(e, env, asm, c)
 			END;
 			IF ~c.spec & env.Has(name^) & (Sm.VariableType(v.m, v.p, name) IS T.Proc) THEN
 				Unsup("procedure variable call", e.line); RETURN Dummy()
@@ -1293,7 +1408,11 @@ MODULE ObvVc;
 			b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1);
 			v.AddObligation(ens.line, ens.col, st.asm, term, b.Done())
 		END;
-		IF v.p.contract.helperEquivalence # NIL THEN Unsup("helper definition", v.p.line) END;
+		IF v.p.contract.helperEquivalence # NIL THEN
+			ens := v.p.contract.helperEquivalence;
+			term := RequireBool(v.Eval(ens, post, st.asm, SpecCx(v.oldEnv, res, NIL)), ens);
+			v.AddObligation(ens.line, ens.col, st.asm, term, New("code agrees with explicit definition"))
+		END;
 		v.CheckExitInvariants(st, res, line, col)
 	END CheckPostconditions;
 
@@ -1322,13 +1441,14 @@ MODULE ObvVc;
 			asm.Add(S.App("=", name, val.term));
 			RETURN NewArr(name, val.length, val.type)
 		| val: RecVal DO
-			fields := ObvMap.New(); same := TRUE;
-			FOR i := 0 TO val.fields.Slots() - 1 DO
-				IF val.fields.At(i, k, x, n) THEN
-					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.Add(k^);
+			fields := ObvMap.New(); same := TRUE; fl := Fields(val.type(T.Record));
+			FOR i := 0 TO fl.len - 1 DO	(* порядок объявления полей, как dict в Python (ADR 0006) *)
+				fd := fl.Get(i)(T.Field); x := val.fields.Get(fd.name^);
+				IF x # NIL THEN
+					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.AddStr(fd.name);
 					nv := v.NameLarge(x(Value), asm, b.Done()^);
 					IF nv # x THEN same := FALSE END;
-					fields.Put(k^, nv)
+					fields.Put(fd.name^, nv)
 				END
 			END;
 			IF same THEN RETURN val END;
@@ -2083,6 +2203,7 @@ MODULE ObvVc;
 	BEGIN
 		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
 		v.obligations := A.NewList(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
+		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames();
 		IF v.dyn = NIL THEN v.dyn := ObvMap.New() END;
 		RETURN v
 	END NewVerifier;
@@ -2108,8 +2229,9 @@ MODULE ObvVc;
 		ELSIF (val IS Scalar) OR (val IS ArrVal) THEN
 			z := ZeroOf(val.type); IF z # NIL THEN asm.Add(S.App("=", TermOf(val), z)) END
 		ELSIF val IS RecVal THEN
-			FOR i := 0 TO val(RecVal).fields.Slots() - 1 DO
-				IF val(RecVal).fields.At(i, k, x, n) THEN ZeroFacts(x(Value), asm) END
+			fl := Fields(val.type(T.Record));
+			FOR i := 0 TO fl.len - 1 DO
+				x := val(RecVal).fields.Get(fl.Get(i)(T.Field).name^); IF x # NIL THEN ZeroFacts(x(Value), asm) END
 			END
 		END
 	END ZeroFacts;
@@ -2233,6 +2355,7 @@ MODULE ObvVc;
 		VAR r: Report;
 	BEGIN
 		NEW(r); r.name := name; r.moduleBody := body; r.obligations := v.obligations; r.builder := v.b;
+		r.procName := v.p.name; r.helpersUsed := v.helpersUsed;
 		RETURN r
 	END NewReport;
 
@@ -2327,6 +2450,47 @@ MODULE ObvVc;
 		END
 	END Strengthening;
 
+	PROCEDURE ApplyHelperDependencies* (m: Sm.ModuleInfo; res: Result);
+	(** _apply_helper_dependencies после решателя: доказанные обязательства процедур,
+		опирающихся на непроверенный помощник, становятся unknown (транзитивно). *)
+		VAR bad: Map; names: Names; i, j, k: INTEGER; rep: Report; o: Obligation; changed, dep: BOOLEAN;
+	BEGIN
+		IF m.helperProcs.Count() = 0 THEN RETURN END;
+		bad := ObvMap.New(); names := C.Keys(m.helperProcs);
+		FOR i := 0 TO names.len - 1 DO
+			FOR j := 0 TO res.reports.len - 1 DO
+				rep := res.reports.Get(j)(Report);
+				IF ~rep.moduleBody & (rep.procName^ = names.Get(i)^) THEN
+					FOR k := 0 TO rep.obligations.len - 1 DO
+						IF rep.obligations.Get(k)(Obligation).status # S.proved THEN bad.Put(names.Get(i)^, NIL) END
+					END
+				END
+			END
+		END;
+		changed := TRUE;
+		WHILE changed DO
+			changed := FALSE;
+			FOR j := 0 TO res.reports.len - 1 DO
+				rep := res.reports.Get(j)(Report);
+				dep := FALSE;
+				IF rep.helpersUsed # NIL THEN
+					FOR i := 0 TO names.len - 1 DO
+						IF rep.helpersUsed.Has(names.Get(i)^) & bad.Has(names.Get(i)^) THEN dep := TRUE END
+					END
+				END;
+				IF dep THEN
+					FOR k := 0 TO rep.obligations.len - 1 DO
+						o := rep.obligations.Get(k)(Obligation);
+						IF o.status = S.proved THEN o.status := S.unknown END
+					END;
+					IF m.helperProcs.Has(rep.procName^) & ~bad.Has(rep.procName^) THEN
+						bad.Put(rep.procName^, NIL); changed := TRUE
+					END
+				END
+			END
+		END
+	END ApplyHelperDependencies;
+
 	PROCEDURE VerifyModule* (m: Sm.ModuleInfo; overflow: BOOLEAN): Result;
 	(** verify_module без решателя: отчёты с обязательствами в порядке Python. *)
 		VAR res: Result; recs: A.List; i: INTEGER; p: C.ProcInfo; x: ANYPTR;
@@ -2335,7 +2499,6 @@ MODULE ObvVc;
 		NEW(res); res.reports := A.NewList();
 		recs := CollectRecordTypes(m);
 		IF m.objectInvariants.len > 0 THEN Unsup("object invariants", 0) END;
-		IF m.helperProcs.Count() > 0 THEN Unsup("helper procedures", 0) END;
 		i := 0;
 		WHILE Ok() & (i < m.procOrder.len) DO
 			x := m.procs.Get(m.procOrder.Get(i)^); p := x(C.ProcInfo);

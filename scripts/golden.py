@@ -72,13 +72,16 @@ SEMA_SPECIAL = [
 	("stub__none", "tests/sema/UseDisplay.obn", []),
 ]
 SMT_GOLDEN = GOLDEN / "smt"
-# Examples fully covered by the CP verifier (ObvVc, M4): identical SMT text
-# and identical verdicts.  See docs/adr/0004-vc-and-goldens.md.
+# Examples fully covered by the CP verifier (ObvVc, M4-M5): identical SMT text
+# and identical verdicts.  See docs/adr/0004-vc-and-goldens.md, 0006.
 SMT_CASES = [
 	"examples__arrays", "examples__bad", "examples__bad_invariant", "examples__bad_loop",
 	"examples__bounded_buffer", "examples__calls", "examples__control_flow", "examples__fn_calls",
 	"examples__function", "examples__globals", "examples__loop", "examples__ring",
 	"examples__ring_invariant", "examples__record_arrays", "rattle__first_zero", "rattle__first_zero_bad",
+	# M5 stage 2 (ADR 0006): helpers, define-fun-rec, helper_equivalence
+	"examples__binary_search_spec", "rattle__adler32", "rattle__adler32_bad", "rattle__adler32_block_bad",
+	"rattle__huffman", "rattle__huffman_bad", "rattle__inflate", "rattle__inflate_bad",
 ]
 MODES = {"": [], "pure": ["--pure"], "rattle": ["--check-overflow"]}
 STATUS = {"PASS": "proved", "FAIL": "failed", "UNKNOWN": "unknown"}

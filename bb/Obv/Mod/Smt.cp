@@ -18,8 +18,16 @@ MODULE ObvSmt;
 
 		Box = POINTER TO RECORD s: Str END;
 
+		FunDef* = POINTER TO RECORD
+		(** fun_definitions[name] = (formals, ret_sort, body) *)
+			name-: Str;
+			fnames-, fsorts-: A.Names;
+			ret-, body-: Str
+		END;
+
 		SmtBuilder* = POINTER TO RECORD
 			decls-: ObvMap.Map;	(** имя -> сорт (Box) в порядке объявления *)
+			funs-: A.List;	(** FunDef в порядке вставки (как dict в Python) *)
 			counter: INTEGER
 		END;
 
@@ -129,7 +137,7 @@ MODULE ObvSmt;
 	PROCEDURE NewBuilder* (): SmtBuilder;
 		VAR b: SmtBuilder;
 	BEGIN
-		NEW(b); b.decls := ObvMap.New(); b.counter := 0;
+		NEW(b); b.decls := ObvMap.New(); b.funs := A.NewList(); b.counter := 0;
 		RETURN b
 	END NewBuilder;
 
@@ -198,23 +206,57 @@ MODULE ObvSmt;
 		RETURN out
 	END UsedNames;
 
-	PROCEDURE (b: SmtBuilder) Query* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
-	(** build_query(assumptions, goal, timeout) *)
-		VAR comb, used: A.Names; i: INTEGER; s, all: Builder; a: Str; v: ANYPTR;
+	PROCEDURE (b: SmtBuilder) Fun* (IN name: ARRAY OF CHAR): FunDef, NEW;
+		VAR i: INTEGER; f: FunDef;
 	BEGIN
-		comb := A.NewNames();
-		FOR i := 0 TO assumptions.len - 1 DO
-			a := assumptions.Get(i); IF a^ # "true" THEN comb.Add(a) END
-		END;
-		all := ObvStr.NewBuilder(); all.AddStr(And(comb)); all.Char(" "); all.AddStr(goal);
-		used := b.UsedNames(all.Done()^);
-		s := ObvStr.NewBuilder();
+		FOR i := 0 TO b.funs.len - 1 DO f := b.funs.Get(i)(FunDef); IF f.name^ = name THEN RETURN f END END;
+		RETURN NIL
+	END Fun;
+
+	PROCEDURE (b: SmtBuilder) SetFun* (IN name: ARRAY OF CHAR; fnames, fsorts: A.Names; ret, body: Str), NEW;
+	(** fun_definitions[name] := (...): новое имя — в конец, старое сохраняет место *)
+		VAR f: FunDef;
+	BEGIN
+		f := b.Fun(name);
+		IF f = NIL THEN NEW(f); f.name := ObvStr.New(name); b.funs.Add(f) END;
+		f.fnames := fnames; f.fsorts := fsorts; f.ret := ret; f.body := body
+	END SetFun;
+
+	PROCEDURE (b: SmtBuilder) Visit (IN chunk: ARRAY OF CHAR; seen: ObvMap.Map; out: A.List), NEW;
+		VAR words: ObvMap.Map; i: INTEGER; f: FunDef;
+	BEGIN
+		words := ObvMap.New(); Words(chunk, words);
+		FOR i := 0 TO b.funs.len - 1 DO
+			f := b.funs.Get(i)(FunDef);
+			IF ~seen.Has(f.name^) & words.Has(f.name^) THEN
+				seen.Put(f.name^, NIL); b.Visit(f.body^, seen, out); out.Add(f)
+			END
+		END
+	END Visit;
+
+	PROCEDURE (b: SmtBuilder) UsedFunctions* (IN text: ARRAY OF CHAR): A.List, NEW;
+	(** used_functions: функции, упомянутые в text, зависимости первыми *)
+		VAR out: A.List;
+	BEGIN
+		out := A.NewList();
+		IF b.funs.len > 0 THEN b.Visit(text, ObvMap.New(), out) END;
+		RETURN out
+	END UsedFunctions;
+
+	PROCEDURE Header (s: Builder; used: A.Names; b: SmtBuilder; timeoutMs: INTEGER);
+		VAR i: INTEGER; v: ANYPTR;
+	BEGIN
 		s.Add("(set-logic ALL)"); s.Char(0AX); s.Add("(set-option :produce-models true)"); s.Char(0AX);
 		IF timeoutMs > 0 THEN s.Add("(set-option :timeout "); s.Int(timeoutMs); s.Char(")"); s.Char(0AX) END;
 		FOR i := 0 TO used.len - 1 DO
 			v := b.decls.Get(used.Get(i)^);
 			s.Add("(declare-const "); s.AddStr(used.Get(i)); s.Char(" "); s.AddStr(v(Box).s); s.Char(")"); s.Char(0AX)
-		END;
+		END
+	END Header;
+
+	PROCEDURE Tail (s: Builder; comb: A.Names; goal: Str);
+		VAR i: INTEGER;
+	BEGIN
 		IF comb.len = 1 THEN s.Add("(assert "); s.AddStr(comb.Get(0)); s.Char(")"); s.Char(0AX)
 		ELSIF comb.len > 1 THEN
 			s.Add("(assert (and");
@@ -222,9 +264,134 @@ MODULE ObvSmt;
 			s.Add("))"); s.Char(0AX)
 		END;
 		s.Add("(assert (not "); s.AddStr(goal); s.Add("))"); s.Char(0AX);
-		s.Add("(check-sat)"); s.Char(0AX);
+		s.Add("(check-sat)"); s.Char(0AX)
+	END Tail;
+
+	PROCEDURE Combined (assumptions: A.Names): A.Names;
+		VAR comb: A.Names; i: INTEGER; a: Str;
+	BEGIN
+		comb := A.NewNames();
+		FOR i := 0 TO assumptions.len - 1 DO
+			a := assumptions.Get(i); IF a^ # "true" THEN comb.Add(a) END
+		END;
+		RETURN comb
+	END Combined;
+
+	PROCEDURE AllText (comb: A.Names; goal: Str): Str;
+		VAR all: Builder;
+	BEGIN
+		all := ObvStr.NewBuilder(); all.AddStr(And(comb)); all.Char(" "); all.AddStr(goal);
+		RETURN all.Done()
+	END AllText;
+
+	PROCEDURE (b: SmtBuilder) Query* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
+	(** build_query(assumptions, goal, timeout) *)
+		VAR comb: A.Names; i, j: INTEGER; s: Builder; all: Str; funs: A.List; f: FunDef;
+	BEGIN
+		comb := Combined(assumptions); all := AllText(comb, goal);
+		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		funs := b.UsedFunctions(all^);
+		FOR i := 0 TO funs.len - 1 DO
+			f := funs.Get(i)(FunDef);
+			s.Add("(define-fun-rec "); s.AddStr(f.name); s.Add(" (");
+			FOR j := 0 TO f.fnames.len - 1 DO
+				IF j > 0 THEN s.Char(" ") END;
+				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" "); s.AddStr(f.fsorts.Get(j)); s.Char(")")
+			END;
+			s.Add(") "); s.AddStr(f.ret); s.Char(" "); s.AddStr(f.body); s.Char(")"); s.Char(0AX)
+		END;
+		Tail(s, comb, goal);
 		RETURN s.Done()
 	END Query;
+
+	PROCEDURE HasBinder (IN t: ARRAY OF CHAR): BOOLEAN;
+	(* re.search(r"\((forall|exists|let|lambda)\b", t) *)
+		VAR i, j, k: INTEGER; w: ARRAY 8 OF CHAR;
+	BEGIN
+		i := 0;
+		WHILE t[i] # 0X DO
+			IF t[i] = "(" THEN
+				j := i + 1; k := 0;
+				WHILE (k < 7) & (t[j] >= "a") & (t[j] <= "z") DO w[k] := t[j]; INC(k); INC(j) END;
+				w[k] := 0X;
+				IF ((w = "forall") OR (w = "exists") OR (w = "let") OR (w = "lambda")) & ~IsWord(t[j]) THEN RETURN TRUE END
+			END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END HasBinder;
+
+	PROCEDURE SplitArgs (app: Str): A.Names;
+	(* _split_top_level: тексты аргументов применения (f a1 a2 ...), без имени f *)
+		VAR parts: A.Names; depth, i, n, cnt: INTEGER; ch: CHAR; cur: Builder;
+	BEGIN
+		parts := A.NewNames(); n := ObvStr.Len(app^); depth := 0; cur := ObvStr.NewBuilder(); cnt := 0;
+		FOR i := 1 TO n - 2 DO
+			ch := app[i];
+			IF ch = "(" THEN INC(depth) ELSIF ch = ")" THEN DEC(depth) END;
+			IF ObvStr.IsSpace(ch) & (depth = 0) THEN
+				IF cur.len > 0 THEN
+					IF cnt > 0 THEN parts.Add(cur.Done()) END;
+					INC(cnt); cur := ObvStr.NewBuilder()
+				END
+			ELSE cur.Char(ch)
+			END
+		END;
+		IF (cur.len > 0) & (cnt > 0) THEN parts.Add(cur.Done()) END;
+		RETURN parts
+	END SplitArgs;
+
+	PROCEDURE (b: SmtBuilder) UnfoldOnceQuery* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
+	(** build_unfold_once_query: помощники неинтерпретированы, по одной развёртке на применение;
+		NIL — не применимо. *)
+		VAR comb, apps, args: A.Names; all, app: Str; funs: A.List; f: FunDef; s: Builder; i, j, k, n, m, depth, endp: INTEGER;
+			seen: ObvMap.Map;
+	BEGIN
+		comb := Combined(assumptions); all := AllText(comb, goal);
+		funs := b.UsedFunctions(all^);
+		IF (funs.len = 0) OR HasBinder(all^) THEN RETURN NIL END;
+		apps := A.NewNames(); seen := ObvMap.New(); n := ObvStr.Len(all^);
+		FOR i := 0 TO funs.len - 1 DO
+			f := funs.Get(i)(FunDef); m := ObvStr.Len(f.name^);
+			FOR j := 0 TO n - m - 1 DO
+				IF (all[j] = "(") & (ObvStr.Sub(all^, j + 1, m)^ = f.name^) & ~IsWord(all[j + 1 + m]) & (all[j + 1 + m] # "$") THEN
+					depth := 0; endp := j; k := j;
+					WHILE k < n DO
+						IF all[k] = "(" THEN INC(depth)
+						ELSIF all[k] = ")" THEN DEC(depth); IF depth = 0 THEN endp := k + 1; k := n END
+						END;
+						INC(k)
+					END;
+					app := ObvStr.Sub(all^, j, endp - j);
+					IF ~seen.Has(app^) THEN seen.Put(app^, NIL); apps.Add(app) END
+				END
+			END
+		END;
+		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		FOR i := 0 TO funs.len - 1 DO
+			f := funs.Get(i)(FunDef);
+			s.Add("(declare-fun "); s.AddStr(f.name); s.Add(" (");
+			FOR j := 0 TO f.fsorts.len - 1 DO IF j > 0 THEN s.Char(" ") END; s.AddStr(f.fsorts.Get(j)) END;
+			s.Add(") "); s.AddStr(f.ret); s.Char(")"); s.Char(0AX)
+		END;
+		FOR i := 0 TO apps.len - 1 DO
+			app := apps.Get(i);
+			IF ObvStr.Len(app^) < 2 THEN RETURN NIL END;
+			k := 1; WHILE IsWord(app[k]) OR (app[k] = "$") DO INC(k) END;
+			f := b.Fun(ObvStr.Sub(app^, 1, k - 1)^);
+			IF f = NIL THEN RETURN NIL END;
+			args := SplitArgs(app);
+			IF args.len # f.fnames.len THEN RETURN NIL END;
+			s.Add("(assert (= "); s.AddStr(app); s.Add(" (let (");
+			FOR j := 0 TO args.len - 1 DO
+				IF j > 0 THEN s.Char(" ") END;
+				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" "); s.AddStr(args.Get(j)); s.Char(")")
+			END;
+			s.Add(") "); s.AddStr(f.body); s.Add(")))"); s.Char(0AX)
+		END;
+		Tail(s, comb, goal);
+		RETURN s.Done()
+	END UnfoldOnceQuery;
 
 	(* --- решатель ------------------------------------------------------- *)
 
@@ -254,11 +421,11 @@ MODULE ObvSmt;
 		RETURN TRUE
 	END Exchange;
 
-	PROCEDURE (s: Solver) Check* (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
-	(** _check_plain без моделей: unsat — proved, sat — failed, иначе unknown. *)
+	PROCEDURE (s: Solver) Run (script: Str): INTEGER, NEW;
+	(* первая строка ответа: unsat — proved, sat — failed, иначе unknown *)
 		VAR q: Builder; out: ObvBuf.Buffer; first: ARRAY 64 OF CHAR; i: INTEGER;
 	BEGIN
-		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(b.Query(assumptions, goal, s.timeoutMs));
+		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(script);
 		out := ObvBuf.New();
 		IF ~s.Exchange(q.Done(), out) THEN RETURN unknown END;
 		i := 0;
@@ -270,6 +437,18 @@ MODULE ObvSmt;
 		ELSIF first = "sat" THEN RETURN failed
 		ELSE RETURN unknown
 		END
+	END Run;
+
+	PROCEDURE (s: Solver) Check* (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
+	(** SolverBackend.check -> _check_plain без моделей и причин: запрос с одной развёрткой
+		помощников (unsat — proved), затем полный запрос (unsat — proved, sat — failed,
+		иначе unknown). Ступени объектных инвариантов и Reach — с кучей (этап 3). *)
+		VAR unfold: Str; t: INTEGER;
+	BEGIN
+		t := 2000; IF (s.timeoutMs > 0) & (s.timeoutMs < t) THEN t := s.timeoutMs END;
+		unfold := b.UnfoldOnceQuery(assumptions, goal, t);
+		IF (unfold # NIL) & (s.Run(unfold) = proved) THEN RETURN proved END;
+		RETURN s.Run(b.Query(assumptions, goal, s.timeoutMs))
 	END Check;
 
 END ObvSmt.

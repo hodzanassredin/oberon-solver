@@ -219,11 +219,17 @@ MODULE ObvCli;
 					o := rep.obligations.Get(j)(ObvVc.Obligation);
 					st := solver.Check(rep.builder, o.asm, o.goal);
 					o.SetStatus(st);
-					IF st # ObvSmt.proved THEN exit := 1 END;
 					INC(n)
 				END
 			END;
-			solver.Close
+			solver.Close;
+			ObvVc.ApplyHelperDependencies(info, res);
+			FOR i := 0 TO res.reports.len - 1 DO
+				rep := res.reports.Get(i)(ObvVc.Report);
+				FOR j := 0 TO rep.obligations.len - 1 DO
+					IF rep.obligations.Get(j)(ObvVc.Obligation).status # ObvSmt.proved THEN exit := 1 END
+				END
+			END
 		END;
 		out.Int(exit); out.Char(","); out.Char(0AX);
 		IF n = 0 THEN out.Add(' "obligations": [],')
