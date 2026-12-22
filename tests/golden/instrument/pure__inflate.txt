@@ -1,0 +1,1 @@
+177:3: error: helper 'Copied' must terminate: its loop needs a variant annotation '(*@ decreases: V *)' right after 'WHILE ... DO'

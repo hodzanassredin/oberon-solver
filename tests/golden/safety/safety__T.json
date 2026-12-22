@@ -1,0 +1,44 @@
+{
+ "file": "tests/safety/T.obn",
+ "flags": [
+  "--safety",
+  "--show-proved"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Get",
+   "status": "failed",
+   "line": 4,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Ch",
+   "status": "failed",
+   "line": 8,
+   "col": 8,
+   "label": "CHR argument out of 0..255",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Sum",
+   "status": "failed",
+   "line": 12,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Sum",
+   "status": "failed",
+   "line": 12,
+   "col": 13,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  }
+ ],
+ "total": "Total: 0 proved, 4 failed, 0 unknown",
+ "skipped": []
+}

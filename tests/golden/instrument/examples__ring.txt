@@ -1,0 +1,75 @@
+MODULE Ring;
+CONST
+  Size = 16;
+TYPE
+  rtArr1 = ARRAY Size OF INTEGER;
+  Ring* = RECORD
+  data*: rtArr1;
+  head*: INTEGER;
+  count*: INTEGER
+END;
+(*@ requires: (r.count >= 0) & (r.count < Size) & (r.head >= 0) & (r.head < Size)
+    ensures:  r.count = old r.count + 1
+    ensures:  r.head  = old r.head
+    ensures:  r.data[(old r.head + old r.count) MOD Size] = x *)
+PROCEDURE Push*(VAR r: Ring; x: INTEGER);
+VAR
+  tail: INTEGER;
+  oldCount: INTEGER;
+  oldHead: INTEGER;
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(((((r.count >= 0) & (r.count < Size)) & (r.head >= 0)) & (r.head < Size))) (*@ requires #1 *);
+  rtOld1 := r.count;
+  rtOld2 := r.head;
+  ASSERT(((r.count >= 0) & (r.count < Size))) (*@ requires *);
+  ASSERT(((r.head >= 0) & (r.head < Size))) (*@ requires *);
+  oldCount := r.count;
+  oldHead := r.head;
+  tail := ((r.head + r.count) MOD Size);
+  ASSERT(((tail >= 0) & (tail < Size)));
+  r.data[tail] := x;
+  r.count := (r.count + 1);
+  ASSERT((r.count = (oldCount + 1))) (*@ ensures *);
+  ASSERT((r.head = oldHead)) (*@ ensures *);
+  ASSERT((r.data[((oldHead + oldCount) MOD Size)] = x)) (*@ ensures *);
+  ASSERT((r.count = (rtOld1 + 1))) (*@ ensures #1 *);
+  ASSERT((r.head = rtOld2)) (*@ ensures #2 *);
+  ASSERT((r.data[((rtOld2 + rtOld1) MOD Size)] = x)) (*@ ensures #3 *);
+END Push;
+(*@ requires: (r.count > 0) & (r.count <= Size) & (r.head >= 0) & (r.head < Size)
+    ensures:  r.count = old r.count - 1
+    ensures:  r.head = (old r.head + 1) MOD Size
+    ensures:  x = old r.data[old r.head]
+    ensures:  r.data = old r.data *)
+PROCEDURE Pop*(VAR r: Ring; VAR x: INTEGER);
+VAR
+  oldHead: INTEGER;
+  oldCount: INTEGER;
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+  rtOld3: INTEGER;
+  rtOld4: rtArr1;
+BEGIN
+  ASSERT(((((r.count > 0) & (r.count <= Size)) & (r.head >= 0)) & (r.head < Size))) (*@ requires #1 *);
+  rtOld1 := r.count;
+  rtOld2 := r.head;
+  rtOld3 := r.data[r.head];
+  rtOld4 := r.data;
+  ASSERT(((r.count > 0) & (r.count <= Size))) (*@ requires *);
+  ASSERT(((r.head >= 0) & (r.head < Size))) (*@ requires *);
+  oldHead := r.head;
+  oldCount := r.count;
+  x := r.data[r.head];
+  r.head := ((r.head + 1) MOD Size);
+  r.count := (r.count - 1);
+  ASSERT((r.count = (oldCount - 1))) (*@ ensures *);
+  ASSERT((r.head = ((oldHead + 1) MOD Size))) (*@ ensures *);
+  ASSERT((r.count = (rtOld1 - 1))) (*@ ensures #1 *);
+  ASSERT((r.head = ((rtOld2 + 1) MOD Size))) (*@ ensures #2 *);
+  ASSERT((x = rtOld3)) (*@ ensures #3 *);
+  ASSERT(((((((((((((((((r.data[0] = rtOld4[0]) & (r.data[1] = rtOld4[1])) & (r.data[2] = rtOld4[2])) & (r.data[3] = rtOld4[3])) & (r.data[4] = rtOld4[4])) & (r.data[5] = rtOld4[5])) & (r.data[6] = rtOld4[6])) & (r.data[7] = rtOld4[7])) & (r.data[8] = rtOld4[8])) & (r.data[9] = rtOld4[9])) & (r.data[10] = rtOld4[10])) & (r.data[11] = rtOld4[11])) & (r.data[12] = rtOld4[12])) & (r.data[13] = rtOld4[13])) & (r.data[14] = rtOld4[14])) & (r.data[15] = rtOld4[15]))) (*@ ensures #4 *);
+END Pop;
+BEGIN
+END Ring.

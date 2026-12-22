@@ -1,0 +1,31 @@
+MODULE M;
+(*@ requires: TRUE
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x *)
+PROCEDURE P*(VAR x: INTEGER);
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  x := x;
+  ASSERT((x = x)) (*@ ensures #1 *);
+  ASSERT((x = x)) (*@ ensures #2 *);
+  ASSERT((x = x)) (*@ ensures #3 *);
+  ASSERT((x = x)) (*@ ensures #4 *);
+  ASSERT((x = x)) (*@ ensures #5 *);
+  ASSERT((x = x)) (*@ ensures #6 *);
+  ASSERT((x = x)) (*@ ensures #7 *);
+  ASSERT((x = x)) (*@ ensures #8 *);
+  ASSERT((x = x)) (*@ ensures #9 *);
+  ASSERT((x = x)) (*@ ensures #10 *);
+  ASSERT((x = x)) (*@ ensures #11 *);
+END P;
+BEGIN
+END M.

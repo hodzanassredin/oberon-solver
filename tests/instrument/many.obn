@@ -1,0 +1,18 @@
+MODULE M;
+PROCEDURE P*(VAR x: INTEGER);
+(*@ requires: TRUE
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x
+    ensures:  x = x *)
+BEGIN
+  x := x
+END P;
+END M.

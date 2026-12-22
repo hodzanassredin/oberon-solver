@@ -15,17 +15,21 @@ MODULE ObvVc;
 	(непрозрачные значения под селектором абстракции), строки и строковые
 	константы, SYSTEM.VAL с REAL/SET, вызовы и переменные импортированных
 	модулей (заглушки --stubs), обязательство «loop termination» для --pure.
-	Нет пока (см. unsupported): --safety, --bitvec и редкие конструкции;
+	Режим --safety — VerifySafety (ADR 0009). Нет пока (см. unsupported): --bitvec и редкие конструкции;
 	встретив такое, генератор запоминает причину (Unsupported) и прекращает работу.
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
-		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt;
+		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt, Services, ObvO7Parse, ObvPure, ObvPrinter;
 
 	CONST
 		intMin = -2147483648; intMax = 2147483647;
 		compactChars = 600;
 		memoryVar = "$memory";
+		resultVar = "$result";
+		maxInlineDepth = 8; inlineBudget = 1000; maxInlinedCalleeSize = 300;	(* verifier.py *)
+		maxHoudiniSteps = 6; houdiniSeconds = 25; houdiniQueryMs = 2000; houdiniMaxDepth = 2;
+		returnFactMaxSize = 300;
 		heapPrefix = "$heap:";
 		tagVar = "$tag";
 
@@ -64,8 +68,31 @@ MODULE ObvVc;
 			asm-: Names;
 			status-: INTEGER;	(** ObvSmt.proved/failed/unknown после решателя *)
 			forced-: Str;	(** forced_unknown: причина, решатель не спрашивают *)
-			helperDep-: BOOLEAN	(** unknown из-за непроверенного помощника (relies on helper) *)
+			helperDep-: BOOLEAN;	(** unknown из-за непроверенного помощника (relies on helper) *)
+			kind-: Str;	(** вид обязательства (Obligation.kind), выводится из метки *)
+			originLine-, originCol-: INTEGER;	(** origin_pos: место проверки во встроенной процедуре, 0 — нет *)
+			candKey: Str;	(** candidate_key (Houdini), NIL — нет *)
+			candKeep: BOOLEAN;	(** candidate_keep: обязательство угаданного варианта *)
+			candidate-: BOOLEAN;	(** UNKNOWN с моделью только через абстракцию (_solve_with_abstractions) *)
+			reason-: Str	(** причина UNKNOWN (для отчёта --safety) *)
 		END;
+
+		Input* = POINTER TO RECORD	(** input_values: входы процедуры для контрпримера *)
+			name-: Str; type-: T.Type; value-: Value; byVar-, isParam-: BOOLEAN
+		END;
+
+		Pos = POINTER TO RECORD line, col: INTEGER END;
+
+		SafeInv = POINTER TO RECORD	(* инвариант цикла в режиме --safety (Assert с candidate_key/houdini_proved) *)
+			cond: A.Expr; line, col: INTEGER; ghost: BOOLEAN; key: Str; proved: BOOLEAN
+		END;
+		SafeContract = POINTER TO RECORD	(* LoopContract режима --safety *)
+			invs: A.List;	(* of SafeInv *)
+			variant: A.Expr; vl, vc: INTEGER; vkey, vtext: Str;
+			body: A.List
+		END;
+		Variant = POINTER TO RECORD expr: A.Expr; key, text: Str END;
+		HMemo = POINTER TO RECORD keys: ObvMap.Map; vkey: Str END;
 
 		Report* = POINTER TO RECORD
 			name-: Str;
@@ -73,13 +100,18 @@ MODULE ObvVc;
 			obligations-: A.List;	(** of Obligation *)
 			builder-: S.SmtBuilder;
 			procName-: Str;	(** proc.name (без варианта) *)
-			helpersUsed-: Map	(** helpers_used *)
+			helpersUsed-: Map;	(** helpers_used *)
+			proc-: C.ProcInfo;
+			inputs-: A.List;	(** of Input (--safety) *)
+			heapEntry-: Map;	(** ключ кучи -> T.Name *)
+			tagEntry-: Str
 		END;
 
 		Result* = POINTER TO RECORD
 			reports-: A.List;	(** of Report *)
 			err-: ObvErrors.Error;	(** семантическая ошибка (SemanticError) *)
-			unsupported-: Str	(** вне подмножества M4 *)
+			unsupported-: Str;	(** вне подмножества M4 *)
+			skipped-: A.Names	(** --keep-going: «имя: причина» пропущенных процедур *)
 		END;
 
 		Verifier = POINTER TO RECORD
@@ -102,7 +134,16 @@ MODULE ObvVc;
 			refT, refS: A.List;	(* _refinements_done *)
 			addrKeys, addrNames: Names;	(* address_consts *)
 			pureTerm: Map;	(* _pure_termination: "строка:колонка" *)
-			realSel: Str	(* _real_selector *)
+			realSel: Str;	(* _real_selector *)
+			(* --safety (ADR 0009) *)
+			safety, assumeTerm, houdini: BOOLEAN;
+			unroll, inlineSpent, houdiniDepth: INTEGER;
+			houdiniStart: LONGINT;
+			inlineStack: A.List;	(* of T.Name *)
+			callSites: A.List;	(* of Pos *)
+			root: C.ProcInfo;
+			inputs: A.List;
+			hMemo: Map	(* "строка:колонка" -> HMemo *)
 		END;
 
 		Ctx = POINTER TO RECORD
@@ -121,11 +162,20 @@ MODULE ObvVc;
 		layout: Layout;
 		procIds, procSigs: Map;	(* _proc_value_ids, _proc_value_sigs *)
 		irrelevant: Map;	(* object_invariant_irrelevant *)
+		gSafety, gAssumeTerm, gHoudini: BOOLEAN;	(* параметры VerifySafety для NewVerifier *)
+		gUnroll: INTEGER;
+		gSolver: S.Solver;
+		gKeepGoing: BOOLEAN;
 
 	PROCEDURE (o: Obligation) SetStatus* (st: INTEGER), NEW;
 	BEGIN
 		o.status := st
 	END SetStatus;
+
+	PROCEDURE (o: Obligation) SetResult* (st: INTEGER; candidate: BOOLEAN; reason: Str), NEW;
+	BEGIN
+		o.status := st; o.candidate := candidate; o.reason := reason
+	END SetResult;
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -417,13 +467,82 @@ MODULE ObvVc;
 		RETURN facts
 	END RelevantFacts;
 
+	PROCEDURE Prefix (IN s, p: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (p[i] # 0X) & (s[i] = p[i]) DO INC(i) END;
+		RETURN p[i] = 0X
+	END Prefix;
+
+	PROCEDURE Has (IN s, p: ARRAY OF CHAR): BOOLEAN;
+		VAR i, j: INTEGER;
+	BEGIN
+		i := 0;
+		WHILE s[i] # 0X DO
+			j := 0; WHILE (p[j] # 0X) & (s[i + j] = p[j]) DO INC(j) END;
+			IF p[j] = 0X THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END Has;
+
+	PROCEDURE KindOf (IN label: ARRAY OF CHAR): Str;
+	(* Obligation.kind по метке: в CP вид не передаётся, а выводится (метки однозначны) *)
+		VAR k: ARRAY 32 OF CHAR;
+	BEGIN
+		IF (label = "NIL dereference") OR (label = "procedure variable is not NIL") THEN k := "nil"
+		ELSIF Prefix(label, "type invariant ") THEN k := "type_invariant"
+		ELSIF label = "missing return" THEN k := "return"
+		ELSIF Has(label, " follows from the contract of ") THEN k := "proc_refinement"
+		ELSIF Prefix(label, "postcondition #") THEN k := "postcondition"
+		ELSIF Prefix(label, "precondition #") THEN k := "precondition"
+		ELSIF label = "code agrees with explicit definition" THEN k := "helper_equivalence"
+		ELSIF Prefix(label, "object invariant #") OR Prefix(label, "global invariant #") OR Prefix(label, "module invariant #") THEN
+			k := "module_invariant"
+		ELSIF Prefix(label, "ASSERT") THEN k := "assert"
+		ELSIF (label = "source array fits into destination") OR (label = "string fits into array") THEN k := "array_copy"
+		ELSIF label = "CASE exhaustive" THEN k := "case_exhaustive"
+		ELSIF label = "loop termination" THEN k := "termination"
+		ELSIF label = "loop invariant entry" THEN k := "loop_entry"
+		ELSIF label = "loop invariant preservation" THEN k := "loop_preservation"
+		ELSIF Prefix(label, "inferred loop invariant entry") THEN k := "candidate_entry"
+		ELSIF Prefix(label, "inferred loop invariant preservation") THEN k := "candidate_preservation"
+		ELSIF Prefix(label, "loop variant") THEN k := "loop_variant"
+		ELSIF label = "type guard" THEN k := "type_guard"
+		ELSIF label = "array bounds" THEN k := "bounds"
+		ELSIF label = "set element range" THEN k := "set_range"
+		ELSIF label = "integer overflow" THEN k := "overflow"
+		ELSIF (label = "division by zero") OR (label = "positive divisor") THEN k := "division"
+		ELSIF label = "CHR range" THEN k := "chr_range"
+		ELSIF label = "shift count" THEN k := "shift"
+		ELSIF Has(label, " invariant implies ") THEN k := "invariant_strengthening"
+		ELSE k := "other"
+		END;
+		RETURN New(k)
+	END KindOf;
+
+	PROCEDURE (v: Verifier) SiteLabel (o: Obligation; VAR line, col: INTEGER; VAR label: Str), NEW;
+	(* обязательство встроенной процедуры: позиция внешнего вызова, метка «... in P (line N)» *)
+		VAR site: Pos; b: Builder;
+	BEGIN
+		IF v.callSites.len > 0 THEN
+			o.originLine := line; o.originCol := col;
+			site := v.callSites.Get(0)(Pos); line := site.line; col := site.col;
+			b := ObvStr.NewBuilder(); b.AddStr(label); b.Add(" in "); b.AddStr(v.p.name); b.Add(" (line "); b.Int(o.originLine);
+			b.Char(")"); label := b.Done()
+		END
+	END SiteLabel;
+
 	PROCEDURE (v: Verifier) AddObligation (line, col: INTEGER; asm: Names; goal, label: Str), NEW;
 		VAR o: Obligation;
 	BEGIN
 		IF ~Ok() OR (goal^ = "true") THEN RETURN END;
-		NEW(o); o.label := label; o.proc := v.p.name; o.goal := goal; o.line := line; o.col := col;
+		NEW(o); o.kind := KindOf(label^);
+		v.SiteLabel(o, line, col, label);
+		o.label := label; o.proc := v.root.name; o.goal := goal; o.line := line; o.col := col;
 		o.asm := v.RelevantFacts(asm, goal); AddAll(o.asm, asm);
-		v.obligations.Add(o)
+		v.obligations.Add(o);
+		IF v.safety THEN asm.Add(goal) END	(* assert-then-assume: проверка, которая не прошла, — ловушка *)
 	END AddObligation;
 
 	PROCEDURE (v: Verifier) AddUnknownObligation (line, col: INTEGER; reason, label: Str), NEW;
@@ -431,8 +550,10 @@ MODULE ObvVc;
 		VAR o: Obligation;
 	BEGIN
 		IF ~Ok() THEN RETURN END;
-		NEW(o); o.label := label; o.proc := v.p.name; o.goal := ObvStr.New("true"); o.line := line; o.col := col;
-		o.asm := A.NewNames(); o.forced := reason;
+		NEW(o); o.kind := KindOf(label^);
+		v.SiteLabel(o, line, col, label);
+		o.label := label; o.proc := v.root.name; o.goal := ObvStr.New("true"); o.line := line; o.col := col;
+		o.asm := A.NewNames(); o.forced := reason; o.reason := reason;
 		v.obligations.Add(o)
 	END AddUnknownObligation;
 
@@ -561,7 +682,10 @@ MODULE ObvVc;
 			ELSE
 				b := ObvStr.NewBuilder(); b.Add(hint); b.Add("_len");
 				len := v.b.Declare(b.Done()^, "Int");
-				IF asm # NIL THEN
+				IF v.safety THEN
+					(* OBNC не допускает массивов длины 0; LEN — INTEGER *)
+					v.AddFact(len, Cat("(and (>= ", len^, " 1) (<= ", len^, Cat(" ", IntStr(intMax)^, "))", "", "")^))
+				ELSIF asm # NIL THEN
 					asm.Add(Cat("(>= ", len^, " 0)", "", ""));
 					IF v.overflow THEN asm.Add(Cat("(<= ", len^, " ", IntStr(intMax)^, ")")) END
 				END
@@ -1472,6 +1596,7 @@ MODULE ObvVc;
 		IF name = "ASR" THEN RETURN Cat("(div ", first^, " ", IntStr(Pow2(k))^, ")")
 		ELSIF name = "LSL" THEN
 			prod := Cat("(* ", first^, " ", IntStr(Pow2(k))^, ")");
+			IF v.safety THEN RETURN Wrap32(prod) END;
 			IF v.overflow & emit THEN v.AddOverflow(prod, line, col, asm) END;
 			RETURN prod
 		END;
@@ -1911,6 +2036,7 @@ MODULE ObvVc;
 	END IndirectInExpr;
 
 	PROCEDURE^ (v: Verifier) ExecImportedCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+	PROCEDURE^ (v: Verifier) InlineCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 
 	PROCEDURE (v: Verifier) UserCall (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR callee: C.ProcInfo; x: ANYPTR; i: INTEGER; f: T.Param; vals: A.List; val, res: Value; formalEnv: Map;
@@ -1928,6 +2054,11 @@ MODULE ObvVc;
 		IF callee.isImported THEN
 			IF ~c.emit THEN Fail(Cat("imported function ", callee.name^, " cannot be evaluated here", "", "")^, e.line, e.col); RETURN Dummy() END;
 			res := v.ExecImportedCall(callee, e.args, env, asm, e.line, e.col);
+			IF res = NIL THEN RETURN Dummy() END;
+			RETURN res
+		END;
+		IF v.safety THEN
+			res := v.InlineCall(callee, e.args, env, asm, e.line, e.col);
 			IF res = NIL THEN RETURN Dummy() END;
 			RETURN res
 		END;
@@ -2160,6 +2291,39 @@ MODULE ObvVc;
 		RETURN NewScalar(term, T.setT)
 	END EvalSetLit;
 
+	PROCEDURE (v: Verifier) SafetyArith (e: A.BinOp; op, a, b: Str; asm: Names; emit: BOOLEAN): Value, NEW;
+	(** safety_arith: 32-битная арифметика OBNC; DIV/MOD — ловушка при 0 и MIN DIV -1, отрицательный делитель абстрагирован *)
+		VAR al, bl, x: LONGINT; aok, bok: BOOLEAN; term, smtOp, other, sel: Str; s: Builder;
+	BEGIN
+		aok := S.LiteralInt(a, al); bok := S.LiteralInt(b, bl);
+		IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") THEN
+			term := S.App(op^, a, b);
+			IF aok & bok THEN
+				IF op^ = "+" THEN x := al + bl ELSIF op^ = "-" THEN x := al - bl ELSE x := al * bl END;
+				IF (x >= intMin) & (x <= intMax) THEN RETURN NewScalar(S.Int(x), T.intT) END
+			END;
+			IF emit THEN v.AddOverflow(term, e.line, e.col, asm) END;
+			RETURN NewScalar(term, T.intT)
+		END;
+		IF op^ = "DIV" THEN smtOp := New("div") ELSE smtOp := New("mod") END;
+		IF bok & (bl > 0) THEN RETURN NewScalar(S.App(smtOp^, a, b), T.intT) END;
+		IF emit THEN
+			IF ~bok OR (bl = 0) THEN v.AddObligation(e.line, e.col, asm, Cat("(not (= ", b^, " 0))", "", ""), New("division by zero")) END;
+			IF op^ = "DIV" THEN
+				s := ObvStr.NewBuilder(); s.Add("(not (and (= "); s.AddStr(a); s.Char(" "); s.AddStr(S.Int(intMin)); s.Add(") (= ");
+				s.AddStr(b); s.Add(" (- 1))))");
+				v.AddObligation(e.line, e.col, asm, s.Done(), New("integer overflow"))
+			END
+		END;
+		other := v.b.Declare(Cat(v.p.name^, "_", smtOp^, "_negdiv", "")^, "Int"); v.AddScalarFact(other, T.intT);
+		s := ObvStr.NewBuilder(); s.AddStr(op); s.Add(" with a negative divisor at line "); s.Int(e.line);
+		sel := v.b.NewAbstraction(s.Done()^);
+		asm.Add(Cat("(or (> ", b^, " 0) ", sel^, ")"));
+		s := ObvStr.NewBuilder(); s.Add("(ite (> "); s.AddStr(b); s.Add(" 0) ("); s.AddStr(smtOp); s.Char(" "); s.AddStr(a); s.Char(" ");
+		s.AddStr(b); s.Add(") "); s.AddStr(other); s.Char(")");
+		RETURN NewScalar(s.Done(), T.intT)
+	END SafetyArith;
+
 	PROCEDURE (v: Verifier) EvalBinop (e: A.BinOp; l, r: Value; asm: Names; emit: BOOLEAN): Value, NEW;
 		VAR op: Str; lk, rk: INTEGER; a, b, term: Str; x: LONGINT; eq: Str; s: Builder;
 	BEGIN
@@ -2188,6 +2352,7 @@ MODULE ObvVc;
 		IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "DIV") OR (op^ = "MOD") THEN
 			a := RequireInt(l, e.left); b := RequireInt(r, e.right);
 			IF ~Ok() THEN RETURN Dummy() END;
+			IF v.safety THEN RETURN v.SafetyArith(e, op, a, b, asm, emit) END;
 			IF (op^ = "DIV") OR (op^ = "MOD") THEN
 				IF emit & (~S.LiteralInt(b, x) OR (x <= 0)) THEN
 					v.AddObligation(e.line, e.col, asm, Cat("(> ", b^, " 0)", "", ""), New("positive divisor"))
@@ -2658,7 +2823,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) InvariantFor (t: T.Type): Sm.InvariantInfo, NEW;
 		VAR r: T.Record; i: INTEGER; info: Sm.InvariantInfo;
 	BEGIN
-		IF (t = NIL) OR ~(t IS T.Record) THEN RETURN NIL END;
+		IF (t = NIL) OR ~(t IS T.Record) OR v.safety THEN RETURN NIL END;	(* --safety: не проверки времени выполнения *)
 		r := t(T.Record);
 		WHILE r # NIL DO
 			FOR i := 0 TO v.m.typeInvariants.len - 1 DO
@@ -2807,10 +2972,15 @@ MODULE ObvVc;
 		post := v.ContractEnv(st.env);
 		FOR i := 0 TO v.p.contract.ensures.len - 1 DO
 			ens := v.p.contract.ensures.Get(i)(A.Expr);
+			(* --safety: только итоговые постусловия (слой аннотаций, выведенные факты результата) *)
+			IF v.safety & ~Contains(v.p.contract.summaryEnsures, ens) THEN ens := NIL END;
+			IF ens # NIL THEN
 			term := RequireBool(v.Eval(ens, post, st.asm, SpecCx(v.oldEnv, res, NIL)), ens);
 			b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1);
 			v.AddObligation(ens.line, ens.col, st.asm, term, b.Done())
+			END
 		END;
+		IF v.safety THEN RETURN END;
 		IF v.p.contract.helperEquivalence # NIL THEN
 			ens := v.p.contract.helperEquivalence;
 			term := RequireBool(v.Eval(ens, post, st.asm, SpecCx(v.oldEnv, res, NIL)), ens);
@@ -3161,6 +3331,11 @@ MODULE ObvVc;
 
 	(* --- операторы -------------------------------------------------------- *)
 
+	PROCEDURE^ One (st: State): A.List;
+	PROCEDURE^ (v: Verifier) JoinBranches (results: A.List; baseLen: INTEGER; IN hint: ARRAY OF CHAR): A.List, NEW;
+	PROCEDURE^ (v: Verifier) MergeStates (states: A.List; baseLen: INTEGER; IN hint: ARRAY OF CHAR; keys: Names): State, NEW;
+	PROCEDURE^ (v: Verifier) ExecWhileSafety (s: A.While; st: State; isFor: BOOLEAN): A.List, NEW;
+
 	PROCEDURE (v: Verifier) ExecIf (s: A.If; st: State): A.List, NEW;
 		VAR res: A.List; rem, th, rest: State; i: INTEGER; br: A.IfBranch; cond: Str;
 	BEGIN
@@ -3174,7 +3349,7 @@ MODULE ObvVc;
 			rest := Clone(rem); rest.asm.Add(S.Not(cond)); rem := rest
 		END;
 		res.AddAll(v.ExecBlock(s.elseBody, rem));
-		RETURN res
+		RETURN v.JoinBranches(res, st.asm.len, "if")
 	END ExecIf;
 
 	PROCEDURE (v: Verifier) LabelConst (e: A.Expr; kind: INTEGER; OUT x: LONGINT): BOOLEAN, NEW;
@@ -3238,7 +3413,7 @@ MODULE ObvVc;
 			FOR j := 0 TO prev.len - 1 DO bs.asm.Add(S.Not(prev.Get(j))) END;
 			res.AddAll(v.ExecBlock(s.elseBody, bs))
 		END;
-		RETURN res
+		RETURN v.JoinBranches(res, st.asm.len, "case")
 	END ExecCase;
 
 	PROCEDURE (v: Verifier) Hint (IN name, suffix: ARRAY OF CHAR): Str, NEW;
@@ -3253,6 +3428,7 @@ MODULE ObvVc;
 			head, exit, body, fin: State; mod: Map; names: Names; name: Str; x: ANYPTR; finals, res: A.List;
 			vl, vc: INTEGER; sc: Ctx; b: Builder;
 	BEGIN
+		IF v.safety THEN RETURN v.ExecWhileSafety(s, st, FALSE) END;
 		res := A.NewList();
 		ObvRoles.GetLoopContract(s.body, s.loopAnnotation, s.line, s.col, lc, err);
 		IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN res END;
@@ -3363,9 +3539,17 @@ MODULE ObvVc;
 		NEW(lit); lit.value := step; A.SetPos(lit, s.line, s.col);
 		NEW(inc); inc.target := NewIdent(ctrl^, s.var.line, s.var.col);
 		inc.value := A.NewBinOp(ObvStr.New("+"), NewIdent(ctrl^, s.var.line, s.var.col), lit, s.line, s.col); A.SetPos(inc, s.line, s.col);
-		NEW(w); w.cond := cond; w.body := A.NewList(); w.body.Add(inv); w.body.AddAll(s.body); w.body.Add(inc);
-		w.loopAnnotation := NIL; A.SetPos(w, s.line, s.col);
-		exits := v.ExecWhile(w, st);
+		IF v.safety THEN
+			(* инвариант диапазона — единственный инвариант абстракции; тело (с его ASSERT) — код *)
+			NEW(w); w.cond := cond; w.body := A.NewList(); w.body.AddAll(s.body); w.body.Add(inc);
+			NEW(w.loopAnnotation); w.loopAnnotation.invariants := A.NewList(); w.loopAnnotation.invariants.Add(inv.cond);
+			w.loopAnnotation.variant := NIL; A.SetPos(w, s.line, s.col);
+			exits := v.ExecWhileSafety(w, st, TRUE)
+		ELSE
+			NEW(w); w.cond := cond; w.body := A.NewList(); w.body.Add(inv); w.body.AddAll(s.body); w.body.Add(inc);
+			w.loopAnnotation := NIL; A.SetPos(w, s.line, s.col);
+			exits := v.ExecWhile(w, st)
+		END;
 		FOR i := 0 TO exits.len - 1 DO
 			out := exits.Get(i)(State);
 			IF out.env.Has(ctrl^) THEN out.env.Put(ctrl^, v.Fresh(T.intT, v.Hint(ctrl^, "_for_post")^, NIL, NIL)) END
@@ -3379,9 +3563,15 @@ MODULE ObvVc;
 		res := A.NewList();
 		NEW(w); w.cond := A.NewUnOp(ObvStr.New("~"), s.cond, s.cond.line, s.cond.col); w.body := s.body;
 		w.loopAnnotation := s.loopAnnotation; A.SetPos(w, s.line, s.col);
-		ObvRoles.GetLoopContract(w.body, w.loopAnnotation, w.line, w.col, lc, err);
-		IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN res END;
-		firsts := v.ExecBlock(lc.body, st);
+		IF v.safety THEN
+			(* REPEAT: первая итерация — всё тело как код, затем WHILE ~C *)
+			firsts := v.ExecBlock(s.body, st);
+			IF (firsts.len > 1) & Ok() THEN firsts := One(v.MergeStates(firsts, st.asm.len, "repeat", NIL)) END
+		ELSE
+			ObvRoles.GetLoopContract(w.body, w.loopAnnotation, w.line, w.col, lc, err);
+			IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN res END;
+			firsts := v.ExecBlock(lc.body, st)
+		END;
 		FOR i := 0 TO firsts.len - 1 DO res.AddAll(v.ExecWhile(w, firsts.Get(i)(State))) END;
 		RETURN res
 	END ExecRepeat;
@@ -3721,7 +3911,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExplicitInvariantCall (s: A.CallStmt; st: State): BOOLEAN, NEW;
 		VAR x: ANYPTR; declared: T.Record; val: Value; info: Sm.InvariantInfo; terms: Names; i: INTEGER;
 	BEGIN
-		IF ~(s.callee IS A.Ident) THEN RETURN FALSE END;
+		IF v.safety OR ~(s.callee IS A.Ident) THEN RETURN FALSE END;	(* --safety: процедура инварианта — обычный код *)
 		x := v.m.invariantProcs.Get(s.callee(A.Ident).name^);
 		IF x = NIL THEN RETURN FALSE END;
 		IF s.args.len # 1 THEN Fail("type invariant procedure takes exactly one argument", s.line, s.col); RETURN TRUE END;
@@ -3750,6 +3940,13 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecReturn (s: A.Return; st: State): A.List, NEW;
 		VAR res: Value;
 	BEGIN
+		IF (v.inlineStack.len > 0) & (s.value # NIL) THEN
+			(* встроенная функция: результат — вызывающему *)
+			res := v.Eval(s.value, st.env, st.asm, Cx(TRUE));
+			IF Ok() THEN RequireValue(v.p.ret, res, s.value) END;
+			st.env.Put(resultVar, res);
+			RETURN One(st)
+		END;
 		IF v.p.isModuleBody THEN Fail("RETURN is not allowed in the module body", s.line, s.col); RETURN A.NewList() END;
 		res := NIL;
 		IF v.p.ret = NIL THEN
@@ -3811,7 +4008,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecStmt (s: A.Stmt; st: State): A.List, NEW;
 		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp;
 			amount: A.Expr; ilit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc; lit: A.StrLit;
-			sl: A.SetLit; se: A.SetElem; b: Builder;
+			sl: A.SetLit; se: A.SetElem; b: Builder; callee: C.ProcInfo;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
 		WITH s: A.Assign DO
@@ -3845,7 +4042,8 @@ MODULE ObvVc;
 			RETURN One(st)
 		| s: A.Assert DO
 			ObvRoles.AssertRole(s, role, err);
-			IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN One(st) END;
+			(* --safety: каждый ASSERT — проверка времени выполнения, и помеченный как инвариант цикла *)
+			IF (err # NIL) & ~v.safety THEN IF T.Ok() THEN T.SetErr(err) END; RETURN One(st) END;
 			c := Cx(TRUE); c.allowSpec := TRUE;
 			val := v.Eval(s.cond, st.env, st.asm, c);
 			term := RequireBool(val, s.cond);
@@ -3921,6 +4119,12 @@ MODULE ObvVc;
 				val := v.ExecIndirectCall(s.callee, pt, s.args, st.env, st.asm, s.line, s.col);
 				RETURN One(st)
 			END;
+			IF v.safety THEN
+				IF ~(s.callee IS A.Ident) THEN Fail("method calls are not supported", s.callee.line, s.callee.col); RETURN One(st) END;
+				callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
+				IF Ok() & (callee # NIL) THEN val := v.InlineCall(callee, s.args, st.env, st.asm, s.line, s.col) END;
+				RETURN One(st)
+			END;
 			v.ExecCall(s.callee, s.args, st, s.line, s.col);
 			RETURN One(st)
 		| s: A.Return DO RETURN v.ExecReturn(s, st)
@@ -3942,6 +4146,862 @@ MODULE ObvVc;
 		RETURN states
 	END ExecBlock;
 
+
+	(* --- режим --safety (ADR 0009): слияние путей, циклы, Houdini, встраивание --------- *)
+
+	PROCEDURE StatementCount (body: A.List): INTEGER;
+	(* statement_count: число операторов с вложенными *)
+		VAR i, j, n: INTEGER; x: ANYPTR;
+	BEGIN
+		n := 0;
+		FOR i := 0 TO body.len - 1 DO
+			x := body.Get(i); INC(n);
+			WITH x: A.If DO
+				FOR j := 0 TO x.branches.len - 1 DO INC(n, StatementCount(x.branches.Get(j)(A.IfBranch).body)) END;
+				INC(n, StatementCount(x.elseBody))
+			| x: A.Case DO
+				FOR j := 0 TO x.branches.len - 1 DO INC(n, StatementCount(x.branches.Get(j)(A.CaseBranch).body)) END;
+				INC(n, StatementCount(x.elseBody))
+			| x: A.While DO INC(n, StatementCount(x.body))
+			| x: A.Repeat DO INC(n, StatementCount(x.body))
+			| x: A.For DO INC(n, StatementCount(x.body))
+			ELSE
+			END
+		END;
+		RETURN n
+	END StatementCount;
+
+	PROCEDURE^ TypeEq (a, b: T.Type): BOOLEAN;
+
+	PROCEDURE SameArrayType* (a, b: T.Type): BOOLEAN;
+	BEGIN
+		RETURN TypeEq(a, b)
+	END SameArrayType;
+
+	PROCEDURE AllFieldsOf* (r: T.Record): A.List;
+	(** all_fields: поля записи с базовыми *)
+	BEGIN
+		RETURN Fields(r)
+	END AllFieldsOf;
+
+	PROCEDURE TypeEq (a, b: T.Type): BOOLEAN;
+	(* равенство dataclass Python: массивы — по длине и элементу, прочее — тождество *)
+	BEGIN
+		IF a = b THEN RETURN TRUE END;
+		IF (a # NIL) & (b # NIL) & (a IS T.Array) & (b IS T.Array) THEN
+			RETURN (a(T.Array).open = b(T.Array).open) & (a(T.Array).length = b(T.Array).length) & TypeEq(a(T.Array).elem, b(T.Array).elem)
+		END;
+		RETURN FALSE
+	END TypeEq;
+
+	PROCEDURE ValEq (a, b: Value): BOOLEAN;
+	(* a == b для значений (dataclass) *)
+		VAR fl: A.List; i: INTEGER; f: T.Field; x, y: ANYPTR;
+	BEGIN
+		IF a = b THEN RETURN TRUE END;
+		IF (a = NIL) OR (b = NIL) THEN RETURN FALSE END;
+		IF (a IS Scalar) & (b IS Scalar) THEN RETURN (a(Scalar).term^ = b(Scalar).term^) & TypeEq(a.type, b.type)
+		ELSIF (a IS MemVal) & (b IS MemVal) THEN RETURN a(MemVal).term^ = b(MemVal).term^
+		ELSIF (a IS HeapVal) & (b IS HeapVal) THEN RETURN (a(HeapVal).term^ = b(HeapVal).term^) & (a(HeapVal).sort^ = b(HeapVal).sort^)
+		ELSIF (a IS ArrVal) & (b IS ArrVal) THEN
+			IF (a(ArrVal).length^ # b(ArrVal).length^) OR ~TypeEq(a.type, b.type) THEN RETURN FALSE END;
+			IF (a(ArrVal).cols = NIL) # (b(ArrVal).cols = NIL) THEN RETURN FALSE END;
+			IF a(ArrVal).cols = NIL THEN RETURN a(ArrVal).term^ = b(ArrVal).term^ END;
+			fl := Fields(InnermostRecord(a.type));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				IF ~ValEq(Get(a(ArrVal).cols, f.name^), Get(b(ArrVal).cols, f.name^)) THEN RETURN FALSE END
+			END;
+			RETURN TRUE
+		ELSIF (a IS RecVal) & (b IS RecVal) THEN
+			IF (a.type # b.type) OR (a(RecVal).inexact # b(RecVal).inexact) THEN RETURN FALSE END;
+			fl := Fields(a.type(T.Record));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				x := a(RecVal).fields.Get(f.name^); y := b(RecVal).fields.Get(f.name^);
+				IF (x = NIL) OR (y = NIL) THEN IF x # y THEN RETURN FALSE END
+				ELSIF ~ValEq(x(Value), y(Value)) THEN RETURN FALSE
+				END
+			END;
+			RETURN TRUE
+		END;
+		RETURN FALSE
+	END ValEq;
+
+	PROCEDURE (v: Verifier) FreshLike (val: Value; IN hint: ARRAY OF CHAR): Value, NEW;
+	(* fresh_like: свежие константы той же формы, без фактов *)
+		VAR fl: A.List; i: INTEGER; f: T.Field; fields: Map; b: Builder; mv: MemVal; x: ANYPTR;
+	BEGIN
+		WITH val: HeapVal DO RETURN NewHeap(v.b.Declare(hint, val.sort^), val.sort)
+		| val: Scalar DO RETURN NewScalar(v.b.Declare(hint, Sort(val.type)^), val.type)
+		| val: MemVal DO NEW(mv); mv.term := v.b.Declare(hint, "(Array Int Int)"); RETURN mv
+		| val: ArrVal DO
+			IF val.cols # NIL THEN
+				fl := Fields(InnermostRecord(val.type)); fields := ObvMap.New();
+				FOR i := 0 TO fl.len - 1 DO
+					f := fl.Get(i)(T.Field);
+					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.AddStr(f.name);
+					fields.Put(f.name^, v.FreshLike(Get(val.cols, f.name^), b.Done()^))
+				END;
+				RETURN NewRecArr(fields, val.length, val.type)
+			END;
+			RETURN NewArr(v.b.Declare(hint, Sort(val.type)^), val.length, val.type)
+		| val: RecVal DO
+			fl := Fields(val.type(T.Record)); fields := ObvMap.New();
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field); x := val.fields.Get(f.name^);
+				IF x # NIL THEN
+					b := ObvStr.NewBuilder(); b.Add(hint); b.Char("_"); b.AddStr(f.name);
+					fields.Put(f.name^, v.FreshLike(x(Value), b.Done()^))
+				END
+			END;
+			RETURN NewRec(fields, val.type, val.inexact)
+		ELSE
+			Fail("unsupported value in a join", 0, 0); RETURN Dummy()
+		END
+	END FreshLike;
+
+	PROCEDURE (v: Verifier) MergeStates (states: A.List; baseLen: INTEGER; IN hint: ARRAY OF CHAR; keys: Names): State, NEW;
+	(** merge_states: одно состояние с дизъюнкцией путей; различающиеся значения — свежие константы *)
+		VAR first, st: State; names, diff, parts, disj, asm: Names; env, fresh: Map; i, j, k: INTEGER; name: Str; x: ANYPTR;
+			all: BOOLEAN; dummy: A.Ident; b: Builder;
+	BEGIN
+		first := states.Get(0)(State);
+		IF states.len = 1 THEN RETURN first END;
+		IF keys # NIL THEN names := keys
+		ELSE
+			names := A.NewNames(); keys := C.SortedKeys(first.env);
+			FOR i := 0 TO keys.len - 1 DO
+				all := TRUE;
+				FOR j := 1 TO states.len - 1 DO IF ~states.Get(j)(State).env.Has(keys.Get(i)^) THEN all := FALSE END END;
+				IF all THEN names.Add(keys.Get(i)) END
+			END
+		END;
+		env := ObvMap.New(); diff := A.NewNames(); fresh := ObvMap.New();
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i); x := first.env.Get(name^);
+			IF x # NIL THEN
+				env.Put(name^, x);
+				all := TRUE;
+				FOR j := 1 TO states.len - 1 DO
+					IF ~ValEq(Get(states.Get(j)(State).env, name^), x(Value)) THEN all := FALSE END
+				END;
+				IF ~all THEN
+					diff.Add(name);
+					b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Char("_"); b.AddStr(name); b.Char("_"); b.Add(hint);
+					fresh.Put(name^, v.FreshLike(x(Value), b.Done()^)); env.Put(name^, fresh.Get(name^))
+				END
+			END
+		END;
+		dummy := NewIdent("join", v.p.line, v.p.col);
+		disj := A.NewNames();
+		FOR j := 0 TO states.len - 1 DO
+			st := states.Get(j)(State); parts := A.NewNames();
+			FOR k := baseLen TO st.asm.len - 1 DO parts.Add(st.asm.Get(k)) END;
+			FOR i := 0 TO diff.len - 1 DO
+				name := diff.Get(i);
+				parts.Add(v.ValueEquality(Get(fresh, name^), Get(st.env, name^), dummy))
+			END;
+			disj.Add(S.And(parts))
+		END;
+		asm := A.NewNames();
+		FOR k := 0 TO baseLen - 1 DO asm.Add(first.asm.Get(k)) END;
+		asm.Add(S.Or(disj));
+		RETURN NewState(env, asm)
+	END MergeStates;
+
+	PROCEDURE SameKeys (a, b: Map): BOOLEAN;
+		VAR ka: Names; i: INTEGER;
+	BEGIN
+		IF a.Count() # b.Count() THEN RETURN FALSE END;
+		ka := C.Keys(a);
+		FOR i := 0 TO ka.len - 1 DO IF ~b.Has(ka.Get(i)^) THEN RETURN FALSE END END;
+		RETURN TRUE
+	END SameKeys;
+
+	PROCEDURE (v: Verifier) JoinBranches (results: A.List; baseLen: INTEGER; IN hint: ARRAY OF CHAR): A.List, NEW;
+	(** join_branches: --safety сливает пути после IF/CASE в одно состояние *)
+		VAR i: INTEGER; first: State;
+	BEGIN
+		IF ~v.safety OR (results.len < 2) OR ~Ok() THEN RETURN results END;
+		first := results.Get(0)(State);
+		FOR i := 1 TO results.len - 1 DO IF ~SameKeys(first.env, results.Get(i)(State).env) THEN RETURN results END END;
+		FOR i := 0 TO results.len - 1 DO IF results.Get(i)(State).asm.len < baseLen THEN RETURN results END END;
+		RETURN One(v.MergeStates(results, baseLen, hint, NIL))
+	END JoinBranches;
+
+	PROCEDURE NewSafeInv (cond: A.Expr; line, col: INTEGER; ghost: BOOLEAN; key: Str): SafeInv;
+		VAR i: SafeInv;
+	BEGIN
+		NEW(i); i.cond := cond; i.line := line; i.col := col; i.ghost := ghost; i.key := key; i.proved := FALSE;
+		RETURN i
+	END NewSafeInv;
+
+	PROCEDURE (v: Verifier) MarkVariantCandidate (sc: SafeContract; count: INTEGER), NEW;
+		VAR o: Obligation;
+	BEGIN
+		IF (sc.vkey # NIL) & (v.obligations.len > count) THEN
+			o := v.obligations.Get(v.obligations.len - 1)(Obligation);
+			o.candKey := sc.vkey; o.candKeep := TRUE;
+			o.label := Cat(o.label^, " (inferred decreases ", sc.vtext^, ")", "")
+		END
+	END MarkVariantCandidate;
+
+	PROCEDURE (v: Verifier) InvTerm (inv: SafeInv; env: Map; asm: Names): Str, NEW;
+		VAR old: Map;
+	BEGIN
+		old := NIL; IF inv.ghost THEN old := v.oldEnv END;
+		RETURN RequireBool(v.Eval(inv.cond, env, asm, SpecCx(old, NIL, NIL)), inv.cond)
+	END InvTerm;
+
+	PROCEDURE (v: Verifier) ExecWhileContractS (s: A.While; st: State; sc: SafeContract): A.List, NEW;
+	(** exec_while_contract режима --safety: инварианты с candidate_key, доказанные Houdini пропускаются *)
+		VAR i, j, count, vl, vc: INTEGER; inv: SafeInv; term, cond, vh, vf: Str; head, exit, body, fin: State; mod: Map;
+			names: Names; name: Str; x: ANYPTR; finals, res: A.List; lbl: Str;
+	BEGIN
+		res := A.NewList();
+		FOR i := 0 TO sc.invs.len - 1 DO
+			inv := sc.invs.Get(i)(SafeInv);
+			IF ~inv.proved THEN
+				term := v.InvTerm(inv, st.env, st.asm);
+				IF inv.key = NIL THEN lbl := New("loop invariant entry") ELSE lbl := Cat("inferred loop invariant entry ", inv.key^, "", "", "") END;
+				count := v.obligations.len;
+				v.AddObligation(inv.line, inv.col, st.asm, term, lbl);
+				IF (inv.key # NIL) & (v.obligations.len > count) THEN v.obligations.Get(count)(Obligation).candKey := inv.key END
+			END
+		END;
+		IF ~Ok() THEN RETURN res END;
+		head := Clone(st);
+		mod := v.ModifiedVars(sc.body); names := C.SortedKeys(mod);
+		IF ~Ok() THEN RETURN res END;
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i); x := head.env.Get(name^);
+			IF x # NIL THEN head.env.Put(name^, v.Havoc(x(Value), v.Hint(name^, "_loop")^)) END
+		END;
+		FOR i := 0 TO sc.invs.len - 1 DO head.asm.Add(v.InvTerm(sc.invs.Get(i)(SafeInv), head.env, head.asm)) END;
+		vh := NIL; vl := s.line; vc := s.col;
+		IF sc.variant # NIL THEN
+			IF sc.vl > 0 THEN vl := sc.vl; vc := sc.vc END;
+			vh := RequireInt(v.Eval(sc.variant, head.env, head.asm, Cx(FALSE)), sc.variant)
+		END;
+		cond := RequireBool(v.Eval(s.cond, head.env, head.asm, Cx(TRUE)), s.cond);
+		IF ~Ok() THEN RETURN res END;
+		exit := Clone(head); exit.asm.Add(S.Not(cond));
+		body := Clone(head); body.asm.Add(cond);
+		IF vh # NIL THEN
+			count := v.obligations.len;
+			v.AddObligation(vl, vc, body.asm, Cat("(>= ", vh^, " 0)", "", ""), New("loop variant non-negative"));
+			v.MarkVariantCandidate(sc, count)
+		END;
+		finals := v.ExecBlock(sc.body, body);
+		FOR j := 0 TO finals.len - 1 DO
+			fin := finals.Get(j)(State);
+			FOR i := 0 TO sc.invs.len - 1 DO
+				inv := sc.invs.Get(i)(SafeInv);
+				IF ~inv.proved THEN
+					term := v.InvTerm(inv, fin.env, fin.asm);
+					IF inv.key = NIL THEN lbl := New("loop invariant preservation")
+					ELSE lbl := Cat("inferred loop invariant preservation ", inv.key^, "", "", "")
+					END;
+					count := v.obligations.len;
+					v.AddObligation(inv.line, inv.col, fin.asm, term, lbl);
+					IF (inv.key # NIL) & (v.obligations.len > count) THEN v.obligations.Get(count)(Obligation).candKey := inv.key END
+				END
+			END;
+			IF vh # NIL THEN
+				vf := RequireInt(v.Eval(sc.variant, fin.env, fin.asm, Cx(FALSE)), sc.variant);
+				count := v.obligations.len;
+				v.AddObligation(vl, vc, fin.asm, S.App("<", vf, vh), New("loop variant decreases"));
+				v.MarkVariantCandidate(sc, count)
+			END
+		END;
+		res.Add(exit);
+		RETURN res
+	END ExecWhileContractS;
+
+	PROCEDURE (v: Verifier) ProvedAll (asms: A.List; goals: Names; ok: POINTER TO ARRAY OF BOOLEAN), NEW;
+	(* _proved_all: quick_valid, последовательно *)
+		VAR i, t: INTEGER;
+	BEGIN
+		t := houdiniQueryMs; IF (gSolver.timeoutMs > 0) & (gSolver.timeoutMs < t) THEN t := gSolver.timeoutMs END;
+		FOR i := 0 TO goals.len - 1 DO ok[i] := gSolver.QuickValid(v.b, asms.Get(i)(Names), goals.Get(i), t) END
+	END ProvedAll;
+
+	PROCEDURE (v: Verifier) EntryHolds (st: State; cands: A.List): A.List, NEW;
+		VAR i: INTEGER; c: SafeInv; asm, q: Names; term: Str; kept, asms, out: A.List; goals: Names; ok: POINTER TO ARRAY OF BOOLEAN;
+	BEGIN
+		kept := A.NewList(); asms := A.NewList(); goals := A.NewNames(); out := A.NewList();
+		FOR i := 0 TO cands.len - 1 DO
+			c := cands.Get(i)(SafeInv);
+			asm := CopyNames(st.asm);
+			term := RequireBool(v.Eval(c.cond, st.env, asm, SpecCx(NIL, NIL, NIL)), c.cond);
+			IF T.Ok() THEN
+				q := v.RelevantFacts(asm, term); AddAll(q, asm);
+				asms.Add(q); goals.Add(term); kept.Add(c)
+			ELSE T.SetErr(NIL)	(* SemanticError кандидата: кандидат отброшен *)
+			END
+		END;
+		IF goals.len = 0 THEN RETURN out END;
+		NEW(ok, goals.len); v.ProvedAll(asms, goals, ok);
+		FOR i := 0 TO kept.len - 1 DO IF ok[i] THEN out.Add(kept.Get(i)) END END;
+		RETURN out
+	END EntryHolds;
+
+	PROCEDURE NewBin (IN op: ARRAY OF CHAR; l, r: A.Expr; line, col: INTEGER): A.BinOp;
+	BEGIN
+		RETURN A.NewBinOp(ObvStr.New(op), l, r, line, col)
+	END NewBin;
+
+	PROCEDURE NilAt (line, col: INTEGER): A.NilLit;
+		VAR n: A.NilLit;
+	BEGIN
+		NEW(n); A.SetPos(n, line, col);
+		RETURN n
+	END NilAt;
+
+	PROCEDURE ExprKey (e: A.Expr): Str;
+		VAR b: Builder; err: ObvErrors.Error;
+	BEGIN
+		b := ObvStr.NewBuilder(); ObvPrinter.ExprToSource(e, b, err);
+		IF (err # NIL) & (e IS A.NilLit) THEN RETURN New("NIL") END;
+		RETURN b.Done()
+	END ExprKey;
+
+	PROCEDURE (v: Verifier) IsLocal (IN name: ARRAY OF CHAR): BOOLEAN, NEW;
+	BEGIN
+		RETURN v.p.locals.Has(name) OR IsParam(v.p, name)
+	END IsLocal;
+
+	PROCEDURE (v: Verifier) PointerWalks (s: A.While; vs, fs: Names; ends: A.List), NEW;
+	(* _pointer_walks: обход списка v := v.f по локальному указателю; концы — NIL и X из «v # X» условия.
+		Отступление: концы из Reach объектных инвариантов (_object_invariant_ends) не добавляются. *)
+		VAR all, conj, todo: A.List; i, j, k: INTEGER; x: ANYPTR; asg: A.Assign; base: A.Expr; wv, wf: Names; c: A.BinOp;
+			e: A.Expr; seen: BOOLEAN; key: Str;
+	BEGIN
+		IF v.m.procs.Has("Reach") THEN RETURN END;
+		all := ObvScopes.AllStmts(s.body); wv := A.NewNames(); wf := A.NewNames();
+		FOR i := 0 TO all.len - 1 DO
+			x := all.Get(i);
+			IF (x IS A.Assign) & (x(A.Assign).target IS A.Ident) & (x(A.Assign).value IS A.Field) THEN
+				asg := x(A.Assign);
+				IF v.IsLocal(asg.target(A.Ident).name^) THEN
+					base := asg.value(A.Field).base;
+					IF base IS A.Deref THEN base := base(A.Deref).base END;
+					IF (base IS A.Ident) & (base(A.Ident).name^ = asg.target(A.Ident).name^) THEN
+						seen := FALSE;
+						FOR k := 0 TO wv.len - 1 DO
+							IF (wv.Get(k)^ = asg.target(A.Ident).name^) & (wf.Get(k)^ = asg.value(A.Field).name^) THEN seen := TRUE END
+						END;
+						IF ~seen THEN wv.Add(asg.target(A.Ident).name); wf.Add(asg.value(A.Field).name) END
+					END
+				END
+			END
+		END;
+		IF wv.len = 0 THEN RETURN END;
+		conj := A.NewList(); todo := A.NewList(); todo.Add(s.cond);
+		WHILE todo.len > 0 DO
+			e := todo.Pop()(A.Expr);
+			IF (e IS A.BinOp) & (e(A.BinOp).op^ = "&") THEN todo.Add(e(A.BinOp).left); todo.Add(e(A.BinOp).right)
+			ELSE conj.Add(e)
+			END
+		END;
+		FOR k := 0 TO wv.len - 1 DO
+			vs.Add(wv.Get(k)); fs.Add(wf.Get(k)); ends.Add(NilAt(s.line, s.col));
+			FOR j := 0 TO conj.len - 1 DO
+				IF (conj.Get(j) IS A.BinOp) & (conj.Get(j)(A.BinOp).op^ = "#") THEN
+					c := conj.Get(j)(A.BinOp);
+					IF (c.left IS A.Ident) & (c.left(A.Ident).name^ = wv.Get(k)^) & ~(c.right IS A.NilLit) THEN
+						vs.Add(wv.Get(k)); fs.Add(wf.Get(k)); ends.Add(c.right)
+					ELSIF (c.right IS A.Ident) & (c.right(A.Ident).name^ = wv.Get(k)^) & ~(c.left IS A.NilLit) THEN
+						vs.Add(wv.Get(k)); fs.Add(wf.Get(k)); ends.Add(c.left)
+					END
+				END
+			END
+		END
+	END PointerWalks;
+
+	PROCEDURE Call3 (IN fn: ARRAY OF CHAR; a, b, c: A.Expr; line, col: INTEGER): A.CallExpr;
+		VAR e: A.CallExpr;
+	BEGIN
+		NEW(e); e.callee := NewIdent(fn, line, col); e.args := A.NewList(); e.args.Add(a); e.args.Add(b); e.args.Add(c);
+		A.SetPos(e, line, col);
+		RETURN e
+	END Call3;
+
+	PROCEDURE KeyStr (line, col: INTEGER; IN kind, a, b, c: ARRAY OF CHAR): Str;
+	(* candidate_key: «строка:колонка:вид:...» (в Python — кортеж) *)
+		VAR s: Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.Int(line); s.Char(":"); s.Int(col); s.Char(":"); s.Add(kind);
+		IF a # "" THEN s.Char(":"); s.Add(a) END;
+		IF b # "" THEN s.Char(":"); s.Add(b) END;
+		IF c # "" THEN s.Char(":"); s.Add(c) END;
+		RETURN s.Done()
+	END KeyStr;
+
+	PROCEDURE (v: Verifier) VariantCandidates (s: A.While; st: State): A.List, NEW;
+	(** variant_candidates: функции ранжирования из условия цикла (как --pure) и ListLen обходов списка *)
+		VAR written: Map; texts, vs, fs: Names; ends, out: A.List; i: INTEGER; e: A.Expr; err: ObvErrors.Error; val: Value;
+			vr: Variant; b: Builder;
+	BEGIN
+		out := A.NewList();
+		written := v.ModifiedVars(s.body);
+		texts := ObvPure.RankingCandidates(s.cond, FALSE, written);
+		vs := A.NewNames(); fs := A.NewNames(); ends := A.NewList();
+		v.PointerWalks(s, vs, fs, ends);
+		FOR i := 0 TO vs.len - 1 DO
+			NEW(vr); vr.expr := Call3("ListLen", NewIdent(vs.Get(i)^, s.line, s.col), ends.Get(i)(A.Expr), NewIdent(fs.Get(i)^, s.line, s.col), s.line, s.col);
+			b := ObvStr.NewBuilder(); b.Add("ListLen("); b.AddStr(vs.Get(i)); b.Add(", "); b.AddStr(ExprKey(ends.Get(i)(A.Expr)));
+			b.Add(", "); b.AddStr(fs.Get(i)); b.Char(")"); vr.text := b.Done();
+			vr.key := KeyStr(s.line, s.col, "variant", vr.text^, "", ""); out.Add(vr)
+		END;
+		FOR i := 0 TO texts.len - 1 DO
+			IF i < 3 THEN
+				ObvO7Parse.ParseSpecExpression(texts.Get(i), s.line, e, err);
+				IF err = NIL THEN
+					val := v.Eval(e, st.env, CopyNames(st.asm), Cx(FALSE));
+					IF ~T.Ok() THEN T.SetErr(NIL)
+					ELSIF (val IS Scalar) & (Kind(val) = T.int) THEN
+						NEW(vr); vr.expr := e; vr.text := texts.Get(i); vr.key := KeyStr(s.line, s.col, "variant", vr.text^, "", "");
+						out.Add(vr)
+					END
+				END
+			END
+		END;
+		RETURN out
+	END VariantCandidates;
+
+	PROCEDURE (v: Verifier) LoopCandidates (s: A.While; st: State; body: A.List): A.List, NEW;
+	(** loop_candidates: v # NIL, v >= 0 для изменяемых локальных, Reach обходов, глобальные инварианты.
+		Отступление: кандидаты владения (ghost owner) и объектных инвариантов не предлагаются. *)
+		VAR mod, shadow: Map; names, vs, fs, keys: Names; ends, out: A.List; i: INTEGER; name: Str; x: ANYPTR; val: Value;
+			touches: BOOLEAN; e: A.Expr; lit: A.IntLit; b: Builder;
+	BEGIN
+		out := A.NewList();
+		mod := v.ModifiedVars(body); names := C.SortedKeys(mod);
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i);
+			IF v.IsLocal(name^) THEN
+				x := st.env.Get(name^);
+				IF (x # NIL) & (x IS Scalar) THEN
+					val := x(Value);
+					IF val.type IS T.Pointer THEN
+						e := NewBin("#", NewIdent(name^, s.line, s.col), NilAt(s.line, s.col), s.line, s.col);
+						out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "nonnil", name^, "", "")))
+					ELSIF Kind(val) = T.int THEN
+						NEW(lit); lit.value := 0; A.SetPos(lit, s.line, s.col);
+						e := NewBin(">=", NewIdent(name^, s.line, s.col), lit, s.line, s.col);
+						out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "nonneg", name^, "", "")))
+					END
+				END
+			END
+		END;
+		vs := A.NewNames(); fs := A.NewNames(); ends := A.NewList();
+		v.PointerWalks(s, vs, fs, ends);
+		FOR i := 0 TO vs.len - 1 DO
+			e := Call3("Reach", NewIdent(vs.Get(i)^, s.line, s.col), ends.Get(i)(A.Expr), NewIdent(fs.Get(i)^, s.line, s.col), s.line, s.col);
+			out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "reach", vs.Get(i)^, fs.Get(i)^, ExprKey(ends.Get(i)(A.Expr))^)))
+		END;
+		IF v.m.globalInvariants.len > 0 THEN
+			shadow := C.NewSet();
+			keys := C.Keys(v.p.locals); AddAll(keys, C.Keys(v.p.outer)); AddAll(keys, C.Keys(v.p.consts));
+			FOR i := 0 TO v.p.params.len - 1 DO keys.Add(v.p.params.Get(i)(T.Param).name) END;
+			FOR i := 0 TO keys.len - 1 DO
+				name := keys.Get(i);
+				IF (v.m.globals.Has(name^) OR v.m.constants.Has(name^))
+					& ~(v.p.consts.Has(name^) & (v.p.consts.Get(name^) = v.m.constants.Get(name^))) THEN
+					shadow.Put(name^, NIL)
+				END
+			END;
+			touches := FALSE;
+			FOR i := 0 TO names.len - 1 DO
+				IF v.m.globals.Has(names.Get(i)^) OR Prefix(names.Get(i)^, heapPrefix) OR (names.Get(i)^ = tagVar) THEN touches := TRUE END
+			END;
+			IF (shadow.Count() = 0) & touches THEN
+				FOR i := 0 TO v.m.globalInvariants.len - 1 DO
+					e := v.m.globalInvariants.Get(i)(A.Expr);
+					b := ObvStr.NewBuilder(); b.Int(i);
+					out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "global", b.Done()^, "", "")))
+				END
+			END
+		END;
+		RETURN out
+	END LoopCandidates;
+
+	PROCEDURE MakeContract (base, cands: A.List; vr: Variant; sc: SafeContract; s: A.While): SafeContract;
+		VAR out: SafeContract;
+	BEGIN
+		NEW(out); out.invs := base.Copy(); out.invs.AddAll(cands); out.body := sc.body;
+		IF vr # NIL THEN out.variant := vr.expr; out.vl := s.line; out.vc := s.col; out.vkey := vr.key; out.vtext := vr.text
+		ELSE out.variant := sc.variant; out.vl := sc.vl; out.vc := sc.vc; out.vkey := NIL; out.vtext := NIL
+		END;
+		RETURN out
+	END MakeContract;
+
+	PROCEDURE (v: Verifier) HoudiniContract (s: A.While; st: State; sc: SafeContract; needVariant: BOOLEAN): SafeContract, NEW;
+	(** houdini_contract: кандидаты, верные на входе и сохраняемые пробной итерацией (Houdini), и угаданный вариант *)
+		VAR where: Str; b: Builder; cands, variants, keep, trialObs, checked, proved, asms: A.List; memo: HMemo; x: ANYPTR;
+			i, step, mark, spent, alloc: INTEGER; hou, broke, badVariant: BOOLEAN; trial: SafeContract; bad: Map; goals: Names;
+			ok: POINTER TO ARRAY OF BOOLEAN; o: Obligation; c, pc: SafeInv; obs: A.List; vr: Variant;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Int(s.line); b.Char(":"); b.Int(s.col); where := b.Done();
+		cands := v.LoopCandidates(s, st, sc.body);
+		IF needVariant THEN variants := v.VariantCandidates(s, st) ELSE variants := A.NewList() END;
+		IF ~Ok() THEN RETURN sc END;
+		x := v.hMemo.Get(where^);
+		IF x # NIL THEN
+			memo := x(HMemo); keep := A.NewList();
+			FOR i := 0 TO cands.len - 1 DO IF memo.keys.Has(cands.Get(i)(SafeInv).key^) THEN keep.Add(cands.Get(i)) END END;
+			cands := keep; keep := A.NewList();
+			FOR i := 0 TO variants.len - 1 DO
+				IF (memo.vkey # NIL) & (variants.Get(i)(Variant).key^ = memo.vkey^) THEN keep.Add(variants.Get(i)) END
+			END;
+			variants := keep
+		END;
+		cands := v.EntryHolds(st, cands);
+		broke := FALSE; step := 0;
+		WHILE ~broke & (step < maxHoudiniSteps) & Ok() DO
+			INC(step);
+			IF (cands.len = 0) & (variants.len = 0) THEN broke := TRUE
+			ELSE
+				IF variants.len > 0 THEN vr := variants.Get(0)(Variant) ELSE vr := NIL END;
+				trial := MakeContract(sc.invs, cands, vr, sc, s);
+				mark := v.obligations.len; spent := v.inlineSpent; alloc := v.allocCount; hou := v.houdini;
+				INC(v.houdiniDepth); v.houdini := v.houdiniDepth < houdiniMaxDepth;
+				obs := v.ExecWhileContractS(s, Clone(st), trial);
+				trialObs := A.NewList(); obs := A.NewList();
+				FOR i := 0 TO v.obligations.len - 1 DO
+					IF i < mark THEN obs.Add(v.obligations.Get(i)) ELSE trialObs.Add(v.obligations.Get(i)) END
+				END;
+				v.obligations := obs; v.inlineSpent := spent; v.allocCount := alloc; v.houdini := hou; DEC(v.houdiniDepth);
+				IF ~Ok() THEN RETURN sc END;
+				checked := A.NewList(); asms := A.NewList(); goals := A.NewNames();
+				FOR i := 0 TO trialObs.len - 1 DO
+					o := trialObs.Get(i)(Obligation);
+					IF (o.candKey # NIL) & (o.kind^ # "candidate_entry") THEN checked.Add(o); asms.Add(o.asm); goals.Add(o.goal) END
+				END;
+				bad := C.NewSet(); badVariant := FALSE;
+				IF goals.len > 0 THEN
+					NEW(ok, goals.len); v.ProvedAll(asms, goals, ok);
+					FOR i := 0 TO checked.len - 1 DO
+						o := checked.Get(i)(Obligation);
+						IF ~ok[i] THEN
+							IF o.candKeep THEN badVariant := TRUE ELSE bad.Put(o.candKey^, NIL) END
+						END
+					END
+				END;
+				IF bad.Count() > 0 THEN
+					keep := A.NewList();
+					FOR i := 0 TO cands.len - 1 DO IF ~bad.Has(cands.Get(i)(SafeInv).key^) THEN keep.Add(cands.Get(i)) END END;
+					cands := keep
+				ELSIF badVariant & (variants.len > 0) THEN
+					keep := A.NewList(); FOR i := 1 TO variants.len - 1 DO keep.Add(variants.Get(i)) END; variants := keep
+				ELSE broke := TRUE
+				END
+			END
+		END;
+		IF ~broke THEN cands := A.NewList(); variants := A.NewList() END;	(* for ... else *)
+		NEW(memo); memo.keys := C.NewSet(); memo.vkey := NIL;
+		FOR i := 0 TO cands.len - 1 DO memo.keys.Put(cands.Get(i)(SafeInv).key^, NIL) END;
+		IF variants.len > 0 THEN memo.vkey := variants.Get(0)(Variant).key END;
+		v.hMemo.Put(where^, memo);
+		proved := A.NewList();
+		FOR i := 0 TO cands.len - 1 DO
+			c := cands.Get(i)(SafeInv);
+			pc := NewSafeInv(c.cond, c.line, c.col, FALSE, c.key); pc.proved := TRUE; proved.Add(pc)
+		END;
+		IF variants.len > 0 THEN vr := variants.Get(0)(Variant) ELSE vr := NIL END;
+		RETURN MakeContract(sc.invs, proved, vr, sc, s)
+	END HoudiniContract;
+
+	PROCEDURE (v: Verifier) ExecWhileSafety (s: A.While; st: State; isFor: BOOLEAN): A.List, NEW;
+	(** exec_while_safety: unroll точных итераций, затем абстракция под селектором (+ Houdini); выходы сливаются *)
+		VAR sc: SafeContract; ann: A.LoopAnnotation; i, baseLen, prefix, k: INTEGER; e: A.Expr; needVariant, hou: BOOLEAN;
+			exits, finals: A.List; current, ex, bs: State; cond, sel: Str; b: Builder;
+	BEGIN
+		ann := s.loopAnnotation;
+		NEW(sc); sc.invs := A.NewList(); sc.body := s.body; sc.variant := NIL; sc.vl := 0; sc.vc := 0; sc.vkey := NIL;
+		IF isFor & (ann # NIL) THEN
+			FOR i := 0 TO ann.invariants.len - 1 DO
+				e := ann.invariants.Get(i)(A.Expr); sc.invs.Add(NewSafeInv(e, e.line, e.col, FALSE, NIL))
+			END
+		END;
+		IF ann # NIL THEN sc.variant := ann.variant; sc.vl := ann.variantLine; sc.vc := ann.variantCol END;
+		needVariant := ~isFor & (sc.variant = NIL);
+		hou := v.houdini & (gSolver # NIL) & (Services.Ticks() - v.houdiniStart < houdiniSeconds * 1000);
+		IF needVariant & ~hou THEN
+			v.AddUnknownObligation(s.line, s.col, New("no (*@ decreases: V *) hint: termination is not checked"), New("loop termination"))
+		END;
+		baseLen := st.asm.len; exits := A.NewList(); current := st;
+		k := 0;
+		WHILE (current # NIL) & (k < v.unroll) & Ok() DO
+			INC(k);
+			cond := RequireBool(v.Eval(s.cond, current.env, current.asm, Cx(TRUE)), s.cond);
+			IF ~Ok() THEN RETURN A.NewList() END;
+			ex := Clone(current); ex.asm.Add(S.Not(cond)); exits.Add(ex);
+			bs := Clone(current); bs.asm.Add(cond); prefix := bs.asm.len;
+			finals := v.ExecBlock(sc.body, bs);
+			IF ~Ok() THEN RETURN A.NewList() END;
+			IF finals.len = 0 THEN current := NIL ELSE current := v.MergeStates(finals, prefix, "iter", NIL) END
+		END;
+		IF ~Ok() THEN RETURN A.NewList() END;
+		IF current # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("loop at line "); b.Int(s.line); b.Add(" abstracted after "); b.Int(v.unroll);
+			b.Add(" unrolled iteration(s)");
+			sel := v.b.NewAbstraction(b.Done()^);
+			current.asm.Add(sel);
+			IF hou THEN
+				sc := v.HoudiniContract(s, current, sc, needVariant);
+				IF needVariant & (sc.variant = NIL) THEN
+					v.AddUnknownObligation(s.line, s.col,
+						New("no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked"),
+						New("loop termination"))
+				END
+			END;
+			exits.AddAll(v.ExecWhileContractS(s, current, sc))
+		END;
+		IF (exits.len = 0) OR ~Ok() THEN RETURN A.NewList() END;
+		RETURN One(v.MergeStates(exits, baseLen, "loopexit", NIL))
+	END ExecWhileSafety;
+
+	PROCEDURE (v: Verifier) PushSite (line, col: INTEGER), NEW;
+		VAR p: Pos;
+	BEGIN
+		NEW(p); p.line := line; p.col := col; v.callSites.Add(p)
+	END PushSite;
+
+	PROCEDURE (v: Verifier) InStack (name: Str): BOOLEAN, NEW;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO v.inlineStack.len - 1 DO IF v.inlineStack.Get(i)(T.Name).s^ = name^ THEN RETURN TRUE END END;
+		RETURN FALSE
+	END InStack;
+
+	PROCEDURE HasSummaryInvariants (m: Sm.ModuleInfo): BOOLEAN;
+	BEGIN
+		RETURN (m.globalInvariants.len > 0) OR (m.objectInvariants.len > 0)
+	END HasSummaryInvariants;
+
+	PROCEDURE ValueType (val: Value): T.Type;
+	BEGIN
+		RETURN val.type
+	END ValueType;
+
+	PROCEDURE (v: Verifier) AbstractCall (callee: C.ProcInfo; fargs, vals: A.List; st: State; line, col: INTEGER;
+		IN why: ARRAY OF CHAR): Value, NEW;
+	(** abstract_call: вызов не встроен — хавок всего, что он может изменить, под селектором абстракции *)
+		VAR child, pre, oldEnv, postEnv: Map; shared, names: Names; i: INTEGER; saved: C.ProcInfo; terms: Names; req: A.Expr;
+			b: Builder; summarised: BOOLEAN; sel, name, lenOv: Str; x: ANYPTR; f: T.Param; val, fresh, res: Value; summary: A.List;
+	BEGIN
+		shared := v.SharedNames(callee);
+		IF callee.contract.requires.len > 0 THEN
+			child := ObvMap.New();
+			FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN child.Put(shared.Get(i)^, x) END END;
+			FOR i := 0 TO callee.params.len - 1 DO child.Put(callee.params.Get(i)(T.Param).name^, vals.Get(i)) END;
+			saved := v.p; v.p := callee; terms := A.NewNames();
+			FOR i := 0 TO callee.contract.requires.len - 1 DO
+				req := callee.contract.requires.Get(i)(A.Expr);
+				terms.Add(RequireBool(v.Eval(req, child, st.asm, SpecCx(NIL, NIL, callee.consts)), req))
+			END;
+			v.p := saved;
+			FOR i := 0 TO terms.len - 1 DO
+				b := ObvStr.NewBuilder(); b.Add("precondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(callee.name);
+				v.AddObligation(line, col, st.asm, terms.Get(i), b.Done())
+			END
+		END;
+		summarised := (callee.parent = NIL) & HasSummaryInvariants(v.m);
+		IF summarised THEN v.CheckGlobalInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^) END;
+		pre := ObvMap.New();
+		FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN pre.Put(shared.Get(i)^, x) END END;
+		b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line); b.Add(" not inlined (");
+		b.Add(why); b.Char(")");
+		sel := v.b.NewAbstraction(b.Done()^); st.asm.Add(sel);
+		names := C.SortedKeys(callee.modified);
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i); x := st.env.Get(name^);
+			IF (x # NIL) & (name^ # memoryVar) THEN
+				st.env.Put(name^, v.Havoc(x(Value), Cat(v.p.name^, "_", name^, "_post_", callee.name^)^))
+			END
+		END;
+		IF callee.writesHeap THEN v.HavocHeap(st.env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE) END;
+		IF callee.writesMemory THEN
+			x := st.env.Get(memoryVar);
+			IF x # NIL THEN st.env.Put(memoryVar, v.FreshLike(x(Value), Cat(v.p.name^, "_memory_post_", callee.name^, "", "")^)) END
+		END;
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param);
+			IF f.byVar THEN
+				val := vals.Get(i)(Value); lenOv := NIL;
+				IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
+				fresh := v.Fresh(ValueType(val), Cat(v.p.name^, "_", f.name^, "_post_", callee.name^)^, NIL, lenOv);
+				v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE)
+			END
+		END;
+		IF summarised THEN v.AssumeGlobalInvariant(st) END;
+		res := NIL;
+		IF callee.ret # NIL THEN res := v.Fresh(callee.ret, Cat(v.p.name^, "_", callee.name^, "_result", "")^, NIL, NIL) END;
+		summary := callee.contract.summaryEnsures.Copy();
+		IF callee.contract.inferredEnsures # NIL THEN summary.AddAll(callee.contract.inferredEnsures) END;
+		IF (summary.len > 0) & (callee.parent = NIL) & Ok() THEN
+			oldEnv := ObvScopes.CopyMap(pre); postEnv := ObvMap.New();
+			FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN postEnv.Put(shared.Get(i)^, x) END END;
+			FOR i := 0 TO callee.params.len - 1 DO
+				f := callee.params.Get(i)(T.Param);
+				oldEnv.Put(f.name^, vals.Get(i));
+				IF f.byVar THEN postEnv.Put(f.name^, v.Eval(fargs.Get(i)(A.Expr), st.env, st.asm, Cx(FALSE)))
+				ELSE postEnv.Put(f.name^, vals.Get(i))
+				END
+			END;
+			saved := v.p; v.p := callee;
+			FOR i := 0 TO summary.len - 1 DO
+				req := summary.Get(i)(A.Expr);
+				st.asm.Add(RequireBool(v.Eval(req, postEnv, st.asm, SpecCx(oldEnv, res, callee.consts)), req))
+			END;
+			v.p := saved
+		END;
+		RETURN res
+	END AbstractCall;
+
+	PROCEDURE (v: Verifier) InlineCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+	(** inline_call: тело вызываемой процедуры вместо вызова; проверки — в месте внешнего вызова, пути сливаются *)
+		VAR vals, chains, roots, fargs, finals: A.List; i, j, size, baseLen: INTEGER; f: T.Param; arg: A.Expr; val, post, res, actual: Value;
+			chain: Names; root, name: Str; wrapper, state, merged: State; shared, keys: Names; child: Map; x: ANYPTR;
+			saved: C.ProcInfo; base, terms: Names; req: A.Expr; b: Builder; why: Str; lv: C.VarInfo; lnames: Names;
+	BEGIN
+		IF callee.isModuleBody THEN Fail("cannot call the module body", line, col); RETURN NIL END;
+		IF callee.isImported THEN RETURN v.ExecImportedCall(callee, args, env, asm, line, col) END;
+		IF args.len # callee.params.len THEN
+			b := ObvStr.NewBuilder(); b.Add("procedure '"); b.AddStr(callee.name); b.Add("' expects "); b.Int(callee.params.len);
+			b.Add(" argument(s), got "); b.Int(args.len); T.FailB(b, line, col); RETURN NIL
+		END;
+		vals := A.NewList(); chains := A.NewList(); roots := A.NewList();
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
+			val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+			IF ~Ok() THEN RETURN NIL END;
+			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN NIL END;
+			IF f.byVar THEN
+				chain := A.NewNames();
+				IF Sm.OnHeap(v.m, v.p, arg) THEN root := New("$heap")
+				ELSIF ~ChainOf(arg, root, chain) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN NIL
+				END;
+				chains.Add(chain); roots.Add(T.Box(root))
+			ELSE chains.Add(NIL); roots.Add(NIL)
+			END;
+			vals.Add(val)
+		END;
+		fargs := A.NewList();
+		FOR i := 0 TO callee.params.len - 1 DO
+			IF callee.params.Get(i)(T.Param).byVar THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm)) ELSE fargs.Add(args.Get(i)) END
+		END;
+		IF ~Ok() THEN RETURN NIL END;
+		FOR i := 0 TO callee.params.len - 1 DO
+			IF roots.Get(i) # NIL THEN
+				FOR j := i + 1 TO callee.params.len - 1 DO
+					IF (roots.Get(j) # NIL) & ChainsAlias(roots.Get(i)(T.Name).s, chains.Get(i)(Names),
+							roots.Get(j)(T.Name).s, chains.Get(j)(Names)) THEN
+						Fail("aliasing VAR arguments are not supported in the prototype", fargs.Get(j)(A.Expr).line, fargs.Get(j)(A.Expr).col);
+						RETURN NIL
+					END
+				END
+			END
+		END;
+		wrapper := NewState(env, asm);
+		IF v.InStack(callee.name) OR (v.inlineStack.len >= maxInlineDepth) THEN
+			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, "recursion or depth limit")
+		END;
+		size := StatementCount(callee.body);
+		IF callee.parent # NIL THEN size := 0 END;
+		IF (v.inlineStack.len > 0) & (size > maxInlinedCalleeSize) THEN
+			b := ObvStr.NewBuilder(); b.Add("callee too large to inline ("); b.Int(size); b.Add(" statements)"); why := b.Done();
+			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, why^)
+		END;
+		IF v.inlineSpent + size > inlineBudget THEN
+			b := ObvStr.NewBuilder(); b.Add("inlining budget of "); b.Int(inlineBudget); b.Add(" statements exhausted"); why := b.Done();
+			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, why^)
+		END;
+		INC(v.inlineSpent, size);
+		shared := A.NewNames(); keys := v.SharedNames(callee);
+		FOR i := 0 TO keys.len - 1 DO IF env.Has(keys.Get(i)^) THEN shared.Add(keys.Get(i)) END END;
+		lnames := C.Keys(callee.outer);
+		FOR i := 0 TO lnames.len - 1 DO
+			IF ~env.Has(lnames.Get(i)^) THEN
+				Fail("internal: variables of enclosing procedures are not available at this call", line, col); RETURN NIL
+			END
+		END;
+		child := ObvMap.New();
+		FOR i := 0 TO shared.len - 1 DO child.Put(shared.Get(i)^, env.Get(shared.Get(i)^)) END;
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param); val := vals.Get(i)(Value);
+			IF (f.type IS T.Pointer) & (val IS Scalar) THEN val := NewScalar(val(Scalar).term, f.type) END;
+			IF (f.type IS T.Array) & f.type(T.Array).open & (val IS ArrVal) & ~val.type(T.Array).open THEN
+				IF val(ArrVal).cols = NIL THEN val := NewArr(val(ArrVal).term, val(ArrVal).length, T.NewArray(TRUE, 0, val.type(T.Array).elem))
+				ELSE val := NewRecArr(val(ArrVal).cols, val(ArrVal).length, T.NewArray(TRUE, 0, val.type(T.Array).elem))
+				END
+			END;
+			child.Put(f.name^, val)
+		END;
+		base := CopyNames(asm); baseLen := base.len;
+		saved := v.p; v.p := callee; v.inlineStack.Add(T.Box(callee.name)); v.PushSite(line, col);
+		lnames := C.Keys(callee.locals);
+		FOR i := 0 TO lnames.len - 1 DO
+			lv := callee.locals.Get(lnames.Get(i)^)(C.VarInfo);
+			child.Put(lnames.Get(i)^, v.Fresh(lv.type, Cat(callee.name^, "_", lnames.Get(i)^, "", "")^, NIL, NIL))
+		END;
+		state := NewState(child, CopyNames(base));
+		IF (callee.parent = NIL) & HasSummaryInvariants(v.m) THEN
+			v.p := saved; x := v.callSites.Pop();
+			v.CheckGlobalInvariant(state, line, col, Cat("call of ", callee.name^, "", "", "")^);
+			v.p := callee; v.PushSite(line, col)
+		END;
+		FOR i := 0 TO callee.contract.requires.len - 1 DO
+			req := callee.contract.requires.Get(i)(A.Expr);
+			terms := A.NewNames(); terms.Add(RequireBool(v.Eval(req, child, state.asm, SpecCx(NIL, NIL, callee.consts)), req));
+			v.p := saved; x := v.callSites.Pop();
+			b := ObvStr.NewBuilder(); b.Add("precondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(callee.name);
+			v.AddObligation(line, col, state.asm, terms.Get(0), b.Done());
+			v.p := callee; v.PushSite(line, col)
+		END;
+		IF Ok() THEN finals := v.ExecBlock(callee.body, state) ELSE finals := A.NewList() END;
+		v.p := saved; x := v.inlineStack.Pop(); x := v.callSites.Pop();
+		IF ~Ok() THEN RETURN NIL END;
+		res := NIL;
+		IF finals.len = 0 THEN
+			asm.Add(New("false"));
+			IF callee.ret # NIL THEN res := v.Fresh(callee.ret, Cat(v.p.name^, "_", callee.name^, "_dead", "")^, NIL, NIL) END;
+			RETURN res
+		END;
+		keys := CopyNames(shared);
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param); IF f.byVar THEN keys.Add(f.name) END
+		END;
+		IF callee.ret # NIL THEN keys.Add(New(resultVar)) END;
+		merged := v.MergeStates(finals, baseLen, Cat("ret_", callee.name^, "", "", "")^, keys);
+		IF ~Ok() THEN RETURN NIL END;
+		FOR i := baseLen TO merged.asm.len - 1 DO asm.Add(merged.asm.Get(i)) END;
+		FOR i := 0 TO shared.len - 1 DO
+			x := merged.env.Get(shared.Get(i)^); IF x # NIL THEN env.Put(shared.Get(i)^, x) END
+		END;
+		FOR i := 0 TO callee.params.len - 1 DO
+			f := callee.params.Get(i)(T.Param);
+			IF f.byVar THEN
+				post := Get(merged.env, f.name^); actual := vals.Get(i)(Value);
+				IF (post IS ArrVal) & (actual IS ArrVal) & ~TypeEq(post.type, actual.type) THEN
+					IF post(ArrVal).cols = NIL THEN post := NewArr(post(ArrVal).term, post(ArrVal).length, actual.type)
+					ELSE post := NewRecArr(post(ArrVal).cols, post(ArrVal).length, actual.type)
+					END
+				END;
+				v.Write(wrapper, fargs.Get(i)(A.Expr), post, TRUE)
+			END
+		END;
+		IF callee.ret # NIL THEN
+			x := merged.env.Get(resultVar);
+			IF x = NIL THEN Fail("function may complete without RETURN", line, col); RETURN NIL END;
+			res := x(Value)
+		END;
+		RETURN res
+	END InlineCall;
+
 	(* --- процедура ---------------------------------------------------------- *)
 
 	PROCEDURE NewVerifier (m: Sm.ModuleInfo; p: C.ProcInfo; overflow: BOOLEAN; dyn: Map): Verifier;
@@ -3954,6 +5014,12 @@ MODULE ObvVc;
 		v.extArr := ObvMap.New(); v.heapEntry := ObvMap.New(); v.tagEntry := New("0"); v.heapTop := New("0");
 		v.allocCount := 0; v.objinv := NIL; v.refT := A.NewList(); v.refS := A.NewList();
 		v.addrKeys := A.NewNames(); v.addrNames := A.NewNames();
+		v.safety := gSafety; v.assumeTerm := gAssumeTerm; v.houdini := gHoudini; v.unroll := gUnroll;
+		IF v.unroll < 0 THEN v.unroll := 0 END;
+		IF v.safety THEN v.overflow := TRUE END;	(* check_overflow or safety *)
+		v.inlineSpent := 0; v.houdiniDepth := 0; v.houdiniStart := Services.Ticks();
+		v.inlineStack := A.NewList(); v.callSites := A.NewList(); v.root := p; v.inputs := A.NewList();
+		v.hMemo := ObvMap.New();
 		IF layout.hasHeap THEN
 			v.heapTop := v.b.Declare(Cat(p.name^, "_heap_top", "", "", "")^, "Int");
 			v.AddFact(v.heapTop, Cat("(> ", v.heapTop^, " 0)", "", ""))
@@ -3989,8 +5055,16 @@ MODULE ObvVc;
 		END
 	END ZeroFacts;
 
+	PROCEDURE (v: Verifier) AddInput (name: Str; t: T.Type; val: Value; byVar, isParam: BOOLEAN), NEW;
+		VAR in: Input;
+	BEGIN
+		NEW(in); in.name := name; in.type := t; in.value := val; in.byVar := byVar; in.isParam := isParam;
+		v.inputs.Add(in)
+	END AddInput;
+
 	PROCEDURE (v: Verifier) InitialEnv (asm: Names): Map, NEW;
-		VAR env: Map; n: Names; i: INTEGER; x: ANYPTR; prm: T.Param; t: T.Type; mv: MemVal; b: Builder; key, sort, name: Str;
+		VAR env: Map; n: Names; i: INTEGER; x: ANYPTR; prm: T.Param; t: T.Type; mv: MemVal; b: Builder; key, sort, name, q: Str;
+			val: Value;
 	BEGIN
 		env := ObvMap.New();
 		n := C.Keys(v.m.globals);
@@ -4001,7 +5075,18 @@ MODULE ObvVc;
 		FOR i := 0 TO v.p.params.len - 1 DO
 			prm := v.p.params.Get(i)(T.Param); t := prm.type;
 			x := v.dyn.Get(prm.name^); IF x # NIL THEN t := x(T.Type) END;
-			env.Put(prm.name^, v.Fresh(t, v.Hint(prm.name^, "")^, asm, NIL))
+			env.Put(prm.name^, v.Fresh(t, v.Hint(prm.name^, "")^, asm, NIL));
+			v.AddInput(prm.name, t, Get(env, prm.name^), prm.byVar, TRUE);
+			IF v.safety & v.assumeTerm & (t IS T.Array) & T.IsPrimKind(t(T.Array).elem, T.char) THEN
+				val := Get(env, prm.name^); q := v.FreshQ();
+				b := ObvStr.NewBuilder(); b.Add("(exists (("); b.AddStr(q); b.Add(" Int)) (and (<= 0 "); b.AddStr(q); b.Add(") (< ");
+				b.AddStr(q); b.Char(" "); b.AddStr(val(ArrVal).length); b.Add(") (= (select "); b.AddStr(val(ArrVal).term); b.Char(" ");
+				b.AddStr(q); b.Add(") 0)))"); asm.Add(b.Done())
+			END
+		END;
+		n := C.Keys(v.m.globals);
+		FOR i := 0 TO n.len - 1 DO
+			x := env.Get(n.Get(i)^); IF x # NIL THEN v.AddInput(n.Get(i), x(Value).type, x(Value), TRUE, FALSE) END
 		END;
 		n := C.Keys(v.m.importedVars);
 		FOR i := 0 TO n.len - 1 DO
@@ -4127,15 +5212,21 @@ MODULE ObvVc;
 	BEGIN
 		NEW(r); r.name := name; r.moduleBody := body; r.obligations := v.obligations; r.builder := v.b;
 		r.procName := v.p.name; r.helpersUsed := v.helpersUsed;
+		r.proc := v.p; r.inputs := v.inputs; r.heapEntry := v.heapEntry; r.tagEntry := v.tagEntry;
 		RETURN r
 	END NewReport;
 
 	PROCEDURE VerifyOne (m: Sm.ModuleInfo; p: C.ProcInfo; name: Str; dyn: Map; body, overflow: BOOLEAN; res: Result);
-		VAR v: Verifier;
+		VAR v: Verifier; b: Builder;
 	BEGIN
 		v := NewVerifier(m, p, overflow, dyn);
 		v.Verify;
-		IF Ok() THEN res.reports.Add(NewReport(name, body, v)) END
+		IF Ok() THEN res.reports.Add(NewReport(name, body, v))
+		ELSIF gKeepGoing & (unsupported = NIL) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": "); b.AddStr(T.err.msg);
+			IF T.err.line > 0 THEN b.Add(" (line "); b.Int(T.err.line); b.Char(")") END;
+			res.skipped.Add(b.Done()); T.SetErr(NIL)
+		END
 	END VerifyOne;
 
 	PROCEDURE Variants (m: Sm.ModuleInfo; p: C.ProcInfo; recs: A.List; overflow: BOOLEAN; res: Result);
@@ -4382,7 +5473,8 @@ MODULE ObvVc;
 		VAR res: Result; recs: A.List; i: INTEGER; p: C.ProcInfo; x: ANYPTR;
 	BEGIN
 		unsupported := NIL; T.SetErr(NIL);
-		NEW(res); res.reports := A.NewList();
+		NEW(res); res.reports := A.NewList(); res.skipped := A.NewNames();
+		gSafety := FALSE; gAssumeTerm := FALSE; gHoudini := FALSE; gUnroll := 3; gSolver := NIL; gKeepGoing := FALSE;
 		procIds := NIL; procSigs := NIL;
 		layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
 		recs := CollectRecordTypes(m);
@@ -4398,5 +5490,84 @@ MODULE ObvVc;
 		IF res.err # NIL THEN res.reports := A.NewList() END;
 		RETURN res
 	END VerifyModule;
+
+	PROCEDURE CopyContract (c: A.Contract): A.Contract;
+		VAR r: A.Contract;
+	BEGIN
+		r := C.NewContract(); r.requires := c.requires.Copy(); r.ensures := c.ensures.Copy();
+		r.summaryEnsures := c.summaryEnsures.Copy(); r.helperEquivalence := c.helperEquivalence;
+		IF c.inferredEnsures # NIL THEN r.inferredEnsures := c.inferredEnsures.Copy() ELSE r.inferredEnsures := A.NewList() END;
+		RETURN r
+	END CopyContract;
+
+	PROCEDURE InferReturnFacts (m: Sm.ModuleInfo; solver: S.Solver);
+	(** infer_return_facts: «result # NIL» для функций с указателем-результатом, если каждый RETURN его даёт;
+		отдельный прогон --safety без Houdini, факт принят, только если все обязательства unsat *)
+		VAR i, j, n: INTEGER; p: C.ProcInfo; x: ANYPTR; cand: A.Expr; err: ObvErrors.Error; saved, trial: A.Contract;
+			v: Verifier; ok, hou: BOOLEAN; o: Obligation; b: Builder; lbl: Str;
+	BEGIN
+		FOR i := 0 TO m.procOrder.len - 1 DO
+			x := m.procs.Get(m.procOrder.Get(i)^);
+			IF x # NIL THEN
+				p := x(C.ProcInfo);
+				IF (p.parent = NIL) & (p.ret # NIL) & (p.ret IS T.Pointer) & (StatementCount(p.body) <= returnFactMaxSize) THEN
+					ObvO7Parse.ParseSpecExpression(New("result # NIL"), p.line, cand, err);
+					IF err = NIL THEN
+						saved := p.contract; trial := CopyContract(saved);
+						trial.ensures.Add(cand); trial.summaryEnsures.Add(cand);
+						p.contract := trial;
+						hou := gHoudini; gHoudini := FALSE;
+						v := NewVerifier(m, p, FALSE, NIL);
+						v.Verify;
+						gHoudini := hou;
+						ok := Ok();
+						IF ok THEN
+							b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(trial.ensures.len); lbl := b.Done();
+							n := 0;
+							FOR j := 0 TO v.obligations.len - 1 DO
+								o := v.obligations.Get(j)(Obligation);
+								IF (o.kind^ = "postcondition") & (o.label^ = lbl^) THEN
+									INC(n);
+									IF ok & ((o.forced # NIL) OR (solver.Check(v.b, o.asm, o.goal) # S.proved)) THEN ok := FALSE END
+								END
+							END;
+							ok := ok & (n > 0)
+						ELSIF unsupported = NIL THEN T.SetErr(NIL)
+						END;
+						p.contract := saved;
+						IF ok THEN p.contract := CopyContract(saved); p.contract.inferredEnsures.Add(cand) END
+					END
+				END
+			END
+		END
+	END InferReturnFacts;
+
+	PROCEDURE VerifySafety* (m: Sm.ModuleInfo; solver: S.Solver; unroll: INTEGER; assumeTerminated, keepGoing: BOOLEAN): Result;
+	(** verify_module(safety=True): только ошибки времени выполнения; вызовы встраиваются, циклы — unroll
+		итераций, затем абстракция с выводом инвариантов (Houdini); вложенные процедуры — только встроенными.
+		Решатель нужен уже здесь (Houdini, выведенные факты результата). ADR 0009. *)
+		VAR res: Result; recs: A.List; i: INTEGER; p: C.ProcInfo; x: ANYPTR;
+	BEGIN
+		unsupported := NIL; T.SetErr(NIL);
+		NEW(res); res.reports := A.NewList(); res.skipped := A.NewNames();
+		gSafety := TRUE; gAssumeTerm := assumeTerminated; gHoudini := TRUE; gUnroll := unroll; gSolver := solver;
+		gKeepGoing := keepGoing;
+		procIds := NIL; procSigs := NIL;
+		layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
+		recs := CollectRecordTypes(m);
+		solver.timeoutMs := 10000;
+		InferReturnFacts(m, solver);
+		i := 0;
+		WHILE Ok() & (i < m.procOrder.len) DO
+			x := m.procs.Get(m.procOrder.Get(i)^); p := x(C.ProcInfo);
+			IF p.parent = NIL THEN Variants(m, p, recs, FALSE, res) END;
+			INC(i)
+		END;
+		IF Ok() & ((m.moduleBody.body.len > 0) OR (m.objectInvariants.len > 0)) THEN VerifyOne(m, m.moduleBody, m.moduleBody.name, NIL, TRUE, FALSE, res) END;
+		res.err := T.err; res.unsupported := unsupported;
+		IF res.err # NIL THEN res.reports := A.NewList() END;
+		gSafety := FALSE; gSolver := NIL; gKeepGoing := FALSE;
+		RETURN res
+	END VerifySafety;
 
 END ObvVc.

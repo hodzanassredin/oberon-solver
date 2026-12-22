@@ -1,0 +1,10 @@
+MODULE M;
+(*@ function: IsZero(a: ARRAY OF INTEGER): BOOLEAN
+    definition: IsZero(a) = FORALL i: (0 <= i) & (i < LEN(a)) -> a[i] = 0 *)
+PROCEDURE P*(a: ARRAY OF INTEGER);
+(*@ requires: IsZero(a)
+    ensures:  TRUE *)
+BEGIN
+  ASSERT(TRUE)
+END P;
+END M.

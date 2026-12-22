@@ -1,0 +1,9 @@
+MODULE M;
+IMPORT SYSTEM;
+PROCEDURE Q*(a: INTEGER): INTEGER;
+(*@ requires: a > 0
+    ensures: result = old SYSTEM.VAL(INTEGER, a) + SYSTEM.SIZE(INTEGER) - SYSTEM.SIZE(INTEGER) *)
+BEGIN
+  RETURN a
+END Q;
+END M.

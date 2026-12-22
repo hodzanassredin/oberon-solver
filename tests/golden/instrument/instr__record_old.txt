@@ -1,0 +1,18 @@
+MODULE M;
+TYPE
+  R = RECORD
+  x: INTEGER
+END;
+(*@ requires: TRUE
+    ensures:  r = old r *)
+PROCEDURE Q*(VAR r: R);
+VAR
+  rtOld1: R;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  rtOld1 := r;
+  r.x := r.x;
+  ASSERT((r = rtOld1)) (*@ ensures #1 *);
+END Q;
+BEGIN
+END M.

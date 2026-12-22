@@ -11,6 +11,7 @@ these files: "identical" = same verdict per obligation and same lines.
   scripts/golden.py --print [--check]   # printer goldens (milestone M2)
   scripts/golden.py --semantics [--check]   # semantic dumps (milestone M3)
   scripts/golden.py --smt [--check]   # SMT-LIB queries of the core subset (milestone M4)
+  scripts/golden.py --instrument [--check]   # runtime-ASSERT instrumentation (milestone M6)
 
 Modes per directory: examples/*.obn default, examples/pure/*.obn --pure,
 examples/rattle/*.obn --check-overflow.  The data are parsed from the CLI
@@ -36,6 +37,21 @@ canonical query SMTBuilder.build_query(assumptions, goal) without a timeout
 option.  CP: ObvCli.Verify ... --smt (bin/obv verify FILE --smt); its text
 must be byte-identical.  CP verdicts (bin/obv verify FILE) are compared with
 the verdict goldens of the same cases (golden_matches).
+
+Instrument mode (--instrument, M6) writes tests/golden/instrument/<key>.txt:
+instrument.instrument_source(source) for every example and every
+tests/instrument/<name>.obn (key instr__<name>), or the first error
+"L:C: error: message".  CP: ObvInstrument.Run (bin/obv instrument FILE).
+
+Safety mode (--safety, M6) writes tests/golden/safety/<key>.json for
+SAFETY_CASES (tests/safety/*: the confirmation sources of test_safety.py and
+the corpus Strings modules of OBNC and oberonc; optional cases outside the
+repository are skipped when their source is missing): the text report of
+verify --safety parsed into findings (proc, line, col, label, status and the
+OBNC confirmation class CONFIRMED / NOT REPRODUCED / DRIVER FAILED or null).
+Concrete input values are not compared: the safety-mode SMT text of CP is
+not byte-identical, so z3 may pick another model.  CP: ObvCli.Verify ...
+--safety (bin/obv verify FILE --safety).
 
 Verdict goldens are run with the pinned vendor/z3-root z3 (unless --z3 is
 given).  A golden cell may carry the status "unknown-or-failed" (ADR 0004):
@@ -318,6 +334,123 @@ def smt_main(check: bool, only: list[str]) -> int:
 	return 1 if bad else 0
 
 
+INSTR_GOLDEN = GOLDEN / "instrument"
+INSTR = ROOT / "tests" / "instrument"
+
+
+def instrument_cases() -> list[tuple[str, Path]]:
+	out = [(key, path) for key, path, _ in cases()]
+	for path in sorted(INSTR.glob("*.obn")):
+		out.append((f"instr__{path.stem}", path))
+	return out
+
+
+def instrument_case(path: Path) -> str:
+	sys.path.insert(0, str(ROOT))
+	from oberon_verifier.errors import VerifierError
+	from oberon_verifier.instrument import instrument_source
+
+	try:
+		return instrument_source(path.read_text(encoding="utf-8"))
+	except VerifierError as exc:
+		where = f"{exc.line}:{exc.col}: " if exc.line else ""
+		return f"{where}error: {exc.message}\n"
+
+
+def instrument_main(check: bool, only: list[str]) -> int:
+	INSTR_GOLDEN.mkdir(parents=True, exist_ok=True)
+	bad = 0
+	for key, path in instrument_cases():
+		if only and key not in only:
+			continue
+		got = instrument_case(path)
+		target = INSTR_GOLDEN / f"{key}.txt"
+		if check:
+			if not target.exists() or target.read_text(encoding="utf-8") != got:
+				print(f"DIFF {key}")
+				bad += 1
+			else:
+				print(f"ok   {key}")
+		else:
+			target.write_text(got, encoding="utf-8", newline="\n")
+			print(f"wrote {target.relative_to(ROOT)}")
+	return 1 if bad else 0
+
+
+SAFETY_GOLDEN = GOLDEN / "safety"
+SAFETY = ROOT / "tests" / "safety"
+CONFIRM = re.compile(r"^       (CONFIRMED|NOT REPRODUCED|DRIVER FAILED): ")
+# (key, source, extra flags); a source outside the repository is optional
+SAFETY_EXTRA: list[tuple[str, Path, list[str]]] = []
+
+
+def safety_cases() -> list[tuple[str, Path, list[str]]]:
+	out = []
+	for path in sorted(list(SAFETY.glob("*.obn")) + list(SAFETY.glob("*.Mod"))):
+		out.append((f"safety__{path.stem}", path, ["--safety", "--show-proved"]))
+	for key, path, flags in SAFETY_EXTRA:
+		if path.exists():
+			out.append((key, path, ["--safety", "--show-proved"] + flags))
+	return out
+
+
+def parse_safety(text: str, rel: str, flags: list[str], code: int) -> dict:
+	"""Findings of a verify --safety text report (Python or CP)."""
+	proc = None
+	findings = []
+	for line in text.splitlines():
+		m = LINE.match(line)
+		if m:
+			findings.append({
+				"proc": proc, "status": STATUS[m.group(1)], "line": int(m.group(3)),
+				"col": int(m.group(4)), "label": m.group(5), "confirm": None,
+			})
+			continue
+		m = CONFIRM.match(line)
+		if m and findings:
+			findings[-1]["confirm"] = m.group(1)
+		elif HEADER.match(line) and not line.startswith("  " + "SKIPPED"):
+			proc = line[2:]
+	return {"file": rel, "flags": flags, "exit": code, "obligations": findings,
+		"total": next((l for l in text.splitlines() if l.startswith("Total: ")), None),
+		"skipped": [l[len("  SKIPPED "):] for l in text.splitlines() if l.startswith("  SKIPPED ")]}
+
+
+def safety_case(path: Path, flags: list[str], z3: str | None = None) -> dict:
+	sys.path.insert(0, str(ROOT))
+	from oberon_verifier.cli import main
+
+	rel = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
+	z3 = pinned_z3(z3)
+	argv = list(flags) + ([f"--z3={z3}"] if z3 else []) + [str(path)]
+	out, err = io.StringIO(), io.StringIO()
+	with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+		code = main(argv)
+	return parse_safety(out.getvalue(), rel, flags, code)
+
+
+def safety_main(check: bool, only: list[str], z3: str | None) -> int:
+	SAFETY_GOLDEN.mkdir(parents=True, exist_ok=True)
+	bad = 0
+	for key, path, flags in safety_cases():
+		if only and key not in only:
+			continue
+		got = safety_case(path, flags, z3)
+		target = SAFETY_GOLDEN / f"{key}.json"
+		if check:
+			if not target.exists() or not golden_matches(json.loads(target.read_text(encoding="utf-8")), got):
+				print(f"DIFF {key}")
+				bad += 1
+			else:
+				print(f"ok   {key}")
+		else:
+			if target.exists():
+				got = keep_loose(json.loads(target.read_text(encoding="utf-8")), got)
+			target.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+			print(f"wrote {target.relative_to(ROOT)} ({len(got['obligations'])} findings, exit {got['exit']})")
+	return 1 if bad else 0
+
+
 def run_case(path: Path, flags: list[str], z3: str | None = None) -> dict:
 	sys.path.insert(0, str(ROOT))
 	from oberon_verifier.cli import main
@@ -353,6 +486,8 @@ def main() -> int:
 	ap.add_argument("--print", action="store_true", help="printer goldens (tests/golden/print)")
 	ap.add_argument("--semantics", action="store_true", help="semantic dumps (tests/golden/semantics)")
 	ap.add_argument("--smt", action="store_true", help="SMT-LIB query goldens (tests/golden/smt)")
+	ap.add_argument("--instrument", action="store_true", help="instrumentation goldens (tests/golden/instrument)")
+	ap.add_argument("--safety", action="store_true", help="safety-mode goldens (tests/golden/safety)")
 	ap.add_argument("--z3", default=None)
 	ap.add_argument("only", nargs="*", help="golden keys to restrict to")
 	args = ap.parse_args()
@@ -362,6 +497,10 @@ def main() -> int:
 		return sema_main(args.check, args.only)
 	if args.smt:
 		return smt_main(args.check, args.only)
+	if args.instrument:
+		return instrument_main(args.check, args.only)
+	if args.safety:
+		return safety_main(args.check, args.only, args.z3)
 	GOLDEN.mkdir(parents=True, exist_ok=True)
 	bad = 0
 	for key, path, flags in cases():

@@ -1,0 +1,28 @@
+MODULE M;
+TYPE R = RECORD a: ARRAY 3 OF INTEGER; n: INTEGER END;
+  S = RECORD (R) b: ARRAY 2 OF BOOLEAN END;
+  V = ARRAY 4 OF INTEGER;
+VAR g: ARRAY 3 OF INTEGER; h: V;
+PROCEDURE P*(VAR r: R; VAR s: S);
+(*@ requires: r.n >= 0
+    ensures:  r.a = old r.a
+    ensures:  s.b # old s.b
+    ensures:  g = old g
+    ensures:  h = old h
+    ensures:  (r.n > 0) -> (r.n = old r.n) *)
+VAR loc: ARRAY 2 OF INTEGER;
+BEGIN
+  r.a[0] := r.a[0]; s.b[0] := s.b[0]; g[0] := g[0]; h[0] := h[0]; loc[0] := 0
+END P;
+PROCEDURE Q*(VAR r: R): BOOLEAN;
+(*@ ensures: result = (r.a[0] = old r.a[0])
+    ensures: -r.n # r.n *)
+BEGIN
+  RETURN ~(r.n < 0)
+END Q;
+PROCEDURE N*(VAR x: INTEGER);
+(*@ ensures: x = old (x + 1) - 1 *)
+BEGIN
+  x := x
+END N;
+END M.

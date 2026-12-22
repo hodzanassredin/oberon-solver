@@ -1,0 +1,72 @@
+MODULE M;
+TYPE
+  rtArr1 = ARRAY 3 OF INTEGER;
+  R = RECORD
+  a: rtArr1;
+  n: INTEGER
+END;
+  rtArr2 = ARRAY 2 OF BOOLEAN;
+  S = RECORD (R)
+  b: rtArr2
+END;
+  V = ARRAY 4 OF INTEGER;
+  rtArr3 = ARRAY 3 OF INTEGER;
+VAR
+  g: rtArr3;
+  h: V;
+(*@ requires: r.n >= 0
+    ensures:  r.a = old r.a
+    ensures:  s.b # old s.b
+    ensures:  g = old g
+    ensures:  h = old h
+    ensures:  (r.n > 0) -> (r.n = old r.n) *)
+PROCEDURE P*(VAR r: R; VAR s: S);
+VAR
+  loc: ARRAY 2 OF INTEGER;
+  rtOld1: rtArr1;
+  rtOld2: rtArr2;
+  rtOld3: rtArr3;
+  rtOld4: V;
+  rtOld5: INTEGER;
+BEGIN
+  ASSERT((r.n >= 0)) (*@ requires #1 *);
+  rtOld1 := r.a;
+  rtOld2 := s.b;
+  rtOld3 := g;
+  rtOld4 := h;
+  rtOld5 := r.n;
+  r.a[0] := r.a[0];
+  s.b[0] := s.b[0];
+  g[0] := g[0];
+  h[0] := h[0];
+  loc[0] := 0;
+  ASSERT((((r.a[0] = rtOld1[0]) & (r.a[1] = rtOld1[1])) & (r.a[2] = rtOld1[2]))) (*@ ensures #1 *);
+  ASSERT((~(((s.b[0] = rtOld2[0]) & (s.b[1] = rtOld2[1]))))) (*@ ensures #2 *);
+  ASSERT((((g[0] = rtOld3[0]) & (g[1] = rtOld3[1])) & (g[2] = rtOld3[2]))) (*@ ensures #3 *);
+  ASSERT(((((h[0] = rtOld4[0]) & (h[1] = rtOld4[1])) & (h[2] = rtOld4[2])) & (h[3] = rtOld4[3]))) (*@ ensures #4 *);
+  ASSERT(((~((r.n > 0))) OR (r.n = rtOld5))) (*@ ensures #5 *);
+END P;
+(*@ ensures: result = (r.a[0] = old r.a[0])
+    ensures: -r.n # r.n *)
+PROCEDURE Q*(VAR r: R): BOOLEAN;
+VAR
+  rtOld1: INTEGER;
+  rtResult1: BOOLEAN;
+BEGIN
+  rtOld1 := r.a[0];
+  rtResult1 := (~((r.n < 0)));
+  ASSERT((rtResult1 = (r.a[0] = rtOld1))) (*@ ensures #1 *);
+  ASSERT(((-(r.n)) # r.n)) (*@ ensures #2 *);
+  RETURN rtResult1
+END Q;
+(*@ ensures: x = old (x + 1) - 1 *)
+PROCEDURE N*(VAR x: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  rtOld1 := (x + 1);
+  x := x;
+  ASSERT((x = (rtOld1 - 1))) (*@ ensures #1 *);
+END N;
+BEGIN
+END M.

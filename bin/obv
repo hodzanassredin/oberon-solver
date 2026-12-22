@@ -7,9 +7,11 @@
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
 #   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure]
 #                                                  # семантика и печать (ObvCli.Check, M3)
-#   bin/obv verify FILE [--check-overflow] [--pure] [--stubs DIR]... [--smt]
+#   bin/obv verify FILE [--check-overflow] [--pure] [--stubs DIR]... [--annotations F]... [--smt]
+#       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]]
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
 #                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
+#   bin/obv instrument FILE [-o OUT]               # ASSERT времени выполнения из контрактов (ObvInstrument.Run, M6)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 #
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
@@ -104,8 +106,11 @@ case "$cmd" in
 		flags=""
 		while [ $# -gt 0 ]; do
 			case "$1" in
-				--check-overflow|--smt|--pure) flags="$flags $1"; shift;;
-				--stubs)
+				--check-overflow|--smt|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--show-proved) flags="$flags $1"; shift;;
+				--unroll)
+					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
+					flags="$flags $1 $2"; shift 2;;
+				--stubs|--annotations)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
 					flags="$flags $1 $p"; shift 2;;
@@ -120,6 +125,24 @@ case "$cmd" in
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		if [ "$rc" -eq 3 ]; then cat "$res" >&2; else cat "$res"; fi
 		exit "$rc";;
+	instrument)
+		[ $# -ge 1 ] || { echo "obv: instrument: нужен файл" >&2; exit 2; }
+		file="$1"; shift; dest=""
+		case "${1:-}" in -o|--output) [ $# -ge 2 ] || { echo "obv: instrument: $1 без значения" >&2; exit 2; }; dest="$2"; shift 2;; esac
+		[ $# -eq 0 ] || { echo "obv: instrument: неизвестный флаг $1" >&2; exit 2; }
+		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-instr.XXXXXX")"
+		trap 'rm -f "$out" "$res"' EXIT
+		printf 'ObvInstrument.Run %s %s\nObvRun.Exit\n' "$src" "$res" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		if [ "$rc" -eq 0 ]; then
+			if [ -n "$dest" ]; then cp "$res" "$dest"; else cat "$res"; fi
+			exit 0
+		fi
+		sed -e "s|^error: |$file: error: |;t" -e "s|^|$file:|" "$res" >&2
+		exit 2;;
 	test)
 		printf 'Obv_devMain.Load\nUnitRunner.Run Obv quit\n' | bb
 		rc=$?
@@ -127,5 +150,5 @@ case "$cmd" in
 		[ $rc -ne 0 ] && exit "$rc"
 		exit 1;;
 	*)
-		sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
+		sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
 esac

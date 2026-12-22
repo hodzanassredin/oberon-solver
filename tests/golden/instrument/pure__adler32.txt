@@ -1,0 +1,1 @@
+25:3: error: helper 'SumA' must terminate: its loop needs a variant annotation '(*@ decreases: V *)' right after 'WHILE ... DO'

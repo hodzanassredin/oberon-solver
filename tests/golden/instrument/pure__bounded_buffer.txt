@@ -1,0 +1,45 @@
+MODULE BoundedBuffer;
+CONST
+  Limit = 16;
+TYPE
+  Buffer* = RECORD
+  data*: ARRAY Limit OF INTEGER;
+  len*: INTEGER;
+  cap*: INTEGER
+END;
+  Bounded* = RECORD (Buffer)
+  bound*: INTEGER
+END;
+PROCEDURE BufferInvariant*(VAR b: Buffer);
+BEGIN
+  ASSERT((((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= Limit)));
+END BufferInvariant;
+PROCEDURE BoundedInvariant*(VAR b: Bounded);
+BEGIN
+  ASSERT((((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= b.bound)));
+  ASSERT(((b.bound >= 0) & (b.bound <= Limit)));
+END BoundedInvariant;
+PROCEDURE Push*(VAR b: Buffer; x: INTEGER);
+VAR
+  n: INTEGER;
+BEGIN
+  ASSERT((b.len < b.cap));
+  n := b.len;
+  b.data[b.len] := x;
+  b.len := (b.len + 1);
+  ASSERT((b.len = (n + 1)));
+  ASSERT((b.data[n] = x));
+END Push;
+PROCEDURE PushBounded*(VAR b: Bounded; x: INTEGER);
+VAR
+  n: INTEGER;
+BEGIN
+  ASSERT((b.len < b.cap));
+  n := b.len;
+  b.data[b.len] := x;
+  b.len := (b.len + 1);
+  ASSERT((b.len = (n + 1)));
+  ASSERT((b.data[n] = x));
+END PushBounded;
+BEGIN
+END BoundedBuffer.

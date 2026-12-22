@@ -1,0 +1,14 @@
+MODULE M;
+(*@ requires: x >= 0
+    ensures:  x = old x + 1 *)
+PROCEDURE Inc*(VAR x: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((x >= 0)) (*@ requires #1 *);
+  rtOld1 := x;
+  x := (x + 1);
+  ASSERT((x = (rtOld1 + 1))) (*@ ensures #1 *);
+END Inc;
+BEGIN
+END M.

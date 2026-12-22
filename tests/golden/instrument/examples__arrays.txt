@@ -1,0 +1,31 @@
+MODULE Arrays;
+TYPE
+  Vec4* = ARRAY 4 OF INTEGER;
+(*@ requires: (i >= 0) & (i < LEN(a))
+    ensures:  a[i] = old a[i] + 1
+    ensures:  LEN(a) = old LEN(a) *)
+PROCEDURE IncAt*(VAR a: ARRAY OF INTEGER; i: INTEGER);
+VAR
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(((i >= 0) & (i < LEN(a)))) (*@ requires #1 *);
+  rtOld1 := a[i];
+  rtOld2 := LEN(a);
+  a[i] := (a[i] + 1);
+  ASSERT((a[i] = (rtOld1 + 1))) (*@ ensures #1 *);
+  ASSERT((LEN(a) = rtOld2)) (*@ ensures #2 *);
+END IncAt;
+(*@ requires: (j >= 0) & (j < 4)
+    ensures:  b[j] = old b[j] + 1 *)
+PROCEDURE UseArray*(VAR b: Vec4; j: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT(((j >= 0) & (j < 4))) (*@ requires #1 *);
+  rtOld1 := b[j];
+  IncAt(b, j);
+  ASSERT((b[j] = (rtOld1 + 1))) (*@ ensures #1 *);
+END UseArray;
+BEGIN
+END Arrays.

@@ -1,0 +1,90 @@
+MODULE SystemMemory;
+IMPORT SYSTEM;
+TYPE
+  Pair* = RECORD
+  a*: INTEGER;
+  b*: INTEGER
+END;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(adr) = x *)
+PROCEDURE Put*(adr: INTEGER; x: INTEGER);
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  SYSTEM.PUT(adr, x);
+  ASSERT((SYSTEM.GET(adr) = x)) (*@ ensures #1 *);
+END Put;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(adr) = x *)
+PROCEDURE UsePut*(adr: INTEGER; x: INTEGER);
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  Put(adr, x);
+  ASSERT((SYSTEM.GET(adr) = x)) (*@ ensures #1 *);
+END UsePut;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(adr) = x *)
+PROCEDURE RoundTrip*(adr: INTEGER; x: INTEGER);
+VAR
+  y: INTEGER;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  SYSTEM.PUT(adr, x);
+  SYSTEM.GET(adr, y);
+  ASSERT((y = x));
+  ASSERT((SYSTEM.GET(adr) = x)) (*@ ensures #1 *);
+END RoundTrip;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(dst) = old SYSTEM.GET(src)
+    ensures:  SYSTEM.GET(dst + 1) = old SYSTEM.GET(src + 1) *)
+PROCEDURE MoveCopy*(src: INTEGER; dst: INTEGER);
+VAR
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  rtOld1 := SYSTEM.GET(src);
+  rtOld2 := SYSTEM.GET((src + 1));
+  SYSTEM.COPY(src, dst, 2);
+  ASSERT((SYSTEM.GET(dst) = rtOld1)) (*@ ensures #1 *);
+  ASSERT((SYSTEM.GET((dst + 1)) = rtOld2)) (*@ ensures #2 *);
+END MoveCopy;
+(*@ requires: TRUE
+    ensures:  TRUE *)
+PROCEDURE SizeAndVal*;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  ASSERT((SYSTEM.SIZE(INTEGER) = 1));
+  ASSERT((SYSTEM.SIZE(Pair) = 2));
+  ASSERT((SYSTEM.VAL(INTEGER, TRUE) = 1));
+  ASSERT((SYSTEM.VAL(BOOLEAN, 0) = FALSE));
+  ASSERT(TRUE) (*@ ensures #1 *);
+END SizeAndVal;
+(*@ requires: TRUE
+    ensures:  TRUE *)
+PROCEDURE AddressRoundTrip*(x: INTEGER);
+VAR
+  y: INTEGER;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  SYSTEM.PUT(SYSTEM.ADR(x), x);
+  SYSTEM.GET(SYSTEM.ADR(x), y);
+  ASSERT((y = x));
+  ASSERT(TRUE) (*@ ensures #1 *);
+END AddressRoundTrip;
+(*@ requires: TRUE
+    ensures:  TRUE *)
+PROCEDURE LoopPut*(adr: INTEGER);
+VAR
+  i: INTEGER;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  i := 0;
+  WHILE (i < 2) DO
+    ASSERT((i >= 0));
+    SYSTEM.PUT((adr + i), i);
+    i := (i + 1);
+  END;
+  ASSERT(TRUE) (*@ ensures #1 *);
+END LoopPut;
+BEGIN
+END SystemMemory.

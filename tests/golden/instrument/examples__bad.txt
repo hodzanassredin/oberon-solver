@@ -1,0 +1,36 @@
+MODULE Bad;
+(*@ requires: x >= 0
+    ensures:  x = old x + 1 *)
+PROCEDURE Inc*(VAR x: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((x >= 0)) (*@ requires #1 *);
+  rtOld1 := x;
+  x := (x + 1);
+  ASSERT((x = (rtOld1 + 1))) (*@ ensures #1 *);
+END Inc;
+(*@ requires: y >= 0
+    ensures:  y = old y + 2 *)
+PROCEDURE WrongPost*(VAR y: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((y >= 0)) (*@ requires #1 *);
+  rtOld1 := y;
+  y := (y + 1);
+  ASSERT((y = (rtOld1 + 2))) (*@ ensures #1 *);
+END WrongPost;
+(*@ requires: z >= -1
+    ensures:  z = old z + 1 *)
+PROCEDURE WrongCall*(VAR z: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((z >= (-(1)))) (*@ requires #1 *);
+  rtOld1 := z;
+  Inc(z);
+  ASSERT((z = (rtOld1 + 1))) (*@ ensures #1 *);
+END WrongCall;
+BEGIN
+END Bad.

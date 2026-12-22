@@ -1,0 +1,20 @@
+MODULE M;
+PROCEDURE P*(VAR x: INTEGER);
+(*@ requires: x >= 0
+    ensures:  x >= 0 *)
+VAR i: INTEGER;
+BEGIN
+  IF x > 0 THEN
+    x := x + 0
+  ELSIF x > 5 THEN
+    x := x
+  END;
+  WHILE x > 10 DO
+    (*@ decreases: x *)
+    x := x - 1
+  END;
+  REPEAT x := x + 0 UNTIL x >= 0;
+  FOR i := 0 TO 3 BY 1 DO x := x END;
+  CASE x OF 0: x := 0 | 1..2: x := x END
+END P;
+END M.

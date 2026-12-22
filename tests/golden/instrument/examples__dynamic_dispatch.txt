@@ -1,0 +1,1 @@
+34:27: error: cannot translate expression NilLit(pos=Pos(line=34, col=27)) into runtime code

@@ -1,0 +1,188 @@
+{
+ "file": "tests/safety/S.obn",
+ "flags": [
+  "--safety",
+  "--show-proved"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Length",
+   "status": "unknown",
+   "line": 6,
+   "col": 3,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "Length",
+   "status": "failed",
+   "line": 6,
+   "col": 10,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 6,
+   "col": 22,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 13,
+   "col": 10,
+   "label": "array index out of bounds in Length (line 6)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "unknown",
+   "line": 13,
+   "col": 10,
+   "label": "loop termination in Length (line 6)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 13,
+   "col": 10,
+   "label": "INTEGER overflow in Length (line 6)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 15,
+   "col": 19,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 15,
+   "col": 30,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 15,
+   "col": 43,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 16,
+   "col": 7,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Inc",
+   "status": "failed",
+   "line": 20,
+   "col": 10,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Div",
+   "status": "failed",
+   "line": 24,
+   "col": 10,
+   "label": "division by zero",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Div",
+   "status": "failed",
+   "line": 24,
+   "col": 10,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Ch",
+   "status": "failed",
+   "line": 28,
+   "col": 8,
+   "label": "CHR argument out of 0..255",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 35,
+   "col": 18,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 35,
+   "col": 18,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 36,
+   "col": 5,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 45,
+   "col": 30,
+   "label": "INTEGER overflow",
+   "confirm": null
+  }
+ ],
+ "total": "Total: 13 proved, 9 failed, 2 unknown",
+ "skipped": []
+}

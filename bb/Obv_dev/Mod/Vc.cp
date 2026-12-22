@@ -39,7 +39,7 @@ MODULE Obv_devVc;
 	BEGIN
 		src := ObvStr.New("MODULE M; PROCEDURE F*(x: INTEGER): INTEGER; (*@ ensures: result = x *) BEGIN RETURN x END F; END M.");
 		out := ObvStr.NewBuilder();
-		st := ObvCli.VerifySource(src, "m.obn", FALSE, TRUE, FALSE, ObvAst.NewNames(), out);
+		st := ObvCli.VerifySource(src, "m.obn", FALSE, TRUE, FALSE, ObvAst.NewNames(), ObvAst.NewNames(), out);
 		UnitAssert.EqualInt(0, st, "статус");
 		UnitAssert.True(out.Done()^ = ";; F 1:8 postcondition #1" + 0AX + "(set-logic ALL)" + 0AX
 			+ "(set-option :produce-models true)" + 0AX + "(declare-const v_F_x Int)" + 0AX

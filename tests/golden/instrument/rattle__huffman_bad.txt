@@ -1,0 +1,104 @@
+MODULE HuffmanBad;
+CONST
+  MaxSyms = 320;
+  MaxBits = 15;
+  MaxInt = 2147483647;
+  CodeCap = 16777216;
+PROCEDURE CountFrom*(ls: ARRAY OF INTEGER; n: INTEGER; i0: INTEGER; c0: INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  c: INTEGER;
+BEGIN
+  i := i0;
+  c := c0;
+  WHILE (((0 <= i) & (i < LEN(ls))) & (c < MaxInt)) DO
+    (*@ decreases: (LEN(ls) - i) *)
+    ASSERT(TRUE);
+    c := (c + ORD((ls[i] = n)));
+    i := (i + 1);
+  END;
+  RETURN c
+END CountFrom;
+PROCEDURE BlCountSpec*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  r := CountFrom(ls, b, (-(ORD((b = 0)))), 0);
+  RETURN r
+END BlCountSpec;
+PROCEDURE NextFrom*(ls: ARRAY OF INTEGER; len: INTEGER; b0: INTEGER; code0: INTEGER): INTEGER;
+VAR
+  b: INTEGER;
+  code: INTEGER;
+BEGIN
+  b := b0;
+  code := code0;
+  WHILE (((((b < len) & (0 <= code)) & (code < CodeCap)) & (0 <= BlCountSpec(ls, b))) & (BlCountSpec(ls, b) <= MaxSyms)) DO
+    (*@ decreases: (len - b) *)
+    ASSERT(TRUE);
+    code := ((code + BlCountSpec(ls, b)) * 2);
+    b := (b + 1);
+  END;
+  RETURN code
+END NextFrom;
+(*@ ensures: result = CountFrom(ls, n, 0, 0)
+    ensures: (0 <= result) & (result <= LEN(ls)) *)
+PROCEDURE Count*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  c: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  i := 0;
+  c := 0;
+  WHILE (i < LEN(ls)) DO
+    ASSERT(((((0 <= i) & (i <= LEN(ls))) & (0 <= c)) & (c <= i)));
+    ASSERT((CountFrom(ls, n, i, c) = CountFrom(ls, n, 0, 0)));
+    IF (ls[i] = n) THEN
+      c := (c + 1);
+    END;
+    i := (i + 1);
+  END;
+  rtResult1 := c;
+  ASSERT((rtResult1 = CountFrom(ls, n, 0, 0))) (*@ ensures #1 *);
+  ASSERT(((0 <= rtResult1) & (rtResult1 <= LEN(ls)))) (*@ ensures #2 *);
+  RETURN rtResult1
+END Count;
+(*@ ensures: result = BlCountSpec(ls, b)
+    ensures: (0 <= result) & (result <= LEN(ls)) *)
+PROCEDURE BlCount*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  r := Count(ls, b);
+  rtResult1 := r;
+  ASSERT((rtResult1 = BlCountSpec(ls, b))) (*@ ensures #1 *);
+  ASSERT(((0 <= rtResult1) & (rtResult1 <= LEN(ls)))) (*@ ensures #2 *);
+  RETURN rtResult1
+END BlCount;
+(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= len) & (len <= MaxBits)
+    ensures: result = NextFrom(ls, len, 0, 0)
+    ensures: (0 <= result) & (result <= 640 * 32767) *)
+PROCEDURE NextCode*(ls: ARRAY OF INTEGER; len: INTEGER): INTEGER;
+VAR
+  b: INTEGER;
+  code: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  ASSERT((((LEN(ls) <= MaxSyms) & (0 <= len)) & (len <= MaxBits))) (*@ requires #1 *);
+  b := 0;
+  code := 0;
+  WHILE (b < len) DO
+    ASSERT(((((0 <= b) & (b <= len)) & (0 <= code)) & (code <= (640 * (LSL(1, b) - 1)))));
+    ASSERT((NextFrom(ls, len, b, code) = NextFrom(ls, len, 0, 0)));
+    code := ((code + BlCount(ls, b)) * 2);
+    b := (b + 1);
+  END;
+  rtResult1 := code;
+  ASSERT((rtResult1 = NextFrom(ls, len, 0, 0))) (*@ ensures #1 *);
+  ASSERT(((0 <= rtResult1) & (rtResult1 <= (640 * 32767)))) (*@ ensures #2 *);
+  RETURN rtResult1
+END NextCode;
+BEGIN
+END HuffmanBad.

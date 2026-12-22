@@ -197,6 +197,13 @@ MODULE ObvSmt;
 		RETURN name
 	END NewAbstraction;
 
+	PROCEDURE (b: SmtBuilder) AbstractionDesc* (name: Str): Str, NEW;
+		VAR x: ANYPTR;
+	BEGIN
+		x := b.absDesc.Get(name^); IF x = NIL THEN RETURN name END;
+		RETURN x(Box).s
+	END AbstractionDesc;
+
 	PROCEDURE (b: SmtBuilder) UsedAbstractions* (assumptions: A.Names; goal: Str): A.Names, NEW;
 	(** used_abstractions: селекторы, встречающиеся словом в запросе *)
 		VAR words: ObvMap.Map; out: A.Names; i: INTEGER;
@@ -1109,7 +1116,7 @@ MODULE ObvSmt;
 		RETURN (StatusOf(t) = failed) & ~Contains(t^, "(error")
 	END CleanSat;
 
-	PROCEDURE (s: Solver) RunText (script: Str; OUT text: Str): INTEGER, NEW;
+	PROCEDURE (s: Solver) RunText* (script: Str; OUT text: Str): INTEGER, NEW;
 	(* SolverBackend._run в сеансе: (reset), скрипт; сбой или срок — "unknown" *)
 		VAR q: Builder; out: ObvBuf.Buffer;
 	BEGIN
@@ -1119,6 +1126,16 @@ MODULE ObvSmt;
 		text := ObvStr.Decode(out, FALSE);
 		RETURN StatusOf(text)
 	END RunText;
+
+	PROCEDURE (s: Solver) QuickValid* (b: SmtBuilder; assumptions: A.Names; goal: Str; timeoutMs: INTEGER): BOOLEAN, NEW;
+	(** quick_valid: unsat отрицания цели за timeoutMs, без модели и запасных путей *)
+		VAR text: Str; saved, st: INTEGER;
+	BEGIN
+		saved := s.timeoutMs; s.timeoutMs := timeoutMs;
+		st := s.RunText(b.Query(assumptions, goal, timeoutMs), text);
+		s.timeoutMs := saved;
+		RETURN st = proved
+	END QuickValid;
 
 	PROCEDURE (s: Solver) Run (script: Str): INTEGER, NEW;
 		VAR text: Str;

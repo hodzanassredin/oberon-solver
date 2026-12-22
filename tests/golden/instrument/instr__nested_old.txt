@@ -1,0 +1,19 @@
+MODULE M;
+TYPE
+  R = RECORD
+  a: ARRAY 2 OF INTEGER;
+  i: INTEGER
+END;
+(*@ requires: r.i = 0
+    ensures:  r.a[0] = old r.a[old r.i] *)
+PROCEDURE P*(VAR r: R);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((r.i = 0)) (*@ requires #1 *);
+  rtOld1 := r.a[r.i];
+  ASSERT(TRUE);
+  ASSERT((r.a[0] = rtOld1)) (*@ ensures #1 *);
+END P;
+BEGIN
+END M.

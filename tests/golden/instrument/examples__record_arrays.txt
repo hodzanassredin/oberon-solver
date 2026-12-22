@@ -1,0 +1,96 @@
+MODULE RecordArrays;
+TYPE
+  Entry* = RECORD
+  key*: INTEGER;
+  name*: ARRAY 8 OF CHAR;
+  pos*: RECORD
+  x*: INTEGER;
+  y*: INTEGER
+END
+END;
+  Msg* = RECORD
+  id*: INTEGER
+END;
+  MoveMsg* = RECORD (Msg)
+  dx*: INTEGER
+END;
+  CopyMsg* = RECORD (Msg)
+  n*: INTEGER
+END;
+VAR
+  tab: ARRAY 16 OF Entry;
+(*@ requires: (i >= 0) & (i < 16)
+    ensures:  tab[i].key = v *)
+PROCEDURE SetKey*(i: INTEGER; v: INTEGER);
+BEGIN
+  ASSERT(((i >= 0) & (i < 16))) (*@ requires #1 *);
+  tab[i].key := v;
+  ASSERT((tab[i].key = v)) (*@ ensures #1 *);
+END SetKey;
+(*@ requires: (e.pos.x >= 0) & (e.pos.x <= 1000) & (dx >= 0) & (dx <= 1000)
+    ensures:  (e.pos.x = old e.pos.x + dx) & (e.key = old e.key) *)
+PROCEDURE Move*(VAR e: Entry; dx: INTEGER);
+VAR
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(((((e.pos.x >= 0) & (e.pos.x <= 1000)) & (dx >= 0)) & (dx <= 1000))) (*@ requires #1 *);
+  rtOld1 := e.pos.x;
+  rtOld2 := e.key;
+  e.pos.x := (e.pos.x + dx);
+  ASSERT(((e.pos.x = (rtOld1 + dx)) & (e.key = rtOld2))) (*@ ensures #1 *);
+END Move;
+(*@ requires: (i >= 0) & (i < 16) & (tab[i].pos.x >= 0) & (tab[i].pos.x <= 1000)
+    ensures:  (tab[i].pos.x = old tab[i].pos.x + 1) & (tab[i].key = old tab[i].key) *)
+PROCEDURE MoveAt*(i: INTEGER);
+VAR
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(((((i >= 0) & (i < 16)) & (tab[i].pos.x >= 0)) & (tab[i].pos.x <= 1000))) (*@ requires #1 *);
+  rtOld1 := tab[i].pos.x;
+  rtOld2 := tab[i].key;
+  Move(tab[i], 1);
+  ASSERT(((tab[i].pos.x = (rtOld1 + 1)) & (tab[i].key = rtOld2))) (*@ ensures #1 *);
+END MoveAt;
+(*@ requires: (i >= 0) & (i < 16) & (j >= 0) & (j < 16)
+    ensures:  (tab[i].key = old tab[j].key) & (tab[j].key = old tab[i].key) *)
+PROCEDURE Swap*(i: INTEGER; j: INTEGER);
+VAR
+  t: Entry;
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(((((i >= 0) & (i < 16)) & (j >= 0)) & (j < 16))) (*@ requires #1 *);
+  rtOld1 := tab[j].key;
+  rtOld2 := tab[i].key;
+  t := tab[i];
+  tab[i] := tab[j];
+  tab[j] := t;
+  ASSERT(((tab[i].key = rtOld1) & (tab[j].key = rtOld2))) (*@ ensures #1 *);
+END Swap;
+(*@ ensures: (result >= 0) & (result <= 2) *)
+PROCEDURE Kind*(VAR m: Msg): INTEGER;
+VAR
+  k: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  IF (m IS MoveMsg) THEN
+    k := 1;
+  ELSIF (m IS CopyMsg) THEN
+    k := 2;
+  ELSE
+    k := 0;
+  END;
+  rtResult1 := k;
+  ASSERT(((rtResult1 >= 0) & (rtResult1 <= 2))) (*@ ensures #1 *);
+  RETURN rtResult1
+END Kind;
+PROCEDURE Handle*(VAR m: Msg);
+BEGIN
+  IF (m IS MoveMsg) THEN
+    m(MoveMsg).dx := 0;
+  END;
+END Handle;
+BEGIN
+END RecordArrays.

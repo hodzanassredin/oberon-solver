@@ -84,6 +84,30 @@ class BlackBoxTest(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertTrue(res.stderr.startswith("tests/parse_bad/unknown_tag.obn:3:22: error: unknown ASSERT role tag"))
 
+    def test_instrument_matches_python_goldens(self) -> None:
+        """M6: ObvInstrument.Run output is byte-identical to tests/golden/instrument/*.txt
+        (instrument.instrument_source on examples and tests/instrument, errors
+        as "L:C: error: message"); bin/obv instrument prefixes errors with the file."""
+        spec = importlib.util.spec_from_file_location("golden", ROOT / "scripts" / "golden.py")
+        golden = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(golden)
+        cases = golden.instrument_cases()
+        with tempfile.TemporaryDirectory() as tmp:
+            cmds = [f"ObvInstrument.Run {path} {tmp}/{key}.txt" for key, path in cases]
+            res = obv("run", *cmds)
+            self.assertIn(res.returncode, (0, 1), res.stdout + res.stderr)
+            same = 0
+            for key, _ in cases:
+                with self.subTest(key=key):
+                    got = Path(tmp, f"{key}.txt").read_bytes()
+                    want = (golden.INSTR_GOLDEN / f"{key}.txt").read_bytes()
+                    self.assertEqual(got, want)
+                    same += 1
+            self.assertEqual(same, len(cases))
+        res = obv("instrument", "tests/instrument/open_array.obn")
+        self.assertEqual(res.returncode, 2)
+        self.assertEqual(res.stderr, "tests/instrument/open_array.obn:4:14: error: cannot snapshot an old expression of open-array type\n")
+
     def test_semantics_matches_python_goldens(self) -> None:
         """M3: ObvCli.Check output is byte-identical to tests/golden/semantics/*.txt
         (oberon_verifier/semdump.py: examples, --pure, bad and semantic-error
@@ -148,6 +172,31 @@ class BlackBoxTest(unittest.TestCase):
             with self.subTest(key=key):
                 want = json.loads((golden.GOLDEN / f"{key}.json").read_text(encoding="utf-8"))
                 got = json.loads(out.read_text(encoding="utf-8"))
+                self.assertTrue(golden.golden_matches(want, got), f"{got}\n!=\n{want}")
+
+    def test_safety_matches_python_goldens(self) -> None:
+        """M6 (ADR 0009): ObvCli.Verify --safety gives the findings and OBNC
+        confirmation classes of tests/golden/safety/*.json (golden_matches)."""
+        if obv("z3").returncode != 0:
+            self.skipTest("z3 is not available to bin/obv")
+        spec = importlib.util.spec_from_file_location("golden", ROOT / "scripts" / "golden.py")
+        golden = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(golden)
+        import json
+        tmp = tempfile.mkdtemp()
+        cases = golden.safety_cases()
+        cmds = []
+        for key, path, flags in cases:
+            rel = path.relative_to(ROOT).as_posix()
+            cmds.append(" ".join([f"ObvCli.Verify {path} {tmp}/{key}.out {rel}"] + flags))
+        res = obv("run", *cmds, timeout=1800)
+        self.assertIn(res.returncode, (0, 1), res.stdout + res.stderr)
+        for key, path, flags in cases:
+            with self.subTest(key=key):
+                rel = path.relative_to(ROOT).as_posix()
+                text = Path(tmp, f"{key}.out").read_text(encoding="utf-8")
+                want = json.loads((golden.SAFETY_GOLDEN / f"{key}.json").read_text(encoding="utf-8"))
+                got = golden.parse_safety(text, rel, flags, want["exit"])
                 self.assertTrue(golden.golden_matches(want, got), f"{got}\n!=\n{want}")
 
     def test_verify_command(self) -> None:

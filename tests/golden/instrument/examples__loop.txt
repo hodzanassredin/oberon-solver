@@ -1,0 +1,15 @@
+MODULE Loop;
+(*@ requires: n >= 0
+    ensures:  i = n *)
+PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
+BEGIN
+  ASSERT((n >= 0)) (*@ requires #1 *);
+  i := 0;
+  WHILE (i < n) DO
+    ASSERT(((i >= 0) & (i <= n)));
+    i := (i + 1);
+  END;
+  ASSERT((i = n)) (*@ ensures #1 *);
+END Count;
+BEGIN
+END Loop.

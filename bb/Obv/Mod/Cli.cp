@@ -19,7 +19,7 @@ MODULE ObvCli;
 	«unsupported: причина». *)
 
 	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
-		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc;
+		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety;
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; n: INTEGER;
@@ -178,7 +178,8 @@ MODULE ObvCli;
 
 	PROCEDURE SolveReport (rep: ObvVc.Report; solver: ObvSmt.Solver);
 	(* _solve_obligation по всем обязательствам отчёта *)
-		VAR j, k, st: INTEGER; o: ObvVc.Obligation; sel, exact: ObvAst.Names;
+		VAR j, k, st, est: INTEGER; o: ObvVc.Obligation; sel, exact, descs: ObvAst.Names; cand: BOOLEAN; reason, d: ObvStr.Str;
+			b: ObvStr.Builder;
 	BEGIN
 		FOR j := 0 TO rep.obligations.len - 1 DO
 			o := rep.obligations.Get(j)(ObvVc.Obligation);
@@ -186,7 +187,8 @@ MODULE ObvCli;
 			ELSE
 				(* check_obligation: OBJINV_TIMEOUT_MS для «object invariant ...» *)
 				IF (ObvStr.Len(o.label^) >= 16) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 16), "object invariant") THEN solver.timeoutMs := 4000 ELSE solver.timeoutMs := 10000 END;
-				st := solver.Check(rep.builder, o.asm, o.goal);
+				st := solver.Check(rep.builder, o.asm, o.goal); cand := FALSE; reason := solver.reason;
+				IF (st = ObvSmt.unknown) & (reason = NIL) THEN reason := ObvStr.New("unknown") END;
 				IF (st = ObvSmt.failed) & (rep.builder.abstractions.len > 0) THEN
 					(* _solve_with_abstractions: модель с выключенными абстракциями — настоящий контрпример *)
 					sel := rep.builder.UsedAbstractions(o.asm, o.goal);
@@ -195,10 +197,28 @@ MODULE ObvCli;
 						FOR k := 0 TO o.asm.len - 1 DO exact.Add(o.asm.Get(k)) END;
 						FOR k := 0 TO sel.len - 1 DO exact.Add(ObvSmt.Not(sel.Get(k))) END;
 						solver.timeoutMs := 10000;
-						IF solver.Check(rep.builder, exact, o.goal) # ObvSmt.failed THEN st := ObvSmt.unknown END
+						est := solver.Check(rep.builder, exact, o.goal);
+						IF est # ObvSmt.failed THEN
+							(* _solve_with_abstractions: кандидат, причина — описания абстракций *)
+							st := ObvSmt.unknown; cand := TRUE;
+							b := ObvStr.NewBuilder(); b.Add("counterexample found only through an over-approximation (");
+							descs := ObvAst.NewNames();
+							FOR k := 0 TO sel.len - 1 DO
+								d := rep.builder.AbstractionDesc(sel.Get(k));
+								IF descs.Index(d^) < 0 THEN descs.Add(d) END
+							END;
+							ObvSmt.SortNames(descs);
+							FOR k := 0 TO descs.len - 1 DO IF k > 0 THEN b.Add("; ") END; b.AddStr(descs.Get(k)) END;
+							b.Add("); it may be spurious");
+							IF est = ObvSmt.unknown THEN
+								b.Add("; exact re-check: ");
+								IF solver.reason # NIL THEN b.AddStr(solver.reason) ELSE b.Add("unknown") END
+							END;
+							reason := b.Done()
+						END
 					END
 				END;
-				o.SetStatus(st)
+				o.SetResult(st, cand, reason)
 			END
 		END
 	END SolveReport;
@@ -309,7 +329,47 @@ MODULE ObvCli;
 		END
 	END VerifyPure;
 
-	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt, pure: BOOLEAN; stubs: ObvAst.Names;
+	PROCEDURE SafetySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; stubs, layers: ObvAst.Names; unroll: INTEGER;
+		confirm, assumeTerm, keepGoing, showProved: BOOLEAN; out: ObvStr.Builder): INTEGER;
+	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
+		2 — ошибка («L:C: error: msg», как check) *)
+		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, p, f, u: INTEGER;
+			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List;
+	BEGIN
+		ObvTypes.Reset();
+		ObvO7Parse.ParseModule(src, m, err);
+		i := 0;
+		WHILE (err = NIL) & (i < layers.len) DO LoadLayer(layers.Get(i)^, m, err); INC(i) END;
+		IF err = NIL THEN
+			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(stubs), info);
+			err := ObvTypes.err
+		END;
+		IF err # NIL THEN ObvErrors.Format(err, out); out.Char(0AX); RETURN 2 END;
+		ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000);
+		res := ObvVc.VerifySafety(info, solver, unroll, assumeTerm, keepGoing);
+		IF res.unsupported # NIL THEN
+			solver.Close; out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX); RETURN 3
+		END;
+		IF res.err # NIL THEN solver.Close; ObvErrors.Format(res.err, out); out.Char(0AX); RETURN 2 END;
+		FOR i := 0 TO res.reports.len - 1 DO SolveReport(res.reports.Get(i)(ObvVc.Report), solver) END;
+		ObvVc.ApplyHelperDependencies(info, res);
+		findings := ObvSafety.CollectFindings(res.reports);
+		ObvSafety.Analyse(findings, info, solver, src, confirm);
+		solver.Close;
+		ObvSafety.Report(findings, info, name, showProved, out, p, f, u);
+		FOR i := 0 TO res.skipped.len - 1 DO out.Add("  SKIPPED "); out.AddStr(res.skipped.Get(i)); out.Char(0AX) END;
+		FOR i := 0 TO info.stubNotes.len - 1 DO
+			out.Add("  note: "); out.AddStr(info.stubNotes.Get(i)(ObvTypes.Name).s); out.Char(0AX)
+		END;
+		IF res.skipped.len > 0 THEN
+			out.Add("  "); out.Int(res.skipped.len); out.Add(" procedure(s) skipped (unsupported constructs)"); out.Char(0AX); out.Char(0AX)
+		END;
+		out.Add("Total: "); out.Int(p); out.Add(" proved, "); out.Int(f); out.Add(" failed, "); out.Int(u); out.Add(" unknown"); out.Char(0AX);
+		IF (f > 0) OR (u > 0) THEN RETURN 1 END;
+		RETURN 0
+	END SafetySource;
+
+	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt, pure: BOOLEAN; stubs, layers: ObvAst.Names;
 		out: ObvStr.Builder): INTEGER;
 	(** verify в JSON (или печать запросов при smt); результат — код выхода, 3 — вне подмножества.
 		--pure: перебор кандидатов decreases идёт с z3 и при smt (печатаются запросы итогового раунда). *)
@@ -323,6 +383,8 @@ MODULE ObvCli;
 			VerifyPure(src, stubs, overflow, solver, info, res, reps, err)
 		ELSE
 			ObvO7Parse.ParseModule(src, m, err);
+			i := 0;
+			WHILE (err = NIL) & (i < layers.len) DO LoadLayer(layers.Get(i)^, m, err); INC(i) END;
 			IF err = NIL THEN
 				ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(stubs), info);
 				err := ObvTypes.err
@@ -413,15 +475,30 @@ MODULE ObvCli;
 	END VerifySource;
 
 	PROCEDURE Verify*;
-		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st: INTEGER; overflow, smt, pure: BOOLEAN;
-			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs: ObvAst.Names;
+		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st, unroll, k: INTEGER; overflow, smt, pure: BOOLEAN;
+			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
+			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
-		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames();
+		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
+		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		Token(par, i, tok);
 		WHILE tok # "" DO
-			IF tok = "--check-overflow" THEN overflow := TRUE
+			IF tok = "--safety" THEN safety := TRUE
+			ELSIF tok = "--no-confirm" THEN confirm := FALSE
+			ELSIF tok = "--assume-terminated-strings" THEN assumeTerm := TRUE
+			ELSIF tok = "--keep-going" THEN keepGoing := TRUE
+			ELSIF tok = "--show-proved" THEN showProved := TRUE
+			ELSIF tok = "--unroll" THEN
+				Token(par, i, tok); unroll := 0; k := 0;
+				IF tok = "" THEN ObvRun.SetStatus(2); RETURN END;
+				WHILE tok[k] # 0X DO
+					IF (tok[k] < "0") OR (tok[k] > "9") THEN ObvRun.SetStatus(2); RETURN END;
+					unroll := unroll * 10 + ORD(tok[k]) - ORD("0"); INC(k)
+				END
+			ELSIF tok = "--annotations" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; layers.Add(ObvStr.New(tok))
+			ELSIF tok = "--check-overflow" THEN overflow := TRUE
 			ELSIF tok = "--smt" THEN smt := TRUE
 			ELSIF tok = "--pure" THEN pure := TRUE
 			ELSIF tok = "--stubs" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; stubs.Add(ObvStr.New(tok))
@@ -430,7 +507,11 @@ MODULE ObvCli;
 			Token(par, i, tok)
 		END;
 		out := ObvStr.NewBuilder();
-		IF ReadText(in, src) THEN st := VerifySource(src, name, overflow, smt, pure, stubs, out)
+		IF safety & (pure OR (layers.len > 0) & pure) THEN ObvRun.SetStatus(2); RETURN END;
+		IF ReadText(in, src) THEN
+			IF safety THEN st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out)
+			ELSE st := VerifySource(src, name, overflow, smt, pure, stubs, layers, out)
+			END
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		bytes := ObvBuf.New(); out.Encode(bytes);

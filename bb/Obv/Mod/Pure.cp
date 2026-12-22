@@ -312,7 +312,7 @@ MODULE ObvPure;
 		RETURN TRUE
 	END Negate;
 
-	PROCEDURE RankingCandidates (cond: A.Expr; until: BOOLEAN; written: Map): A.Names;
+	PROCEDURE RankingCandidates* (cond: A.Expr; until: BOOLEAN; written: Map): A.Names;
 		VAR parts, cmps: A.List; i, j: INTEGER; part: A.BinOp; op: ARRAY 4 OF CHAR; c: A.BinOp; out: A.Names;
 			l, r: A.Expr; fi: Map; a, b: Str; x: Builder; pass: INTEGER;
 

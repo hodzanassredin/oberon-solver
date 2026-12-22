@@ -1,0 +1,47 @@
+MODULE S;
+PROCEDURE Length*(s: ARRAY OF CHAR): INTEGER;
+  VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE s[i] # 0X DO INC(i) END
+RETURN i
+END Length;
+
+PROCEDURE Extract*(source: ARRAY OF CHAR; n: INTEGER; VAR dest: ARRAY OF CHAR);
+  VAR len, i: INTEGER;
+BEGIN
+  len := Length(source);
+  IF n > len THEN n := len END;
+  FOR i := 0 TO n - 1 DO dest[i] := source[i] END;
+  dest[n] := 0X
+END Extract;
+
+PROCEDURE Inc*(x: INTEGER): INTEGER;
+RETURN x + 1
+END Inc;
+
+PROCEDURE Div*(x, y: INTEGER): INTEGER;
+RETURN x DIV y
+END Div;
+
+PROCEDURE Ch*(x: INTEGER): CHAR;
+RETURN CHR(x)
+END Ch;
+
+PROCEDURE Count*(n: INTEGER): INTEGER;
+  VAR i: INTEGER;
+BEGIN
+  i := n;
+  WHILE i > 0 DO (*@ decreases: i *)
+    DEC(i)
+  END
+RETURN i
+END Count;
+
+PROCEDURE Fill*;
+  VAR a: ARRAY 10 OF INTEGER; i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE i < 10 DO a[i] := 0; INC(i) END
+END Fill;
+END S.

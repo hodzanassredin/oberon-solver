@@ -1,0 +1,53 @@
+MODULE BoundedBuffer;
+CONST
+  Limit = 16;
+TYPE
+  (*@ invariant: BufferInvariant *)
+  Buffer* = RECORD
+  data*: ARRAY Limit OF INTEGER;
+  len*: INTEGER;
+  cap*: INTEGER
+END;
+  (*@ invariant: BoundedInvariant *)
+  Bounded* = RECORD (Buffer)
+  bound*: INTEGER
+END;
+PROCEDURE BufferInvariant*(VAR b: Buffer);
+BEGIN
+  ASSERT((((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= Limit)));
+END BufferInvariant;
+PROCEDURE BoundedInvariant*(VAR b: Bounded);
+BEGIN
+  ASSERT((((b.len >= 0) & (b.len <= b.cap)) & (b.cap <= b.bound)));
+  ASSERT(((b.bound >= 0) & (b.bound <= Limit)));
+END BoundedInvariant;
+(*@ requires: b.len < b.cap
+    ensures:  b.len = old b.len + 1
+    ensures:  b.data[old b.len] = x *)
+PROCEDURE Push*(VAR b: Buffer; x: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((b.len < b.cap)) (*@ requires #1 *);
+  rtOld1 := b.len;
+  b.data[b.len] := x;
+  b.len := (b.len + 1);
+  ASSERT((b.len = (rtOld1 + 1))) (*@ ensures #1 *);
+  ASSERT((b.data[rtOld1] = x)) (*@ ensures #2 *);
+END Push;
+(*@ requires: b.len < b.cap
+    ensures:  b.len = old b.len + 1
+    ensures:  b.data[old b.len] = x *)
+PROCEDURE PushBounded*(VAR b: Bounded; x: INTEGER);
+VAR
+  rtOld1: INTEGER;
+BEGIN
+  ASSERT((b.len < b.cap)) (*@ requires #1 *);
+  rtOld1 := b.len;
+  b.data[b.len] := x;
+  b.len := (b.len + 1);
+  ASSERT((b.len = (rtOld1 + 1))) (*@ ensures #1 *);
+  ASSERT((b.data[rtOld1] = x)) (*@ ensures #2 *);
+END PushBounded;
+BEGIN
+END BoundedBuffer.

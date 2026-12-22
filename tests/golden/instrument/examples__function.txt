@@ -1,0 +1,14 @@
+MODULE Functions;
+(*@ requires: x >= 0
+    ensures:  result = x + 1 *)
+PROCEDURE AddOne*(x: INTEGER): INTEGER;
+VAR
+  rtResult1: INTEGER;
+BEGIN
+  ASSERT((x >= 0)) (*@ requires #1 *);
+  rtResult1 := (x + 1);
+  ASSERT((rtResult1 = (x + 1))) (*@ ensures #1 *);
+  RETURN rtResult1
+END AddOne;
+BEGIN
+END Functions.

@@ -1,0 +1,1 @@
+41:3: error: helper 'CountFrom' must terminate: its loop needs a variant annotation '(*@ decreases: V *)' right after 'WHILE ... DO'

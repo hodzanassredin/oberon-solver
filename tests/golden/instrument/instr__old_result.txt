@@ -1,0 +1,1 @@
+3:5: error: unknown identifier 'result' in ensures of F

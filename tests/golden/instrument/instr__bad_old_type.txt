@@ -1,0 +1,1 @@
+4:5: error: cannot declare a local snapshot of this type

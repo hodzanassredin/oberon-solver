@@ -36,6 +36,12 @@ SET/REAL/strings/CHAR in the VC with abstraction selectors, `SYSTEM.VAL` with RE
 `verify --stubs` (imported calls and variables); 41/41 examples byte-identical queries and
 identical verdicts; `tests/bb_cases` compared live with Python (`scripts/golden.py` `BB_CASES`).
 Remaining: `--safety`/instrumentation/OBNC confirmation (M6), proof engine and caches (M7).
+M6 done (ADR `docs/adr/0009-m6-safety-instrument.md`): `verify --safety` (`ObvVc.VerifySafety`,
+`ObvSafety`: inlining, unrolling, Houdini, path joins, findings report, concrete inputs,
+OBNC confirmation drivers), `verify --annotations`, `ObvInstrument` + `bin/obv instrument`;
+safety goldens `tests/golden/safety` (4/4 cases, verdicts and confirmation classes equal),
+instrument goldens 56/56 byte-identical. Remaining: corpus census in CP (OJB/Texts), proof
+engine and caches (M7).
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

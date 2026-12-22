@@ -1,0 +1,34 @@
+MODULE Globals;
+VAR
+  g: INTEGER;
+  h: INTEGER;
+(*@ requires: g >= 0
+    ensures:  g = old g + 1
+    ensures:  h = old h *)
+PROCEDURE Bump*;
+VAR
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT((g >= 0)) (*@ requires #1 *);
+  rtOld1 := g;
+  rtOld2 := h;
+  g := (g + 1);
+  ASSERT((g = (rtOld1 + 1))) (*@ ensures #1 *);
+  ASSERT((h = rtOld2)) (*@ ensures #2 *);
+END Bump;
+(*@ requires: (g >= 0) & (h >= 0)
+    ensures:  (g = old g + 1) & (h = old h) *)
+PROCEDURE Caller*;
+VAR
+  rtOld1: INTEGER;
+  rtOld2: INTEGER;
+BEGIN
+  ASSERT(((g >= 0) & (h >= 0))) (*@ requires #1 *);
+  rtOld1 := g;
+  rtOld2 := h;
+  Bump;
+  ASSERT(((g = (rtOld1 + 1)) & (h = rtOld2))) (*@ ensures #1 *);
+END Caller;
+BEGIN
+END Globals.

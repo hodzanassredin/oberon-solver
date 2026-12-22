@@ -1,0 +1,8 @@
+MODULE M;
+PROCEDURE Inc*(VAR x: INTEGER);
+(*@ requires: x >= 0
+    ensures:  x = old x + 1 *)
+BEGIN
+  x := x + 1
+END Inc;
+END M.

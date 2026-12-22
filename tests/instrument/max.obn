@@ -1,0 +1,15 @@
+MODULE M;
+PROCEDURE Max*(a, b: INTEGER): INTEGER;
+(*@ requires: TRUE
+    ensures:  result >= a
+    ensures:  result >= b *)
+VAR m: INTEGER;
+BEGIN
+  IF a > b THEN
+    m := a
+  ELSE
+    m := b
+  END
+  RETURN m
+END Max;
+END M.

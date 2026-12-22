@@ -1,0 +1,1 @@
+3:5: error: 'old' is not allowed in requires of P

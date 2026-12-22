@@ -1,0 +1,22 @@
+MODULE M;
+(*@ requires: TRUE
+    ensures:  result >= a
+    ensures:  result >= b *)
+PROCEDURE Max*(a: INTEGER; b: INTEGER): INTEGER;
+VAR
+  m: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  ASSERT(TRUE) (*@ requires #1 *);
+  IF (a > b) THEN
+    m := a;
+  ELSE
+    m := b;
+  END;
+  rtResult1 := m;
+  ASSERT((rtResult1 >= a)) (*@ ensures #1 *);
+  ASSERT((rtResult1 >= b)) (*@ ensures #2 *);
+  RETURN rtResult1
+END Max;
+BEGIN
+END M.

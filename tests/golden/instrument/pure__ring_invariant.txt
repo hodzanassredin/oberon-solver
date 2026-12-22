@@ -1,0 +1,1 @@
+31:3: error: helper 'SameData' must terminate: its loop needs a variant annotation '(*@ decreases: V *)' right after 'WHILE ... DO'

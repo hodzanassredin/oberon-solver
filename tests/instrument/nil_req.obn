@@ -1,0 +1,8 @@
+MODULE M;
+TYPE P = POINTER TO RECORD x: INTEGER END;
+PROCEDURE Q*(p: P; c: CHAR);
+(*@ requires: (p # NIL) & (c = "a") *)
+BEGIN
+  p.x := 0
+END Q;
+END M.

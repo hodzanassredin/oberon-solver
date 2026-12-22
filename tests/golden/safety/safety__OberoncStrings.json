@@ -1,0 +1,2244 @@
+{
+ "file": "tests/safety/OberoncStrings.Mod",
+ "flags": [
+  "--safety",
+  "--show-proved"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 68,
+   "col": 11,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 68,
+   "col": 11,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 68,
+   "col": 34,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 68,
+   "col": 47,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 76,
+   "col": 21,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 80,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 80,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 80,
+   "col": 43,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 81,
+   "col": 11,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 81,
+   "col": 22,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 82,
+   "col": 7,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Write",
+   "status": "unknown",
+   "line": 85,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Write",
+   "status": "proved",
+   "line": 86,
+   "col": 25,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 9,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 9,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 9,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 9,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 29,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 29,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 95,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 96,
+   "col": 3,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 96,
+   "col": 3,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "unknown",
+   "line": 96,
+   "col": 23,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 96,
+   "col": 48,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 96,
+   "col": 51,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "unknown",
+   "line": 96,
+   "col": 65,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 96,
+   "col": 70,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "unknown",
+   "line": 97,
+   "col": 8,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 97,
+   "col": 34,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 97,
+   "col": 37,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 98,
+   "col": 32,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 98,
+   "col": 42,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteChar",
+   "status": "failed",
+   "line": 103,
+   "col": 21,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "WriteChar",
+   "status": "proved",
+   "line": 104,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "WriteChar",
+   "status": "proved",
+   "line": 105,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "WriteChar",
+   "status": "proved",
+   "line": 105,
+   "col": 12,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteChar",
+   "status": "proved",
+   "line": 106,
+   "col": 5,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "unknown",
+   "line": 115,
+   "col": 8,
+   "label": "INTEGER overflow in WriteChar (line 103)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 8,
+   "label": "array index out of bounds in WriteChar (line 104)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 8,
+   "label": "INTEGER overflow in WriteChar (line 105)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 8,
+   "label": "array index out of bounds in WriteChar (line 105)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 8,
+   "label": "INTEGER overflow in WriteChar (line 106)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 27,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 27,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 27,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendChar",
+   "status": "proved",
+   "line": 115,
+   "col": 27,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "INTEGER overflow in Write (line 76)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "array index out of bounds in Write (line 81)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "INTEGER overflow in Write (line 82)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "array index out of bounds in Write (line 80)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "loop variant (decreases) in Write (line 80) (inferred decreases ldest - at)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "INTEGER overflow in Write (line 83)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "loop variant (decreases) in Write (line 80) (inferred decreases ldest - at)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 123,
+   "col": 32,
+   "label": "array index out of bounds in Write (line 85)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "array index out of bounds in Write (line 86)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "failed",
+   "line": 125,
+   "col": 19,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 125,
+   "col": 32,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 126,
+   "col": 5,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 127,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 127,
+   "col": 15,
+   "label": "CHR argument out of 0..255",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 127,
+   "col": 28,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 127,
+   "col": 51,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "failed",
+   "line": 130,
+   "col": 15,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "failed",
+   "line": 130,
+   "col": 19,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "failed",
+   "line": 131,
+   "col": 31,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 131,
+   "col": 36,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 133,
+   "col": 7,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 133,
+   "col": 7,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 133,
+   "col": 27,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 133,
+   "col": 40,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 133,
+   "col": 48,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 134,
+   "col": 27,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 134,
+   "col": 40,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 135,
+   "col": 7,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 135,
+   "col": 14,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 135,
+   "col": 26,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 135,
+   "col": 35,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "WriteInt",
+   "status": "proved",
+   "line": 135,
+   "col": 40,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "WriteInt",
+   "status": "unknown",
+   "line": 136,
+   "col": 11,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in Write (line 76)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in Write (line 81)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in Write (line 82)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in Write (line 80)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "loop variant (decreases) in Write (line 80) (inferred decreases ldest - at)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in Write (line 83)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "loop variant (decreases) in Write (line 80) (inferred decreases ldest - at)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in Write (line 85)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in Write (line 86)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "failed",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 125)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 127)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "CHR argument out of 0..255 in WriteInt (line 127)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "loop termination in WriteInt (line 126)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in WriteInt (line 127)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 130)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "failed",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 131)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in WriteInt (line 133)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 133)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "loop variant (decreases) in WriteInt (line 133) (inferred decreases n - i)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "loop variant (decreases) in WriteInt (line 133) (inferred decreases n - i)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in WriteInt (line 134)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 134)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 8,
+   "label": "INTEGER overflow in WriteInt (line 135)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in WriteInt (line 135)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "loop termination in WriteInt (line 135)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "unknown",
+   "line": 146,
+   "col": 8,
+   "label": "array index out of bounds in WriteInt (line 136)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 29,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 29,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "AppendInt",
+   "status": "proved",
+   "line": 146,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 152,
+   "col": 21,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 156,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 156,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 156,
+   "col": 42,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 157,
+   "col": 11,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 157,
+   "col": 21,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 158,
+   "col": 7,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Copy",
+   "status": "unknown",
+   "line": 160,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 9,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 9,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 9,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 9,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 29,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 29,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 168,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 170,
+   "col": 20,
+   "label": "INTEGER overflow in Append (line 96)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 170,
+   "col": 20,
+   "label": "array index out of bounds in Append (line 96)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "loop variant (decreases) in Append (line 96) (inferred decreases n2 - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "loop variant (decreases) in Append (line 96) (inferred decreases n2 - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 170,
+   "col": 20,
+   "label": "INTEGER overflow in Append (line 97)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "array index out of bounds in Append (line 97)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "INTEGER overflow in Append (line 98)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 170,
+   "col": 20,
+   "label": "array index out of bounds in Append (line 98)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 173,
+   "col": 12,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 174,
+   "col": 23,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 175,
+   "col": 7,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 175,
+   "col": 7,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 176,
+   "col": 29,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 176,
+   "col": 40,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 177,
+   "col": 9,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 177,
+   "col": 17,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 182,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 182,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 183,
+   "col": 11,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 183,
+   "col": 24,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 184,
+   "col": 7,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 184,
+   "col": 15,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 186,
+   "col": 46,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 186,
+   "col": 50,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 194,
+   "col": 8,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 194,
+   "col": 8,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 194,
+   "col": 8,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 194,
+   "col": 8,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 197,
+   "col": 12,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 198,
+   "col": 14,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 198,
+   "col": 19,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 198,
+   "col": 19,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 198,
+   "col": 37,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "unknown",
+   "line": 198,
+   "col": 40,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 198,
+   "col": 47,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 198,
+   "col": 52,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "unknown",
+   "line": 199,
+   "col": 12,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 199,
+   "col": 31,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 199,
+   "col": 34,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "unknown",
+   "line": 200,
+   "col": 28,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 209,
+   "col": 3,
+   "label": "INTEGER overflow in Delete (line 197)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "INTEGER overflow in Delete (line 198)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 209,
+   "col": 3,
+   "label": "array index out of bounds in Delete (line 198)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "loop variant (decreases) in Delete (line 198) (inferred decreases len - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "loop variant (decreases) in Delete (line 198) (inferred decreases len - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "INTEGER overflow in Delete (line 199)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 3,
+   "label": "array index out of bounds in Delete (line 199)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 209,
+   "col": 3,
+   "label": "array index out of bounds in Delete (line 200)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 21,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 21,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 21,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 209,
+   "col": 21,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Append (line 96)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Append (line 96)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Append (line 96) (inferred decreases n2 - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Append (line 96) (inferred decreases n2 - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Append (line 97)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Append (line 97)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Append (line 98)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Append (line 98)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Insert (line 173)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Insert (line 174)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Insert (line 176)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Insert (line 177)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Insert (line 175) (inferred decreases i - pos + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Insert (line 175) (inferred decreases i - pos + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Insert (line 183)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Insert (line 184)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Insert (line 182) (inferred decreases n2 - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "loop variant (decreases) in Insert (line 182) (inferred decreases n2 - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "INTEGER overflow in Insert (line 186)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 210,
+   "col": 3,
+   "label": "array index out of bounds in Insert (line 186)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 219,
+   "col": 12,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 219,
+   "col": 12,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 219,
+   "col": 12,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 219,
+   "col": 12,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 219,
+   "col": 49,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 221,
+   "col": 28,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 224,
+   "col": 7,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 224,
+   "col": 7,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "unknown",
+   "line": 224,
+   "col": 18,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 224,
+   "col": 47,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 224,
+   "col": 52,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 225,
+   "col": 33,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 225,
+   "col": 46,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 225,
+   "col": 51,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 226,
+   "col": 9,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 228,
+   "col": 11,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 9,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 237,
+   "col": 26,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 243,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 243,
+   "col": 5,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 243,
+   "col": 28,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 244,
+   "col": 11,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 244,
+   "col": 24,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 245,
+   "col": 17,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 245,
+   "col": 17,
+   "label": "loop variant (decreases)",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 245,
+   "col": 36,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 245,
+   "col": 39,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 245,
+   "col": 53,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 245,
+   "col": 61,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 248,
+   "col": 7,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "unknown",
+   "line": 260,
+   "col": 5,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "failed",
+   "line": 260,
+   "col": 12,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 261,
+   "col": 19,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 261,
+   "col": 28,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 262,
+   "col": 10,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 262,
+   "col": 17,
+   "label": "CHR argument out of 0..255",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 262,
+   "col": 26,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 262,
+   "col": 31,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 262,
+   "col": 42,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 264,
+   "col": 7,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "unknown",
+   "line": 301,
+   "col": 10,
+   "label": "array index out of bounds in Match.M (line 276)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Match",
+   "status": "unknown",
+   "line": 301,
+   "col": 10,
+   "label": "array index out of bounds in Match.M (line 277)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "INTEGER overflow in Match.M (line 278)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "loop variant (decreases) in Match.M (line 276) (inferred decreases n - 0 + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "loop variant (decreases) in Match.M (line 276) (inferred decreases n - 0 + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "unknown",
+   "line": 301,
+   "col": 10,
+   "label": "array index out of bounds in Match.M (line 286)",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "INTEGER overflow in Match.M (line 286)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "loop variant (decreases) in Match.M (line 286) (inferred decreases m - 0 + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "loop variant (decreases) in Match.M (line 286) (inferred decreases m - 0 + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "INTEGER overflow in Match.M (line 292)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "loop variant (decreases) in Match.M (line 290) (inferred decreases n - 0 + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 10,
+   "label": "loop variant (decreases) in Match.M (line 290) (inferred decreases n - 0 + 1)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 29,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 29,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 29,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 43,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 47,
+   "label": "array index out of bounds in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 47,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 47,
+   "label": "INTEGER overflow in Length (line 68)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 47,
+   "label": "loop variant (decreases) in Length (line 68) (inferred decreases LEN(s) - i)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
+   "status": "proved",
+   "line": 301,
+   "col": 62,
+   "label": "INTEGER overflow",
+   "confirm": null
+  }
+ ],
+ "total": "Total: 213 proved, 14 failed, 52 unknown",
+ "skipped": []
+}

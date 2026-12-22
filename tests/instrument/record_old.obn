@@ -1,0 +1,9 @@
+MODULE M;
+TYPE R = RECORD x: INTEGER END;
+PROCEDURE Q*(VAR r: R);
+(*@ requires: TRUE
+    ensures:  r = old r *)
+BEGIN
+  r.x := r.x
+END Q;
+END M.

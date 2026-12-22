@@ -1,0 +1,17 @@
+MODULE M;
+IMPORT SYSTEM;
+(*@ requires: a > 0
+    ensures: result = old SYSTEM.VAL(INTEGER, a) + SYSTEM.SIZE(INTEGER) - SYSTEM.SIZE(INTEGER) *)
+PROCEDURE Q*(a: INTEGER): INTEGER;
+VAR
+  rtOld1: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  ASSERT((a > 0)) (*@ requires #1 *);
+  rtOld1 := SYSTEM.VAL(INTEGER, a);
+  rtResult1 := a;
+  ASSERT((rtResult1 = ((rtOld1 + SYSTEM.SIZE(INTEGER)) - SYSTEM.SIZE(INTEGER)))) (*@ ensures #1 *);
+  RETURN rtResult1
+END Q;
+BEGIN
+END M.

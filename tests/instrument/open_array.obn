@@ -1,0 +1,8 @@
+MODULE M;
+PROCEDURE P*(VAR a: ARRAY OF INTEGER);
+(*@ requires: TRUE
+    ensures:  LEN(a) = LEN(old a) *)
+BEGIN
+  ASSERT(TRUE)
+END P;
+END M.

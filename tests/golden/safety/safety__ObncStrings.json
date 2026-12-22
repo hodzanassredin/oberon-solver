@@ -1,0 +1,900 @@
+{
+ "file": "tests/safety/ObncStrings.obn",
+ "flags": [
+  "--safety",
+  "--show-proved"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Length",
+   "status": "unknown",
+   "line": 17,
+   "col": 3,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "Length",
+   "status": "failed",
+   "line": 17,
+   "col": 10,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Length",
+   "status": "proved",
+   "line": 18,
+   "col": 4,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "failed",
+   "line": 35,
+   "col": 17,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 35,
+   "col": 17,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 35,
+   "col": 17,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "failed",
+   "line": 36,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Insert",
+   "status": "failed",
+   "line": 37,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Insert",
+   "status": "failed",
+   "line": 39,
+   "col": 19,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 39,
+   "col": 19,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 39,
+   "col": 19,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "unknown",
+   "line": 40,
+   "col": 31,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 40,
+   "col": 57,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 43,
+   "col": 7,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 44,
+   "col": 22,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 44,
+   "col": 33,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 45,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 45,
+   "col": 19,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 45,
+   "col": 22,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 49,
+   "col": 18,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 49,
+   "col": 33,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 49,
+   "col": 48,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 51,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 51,
+   "col": 21,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Insert",
+   "status": "proved",
+   "line": 51,
+   "col": 24,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "failed",
+   "line": 61,
+   "col": 17,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Append",
+   "status": "unknown",
+   "line": 61,
+   "col": 17,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 61,
+   "col": 17,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "unknown",
+   "line": 62,
+   "col": 31,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Append",
+   "status": "failed",
+   "line": 62,
+   "col": 33,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Append",
+   "status": "unknown",
+   "line": 62,
+   "col": 33,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 62,
+   "col": 33,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 62,
+   "col": 58,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 64,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 64,
+   "col": 36,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 65,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 65,
+   "col": 20,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 65,
+   "col": 23,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Append",
+   "status": "proved",
+   "line": 67,
+   "col": 7,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 75,
+   "col": 13,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "unknown",
+   "line": 75,
+   "col": 13,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 75,
+   "col": 13,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 76,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 77,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "failed",
+   "line": 78,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 80,
+   "col": 23,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 81,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 81,
+   "col": 26,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 82,
+   "col": 5,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 82,
+   "col": 13,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Delete",
+   "status": "proved",
+   "line": 82,
+   "col": 16,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "failed",
+   "line": 91,
+   "col": 17,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 91,
+   "col": 17,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 91,
+   "col": 17,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "failed",
+   "line": 92,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Replace",
+   "status": "failed",
+   "line": 93,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Replace",
+   "status": "failed",
+   "line": 95,
+   "col": 12,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Replace",
+   "status": "unknown",
+   "line": 95,
+   "col": 12,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 95,
+   "col": 12,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 95,
+   "col": 38,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 95,
+   "col": 42,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 98,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 98,
+   "col": 19,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 99,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 99,
+   "col": 13,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 99,
+   "col": 27,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 102,
+   "col": 10,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 103,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Replace",
+   "status": "proved",
+   "line": 103,
+   "col": 13,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 112,
+   "col": 19,
+   "label": "array index out of bounds in Length (line 17)",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "unknown",
+   "line": 112,
+   "col": 19,
+   "label": "loop termination in Length (line 17)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 112,
+   "col": 19,
+   "label": "INTEGER overflow in Length (line 18)",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 113,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 114,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 116,
+   "col": 33,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 116,
+   "col": 50,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 117,
+   "col": 3,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 117,
+   "col": 20,
+   "label": "INTEGER overflow",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 118,
+   "col": 8,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 118,
+   "col": 21,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "proved",
+   "line": 118,
+   "col": 26,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Extract",
+   "status": "failed",
+   "line": 120,
+   "col": 7,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 128,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 129,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 131,
+   "col": 13,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 132,
+   "col": 3,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 133,
+   "col": 4,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 135,
+   "col": 4,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 135,
+   "col": 18,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 135,
+   "col": 33,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 135,
+   "col": 37,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 135,
+   "col": 52,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 136,
+   "col": 5,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 138,
+   "col": 17,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 138,
+   "col": 33,
+   "label": "array index out of bounds",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 138,
+   "col": 37,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 140,
+   "col": 13,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 146,
+   "col": 3,
+   "label": "ASSERT may fail",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Pos",
+   "status": "unknown",
+   "line": 146,
+   "col": 51,
+   "label": "INTEGER overflow",
+   "confirm": "NOT REPRODUCED"
+  },
+  {
+   "proc": "Cap",
+   "status": "unknown",
+   "line": 156,
+   "col": 3,
+   "label": "loop termination",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "failed",
+   "line": 156,
+   "col": 10,
+   "label": "array index out of bounds",
+   "confirm": "CONFIRMED"
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 157,
+   "col": 9,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 157,
+   "col": 25,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 158,
+   "col": 6,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 158,
+   "col": 13,
+   "label": "CHR argument out of 0..255",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 158,
+   "col": 26,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 158,
+   "col": 33,
+   "label": "array index out of bounds",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 158,
+   "col": 38,
+   "label": "INTEGER overflow",
+   "confirm": null
+  },
+  {
+   "proc": "Cap",
+   "status": "proved",
+   "line": 160,
+   "col": 4,
+   "label": "INTEGER overflow",
+   "confirm": null
+  }
+ ],
+ "total": "Total: 78 proved, 26 failed, 19 unknown",
+ "skipped": []
+}
