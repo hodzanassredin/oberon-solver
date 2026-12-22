@@ -1,0 +1,13 @@
+DEFINITION CasHash;
+  (* Заглушка tests/cp_real/CasHash.cp для CasStore (ADR 0012): предусловия Of — коды трапов 20, 21
+     (в математических целых: перенос beg + len в самом CasHash — находка 2, docs/findings/active_bb.md).
+     Тела не нужны: CasStore зовёт Of, Equal, Clear; результаты Equal не ограничены. *)
+  CONST size = 32;
+  TYPE Id = ARRAY size OF BYTE;
+  PROCEDURE Of(IN data: ARRAY OF BYTE; beg, len: INTEGER; OUT id: Id);
+    (*@ requires: (beg >= 0) & (len >= 0) *)
+    (*@ requires: beg + len <= LEN(data) *)
+  PROCEDURE Equal(IN a, b: Id): BOOLEAN;
+  PROCEDURE Clear(OUT id: Id);
+  PROCEDURE IsNil(IN id: Id): BOOLEAN;
+END CasHash.

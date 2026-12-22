@@ -28,7 +28,10 @@ MODULE ObvCpLower;
 			n: INTEGER;
 			err: Str; errLine, errCol: INTEGER
 		END;
-		Methods = POINTER TO RECORD names, types, aliases: A.Names END;
+		Methods = POINTER TO RECORD
+			names, types, kinds, aliases: A.Names;
+			self, selfType: Str	(* приёмник-указатель обрабатываемого метода и его тип, иначе NIL *)
+		END;
 
 	(* --- построители ------------------------------------------------------ *)
 
@@ -517,6 +520,14 @@ MODULE ObvCpLower;
 			IF ms.names.Get(i)^ = f.name^ THEN INC(n); k := i END
 		END;
 		IF n # 1 THEN RETURN NIL END;
+		(* kinds[k]: "new" — NEW и не открыт: привязка для любого получателя; "final" — переопределение без
+			EXTENSIBLE: в T и расширениях T — только T_M, привязка для приёмника самого метода T (SELF.M);
+			"open" — EXTENSIBLE/ABSTRACT/EMPTY: не привязывается *)
+		IF ms.kinds.Get(k)^ = "open" THEN RETURN NIL END;
+		IF (ms.kinds.Get(k)^ = "final")
+			& ~((ms.self # NIL) & (f.base IS A.Ident) & (f.base(A.Ident).name^ = ms.self^) & (ms.selfType^ = ms.types.Get(k)^)) THEN
+			RETURN NIL
+		END;
 		b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(k)); b.Char("_"); b.AddStr(f.name);
 		base := f.base;
 		RETURN b.Done()
@@ -592,19 +603,32 @@ MODULE ObvCpLower;
 	END List;
 
 	PROCEDURE (ms: Methods) Proc (pd: A.ProcDecl), NEW;
-		VAR i: INTEGER;
+		VAR i: INTEGER; prm: A.Param; b: ObvStr.Builder;
 	BEGIN
+		ms.self := NIL; ms.selfType := NIL;
+		IF pd.params.len > 0 THEN	(* метод T_M с приёмником-указателем первым параметром? *)
+			prm := pd.params.Get(0)(A.Param);
+			FOR i := 0 TO ms.names.len - 1 DO
+				b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(i)); b.Char("_"); b.AddStr(ms.names.Get(i));
+				IF ~prm.byVar & (prm.type IS A.NamedType) & (prm.type(A.NamedType).name^ = ms.types.Get(i)^) & (b.Done()^ = pd.name^) THEN
+					ms.self := prm.name; ms.selfType := ms.types.Get(i)
+				END
+			END
+		END;
 		ms.List(pd.body);
+		ms.self := NIL; ms.selfType := NIL;
 		FOR i := 0 TO pd.nested.len - 1 DO ms.Proc(pd.nested.Get(i)(A.ProcDecl)) END
 	END Proc;
 
-	PROCEDURE ResolveMethods* (m: A.Module; names, types: A.Names);
-	(** Вызовы x.M(...) метода M, объявленного ровно у одного типа T модуля, — T_M(x, ...):
-		статическая привязка (ADR 0012). Остальные вызовы методов не меняются. *)
+	PROCEDURE ResolveMethods* (m: A.Module; names, types, kinds: A.Names);
+	(** Вызовы x.M(...) метода M, объявленного ровно у одного типа T модуля, — T_M(x, ...): статическая
+		привязка (ADR 0012), если она точна: M — NEW и не EXTENSIBLE/ABSTRACT/EMPTY (kinds[i] = "new"), или
+		M — закрытое переопределение (kinds[i] = "final") и x — приёмник метода типа T. Остальные вызовы
+		методов не меняются (процедура с ними пропускается). *)
 		VAR ms: Methods; i: INTEGER;
 	BEGIN
 		IF names.len = 0 THEN RETURN END;
-		NEW(ms); ms.names := names; ms.types := types; ms.aliases := m.importAliases;
+		NEW(ms); ms.names := names; ms.types := types; ms.kinds := kinds; ms.aliases := m.importAliases;
 		IF ms.aliases = NIL THEN ms.aliases := A.NewNames() END;
 		FOR i := 0 TO m.procs.len - 1 DO ms.Proc(m.procs.Get(i)(A.ProcDecl)) END;
 		ms.List(m.body)

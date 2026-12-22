@@ -70,6 +70,7 @@ MODULE ObvSemCore;
 
 	VAR
 		lenientFields*: BOOLEAN;
+		selfDecl: Str;	(* ResolveTypeSection: имя объявляемого CP-типа POINTER TO RECORD *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): типы CP — SET, CHAR, LONGINT, SHORTINT ... в SYSTEM.VAL спецификаций *)
 
 	PROCEDURE (h: ErrHandler) Handle- (name: Str; e: ObvErrors.Error), NEW, ABSTRACT;
@@ -472,6 +473,24 @@ MODULE ObvSemCore;
 		RETURN T.NewArray(open, len, elem)
 	END ResolveArray;
 
+	PROCEDURE ArrayPointer (ptr: T.Pointer; t: A.PointerType; types, consts: Map; n: Str; pending: A.List): T.Type;
+	(* --dialect cp: POINTER TO ARRAY [n] OF E — указатель на запись-носитель {$len: INTEGER; $data: ARRAY OF E}
+		(ObvVc: p^ — $data длины $len, NEW(p, n) — $len := n) *)
+		VAR at: T.Type; r: T.Record; b: Builder;
+	BEGIN
+		at := ResolveTypeExpr(t.target, types, consts, TRUE, n, pending); IF ~T.Ok() THEN RETURN NIL END;
+		IF ~(at IS T.Array) OR (at(T.Array).elem IS T.Array) OR (at(T.Array).elem IS T.Record) THEN
+			T.FailS("POINTER TO ARRAY: only one-dimensional arrays of basic types or pointers are supported", t.line, t.col);
+			RETURN NIL
+		END;
+		IF (n = NIL) OR (n^ = "") THEN b := ObvStr.NewBuilder(); b.Add("<array at "); PosStr(b, t.line, t.col); b.Char(">"); n := b.Done() END;
+		r := T.NewRecord(n, NIL);
+		r.fields.Add(T.NewField(S(T.lenField), T.intT));
+		r.fields.Add(T.NewField(S(T.dataField), at));
+		ptr.target := r; ptr.arr := at(T.Array);
+		RETURN ptr
+	END ArrayPointer;
+
 	PROCEDURE ResolveRecord (t: A.RecordType; types, consts: Map; owner: Str; pending: A.List): T.Type;
 		VAR baseT: T.Record; base: ANYPTR; name: Str; b: Builder; seen: Map; i: INTEGER; fd: A.FieldDecl;
 			ft: T.Type; saved: ObvErrors.Error; f: T.Field; r: T.Record;
@@ -571,7 +590,9 @@ MODULE ObvSemCore;
 				NEW(pd); pd.ptr := ptr; pd.target := tn; pending.Add(pd);
 				RETURN ptr
 			END;
+			IF selfDecl # NIL THEN types.Put(selfDecl^, ptr); selfDecl := NIL END;
 			IF owner^ # "" THEN n := Cat(owner^, "^") ELSE n := S("") END;
+			IF cpDialect & (t.target IS A.ArrayType) THEN RETURN ArrayPointer(ptr, t, types, consts, n, pending) END;
 			res := ResolveTypeExpr(t.target, types, consts, FALSE, n, pending); IF ~T.Ok() THEN RETURN NIL END;
 			IF res IS T.Pointer THEN T.FailS("pointer to pointer is not Oberon-07", t.line, t.col); RETURN NIL END;
 			IF ~(res IS T.Record) THEN
@@ -604,7 +625,10 @@ MODULE ObvSemCore;
 		pending := A.NewList();
 		FOR i := 0 TO decls.len - 1 DO
 			td := decls.Get(i)(A.TypeDecl);
-			t := ResolveTypeExpr(td.type, types, consts, FALSE, Cat(prefix, td.name^), pending);
+			IF cpDialect & (td.type IS A.PointerType) & (td.type(A.PointerType).target IS A.RecordType) THEN
+				selfDecl := td.name	(* CP: T = POINTER TO RECORD next: T END — имя видно в своей записи *)
+			END;
+			t := ResolveTypeExpr(td.type, types, consts, FALSE, Cat(prefix, td.name^), pending); selfDecl := NIL;
 			IF T.Ok() THEN types.Put(td.name^, t)
 			ELSIF onError = NIL THEN RETURN
 			ELSE e := T.err; T.Reset(); onError.Handle(td.name, e)

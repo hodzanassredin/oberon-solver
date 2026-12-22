@@ -1,0 +1,563 @@
+{
+ "file": "tests/cp_real/CasStore.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "ValidRef",
+   "status": "unknown",
+   "line": 51,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "failed",
+   "line": 51,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "failed",
+   "line": 52,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "failed",
+   "line": 58,
+   "col": 60,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 114,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 118,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 119,
+   "col": 3,
+   "label": "precondition #1 of CasHash.Of"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 119,
+   "col": 3,
+   "label": "precondition #2 of CasHash.Of"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 120,
+   "col": 7,
+   "label": "precondition #1 of Mem_Find"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 121,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 121,
+   "col": 26,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 121,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 122,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 122,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 122,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "failed",
+   "line": 122,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "failed",
+   "line": 122,
+   "col": 36,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 122,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 123,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "failed",
+   "line": 123,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 123,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 123,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "failed",
+   "line": 123,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 123,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 124,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 124,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 124,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Put",
+   "status": "proved",
+   "line": 124,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 129,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 132,
+   "col": 10,
+   "label": "precondition #1 of Mem_Find"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 135,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "failed",
+   "line": 135,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 135,
+   "col": 4,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 136,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 136,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 136,
+   "col": 40,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "failed",
+   "line": 136,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "failed",
+   "line": 136,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 136,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "failed",
+   "line": 136,
+   "col": 33,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 136,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Mem_Has",
+   "status": "proved",
+   "line": 141,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Has",
+   "status": "proved",
+   "line": 143,
+   "col": 11,
+   "label": "precondition #1 of Mem_Find"
+  },
+  {
+   "proc": "Mem_GetRef",
+   "status": "proved",
+   "line": 154,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_GetRef",
+   "status": "failed",
+   "line": 157,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Mem_GetRef",
+   "status": "proved",
+   "line": 158,
+   "col": 9,
+   "label": "precondition #1 of Mem_FindRef"
+  },
+  {
+   "proc": "Mem_GetRef",
+   "status": "proved",
+   "line": 159,
+   "col": 48,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 163,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "failed",
+   "line": 167,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 168,
+   "col": 20,
+   "label": "precondition #1 of Mem_FindRef"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 169,
+   "col": 50,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 28,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 54,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 62,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "unknown",
+   "line": 171,
+   "col": 28,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 54,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 62,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 28,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 54,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 62,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 28,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 54,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 62,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "NIL dereference"
+  }
+ ],
+ "errors": []
+}

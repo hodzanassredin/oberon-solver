@@ -1297,6 +1297,23 @@ MODULE ObvVc;
 		RETURN NewRec(fields, r, TRUE)
 	END HeapLoadRecord;
 
+	PROCEDURE (v: Verifier) ArrayOf (env: Map; pt: T.Pointer; addr: Str; asm: Names): ArrVal, NEW;
+	(* p^ для p: POINTER TO ARRAY (--dialect cp): поле $data носителя длины $len; 0 <= $len <= MAX(INTEGER) —
+		NEW(p, n) требует n >= 0 (иначе трап), длина — INTEGER *)
+		VAR d, n: Value;
+	BEGIN
+		d := v.HeapLoadField(env, pt.target, New(T.dataField), addr, asm, 0, 0);
+		n := v.HeapLoadField(env, pt.target, New(T.lenField), addr, asm, 0, 0);
+		IF ~Ok() OR ~(d IS ArrVal) OR ~(n IS Scalar) THEN Fail("internal: POINTER TO ARRAY layout", 0, 0); RETURN NewArr(New("0"), New("0"), pt.arr) END;
+		asm.Add(Cat("(and (>= ", n(Scalar).term^, " 0) (<= ", n(Scalar).term^, " 2147483647))"));
+		RETURN NewArr(d(ArrVal).term, n(Scalar).term, pt.arr)
+	END ArrayOf;
+
+	PROCEDURE ArrayPtr (val: Value): BOOLEAN;
+	BEGIN
+		RETURN (val IS Scalar) & (val.type IS T.Pointer) & (val.type(T.Pointer).arr # NIL)
+	END ArrayPtr;
+
 	PROCEDURE (v: Verifier) HeapStorePath (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str; val: Value), NEW;
 		VAR fl: A.List; i: INTEGER; f: T.Field; key: Str; hm: HeapVal; b: Builder;
 	BEGIN
@@ -2966,6 +2983,7 @@ MODULE ObvVc;
 		| e: A.Deref DO
 			v.EvalPointerBase(e.base, env, asm, c, term, pt);
 			IF ~Ok() THEN RETURN Dummy() END;
+			IF pt.arr # NIL THEN RETURN v.ArrayOf(env, pt, term, asm) END;
 			RETURN v.HeapLoadRecord(env, pt.target, term, asm, e.line, e.col)
 		| e: A.StrLit DO
 			IF (ObvStr.Len(e.value^) = 1) & (ORD(e.value[0]) <= T.charMax) THEN RETURN NewScalar(IntStr(ORD(e.value[0])), T.charT) END;
@@ -3021,6 +3039,10 @@ MODULE ObvVc;
 		| e: A.Index DO
 			base := v.Eval(e.base, env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
+			IF ArrayPtr(base) THEN	(* p[i] = p^[i] *)
+				IF c.emit THEN v.NilCheck(base(Scalar).term, e.base.line, e.base.col, asm, TRUE) END;
+				base := v.ArrayOf(env, base.type(T.Pointer), base(Scalar).term, asm)
+			END;
 			IF ~(base IS ArrVal) THEN Fail("indexing a non-array value", e.line, e.col); RETURN Dummy() END;
 			term := RequireInt(v.Eval(e.index, env, asm, c), e.index);
 			IF ~Ok() THEN RETURN Dummy() END;
@@ -3048,6 +3070,10 @@ MODULE ObvVc;
 				IF e.args.len # 1 THEN Fail("LEN expects exactly one argument", e.line, e.col); RETURN Dummy() END;
 				val := v.Eval(e.args.Get(0)(A.Expr), env, asm, c);
 				IF ~Ok() THEN RETURN Dummy() END;
+				IF ArrayPtr(val) THEN	(* LEN(p) = LEN(p^) *)
+					IF c.emit THEN v.NilCheck(val(Scalar).term, e.line, e.col, asm, TRUE) END;
+					val := v.ArrayOf(env, val.type(T.Pointer), val(Scalar).term, asm)
+				END;
 				IF ~(val IS ArrVal) THEN Fail("LEN requires an array argument", e.line, e.col); RETURN Dummy() END;
 				RETURN NewScalar(val(ArrVal).length, T.intT)
 			END;
@@ -3369,7 +3395,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) WriteImpl (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
 		VAR cur, base, idx: Value; f: T.Field; fields: Map; term: Str; arr: ArrVal; rec, decl: T.Record; pt: T.Pointer; fl: A.List;
-			i, j: INTEGER; ghost: BOOLEAN; g: Sm.GhostOwner;
+			i, j: INTEGER; ghost: BOOLEAN; g: Sm.GhostOwner; ptr: Scalar;
 	BEGIN
 		IF ~Ok() THEN RETURN END;
 		WITH target: A.Ident DO
@@ -3414,6 +3440,11 @@ MODULE ObvVc;
 		| target: A.Index DO
 			base := v.Eval(target.base, st.env, st.asm, Cx(TRUE));
 			IF ~Ok() THEN RETURN END;
+			ptr := NIL;
+			IF ArrayPtr(base) THEN	(* p[i] := x — запись в $data носителя *)
+				ptr := base(Scalar); v.NilCheck(ptr.term, target.base.line, target.base.col, st.asm, TRUE);
+				base := v.ArrayOf(st.env, ptr.type(T.Pointer), ptr.term, st.asm)
+			END;
 			IF ~(base IS ArrVal) THEN Fail("indexing a non-array value", target.line, target.col); RETURN END;
 			term := RequireInt(v.Eval(target.index, st.env, st.asm, Cx(TRUE)), target.index);
 			IF ~Ok() THEN RETURN END;
@@ -3421,10 +3452,14 @@ MODULE ObvVc;
 			v.AddBounds(arr, term, target.line, target.col, st.asm);
 			IF ~ValueMatches(arr.type(T.Array).elem, val) THEN Fail("array element assignment: wrong type", target.line, target.col); RETURN END;
 			IF (val IS Scalar) & (arr.type(T.Array).elem IS T.Pointer) THEN val := NewScalar(val(Scalar).term, arr.type(T.Array).elem) END;
-			v.Write(st, target.base, Update(arr, term, val), TRUE)
+			IF ptr # NIL THEN
+				v.HeapStoreField(st.env, ptr.type(T.Pointer).target, New(T.dataField), ptr.term, Update(arr, term, val), target.line, target.col)
+			ELSE v.Write(st, target.base, Update(arr, term, val), TRUE)
+			END
 		| target: A.Deref DO
 			v.EvalPointerBase(target.base, st.env, st.asm, Cx(TRUE), term, pt);
 			IF ~Ok() THEN RETURN END;
+			IF pt.arr # NIL THEN Unsup("assignment to p^ of a POINTER TO ARRAY", target.line); RETURN END;
 			IF ~(val IS RecVal) OR (val.type # pt.target) THEN Fail("assignment to p^ needs a record of the same type", target.line, target.col); RETURN END;
 			fl := Fields(pt.target);
 			FOR i := 0 TO fl.len - 1 DO
@@ -4187,9 +4222,9 @@ MODULE ObvVc;
 		IF res # NIL THEN v.AssumeInvariantsOfValue(res, st.env, st.asm) END
 	END ExecCall;
 
-	PROCEDURE (v: Verifier) ExecNew (target: A.Expr; pt: T.Pointer; st: State), NEW;
+	PROCEDURE (v: Verifier) ExecNew (target: A.Expr; pt: T.Pointer; st: State; OUT addr: Str), NEW;
 	(* exec_new: новый объект по адресу heap_top + k; поля-указатели NIL, прочие неизвестны *)
-		VAR r: T.Record; addr: Str; b: Builder; x: ANYPTR; fl: A.List; i: INTEGER; f: T.Field;
+		VAR r: T.Record; b: Builder; x: ANYPTR; fl: A.List; i: INTEGER; f: T.Field;
 	BEGIN
 		r := pt.target;
 		b := ObvStr.NewBuilder(); b.Add("(+ "); b.AddStr(v.heapTop); b.Char(" "); b.Int(v.allocCount); b.Char(")"); addr := b.Done();
@@ -4331,7 +4366,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecStmt (s: A.Stmt; st: State): A.List, NEW;
 		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp;
 			amount: A.Expr; ilit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc; lit: A.StrLit;
-			sl: A.SetLit; se: A.SetElem; b: Builder; callee: C.ProcInfo;
+			sl: A.SetLit; se: A.SetElem; b: Builder; callee: C.ProcInfo; ap: T.Pointer; lenTerm: Str;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
 		WITH s: A.Assign DO
@@ -4389,13 +4424,30 @@ MODULE ObvVc;
 			IF (s.callee IS A.Ident) & C.IsBuiltinProcedure(s.callee(A.Ident).name^, v.m.procs) THEN
 				name := s.callee(A.Ident).name;
 				IF name^ = "NEW" THEN
-					IF s.args.len # 1 THEN Fail("NEW expects one argument", s.line, s.col); RETURN One(st) END;
+					IF (s.args.len < 1) OR (s.args.len > 2) THEN Fail("NEW expects one argument", s.line, s.col); RETURN One(st) END;
 					val := v.Eval(s.args.Get(0)(A.Expr), st.env, st.asm, Cx(FALSE));
 					IF ~Ok() THEN RETURN One(st) END;
 					IF ~((val IS Scalar) & (val.type IS T.Pointer) & (val.type(T.Pointer).target # NIL)) THEN
 						Fail("NEW needs a pointer variable", s.line, s.col); RETURN One(st)
 					END;
-					v.ExecNew(s.args.Get(0)(A.Expr), val.type(T.Pointer), st);
+					ap := val.type(T.Pointer);
+					IF ap.arr = NIL THEN
+						IF s.args.len # 1 THEN Fail("NEW expects one argument", s.line, s.col); RETURN One(st) END;
+						v.ExecNew(s.args.Get(0)(A.Expr), ap, st, term);
+						RETURN One(st)
+					END;
+					(* NEW(p, n), p: POINTER TO ARRAY OF T: n >= 0 (иначе трап), p^ длины n; NEW(p) — массив фиксированной длины *)
+					IF ap.arr.open # (s.args.len = 2) THEN Fail("NEW of a POINTER TO ARRAY: wrong number of lengths", s.line, s.col); RETURN One(st) END;
+					IF s.args.len = 2 THEN
+						term := RequireInt(v.Eval(s.args.Get(1)(A.Expr), st.env, st.asm, Cx(TRUE)), s.args.Get(1)(A.Expr));
+						IF ~Ok() THEN RETURN One(st) END;
+						v.AddObligation(s.line, s.col, st.asm, Cat("(>= ", term^, " 0)", "", ""), New("NEW length is non-negative"));
+						st.asm.Add(Cat("(>= ", term^, " 0)", "", ""))
+					ELSE term := S.Int(ap.arr.length)
+					END;
+					lenTerm := term;
+					v.ExecNew(s.args.Get(0)(A.Expr), ap, st, term);
+					IF Ok() THEN v.HeapStoreField(st.env, ap.target, New(T.lenField), term, NewScalar(lenTerm, T.intT), s.line, s.col) END;
 					RETURN One(st)
 				END;
 				IF (name^ = "INCL") OR (name^ = "EXCL") THEN

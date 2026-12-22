@@ -1,4 +1,8 @@
 module CryptoARC4
+pure clause Cipher_Init 14 requires: (SELF # NIL)
+pure clause Cipher_InitKey 20 requires: (SELF # NIL)
+pure clause Cipher_Encrypt 55 requires: (SELF # NIL)
+pure clause Cipher_Decrypt 75 requires: (SELF # NIL)
 import Ciphers stub
 import BIT stub
 import AO stub
@@ -18,8 +22,10 @@ type AO.SET32 = SET
 type Cipher = POINTER Cipher TO Cipher^
 proc Cipher_Init [exported] [entry]
   param SELF: Cipher
+  requires: (SELF # NIL)
   modifies: 
   writes: heap
+  assert 14:13 precondition
 proc Cipher_InitKey [exported] [entry]
   param SELF: Cipher
   param src: ARRAY OF CHAR
@@ -28,8 +34,10 @@ proc Cipher_InitKey [exported] [entry]
   local keybytes: INTEGER
   local i: INTEGER
   local temp: INTEGER
+  requires: (SELF # NIL)
   modifies: 
   writes: heap
+  assert 20:13 precondition
   assert 28:3 check
   assert 29:3 check
   assert 30:3 check
@@ -45,8 +53,10 @@ proc Cipher_Encrypt [exported] [entry]
   local k: INTEGER
   local temp: INTEGER
   local ch: CHAR
+  requires: (SELF # NIL)
   modifies: 
   writes: heap
+  assert 55:13 precondition
   assert 63:3 check
   loop FOR 64:3 invariants 0
 proc Cipher_Decrypt [exported] [entry]
@@ -54,8 +64,10 @@ proc Cipher_Decrypt [exported] [entry]
   param VAR buf: ARRAY OF CHAR
   param ofs: INTEGER
   param len: INTEGER
+  requires: (SELF # NIL)
   modifies: 
   writes: heap
+  assert 75:13 precondition
 proc NewCipher [exported] [entry]
   result: CryptoCiphers.Cipher
   local c: Cipher

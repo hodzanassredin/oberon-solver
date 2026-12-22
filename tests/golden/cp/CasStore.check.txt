@@ -1,0 +1,149 @@
+module CasStore
+pure clause Mem_Find 106 requires: (m # NIL)
+pure clause Mem_Put 114 requires: (m # NIL)
+pure clause Mem_Put 118 requires: ((len > 0) & (len <= LEN(data)))
+pure clause Mem_Get 129 requires: (m # NIL)
+pure clause Mem_Has 141 requires: (m # NIL)
+pure clause Mem_FindRef 146 requires: (m # NIL)
+pure clause Mem_GetRef 154 requires: (m # NIL)
+pure clause Mem_GetRef 157 check: ValidRef(name) (calls a procedure that is not a specification helper)
+pure clause Mem_CasRef 163 requires: (m # NIL)
+pure clause Mem_CasRef 167 check: ValidRef(name) (calls a procedure that is not a specification helper)
+pure loop ValidRef 51:3 [LEN(name) - i | maxRef - i] chosen LEN(name) - i
+pure loop Mem_Find 110:3 [NIL - it | it - NIL] chosen NIL - it
+pure loop Mem_FindRef 150:3 [NIL - r | r - NIL | name - r.name | r.name - name] chosen NIL - r
+import CasHash stub
+const CasHash.size: INTEGER = 32
+const ok: INTEGER = 0
+const absent: INTEGER = 1
+const corrupt: INTEGER = 2
+const failed: INTEGER = 3
+const maxRef: INTEGER = 64
+const buckets: INTEGER = 256
+type CasHash.Id = ARRAY 32 OF BYTE
+type Block = POINTER Block TO Block^
+type RefName = ARRAY 64 OF CHAR
+type Store = POINTER Store TO Store^
+type Item = POINTER Item TO Item^
+type Ref = POINTER Ref TO Ref^
+type Mem = POINTER Mem TO Mem^
+proc ValidRef [exported] [entry]
+  param name: ARRAY OF CHAR
+  result: BOOLEAN
+  local i: INTEGER
+  local c: CHAR
+  local cpRet: BOOLEAN
+  local cpRes: BOOLEAN
+  modifies: 
+  loop WHILE 51:3 invariants 1 decreases (LEN(name) - i)
+    ghost invariant TRUE
+proc NewMem [exported] [entry]
+  result: Mem
+  local m: Mem
+  modifies: 
+  writes: heap
+proc Bucket
+  param id: ARRAY 32 OF BYTE
+  result: INTEGER
+  local h: INTEGER
+  modifies: 
+proc Mem_Find
+  param m: Mem
+  param id: ARRAY 32 OF BYTE
+  result: Item
+  local it: Item
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 106:13 precondition
+  loop WHILE 110:3 invariants 1 decreases (NIL - it)
+    ghost invariant TRUE
+proc Mem_Put [exported] [entry]
+  param m: Mem
+  param data: ARRAY OF BYTE
+  param len: INTEGER
+  param VAR id: ARRAY 32 OF BYTE
+  param VAR res: INTEGER
+  local it: Item
+  local i: INTEGER
+  local h: INTEGER
+  requires: (m # NIL)
+  requires: ((len > 0) & (len <= LEN(data)))
+  modifies: 
+  writes: heap
+  assert 114:13 precondition
+  assert 118:3 precondition
+  loop FOR 122:4 invariants 0
+proc Mem_Get [exported] [entry]
+  param m: Mem
+  param id: ARRAY 32 OF BYTE
+  param VAR b: Block
+  param VAR res: INTEGER
+  local it: Item
+  local i: INTEGER
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 129:13 precondition
+  loop FOR 136:4 invariants 0
+proc Mem_Has [exported] [entry]
+  param m: Mem
+  param id: ARRAY 32 OF BYTE
+  result: BOOLEAN
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 141:13 precondition
+proc Mem_FindRef
+  param m: Mem
+  param name: ARRAY OF CHAR
+  result: Ref
+  local r: Ref
+  requires: (m # NIL)
+  modifies: 
+  assert 146:13 precondition
+  loop WHILE 150:3 invariants 1 decreases (NIL - r)
+    ghost invariant TRUE
+proc Mem_GetRef [exported] [entry]
+  param m: Mem
+  param name: ARRAY OF CHAR
+  param VAR id: ARRAY 32 OF BYTE
+  param VAR res: INTEGER
+  local r: Ref
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 154:13 precondition
+  assert 157:3 check
+proc Mem_CasRef [exported] [entry]
+  param m: Mem
+  param name: ARRAY OF CHAR
+  param old: ARRAY 32 OF BYTE
+  param new: ARRAY 32 OF BYTE
+  param VAR res: INTEGER
+  result: BOOLEAN
+  local r: Ref
+  local cur: ARRAY 32 OF BYTE
+  local cpRet: BOOLEAN
+  local cpRes: BOOLEAN
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 163:13 precondition
+  assert 167:3 check
+proc CasHash.Of [imported]
+  param data: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+  param VAR id: ARRAY 32 OF BYTE
+  requires: ((beg >= 0) & (len >= 0))
+  requires: ((beg + len) <= LEN(data))
+proc CasHash.Equal [imported]
+  param a: ARRAY 32 OF BYTE
+  param b: ARRAY 32 OF BYTE
+  result: BOOLEAN
+proc CasHash.Clear [imported]
+  param VAR id: ARRAY 32 OF BYTE
+proc CasHash.IsNil [imported]
+  param id: ARRAY 32 OF BYTE
+  result: BOOLEAN

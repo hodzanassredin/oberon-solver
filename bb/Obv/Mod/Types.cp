@@ -11,6 +11,7 @@ MODULE ObvTypes;
 		int* = 0; bool* = 1; char* = 2; set* = 3; real* = 4; string* = 5;
 		array* = 6; record* = 7; pointer* = 8; proc* = 9; unsupported* = 10;
 		setBits* = 32; charMax* = 255;
+		lenField* = "$len"; dataField* = "$data";	(** поля носителя POINTER TO ARRAY *)
 
 	TYPE
 		Str* = ObvStr.Str;
@@ -31,7 +32,10 @@ MODULE ObvTypes;
 			fields*: List;	(** of Field *)
 			base*: Record
 		END;
-		Pointer* = POINTER TO RECORD (Type) target*: Record END;
+		Pointer* = POINTER TO RECORD (Type)
+			target*: Record;
+			arr*: Array	(** --dialect cp: POINTER TO ARRAY; target — запись-носитель с полями lenField, dataField *)
+		END;
 		Param* = POINTER TO RECORD	(** ParamInfo *)
 			name*: Str; type*: Type; byVar*: BOOLEAN; line*, col*: INTEGER
 		END;

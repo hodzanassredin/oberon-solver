@@ -488,6 +488,24 @@ MODULE ObvSema;
 		END
 	END AddCalls;
 
+	PROCEDURE DropBadHelpers (helperNames, procs: Map);
+	(* --dialect cp: функция, вызванная в ASSERT, — помощник спецификаций, только если её форма допустима
+		(ObvHelpers.Analyze); иначе (циклы по CHAR, массивы ...) она остаётся обычной процедурой: вызов в
+		ASSERT — обычный вызов, а предусловие с ним контрактный режим не выразит (процедура SKIPPED) *)
+		VAR changed: BOOLEAN; i: INTEGER; sorted: A.Names; p: C.ProcInfo; hi: ObvHelpers.HelperInfo; e: ObvErrors.Error;
+	BEGIN
+		REPEAT
+			changed := FALSE; sorted := C.SortedKeys(helperNames);
+			FOR i := 0 TO sorted.len - 1 DO
+				p := procs.Get(sorted.Get(i)^)(C.ProcInfo);
+				IF p.ret # NIL THEN
+					e := T.err; hi := ObvHelpers.Analyze(p, helperNames, p.consts);
+					IF ~Ok() THEN T.SetErr(e); IF helperNames.Delete(sorted.Get(i)^) THEN changed := TRUE END END
+				END
+			END
+		UNTIL ~changed
+	END DropBadHelpers;
+
 	PROCEDURE FindHelperProcedures (m: A.Module; procs: Map; assertsMakeHelpers: BOOLEAN): Map;
 		VAR hasContract, helpers, calls: Map; i, j, k, q: INTEGER; pd: A.ProcDecl; cls, exprs, sts, se: A.List;
 			cl: C.RawClause; n: Str; args: A.Names; e: A.Expr; err: ObvErrors.Error; s: ANYPTR; changed: BOOLEAN;
@@ -803,10 +821,12 @@ MODULE ObvSema;
 			RETURN NIL
 		| e: A.Index DO
 			base := DesignatorType(m, p, e.base);
+			IF (base # NIL) & (base IS T.Pointer) & (base(T.Pointer).arr # NIL) THEN base := base(T.Pointer).arr END;
 			IF (base # NIL) & (base IS T.Array) THEN RETURN base(T.Array).elem END;
 			RETURN NIL
 		| e: A.Deref DO
 			base := DesignatorType(m, p, e.base);
+			IF (base # NIL) & (base IS T.Pointer) & (base(T.Pointer).arr # NIL) THEN RETURN base(T.Pointer).arr END;
 			IF (base # NIL) & (base IS T.Pointer) THEN RETURN base(T.Pointer).target END;
 			RETURN NIL
 		| e: A.TypeGuard DO
@@ -826,7 +846,10 @@ MODULE ObvSema;
 			base := DesignatorType(m, p, e.base); IF ~Ok() THEN RETURN TRUE END;
 			IF (base = NIL) OR (base IS T.Pointer) THEN RETURN TRUE END;
 			RETURN OnHeap(m, p, e.base)
-		| e: A.Index DO RETURN OnHeap(m, p, e.base)
+		| e: A.Index DO
+			base := DesignatorType(m, p, e.base); IF ~Ok() THEN RETURN TRUE END;
+			IF (base # NIL) & (base IS T.Pointer) THEN RETURN TRUE END;	(* p[i], p: POINTER TO ARRAY *)
+			RETURN OnHeap(m, p, e.base)
 		| e: A.TypeGuard DO RETURN OnHeap(m, p, e.base)
 		ELSE RETURN TRUE
 		END
@@ -920,6 +943,23 @@ MODULE ObvSema;
 			IF heap THEN C.Incl(directHeap, pn) END
 		END NoteWrite;
 
+		PROCEDURE NoteMethod (pn: Str; args: A.List);
+		(* --dialect cp: вызов метода без статической привязки — любая процедура модуля (переопределение),
+			импортные переменные, куча и все аргументы-переменные (VAR неизвестен) *)
+			VAR q: INTEGER; actual: A.Expr; saved: ObvErrors.Error; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+		BEGIN
+			FOR q := 0 TO m.procs.Slots() - 1 DO
+				IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
+					SetAt(edges, pn).Put(k2^, NIL)
+				END
+			END;
+			C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn);
+			FOR q := 0 TO args.len - 1 DO
+				actual := args.Get(q)(A.Expr);
+				IF RootIdent(actual) # NIL THEN saved := T.err; NoteWrite(pn, actual); T.SetErr(saved) END
+			END
+		END NoteMethod;
+
 		PROCEDURE NoteIndirect (pn: Str; pt: T.Proc; args: A.List; line, col: INTEGER);
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual: A.Expr; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
 		BEGIN
@@ -1010,6 +1050,8 @@ MODULE ObvSema;
 							END;
 							NoteCall(owner, callee, call.args, call.line, call.col)
 						END
+					ELSIF C.cpDialect & ((call.callee IS A.Field) OR (call.callee IS A.Deref)) THEN
+						NoteMethod(owner, call.args)	(* CP: метод без статической привязки, см. NoteMethod *)
 					ELSE
 						T.FailS("calls through procedure variables or fields are not supported", call.line, call.col); RETURN
 					END
@@ -1061,8 +1103,9 @@ MODULE ObvSema;
 						ELSE
 							IF s.callee IS A.Ident THEN callee := ResolveProcName(m, s.callee(A.Ident).name, s.line, s.col)
 							ELSIF C.cpDialect & ((s.callee IS A.Field) OR (s.callee IS A.Deref)) THEN
-								(* CP: метод, не привязанный статически (ObvCpLower), — процедура остаётся вне подмножества VC *)
-								callee := NIL
+								(* CP: метод, не привязанный статически (ObvCpLower), — процедура остаётся вне подмножества VC;
+									рамка вызывающих — как у вызова неизвестной процедуры модуля *)
+								callee := NIL; NoteMethod(pn, s.args)
 							ELSIF s.callee IS A.Field THEN
 								T.FailB(C.Msg("call of ", s.callee(A.Field).name, " through a field designator is not supported: Oberon-07 has no type-bound procedures, and procedure variables are not supported"),
 									s.line, s.col);
@@ -1554,6 +1597,7 @@ MODULE ObvSema;
 		declsByName := ObvMap.New();
 		FOR i := 0 TO m.procs.len - 1 DO pd := m.procs.Get(i)(A.ProcDecl); IF procs.Has(pd.name^) THEN declsByName.Put(pd.name^, pd) END END;
 		helperNames := FindHelperProcedures(m, procs, TRUE); IF ~Ok() THEN RETURN END;
+		IF C.cpDialect THEN DropBadHelpers(helperNames, procs) END;
 		sorted := C.SortedKeys(helperNames);
 		helperStubs := ObvMap.New();
 		FOR i := 0 TO sorted.len - 1 DO

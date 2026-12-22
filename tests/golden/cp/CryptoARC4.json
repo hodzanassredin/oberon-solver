@@ -7,7 +7,14 @@
  "obligations": [
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
+   "line": 55,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Cipher_Encrypt",
+   "status": "proved",
    "line": 63,
    "col": 10,
    "label": "NIL dereference"
@@ -28,35 +35,35 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 65,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 65,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 66,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 66,
    "col": 24,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 66,
    "col": 31,
    "label": "NIL dereference"
@@ -70,21 +77,21 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 66,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 67,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 67,
    "col": 19,
    "label": "NIL dereference"
@@ -98,14 +105,14 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 68,
    "col": 22,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 68,
    "col": 29,
    "label": "NIL dereference"
@@ -119,14 +126,14 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 68,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 68,
    "col": 11,
    "label": "NIL dereference"
@@ -140,21 +147,21 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 68,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 69,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 69,
    "col": 11,
    "label": "NIL dereference"
@@ -168,28 +175,28 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 69,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 70,
    "col": 38,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 70,
    "col": 46,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 70,
    "col": 53,
    "label": "NIL dereference"
@@ -203,14 +210,14 @@
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 70,
    "col": 63,
    "label": "NIL dereference"
   },
   {
    "proc": "Cipher_Encrypt",
-   "status": "failed",
+   "status": "proved",
    "line": 70,
    "col": 70,
    "label": "NIL dereference"
@@ -256,6 +263,20 @@
    "line": 64,
    "col": 3,
    "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Cipher_Decrypt",
+   "status": "proved",
+   "line": 75,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Cipher_Decrypt",
+   "status": "proved",
+   "line": 78,
+   "col": 7,
+   "label": "precondition #1 of Cipher_Encrypt"
   }
  ],
  "errors": []

@@ -31,7 +31,7 @@ MODULE ObvO7Parse;
 			spec, interface, isDef: BOOLEAN;
 			aliases, mapAlias, mapReal: A.Names;
 			leftover: A.List;
-			methNames, methTypes: A.Names;	(* --dialect cp: методы модуля (имя, тип приёмника) *)
+			methNames, methTypes, methKinds: A.Names;	(* --dialect cp: методы модуля (имя, тип приёмника) *)
 			skipProc: BOOLEAN;
 			sysAlias: Str;	(* --dialect cp: IMPORT S := SYSTEM — S *)	(* --dialect cp: ABSTRACT или опережающее объявление — не в модуль *)
 			err: ObvErrors.Error
@@ -45,7 +45,7 @@ MODULE ObvO7Parse;
 		NEW(p); p.toks := toks; p.i := 0; p.spec := spec; p.interface := interface; p.isDef := FALSE;
 		p.aliases := A.NewNames(); p.mapAlias := A.NewNames(); p.mapReal := A.NewNames();
 		p.leftover := A.NewList(); p.err := NIL;
-		p.methNames := A.NewNames(); p.methTypes := A.NewNames(); p.skipProc := FALSE; p.sysAlias := NIL;
+		p.methNames := A.NewNames(); p.methTypes := A.NewNames(); p.methKinds := A.NewNames(); p.skipProc := FALSE; p.sysAlias := NIL;
 		RETURN p
 	END NewParser;
 
@@ -1013,14 +1013,15 @@ MODULE ObvO7Parse;
 	(* --dialect cp: приёмник (метод T_M с приёмником первым параметром), атрибуты NEW/ABSTRACT/EMPTY/
 		EXTENSIBLE, опережающее объявление PROCEDURE^, RETURN/LOOP/EXIT/WITH в теле (ObvCpLower) *)
 		VAR pr: A.ProcDecl; name, en, rn, attr: Token; b: ObvStr.Builder; recv: A.Param; rbyVar, fwd, abstract: BOOLEAN;
-			body, params: A.List; rtype: Str; nt: A.NamedType; msg: Str; line, col: INTEGER;
+			body, params: A.List; rtype: Str; nt: A.NamedType; msg: Str; line, col: INTEGER; isNew, open: BOOLEAN;
+			nl: A.NilLit; code: A.IntLit; asr: A.Assert;
 	BEGIN
 		recv := NIL; fwd := FALSE; abstract := FALSE; rtype := NIL; attr := NIL;
 		IF p.Accept(S.arrow) THEN fwd := TRUE END;
 		IF p.At(S.lbrak) THEN WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak) END;
 		IF p.Accept(S.lparen) THEN
 			rbyVar := p.Accept(S.var);
-			IF ~rbyVar & ~p.Accept(S.in) THEN END;
+			IF ~rbyVar & p.Accept(S.in) THEN rbyVar := TRUE END;	(* VAR/IN — приёмник-запись, иначе указатель *)
 			rn := p.ExpectIdent(); p.Need(S.colon);
 			en := p.ExpectIdent(); rtype := en.s; p.Need(S.rparen);
 			NEW(nt); nt.name := en.s; A.SetPos(nt, en.line, en.col);
@@ -1037,21 +1038,37 @@ MODULE ObvO7Parse;
 		IF recv # NIL THEN params := A.NewList(); params.Add(recv); params.AddAll(pr.params); pr.params := params END;
 		pr.returnType := NIL;
 		IF p.Accept(S.colon) THEN pr.returnType := p.Type() END;
+		isNew := FALSE; open := FALSE;
 		WHILE p.Ok() & p.Accept(S.comma) DO
 			attr := p.ExpectIdent();
-			IF attr.s^ = "ABSTRACT" THEN abstract := TRUE END	(* NEW, EMPTY, EXTENSIBLE — без последствий *)
+			IF attr.s^ = "ABSTRACT" THEN abstract := TRUE; open := TRUE
+			ELSIF (attr.s^ = "EMPTY") OR (attr.s^ = "EXTENSIBLE") THEN open := TRUE
+			ELSIF attr.s^ = "NEW" THEN isNew := TRUE
+			END
 		END;
 		IF p.isDef THEN p.Opt(S.semicolon) ELSE p.Need(S.semicolon) END;
 		pr.annotations := pending.Copy();
 		pr.consts := A.NewList(); pr.types := A.NewList(); pr.vars := A.NewList(); pr.body := A.NewList();
 		pr.nested := A.NewList(); pr.headingOnly := FALSE;
-		IF p.isDef THEN pr.exported := TRUE; pr.headingOnly := TRUE; RETURN pr END;
+		IF p.isDef THEN
+			WHILE p.Ok() & p.At(S.annotation) DO pr.annotations.Add(p.AnnotationBlock(p.Advance())) END;
+			pr.exported := TRUE; pr.headingOnly := TRUE; RETURN pr
+		END;
+		(* методы для статической привязки (ObvCpLower.ResolveMethods): x.M -> T_M только для единственного
+			объявления M в модуле, причём NEW и не EXTENSIBLE/ABSTRACT/EMPTY — метод вводится в T и не
+			переопределяется нигде, так что вызов x.M любого получателя с методом M этого модуля — T_M.
+			Закрытое переопределение ("final") — только для приёмника самого метода; открытый — никогда. *)
+		IF (recv # NIL) & ~fwd THEN
+			p.methNames.Add(name.s); p.methTypes.Add(rtype);
+			IF open THEN p.methKinds.Add(ObvStr.New("open"))
+			ELSIF isNew THEN p.methKinds.Add(ObvStr.New("new"))
+			ELSE p.methKinds.Add(ObvStr.New("final"))
+			END
+		END;
 		IF fwd OR abstract OR (attr # NIL) & (attr.s^ = "EMPTY") THEN
 			p.skipProc := fwd OR abstract;
-			IF ~p.skipProc & (recv # NIL) THEN p.methNames.Add(name.s); p.methTypes.Add(rtype) END;
 			RETURN pr
 		END;
-		IF recv # NIL THEN p.methNames.Add(name.s); p.methTypes.Add(rtype) END;
 		IF p.interface THEN
 			p.SkipToEndName(name.s); p.Need(S.end); en := p.ExpectIdent(); p.Opt(S.semicolon);
 			pr.headingOnly := TRUE;
@@ -1079,6 +1096,15 @@ MODULE ObvO7Parse;
 			b.Add(" does not match "); b.Repr(name.s^); p.Fail(b, en.line, en.col)
 		END;
 		p.Opt(S.semicolon);
+		IF p.Ok() & (recv # NIL) & ~rbyVar THEN
+			(* приёмник-указатель не NIL: вызов x.M с x = NIL трапит в точке вызова (до тела). Предусловие с кодом 20:
+				в теле — допущение, у вызывающего T_M(x, ...) — обязательство *)
+			NEW(nl); A.SetPos(nl, recv.line, recv.col);
+			NEW(code); code.value := 20; A.SetPos(code, recv.line, recv.col);
+			NEW(asr); asr.cond := A.NewBinOp(ObvStr.New("#"), A.NewIdent(recv.name, recv.line, recv.col), nl, recv.line, recv.col);
+			asr.trap := code; A.SetPos(asr, recv.line, recv.col);
+			params := A.NewList(); params.Add(asr); params.AddAll(body); body := params
+		END;
 		IF p.Ok() THEN
 			ObvCpLower.LowerProc(pr, body, msg, line, col);
 			IF msg # NIL THEN p.FailS(msg^, line, col) END
@@ -1238,7 +1264,7 @@ MODULE ObvO7Parse;
 		p.Need(S.period);
 		IF p.Ok() & ~p.At(S.eof) THEN p.Error("unexpected token after module end") END;
 		m.importAliases := p.mapAlias; m.importReals := p.mapReal; m.isDefinition := p.isDef;
-		IF cpDialect & p.Ok() THEN ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes); ObvCpLower.ExpandPredicates(m) END;
+		IF cpDialect & p.Ok() THEN ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
 		RETURN m
 	END Module;
 

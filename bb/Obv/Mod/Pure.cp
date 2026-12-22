@@ -415,6 +415,59 @@ MODULE ObvPure;
 		RETURN names
 	END AssertCallees;
 
+	PROCEDURE HelperShaped (pd: A.ProcDecl): BOOLEAN;
+	(* --dialect cp: форма помощника спецификаций (ObvHelpers.Analyze) по синтаксису: функция, локальные
+		INTEGER/BOOLEAN, тело — присваивания, не больше одного WHILE из ASSERT и присваиваний, затем RETURN *)
+		VAR i, j, loops: INTEGER; x: ANYPTR; t: A.TypeExpr;
+
+		PROCEDURE Basic (t: A.TypeExpr): BOOLEAN;
+		BEGIN
+			RETURN (t IS A.NamedType) & ((t(A.NamedType).name^ = "INTEGER") OR (t(A.NamedType).name^ = "BOOLEAN"))
+		END Basic;
+
+	BEGIN
+		IF (pd.returnType = NIL) OR ~Basic(pd.returnType) OR (pd.nested.len > 0) THEN RETURN FALSE END;
+		FOR i := 0 TO pd.vars.len - 1 DO IF ~Basic(pd.vars.Get(i)(A.VarDecl).type) THEN RETURN FALSE END END;
+		FOR i := 0 TO pd.params.len - 1 DO
+			IF pd.params.Get(i)(A.Param).byVar THEN RETURN FALSE END;
+			t := pd.params.Get(i)(A.Param).type;
+			IF ~Basic(t) & ~(t IS A.ArrayType) THEN RETURN FALSE END
+		END;
+		IF (pd.body.len = 0) OR ~(pd.body.Get(pd.body.len - 1) IS A.Return) THEN RETURN FALSE END;
+		loops := 0;
+		FOR i := 0 TO pd.body.len - 2 DO
+			x := pd.body.Get(i);
+			IF x IS A.While THEN
+				INC(loops);
+				FOR j := 0 TO x(A.While).body.len - 1 DO
+					IF ~((x(A.While).body.Get(j) IS A.Assign) OR (x(A.While).body.Get(j) IS A.Assert)) THEN RETURN FALSE END
+				END
+			ELSIF ~(x IS A.Assign) THEN RETURN FALSE
+			END
+		END;
+		RETURN loops <= 1
+	END HelperShaped;
+
+	PROCEDURE DropNonHelpers (procs: A.List; helpers: Map);
+		VAR i: INTEGER; pd: A.ProcDecl;
+	BEGIN
+		FOR i := 0 TO procs.len - 1 DO
+			pd := procs.Get(i)(A.ProcDecl);
+			IF helpers.Has(pd.name^) & ~HelperShaped(pd) THEN IF helpers.Delete(pd.name^) THEN END END
+		END
+	END DropNonHelpers;
+
+	PROCEDURE CallsNonHelper (e: A.Expr; procNames, helpers: Map): BOOLEAN;
+		VAR calls: A.List; i: INTEGER; ce: A.CallExpr;
+	BEGIN
+		calls := A.NewList(); CallsIn(e, calls);
+		FOR i := 0 TO calls.len - 1 DO
+			ce := calls.Get(i)(A.CallExpr);
+			IF (ce.callee IS A.Ident) & procNames.Has(ce.callee(A.Ident).name^) & ~helpers.Has(ce.callee(A.Ident).name^) THEN RETURN TRUE END
+		END;
+		RETURN FALSE
+	END CallsNonHelper;
+
 	PROCEDURE LinkInvariants (m: A.Module; info: ObvSemDump.PureInfo): Map;
 		VAR records: A.List; linked: Map; i, j, k: INTEGER; td: A.TypeDecl; pd: A.ProcDecl; prm: A.Param; ok, match: BOOLEAN;
 			b: Builder;
@@ -516,6 +569,8 @@ MODULE ObvPure;
 			a := pre.Get(j)(A.Assert); text := SrcStr(a.cond);
 			IF Meets(FreeIdents(a.cond), locals) THEN
 				NewClause(c.info, pd.name, a.line, "check", text, C.S("mentions a local"))
+			ELSIF cpDialect & CallsNonHelper(a.cond, c.sigs, helpers) THEN
+				NewClause(c.info, pd.name, a.line, "check", text, C.S("calls a procedure that is not a specification helper"))
 			ELSE
 				a.tag := C.S("requires");
 				blocks.Add(A.NewAnnotation(C.Cat("requires: ", text^), a.line, a.col));
@@ -607,6 +662,7 @@ MODULE ObvPure;
 		procs := A.NewList(); AllProcs(m.procs, procs);
 		helpers := AssertCallees(m, procs);
 		FOR i := 0 TO inv.Slots() - 1 DO IF inv.At(i, k, v, x) & helpers.Delete(k^) THEN END END;
+		IF cpDialect THEN DropNonHelpers(procs, helpers) END;
 		info.helpers := helpers;
 		globals := C.NewSet(); FOR i := 0 TO m.vars.len - 1 DO C.Incl(globals, m.vars.Get(i)(A.VarDecl).name) END;
 		consts := C.NewSet(); FOR i := 0 TO m.consts.len - 1 DO C.Incl(consts, m.consts.Get(i)(A.ConstDecl).name) END;

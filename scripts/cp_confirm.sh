@@ -12,10 +12,12 @@ WORK="$ROOT/.work/bb"
 for d in Cas Conf; do mkdir -p "$WORK/$d/Mod" "$WORK/$d/Code" "$WORK/$d/Sym"; done
 cp "$ROOT/tests/cp_real/CasChunk.cp" "$WORK/Cas/Mod/Chunk.cp"
 cp "$ROOT/tests/cp_real/CasHash.cp" "$WORK/Cas/Mod/Hash.cp"
+cp "$ROOT/tests/cp_real/CasStore.cp" "$WORK/Cas/Mod/Store.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfCas.cp" "$WORK/Conf/Mod/Cas.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfBase64.cp" "$WORK/Conf/Mod/Base64.cp"
+cp "$ROOT/tests/cp_real/confirm/ConfStore.cp" "$WORK/Conf/Mod/Store.cp"
 log="$ROOT/.work/cp-confirm-compile.log"
-( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash ConfCas ConfBase64\nKernel.Quit(0)\n' | ./blackboxInt ) >"$log" 2>&1
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore\nKernel.Quit(0)\n' | ./blackboxInt ) >"$log" 2>&1
 if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
 run() {
 	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
@@ -32,3 +34,4 @@ run ConfCas.HashLenOk
 run ConfCas.HashLenWrap
 run ConfBase64.DecodeOk
 run ConfBase64.DecodeHigh
+run ConfStore.BytesWrap
