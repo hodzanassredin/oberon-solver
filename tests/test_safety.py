@@ -333,11 +333,23 @@ class SafetyModeTests(unittest.TestCase):
 
     def test_abstraction_is_unknown_not_failed(self) -> None:
         # The loop needs 10 iterations; after 3 unrolled ones the havoc
-        # abstraction cannot prove a[i] in bounds, but it must not claim a
-        # failure either.
+        # abstraction without inferred invariants cannot prove a[i] in
+        # bounds, but it must not claim a failure either.
+        import oberon_verifier.verifier as V
+
+        saved = V.HOUDINI
+        V.HOUDINI = False
+        try:
+            report = verify_module(self.info, solver=self.solver, safety=True)
+        finally:
+            V.HOUDINI = saved
+        fill = [r for p in report.procedures if p.name == "Fill" for r in p.results if r.obligation.kind == "bounds"]
+        self.assertTrue(fill)
+        self.assertTrue(all(r.status == "unknown" for r in fill))
+        self.assertIn("over-approximation", fill[0].reason)
+        # With inference (default) the invariant i >= 0 is found: proved.
         f = self.finding("Fill", "bounds")
-        self.assertEqual(f.status, "unknown")
-        self.assertIn("over-approximation", f.reason)
+        self.assertEqual(f.status, "proved")
         report = verify_module(self.info, solver=self.solver, safety=True, unroll=11)
         fill = [r for p in report.procedures if p.name == "Fill" for r in p.results if r.obligation.kind == "bounds"]
         self.assertTrue(fill)

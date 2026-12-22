@@ -220,7 +220,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         metavar="PATH",
         help=(
             "annotation layer kept outside the source: a file, or a directory with "
-            "<Module>.ann, holding '(*@ module invariant: P *)' blocks; may be repeated"
+            "<Module>.ann, holding '(*@ module invariant: P *)' and '(*@ global invariant: P *)' "
+            "blocks; may be repeated"
         ),
     )
     parser.add_argument(

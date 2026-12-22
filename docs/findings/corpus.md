@@ -9,6 +9,9 @@ tests on VAR record parameters, handwritten interfaces for system modules,
 and fixed the performance problems of the safety runs (see "Third round").
 The fourth round added an inlining budget, a shared Z3 session per thread
 and parallel solving (see "Fourth round: inlining budget and Z3 sessions").
+The fifth round added heap predicates (`Reach`/`ListLen`), global
+invariants, loop-invariant inference in safety mode and term compaction
+(see "Fifth round: heap invariants, precision and speed").
 The corpus has three parts:
 
 * **po**: Project Oberon 2013 `Sources/` and `Lola/Sources`.
@@ -144,6 +147,9 @@ one procedure at a time, with a 90 s limit per procedure.
 | oberonc `Strings` (4th round) | 15 / 15 | 105 | 14 | 122 | 14/14 FAIL CONFIRMED by OBNC (unchanged) |
 | oberonc `OJB` + layer (4th round, budget + Z3 sessions) | **26 / 26**, body included (0 timeouts) | 1045 | 15 | 291 | by reading the code; the same 15 FAILs |
 | PO `Texts` (4th round) | 33 / 35, body included (1 timeout) | 496 | 163 | 257 | unchanged |
+| oberonc `OJB` + layer (5th round, global invariant + inference) | 26 / 26, body included (0 timeouts) | 1451 | 14 | **164** | by reading the code; row 17's `InsertMod` FAIL is gone |
+| PO `Texts` (5th round, compaction) | **34 / 35**, body included (0 timeouts) | 590 | 164 | 229 | `WriteClock` analysed; its FAIL is a missing precondition (row 15) |
+| PO `Stars` (5th round, compaction) | 11 / 13 (0 timeouts; `Restore` was one) | 62 | 10 | 22 | `Restore` FAIL: `F` may be NIL (missing precondition) |
 
 Second-round runs use `scripts/corpus_safety.py` (one procedure at a time,
 90 s each, `--stubs` as before, PO sources as stubs for Texts). The obnc and
@@ -212,7 +218,7 @@ Classification:
 | 14 | `Texts.Insert` (l.243) and its caller `Append` (round 2); `Delete` (l.264), `ChangeLooks` (l.280) (round 3) | nil (call through NIL procedure variable) | missing precondition | `T.notify(T, insert, pos, end)` is called without a NIL test, and so are `Delete` and `ChangeLooks`; the third round analyses those two and reports the same FAIL there. `Texts.Open` does not set `notify`, and `Store` (l.158) does test `T.notify # NIL`. Clients set `T.notify` right after `NEW(T)` (TextFrames l.827, Graphics l.676), so this is a convention: a text that is opened with `Texts.Open` and then changed before a notifier is installed traps. |
 | 15 | `Texts.Delete` (l.253-263), `ChangeLooks` (l.270-278), `Save` (l.204-216) (round 3) | nil/overflow | missing invariant / precondition | Same causes as rows 11-13: `FindPiece`/`SplitPiece` walk the piece list (`pb.prev.len`, `per.prev`, `p.next`), the buffer `B` must be opened (`B.header`, `B.last`), and `T.len - B.len`, `beg - orgb`, `org + p.len` overflow only for positions far outside `0..T.len`, which the piece-list invariant rules out. |
 | 16 | `Texts.Scan` (l.342), `WriteInt` (l.448) (round 3) | overflow | missing invariant / precondition | `INC(S.line)` needs more than `MAX(INTEGER)` lines in one text.  In `WriteInt` the `x = MIN(INTEGER)` case is handled by the `ROR(x, 31) = 1` test, so the FAIL is `DEC(n)` with a field width `n = MIN(INTEGER)`: a missing precondition (`n` is a small column width). |
-| 17 | `OJB.InsertImport` (l.234-245), `InsertMod` (l.253), `OutMod` (l.436), `thisfield` (l.156) (rounds 2 and 3, not listed before) | nil | missing invariant / precondition | `InsertImport` gets `mod` from `InsertMod`, which returns a new object or a `GModtab` entry.  `OutMod` gets `GModtab[...]` entries.  `thisfield` is called (OJP l.200) with the type of a designator already checked to be a record.  The NIL cases need `GModtab[i] # NIL` for `i < nofGMods`, an array-contents invariant (see Gaps), or a non-NIL argument. |
+| 17 | `OJB.InsertImport` (l.234-245), `InsertMod` (l.253), `OutMod` (l.436), `thisfield` (l.156) (rounds 2 and 3, not listed before) | nil | missing invariant / precondition, **`InsertMod` resolved in round 5** | `InsertImport` gets `mod` from `InsertMod`, which returns a new object or a `GModtab` entry.  `OutMod` gets `GModtab[...]` entries.  `thisfield` is called (OJP l.200) with the type of a designator already checked to be a record.  Round 5: the global invariant `GModtab[i] # NIL` for `i < nofGMods` (`corpus_layer/OJB.ann`) removes the `InsertMod` l.253 FAIL (proved, also inside `Init`, `InMod`, `InType`).  The `InsertImport` FAILs remain: `mod` comes from `InMod`, i.e. `LModtab[-ref]` with `ref` read from the symbol file, which is NIL for a corrupt file (input-dependent, not an invariant of OJB); `OutMod` gets `GModtab[-t.typobj.lev]`, which needs a heap fact (`lev <= 0` for type objects). |
 | 18 | `OJS.EnterKW` (l.466) (round 3) | bounds/array_copy | missing precondition | `keyTab[k]` needs `k < NKW` and `name` must fit `id`.  The only caller is the module body, which makes exactly 34 = `NKW` calls with keywords of at most 9 characters; the run proves every check of the body with `EnterKW` inlined. |
 | 19 | `OJB.CloseScope` (l.198) (round 2, analysed in round 3) | module invariant | **missing precondition, not reachable** | `topScope := topScope.dsc` breaks `topScope # NIL` only when `topScope` is the universe scope (its `dsc` is NIL: the body runs `topScope := NIL; OpenScope`).  All five `OJB.CloseScope` calls in OJP (l.1140, 1215, 1384, 1393, 1465) follow an `OJB.OpenScope` in the same procedure on every path (`OJS.Mark` reports errors and returns), and `Module` starts with `OJB.Init` (`topScope := universe`) followed by `OJB.OpenScope`, so the scopes are balanced and CloseScope never pops the universe.  Machine check: with `(*@ requires: topScope.dsc # NIL *)` added to a scratch copy of CloseScope, the invariant obligation is proved (without it, it FAILs). |
 
@@ -401,24 +407,115 @@ procedure with no calls to abstract.  With a 450 s limit it finishes in
   abstracted call are UNKNOWN.
 * **Z3 per obligation**: OJB `Import`/`InType`/`OutType` exceeded 90 s.
   **Resolved in the fourth round** (budget, Z3 session, parallel solving:
-  `Import` takes 38 s).  Texts `WriteClock` still exceeds 90 s (it takes
-  3 min 45 s): it is one large procedure, and the budget does not apply.  A real push/pop session
-  that shares the declarations and the path prefix between the
-  obligations of one procedure is still open; the current session only
-  saves process starts and repeated solving.
+  `Import` takes 38 s).  Texts `WriteClock` still exceeded 90 s (3 min
+  45 s).  **Resolved in the fifth round**: the cause was not Z3 sharing but
+  exponential term growth (see the fifth round); `WriteClock` takes 4 s.
+  A push/pop session sharing declarations was not needed and is not
+  implemented.
 * **Graphics/GraphicFrames interfaces** (Curves, Draw, MacroTool): their
   sources do not parse (inline data, and an anonymous procedure type in a
   parameter list), and the interface is large (about 40 procedures, method
   records).  Lola's import of Texts needs `po/Sources` on its stub path.
 * **SYSTEM.BIT/H/REG** (Kernel, RS232, SCC, PCLink1): low-level device
   access, out of scope.
-* **Heap invariants (future work).**  Reachability, list segments and
-  non-NIL chains are out of scope for this round.  Module invariants cover
-  the global roots (`topScope`), but they cannot express the Texts piece
-  list, a cyclic doubly linked list with a sentinel (rows 11, 13 and 15);
-  the scope chain ending in the universe, which would turn row 19 into a
-  provable precondition `topScope # universe`; or array contents
-  (`GModtab[i] # NIL` for `i < nofGMods`, row 17).  Expressing them needs
-  a list-segment predicate `lseg(x, y)` with unfolding lemmas, or
-  quantified invariants over arrays with triggers.  Neither is trivial in
-  the current per-path SMT encoding.
+* **Heap invariants.**  **Partly resolved in the fifth round**: list
+  segments `Reach(x, y, f)` / `ListLen(x, y, f)` and global invariants
+  over arrays (`GModtab[i] # NIL` for `i < nofGMods`, row 17).  Still open
+  for the corpus (see the fifth round): the Texts piece list is a property
+  of every `Text` object (`T.trailer`), not of a module variable, so it
+  needs heap-object invariants (rows 11, 13, 15 stay); the OJB scope chain
+  as a global invariant made real FAILs UNKNOWN and is not in the layer;
+  `next`/`prev` consistency is not expressible (one field per predicate).
+
+## Fifth round: heap invariants, precision and speed
+
+What changed (details in the README sections "Глобальные инварианты",
+"Инварианты кучи", "Вывод инвариантов циклов", "Сжатие термов"):
+
+* **Term compaction (speed).**  Profiling Stars `Restore` showed 280 s in
+  Python, not Z3: `relevant_facts` and `heap_load_path` scanned
+  multi-megabyte strings.  A write `F.s[k].f := e` into an array inside a
+  heap object builds `(store H F (store (select H F) k e))`: the old map
+  occurs twice, so 24 such writes make a term of 2^24 copies.  After every
+  write, a term longer than 600 characters is replaced by a fresh constant
+  with the path fact `(= c term)` (an exact abbreviation).  Texts
+  `WriteClock` (18 inlined `Write` calls, each storing into
+  `W.buf.last.f`) had the same cause.  A push/pop session would not have
+  helped: the queries themselves were exponentially large.
+* **Global invariants** (`(*@ global invariant: P *)`, also in a layer):
+  hold at entry and exit of every procedure; every call site checks them,
+  and they are assumed again after a call that is not inlined (the
+  callee is verified on its own).  `corpus_layer/OJB.ann` adds
+  `0 <= nofGMods <= MaxGModtab`, `GModtab[i] # NIL` for `i < nofGMods`,
+  `nofLMods >= 0`, `nofLTypes >= 0`.  The module body establishes them
+  (module variables start zeroed, an assumption made only for modules with
+  a global invariant, see `TCB.md`).
+* **Loop-invariant inference in safety mode** (Houdini over simple
+  candidates: `v # NIL`, `v >= 0`, `Reach(v, e, f)`, the global
+  invariants) and ranking functions guessed from the loop condition
+  (`n - i`, `ListLen(v, e, f)`).  Candidates are checked on entry to the
+  loop abstraction and by a trial iteration; only proved ones are kept.
+* **Heap predicates** `Reach`/`ListLen` with a frame rule for field
+  writes and for `NEW` (examples `list_reach.obn`, `piece_ring.obn`).
+
+Results (same files, 90 s per procedure):
+
+| run | before (4th round) | now |
+|---|---|---|
+| OJB + layer: proved / failed / unknown | 1045 / 15 / 291 | 1451 / 14 / **164** |
+| OJB `Import` / `InType` / `OutType` UNKNOWN | 77 / 98 / 63 | 32 / 42 / 56 |
+| OJB termination UNKNOWN | 79 | 43 |
+| OJB time, 26 procedures | 1 min 45 s | 2 min 43 s (inference: at most 25 s per procedure) |
+| Texts: analysed, timeouts | 33 / 35, 1 (`WriteClock`) | 34 / 35, 0 |
+| Texts `WriteClock` | 3 min 47 s | 4 s (same counts: 47 / 1 / 6) |
+| Stars `Restore` (safety) | timeout | 0.5 s |
+| census: analysable procedures, lines | 846 (82.1%), 10896 (77.6%) | **847 (82.2%)**, 10908 (77.7%) |
+| census: timeouts, time | 1 (Stars `Restore`), 1.6 min | **0**, 1.1 min |
+
+The OJB totals count more checks than before: every call of an OJB
+procedure now carries a global-invariant obligation (they are proved
+except one: `Export` l.572, before `readOldKey`, UNKNOWN through the
+abstracted loops of `Export`).  PROVED results that rely on the global
+invariant are conditional on these obligations, as with `requires`.
+
+Alarms removed or reclassified:
+
+* **Row 17, `InsertMod` l.253 NIL (FAIL → proved)**: `GModtab[i].name` with
+  `i < nofGMods`, by the global invariant.  The same check inlined in
+  `Init`, `InMod`, `InType` and `Import` is proved as well.
+* **Row 7, `InsertObj` l.97 NIL (UNKNOWN → proved)**: the inferred loop
+  invariant `x # NIL` of the scope walk.
+* **OJB `Import`/`InType`/`OutType`**: 238 → 130 UNKNOWN.  The removed ones
+  were mostly array bounds and overflows on `nofGMods`/`nofLMods`/
+  `nofLTypes`/`GModtab` after the recursive `InType`/`OutType` calls
+  (abstracted), and NIL dereferences of `GModtab` entries.  What is left
+  is input-dependent (`LTyptab[-form]`, `LModtab[-ref]` with `form`/`ref`
+  read from the symbol file; a corrupt file really traps), loops whose
+  exit depends on file contents (termination), and heap facts about
+  objects created by abstracted calls.
+* **Termination**: 36 fewer termination UNKNOWNs in OJB: counter loops
+  (`InsertMod`, `Export`, `OutType`, the inlined copies of them) now have a
+  proved guessed ranking function.  The remaining 43 are list walks without
+  a known acyclicity invariant and loops driven by file contents.
+* **Texts piece list (rows 11, 13, 15) — not removed.**  The invariant is
+  per `Text`: `Reach(T.trailer.next, T.trailer, next)` for every text `T`.
+  Module and global invariants range over module variables, so they cannot
+  state it; heap-object (type) invariants for pointer types are not
+  supported.  The module-level version of the same structure proves
+  completely (`examples/piece_ring.obn`: insertion, deletion, walk and
+  `FindPiece` free of NIL dereferences and terminating).
+* **OJB scope chain — not added to the layer.**  A trial global invariant
+  `Reach(topScope, NIL, dsc)` made Z3 answer `unknown` instead of `sat` on
+  queries with real counterexamples (the quantified reachability axioms):
+  the FAILs at `thisObj` l.131, `CheckUnused` l.185 and `CloseScope`
+  became UNKNOWN, and `Init` (`topScope := universe`) needs a further
+  invariant about `universe`.  Row 19 (`CloseScope`) stays a missing
+  precondition.
+
+Gaps left: per-object heap invariants (Texts); `prev`/`next` consistency;
+a precondition layer for third-party procedures (rows 15, 16, 19 and the
+`Restore`/`WriteClock` NIL FAILs would need `requires` from a layer);
+inference of postconditions for abstracted callees (only frames and global
+invariants are used: a callee's result is still unconstrained, e.g.
+`InsertImport` always returns a non-NIL object, which is not inferred).
+

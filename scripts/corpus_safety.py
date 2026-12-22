@@ -57,6 +57,7 @@ def main() -> int:
     ap.add_argument("--seconds", type=int, default=90)
     ap.add_argument("--timeout-ms", type=int, default=10000)
     ap.add_argument("--procs", default=None, help="comma-separated subset")
+    ap.add_argument("--reasons", action="store_true", help="print the reason of each UNKNOWN")
     ap.add_argument("file")
     args = ap.parse_args()
     sys.setrecursionlimit(10000)
@@ -103,6 +104,8 @@ def main() -> int:
                 print(f"FAIL {f.proc_report.name} line {f.line} {f.kind}: {f.label}", flush=True)
             elif f.status == "unknown":
                 print(f"UNKNOWN {f.proc_report.name} line {f.line} {f.kind}: {f.label}", flush=True)
+                if args.reasons:
+                    print(f"    reason: {(f.reason or f.result.reason or '')[:300]}", flush=True)
     print(f"analysed procs: {analysed} skipped: {len(skipped)} timeouts: {timeouts}")
     for sname, msg in sorted(skipped.items()):
         print(f"  skipped {sname}: {msg[:120]}")

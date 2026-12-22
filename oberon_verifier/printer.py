@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from .errors import VerifierError
 from .oberon_ast import (
+    NilLit,
     Assert,
     Assign,
     BinOp,
@@ -60,6 +61,8 @@ def expr_to_source(expr: Expr) -> str:
         return f'"{expr.value}"'
     if isinstance(expr, Ident):
         return expr.name
+    if isinstance(expr, NilLit):
+        return "NIL"
     if isinstance(expr, Field):
         return f"{expr_to_source(expr.base)}.{expr.name}"
     if isinstance(expr, Index):

@@ -9,13 +9,18 @@ generated conditions are checked with Z3 through :mod:`oberon_verifier.smt`.
 
 from __future__ import annotations
 
+import os
+import time
 import itertools
 import re
 import warnings
 from dataclasses import dataclass, field
 from typing import Optional, Union
 
-from .errors import Pos, SemanticError
+from .errors import ParseError, Pos, SemanticError
+from .parser import Parser
+from .printer import expr_to_source
+from typing import Iterator
 from .oberon_ast import (
     Assert,
     Assign,
@@ -772,6 +777,52 @@ class ProcedureVerifier:
             raise SemanticError(f"record {rec.name} has no field {first!r}", pos.line, pos.col)
         return decl, self.layout.keys.get((id(decl), path))  # type: ignore[return-value]
 
+    def eval_reach(self, expr: CallExpr, env: dict[str, Value], assumptions: list[str], kw: dict) -> Value:
+        """``Reach(x, y, f)`` / ``ListLen(x, y, f)``: list segment from x to y
+        along the pointer field f (see smt.REACH_PREAMBLE).  Ghost functions
+        for annotations; they read the current heap map of f."""
+        name = expr.callee.name  # type: ignore[union-attr]
+        pos = expr.pos
+        if self.bitvec:
+            raise SemanticError(f"{name} is not supported with --bitvec", pos.line, pos.col)
+        if len(expr.args) != 3 or not isinstance(expr.args[2], Ident):
+            raise SemanticError(f"{name} expects (x, y, field): two pointers and a pointer field name",
+                                pos.line, pos.col)
+        x = self.eval_expr(expr.args[0], env, assumptions, emit_obligations=False, **kw)
+        y = self.eval_expr(expr.args[1], env, assumptions, emit_obligations=False, **kw)
+        ptype = None
+        for v in (x, y):
+            if not isinstance(v, ScalarVal) or not (isinstance(v.type, PointerType) or v.type is NIL_TYPE):
+                raise SemanticError(f"{name}: the first two arguments must be pointers", pos.line, pos.col)
+            if isinstance(v.type, PointerType) and ptype is None:
+                ptype = v.type
+        if ptype is None or ptype.target is None:
+            raise SemanticError(f"{name}: the pointer type of the list is unknown (both arguments NIL?)",
+                                pos.line, pos.col)
+        fname = expr.args[2].name
+        decl, key = self.heap_key(ptype.target, fname, pos)
+        fld = next((f.type for f in decl.all_fields() if f.name == fname), None)
+        if not isinstance(fld, PointerType) or key is None:
+            raise SemanticError(f"{name}: {fname!r} is not a pointer field of {ptype.target.name}",
+                                pos.line, pos.col)
+        hmap = self.heap_map(env, key)
+        m, xt, yt = hmap.term, x.term, y.term
+        if name == "Reach":
+            # One ground unfolding at the use site (an instance of the
+            # unfolding axiom): it puts the field read m[x] into the query, so
+            # that the triggered axioms can take the next step.
+            term = f"(reach_ll {m} {xt} {yt})"
+            assumptions.append(
+                f"(= {term} (or (= {xt} {yt}) (and (not (= {xt} 0)) (reach_ll {m} (select {m} {xt}) {yt}))))"
+            )
+            return ScalarVal(term, BOOL)
+        term = f"(llen_ll {m} {xt} {yt})"
+        assumptions.append(
+            f"(=> (and (reach_ll {m} {xt} {yt}) (not (= {xt} {yt}))) "
+            f"(= {term} (+ 1 (llen_ll {m} (select {m} {xt}) {yt}))))"
+        )
+        return ScalarVal(term, INT)
+
     def nil_check(self, ptr: str, pos: Pos, assumptions: list[str], emit: bool) -> None:
         if emit:
             self.add_obligation(
@@ -1253,6 +1304,11 @@ class ProcedureVerifier:
             name = self.builder.declare(f"{self.proc.name}_{key}", sort, f"{self.proc.name}: heap {key[len(HEAP_PREFIX):]}")
             self._heap_entry[key] = name
             env[key] = HeapVal(name, sort)
+            if isinstance(_leaf, PointerType):
+                # Entry objects (addresses below heap_top) point to entry
+                # objects or NIL (see heap_load_path): the map is closed
+                # below heap_top.  Used only by queries with Reach/ListLen.
+                self.builder.reach_facts.append(f"(closed_ll {name} {self.heap_top})")
         if self.layout.has_heap:
             self._tag_entry = self.builder.declare(f"{self.proc.name}_tag", "(Array Int Int)", f"{self.proc.name}: dynamic types")
             env[TAG_VAR] = HeapVal(self._tag_entry, "(Array Int Int)")
@@ -1262,6 +1318,14 @@ class ProcedureVerifier:
         ]:
             for term, ptype in self.pointer_leaves(env.get(name)):
                 assumptions.extend(self.pointer_facts(term, ptype, env, entry=True))
+        if self.proc.is_module_body and self.module.global_invariants:
+            # A global invariant must already hold at the first call in the
+            # module body.  Module variables start zeroed (OBNC: C statics;
+            # Project Oberon: the loader clears the variable area); this is
+            # assumed only for modules with a global invariant (TCB.md).
+            for name in self.module.globals:
+                if name in env:
+                    assumptions.extend(self.zero_facts(env[name]))
         for name, info in self.proc.locals.items():
             env[name] = self.fresh_value(info.type, f"{self.proc.name}_{name}", f"{self.proc.name}:{name}")
         env[MEMORY_VAR] = MemVal(
@@ -1272,6 +1336,35 @@ class ProcedureVerifier:
             )
         )
         return env, assumptions
+
+    @staticmethod
+    def _zero_of_sort(sort: str) -> Optional[str]:
+        sort = sort.strip()
+        if sort == "Int":
+            return "0"
+        if sort == "Bool":
+            return "false"
+        if sort.startswith("(Array Int ") and sort.endswith(")"):
+            inner = ProcedureVerifier._zero_of_sort(sort[len("(Array Int "):-1])
+            if inner is None:
+                return None
+            return f"((as const {sort}) {inner})"
+        return None
+
+    def zero_facts(self, value) -> list[str]:
+        """Facts saying that *value* is all zero (0, FALSE, NIL, empty)."""
+        if isinstance(value, ScalarVal):
+            zero = self._zero_of_sort(value.type.sort)
+            return [f"(= {value.term} {zero})"] if zero is not None else []
+        if isinstance(value, ArrayVal):
+            zero = self._zero_of_sort(value.type.sort)
+            return [f"(= {value.term} {zero})"] if zero is not None else []
+        if isinstance(value, (RecordVal, RecArrayVal)):
+            out: list[str] = []
+            for sub in value.fields.values():
+                out.extend(self.zero_facts(sub))
+            return out
+        return []
 
     def pointer_leaves(self, value) -> list[tuple[str, PointerType]]:
         out: list[tuple[str, PointerType]] = []
@@ -1323,6 +1416,10 @@ class ProcedureVerifier:
         # module body establishes it, and calls inside the module check it.
         if self.proc.entry_point:
             self.assume_module_invariant(state)
+        # A global invariant holds at entry of every procedure: each call
+        # site in the module checks it (see check_global_invariant).
+        if not self.proc.is_module_body:
+            self.assume_global_invariant(state)
 
         # Type invariants are assumed at procedure entry for globals and for
         # parameters (both by-value and VAR).  Locals start without an
@@ -1365,6 +1462,10 @@ class ProcedureVerifier:
         if self.proc.entry_point or self.proc.is_module_body:
             what = "module body" if self.proc.is_module_body else f"exit of {self.proc.name}"
             self.check_module_invariant(state, pos or self.proc.pos, what)
+        self.check_global_invariant(
+            state, pos or self.proc.pos,
+            "module body" if self.proc.is_module_body else f"exit of {self.proc.name}",
+        )
         if self.safety:
             # Safety mode reports runtime errors only: postconditions and
             # type invariants are not runtime checks.  (The module invariant
@@ -1430,6 +1531,39 @@ class ProcedureVerifier:
     def assume_module_invariant(self, state: State) -> None:
         if self.module.module_invariants:
             state.assumptions.extend(self.module_invariant_terms(state.env, state.assumptions))
+
+    def global_invariant_terms(self, env: dict[str, Value], assumptions: list[str]) -> list[str]:
+        inv_env = {name: env[name] for name in self.shared_names() if name in env}
+        terms: list[str] = []
+        for inv in self.module.global_invariants:
+            value = self.eval_expr(
+                inv, inv_env, assumptions, emit_obligations=False, spec=True, consts=self.module.constants
+            )
+            terms.append(self.require_bool(value, inv, "global invariant"))
+        return terms
+
+    def assume_global_invariant(self, state: State) -> None:
+        if self.module.global_invariants:
+            state.assumptions.extend(self.global_invariant_terms(state.env, state.assumptions))
+
+    def check_global_invariant(self, state: State, pos: Pos, what: str) -> None:
+        """``(*@ global invariant: P *)`` must hold here: at the exit of every
+        procedure, at the end of the module body and before every call of a
+        procedure of this module that assumes it on entry."""
+        if not self.module.global_invariants:
+            return
+        for idx, (inv, term) in enumerate(
+            zip(self.module.global_invariants, self.global_invariant_terms(state.env, state.assumptions)), 1
+        ):
+            self.add_obligation(
+                "module_invariant",
+                pos,
+                state.assumptions,
+                term,
+                role=Role.MODULE_INVARIANT.value,
+                label=f"global invariant #{idx} ({what})",
+                description=f"global invariant #{idx} at {what} (line {inv.pos.line})",
+            )
 
     def check_module_invariant(self, state: State, pos: Pos, what: str) -> None:
         if not self.module.module_invariants:
@@ -2077,7 +2211,13 @@ class ProcedureVerifier:
             variant_pos=annotation.variant_pos if annotation is not None else None,
             body=list(stmt.body),
         )
-        if not is_for and contract.variant is None:
+        need_variant = not is_for and contract.variant is None
+        houdini = (
+            self.houdini
+            and self.houdini_solver is not None
+            and time.monotonic() - self._houdini_start < self.HOUDINI_SECONDS
+        )
+        if need_variant and not houdini:
             self.add_unknown_obligation(
                 "termination",
                 stmt.pos,
@@ -2108,10 +2248,282 @@ class ProcedureVerifier:
                 f"loop at line {stmt.pos.line} abstracted after {self.unroll} unrolled iteration(s)"
             )
             current.assumptions.append(selector)
+            if houdini:
+                contract = self.houdini_contract(stmt, current, contract, need_variant)
+                if need_variant and contract.variant is None:
+                    self.add_unknown_obligation(
+                        "termination",
+                        stmt.pos,
+                        "no (*@ decreases: V *) hint, and no ranking function guessed from the loop "
+                        "condition was proved: termination is not checked",
+                        label="loop termination",
+                        description="loop terminates",
+                    )
             exits.extend(self.exec_while_contract(stmt, current, contract))
         if not exits:
             return []
         return [self.merge_states(exits, base_len, "loopexit")]
+
+    def _mark_variant_candidate(self, contract: LoopContract, count: int) -> None:
+        key = getattr(contract, "candidate_key", None)
+        if key is not None and len(self.obligations) > count:
+            ob = self.obligations[-1]
+            ob.candidate_key = key  # type: ignore[attr-defined]
+            ob.candidate_keep = True  # type: ignore[attr-defined]
+            ob.label += " (inferred decreases " + key[3] + ")"
+
+    MAX_HOUDINI_STEPS = 6
+    # Inference stops (later loops get no candidates) after this much time
+    # per analysed procedure.
+    HOUDINI_SECONDS = float(os.environ.get("OBERON_VERIFIER_HOUDINI_SECONDS", "25") or "25")
+    HOUDINI_QUERY_MS = 2000
+    HOUDINI_DEPTH = 2
+    _houdini_depth = 0
+    _houdini_start = 0.0
+
+    def _proved_all(self, queries: list[tuple[list[str], str]]) -> list[bool]:
+        """Which of the (assumptions, goal) queries are valid?  Z3 queries
+        during symbolic execution, solved in parallel when possible; used
+        only to choose Houdini candidates."""
+        solver = self.houdini_solver
+        builder = self.builder
+
+        def one(q: tuple[list[str], str]) -> bool:
+            try:
+                quick = getattr(solver, "quick_valid", None)
+                if quick is not None:
+                    timeout = min(self.HOUDINI_QUERY_MS, getattr(solver, "timeout_ms", 0) or self.HOUDINI_QUERY_MS)
+                    return quick(builder, q[0], q[1], timeout)
+                return solver.check(builder, q[0], q[1]).status == "proved"
+            except Exception:  # a solver error only loses a candidate
+                return False
+
+        jobs = solver_jobs()
+        if len(queries) > 1 and jobs > 1 and getattr(solver, "incremental", False):
+            return solver.parallel_map(one, queries, jobs)
+        return [one(q) for q in queries]
+
+    def _entry_holds(self, state: State, cands: list[Assert]) -> list[Assert]:
+        queries: list[tuple[list[str], str]] = []
+        kept: list[Assert] = []
+        for c in cands:
+            assumptions = list(state.assumptions)
+            try:
+                value = self.eval_expr(c.cond, state.env, assumptions, emit_obligations=False, spec=True)
+                term = self.require_bool(value, c.cond, "candidate")
+            except SemanticError:
+                continue
+            queries.append((self.relevant_facts(assumptions, term) + assumptions, term))
+            kept.append(c)
+        return [c for c, ok in zip(kept, self._proved_all(queries)) if ok]
+
+    def houdini_contract(self, stmt: While, state: State, contract: LoopContract,
+                         need_variant: bool) -> LoopContract:
+        """Add inferred invariants (and a guessed ranking function) to the
+        contract of a loop abstraction (safety mode).
+
+        Candidates (loop_candidates) that do not hold on entry are dropped;
+        then the abstract iteration is executed on trial and every candidate
+        that it does not preserve is dropped, until the rest is inductive
+        (Houdini).  Trial obligations are discarded; the final contract
+        emits the candidate obligations again (kind ``candidate_*``), and
+        verify_module analyses the procedure once more without inference if
+        any of them is not proved.  A ranking function guessed from the loop
+        condition is kept only when its two obligations are proved."""
+        memo = self.__dict__.setdefault("_houdini_memo", {})
+        where = (stmt.pos.line, stmt.pos.col)
+        cands = self.loop_candidates(stmt, state, contract.body)
+        variants = self.variant_candidates(stmt, state) if need_variant else []
+        if where in memo:
+            # The same source loop again (an inlined callee): start from the
+            # result of last time; it is checked again here.
+            keys, variant_key = memo[where]
+            cands = [c for c in cands if c.candidate_key in keys]  # type: ignore[attr-defined]
+            variants = [v for v in variants if v[1] == variant_key]
+        cands = self._entry_holds(state, cands)
+        base = list(contract.invariants)
+
+        def make(variant) -> LoopContract:
+            out = LoopContract(
+                invariants=base + cands,
+                variant=variant[0] if variant else contract.variant,
+                variant_pos=stmt.pos if variant else contract.variant_pos,
+                body=contract.body,
+            )
+            if variant:
+                out.candidate_key = variant[1]  # type: ignore[attr-defined]
+            return out
+
+        for _ in range(self.MAX_HOUDINI_STEPS):
+            if not cands and not variants:
+                break
+            trial = make(variants[0] if variants else None)
+            mark = len(self.obligations)
+            saved = (self._inline_spent, self.alloc_count, self.houdini)
+            # Nested loops of a trial iteration infer their own invariants
+            # only up to HOUDINI_DEPTH levels; deeper ones get none.  Either
+            # way the final run can only have more facts (nested loops infer
+            # at least as much there), so what is proved here stays provable.
+            self._houdini_depth += 1
+            self.houdini = self._houdini_depth < self.HOUDINI_DEPTH
+            try:
+                self.exec_while_contract(stmt, state.clone(), trial)
+            finally:
+                trial_obs = self.obligations[mark:]
+                del self.obligations[mark:]
+                self._inline_spent, self.alloc_count, self.houdini = saved
+                self._houdini_depth -= 1
+            bad_inv: set = set()
+            bad_variant = False
+            checked = [
+                ob for ob in trial_obs
+                if getattr(ob, "candidate_key", None) is not None and ob.kind != "candidate_entry"
+            ]
+            verdicts = self._proved_all([(ob.assumptions, ob.goal) for ob in checked])
+            for ob, ok in zip(checked, verdicts):
+                if ok:
+                    continue
+                if getattr(ob, "candidate_keep", False):
+                    bad_variant = True
+                else:
+                    bad_inv.add(ob.candidate_key)  # type: ignore[attr-defined]
+            if bad_inv:
+                cands = [c for c in cands if c.candidate_key not in bad_inv]  # type: ignore[attr-defined]
+                continue
+            if bad_variant and variants:
+                variants.pop(0)
+                continue
+            break
+        else:
+            cands, variants = [], []
+        memo[where] = (
+            {c.candidate_key for c in cands},  # type: ignore[attr-defined]
+            variants[0][1] if variants else None,
+        )
+        # The remaining candidates hold on entry (checked above) and the
+        # trial proved them preserved.  The final iteration differs from the
+        # trial only by more assumptions (nested loops infer their own
+        # invariants), so the proofs carry over: no obligations again.
+        proved: list[Assert] = []
+        for c in cands:
+            a = Assert(c.cond, None, c.pos, tag="loop invariant")
+            a.candidate_key = c.candidate_key  # type: ignore[attr-defined]
+            a.houdini_proved = True  # type: ignore[attr-defined]
+            proved.append(a)
+        cands = proved
+        return make(variants[0] if variants else None)
+
+    def variant_candidates(self, stmt: While, state: State) -> list[tuple[Expr, tuple]]:
+        """A ranking function guessed from the loop condition (as in --pure),
+        for a loop without ``decreases`` in safety mode.  Its obligations
+        are Houdini candidates: if one is not proved the guess is dropped and
+        termination is UNKNOWN as before; if all are proved they are
+        reported (termination PROVED)."""
+        from .pure import ranking_candidates
+
+        written = self.modified_vars_in_statements(stmt.body)
+        try:
+            texts = ranking_candidates(stmt.cond, written=written)
+        except TypeError:  # a side the printer does not handle (NIL, ...)
+            texts = []
+        out: list[tuple[Expr, tuple]] = []
+        if not self.bitvec:
+            for v, f, end in self._pointer_walks(stmt):
+                expr = CallExpr(Ident("ListLen", stmt.pos), [Ident(v, stmt.pos), end, Ident(f, stmt.pos)], stmt.pos)
+                out.append((expr, (stmt.pos.line, stmt.pos.col, "variant", f"ListLen({v}, {expr_key(end)}, {f})")))
+        for text in texts[:3]:
+            key = (stmt.pos.line, stmt.pos.col, "variant", text)
+            try:
+                expr = Parser.parse_spec_expression(text, stmt.pos.line)
+                value = self.eval_expr(expr, state.env, list(state.assumptions), emit_obligations=False)
+            except (SemanticError, ParseError):
+                continue
+            if isinstance(value, ScalarVal) and getattr(value.type, "kind", None) == "int":
+                out.append((expr, key))
+        return out
+
+    def loop_candidates(self, stmt: While, state: State, body: list[Stmt]) -> list[Assert]:
+        """Candidate invariants for a loop abstracted in safety mode (see
+        houdini_contract): ``v # NIL`` for modified local pointers, ``v >= 0``
+        for modified local INTEGERs, ``Reach(v, e, f)`` for a list walk
+        ``v := v.f`` (e is NIL or the other side of ``v # e`` in the loop
+        condition), and the module's global invariants (when no local name
+        shadows a global)."""
+        modified = self.modified_vars_in_statements(body)
+        local_names = set(self.proc.locals) | set(self.proc.param_names)
+        out: list[Assert] = []
+
+        def add(expr: Expr, key: tuple) -> None:
+            full = (stmt.pos.line, stmt.pos.col) + key
+            a = Assert(expr, None, stmt.pos, tag="loop invariant")
+            a.candidate_key = full  # type: ignore[attr-defined]
+            out.append(a)
+
+        for name in sorted(modified):
+            if name not in local_names:
+                continue
+            value = state.env.get(name)
+            if not isinstance(value, ScalarVal):
+                continue
+            if isinstance(value.type, PointerType):
+                add(BinOp("#", Ident(name, stmt.pos), NilLit(stmt.pos), stmt.pos), ("nonnil", name))
+            elif getattr(value.type, "kind", None) == "int":
+                add(BinOp(">=", Ident(name, stmt.pos), IntLit(0, stmt.pos), stmt.pos), ("nonneg", name))
+        if not self.bitvec:
+            for v, f, end in self._pointer_walks(stmt):
+                reach = CallExpr(Ident("Reach", stmt.pos), [Ident(v, stmt.pos), end, Ident(f, stmt.pos)], stmt.pos)
+                add(reach, ("reach", v, f, expr_key(end)))
+        if self.module.global_invariants:
+            shadow = (local_names | set(self.proc.outer) | set(self.proc.consts)) & (
+                set(self.module.globals) | set(self.module.constants)
+            )
+            shadow -= {k for k in self.proc.consts if self.proc.consts.get(k) is self.module.constants.get(k)}
+            touches = bool(modified & set(self.module.globals)) or any(k in modified for k in self.heap_keys())
+            if not shadow and touches:
+                for idx, inv in enumerate(self.module.global_invariants):
+                    add(inv, ("global", idx))
+        return out
+
+    def _pointer_walks(self, stmt: While) -> list[tuple[str, str, Expr]]:
+        """``(v, f, end)`` for each list walk ``v := v.f`` in the loop body,
+        where v is a local pointer; *end* is NIL and every X of a conjunct
+        ``v # X`` of the loop condition."""
+        if "Reach" in self.module.procs:
+            return []
+        local_names = set(self.proc.locals) | set(self.proc.param_names)
+        walks: list[tuple[str, str]] = []
+        for st in iter_statements(stmt.body):
+            if (
+                isinstance(st, Assign)
+                and isinstance(st.target, Ident)
+                and st.target.name in local_names
+                and isinstance(st.value, Field)
+            ):
+                base = st.value.base
+                if isinstance(base, Deref):
+                    base = base.base
+                if isinstance(base, Ident) and base.name == st.target.name:
+                    walks.append((st.target.name, st.value.name))
+        out: list[tuple[str, str, Expr]] = []
+        conjuncts: list[Expr] = []
+        todo = [stmt.cond]
+        while todo:
+            e = todo.pop()
+            if isinstance(e, BinOp) and e.op == "&":
+                todo += [e.left, e.right]
+            else:
+                conjuncts.append(e)
+        for v, f in dict.fromkeys(walks):
+            ends: list[Expr] = [NilLit(stmt.pos)]
+            for c in conjuncts:
+                if isinstance(c, BinOp) and c.op == "#":
+                    if isinstance(c.left, Ident) and c.left.name == v and not isinstance(c.right, NilLit):
+                        ends.append(c.right)
+                    elif isinstance(c.right, Ident) and c.right.name == v and not isinstance(c.left, NilLit):
+                        ends.append(c.left)
+            for end in ends:
+                out.append((v, f, end))
+        return out
 
     def merge_states(
         self,
@@ -2198,20 +2610,26 @@ class ProcedureVerifier:
 
         # (1) Entry: the invariant must hold before the first iteration.
         for inv in invariants:
+            if getattr(inv, "houdini_proved", False):
+                continue  # inferred and already proved (houdini_contract)
             value = self.eval_expr(
                 inv.cond, state.env, state.assumptions, emit_obligations=False, spec=True,
                 old_env=self.old_env if getattr(inv, "ghost", False) else None,
             )
             term = self.require_bool(value, inv.cond, "loop invariant")
+            key = getattr(inv, "candidate_key", None)
+            count = len(self.obligations)
             self.add_obligation(
-                "loop_entry",
+                "loop_entry" if key is None else "candidate_entry",
                 inv.pos,
                 state.assumptions,
                 term,
                 role=Role.LOOP_INVARIANT.value,
-                label="loop invariant entry",
+                label="loop invariant entry" if key is None else f"inferred loop invariant entry {key}",
                 description="loop invariant holds before entering the loop",
             )
+            if key is not None and len(self.obligations) > count:
+                self.obligations[-1].candidate_key = key  # type: ignore[attr-defined]
 
         # (2) Loop head: all variables that may be modified by the loop body
         # are replaced with fresh symbolic values.  Facts that still mention
@@ -2264,6 +2682,7 @@ class ProcedureVerifier:
         body_state.assumptions.append(cond)
         if variant_head_term is not None:
             # (3a) Variant bound: whenever the body is entered, V >= 0.
+            count = len(self.obligations)
             self.add_obligation(
                 "loop_variant",
                 contract.variant_pos or stmt.pos,
@@ -2273,6 +2692,7 @@ class ProcedureVerifier:
                 label="loop variant non-negative",
                 description="loop variant (decreases) is non-negative when the body is entered",
             )
+            self._mark_variant_candidate(contract, count)
         final_states = self.exec_block(body_rest, body_state)
         # (3) Preservation: after one iteration the invariant must hold again.
         for final in final_states:
@@ -2287,20 +2707,26 @@ class ProcedureVerifier:
                         assume=True,
                     )
             for inv in invariants:
+                if getattr(inv, "houdini_proved", False):
+                    continue
                 value = self.eval_expr(
                 inv.cond, final.env, final.assumptions, emit_obligations=False, spec=True,
                 old_env=self.old_env if getattr(inv, "ghost", False) else None,
             )
                 term = self.require_bool(value, inv.cond, "loop invariant")
+                key = getattr(inv, "candidate_key", None)
+                count = len(self.obligations)
                 self.add_obligation(
-                    "loop_preservation",
+                    "loop_preservation" if key is None else "candidate_preservation",
                     inv.pos,
                     final.assumptions,
                     term,
                     role=Role.LOOP_INVARIANT.value,
-                    label="loop invariant preservation",
+                    label="loop invariant preservation" if key is None else f"inferred loop invariant preservation {key}",
                     description="loop invariant is preserved by one iteration",
                 )
+                if key is not None and len(self.obligations) > count:
+                    self.obligations[-1].candidate_key = key  # type: ignore[attr-defined]
             # (3b) Variant: V must strictly decrease on every iteration.
             if variant_head_term is not None:
                 assert contract.variant is not None
@@ -2312,6 +2738,7 @@ class ProcedureVerifier:
                     spec=False,
                 )
                 variant_final_term = self.require_int(value, contract.variant, "loop variant")
+                count = len(self.obligations)
                 self.add_obligation(
                     "loop_variant",
                     contract.variant_pos or stmt.pos,
@@ -2321,6 +2748,7 @@ class ProcedureVerifier:
                     label="loop variant decreases",
                     description="loop variant strictly decreases on each iteration",
                 )
+                self._mark_variant_candidate(contract, count)
 
         # (4) Exit: the code following the loop sees the invariant and !condition.
         return [exit_state]
@@ -2553,7 +2981,62 @@ class ProcedureVerifier:
                 expr.pos.col,
             )
 
+    # Terms longer than this are named after a write (see _compact_after_write).
+    COMPACT_TERM_CHARS = 600
+
     def write_lvalue(self, state: State, target: Expr, value: Value, *, allow_open_array: bool = False) -> None:
+        self._write_lvalue_impl(state, target, value, allow_open_array=allow_open_array)
+        self._compact_after_write(state, target)
+
+    def _compact_after_write(self, state: State, target: Expr) -> None:
+        """Name large state terms after a write.
+
+        A write into a component of a heap object or array rebuilds the
+        container term around the old one, e.g. ``(store H p (store (select H
+        p) i v))``: the old term occurs twice, so a sequence of such writes
+        doubles the term each time (Stars ``Restore``: 24 writes to
+        ``F.s[k].f``).  A long term is replaced by a fresh constant ``c``
+        with the path assumption ``(= c term)``.  This is an exact
+        abbreviation (``c`` is defined by the equation), so no behaviour is
+        lost; it only keeps later terms linear in the number of writes."""
+        keys: list[str] = []
+        root = root_ident(target)
+        if root is not None and root.name in state.env:
+            keys.append(root.name)
+        keys.extend(k for k in self.layout.maps if k in state.env)
+        for key in keys:
+            value = state.env[key]
+            named = self._name_large(value, state.assumptions, f"{self.proc.name}_{key}_w")
+            if named is not value:
+                state.env[key] = named
+
+    def _name_large(self, value: Value, assumptions: list[str], hint: str) -> Value:
+        limit = self.COMPACT_TERM_CHARS
+        if isinstance(value, HeapVal):
+            if len(value.term) <= limit:
+                return value
+            name = self.builder.declare(hint, value.sort, "abbreviation of a heap map")
+            assumptions.append(f"(= {name} {value.term})")
+            return HeapVal(name, value.sort)
+        if isinstance(value, ArrayVal):
+            if len(value.term) <= limit:
+                return value
+            name = self.builder.declare(hint, value.type.sort, "abbreviation of an array")
+            assumptions.append(f"(= {name} {value.term})")
+            return ArrayVal(name, value.length, value.type)
+        if isinstance(value, RecordVal):
+            fields = {k: self._name_large(v, assumptions, f"{hint}_{k}") for k, v in value.fields.items()}
+            if all(fields[k] is value.fields[k] for k in fields):
+                return value
+            return RecordVal(fields, value.type, value.inexact)
+        if isinstance(value, RecArrayVal):
+            fields = {k: self._name_large(v, assumptions, f"{hint}_{k}") for k, v in value.fields.items()}
+            if all(fields[k] is value.fields[k] for k in fields):
+                return value
+            return RecArrayVal(fields, value.length, value.type)
+        return value
+
+    def _write_lvalue_impl(self, state: State, target: Expr, value: Value, *, allow_open_array: bool = False) -> None:
         if isinstance(target, Ident):
             name = target.name
             if name not in state.env:
@@ -3430,6 +3913,7 @@ class ProcedureVerifier:
                 value, env, assumptions, call_pos, f"argument for {formal.name!r} of a {ptype.name}", assume=True
             )
         self.check_module_invariant(state, call_pos, f"call through a {ptype.name}")
+        self.check_global_invariant(state, call_pos, f"call through a {ptype.name}")
         consts = ptype.consts or self.module.constants
         pre_env: dict[str, Value] = {f.name: v for f, v in zip(ptype.params, actual_values)}
         requires = list(ptype.contract.requires) if ptype.contract is not None else []
@@ -3486,6 +3970,7 @@ class ProcedureVerifier:
                                    result_value=result, spec=True, consts=consts)
             assumptions.append(self.require_bool(value, ens, f"ensures of {ptype.name}"))
         self.assume_module_invariant(state)
+        self.assume_global_invariant(state)
         for name in sorted(modified):
             if name in env:
                 self.assume_invariants_of_value(env[name], env, assumptions)
@@ -3571,6 +4056,7 @@ class ProcedureVerifier:
         # module invariant, so it must hold here; it holds again afterwards.
         if callee.entry_point:
             self.check_module_invariant(state, call_pos, f"call of {callee.name}")
+        self.check_global_invariant(state, call_pos, f"call of {callee.name}")
 
         # Precondition obligations (caller must prove them).
         pre_formal_env: dict[str, Value] = dict(pre_globals)
@@ -3698,6 +4184,7 @@ class ProcedureVerifier:
 
         if callee.entry_point:
             self.assume_module_invariant(state)
+        self.assume_global_invariant(state)
 
         # The type invariants of globals and VAR arguments are guaranteed by
         # the callee's exit discipline and may therefore be assumed by the
@@ -4027,6 +4514,14 @@ class ProcedureVerifier:
                           allow_spec_calls=allow_spec)
                 return self.eval_type_guard(expr.callee, expr.args[0].name, expr.pos, env, assumptions,
                                             emit_obligations, kw)
+            if (
+                isinstance(expr.callee, Ident)
+                and expr.callee.name in REACH_PREDICATES
+                and expr.callee.name not in self.module.procs
+            ):
+                kw = dict(old_env=old_env, result_value=result_value, spec=spec, consts=consts, in_old=in_old,
+                          allow_spec_calls=allow_spec)
+                return self.eval_reach(expr, env, assumptions, kw)
             if isinstance(expr.callee, Ident) and expr.callee.name == "LEN":
                 if len(expr.args) != 1:
                     raise SemanticError("LEN expects exactly one argument", expr.pos.line, expr.pos.col)
@@ -4714,6 +5209,7 @@ class ProcedureVerifier:
                 label=f"precondition #{idx} of {callee.name}",
                 description=f"call of {callee.name} in an expression: requires clause #{idx}",
             )
+        self.check_global_invariant(State(env, assumptions), expr.pos, f"call of {callee.name}")
 
         result = self.fresh_value(
             callee.return_type,
@@ -4938,6 +5434,9 @@ class ProcedureVerifier:
         return value
 
     MAX_INLINE_DEPTH = 8
+    # Houdini loop-invariant inference (safety mode), see loop_candidates.
+    houdini = False
+    houdini_solver = None
     # Inlining budget (safety mode), in statements of inlined callee bodies
     # per analysed procedure.  A call that would exceed it is abstracted
     # (abstract_call: a sound havoc of everything the callee may change,
@@ -5066,6 +5565,16 @@ class ProcedureVerifier:
             child_assumptions = list(base)
             note_list_copy(assumptions, child_assumptions, len(base))
             state = State(child_env, child_assumptions)
+            if callee.parent is None and self.module.global_invariants:
+                # The callee, verified on its own, assumes the global
+                # invariant on entry.
+                self.proc = saved_proc
+                self._call_sites.pop()
+                try:
+                    self.check_global_invariant(state, call_pos, f"call of {callee.name}")
+                finally:
+                    self.proc = callee
+                    self._call_sites.append(call_pos)
             # Annotated preconditions of the callee are checked at the call.
             for idx, req in enumerate(callee.contract.requires, 1):
                 value = self.eval_expr(
@@ -5159,6 +5668,12 @@ class ProcedureVerifier:
                     label=f"precondition #{idx} of {callee.name}",
                     description=f"call of {callee.name}: requires clause #{idx}",
                 )
+        # A top-level callee is verified on its own: it assumes the global
+        # invariant on entry and re-establishes it on exit (nested procedures
+        # are checked only where they are inlined, so they give nothing).
+        summarised = callee.parent is None and bool(self.module.global_invariants)
+        if summarised:
+            self.check_global_invariant(state, call_pos, f"call of {callee.name}")
         selector = self.new_abstraction(
             f"call of {callee.name} at line {call_pos.line} not inlined ({why})"
         )
@@ -5180,6 +5695,8 @@ class ProcedureVerifier:
                     length_override=length,
                 )
                 self.write_lvalue(state, arg, fresh, allow_open_array=True)
+        if summarised:
+            self.assume_global_invariant(state)
         if callee.return_type is not None:
             return self.fresh_value(callee.return_type, f"{self.proc.name}_{callee.name}_result", f"result of {callee.name}")
         return None
@@ -5856,6 +6373,12 @@ def verify_module(
             assume_terminated_strings=assume_terminated_strings,
             check_overflow=check_overflow,
         )
+        # Safety mode infers loop invariants and ranking functions for the
+        # loop abstractions (houdini_contract); OBERON_VERIFIER_HOUDINI=0
+        # switches it off.
+        verifier.houdini = safety and HOUDINI
+        verifier.houdini_solver = solver
+        verifier._houdini_start = time.monotonic()
         try:
             obligations = verifier.verify()
         except SemanticError as exc:
@@ -5902,6 +6425,36 @@ def verify_module(
     report = ModuleReport(module, reports, skipped=skipped)
     _apply_helper_dependencies(report)
     return report
+
+
+def iter_statements(stmts: list) -> "Iterator[Stmt]":
+    """All statements of *stmts*, nested ones included."""
+    for st in stmts:
+        yield st
+        for attr in ("body", "else_body"):
+            sub = getattr(st, attr, None)
+            if isinstance(sub, list):
+                yield from iter_statements(sub)
+        for attr in ("branches",):
+            for br in getattr(st, attr, None) or []:
+                sub = br[1] if isinstance(br, tuple) else getattr(br, "body", None)
+                if isinstance(sub, list):
+                    yield from iter_statements(sub)
+
+
+def expr_key(expr: Expr) -> str:
+    """A printable key for a candidate's end expression."""
+    try:
+        return expr_to_source(expr)
+    except TypeError:
+        return "NIL" if isinstance(expr, NilLit) else repr(expr)
+
+
+# Ghost list-segment functions usable in annotations (see eval_reach).
+REACH_PREDICATES = ("Reach", "ListLen")
+
+# Loop-invariant inference in safety mode (see houdini_contract).
+HOUDINI = os.environ.get("OBERON_VERIFIER_HOUDINI", "1") != "0"
 
 
 def _apply_helper_dependencies(report: ModuleReport) -> None:

@@ -224,6 +224,10 @@ class ModuleInfo:
     stub_notes: list[str] = field(default_factory=list)
     # ``(*@ module invariant: P *)`` predicates over module variables.
     module_invariants: list[Expr] = field(default_factory=list)
+    # ``(*@ global invariant: P *)``: holds at entry and exit of *every*
+    # top-level procedure of the module (not only entry points), so it may
+    # also be assumed after a call that is not inlined.
+    global_invariants: list[Expr] = field(default_factory=list)
 
 
 @dataclass
@@ -656,7 +660,7 @@ def resolve_type_section(
 # ---------------------------------------------------------------------------
 
 _CLAUSE_RE = re.compile(
-    r"^(module\s+invariant|requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma)\s*:\s*(.*)$",
+    r"^(module\s+invariant|global\s+invariant|requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma)\s*:\s*(.*)$",
     re.IGNORECASE,
 )
 
@@ -809,6 +813,21 @@ def _check_contract_expr(
             if isinstance(expr.callee, Ident) and expr.callee.name in {"ORD", "CHR", "ABS", "ODD"}:
                 for arg in expr.args:
                     rec(arg, in_old, bound_names)
+                return
+            if (
+                isinstance(expr.callee, Ident)
+                and expr.callee.name in ("Reach", "ListLen")
+                and expr.callee.name not in spec_names
+            ):
+                # Ghost list-segment functions: Reach(x, y, field).
+                if len(expr.args) != 3 or not isinstance(expr.args[2], Ident):
+                    raise SemanticError(
+                        f"{expr.callee.name} expects (x, y, field): two pointers and a pointer field name",
+                        expr.pos.line,
+                        expr.pos.col,
+                    )
+                rec(expr.args[0], in_old, bound_names)
+                rec(expr.args[1], in_old, bound_names)
                 return
             if isinstance(expr.callee, Ident) and expr.callee.name in spec_names:
                 function = spec_functions[expr.callee.name]
@@ -2510,12 +2529,13 @@ def _analyze_module(
         invariant_procs[pname] = inv
 
     module_invariants: list[Expr] = []
+    global_invariants: list[Expr] = []
     for block in module.annotations:
         for clause in split_annotation(block):
-            if clause.keyword != "module invariant":
+            if clause.keyword not in ("module invariant", "global invariant"):
                 raise SemanticError(
                     f"unsupported clause {clause.keyword!r} in a module annotation; "
-                    "only 'module invariant: P' is allowed here",
+                    "only 'module invariant: P' and 'global invariant: P' are allowed here",
                     clause.line,
                     block.col,
                 )
@@ -2533,7 +2553,10 @@ def _analyze_module(
                 system_available=system_available,
                 spec_functions=spec_functions,
             )
-            module_invariants.append(expr)
+            if clause.keyword == "global invariant":
+                global_invariants.append(expr)
+            else:
+                module_invariants.append(expr)
 
     module_body = ProcInfo(
         name="<module>",
@@ -2572,6 +2595,7 @@ def _analyze_module(
         imported_records=imported_records,
         stub_notes=stub_notes,
         module_invariants=module_invariants,
+        global_invariants=global_invariants,
     )
     compute_effects(info, lenient=lenient)
     return info

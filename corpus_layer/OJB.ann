@@ -3,3 +3,13 @@
    topScope) and only replaced by non-NIL scopes afterwards, except in
    CloseScope, which may pop the outermost scope. *)
 (*@ module invariant: (topScope # NIL) & (universe # NIL) *)
+
+(* Global invariants (hold at entry and exit of every procedure of OJB, so
+   they survive calls that are not inlined, e.g. the recursive InType).
+   nofGMods counts the GModtab entries, all non-NIL: InsertMod is the only
+   writer of GModtab and stores a freshly allocated module object below the
+   bound; Init resets the count to 0.  nofLMods/nofLTypes only grow from 0
+   (OutMod/OutType increment them without a bound, so only >= 0 holds). *)
+(*@ global invariant: (0 <= nofGMods) & (nofGMods <= MaxGModtab)
+      & (FORALL i: (0 <= i) & (i < nofGMods) -> (GModtab[i] # NIL))
+      & (nofLMods >= 0) & (nofLTypes >= 0) *)

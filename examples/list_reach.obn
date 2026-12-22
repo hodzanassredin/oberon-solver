@@ -1,0 +1,53 @@
+MODULE ListReach;
+(* An acyclic singly linked list with a module invariant stated by the
+   list-segment predicate Reach(x, y, next) (y reached from x along next).
+   Push allocates at the head (frame rule for NEW and the field update);
+   Length and Find walk the list: no NIL dereference, and termination is
+   proved with the ghost measure ListLen(p, NIL, next). *)
+
+  TYPE
+    Node* = POINTER TO NodeDesc;
+    NodeDesc* = RECORD val*: INTEGER; next: Node END;
+
+  VAR head: Node;
+
+(*@ module invariant: Reach(head, NIL, next) *)
+
+  PROCEDURE Push*(v: INTEGER);
+    VAR q: Node;
+  BEGIN
+    NEW(q); q.val := v; q.next := head; head := q
+  END Push;
+
+  PROCEDURE Length*(): INTEGER;
+    VAR p: Node; n: INTEGER;
+  BEGIN
+    n := 0; p := head;
+    WHILE p # NIL DO (*@ decreases: ListLen(p, NIL, next)
+                        invariant: Reach(p, NIL, next) *)
+      INC(n); p := p.next
+    END
+    RETURN n
+  END Length;
+
+  PROCEDURE Find*(v: INTEGER): Node;
+    VAR p: Node;
+  BEGIN
+    p := head;
+    WHILE (p # NIL) & (p.val # v) DO (*@ decreases: ListLen(p, NIL, next)
+                                        invariant: Reach(p, NIL, next) *)
+      p := p.next
+    END
+    RETURN p
+  END Find;
+
+  PROCEDURE Pop*(): INTEGER;
+    VAR v: INTEGER;
+  BEGIN
+    v := 0;
+    IF head # NIL THEN v := head.val; head := head.next END
+    RETURN v
+  END Pop;
+
+BEGIN head := NIL
+END ListReach.

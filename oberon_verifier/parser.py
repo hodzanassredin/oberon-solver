@@ -1013,7 +1013,7 @@ _LOOP_CLAUSE_RE = re.compile(r"^\s*(decreases|invariant)\s*:\s*(.*)$", re.IGNORE
 
 
 def _is_module_annotation(block: AnnotationBlock) -> bool:
-    return re.match(r"\s*module\s+invariant\s*:", block.content, re.IGNORECASE) is not None
+    return re.match(r"\s*(module|global)\s+invariant\s*:", block.content, re.IGNORECASE) is not None
 
 
 def _split_loop_clauses(text: str, tok: Token) -> list[tuple[str, str, int]]:
@@ -1078,7 +1078,8 @@ def load_annotation_layer(path: str, module_name: str) -> list[AnnotationBlock]:
         block = AnnotationBlock(str(tok.value), tok.line, tok.col)
         if not _is_module_annotation(block):
             raise ParseError(
-                f"{path}: only '(*@ module invariant: P *)' blocks are allowed in an annotation file",
+                f"{path}: only '(*@ module invariant: P *)' and '(*@ global invariant: P *)' blocks "
+                "are allowed in an annotation file",
                 tok.line,
                 tok.col,
             )

@@ -165,6 +165,70 @@ def occurs_as_word(name: str, text: str, tokens: frozenset) -> bool:
     return re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text) is not None
 
 
+# Heap reachability (list segments) over a pointer-field map m: (Array Int Int)
+# with NIL = 0.  reach_ll(m, x, y): y is reached from x by following m, every
+# node before y being non-NIL (x = y included); llen_ll(m, x, y): the least
+# number of steps (meaningful when reach_ll holds); closed_ll(m, b): every
+# address 0 < z < b has m[z] in [0, b) (the objects below b only point to
+# objects below b or to NIL).  Each axiom is a true statement about these
+# definitions (justified in TCB.md); triggers keep the unfolding
+# bounded by the field reads present in the query.
+REACH_FUNCTIONS = ("reach_ll", "llen_ll", "closed_ll")
+_A = "(Array Int Int)"
+REACH_PREAMBLE = [
+    f"(declare-fun reach_ll ({_A} Int Int) Bool)",
+    f"(declare-fun llen_ll ({_A} Int Int) Int)",
+    f"(declare-fun closed_ll ({_A} Int) Bool)",
+    # Reflexivity.
+    f"(assert (forall ((m {_A}) (x Int)) (! (and (reach_ll m x x) (= (llen_ll m x x) 0)) "
+    ":pattern ((reach_ll m x x)) :pattern ((llen_ll m x x)))))",
+    # Lengths are non-negative; a segment to a non-NIL end starts non-NIL.
+    f"(assert (forall ((m {_A}) (x Int) (y Int)) (! (=> (reach_ll m x y) (and (>= (llen_ll m x y) 0) "
+    "(=> (not (= y 0)) (not (= x 0))))) "
+    ":pattern ((reach_ll m x y)) :pattern ((llen_ll m x y)))))",
+    # One-step unfolding (both directions) and the length equation.
+    f"(assert (forall ((m {_A}) (x Int) (y Int)) (! (and "
+    "(= (reach_ll m x y) (or (= x y) (and (not (= x 0)) (reach_ll m (select m x) y)))) "
+    "(=> (reach_ll m x y) (and (>= (llen_ll m x y) 0) "
+    "(=> (not (= x y)) (= (llen_ll m x y) (+ 1 (llen_ll m (select m x) y))))))) "
+    ":pattern ((reach_ll m x y) (select m x)) :pattern ((llen_ll m x y) (select m x)))))",
+    # Closedness: below b, fields stay below b (or NIL) ...
+    f"(assert (forall ((m {_A}) (b Int) (z Int)) (! (=> (and (closed_ll m b) (< 0 z) (< z b)) "
+    "(and (<= 0 (select m z)) (< (select m z) b))) :pattern ((closed_ll m b) (select m z)))))",
+    # ... hence so does everything reachable (induction on the path).
+    f"(assert (forall ((m {_A}) (b Int) (x Int) (y Int)) (! (=> (and (closed_ll m b) (reach_ll m x y) "
+    "(<= 0 x) (< x b)) (and (<= 0 y) (< y b))) :pattern ((closed_ll m b) (reach_ll m x y)))))",
+    # A store outside [1, b) or of a value in [0, b) keeps closedness.
+    f"(assert (forall ((m {_A}) (b Int) (a Int) (v Int)) (! (=> (and (closed_ll m b) "
+    "(or (>= a b) (<= a 0) (and (<= 0 v) (< v b)))) (closed_ll (store m a v) b)) "
+    ":pattern ((closed_ll m b) (store m a v)))))",
+    # Frame: a store at an address that is not on the segment x..y (y
+    # excluded) keeps the segment and its length.
+    f"(assert (forall ((m {_A}) (a Int) (v Int) (x Int) (y Int)) (! (=> (and (reach_ll m x y) "
+    "(not (and (reach_ll m x a) (< (llen_ll m x a) (llen_ll m x y))))) "
+    "(and (reach_ll (store m a v) x y) (= (llen_ll (store m a v) x y) (llen_ll m x y)))) "
+    ":pattern ((reach_ll (store m a v) x y)) :pattern ((llen_ll (store m a v) x y)))))",
+    # Frame for fresh objects: segments of a closed map starting below b do
+    # not contain an address >= b.  (Also triggered forwards, from a segment
+    # of m and a store into m.)
+    f"(assert (forall ((m {_A}) (a Int) (v Int) (x Int) (y Int) (b Int)) (! (=> (and (reach_ll m x y) "
+    "(closed_ll m b) (<= 0 x) (< x b) (>= a b)) "
+    "(and (reach_ll (store m a v) x y) (= (llen_ll (store m a v) x y) (llen_ll m x y)))) "
+    ":pattern ((reach_ll (store m a v) x y) (closed_ll m b)) "
+    ":pattern ((reach_ll m x y) (store m a v) (closed_ll m b)))))",
+    # Segments compose: if v reaches x before y, then the way from v to y
+    # passes through x (the nodes of a segment before its end are distinct).
+    f"(assert (forall ((m {_A}) (v Int) (x Int) (y Int)) (! (=> (and (reach_ll m v x) (reach_ll m x y)) "
+    "(and (reach_ll m v y) (=> (< (llen_ll m v x) (llen_ll m v y)) "
+    "(= (llen_ll m v y) (+ (llen_ll m v x) (llen_ll m x y)))))) "
+    ":pattern ((reach_ll m v x) (reach_ll m x y)))))",
+]
+
+
+def uses_reach(text: str) -> bool:
+    return "reach_ll" in text or "llen_ll" in text
+
+
 class SMTBuilder:
     """Tracks SMT declarations and their mapping back to source variables."""
 
@@ -180,6 +244,9 @@ class SMTBuilder:
         # inlined, ...).  A counterexample is *exact* only if it still exists
         # with every selector false.  name -> description.
         self.abstraction_selectors: dict[str, str] = {}
+        # Facts about the reachability functions (closedness of the entry
+        # heap maps); added to a query only when it uses reach_ll/llen_ll.
+        self.reach_facts: list[str] = []
 
     def used_functions(self, text: str) -> list[str]:
         """Helper functions referenced by *text*, dependencies first."""
@@ -237,6 +304,10 @@ class SMTBuilder:
     ) -> str:
         combined = [a for a in assumptions if a != "true"]
         all_text = smt_and(combined) + " " + goal
+        reach = uses_reach(all_text)
+        if reach and self.reach_facts:
+            combined = combined + list(self.reach_facts)
+            all_text = smt_and(combined) + " " + goal
         used = self.used_names(all_text)
 
         lines = ["(set-logic ALL)", "(set-option :produce-models true)"]
@@ -247,6 +318,10 @@ class SMTBuilder:
             if bitvec_width is not None:
                 sort = translate_bv_sort(sort, bitvec_width)
             lines.append(f"(declare-const {name} {sort})")
+        if reach:
+            if bitvec_width is not None:
+                raise ValueError("reachability predicates are not supported with --bitvec")
+            lines.extend(REACH_PREAMBLE)
         for fname in self.used_functions(all_text):
             formals, ret_sort, body = self.fun_definitions[fname]
             if bitvec_width is not None:
@@ -293,7 +368,7 @@ class SMTBuilder:
         combined = [a for a in assumptions if a != "true"]
         all_text = smt_and(combined) + " " + goal
         funcs = self.used_functions(all_text)
-        if not funcs:
+        if not funcs or uses_reach(all_text):
             return None
         if re.search(r"\((forall|exists|let|lambda)\b", all_text):
             return None
@@ -754,6 +829,14 @@ class SolverBackend:
             output = (exc.stdout or "") + (exc.stderr or "")
             return "unknown", output
         return proc.stdout, proc.stderr
+
+    def quick_valid(self, builder: SMTBuilder, assumptions: list[str], goal: str, timeout_ms: int) -> bool:
+        """``unsat`` of the negated goal within *timeout_ms* (no model, no
+        fallbacks): a cheap validity test used to choose inferred loop
+        invariants.  ``False`` means "not shown", never "invalid"."""
+        script = builder.build_query(assumptions, goal, timeout_ms, bitvec_width=self.bitvec_width)
+        stdout, _stderr = self._run(script)
+        return bool(stdout.strip()) and stdout.strip().splitlines()[0].strip() == "unsat"
 
     def check(self, builder: SMTBuilder, assumptions: list[str], goal: str) -> QueryResult:
         if self.bitvec_width is None:
