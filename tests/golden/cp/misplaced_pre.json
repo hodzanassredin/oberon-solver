@@ -1,0 +1,14 @@
+{
+ "file": "examples/cp/misplaced_pre.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 9,
+   "col": 3
+  }
+ ]
+}

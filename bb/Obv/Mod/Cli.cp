@@ -122,6 +122,21 @@ MODULE ObvCli;
 		IF err = NIL THEN m.annotations.AddAll(blocks) END
 	END LoadLayer;
 
+	PROCEDURE SetDialect (cp: BOOLEAN);
+	(* --dialect cp (M8, ADR 0011): разбор ASSERT(c, n) и IN/OUT, роли по кодам трапов (ObvRolesCP) поверх --pure *)
+	BEGIN
+		ObvO7Parse.cpDialect := cp; ObvPure.cpDialect := cp
+	END SetDialect;
+
+	PROCEDURE Next (IN par: ARRAY OF CHAR; VAR i: INTEGER; IN want: ARRAY OF CHAR): BOOLEAN;
+	(* следующий токен равен want (иначе позиция не сдвигается) *)
+		VAR j: INTEGER; tok: ARRAY 64 OF CHAR;
+	BEGIN
+		j := i; Token(par, j, tok);
+		IF tok = want THEN i := j; RETURN TRUE END;
+		RETURN FALSE
+	END Next;
+
 	PROCEDURE CheckSource* (src: ObvStr.Str; stubs, layers: ObvAst.Names; pure: BOOLEAN; out: ObvStr.Builder): INTEGER;
 	(** check_source: разбор (+ слои или соглашения --pure) и семантика; печать или строка ошибки. 0 или 1. *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; i: INTEGER; info: ObvSema.ModuleInfo; pinfo: ObvSemDump.PureInfo;
@@ -151,10 +166,12 @@ MODULE ObvCli;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath);
 		IF (in = "") OR (outPath = "") THEN ObvRun.SetStatus(2); RETURN END;
-		stubs := ObvAst.NewNames(); layers := ObvAst.NewNames(); pure := FALSE;
+		stubs := ObvAst.NewNames(); layers := ObvAst.NewNames(); pure := FALSE; SetDialect(FALSE);
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--pure" THEN pure := TRUE
+			ELSIF (tok = "--dialect=cp") OR (tok = "--dialect") & Next(par, i, "cp") THEN pure := TRUE; SetDialect(TRUE)
+			ELSIF (tok = "--dialect=o7") OR (tok = "--dialect") & Next(par, i, "o7") THEN SetDialect(FALSE)
 			ELSIF tok = "--stubs" THEN Token(par, i, tok); stubs.Add(ObvStr.New(tok))
 			ELSIF tok = "--annotations" THEN Token(par, i, tok); layers.Add(ObvStr.New(tok))
 			ELSE ObvRun.SetStatus(2); RETURN
@@ -165,6 +182,7 @@ MODULE ObvCli;
 		IF ReadText(in, src) THEN st := CheckSource(src, stubs, layers, pure, out)
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
+		SetDialect(FALSE);
 		bytes := ObvBuf.New(); out.Encode(bytes);
 		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN st := 2 END;
 		ObvRun.SetStatus(st)
@@ -578,7 +596,9 @@ MODULE ObvCli;
 		IF overflow OR pure OR (bitvecWidth > 0) THEN
 			out.Add(' "flags": ['); out.Char(0AX);
 			IF bitvecWidth > 0 THEN out.Add('  "'); out.Add(bitvecFlag); out.Char('"'); IF overflow OR pure THEN out.Char(",") END; out.Char(0AX) END;
-			IF pure THEN out.Add('  "--pure"'); IF overflow THEN out.Char(",") END; out.Char(0AX) END;
+			IF pure & ObvPure.cpDialect THEN out.Add('  "--dialect=cp"'); IF overflow THEN out.Char(",") END; out.Char(0AX)
+			ELSIF pure THEN out.Add('  "--pure"'); IF overflow THEN out.Char(",") END; out.Char(0AX)
+			END;
 			IF overflow THEN out.Add('  "--check-overflow"'); out.Char(0AX) END;
 			out.Add(" ],")
 		ELSE out.Add(' "flags": [],')
@@ -684,7 +704,7 @@ MODULE ObvCli;
 		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
-		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := "";
+		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; SetDialect(FALSE);
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--safety" THEN safety := TRUE
@@ -719,6 +739,8 @@ MODULE ObvCli;
 			ELSIF tok = "--check-overflow" THEN overflow := TRUE
 			ELSIF tok = "--smt" THEN smt := TRUE
 			ELSIF tok = "--pure" THEN pure := TRUE
+			ELSIF (tok = "--dialect=cp") OR (tok = "--dialect") & Next(par, i, "cp") THEN pure := TRUE; SetDialect(TRUE)
+			ELSIF (tok = "--dialect=o7") OR (tok = "--dialect") & Next(par, i, "o7") THEN SetDialect(FALSE)
 			ELSIF tok = "--stubs" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; stubs.Add(ObvStr.New(tok))
 			ELSE ObvRun.SetStatus(2); RETURN
 			END;
@@ -740,7 +762,7 @@ MODULE ObvCli;
 			IF safety THEN st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out)
 			ELSE st := VerifySource(src, name, overflow, smt, pure, stubs, layers, out)
 			END;
-			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE)
+			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE)
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		bytes := ObvBuf.New(); out.Encode(bytes);

@@ -1,0 +1,192 @@
+{
+ "file": "examples/cp/Counter.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 17,
+   "col": 4,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 17,
+   "col": 4,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 17,
+   "col": 14,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 17,
+   "col": 14,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 18,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 14,
+   "col": 2,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 14,
+   "col": 2,
+   "label": "type invariant Counter"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 27,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 28,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 27,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 28,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 31,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 31,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 39,
+   "col": 11,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 39,
+   "col": 11,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "UseSum",
+   "status": "proved",
+   "line": 45,
+   "col": 8,
+   "label": "precondition #1 of Sum"
+  },
+  {
+   "proc": "UseSum",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

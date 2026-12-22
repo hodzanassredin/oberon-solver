@@ -1,0 +1,13 @@
+{
+  "status": "unproven",
+  "method": "agent+kernel",
+  "attempts": 2,
+  "cached": false,
+  "message": "agent attempted, no proof: SMT step failed: counterexample (sat) model: sat ( (define-fun v_x () Int 0) (define-fun len ((x!0 (Array Int Int))) Int 0) )",
+  "classification": {
+    "method": "smt",
+    "reason": "no quantifiers remain after unfolding definitions"
+  },
+  "smt_checks": 0,
+  "proof_nodes": 0
+}

@@ -47,7 +47,17 @@ ObvProof, ObvKernel = "CP kernel" in TCB.md, ObvProofJson, ObvOracle, ObvPacket,
 ObvEngine, ObvSmtFol, ObvSpecFol, ObvProveCli, ObvCertify), `bin/obv prove`, engine routing in
 `verify`, `verify --bitvec[=W]`, `--certify`, `--reasons`, `--agent-cmd`; lemma caches
 byte-identical to Python; goldens `tests/golden/{proof,bitvec,certify}`, tests
-`tests/test_bb_proof.py`. Remaining: CP-input role source (M8), retiring Python (M9).
+`tests/test_bb_proof.py` (since M9: frozen `tests/golden/prove` in `scripts/gate.sh`).
+M8 done (ADR `docs/adr/0011-m8-m9-cp-dialect-retire-python.md`): `ObvRolesCP` (trap codes ->
+roles, position checks) on top of the `--pure` pipeline, `--dialect cp` / `.cp` extension,
+`ASSERT(c, n)` and CP parameter modes `IN`/`OUT` in `ObvO7Parse`; full CP syntax (DevCP*
+front end, `ObvCPFront`) deferred. Examples `examples/cp/` with broken twins, goldens
+`tests/golden/cp/`; real module `tests/cp_real/CasChunk.cp` (active_bb `Cas/Mod/Chunk.cp`)
+checked - findings in the ADR (early `RETURN`, record helpers, `SET`/`SYSTEM.ROT` in the VC).
+M9 done (same ADR): every golden frozen (`tests/golden/manifest.tsv`, `bb_cases/`, `prove/`,
+`scripts/freeze_goldens.py`), CP comparator `Obv_devGolden`, Python-free gate
+`scripts/gate.sh` (green with no `python3` on PATH), Python kept in place as the legacy
+reference, cache key `z3_python` kept. **The port is complete; `bin/obv` is the main CLI.**
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 
@@ -197,7 +207,7 @@ Expect ~1.5-2x Python LOC in CP: ~30-40k LOC.
 
 ## 6. Milestones
 
-Golden harness first (Python, kept until M9): per file, per goal verdict +
+Golden harness first (Python until M9; since M9 the goldens are frozen files and the gate is `scripts/gate.sh`): per file, per goal verdict +
 line + SMT query hash; the CP run is diffed against it.
 
 | M | Content | Acceptance |
@@ -210,19 +220,20 @@ line + SMT query hash; the CP run is diffed against it.
 | M5 | rest of verifier, ObvStubs, ObvHelpers | all examples identical verdicts |
 | M6 | ObvSafety, ObvPure, ObvInstrument(+Cli), OBNC confirmation | corpus census identical (82.1%) |
 | M7 | Fol, SmtFol, SpecFol, Kernel, Oracle, Engine, Agent, ProofJson, ProofCli, Certify | goal 114 proven by kernel; caches interchangeable; `--certify` identical |
-| M8 | ObvRolesCP + ObvCPFront (CP input) | CP examples with trap-code roles verify |
-| M9 | Retire Python | full suite green in CP only, 2 consecutive runs |
+| M8 | **Done:** ObvRolesCP; CP input = O7-compatible CP style (`ObvCPFront` deferred) | CP examples with trap-code roles verify |
+| M9 | **Done:** frozen goldens, `scripts/gate.sh`, Python legacy | full suite green in CP only, 2 consecutive runs |
 
 Effort unchanged except M0 (spike done: ~0.5 wk left) and M1 (no own JSON:
 ~1 wk): **~18-24 weeks**.
 
 ## 7. CP role source (trap codes)
 
-Unchanged: `ObvRolesCP` maps 20-59 -> PRECONDITION, 60-99 -> POSTCONDITION,
-100-120 -> invariant (type/loop by position), others -> CHECK; `(*@ tag *)`
-override allowed, conflicts are errors; preconditions only at entry; `HALT(n)`
-is not a role. Second implementation of the `ObvRoles.Source` interface;
-`ObvVc` does not test codes.
+Implemented (M8): `ObvRolesCP` maps 20-59 -> PRECONDITION, 60-99 -> POSTCONDITION,
+100-120 -> invariant (type/loop by position), others -> CHECK; preconditions only
+in the leading block, postconditions only in the trailing block, codes out of
+position are errors; `HALT(n)` is not a role. As built it is a pre-pass that moves
+the code to `Assert.code` and drives `ObvPure` (no `(*@ *)` in CP mode, so no tag
+override); `ObvVc` does not test codes. See ADR 0011.
 
 ## 8. Risks
 

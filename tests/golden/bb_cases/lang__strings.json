@@ -1,0 +1,169 @@
+{
+ "file": "tests/bb_cases/strings.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Len",
+   "status": "failed",
+   "line": 11,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Len",
+   "status": "proved",
+   "line": 11,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Len",
+   "status": "failed",
+   "line": 11,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 19,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 19,
+   "col": 25,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 19,
+   "col": 45,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 21,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 21,
+   "col": 25,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 23,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Fixed",
+   "status": "failed",
+   "line": 24,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Open",
+   "status": "failed",
+   "line": 29,
+   "col": 5,
+   "label": "string fits into array"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 30,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 30,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Chars",
+   "status": "proved",
+   "line": 43,
+   "col": 42,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Chars",
+   "status": "proved",
+   "line": 44,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Chars",
+   "status": "proved",
+   "line": 44,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Chars",
+   "status": "proved",
+   "line": 45,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Chars",
+   "status": "proved",
+   "line": 45,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Chars",
+   "status": "failed",
+   "line": 46,
+   "col": 10,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Chars",
+   "status": "failed",
+   "line": 46,
+   "col": 10,
+   "label": "CHR range"
+  },
+  {
+   "proc": "Copy",
+   "status": "failed",
+   "line": 53,
+   "col": 5,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 54,
+   "col": 5,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

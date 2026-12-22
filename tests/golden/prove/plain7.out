@@ -1,0 +1,6 @@
+Packet: simple
+Classification: smt (no quantifiers remain after unfolding definitions)
+Result: PROVED by smt
+Attempts: 1
+Oracle SMT checks: 1
+Proof nodes: 1

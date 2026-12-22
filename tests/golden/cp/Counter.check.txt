@@ -1,0 +1,50 @@
+module CpCounter
+pure link Counter CounterInv
+pure clause Init 16 requires: (max >= 0)
+pure clause Init 18 ensures: (c.max = max)
+pure clause Sum 24 requires: (n >= 0)
+pure clause Sum 31 ensures: (result >= 0)
+pure clause Max 39 ensures: ((m >= a) & (m >= b))
+pure loop Sum 26:3 [n - i] chosen n - i
+type Counter = RECORD Counter n: INTEGER; max: INTEGER; END
+proc CounterInv [invariant]
+  param VAR c: Counter
+  modifies: 
+  assert 10:3 check
+  assert 11:3 check
+proc Init [exported] [entry]
+  param VAR c: Counter
+  param max: INTEGER
+  requires: (max >= 0)
+  ensures: (c.max = max)
+  modifies: 
+  assert 16:3 precondition
+  assert 18:3 postcondition
+proc Sum [exported] [entry]
+  param n: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local s: INTEGER
+  requires: (n >= 0)
+  ensures: (result >= 0)
+  modifies: 
+  assert 24:3 precondition
+  loop WHILE 26:3 invariants 2 decreases (n - i)
+    assert 27:4 loop invariant
+    assert 28:4 loop invariant
+  assert 31:3 postcondition
+proc Max [exported] [entry]
+  param a: INTEGER
+  param b: INTEGER
+  param VAR m: INTEGER
+  ensures: ((m >= a) & (m >= b))
+  modifies: 
+  assert 38:3 check
+  assert 39:3 postcondition
+proc UseSum [exported] [entry]
+  local r: INTEGER
+  modifies: 
+  assert 46:3 check
+type invariant Counter: CounterInv(c)
+  pred: (c.n >= 0)
+  pred: (c.n <= c.max)

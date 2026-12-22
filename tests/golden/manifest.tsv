@@ -1,0 +1,422 @@
+# kind	key	path	flags (frozen by scripts/freeze_goldens.py; read by scripts/gate.sh)
+print	examples__arrays	examples/arrays.obn	
+print	examples__bad	examples/bad.obn	
+print	examples__bad_invariant	examples/bad_invariant.obn	
+print	examples__bad_loop	examples/bad_loop.obn	
+print	examples__binary_search_spec	examples/binary_search_spec.obn	
+print	examples__bounded_buffer	examples/bounded_buffer.obn	
+print	examples__calls	examples/calls.obn	
+print	examples__control_flow	examples/control_flow.obn	
+print	examples__dynamic_dispatch	examples/dynamic_dispatch.obn	
+print	examples__fn_calls	examples/fn_calls.obn	
+print	examples__function	examples/function.obn	
+print	examples__globals	examples/globals.obn	
+print	examples__list_reach	examples/list_reach.obn	
+print	examples__loop	examples/loop.obn	
+print	examples__owned_ring	examples/owned_ring.obn	
+print	examples__piece_ring	examples/piece_ring.obn	
+print	examples__record_arrays	examples/record_arrays.obn	
+print	examples__ring	examples/ring.obn	
+print	examples__ring_invariant	examples/ring_invariant.obn	
+print	examples__system_memory	examples/system_memory.obn	
+print	examples__text_objects	examples/text_objects.obn	
+print	pure__adler32	examples/pure/adler32.obn	
+print	pure__arrays	examples/pure/arrays.obn	
+print	pure__bounded_buffer	examples/pure/bounded_buffer.obn	
+print	pure__calls	examples/pure/calls.obn	
+print	pure__first_zero	examples/pure/first_zero.obn	
+print	pure__function	examples/pure/function.obn	
+print	pure__globals	examples/pure/globals.obn	
+print	pure__huffman	examples/pure/huffman.obn	
+print	pure__inflate	examples/pure/inflate.obn	
+print	pure__loop	examples/pure/loop.obn	
+print	pure__ring_invariant	examples/pure/ring_invariant.obn	
+print	rattle__adler32	examples/rattle/adler32.obn	
+print	rattle__adler32_bad	examples/rattle/adler32_bad.obn	
+print	rattle__adler32_block_bad	examples/rattle/adler32_block_bad.obn	
+print	rattle__first_zero	examples/rattle/first_zero.obn	
+print	rattle__first_zero_bad	examples/rattle/first_zero_bad.obn	
+print	rattle__huffman	examples/rattle/huffman.obn	
+print	rattle__huffman_bad	examples/rattle/huffman_bad.obn	
+print	rattle__inflate	examples/rattle/inflate.obn	
+print	rattle__inflate_bad	examples/rattle/inflate_bad.obn	
+print	bad__after_end	tests/parse_bad/after_end.obn	
+print	bad__annotation_repr	tests/parse_bad/annotation_repr.obn	
+print	bad__anon_array_param	tests/parse_bad/anon_array_param.obn	
+print	bad__anon_record_param	tests/parse_bad/anon_record_param.obn	
+print	bad__assert_two_args	tests/parse_bad/assert_two_args.obn	
+print	bad__bad_char	tests/parse_bad/bad_char.obn	
+print	bad__bad_hex	tests/parse_bad/bad_hex.obn	
+print	bad__bad_number	tests/parse_bad/bad_number.obn	
+print	bad__case_else	tests/parse_bad/case_else.obn	
+print	bad__char_out_of_range	tests/parse_bad/char_out_of_range.obn	
+print	bad__char_repr	tests/parse_bad/char_repr.obn	
+print	bad__early_return	tests/parse_bad/early_return.obn	
+print	bad__end_name_mismatch	tests/parse_bad/end_name_mismatch.obn	
+print	bad__expected_expression	tests/parse_bad/expected_expression.obn	
+print	bad__expected_type	tests/parse_bad/expected_type.obn	
+print	bad__for_annotation	tests/parse_bad/for_annotation.obn	
+print	bad__function_without_return	tests/parse_bad/function_without_return.obn	
+print	bad__implication_in_code	tests/parse_bad/implication_in_code.obn	
+print	bad__import_in_proc	tests/parse_bad/import_in_proc.obn	
+print	bad__loop_bad_clause	tests/parse_bad/loop_bad_clause.obn	
+print	bad__loop_bad_expr	tests/parse_bad/loop_bad_expr.obn	
+print	bad__loop_empty_clause	tests/parse_bad/loop_empty_clause.obn	
+print	bad__loop_two_decreases	tests/parse_bad/loop_two_decreases.obn	
+print	bad__missing_semicolon	tests/parse_bad/missing_semicolon.obn	
+print	bad__module_decl_token	tests/parse_bad/module_decl_token.obn	
+print	bad__module_end_mismatch	tests/parse_bad/module_end_mismatch.obn	
+print	bad__old_in_code	tests/parse_bad/old_in_code.obn	
+print	bad__quantifier_bad	tests/parse_bad/quantifier_bad.obn	
+print	bad__quoted_ident	tests/parse_bad/quoted_ident.obn	
+print	bad__real_lit_print	tests/parse_bad/real_lit_print.obn	
+print	bad__record_field	tests/parse_bad/record_field.obn	
+print	bad__return_in_proper	tests/parse_bad/return_in_proper.obn	
+print	bad__set_lit_print	tests/parse_bad/set_lit_print.obn	
+print	bad__stmt_no_separator	tests/parse_bad/stmt_no_separator.obn	
+print	bad__stray_annotation	tests/parse_bad/stray_annotation.obn	
+print	bad__tag_with_number	tests/parse_bad/tag_with_number.obn	
+print	bad__type_bound	tests/parse_bad/type_bound.obn	
+print	bad__unknown_tag	tests/parse_bad/unknown_tag.obn	
+print	bad__unterminated_annotation	tests/parse_bad/unterminated_annotation.obn	
+print	bad__unterminated_comment	tests/parse_bad/unterminated_comment.obn	
+print	bad__unterminated_string	tests/parse_bad/unterminated_string.obn	
+print	bad__with_stmt	tests/parse_bad/with_stmt.obn	
+sema	examples__arrays	examples/arrays.obn	
+sema	examples__bad	examples/bad.obn	
+sema	examples__bad_invariant	examples/bad_invariant.obn	
+sema	examples__bad_loop	examples/bad_loop.obn	
+sema	examples__binary_search_spec	examples/binary_search_spec.obn	
+sema	examples__bounded_buffer	examples/bounded_buffer.obn	
+sema	examples__calls	examples/calls.obn	
+sema	examples__control_flow	examples/control_flow.obn	
+sema	examples__dynamic_dispatch	examples/dynamic_dispatch.obn	
+sema	examples__fn_calls	examples/fn_calls.obn	
+sema	examples__function	examples/function.obn	
+sema	examples__globals	examples/globals.obn	
+sema	examples__list_reach	examples/list_reach.obn	
+sema	examples__loop	examples/loop.obn	
+sema	examples__owned_ring	examples/owned_ring.obn	
+sema	examples__piece_ring	examples/piece_ring.obn	
+sema	examples__record_arrays	examples/record_arrays.obn	
+sema	examples__ring	examples/ring.obn	
+sema	examples__ring_invariant	examples/ring_invariant.obn	
+sema	examples__system_memory	examples/system_memory.obn	
+sema	examples__text_objects	examples/text_objects.obn	
+sema	pure__adler32	examples/pure/adler32.obn	--pure
+sema	pure__arrays	examples/pure/arrays.obn	--pure
+sema	pure__bounded_buffer	examples/pure/bounded_buffer.obn	--pure
+sema	pure__calls	examples/pure/calls.obn	--pure
+sema	pure__first_zero	examples/pure/first_zero.obn	--pure
+sema	pure__function	examples/pure/function.obn	--pure
+sema	pure__globals	examples/pure/globals.obn	--pure
+sema	pure__huffman	examples/pure/huffman.obn	--pure
+sema	pure__inflate	examples/pure/inflate.obn	--pure
+sema	pure__loop	examples/pure/loop.obn	--pure
+sema	pure__ring_invariant	examples/pure/ring_invariant.obn	--pure
+sema	rattle__adler32	examples/rattle/adler32.obn	
+sema	rattle__adler32_bad	examples/rattle/adler32_bad.obn	
+sema	rattle__adler32_block_bad	examples/rattle/adler32_block_bad.obn	
+sema	rattle__first_zero	examples/rattle/first_zero.obn	
+sema	rattle__first_zero_bad	examples/rattle/first_zero_bad.obn	
+sema	rattle__huffman	examples/rattle/huffman.obn	
+sema	rattle__huffman_bad	examples/rattle/huffman_bad.obn	
+sema	rattle__inflate	examples/rattle/inflate.obn	
+sema	rattle__inflate_bad	examples/rattle/inflate_bad.obn	
+sema	bad__after_end	tests/parse_bad/after_end.obn	
+sema	bad__annotation_repr	tests/parse_bad/annotation_repr.obn	
+sema	bad__anon_array_param	tests/parse_bad/anon_array_param.obn	
+sema	bad__anon_record_param	tests/parse_bad/anon_record_param.obn	
+sema	bad__assert_two_args	tests/parse_bad/assert_two_args.obn	
+sema	bad__bad_char	tests/parse_bad/bad_char.obn	
+sema	bad__bad_hex	tests/parse_bad/bad_hex.obn	
+sema	bad__bad_number	tests/parse_bad/bad_number.obn	
+sema	bad__case_else	tests/parse_bad/case_else.obn	
+sema	bad__char_out_of_range	tests/parse_bad/char_out_of_range.obn	
+sema	bad__char_repr	tests/parse_bad/char_repr.obn	
+sema	bad__early_return	tests/parse_bad/early_return.obn	
+sema	bad__end_name_mismatch	tests/parse_bad/end_name_mismatch.obn	
+sema	bad__expected_expression	tests/parse_bad/expected_expression.obn	
+sema	bad__expected_type	tests/parse_bad/expected_type.obn	
+sema	bad__for_annotation	tests/parse_bad/for_annotation.obn	
+sema	bad__function_without_return	tests/parse_bad/function_without_return.obn	
+sema	bad__implication_in_code	tests/parse_bad/implication_in_code.obn	
+sema	bad__import_in_proc	tests/parse_bad/import_in_proc.obn	
+sema	bad__loop_bad_clause	tests/parse_bad/loop_bad_clause.obn	
+sema	bad__loop_bad_expr	tests/parse_bad/loop_bad_expr.obn	
+sema	bad__loop_empty_clause	tests/parse_bad/loop_empty_clause.obn	
+sema	bad__loop_two_decreases	tests/parse_bad/loop_two_decreases.obn	
+sema	bad__missing_semicolon	tests/parse_bad/missing_semicolon.obn	
+sema	bad__module_decl_token	tests/parse_bad/module_decl_token.obn	
+sema	bad__module_end_mismatch	tests/parse_bad/module_end_mismatch.obn	
+sema	bad__old_in_code	tests/parse_bad/old_in_code.obn	
+sema	bad__quantifier_bad	tests/parse_bad/quantifier_bad.obn	
+sema	bad__quoted_ident	tests/parse_bad/quoted_ident.obn	
+sema	bad__real_lit_print	tests/parse_bad/real_lit_print.obn	
+sema	bad__record_field	tests/parse_bad/record_field.obn	
+sema	bad__return_in_proper	tests/parse_bad/return_in_proper.obn	
+sema	bad__set_lit_print	tests/parse_bad/set_lit_print.obn	
+sema	bad__stmt_no_separator	tests/parse_bad/stmt_no_separator.obn	
+sema	bad__stray_annotation	tests/parse_bad/stray_annotation.obn	
+sema	bad__tag_with_number	tests/parse_bad/tag_with_number.obn	
+sema	bad__type_bound	tests/parse_bad/type_bound.obn	
+sema	bad__unknown_tag	tests/parse_bad/unknown_tag.obn	
+sema	bad__unterminated_annotation	tests/parse_bad/unterminated_annotation.obn	
+sema	bad__unterminated_comment	tests/parse_bad/unterminated_comment.obn	
+sema	bad__unterminated_string	tests/parse_bad/unterminated_string.obn	
+sema	bad__with_stmt	tests/parse_bad/with_stmt.obn	
+sema	sema__annotation_no_keyword	tests/sema_bad/annotation_no_keyword.obn	
+sema	sema__arg_count	tests/sema_bad/arg_count.obn	
+sema	sema__array_negative	tests/sema_bad/array_negative.obn	
+sema	sema__assert_tagged_loop_invariant	tests/sema_bad/assert_tagged_loop_invariant.obn	
+sema	sema__base_not_record	tests/sema_bad/base_not_record.obn	
+sema	sema__call_invariant_through_field	tests/sema_bad/call_invariant_through_field.obn	
+sema	sema__const_call	tests/sema_bad/const_call.obn	
+sema	sema__const_chr_range	tests/sema_bad/const_chr_range.obn	
+sema	sema__const_compare_kinds	tests/sema_bad/const_compare_kinds.obn	
+sema	sema__const_div_zero	tests/sema_bad/const_div_zero.obn	
+sema	sema__const_set_range	tests/sema_bad/const_set_range.obn	
+sema	sema__const_unknown	tests/sema_bad/const_unknown.obn	
+sema	sema__definition_module_interface_pass	tests/sema_bad/definition_module_interface_pass.obn	
+sema	sema__duplicate_decl	tests/sema_bad/duplicate_decl.obn	
+sema	sema__duplicate_field	tests/sema_bad/duplicate_field.obn	
+sema	sema__duplicate_param	tests/sema_bad/duplicate_param.obn	
+sema	sema__field_x_already_inherited	tests/sema_bad/field_x_already_inherited.obn	
+sema	sema__ghost_bad_link	tests/sema_bad/ghost_bad_link.obn	
+sema	sema__ghost_used_by_code	tests/sema_bad/ghost_used_by_code.obn	
+sema	sema__helper_must_have_requires	tests/sema_bad/helper_must_have_requires.obn	
+sema	sema__helper_must_terminate_its	tests/sema_bad/helper_must_terminate_its.obn	
+sema	sema__helper_pure_assigns_something	tests/sema_bad/helper_pure_assigns_something.obn	
+sema	sema__helper_pure_calls_which	tests/sema_bad/helper_pure_calls_which.obn	
+sema	sema__helper_pure_reads_g	tests/sema_bad/helper_pure_reads_g.obn	
+sema	sema__helper_pure_uses_system	tests/sema_bad/helper_pure_uses_system.obn	
+sema	sema__helper_pure_var_parameter	tests/sema_bad/helper_pure_var_parameter.obn	
+sema	sema__helper_recursive_directly_or	tests/sema_bad/helper_recursive_directly_or.obn	
+sema	sema__invariant_annotation_on_only	tests/sema_bad/invariant_annotation_on_only.obn	
+sema	sema__invariant_procedure_nope_type	tests/sema_bad/invariant_procedure_nope_type.obn	
+sema	sema__invariant_procedure_rinv_must	tests/sema_bad/invariant_procedure_rinv_must.obn	
+sema	sema__invariant_procedure_rinv_must_2	tests/sema_bad/invariant_procedure_rinv_must_2.obn	
+sema	sema__invariant_two_links	tests/sema_bad/invariant_two_links.obn	
+sema	sema__local_in_requires	tests/sema_bad/local_in_requires.obn	
+sema	sema__local_shadow	tests/sema_bad/local_shadow.obn	
+sema	sema__nested_unsupported_parent	tests/sema_bad/nested_unsupported_parent.obn	
+sema	sema__object_invariant_pointer_record	tests/sema_bad/object_invariant_pointer_record.obn	
+sema	sema__old_allowed_requires	tests/sema_bad/old_allowed_requires.obn	
+sema	sema__open_array_var	tests/sema_bad/open_array_var.obn	
+sema	sema__pointer_to_int	tests/sema_bad/pointer_to_int.obn	
+sema	sema__procvar_args	tests/sema_bad/procvar_args.obn	
+sema	sema__proper_in_expr	tests/sema_bad/proper_in_expr.obn	
+sema	sema__quant_body_not_bool	tests/sema_bad/quant_body_not_bool.obn	
+sema	sema__quantifier_variable_collides_with	tests/sema_bad/quantifier_variable_collides_with.obn	
+sema	sema__reach_expects_x_y	tests/sema_bad/reach_expects_x_y.obn	
+sema	sema__recursive_specification_function_supported	tests/sema_bad/recursive_specification_function_supported.obn	
+sema	sema__result_allowed_ensures	tests/sema_bad/result_allowed_ensures.obn	
+sema	sema__shadow_predeclared	tests/sema_bad/shadow_predeclared.obn	
+sema	sema__spec_arg_type	tests/sema_bad/spec_arg_type.obn	
+sema	sema__specification_function_collides_with	tests/sema_bad/specification_function_collides_with.obn	
+sema	sema__specification_function_declarations_are	tests/sema_bad/specification_function_declarations_are.obn	
+sema	sema__system_adr_allowed_specifications	tests/sema_bad/system_adr_allowed_specifications.obn	
+sema	sema__system_imported_this_module	tests/sema_bad/system_imported_this_module.obn	
+sema	sema__undefined_procedure	tests/sema_bad/undefined_procedure.obn	
+sema	sema__unknown_identifier_g_definition	tests/sema_bad/unknown_identifier_g_definition.obn	
+sema	sema__unknown_identifier_y_module	tests/sema_bad/unknown_identifier_y_module.obn	
+sema	sema__unknown_pointer_base_type	tests/sema_bad/unknown_pointer_base_type.obn	
+sema	sema__unknown_type	tests/sema_bad/unknown_type.obn	
+sema	sema__unsupported_clause_requires_module	tests/sema_bad/unsupported_clause_requires_module.obn	
+sema	sema__unsupported_helper_shape_supported	tests/sema_bad/unsupported_helper_shape_supported.obn	
+sema	sema__unsupported_keyword	tests/sema_bad/unsupported_keyword.obn	
+sema	sema__user_defined_function_calls	tests/sema_bad/user_defined_function_calls.obn	
+sema	sema__var_arg_not_designator	tests/sema_bad/var_arg_not_designator.obn	
+sema	layer__texts	tests/sema/Texts.obn	--annotations corpus_layer/Texts.ann
+sema	layer__nope	tests/sema/LayerNope.obn	--annotations tests/sema/LayerNope.ann
+sema	layer__files	tests/sema/UseFiles.obn	--stubs tests/sema/stubs --annotations tests/sema/UseFiles.ann
+sema	layer__files_dir	tests/sema/UseFiles.obn	--stubs tests/sema/stubs --annotations tests/sema
+sema	stub__display	tests/sema/UseDisplay.obn	--stubs corpus_layer/stubs/po
+sema	stub__readonly	tests/sema/ReadOnly.obn	--stubs corpus_layer/stubs/po
+sema	stub__classformat	tests/sema/UseCF.obn	--stubs corpus_layer/stubs/oberonc
+sema	stub__none	tests/sema/UseDisplay.obn	
+instrument	examples__arrays	examples/arrays.obn	
+instrument	examples__bad	examples/bad.obn	
+instrument	examples__bad_invariant	examples/bad_invariant.obn	
+instrument	examples__bad_loop	examples/bad_loop.obn	
+instrument	examples__binary_search_spec	examples/binary_search_spec.obn	
+instrument	examples__bounded_buffer	examples/bounded_buffer.obn	
+instrument	examples__calls	examples/calls.obn	
+instrument	examples__control_flow	examples/control_flow.obn	
+instrument	examples__dynamic_dispatch	examples/dynamic_dispatch.obn	
+instrument	examples__fn_calls	examples/fn_calls.obn	
+instrument	examples__function	examples/function.obn	
+instrument	examples__globals	examples/globals.obn	
+instrument	examples__list_reach	examples/list_reach.obn	
+instrument	examples__loop	examples/loop.obn	
+instrument	examples__owned_ring	examples/owned_ring.obn	
+instrument	examples__piece_ring	examples/piece_ring.obn	
+instrument	examples__record_arrays	examples/record_arrays.obn	
+instrument	examples__ring	examples/ring.obn	
+instrument	examples__ring_invariant	examples/ring_invariant.obn	
+instrument	examples__system_memory	examples/system_memory.obn	
+instrument	examples__text_objects	examples/text_objects.obn	
+instrument	pure__adler32	examples/pure/adler32.obn	
+instrument	pure__arrays	examples/pure/arrays.obn	
+instrument	pure__bounded_buffer	examples/pure/bounded_buffer.obn	
+instrument	pure__calls	examples/pure/calls.obn	
+instrument	pure__first_zero	examples/pure/first_zero.obn	
+instrument	pure__function	examples/pure/function.obn	
+instrument	pure__globals	examples/pure/globals.obn	
+instrument	pure__huffman	examples/pure/huffman.obn	
+instrument	pure__inflate	examples/pure/inflate.obn	
+instrument	pure__loop	examples/pure/loop.obn	
+instrument	pure__ring_invariant	examples/pure/ring_invariant.obn	
+instrument	rattle__adler32	examples/rattle/adler32.obn	
+instrument	rattle__adler32_bad	examples/rattle/adler32_bad.obn	
+instrument	rattle__adler32_block_bad	examples/rattle/adler32_block_bad.obn	
+instrument	rattle__first_zero	examples/rattle/first_zero.obn	
+instrument	rattle__first_zero_bad	examples/rattle/first_zero_bad.obn	
+instrument	rattle__huffman	examples/rattle/huffman.obn	
+instrument	rattle__huffman_bad	examples/rattle/huffman_bad.obn	
+instrument	rattle__inflate	examples/rattle/inflate.obn	
+instrument	rattle__inflate_bad	examples/rattle/inflate_bad.obn	
+instrument	instr__array_eq	tests/instrument/array_eq.obn	
+instrument	instr__bad_old_type	tests/instrument/bad_old_type.obn	
+instrument	instr__exit	tests/instrument/exit.obn	
+instrument	instr__many	tests/instrument/many.obn	
+instrument	instr__max	tests/instrument/max.obn	
+instrument	instr__nested_old	tests/instrument/nested_old.obn	
+instrument	instr__nil_req	tests/instrument/nil_req.obn	
+instrument	instr__old_in_requires	tests/instrument/old_in_requires.obn	
+instrument	instr__old_result	tests/instrument/old_result.obn	
+instrument	instr__open_array	tests/instrument/open_array.obn	
+instrument	instr__quantified	tests/instrument/quantified.obn	
+instrument	instr__record_old	tests/instrument/record_old.obn	
+instrument	instr__result_in_requires	tests/instrument/result_in_requires.obn	
+instrument	instr__simple	tests/instrument/simple.obn	
+instrument	instr__system_old	tests/instrument/system_old.obn	
+smt	examples__arrays	examples/arrays.obn	
+verdict	examples__arrays	examples/arrays.obn	
+smt	examples__bad	examples/bad.obn	
+verdict	examples__bad	examples/bad.obn	
+smt	examples__bad_invariant	examples/bad_invariant.obn	
+verdict	examples__bad_invariant	examples/bad_invariant.obn	
+smt	examples__bad_loop	examples/bad_loop.obn	
+verdict	examples__bad_loop	examples/bad_loop.obn	
+smt	examples__binary_search_spec	examples/binary_search_spec.obn	
+verdict	examples__binary_search_spec	examples/binary_search_spec.obn	
+smt	examples__bounded_buffer	examples/bounded_buffer.obn	
+verdict	examples__bounded_buffer	examples/bounded_buffer.obn	
+smt	examples__calls	examples/calls.obn	
+verdict	examples__calls	examples/calls.obn	
+smt	examples__control_flow	examples/control_flow.obn	
+verdict	examples__control_flow	examples/control_flow.obn	
+smt	examples__dynamic_dispatch	examples/dynamic_dispatch.obn	
+verdict	examples__dynamic_dispatch	examples/dynamic_dispatch.obn	
+smt	examples__fn_calls	examples/fn_calls.obn	
+verdict	examples__fn_calls	examples/fn_calls.obn	
+smt	examples__function	examples/function.obn	
+verdict	examples__function	examples/function.obn	
+smt	examples__globals	examples/globals.obn	
+verdict	examples__globals	examples/globals.obn	
+smt	examples__list_reach	examples/list_reach.obn	
+verdict	examples__list_reach	examples/list_reach.obn	
+smt	examples__loop	examples/loop.obn	
+verdict	examples__loop	examples/loop.obn	
+smt	examples__owned_ring	examples/owned_ring.obn	
+verdict	examples__owned_ring	examples/owned_ring.obn	
+smt	examples__piece_ring	examples/piece_ring.obn	
+verdict	examples__piece_ring	examples/piece_ring.obn	
+smt	examples__record_arrays	examples/record_arrays.obn	
+verdict	examples__record_arrays	examples/record_arrays.obn	
+smt	examples__ring	examples/ring.obn	
+verdict	examples__ring	examples/ring.obn	
+smt	examples__ring_invariant	examples/ring_invariant.obn	
+verdict	examples__ring_invariant	examples/ring_invariant.obn	
+smt	examples__system_memory	examples/system_memory.obn	
+verdict	examples__system_memory	examples/system_memory.obn	
+smt	examples__text_objects	examples/text_objects.obn	
+verdict	examples__text_objects	examples/text_objects.obn	
+smt	pure__adler32	examples/pure/adler32.obn	--pure
+verdict	pure__adler32	examples/pure/adler32.obn	--pure
+smt	pure__arrays	examples/pure/arrays.obn	--pure
+verdict	pure__arrays	examples/pure/arrays.obn	--pure
+smt	pure__bounded_buffer	examples/pure/bounded_buffer.obn	--pure
+verdict	pure__bounded_buffer	examples/pure/bounded_buffer.obn	--pure
+smt	pure__calls	examples/pure/calls.obn	--pure
+verdict	pure__calls	examples/pure/calls.obn	--pure
+smt	pure__first_zero	examples/pure/first_zero.obn	--pure
+verdict	pure__first_zero	examples/pure/first_zero.obn	--pure
+smt	pure__function	examples/pure/function.obn	--pure
+verdict	pure__function	examples/pure/function.obn	--pure
+smt	pure__globals	examples/pure/globals.obn	--pure
+verdict	pure__globals	examples/pure/globals.obn	--pure
+smt	pure__huffman	examples/pure/huffman.obn	--pure
+verdict	pure__huffman	examples/pure/huffman.obn	--pure
+smt	pure__inflate	examples/pure/inflate.obn	--pure
+verdict	pure__inflate	examples/pure/inflate.obn	--pure
+smt	pure__loop	examples/pure/loop.obn	--pure
+verdict	pure__loop	examples/pure/loop.obn	--pure
+smt	pure__ring_invariant	examples/pure/ring_invariant.obn	--pure
+verdict	pure__ring_invariant	examples/pure/ring_invariant.obn	--pure
+smt	rattle__adler32	examples/rattle/adler32.obn	--check-overflow
+verdict	rattle__adler32	examples/rattle/adler32.obn	--check-overflow
+smt	rattle__adler32_bad	examples/rattle/adler32_bad.obn	--check-overflow
+verdict	rattle__adler32_bad	examples/rattle/adler32_bad.obn	--check-overflow
+smt	rattle__adler32_block_bad	examples/rattle/adler32_block_bad.obn	--check-overflow
+verdict	rattle__adler32_block_bad	examples/rattle/adler32_block_bad.obn	--check-overflow
+smt	rattle__first_zero	examples/rattle/first_zero.obn	--check-overflow
+verdict	rattle__first_zero	examples/rattle/first_zero.obn	--check-overflow
+smt	rattle__first_zero_bad	examples/rattle/first_zero_bad.obn	--check-overflow
+verdict	rattle__first_zero_bad	examples/rattle/first_zero_bad.obn	--check-overflow
+smt	rattle__huffman	examples/rattle/huffman.obn	--check-overflow
+verdict	rattle__huffman	examples/rattle/huffman.obn	--check-overflow
+smt	rattle__huffman_bad	examples/rattle/huffman_bad.obn	--check-overflow
+verdict	rattle__huffman_bad	examples/rattle/huffman_bad.obn	--check-overflow
+smt	rattle__inflate	examples/rattle/inflate.obn	--check-overflow
+verdict	rattle__inflate	examples/rattle/inflate.obn	--check-overflow
+smt	rattle__inflate_bad	examples/rattle/inflate_bad.obn	--check-overflow
+verdict	rattle__inflate_bad	examples/rattle/inflate_bad.obn	--check-overflow
+safety	safety__OberoncStrings	tests/safety/OberoncStrings.Mod	--safety --show-proved
+safety	safety__ObncStrings	tests/safety/ObncStrings.obn	--safety --show-proved
+safety	safety__S	tests/safety/S.obn	--safety --show-proved
+safety	safety__T	tests/safety/T.obn	--safety --show-proved
+bitvec	examples__arrays	examples/arrays.obn	--bitvec
+bitvec	examples__bad	examples/bad.obn	--bitvec
+bitvec	examples__bad_invariant	examples/bad_invariant.obn	--bitvec
+bitvec	examples__bad_loop	examples/bad_loop.obn	--bitvec
+bitvec	examples__binary_search_spec	examples/binary_search_spec.obn	--bitvec
+bitvec	examples__bounded_buffer	examples/bounded_buffer.obn	--bitvec
+bitvec	examples__calls	examples/calls.obn	--bitvec
+bitvec	examples__control_flow	examples/control_flow.obn	--bitvec
+bitvec	examples__dynamic_dispatch	examples/dynamic_dispatch.obn	--bitvec
+bitvec	examples__fn_calls	examples/fn_calls.obn	--bitvec
+bitvec	examples__function	examples/function.obn	--bitvec
+bitvec	examples__globals	examples/globals.obn	--bitvec
+bitvec	examples__list_reach	examples/list_reach.obn	--bitvec
+bitvec	examples__loop	examples/loop.obn	--bitvec
+bitvec	examples__piece_ring	examples/piece_ring.obn	--bitvec
+bitvec	examples__record_arrays	examples/record_arrays.obn	--bitvec
+bitvec	examples__ring	examples/ring.obn	--bitvec
+bitvec	examples__ring_invariant	examples/ring_invariant.obn	--bitvec
+bitvec	examples__system_memory	examples/system_memory.obn	--bitvec
+bitvec	examples__text_objects	examples/text_objects.obn	--bitvec
+proof	examples__binary_search_spec	examples/binary_search_spec.obn	
+proof	rattle__first_zero	examples/rattle/first_zero.obn	--check-overflow
+proof	rattle__first_zero_bad	examples/rattle/first_zero_bad.obn	--check-overflow
+proof	rattle__inflate	examples/rattle/inflate.obn	--check-overflow
+proof	rattle__inflate_bad	examples/rattle/inflate_bad.obn	--check-overflow
+certify	examples__arrays	examples/arrays.obn	
+certify	examples__bad	examples/bad.obn	
+certify	examples__binary_search_spec	examples/binary_search_spec.obn	
+certify	examples__bounded_buffer	examples/bounded_buffer.obn	
+certify	examples__control_flow	examples/control_flow.obn	
+certify	examples__loop	examples/loop.obn	
+certify	examples__ring_invariant	examples/ring_invariant.obn	
+certify	examples__system_memory	examples/system_memory.obn	
+certify	pure__bounded_buffer	examples/pure/bounded_buffer.obn	--pure
+certify	rattle__first_zero	examples/rattle/first_zero.obn	--check-overflow
+bbcase	stages__text_broken	tests/bb_cases/text_broken.obn	
+bbcase	stages__ring_broken	tests/bb_cases/ring_broken.obn	
+bbcase	stages__scope_reach	tests/bb_cases/scope_reach.obn	
+bbcase	lang__set_ops	tests/bb_cases/set_ops.obn	
+bbcase	lang__real_ops	tests/bb_cases/real_ops.obn	
+bbcase	lang__strings	tests/bb_cases/strings.obn	
+bbcase	lang__system_val	tests/bb_cases/system_val.obn	
+bbcase	lang__stub_use	tests/bb_cases/stub_use.obn	--stubs tests/bb_cases/stubs

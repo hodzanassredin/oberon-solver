@@ -1,0 +1,14 @@
+{
+ "file": "examples/cp/misplaced_inv.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 8,
+   "col": 3
+  }
+ ]
+}

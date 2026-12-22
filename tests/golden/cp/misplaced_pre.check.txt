@@ -1,0 +1,1 @@
+examples/cp/misplaced_pre.cp:9:3: error: precondition ASSERT (trap code 21) must be one of the leading statements of the procedure body

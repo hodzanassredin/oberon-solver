@@ -1,0 +1,27 @@
+{
+  "status": "proved",
+  "method": "agent+kernel",
+  "attempts": 1,
+  "cached": false,
+  "message": "",
+  "classification": {
+    "method": "agent",
+    "reason": "the goal or an assumption contains quantifiers after unfolding definitions"
+  },
+  "smt_checks": 1,
+  "proof_nodes": 3,
+  "proof": {
+    "node": "forall_intro",
+    "name": "x_c_0",
+    "body": {
+      "node": "implies_intro",
+      "name": "h_0",
+      "body": {
+        "node": "smt",
+        "using": [
+          "h_0"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# Ворота CP без Python (M9, docs/adr/0011-m8-m9-cp-dialect-retire-python.md).
+#
+#   scripts/gate.sh            # всё: setup, Unit, эталоны, команды CLI, M8 (--dialect cp), OBNC
+#   OBV_GATE_SKIP_OBNC=1 scripts/gate.sh   # без scripts/check_obnc.sh (нет obnc)
+#
+# Эталоны — только файлы в tests/golden (заморожены scripts/freeze_goldens.py
+# из Python; список случаев — tests/golden/manifest.tsv). Сверка:
+#   print/sema/instrument/smt/bbcase-smt — байт в байт (cmp);
+#   verdict/bitvec/bbcase/proof/safety/cp — Obv_devGolden.Match (правило golden_matches);
+#   prove — stdout, код выхода и файл кэша байт в байт (tests/golden/prove/steps.sh);
+#   certify — строка "certify" (нужен cvc5, иначе SKIP).
+# Нужны: bash, coreutils, sed, grep, cmp, BlackBox (bin/obv setup), z3 (vendor/z3-root —
+# версия z3 входит в файлы кэша), для OBNC — obnc и cc. Python не нужен.
+# Код выхода: 0 — всё зелёное, 1 — есть расхождения.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 2
+OBV="$ROOT/bin/obv"
+G="$ROOT/tests/golden"
+VZ3="$ROOT/vendor/z3-root/usr/bin/z3"
+if [ -z "${OBV_Z3:-}" ] && [ -x "$VZ3" ]; then export OBV_Z3="$VZ3"; fi
+T="$(mktemp -d "${TMPDIR:-/tmp}/obv-gate.XXXXXX")"
+trap 'rm -rf "$T"' EXIT
+fail=0
+section() { printf '\n== %s\n' "$*"; }
+bad() { echo "FAIL $*"; fail=1; }
+
+if command -v python3 >/dev/null 2>&1 || command -v python >/dev/null 2>&1; then
+	echo "gate: note: python is on PATH (not used by the gate)"
+else
+	echo "gate: python is not on PATH"
+fi
+
+section "setup"
+"$OBV" setup || { bad setup; exit 1; }
+
+section "Unit (bin/obv test)"
+"$OBV" test >"$T/unit.log" 2>&1; rc=$?
+grep '^== Unit:' "$T/unit.log" || true
+[ $rc -eq 0 ] || { tail -30 "$T/unit.log"; bad "unit tests (rc $rc)"; }
+
+# --- эталоны по манифесту ---------------------------------------------------
+absflags() {
+	# --stubs/--annotations X -> абсолютный путь
+	local out="" prev=""
+	for f in $1; do
+		case "$prev" in --stubs|--annotations) f="$ROOT/$f";; esac
+		out="$out $f"; prev="$f"
+	done
+	printf '%s' "$out"
+}
+
+declare -A CMDS
+declare -a MATCH
+declare -a CMPS
+add() { CMDS[$1]+="$2"$'\n'; }
+while IFS=$'\t' read -r kind key path flags; do
+	case "$kind" in ''|'#'*) continue;; esac
+	src="$ROOT/$path"; af="$(absflags "$flags")"
+	case "$kind" in
+		print) mkdir -p "$T/print"
+			add print "ObvCli.Print $src $T/print/$key.txt"
+			CMPS+=("$G/print/$key.txt $T/print/$key.txt");;
+		sema) mkdir -p "$T/sema"
+			add sema "ObvCli.Check $src $T/sema/$key.txt$af"
+			CMPS+=("$G/semantics/$key.txt $T/sema/$key.txt");;
+		instrument) mkdir -p "$T/instr"
+			add instrument "ObvInstrument.Run $src $T/instr/$key.txt"
+			CMPS+=("$G/instrument/$key.txt $T/instr/$key.txt");;
+		smt) mkdir -p "$T/smt"
+			add smt "ObvCli.Verify $src $T/smt/$key.smt2 $path$af --smt"
+			CMPS+=("$G/smt/$key.smt2 $T/smt/$key.smt2");;
+		verdict) mkdir -p "$T/verdict"
+			add verdict "ObvCli.Verify $src $T/verdict/$key.json $path$af"
+			MATCH+=("json verdict:$key $G/$key.json $T/verdict/$key.json");;
+		safety) mkdir -p "$T/safety"
+			add safety "ObvCli.Verify $src $T/safety/$key.txt $path$af"
+			MATCH+=("safety safety:$key $G/safety/$key.json $T/safety/$key.txt");;
+		bitvec) mkdir -p "$T/bitvec"
+			add bitvec "ObvCli.Verify $src $T/bitvec/$key.json $path$af"
+			MATCH+=("json bitvec:$key $G/bitvec/$key.json $T/bitvec/$key.json");;
+		proof) mkdir -p "$T/proof"
+			add proof "ObvCli.Verify $src $T/proof/$key.json x$af --reasons"
+			MATCH+=("proof proof:$key $G/proof/$key.json $T/proof/$key.json");;
+		bbcase) mkdir -p "$T/bbcase"
+			add bbcase "ObvCli.Verify $src $T/bbcase/$key.json $path$af"
+			add bbcase "ObvCli.Verify $src $T/bbcase/$key.smt2 $path$af --smt"
+			CMPS+=("$G/bb_cases/$key.smt2 $T/bbcase/$key.smt2")
+			MATCH+=("bbcase bbcase:$key $G/bb_cases/$key.json $T/bbcase/$key.json");;
+		certify) printf '%s\t%s\t%s\n' "$key" "$path" "$flags" >>"$T/certify.tsv";;
+		*) bad "manifest: unknown kind $kind";;
+	esac
+done <"$G/manifest.tsv"
+
+for kind in print sema instrument smt verdict safety bitvec proof bbcase; do
+	[ -n "${CMDS[$kind]:-}" ] || continue
+	section "golden: $kind"
+	mapfile -t lines < <(printf '%s' "${CMDS[$kind]}")
+	"$OBV" run "${lines[@]}" >"$T/$kind.log" 2>&1; rc=$?
+	if [ $rc -ne 0 ] && [ $rc -ne 1 ] && [ $rc -ne 2 ]; then tail -20 "$T/$kind.log"; bad "$kind: bin/obv run rc $rc"; fi
+	echo "${#lines[@]} commands, rc $rc"
+done
+
+section "golden: byte-identical files"
+n=0; d=0
+for pair in "${CMPS[@]}"; do
+	set -- $pair; n=$((n + 1))
+	if ! cmp -s "$1" "$2"; then d=$((d + 1)); bad "differs: ${1#$ROOT/}"; fi
+done
+echo "$n files, $d differ"
+
+# --- M8: --dialect cp (эталоны CP, tests/golden/cp) ---------------------------
+section "M8: --dialect cp"
+mkdir -p "$T/cp"
+for f in examples/cp/*.cp tests/cp_real/*.cp; do
+	stem="$(basename "$f" .cp)"
+	"$OBV" verify "$f" >"$T/cp/$stem.json" 2>/dev/null
+	echo "$?" >"$T/cp/$stem.rc"
+	"$OBV" check "$f" >"$T/cp/$stem.check.txt" 2>&1
+	MATCH+=("json cp:$stem $G/cp/$stem.json $T/cp/$stem.json")
+	cmp -s "$G/cp/$stem.rc" "$T/cp/$stem.rc" || bad "cp: exit code of $f: $(cat "$T/cp/$stem.rc") != $(cat "$G/cp/$stem.rc")"
+	cmp -s "$G/cp/$stem.check.txt" "$T/cp/$stem.check.txt" || bad "cp: bin/obv check $f differs"
+done
+# O7-режим не принимает ASSERT с кодом
+"$OBV" check examples/cp/Counter.cp --dialect o7 >/dev/null 2>"$T/cp/o7.err"
+grep -q "Oberon-07 ASSERT takes exactly one argument" "$T/cp/o7.err" || bad "cp: --dialect o7 accepts ASSERT(c, n)"
+
+section "golden: JSON (Obv_devGolden.Match)"
+mcmds=()
+for m in "${MATCH[@]}"; do mcmds+=("Obv_devGolden.Match $m"); done
+"$OBV" run "${mcmds[@]}" >"$T/match.log" 2>&1
+grep -c '^ok ' "$T/match.log" | sed 's/$/ match/'
+if grep '^DIFF ' "$T/match.log"; then fail=1; fi
+nm="$(grep -c '^ok \|^DIFF ' "$T/match.log")"
+[ "$nm" -eq "${#MATCH[@]}" ] || bad "Obv_devGolden.Match: $nm results for ${#MATCH[@]} cases"
+
+# --- prove (M7): замороженные выводы proof_cli ---------------------------------
+section "prove (tests/golden/prove)"
+P="$G/prove"
+declare -A PK=([goal114]=examples/binary_search_goal114.json)
+for p in "$P"/packets/*.json; do PK[$(basename "$p" .json)]="${p#$ROOT/}"; done
+cache="$T/prove-cache.json"
+np=0
+step() {
+	local sid="$1" packet="$2" cin="$3" need="$4"; shift 5
+	local args=("${PK[$packet]}" "$@")
+	case "$cin" in
+		-) ;;
+		new) rm -f "$cache"; args+=(--cache "$cache");;
+		*) cp "$P/$cin" "$cache"; args+=(--cache "$cache");;
+	esac
+	"$OBV" prove "${args[@]}" >"$T/$sid.out" 2>"$T/$sid.err"; echo "$?" >"$T/$sid.rc"
+	np=$((np + 1))
+	cmp -s "$P/$sid.out" "$T/$sid.out" || bad "prove $sid: stdout differs"
+	cmp -s "$P/$sid.rc" "$T/$sid.rc" || bad "prove $sid: exit $(cat "$T/$sid.rc") != $(cat "$P/$sid.rc")"
+	if [ "$cin" != - ]; then cmp -s "$P/$sid.cache-out.json" "$cache" || bad "prove $sid: cache file differs"; fi
+	if [ -n "$need" ]; then grep -qF "$need" "$T/$sid.err" || bad "prove $sid: no '$need' on stderr"; fi
+}
+. "$P/steps.sh"
+echo "$np steps"
+# агент в своей группе процессов: по тайм-ауту умирает вся группа
+marker="$T/grandchild.txt"
+"$OBV" prove "${PK[closed]}" --json --agent-cmd "(sleep 2; echo alive > $marker) & sleep 5" --agent-timeout-ms 300 >"$T/kill.out" 2>&1
+grep -q "agent timed out" "$T/kill.out" || bad "prove: agent timeout message"
+sleep 2.5
+[ ! -e "$marker" ] || bad "prove: agent process group survived the timeout"
+
+# --- certify (нужен cvc5) -------------------------------------------------------
+section "certify"
+if command -v cvc5 >/dev/null 2>&1 || [ -x "$HOME/.local/bin/cvc5" ] || [ -n "${CVC5:-}" ]; then
+	while IFS=$'\t' read -r key path flags; do
+		want="$(sed -n 's/^ *"summary": \(.*\)$/\1/p' "$G/certify/$key.json")"
+		# shellcheck disable=SC2086
+		got="$("$OBV" verify "$path" $flags --certify 2>/dev/null | sed -n 's/^ *"certify": \(.*\),\{0,1\}$/\1/p' | sed 's/,$//')"
+		[ "$got" = "$want" ] && echo "ok   certify:$key" || bad "certify:$key: $got != $want"
+	done <"$T/certify.tsv"
+else
+	echo "SKIP certify: cvc5 is not installed"
+fi
+
+# --- команды CLI ----------------------------------------------------------------
+section "CLI"
+expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }
+expect_rc 1 "$OBV" run ObvRun.Fail
+expect_rc 70 "$OBV" run ObvRun.Trap
+expect_rc 70 "$OBV" run NoSuchModule.Cmd
+expect_rc 1 "$OBV" --z3=/nonexistent/z3 z3
+expect_rc 0 "$OBV" z3; grep -q "z3: sat" "$T/cli.out" || bad "z3 smoke"
+expect_rc 0 "$OBV" print examples/loop.obn; cmp -s "$T/cli.out" "$G/print/examples__loop.txt" || bad "print examples/loop.obn"
+expect_rc 1 "$OBV" print tests/parse_bad/unknown_tag.obn
+grep -q "^tests/parse_bad/unknown_tag.obn:3:22: error: unknown ASSERT role tag" "$T/cli.err" || bad "print error format"
+expect_rc 2 "$OBV" instrument tests/instrument/open_array.obn
+[ "$(cat "$T/cli.err")" = "tests/instrument/open_array.obn:4:14: error: cannot snapshot an old expression of open-array type" ] || bad "instrument error format"
+expect_rc 0 "$OBV" check examples/loop.obn; cmp -s "$T/cli.out" "$G/semantics/examples__loop.txt" || bad "check examples/loop.obn"
+expect_rc 1 "$OBV" check tests/sema_bad/duplicate_decl.obn
+[ "$(cat "$T/cli.err")" = "tests/sema_bad/duplicate_decl.obn:3:5: error: duplicate declaration of 'n' in this scope" ] || bad "check error format"
+expect_rc 0 "$OBV" verify examples/loop.obn; cmp -s "$T/cli.out" "$G/examples__loop.json" || bad "verify examples/loop.obn"
+expect_rc 0 "$OBV" verify examples/pure/loop.obn --pure; cmp -s "$T/cli.out" "$G/pure__loop.json" || bad "verify --pure"
+expect_rc 2 "$OBV" verify tests/sema_bad/duplicate_decl.obn
+expect_rc 2 "$OBV" verify examples/loop.obn --bitvec --safety
+echo "done"
+
+# --- OBNC ---------------------------------------------------------------------
+section "OBNC (scripts/check_obnc.sh)"
+if [ -n "${OBV_GATE_SKIP_OBNC:-}" ]; then echo "SKIP (OBV_GATE_SKIP_OBNC)"
+else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; bad "check_obnc"; }
+	echo "$(grep -c '^PASS' "$T/obnc.log") PASS, $(grep -c '^FAIL' "$T/obnc.log") FAIL"
+fi
+
+section "result"
+if [ $fail -eq 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi
+exit $fail

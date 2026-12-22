@@ -10,36 +10,45 @@
 
 ## Быстрый старт
 
-Требуется Python 3.10+ (зависимостей от PyPI нет) и Z3.
+Основная реализация — Component Pascal в консольном BlackBox (`bb/Obv/Mod`,
+порт завершён: M0–M9, [docs/port/blackbox.md](docs/port/blackbox.md)); главный
+CLI — `bin/obv`. Нужны дерево BlackBox BB64LIN (`OBV_BB64`, см.
+`scripts/bb_setup.sh`) и Z3. Python для работы не нужен.
 
 ```sh
-# Вариант 1: локальная копия Z3 без root (Debian/Ubuntu)
-scripts/fetch_z3.sh
+scripts/fetch_z3.sh              # локальный Z3 в vendor/z3-root (или z3 на PATH, OBV_Z3=)
+bin/obv setup                    # мир BlackBox в .work/bb и компиляция модулей Obv
+bin/obv verify examples/ring.obn
+bin/obv verify examples/loop.obn
+bin/obv verify examples/bad.obn          # код 1 и непройденные обязательства
+bin/obv verify examples/pure/loop.obn --pure
+bin/obv verify examples/rattle/adler32.obn --check-overflow
+bin/obv verify examples/ring.obn --bitvec
+bin/obv verify examples/loop.obn --safety
+bin/obv verify examples/cp/Counter.cp    # Component Pascal: роли по кодам ASSERT (--dialect cp)
+bin/obv check examples/loop.obn          # разбор и семантика
+bin/obv print examples/loop.obn          # печать разобранного модуля
 
-# Вариант 2: системный Z3 на PATH или Z3=/path/to/z3
-python3 -m oberon_verifier examples/ring.obn
-```
-
-Другие примеры:
-
-```sh
-python3 -m oberon_verifier examples/loop.obn
-python3 -m oberon_verifier examples/system_memory.obn
-python3 -m oberon_verifier examples/binary_search_spec.obn
-python3 -m oberon_verifier examples/bad.obn        # вернёт код 1 и контрпримеры
-python3 -m oberon_verifier --quiet examples/ring.obn
-python3 -m oberon_verifier --timeout-ms 2000 file.obn
-python3 -m oberon_verifier --bitvec 32 examples/ring.obn
-
-# сгенерировать исходник с рантайм-ASSERT из аннотаций и проверить его
-python3 -m oberon_verifier.instrument_cli examples/ring.obn -o /tmp/ring_rt.obn
-python3 -m oberon_verifier /tmp/ring_rt.obn
+# рантайм-ASSERT из аннотаций
+bin/obv instrument examples/ring.obn -o /tmp/ring_rt.obn
 
 # Фаза 3: доказательство цели с кванторами через handoff packet
-python3 -m oberon_verifier.proof_cli examples/binary_search_goal114.json
-python3 -m oberon_verifier.proof_cli examples/binary_search_goal114.json \
-        --cache .proof-cache.json --proof-out proof114.json
+bin/obv prove examples/binary_search_goal114.json
+bin/obv prove examples/binary_search_goal114.json --cache .proof-cache.json --proof-out proof114.json
+
+scripts/gate.sh                  # ворота: Unit-тесты CP, все эталоны, CLI, OBNC — без Python
 ```
+
+Вывод `bin/obv verify` — JSON (вердикт по каждому обязательству); `--safety`
+печатает текстовый отчёт.
+
+**Python — эталонная (legacy) реализация.** Пакет `oberon_verifier/`, его
+unittest-тесты и `scripts/golden.py`/`scripts/freeze_goldens.py` остаются в
+репозитории как эталон, из которого заморожены файлы `tests/golden`
+(ADR [0011](docs/adr/0011-m8-m9-cp-dialect-retire-python.md)). В пути исполнения и в
+воротах их нет. Описание ниже местами приводит команды Python
+(`python3 -m oberon_verifier FILE`, `... .instrument_cli`, `... .proof_cli`):
+им соответствуют `bin/obv verify`, `bin/obv instrument`, `bin/obv prove`.
 
 Демо «порты Rattle» (Adler-32, first_zero, Huffman next_code, inflate
 фиксированного блока) — [docs/demos/rattle.md](docs/demos/rattle.md).
@@ -136,10 +145,32 @@ Oberon-07:
   для того, что код не выражает (кванторы).  У `FOR` аннотации головы нет:
   он завершается по построению, а его инвариант диапазона добавляется
   автоматически (явная роль, без trap-кодов).
-- Второй источник (не реализован, шов в `roles.py`): Component Pascal /
-  BlackBox, где роль берётся из кода `ASSERT` по конвенции BlackBox
-  (предусловия 20–59, постусловия 60–99, инварианты 100–120).  Поле
-  `Assert.trap` оставлено для него.
+- Второй источник — Component Pascal / BlackBox (`ObvRolesCP`, M8, ниже).
+
+### Component Pascal: `--dialect cp`
+
+`bin/obv verify FILE.cp` (или `--dialect cp` для любого файла) читает роли из
+кода трапа `ASSERT(c, n)` по конвенции BlackBox:
+
+| код | роль | где допустим |
+|---|---|---|
+| 20–59 | предусловие | ведущие `ASSERT` тела процедуры |
+| 60–99 | постусловие | замыкающие `ASSERT` (перед финальным `RETURN`) |
+| 100–120 | инвариант | ведущие `ASSERT` тела цикла (инвариант цикла) или процедура `<T>Inv` из одних `ASSERT` (инвариант типа) |
+| прочие | проверка | где угодно (ведущий `ASSERT` цикла с таким кодом — проверка, не инвариант) |
+
+Код — положительный целый литерал; `ASSERT(c)` без кода — проверка (в начале
+тела цикла — инвариант, как в Oberon-07). Код вне своей позиции — ошибка
+с позицией (`precondition ASSERT (trap code 21) must be one of the leading
+statements of the procedure body`). Дальше работает конвейер `--pure`:
+`result` из `RETURN r`, снимки как `old`, вывод `decreases`; аннотации
+`(*@ *)` запрещены. В заголовке процедуры принимаются режимы CP `IN`
+(для верификатора — параметр-значение: CP запрещает запись в него) и `OUT`
+(как `VAR`). Остальной синтаксис CP (атрибуты записей, методы, `LONGINT`,
+досрочный `RETURN` и т.п.) не поддержан: вход — код в стиле CP на
+пересечении с Oberon-07 (решение — ADR 0011). Примеры и поломанные двойники
+— `examples/cp/`; настоящий модуль `CasChunk` из `active_bb` и разбор того,
+что пришлось в нём поменять, — `tests/cp_real/`.
 
 ### Чистый Oberon-07 без аннотаций: `--pure`
 
@@ -1156,8 +1187,15 @@ python3 -m oberon_verifier --certify [--certify-out DIR] examples/ring.obn
 ## Тесты
 
 ```sh
-python3 -m unittest discover -s tests -v
+scripts/gate.sh                          # основные ворота (CP, без Python)
+python3 -m unittest discover -s tests    # legacy: тесты эталонной реализации Python
 ```
+
+`scripts/gate.sh`: `bin/obv setup`, Unit-тесты CP (`bin/obv test`), сверка со
+всеми замороженными эталонами `tests/golden` (список случаев —
+`tests/golden/manifest.tsv`), выводы `bin/obv prove` и файлы кэша
+(`tests/golden/prove`), примеры `--dialect cp` (`tests/golden/cp`), коды выхода
+и форматы ошибок CLI, `scripts/check_obnc.sh`. Ниже — тесты legacy-Python:
 
 Тесты покрывают разбор, семантику, контракты, кольцевой буфер, циклы,
 вызовы процедур, открытые массивы, глобальные эффекты, чистые функции,
@@ -1179,7 +1217,14 @@ python3 -m unittest discover -s tests -v
 ## Структура
 
 ```
-oberon_verifier/
+bin/obv           главный CLI (консольный BlackBox)
+bb/Obv/Mod/       верификатор на Component Pascal (ObvO7Parse, ObvSema, ObvVc, ObvSmt, ObvEngine, ObvRolesCP, ...)
+bb/Obv_dev/Mod/   Unit-тесты CP и сверка эталонов (Obv_devGolden)
+scripts/gate.sh   ворота CP без Python
+tests/golden/     замороженные эталоны (manifest.tsv, prove/, bb_cases/, cp/)
+examples/cp/      примеры Component Pascal (--dialect cp) с поломанными двойниками
+tests/cp_real/    модуль CasChunk из active_bb (BSD-2) и его O7-совместимая правка
+oberon_verifier/  LEGACY: эталонная реализация на Python (ADR 0011)
   lexer.py        лексер и разбор комментариев-аннотаций
   parser.py       рекурсивный спуск; выражения контрактов (old/result/->)
   oberon_ast.py   AST

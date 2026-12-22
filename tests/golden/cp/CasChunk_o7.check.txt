@@ -1,0 +1,43 @@
+module CasChunk
+pure clause Cut 51 requires: (((beg >= 0) & (beg < end)) & (end <= LEN(data)))
+pure clause Cut 52 requires: (((p.min >= window) & (p.max >= p.min)) & (p.mask > 0))
+pure clause Cut 69 check: (((r > beg) & (r <= end)) & ((r - beg) <= p.max)) (mentions a value parameter that the body changes)
+pure loop Cut 62:4 [ - (h * m) | (h * m) -  | lim - i] chosen  - (h * m)
+import SYSTEM system
+const window: INTEGER = 48
+const seed: INTEGER = 314159265
+type Params = RECORD Params min: INTEGER; mask: INTEGER; max: INTEGER; END
+var t: ARRAY 256 OF SET
+var tOut: ARRAY 256 OF SET
+proc Default [exported] [entry]
+  param VAR p: Params
+  modifies: 
+proc Valid
+  param p: Params
+  result: BOOLEAN
+  modifies: 
+proc Cut [exported] [entry]
+  param data: ARRAY OF INTEGER
+  param beg: INTEGER
+  param end: INTEGER
+  param p: Params
+  result: INTEGER
+  local i: INTEGER
+  local lim: INTEGER
+  local b: INTEGER
+  local r: INTEGER
+  local h: SET
+  local m: SET
+  requires: (((beg >= 0) & (beg < end)) & (end <= LEN(data)))
+  requires: (((p.min >= window) & (p.max >= p.min)) & (p.mask > 0))
+  modifies: 
+  assert 51:3 precondition
+  assert 52:3 precondition
+  loop FOR 58:4 invariants 0
+  loop WHILE 62:4 invariants 0 decreases (-((h * m)))
+  assert 69:3 check
+proc Init
+  local i: INTEGER
+  local x: INTEGER
+  modifies: t, tOut
+  loop FOR 77:3 invariants 0

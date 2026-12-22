@@ -1,4 +1,11 @@
-"""Prototype verifier for a subset of Oberon-07."""
+"""LEGACY reference implementation of the Oberon-07 verifier (Python).
+
+The main implementation is Component Pascal in console BlackBox (bb/Obv/Mod,
+CLI bin/obv, gate scripts/gate.sh).  This package is kept as the reference
+from which the frozen goldens in tests/golden were produced
+(scripts/golden.py, scripts/freeze_goldens.py); it is not on the runtime path.
+See docs/adr/0011-m8-m9-cp-dialect-retire-python.md.
+"""
 
 
 

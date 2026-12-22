@@ -7,7 +7,7 @@ MODULE ObvPure;
 	как в verify_pure. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, ObvStubs, ObvSema, ObvSemDump,
-		ObvO7Parse, ObvPrinter;
+		ObvO7Parse, ObvPrinter, ObvRolesCP;
 
 	TYPE
 		Str = ObvStr.Str;
@@ -27,6 +27,10 @@ MODULE ObvPure;
 			ok: BOOLEAN;
 			reason: Str
 		END;
+
+	VAR
+		cpDialect*: BOOLEAN;	(** --dialect cp (M8): роли ведущих/замыкающих ASSERT — по кодам трапов (ObvRolesCP) *)
+		cpErr: ObvErrors.Error;
 
 	(* --- обходы -------------------------------------------------------- *)
 
@@ -489,7 +493,9 @@ MODULE ObvPure;
 		LOOP
 			IF i >= pd.body.len THEN EXIT END;
 			s := pd.body.Get(i)(A.Stmt);
-			IF s IS A.Assert THEN pre.Add(s); prefix.Add(s)
+			IF s IS A.Assert THEN
+				IF ~cpDialect OR (ObvRolesCP.Class(s(A.Assert).code) = ObvRolesCP.pre) THEN pre.Add(s) END;
+				prefix.Add(s)
 			ELSIF IsInvCall(s) THEN prefix.Add(s)
 			ELSIF (s IS A.Assign) & (s(A.Assign).target IS A.Ident) THEN
 				asg := s(A.Assign); name := asg.target(A.Ident).name;
@@ -521,7 +527,23 @@ MODULE ObvPure;
 		start := end;
 		WHILE (start > prefix.len) & ((pd.body.Get(start - 1) IS A.Assert) OR IsInvCall(pd.body.Get(start - 1)(A.Stmt))) DO DEC(start) END;
 		post := A.NewList();
-		FOR j := start TO end - 1 DO IF pd.body.Get(j) IS A.Assert THEN post.Add(pd.body.Get(j)) END END;
+		FOR j := start TO end - 1 DO
+			IF (pd.body.Get(j) IS A.Assert)
+				& (~cpDialect OR (ObvRolesCP.Class(pd.body.Get(j)(A.Assert).code) = ObvRolesCP.post)) THEN post.Add(pd.body.Get(j)) END
+		END;
+		IF cpDialect & (cpErr = NIL) THEN
+			(* позиции кодов пред- и постусловий (ADR 0011) *)
+			FOR j := 0 TO pd.body.len - 1 DO
+				IF (cpErr = NIL) & (pd.body.Get(j) IS A.Assert) THEN
+					a := pd.body.Get(j)(A.Assert);
+					IF (ObvRolesCP.Class(a.code) = ObvRolesCP.pre) & ~InList(pre, a) THEN
+						cpErr := ObvRolesCP.PosErr(a, "must be one of the leading statements of the procedure body")
+					ELSIF (ObvRolesCP.Class(a.code) = ObvRolesCP.post) & ~InList(post, a) THEN
+						cpErr := ObvRolesCP.PosErr(a, "must be one of the trailing statements of the procedure body (before the final RETURN)")
+					END
+				END
+			END
+		END;
 		mvp := C.NewSet(); others := WrittenRoots(c, pd.body, NIL);
 		FOR j := 0 TO valueParams.Slots() - 1 DO
 			IF valueParams.At(j, k, v, x) & others.Has(k^) THEN mvp.Put(k^, NIL) END
@@ -572,8 +594,9 @@ MODULE ObvPure;
 			lp: ObvSemDump.Loop; choice: LONGINT; key: ARRAY 16 OF CHAR; la: A.LoopAnnotation; e: A.Expr;
 			k: ObvMap.Key; v: ANYPTR; x: LONGINT;
 	BEGIN
-		err := NIL;
+		err := NIL; cpErr := NIL;
 		info := ObvSemDump.NewPureInfo(); c.info := info; c.sigs := ObvMap.New();
+		IF cpDialect THEN ObvRolesCP.Classify(m, err); IF err # NIL THEN RETURN END END;
 		inv := LinkInvariants(m, info);
 		procs := A.NewList(); AllProcs(m.procs, procs);
 		helpers := AssertCallees(m, procs);
@@ -588,6 +611,7 @@ MODULE ObvPure;
 			c.sigs.Put(pd.name^, fl)
 		END;
 		FOR i := 0 TO m.procs.len - 1 DO PurifyProc(c, m.procs.Get(i)(A.ProcDecl), globals, consts, inv, helpers) END;
+		IF cpErr # NIL THEN err := cpErr; RETURN END;
 		FOR i := 0 TO procs.len - 1 DO pd := procs.Get(i)(A.ProcDecl); CollectLoops(c, pd.name, pd.body) END;
 		CollectLoops(c, C.S("<module>"), m.body);
 		FOR i := 0 TO info.loops.len - 1 DO

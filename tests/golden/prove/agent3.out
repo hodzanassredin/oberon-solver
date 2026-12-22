@@ -1,0 +1,13 @@
+{
+  "status": "unproven",
+  "method": "agent+kernel",
+  "attempts": 1,
+  "cached": false,
+  "message": "agent attempted, no proof: agent failed: external agent failed with exit code 3: oops",
+  "classification": {
+    "method": "agent",
+    "reason": "the goal or an assumption contains quantifiers after unfolding definitions"
+  },
+  "smt_checks": 0,
+  "proof_nodes": 0
+}

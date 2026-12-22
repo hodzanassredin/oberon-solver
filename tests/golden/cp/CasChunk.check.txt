@@ -1,0 +1,1 @@
+tests/cp_real/CasChunk.cp:47:30: error: RETURN is only allowed once, at the very end of a function procedure body (Oberon-07: ProcedureBody = ... [BEGIN StatementSequence] [RETURN expression] END); use a result variable instead of an early return

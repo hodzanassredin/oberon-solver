@@ -5,9 +5,9 @@
 #   bin/obv [--z3=PATH] test                       # Unit-тесты Obv_dev (UnitRunner.Run Obv)
 #   bin/obv [--z3=PATH] z3                         # дымовой (check-sat) через ObvProc
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
-#   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure]
+#   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure] [--dialect o7|cp]
 #                                                  # семантика и печать (ObvCli.Check, M3)
-#   bin/obv verify FILE [--check-overflow] [--pure] [--stubs DIR]... [--annotations F]... [--smt]
+#   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--annotations F]... [--smt]
 #       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]]
 #       [--bitvec[=W]] [--certify [--certify-out DIR]] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
@@ -82,10 +82,13 @@ case "$cmd" in
 		[ $# -ge 1 ] || { echo "obv: check: нужен файл" >&2; exit 2; }
 		file="$1"; shift
 		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
-		flags=""
+		flags=""; dialect=""
+		case "$file" in *.cp|*.CP) dialect=cp;; esac
 		while [ $# -gt 0 ]; do
 			case "$1" in
 				--pure) flags="$flags --pure"; shift;;
+				--dialect=*) dialect="${1#--dialect=}"; shift;;
+				--dialect) [ $# -ge 2 ] || { echo "obv: check: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
 				--stubs|--annotations)
 					[ $# -ge 2 ] || { echo "obv: check: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
@@ -93,6 +96,7 @@ case "$cmd" in
 				*) echo "obv: check: неизвестный флаг $1" >&2; exit 2;;
 			esac
 		done
+		case "$dialect" in ''|o7) ;; cp) flags="$flags --dialect=cp";; *) echo "obv: check: неизвестный диалект $dialect (o7, cp)" >&2; exit 2;; esac
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-check.XXXXXX")"
 		trap 'rm -f "$out" "$res"' EXIT
 		printf 'ObvCli.Check %s %s%s\nObvRun.Exit\n' "$src" "$res" "$flags" | bb >/dev/null
@@ -107,10 +111,13 @@ case "$cmd" in
 		[ $# -ge 1 ] || { echo "obv: verify: нужен файл" >&2; exit 2; }
 		file="$1"; shift
 		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
-		flags=""; certify=""; certout=""; certtmp=""
+		flags=""; certify=""; certout=""; certtmp=""; dialect=""
+		case "$file" in *.cp|*.CP) dialect=cp;; esac
 		agentf="$(mktemp "${TMPDIR:-/tmp}/obv-agent.XXXXXX")"
 		while [ $# -gt 0 ]; do
 			case "$1" in
+				--dialect=*) dialect="${1#--dialect=}"; shift;;
+				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
 				--check-overflow|--smt|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--show-proved|--reasons) flags="$flags $1"; shift;;
 				--bitvec|--bitvec=*)
 					echo "warning: proof pipeline disabled in --bitvec mode" >&2; flags="$flags $1"; shift;;
@@ -135,6 +142,7 @@ case "$cmd" in
 				*) echo "obv: verify: неизвестный флаг $1" >&2; exit 2;;
 			esac
 		done
+		case "$dialect" in ''|o7) ;; cp) flags="$flags --dialect=cp";; *) echo "obv: verify: неизвестный диалект $dialect (o7, cp)" >&2; exit 2;; esac
 		if [ -n "$certify" ]; then
 			# find_cvc5 / find_carcara (certify.py): $CVC5, PATH, ~/.local/bin
 			cvc5="${CVC5:-}"; [ -n "$cvc5" ] && [ -x "$cvc5" ] || cvc5="$(command -v cvc5 2>/dev/null || true)"

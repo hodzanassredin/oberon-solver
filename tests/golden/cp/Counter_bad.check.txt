@@ -1,0 +1,30 @@
+module CpCounterBad
+pure clause Init 6 requires: (max >= 0)
+pure clause Init 8 ensures: (n <= max)
+pure clause Sum 14 requires: (n >= 0)
+pure loop Sum 16:3 [n - i] chosen n - i
+proc Init [exported] [entry]
+  param VAR n: INTEGER
+  param max: INTEGER
+  requires: (max >= 0)
+  ensures: (n <= max)
+  modifies: 
+  assert 6:3 precondition
+  assert 8:3 postcondition
+proc Sum [exported] [entry]
+  param n: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local s: INTEGER
+  requires: (n >= 0)
+  modifies: 
+  assert 14:3 precondition
+  loop WHILE 16:3 invariants 1 decreases (n - i)
+    assert 17:4 loop invariant
+proc UseSum [exported] [entry]
+  local r: INTEGER
+  modifies: 
+proc Check [exported] [entry]
+  param x: INTEGER
+  modifies: 
+  assert 31:3 check

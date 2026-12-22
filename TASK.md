@@ -17,6 +17,15 @@ Z3 не осиливает (кванторы, индукция), предусм�
 
 ## Статус реализации
 
+**Порт на BlackBox / Component Pascal завершён (M0–M9, `docs/port/blackbox.md`).**
+Основная реализация — `bb/Obv/Mod`, главный CLI — `bin/obv`, ворота —
+`scripts/gate.sh` (зелёные без Python на PATH). Реализация на Python
+(`oberon_verifier/`) оставлена как legacy-эталон, из которого заморожены
+`tests/golden` (ADR `docs/adr/0011-m8-m9-cp-dialect-retire-python.md`).
+Вход Component Pascal (`--dialect cp`, `.cp`): роли по кодам трапов
+`ASSERT(c, n)` (20–59 / 60–99 / 100–120 / прочие) на коде в стиле CP,
+совместимом с Oberon-07.
+
 Реализованы и покрыты тестами все обязательные фазы плана:
 
 - **Фазы 0–1:** парсер подмножества Oberon-07, извлечение контрактов

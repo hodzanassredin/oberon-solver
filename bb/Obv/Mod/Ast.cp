@@ -69,7 +69,9 @@ MODULE ObvAst;
 		Stmt* = POINTER TO ABSTRACT RECORD (Node) END;
 		Assign* = POINTER TO RECORD (Stmt) target*, value*: Expr END;
 		CallStmt* = POINTER TO RECORD (Stmt) callee*: Expr; args*: List END;
-		Assert* = POINTER TO RECORD (Stmt) cond*, trap*: Expr; tag*: Str; ghost*: BOOLEAN END;	(** tag = NIL: без тега *)
+		Assert* = POINTER TO RECORD (Stmt) cond*, trap*: Expr; tag*: Str; ghost*: BOOLEAN;
+			code*: INTEGER	(** код трапа ASSERT(c, n) в --dialect cp (ObvRolesCP), 0 — нет *)
+		END;	(** tag = NIL: без тега *)
 		IfBranch* = POINTER TO RECORD cond*: Expr; body*: List END;
 		If* = POINTER TO RECORD (Stmt) branches*: List; elseBody*: List END;
 		LoopAnnotation* = POINTER TO RECORD

@@ -1,0 +1,13 @@
+{
+  "status": "proved",
+  "method": "agent+kernel",
+  "attempts": 1,
+  "cached": false,
+  "message": "",
+  "classification": {
+    "method": "agent",
+    "reason": "the goal or an assumption contains quantifiers after unfolding definitions"
+  },
+  "smt_checks": 1,
+  "proof_nodes": 3
+}

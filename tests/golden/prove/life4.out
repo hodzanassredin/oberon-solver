@@ -1,0 +1,13 @@
+{
+  "status": "proved",
+  "method": "smt",
+  "attempts": 1,
+  "cached": false,
+  "message": "",
+  "classification": {
+    "method": "smt",
+    "reason": "no quantifiers remain after unfolding definitions"
+  },
+  "smt_checks": 1,
+  "proof_nodes": 1
+}

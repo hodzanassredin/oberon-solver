@@ -1,0 +1,14 @@
+{
+ "file": "tests/cp_real/CasChunk_o7.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 59,
+   "col": 30
+  }
+ ]
+}

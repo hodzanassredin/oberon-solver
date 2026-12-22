@@ -1,0 +1,134 @@
+{
+ "file": "tests/bb_cases/set_ops.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 10,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 11,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 13,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 15,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 16,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 17,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "proved",
+   "line": 19,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ops",
+   "status": "failed",
+   "line": 20,
+   "col": 13,
+   "label": "set element range"
+  },
+  {
+   "proc": "Flag",
+   "status": "failed",
+   "line": 24,
+   "col": 21,
+   "label": "set element range"
+  },
+  {
+   "proc": "SafeFlag",
+   "status": "proved",
+   "line": 29,
+   "col": 45,
+   "label": "set element range"
+  },
+  {
+   "proc": "Wrong",
+   "status": "failed",
+   "line": 34,
+   "col": 22,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Range",
+   "status": "failed",
+   "line": 40,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Range",
+   "status": "failed",
+   "line": 41,
+   "col": 11,
+   "label": "set element range"
+  },
+  {
+   "proc": "Range",
+   "status": "failed",
+   "line": 41,
+   "col": 14,
+   "label": "set element range"
+  },
+  {
+   "proc": "Range",
+   "status": "failed",
+   "line": 42,
+   "col": 12,
+   "label": "set element range"
+  },
+  {
+   "proc": "Range",
+   "status": "failed",
+   "line": 42,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Range",
+   "status": "failed",
+   "line": 43,
+   "col": 12,
+   "label": "set element range"
+  },
+  {
+   "proc": "Range",
+   "status": "unknown",
+   "line": 43,
+   "col": 5,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

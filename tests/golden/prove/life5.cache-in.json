@@ -1,0 +1,198 @@
+{
+  "closed_lemmas": {
+    "{\"body\":{\"args\":[{\"args\":[{\"name\":\"x\",\"node\":\"var\",\"sort\":\"Int\"},{\"node\":\"int\",\"value\":0}],\"name\":\">=\",\"node\":\"app\",\"sort\":\"Bool\"},{\"args\":[{\"args\":[{\"name\":\"x\",\"node\":\"var\",\"sort\":\"Int\"},{\"node\":\"int\",\"value\":1}],\"name\":\"+\",\"node\":\"app\",\"sort\":\"Int\"},{\"name\":\"x\",\"node\":\"var\",\"sort\":\"Int\"}],\"name\":\">\",\"node\":\"app\",\"sort\":\"Bool\"}],\"name\":\"=>\",\"node\":\"app\",\"sort\":\"Bool\"},\"kind\":\"forall\",\"node\":\"quant\",\"var\":{\"name\":\"x\",\"sort\":\"Int\"}}": {
+      "formula": {
+        "body": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "x",
+                  "node": "var",
+                  "sort": "Int"
+                },
+                {
+                  "node": "int",
+                  "value": 0
+                }
+              ],
+              "name": ">=",
+              "node": "app",
+              "sort": "Bool"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "x",
+                      "node": "var",
+                      "sort": "Int"
+                    },
+                    {
+                      "node": "int",
+                      "value": 1
+                    }
+                  ],
+                  "name": "+",
+                  "node": "app",
+                  "sort": "Int"
+                },
+                {
+                  "name": "x",
+                  "node": "var",
+                  "sort": "Int"
+                }
+              ],
+              "name": ">",
+              "node": "app",
+              "sort": "Bool"
+            }
+          ],
+          "name": "=>",
+          "node": "app",
+          "sort": "Bool"
+        },
+        "kind": "forall",
+        "node": "quant",
+        "var": {
+          "name": "x",
+          "sort": "Int"
+        }
+      },
+      "name": "cached_b3f49768119d",
+      "packet": {
+        "assumptions": {},
+        "axioms": {},
+        "constraints": {},
+        "definitions": [],
+        "goal": {
+          "body": {
+            "args": [
+              {
+                "args": [
+                  {
+                    "name": "x",
+                    "node": "var",
+                    "sort": "Int"
+                  },
+                  {
+                    "node": "int",
+                    "value": 0
+                  }
+                ],
+                "name": ">=",
+                "node": "app",
+                "sort": "Bool"
+              },
+              {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "name": "x",
+                        "node": "var",
+                        "sort": "Int"
+                      },
+                      {
+                        "node": "int",
+                        "value": 1
+                      }
+                    ],
+                    "name": "+",
+                    "node": "app",
+                    "sort": "Int"
+                  },
+                  {
+                    "name": "x",
+                    "node": "var",
+                    "sort": "Int"
+                  }
+                ],
+                "name": ">",
+                "node": "app",
+                "sort": "Bool"
+              }
+            ],
+            "name": "=>",
+            "node": "app",
+            "sort": "Bool"
+          },
+          "kind": "forall",
+          "node": "quant",
+          "var": {
+            "name": "x",
+            "sort": "Int"
+          }
+        },
+        "lemmas": {},
+        "metadata": {},
+        "variables": {},
+        "version": 1
+      },
+      "proof": {
+        "body": {
+          "body": {
+            "node": "smt",
+            "using": [
+              "h_0"
+            ]
+          },
+          "name": "h_0",
+          "node": "implies_intro"
+        },
+        "name": "x_c_0",
+        "node": "forall_intro"
+      },
+      "versions": {
+        "kernel": "old",
+        "tool": "old",
+        "z3_binary": "old",
+        "z3_python": "old"
+      }
+    }
+  },
+  "proofs": {
+    "633f0acbcd5f346dfe8c0cf7dffad2bb8e24b180f870a4fb3c3d5dd9b62d3bf5": {
+      "proof": {
+        "body": {
+          "body": {
+            "node": "smt",
+            "using": [
+              "h_0"
+            ]
+          },
+          "name": "h_0",
+          "node": "implies_intro"
+        },
+        "name": "x_c_0",
+        "node": "forall_intro"
+      },
+      "versions": {
+        "kernel": "1",
+        "tool": "0.3.0",
+        "z3_binary": "Z3 version 4.8.12 - 64 bit",
+        "z3_python": "not installed"
+      }
+    },
+    "cca968a654e0fc116a66cae07ef5d26af6af1571e43c81e2d7c174cf45b6d470": {
+      "proof": {
+        "node": "smt",
+        "using": []
+      },
+      "versions": {
+        "kernel": "1",
+        "tool": "0.3.0",
+        "z3_binary": "Z3 version 4.8.12 - 64 bit",
+        "z3_python": "not installed"
+      }
+    }
+  },
+  "version": 2,
+  "versions": {
+    "kernel": "1",
+    "tool": "0.3.0",
+    "z3_binary": "Z3 version 4.8.12 - 64 bit",
+    "z3_python": "not installed"
+  }
+}

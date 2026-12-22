@@ -1,0 +1,1 @@
+examples/cp/misplaced_inv.cp:8:3: error: invariant ASSERT (trap code 100) must be one of the leading statements of a loop body or stand in a type-invariant procedure <T>Inv

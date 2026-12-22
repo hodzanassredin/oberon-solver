@@ -1,0 +1,6 @@
+Packet: binary_search_goal_114
+Classification: agent (the goal or an assumption contains quantifiers after unfolding definitions)
+Result: PROVED by agent+kernel
+Attempts: 1
+Oracle SMT checks: 3
+Proof nodes: 535

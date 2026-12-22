@@ -1,0 +1,6 @@
+Packet: false
+Classification: smt (no quantifiers remain after unfolding definitions)
+Result: UNPROVEN by agent+kernel
+Attempts: 2
+Oracle SMT checks: 0
+Message: agent attempted, no proof: SMT step failed: counterexample (sat) model: sat ( (define-fun v_x () Int 0) (define-fun len ((x!0 (Array Int Int))) Int 0) )

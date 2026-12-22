@@ -1,0 +1,88 @@
+{
+ "file": "tests/bb_cases/stub_use.obn",
+ "flags": [
+  "--stubs",
+  "tests/bb_cases/stubs"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "P",
+   "status": "proved",
+   "line": 11,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Q",
+   "status": "unknown",
+   "line": 17,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "R",
+   "status": "proved",
+   "line": 24,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "R",
+   "status": "unknown",
+   "line": 25,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "S",
+   "status": "proved",
+   "line": 33,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "S",
+   "status": "unknown",
+   "line": 34,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "T",
+   "status": "failed",
+   "line": 41,
+   "col": 10,
+   "label": "precondition #1 of L.Pos"
+  },
+  {
+   "proc": "T",
+   "status": "proved",
+   "line": 42,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "U",
+   "status": "proved",
+   "line": 49,
+   "col": 10,
+   "label": "precondition #1 of L.Pos"
+  },
+  {
+   "proc": "U",
+   "status": "proved",
+   "line": 50,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "U",
+   "status": "failed",
+   "line": 51,
+   "col": 5,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

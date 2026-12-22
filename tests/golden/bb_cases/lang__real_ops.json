@@ -1,0 +1,50 @@
+{
+ "file": "tests/bb_cases/real_ops.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "P",
+   "status": "unknown",
+   "line": 11,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "P",
+   "status": "proved",
+   "line": 12,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Q",
+   "status": "failed",
+   "line": 18,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "R",
+   "status": "unknown",
+   "line": 25,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "S",
+   "status": "proved",
+   "line": 34,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "S",
+   "status": "proved",
+   "line": 34,
+   "col": 5,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

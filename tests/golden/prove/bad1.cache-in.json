@@ -1,0 +1,11 @@
+{
+  "closed_lemmas": {
+    "broken-key": {
+      "formula": "not-an-expression-dict",
+      "name": "broken_lemma"
+    }
+  },
+  "proofs": {},
+  "version": 2,
+  "versions": {}
+}

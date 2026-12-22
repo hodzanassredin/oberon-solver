@@ -1,0 +1,13 @@
+{
+  "status": "proved",
+  "method": "cached_lemma",
+  "attempts": 0,
+  "cached": true,
+  "message": "goal is a cached closed lemma (cached_b3f49768119d)",
+  "classification": {
+    "method": "agent",
+    "reason": "the goal or an assumption contains quantifiers after unfolding definitions"
+  },
+  "smt_checks": 1,
+  "proof_nodes": 1
+}

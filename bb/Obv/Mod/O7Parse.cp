@@ -12,6 +12,9 @@ MODULE ObvO7Parse;
 		(* наборы терминаторов parse_stmt_list *)
 		tEnd = 0; tEndReturn = 1; tIf = 2; tCase = 3; tUntil = 4;
 
+	VAR
+		cpDialect*: BOOLEAN;	(** --dialect cp (M8, ADR 0011): ASSERT(c, n) и режимы IN/OUT формальных параметров *)
+
 	TYPE
 		Str = ObvStr.Str;
 		Token = S.Token;
@@ -406,6 +409,14 @@ MODULE ObvO7Parse;
 		WHILE p.Ok() & ~p.At(S.rparen) DO
 			IF ~p.Accept(S.semicolon) THEN
 				byVar := p.Accept(S.var);
+				IF ~byVar & cpDialect THEN
+					(* CP: OUT — параметр по ссылке (как VAR); IN — только для чтения, компилятор CP запрещает
+						запись, поэтому для верификатора это параметр-значение (допущение: нет псевдонимов с
+						изменяемыми глобальными, ADR 0011) *)
+					IF p.Accept(S.in) THEN byVar := FALSE
+					ELSIF p.AtIdent("OUT") & (p.Peek(1).kind = S.ident) THEN t := p.Advance(); byVar := TRUE
+					END
+				END;
 				names := A.NewList();
 				REPEAT n := p.ExpectIdent(); p.Opt(S.times); names.Add(n) UNTIL ~p.Ok() OR ~p.Accept(S.comma);
 				p.Need(S.colon);
@@ -857,7 +868,9 @@ MODULE ObvO7Parse;
 			t := p.Advance(); p.Need(S.lparen);
 			NEW(as); A.SetPos(as, t.line, t.col); as.trap := NIL; as.tag := NIL;
 			old := p.spec; p.spec := TRUE; as.cond := p.Expression(); p.spec := old;
-			IF p.Ok() & p.At(S.comma) THEN
+			IF p.Ok() & p.At(S.comma) & cpDialect THEN
+				t := p.Advance(); as.trap := p.Expression()
+			ELSIF p.Ok() & p.At(S.comma) THEN
 				b := ObvStr.NewBuilder();
 				b.Add("Oberon-07 ASSERT takes exactly one argument; the trap code is not ");
 				b.Add("used for roles: leading ASSERTs of a loop body are loop invariants, ");

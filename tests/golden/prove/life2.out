@@ -1,0 +1,13 @@
+{
+  "status": "proved",
+  "method": "cache",
+  "attempts": 0,
+  "cached": true,
+  "message": "exact proof reused from cache, re-certified by the oracle and re-checked by the kernel",
+  "classification": {
+    "method": "agent",
+    "reason": "the goal or an assumption contains quantifiers after unfolding definitions"
+  },
+  "smt_checks": 1,
+  "proof_nodes": 3
+}

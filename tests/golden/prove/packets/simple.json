@@ -1,0 +1,1 @@
+{"version": 1, "metadata": {}, "variables": {"x": "Int"}, "definitions": [], "assumptions": {}, "lemmas": {}, "axioms": {}, "goal": {"node": "app", "name": ">", "sort": "Bool", "args": [{"node": "app", "name": "+", "sort": "Int", "args": [{"node": "var", "name": "x", "sort": "Int"}, {"node": "int", "value": 1}]}, {"node": "var", "name": "x", "sort": "Int"}]}, "constraints": {}}

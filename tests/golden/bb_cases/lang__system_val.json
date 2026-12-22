@@ -1,0 +1,57 @@
+{
+ "file": "tests/bb_cases/system_val.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Bits",
+   "status": "unknown",
+   "line": 11,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Sets",
+   "status": "failed",
+   "line": 20,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Sets",
+   "status": "proved",
+   "line": 22,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Sets",
+   "status": "proved",
+   "line": 23,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Sets",
+   "status": "proved",
+   "line": 24,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "ToReal",
+   "status": "unknown",
+   "line": 32,
+   "col": 5,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Wrong",
+   "status": "failed",
+   "line": 40,
+   "col": 5,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

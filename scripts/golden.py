@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Golden harness for the BlackBox port (docs/port/blackbox.md, section 6).
 
+LEGACY (M9, docs/adr/0011-m8-m9-cp-dialect-retire-python.md): runs the Python
+reference implementation to (re)write the golden files.  The CP gate
+scripts/gate.sh reads only the files; it never runs this script.
+
 Records, for every example, the per-obligation verdicts of the Python
 verifier (status + line + column + procedure + label) into
 tests/golden/<dir>__<name>.json.  Later CP milestones are diffed against
@@ -128,7 +132,7 @@ SMT_CASES = [
 	"pure__function", "pure__globals", "pure__huffman", "pure__inflate", "pure__loop", "pure__ring_invariant",
 ]
 # Targeted CP-versus-Python cases outside examples/ (ADR 0008): key, file, flags.
-# Compared live (Python verdicts and queries against CP), no golden files.
+# Frozen by scripts/freeze_goldens.py into tests/golden/bb_cases (M9); scripts/gate.sh compares CP to them.
 BB_CASES = [
 	("stages__text_broken", "tests/bb_cases/text_broken.obn", []),
 	("stages__ring_broken", "tests/bb_cases/ring_broken.obn", []),

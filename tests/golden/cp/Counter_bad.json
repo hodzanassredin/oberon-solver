@@ -1,0 +1,80 @@
+{
+ "file": "examples/cp/Counter_bad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 6,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Init",
+   "status": "failed",
+   "line": 8,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Init",
+   "status": "failed",
+   "line": 8,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 17,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Sum",
+   "status": "failed",
+   "line": 17,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "UseSum",
+   "status": "failed",
+   "line": 26,
+   "col": 8,
+   "label": "precondition #1 of Sum"
+  },
+  {
+   "proc": "Check",
+   "status": "failed",
+   "line": 31,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
