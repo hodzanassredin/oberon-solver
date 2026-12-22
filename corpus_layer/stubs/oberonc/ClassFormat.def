@@ -1,0 +1,43 @@
+(* Interface of oberonc ClassFormat (JVM class-file writer), by hand: the
+   source contains the character literal 7FFX (oberonc's CHAR is 16 bits),
+   which strict Oberon-07 rejects, so the stub reader cannot parse it.
+   Record fields that are not exported are left out.  Contracts only where
+   obvious from the source: NewCF and NewMI allocate with NEW and return
+   the new object. *)
+DEFINITION ClassFormat;
+  IMPORT OJS;
+  CONST nestedIdLen = 5; INT = 3; FLOAT = 4;
+  TYPE
+    Descriptor = ARRAY 500 OF CHAR;
+    CF = POINTER TO CFDesc;
+    CFDesc = RECORD END;
+    MethodInfo = POINTER TO MethodInfoDesc;
+    MethodInfoDesc = RECORD i, curStack: INTEGER END;
+  PROCEDURE Init;
+  PROCEDURE addField(cf: CF; access: INTEGER; name, desc: ARRAY OF CHAR);
+  PROCEDURE addConstField(cf: CF; name, desc: ARRAY OF CHAR; val: INTEGER);
+  PROCEDURE finalizeMethod(cf: CF; mi: MethodInfo);
+  PROCEDURE toFile(cf: CF; path: ARRAY OF CHAR);
+  PROCEDURE NewCF(acc: INTEGER; n, sn: ARRAY OF CHAR): CF;
+    (*@ ensures: result # NIL *)
+  PROCEDURE NewMI(classFormat: CF; acc: INTEGER; n, desc: ARRAY OF CHAR): MethodInfo;
+    (*@ ensures: result # NIL *)
+  PROCEDURE FixLink(mi: MethodInfo; L: INTEGER);
+  PROCEDURE FixLinkWith(mi: MethodInfo; L0, dst: INTEGER);
+  PROCEDURE merged(mi: MethodInfo; L0, L1: INTEGER): INTEGER;
+  PROCEDURE putMethodInsn(mi: MethodInfo; opcode: INTEGER; owner, name, desc: ARRAY OF CHAR; args: INTEGER);
+  PROCEDURE addLineNumber(mi: MethodInfo; line: INTEGER);
+  PROCEDURE putTypeInsn(mi: MethodInfo; opcode: INTEGER; type: ARRAY OF CHAR);
+  PROCEDURE putMultiANewArrayInsn(mi: MethodInfo; desc: ARRAY OF CHAR; dims: INTEGER);
+  PROCEDURE putTableSwitchInsn(mi: MethodInfo; min, max, dflt, nLables: INTEGER; labels: ARRAY OF INTEGER);
+  PROCEDURE putIincInsn(mi: MethodInfo; var, increment: INTEGER);
+  PROCEDURE putLdcInsnInt(mi: MethodInfo; type, c: INTEGER);
+  PROCEDURE putLdcInsnStr(mi: MethodInfo; c: ARRAY OF CHAR; add0X: BOOLEAN);
+  PROCEDURE putVarInsn(mi: MethodInfo; opcode, var: INTEGER);
+  PROCEDURE putFieldInsn(mi: MethodInfo; opcode: INTEGER; owner, name, desc: ARRAY OF CHAR);
+  PROCEDURE putIntInsn(mi: MethodInfo; opcode, operand: INTEGER);
+  PROCEDURE putJumpInsn(mi: MethodInfo; opcode, to: INTEGER);
+  PROCEDURE putGotoInsn(mi: MethodInfo; to, incr: INTEGER);
+  PROCEDURE putInsn(mi: MethodInfo; opcode: INTEGER);
+  PROCEDURE setMaxVars(mi: MethodInfo; locals: INTEGER);
+END ClassFormat.

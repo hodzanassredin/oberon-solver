@@ -146,6 +146,24 @@ def translate_bv_term(term_text: str, width: int) -> str:
     return _translate_term_node(_parse_single_sexpr(term_text), width)
 
 
+_WORD_RUN = re.compile(r"[A-Za-z0-9_]+")
+_NON_WORD = re.compile(r"[^A-Za-z0-9_]")
+_UNDERSCORES = re.compile(r"_+")
+_WORD_ONLY = re.compile(r"[A-Za-z0-9_]+\Z")
+
+
+def word_tokens(text: str) -> frozenset:
+    """The maximal runs of word characters in *text*."""
+    return frozenset(_WORD_RUN.findall(text))
+
+
+def occurs_as_word(name: str, text: str, tokens: frozenset) -> bool:
+    """``name`` occurs in *text* not adjacent to another word character."""
+    if _WORD_ONLY.match(name):
+        return name in tokens
+    return re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text) is not None
+
+
 class SMTBuilder:
     """Tracks SMT declarations and their mapping back to source variables."""
 
@@ -168,10 +186,11 @@ class SMTBuilder:
         seen: set[str] = set()
 
         def visit(chunk: str) -> None:
+            tokens = word_tokens(chunk)
             for name in self.fun_definitions:
                 if name in seen:
                     continue
-                if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", chunk):
+                if occurs_as_word(name, chunk, tokens):
                     seen.add(name)
                     visit(self.fun_definitions[name][2])
                     ordered.append(name)
@@ -181,8 +200,8 @@ class SMTBuilder:
 
     @staticmethod
     def _sanitize(hint: str) -> str:
-        text = re.sub(r"[^A-Za-z0-9_]", "_", hint)
-        text = re.sub(r"_+", "_", text).strip("_")
+        text = _NON_WORD.sub("_", hint)
+        text = _UNDERSCORES.sub("_", text).strip("_")
         if not text:
             text = "v"
         # Always use a private prefix so user identifiers cannot collide with
@@ -201,11 +220,12 @@ class SMTBuilder:
         return name
 
     def used_names(self, text: str) -> list[str]:
-        names: list[str] = []
-        for name in self.declarations:
-            if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text):
-                names.append(name)
-        return sorted(names)
+        # One tokenisation of the query instead of one regex scan per
+        # declaration (quadratic on large module bodies).  Declared names
+        # are sanitised to word characters, so "occurs as a whole word" is
+        # exactly "is one of the maximal word-character runs".
+        tokens = word_tokens(text)
+        return sorted(name for name in self.declarations if occurs_as_word(name, text, tokens))
 
     def build_query(
         self,

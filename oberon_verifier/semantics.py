@@ -517,9 +517,9 @@ def resolve_type_expr(
                 texpr.elem.pos.line,
                 texpr.elem.pos.col,
             )
-        if not isinstance(elem, (PrimType, PointerType, ArrayType)):
+        if not isinstance(elem, (PrimType, PointerType, ArrayType, RecordType)):
             raise SemanticError(
-                "arrays of records are not supported",
+                "arrays of this element type are not supported",
                 texpr.elem.pos.line,
                 texpr.elem.pos.col,
             )
@@ -1433,6 +1433,8 @@ def _spec_same_type(a: Type, b: Type) -> bool:
     if isinstance(a, PrimType) and isinstance(b, PrimType):
         return a.kind == b.kind
     if isinstance(a, ArrayType) and isinstance(b, ArrayType):
+        if isinstance(a.elem, RecordType) or isinstance(b.elem, RecordType):
+            return a.elem is b.elem and a.length == b.length
         return a.elem.kind == b.elem.kind and a.length == b.length
     return a is b
 
@@ -1441,6 +1443,8 @@ def _spec_comparable(a: Type, b: Type) -> bool:
     if isinstance(a, PrimType) and isinstance(b, PrimType):
         return a.kind == b.kind
     if isinstance(a, ArrayType) and isinstance(b, ArrayType):
+        if isinstance(a.elem, RecordType) or isinstance(b.elem, RecordType):
+            return False
         return a.elem.kind == b.elem.kind
     return False
 

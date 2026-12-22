@@ -9,7 +9,10 @@ from --stubs directories (bodies skipped); calls of imported procedures
 without a contract are havoc abstractions.
 
 Sources are only read.  Usage:
-  python3 -I scripts/corpus_census.py [--stubs DIR ...] [--json OUT] FILE...
+  python3 -I scripts/corpus_census.py [--stubs DIR ...] [--stub-tree DIR] [--json OUT] FILE...
+
+--stub-tree corpus_layer/stubs adds, per file, the handwritten interfaces of
+its corpus (a subdirectory named like a component of the file's path).
 """
 
 from __future__ import annotations
@@ -107,9 +110,22 @@ def normalise(reason: str) -> str:
     return reason[:110]
 
 
+def stub_tree_dirs(tree: str, source: Path) -> list[str]:
+    """Interface directories of a stub tree that apply to *source*: a
+    subdirectory is used when its name is a component of the source path
+    (``stubs/po`` for Project Oberon sources, ``stubs/oberonc`` for
+    oberonc), so that same-named modules of different corpora (Files,
+    Input) do not shadow each other."""
+    root = Path(tree)
+    parts = set(source.resolve().parts)
+    return [str(d) for d in sorted(root.iterdir()) if d.is_dir() and d.name in parts]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stubs", action="append", default=[])
+    ap.add_argument("--stub-tree", action="append", default=[],
+                    help="directory of per-corpus stub directories (see stub_tree_dirs)")
     ap.add_argument("--json")
     ap.add_argument("files", nargs="+")
     args = ap.parse_args()
@@ -118,7 +134,7 @@ def main() -> int:
     signal.signal(signal.SIGALRM, _alarm)
     for f in args.files:
         print(f"... {f}", file=sys.stderr, flush=True)
-        loader = StubLoader(args.stubs + [str(Path(f).parent)])
+        loader = StubLoader(args.stubs + [d for t in args.stub_tree for d in stub_tree_dirs(t, Path(f))] + [str(Path(f).parent)])
         results.append(census(Path(f), loader))
     procs = [p for r in results for p in r["procs"]]
     ok = [p for p in procs if p["ok"]]

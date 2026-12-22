@@ -1,0 +1,23 @@
+(* Interface of Project Oberon 2013 Display (NW 5.11.2013), written by hand:
+   the module body uses SYSTEM and inline pattern data ($...$) that the stub
+   reader does not parse.  No contracts: every procedure writes the frame
+   buffer through SYSTEM.PUT, so a call is an unknown (havoc) call. *)
+DEFINITION Display;
+  CONST black = 0; white = 1;
+    replace = 0; paint = 1; invert = 2;
+  TYPE Frame = POINTER TO FrameDesc;
+    FrameMsg = RECORD END;
+    Handler = PROCEDURE (F: Frame; VAR M: FrameMsg);
+    FrameDesc = RECORD next, dsc: Frame;
+        X, Y, W, H: INTEGER;
+        handle: Handler
+      END;
+  VAR Base, Width, Height: INTEGER;
+    arrow, star, hook, updown, block, cross, grey: INTEGER;
+  PROCEDURE Handle(F: Frame; VAR M: FrameMsg);
+  PROCEDURE Dot(col, x, y, mode: INTEGER);
+  PROCEDURE ReplConst(col, x, y, w, h, mode: INTEGER);
+  PROCEDURE CopyPattern(col, patadr, x, y, mode: INTEGER);
+  PROCEDURE CopyBlock(sx, sy, w, h, dx, dy, mode: INTEGER);
+  PROCEDURE ReplPattern(col, patadr, x, y, w, h, mode: INTEGER);
+END Display.

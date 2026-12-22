@@ -49,8 +49,10 @@ INT_MAX = 2**31 - 1
 @dataclass(frozen=True)
 class ArrayType:
     length: Optional[int]  # None means an open array
-    # A scalar, a pointer, or a fixed-length array (ARRAY m OF ARRAY n OF T,
-    # also written ARRAY m, n OF T).
+    # A scalar, a pointer, a record, or a fixed-length array (ARRAY m OF
+    # ARRAY n OF T, also written ARRAY m, n OF T).  An array whose innermost
+    # element is a record ("record-ish") has no SMT sort of its own: it is
+    # stored column-wise, one SMT array per field (see :func:`record_columns`).
     elem: "PrimType"
 
     kind = "array"
@@ -80,6 +82,8 @@ class RecordType:
     name: str
     fields: tuple[Field, ...]
     base: Optional["RecordType"] = None
+
+    kind = "record"
 
     def all_fields(self) -> tuple[Field, ...]:
         """Fields of this record including all inherited fields, base-first."""
@@ -242,6 +246,8 @@ class UnsupportedType:
 
 def elem_compatible(a, b) -> bool:
     """Array element types: same scalar kind, or compatible pointers."""
+    if isinstance(a, RecordType) or isinstance(b, RecordType):
+        return a is b
     if isinstance(a, ArrayType) or isinstance(b, ArrayType):
         return (
             isinstance(a, ArrayType)
@@ -298,3 +304,37 @@ __all__ = [
     "param_accepts",
     "describe_type",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Arrays of records: column-wise layout
+# ---------------------------------------------------------------------------
+
+
+def is_recordish(t) -> bool:
+    """A record, or an array (of arrays ...) whose innermost element is one."""
+    while isinstance(t, ArrayType):
+        t = t.elem
+    return isinstance(t, RecordType)
+
+
+def innermost_record(t) -> "RecordType":
+    while isinstance(t, ArrayType):
+        t = t.elem
+    assert isinstance(t, RecordType)
+    return t
+
+
+def replace_innermost(t, new):
+    if isinstance(t, ArrayType):
+        return ArrayType(t.length, replace_innermost(t.elem, new))
+    return new
+
+
+def record_columns(t: ArrayType) -> list[tuple[str, "Type"]]:
+    """Columns of an array of records: ``ARRAY n OF R`` is stored as one
+    ``ARRAY n OF F`` per field ``f: F`` of R (recursively, when F is itself
+    record-ish).  Element ``k`` of the array is the record whose field ``f``
+    is element ``k`` of column ``f``; the encoding is exact."""
+    rec = innermost_record(t)
+    return [(fld.name, replace_innermost(t, fld.type)) for fld in rec.all_fields()]

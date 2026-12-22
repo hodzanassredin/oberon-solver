@@ -1,0 +1,11 @@
+(* Interface of Project Oberon 2013 Input (keyboard and mouse), by hand: the
+   source has an inline keyboard table ($...$) and reads device registers
+   with SYSTEM.BIT/GET.  Contracts only where obvious from the source. *)
+DEFINITION Input;
+  PROCEDURE Available(): INTEGER;
+    (*@ ensures: (0 <= result) & (result <= 1) *)  (* RETURN ORD(Recd) *)
+  PROCEDURE Read(VAR ch: CHAR);
+  PROCEDURE Mouse(VAR keys: SET; VAR x, y: INTEGER);
+  PROCEDURE SetMouseLimits(w, h: INTEGER);
+  PROCEDURE Init;
+END Input.

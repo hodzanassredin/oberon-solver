@@ -7,8 +7,11 @@ Counterexamples are not replayed (the corpus modules import their own
 libraries, so an OBNC driver cannot be built); findings are classified by
 reading the code.  Sources are only read.
 
-  python3 -I scripts/corpus_safety.py [--stubs DIR] [--annotations PATH]
-          [--seconds N] [--timeout-ms MS] FILE
+  python3 -I scripts/corpus_safety.py [--stubs DIR] [--stub-tree DIR]
+          [--annotations PATH] [--seconds N] [--timeout-ms MS] FILE
+
+--stub-tree corpus_layer/stubs adds the handwritten interfaces of the
+corpus the file belongs to (corpus_layer/stubs/po, .../oberonc).
 """
 
 from __future__ import annotations
@@ -34,9 +37,22 @@ def _alarm(signum, frame):
     raise TimeoutError()
 
 
+def stub_tree_dirs(tree: str, source: Path) -> list[str]:
+    """Interface directories of a stub tree that apply to *source*: a
+    subdirectory is used when its name is a component of the source path
+    (``stubs/po`` for Project Oberon sources, ``stubs/oberonc`` for
+    oberonc), so that same-named modules of different corpora (Files,
+    Input) do not shadow each other."""
+    root = Path(tree)
+    parts = set(source.resolve().parts)
+    return [str(d) for d in sorted(root.iterdir()) if d.is_dir() and d.name in parts]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stubs", action="append", default=[])
+    ap.add_argument("--stub-tree", action="append", default=[],
+                    help="directory of per-corpus stub directories (see stub_tree_dirs)")
     ap.add_argument("--annotations", action="append", default=[])
     ap.add_argument("--seconds", type=int, default=90)
     ap.add_argument("--timeout-ms", type=int, default=10000)
@@ -50,7 +66,7 @@ def main() -> int:
     module = parse_module(source)
     for layer in args.annotations:
         module.annotations.extend(load_annotation_layer(layer, module.name))
-    loader = StubLoader(args.stubs + [str(path.parent)])
+    loader = StubLoader(args.stubs + [d for t in args.stub_tree for d in stub_tree_dirs(t, path)] + [str(path.parent)])
     info = analyze_module(module, path.name, stub_loader=loader, lenient=True, asserts_make_helpers=False)
     solver = SolverBackend(timeout_ms=args.timeout_ms)
     names = list(info.proc_order) + (["<module>"] if info.module_body.body else [])

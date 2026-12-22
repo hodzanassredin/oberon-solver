@@ -44,6 +44,8 @@ from .oberon_ast import (
     UnOp,
     VarDecl,
     While,
+    TypeGuard,
+    Deref,
 )
 
 
@@ -62,6 +64,10 @@ def expr_to_source(expr: Expr) -> str:
         return f"{expr_to_source(expr.base)}.{expr.name}"
     if isinstance(expr, Index):
         return f"{expr_to_source(expr.base)}[{expr_to_source(expr.index)}]"
+    if isinstance(expr, TypeGuard):
+        return f"{expr_to_source(expr.base)}({expr.type_name})"
+    if isinstance(expr, Deref):
+        return f"{expr_to_source(expr.base)}^"
     if isinstance(expr, CallExpr):
         args = ", ".join(expr_to_source(arg) for arg in expr.args)
         return f"{expr_to_source(expr.callee)}({args})"

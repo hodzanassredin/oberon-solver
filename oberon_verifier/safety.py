@@ -34,7 +34,7 @@ from typing import Optional
 
 from .smt import ObligationResult, SMTBuilder, SolverBackend, _parse_sexprs, _sexpr_to_str, smt_int
 from .typesys import ArrayType, PointerType, PrimType, RecordType, Type, INT_MAX, INT_MIN
-from .verifier import ArrayVal, ModuleReport, ProcedureReport, RecordVal, ScalarVal, declaring_record, exact_assumptions
+from .verifier import ArrayVal, ModuleReport, ProcedureReport, RecArrayVal, RecordVal, ScalarVal, declaring_record, exact_assumptions
 
 CONFIRMED = "CONFIRMED"
 NOT_REPRODUCED = "NOT REPRODUCED"
@@ -171,6 +171,14 @@ def _scalar_terms(value, out: list[str]) -> None:
             _scalar_terms(value.fields[fld.name], out)
 
 
+def _has_record_array(value) -> bool:
+    if isinstance(value, RecArrayVal):
+        return True
+    if isinstance(value, RecordVal):
+        return any(_has_record_array(v) for v in value.fields.values())
+    return False
+
+
 def _arrays(value, out: list[ArrayVal]) -> None:
     if isinstance(value, ArrayVal):
         out.append(value)
@@ -196,6 +204,10 @@ def concrete_counterexample(
     assumptions = exact_assumptions(builder, ob) if exact else list(ob.assumptions)
     arrays: list[ArrayVal] = []
     scalars: list[str] = []
+    if any(_has_record_array(value) for _, _, value, _ in report.inputs):
+        # Arrays of records are stored column-wise; the driver generator
+        # does not rebuild them, so such findings stay unconfirmed.
+        return None
     for _, _, value, _ in report.inputs:
         _arrays(value, arrays)
         _scalar_terms(value, scalars)

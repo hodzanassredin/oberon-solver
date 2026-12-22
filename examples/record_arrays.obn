@@ -1,0 +1,63 @@
+MODULE RecordArrays;
+(* Arrays of records (stored column-wise by the verifier) and type tests
+   on VAR record parameters (one verification per dynamic type). *)
+
+TYPE
+  Entry* = RECORD
+    key*: INTEGER;
+    name*: ARRAY 8 OF CHAR;
+    pos*: RECORD x*, y*: INTEGER END
+  END;
+  Msg* = RECORD id*: INTEGER END;
+  MoveMsg* = RECORD (Msg) dx*: INTEGER END;
+  CopyMsg* = RECORD (Msg) n*: INTEGER END;
+
+VAR
+  tab: ARRAY 16 OF Entry;
+
+PROCEDURE SetKey*(i, v: INTEGER);
+(*@ requires: (i >= 0) & (i < 16)
+    ensures:  tab[i].key = v *)
+BEGIN
+  tab[i].key := v
+END SetKey;
+
+PROCEDURE Move*(VAR e: Entry; dx: INTEGER);
+(*@ requires: (e.pos.x >= 0) & (e.pos.x <= 1000) & (dx >= 0) & (dx <= 1000)
+    ensures:  (e.pos.x = old e.pos.x + dx) & (e.key = old e.key) *)
+BEGIN
+  e.pos.x := e.pos.x + dx
+END Move;
+
+PROCEDURE MoveAt*(i: INTEGER);
+(*@ requires: (i >= 0) & (i < 16) & (tab[i].pos.x >= 0) & (tab[i].pos.x <= 1000)
+    ensures:  (tab[i].pos.x = old tab[i].pos.x + 1) & (tab[i].key = old tab[i].key) *)
+BEGIN
+  Move(tab[i], 1)
+END MoveAt;
+
+PROCEDURE Swap*(i, j: INTEGER);
+(*@ requires: (i >= 0) & (i < 16) & (j >= 0) & (j < 16)
+    ensures:  (tab[i].key = old tab[j].key) & (tab[j].key = old tab[i].key) *)
+  VAR t: Entry;
+BEGIN
+  t := tab[i]; tab[i] := tab[j]; tab[j] := t
+END Swap;
+
+PROCEDURE Kind*(VAR m: Msg): INTEGER;
+(*@ ensures: (result >= 0) & (result <= 2) *)
+  VAR k: INTEGER;
+BEGIN
+  IF m IS MoveMsg THEN k := 1
+  ELSIF m IS CopyMsg THEN k := 2
+  ELSE k := 0
+  END
+  RETURN k
+END Kind;
+
+PROCEDURE Handle*(VAR m: Msg);
+BEGIN
+  IF m IS MoveMsg THEN m(MoveMsg).dx := 0 END
+END Handle;
+
+END RecordArrays.

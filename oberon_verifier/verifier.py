@@ -70,6 +70,8 @@ from .semantics import (
 from .fol import App as FolApp, BoolConst as FolBoolConst, formula_key
 from .proof_engine import HandoffPacket, ProofEngine
 from .smt import (
+    occurs_as_word,
+    word_tokens,
     Obligation,
     ObligationResult,
     SMTBuilder,
@@ -111,6 +113,8 @@ from .typesys import (
     UnsupportedType,
     describe_type,
     param_accepts,
+    is_recordish,
+    record_columns,
 )
 
 
@@ -139,6 +143,25 @@ class ArrayVal:
 class RecordVal:
     fields: dict[str, "Value"]
     type: RecordType
+    # The dynamic type of a record variable is its static type, except for a
+    # VAR parameter (verified once per closed-world dynamic type, so its
+    # value carries that type) and a heap object ``p^``, whose dynamic type
+    # may be an extension of ``type``.  ``inexact`` marks the latter: a type
+    # test or guard on such a value is rejected.
+    inexact: bool = False
+
+
+@dataclass(frozen=True)
+class RecArrayVal:
+    """An array whose (innermost) element is a record, stored column-wise:
+    one value per record field ``f``, of type ``ARRAY n OF F`` (an
+    :class:`ArrayVal`, or a :class:`RecArrayVal` when F is record-ish).
+    Element ``k`` is the record whose field ``f`` is element ``k`` of
+    column ``f`` (see :func:`typesys.record_columns`)."""
+
+    fields: dict[str, "Value"]
+    length: str
+    type: ArrayType
 
 
 @dataclass(frozen=True)
@@ -165,7 +188,8 @@ class HeapVal:
         return ArrayType(None, INT)
 
 
-Value = Union[ScalarVal, ArrayVal, RecordVal, MemVal, HeapVal]
+Value = Union[ScalarVal, ArrayVal, RecordVal, RecArrayVal, MemVal, HeapVal]
+ARRAY_VALUES = (ArrayVal, RecArrayVal)
 
 @dataclass
 class FrozenExpr(Expr):
@@ -190,7 +214,18 @@ class State:
     assumptions: list[str]
 
     def clone(self) -> "State":
-        return State(dict(self.env), list(self.assumptions))
+        copy = list(self.assumptions)
+        note_list_copy(self.assumptions, copy, len(copy))
+        return State(dict(self.env), copy)
+
+
+# id(list copy) -> (id(original list), length of the shared prefix).  Used
+# only to speed up ProcedureVerifier.relevant_facts (every use is checked).
+_LIST_PARENTS: dict[int, tuple[int, int]] = {}
+
+
+def note_list_copy(original: list, copy: list, prefix: int) -> None:
+    _LIST_PARENTS[id(copy)] = (id(original), prefix)
 
 
 # ---------------------------------------------------------------------------
@@ -290,6 +325,9 @@ def heap_layout(module: ModuleInfo) -> HeapLayout:
         if isinstance(typ, RecordType):
             for fld in typ.all_fields():
                 yield from leaves(f"{prefix}.{fld.name}", fld.type)
+        elif isinstance(typ, ArrayType) and is_recordish(typ):
+            for name, ctype in record_columns(typ):
+                yield from leaves(f"{prefix}.{name}", ctype)
         else:
             yield prefix, typ
 
@@ -433,6 +471,14 @@ class ProcedureVerifier:
         self.root_proc = proc
         self.input_values: list[tuple[str, Type, Value, bool]] = []
         self.dynamic_param_types: dict[str, RecordType] = dynamic_param_types or {}
+        self._fact_token_cache: dict[str, frozenset] = {}
+        self._fact_names: set[str] = set()
+        self._facts_by_name: dict[str, tuple[int, list[str]]] = {}
+        self._facts_indexed = 0
+        # id(assumption list) -> (list, scanned length, fact names found,
+        # their facts)
+        self._fact_memo: dict[int, tuple] = {}
+        _LIST_PARENTS.clear()
         self.system_available = "SYSTEM" in module.imports
         self.address_consts: dict[str, str] = {}
         self.obligations: list[Obligation] = []
@@ -545,14 +591,73 @@ class ProcedureVerifier:
     _NAME_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$.]*")
 
     def relevant_facts(self, assumptions: list[str], goal: str) -> list[str]:
+        """Type facts (ranges of declared constants) about the names that
+        occur in *assumptions* or *goal*.
+
+        Path-assumption lists only grow by appending, and one list is shared
+        by every obligation on its path, so the scan is incremental: per list
+        object we keep how much of it was scanned and the fact names found
+        in it.  This relies on facts being recorded when their constant is
+        declared (every ``type_facts.append`` follows its ``declare``), so a
+        text never mentions a constant whose facts are added later; a late
+        fact for a known name clears the memo.  Should a list be changed in
+        place, the memo can only add facts, which are true."""
         if not self.type_facts:
             return []
-        tokens: set[str] = set()
-        for text in (*assumptions, goal):
-            tokens.update(self._NAME_RE.findall(text))
-        # Facts may mention further constants (string contents mention only
-        # their own array), so one pass is enough.
-        return [fact for name, fact in self.type_facts if name in tokens]
+        names = self._fact_names
+        by_name = self._facts_by_name
+        for k in range(self._facts_indexed, len(self.type_facts)):
+            name, fact = self.type_facts[k]
+            if name not in names:
+                names.add(name)
+                by_name[name] = (k, [])
+            elif k > 0 and self.type_facts[k - 1][0] != name:
+                # A late fact for a known name (facts normally come in one
+                # batch at declaration): memoised fact lists may lack it.
+                self._fact_memo.clear()
+            by_name[name][1].append(fact)
+        self._facts_indexed = len(self.type_facts)
+        cache = self._fact_token_cache
+
+        def toks_of(text: str) -> tuple:
+            # Distinct names in order of first occurrence (a deterministic
+            # order for the facts, independent of string hashing).
+            toks = cache.get(text)
+            if toks is None:
+                toks = tuple(dict.fromkeys(self._NAME_RE.findall(text)))
+                cache[text] = toks
+            return toks
+
+        memo = self._fact_memo.get(id(assumptions))
+        if memo is not None and memo[0] is assumptions and memo[1] <= len(assumptions):
+            _, scanned, found, facts = memo
+        else:
+            scanned, found, facts = 0, set(), []
+            # A cloned or joined path list starts with a prefix of the list
+            # it was copied from: start from that list's memo.
+            current, limit = id(assumptions), len(assumptions)
+            for _ in range(64):
+                parent = _LIST_PARENTS.get(current)
+                if parent is None:
+                    break
+                current, limit = parent[0], min(limit, parent[1])
+                other = self._fact_memo.get(current)
+                if other is not None and other[1] <= limit and other[0][: other[1]] == assumptions[: other[1]]:
+                    scanned, found, facts = other[1], set(other[2]), list(other[3])
+                    break
+        for text in assumptions[scanned:]:
+            for t in toks_of(text):
+                if t in names and t not in found:
+                    found.add(t)
+                    facts.extend(by_name[t][1])
+        if len(self._fact_memo) > 4096:
+            self._fact_memo.clear()
+        self._fact_memo[id(assumptions)] = (assumptions, len(assumptions), found, facts)
+        result = list(facts)
+        for t in toks_of(goal):
+            if t in names and t not in found:
+                result.extend(by_name[t][1])
+        return result
 
     def new_abstraction(self, description: str) -> str:
         """A fresh selector guarding an over-approximation (safety mode)."""
@@ -663,6 +768,14 @@ class ProcedureVerifier:
                 for fld in typ.all_fields()
             }
             return RecordVal(fields, typ)
+        if isinstance(typ, ArrayType) and is_recordish(typ):
+            self.reject_invariant_elements(typ)
+            assert typ.length is not None
+            cols = {
+                name: self.heap_load_path(env, decl, f"{path}.{name}", ctype, addr, assumptions)
+                for name, ctype in record_columns(typ)
+            }
+            return RecArrayVal(cols, smt_int(typ.length), typ)
         key = self.layout.keys.get((id(decl), path))
         if key is None:
             raise SemanticError(f"internal: no heap map for {decl.name}.{path}")
@@ -697,7 +810,7 @@ class ProcedureVerifier:
             fld.name: self.heap_load_field(env, rec, fld.name, addr, assumptions, pos)
             for fld in rec.all_fields()
         }
-        return RecordVal(fields, rec)
+        return RecordVal(fields, rec, inexact=True)
 
     def heap_store_path(self, env: dict[str, Value], decl: RecordType, path: str, typ, addr: str, value: Value) -> None:
         if isinstance(typ, RecordType):
@@ -705,6 +818,12 @@ class ProcedureVerifier:
                 raise SemanticError("internal: record value expected for a heap store")
             for fld in typ.all_fields():
                 self.heap_store_path(env, decl, f"{path}.{fld.name}", fld.type, addr, value.fields[fld.name])
+            return
+        if isinstance(typ, ArrayType) and is_recordish(typ):
+            if not isinstance(value, RecArrayVal):
+                raise SemanticError("internal: array-of-records value expected for a heap store")
+            for name, ctype in record_columns(typ):
+                self.heap_store_path(env, decl, f"{path}.{name}", ctype, addr, value.fields[name])
             return
         key = self.layout.keys.get((id(decl), path))
         if key is None:
@@ -770,6 +889,16 @@ class ProcedureVerifier:
             # selection raises), only copied along with its record.
             name = self.builder.declare(hint, "Int", origin)
             return ScalarVal(name, typ)  # type: ignore[arg-type]
+        if isinstance(typ, ArrayType) and is_recordish(typ) and typ.length is not None and length_override is None:
+            length_override = smt_int(typ.length)
+        if isinstance(typ, ArrayType) and is_recordish(typ) and length_override is not None:
+            self.reject_invariant_elements(typ)
+            cols = {
+                name: self.fresh_value(ctype, f"{hint}_{name}", f"{origin}[].{name}",
+                                       assumptions=assumptions, length_override=length_override)
+                for name, ctype in record_columns(typ)
+            }
+            return RecArrayVal(cols, length_override, typ)
         if isinstance(typ, ArrayType):
             if length_override is not None:
                 length_term = length_override
@@ -789,6 +918,9 @@ class ProcedureVerifier:
                     if self.check_overflow:
                         # LEN is an INTEGER.
                         assumptions.append(f"(<= {len_name} {INT_MAX})")
+            if is_recordish(typ):
+                # Open array of records: one shared length for all columns.
+                return self.fresh_value(typ, hint, origin, assumptions=assumptions, length_override=length_term)
             name = self.builder.declare(hint, typ.sort, origin)
             return ArrayVal(name, length_term, typ)
         if isinstance(typ, RecordType):
@@ -802,6 +934,66 @@ class ProcedureVerifier:
                 )
             return RecordVal(fields, typ)
         raise SemanticError(f"unsupported type {typ!r}")
+
+    def reject_invariant_elements(self, typ: ArrayType) -> None:
+        """Type invariants are checked on record values reachable from the
+        variables (``invariant_nodes``); array elements are not walked, so an
+        array of records whose element type carries an invariant would let
+        a callee assume an invariant nobody checked.  Reject it."""
+        t = typ
+        while isinstance(t, ArrayType):
+            t = t.elem
+        current = t
+        while isinstance(current, RecordType):
+            if self.invariant_for(current) is not None:
+                raise SemanticError(f"arrays of records with a type invariant ({current.name}) are not supported")
+            current = current.base
+        for fld in t.all_fields():  # type: ignore[union-attr]
+            if isinstance(fld.type, RecordType) and self.invariant_for(fld.type) is not None:
+                raise SemanticError(f"arrays of records with a type invariant ({fld.type.name}) are not supported")
+            if isinstance(fld.type, ArrayType) and is_recordish(fld.type):
+                self.reject_invariant_elements(fld.type)
+
+    # -- arrays of records: element access -----------------------------------
+    def project_element(self, arr: Value, index_term: str, env: dict[str, Value],
+                        assumptions: list[str], *, spec: bool = False) -> Value:
+        """Element *index_term* of an array value (no bounds check)."""
+        if isinstance(arr, RecArrayVal):
+            elem = arr.type.elem
+            cols = {name: self.project_element(col, index_term, env, assumptions, spec=spec)
+                    for name, col in arr.fields.items()}
+            if isinstance(elem, RecordType):
+                return RecordVal(cols, elem)
+            assert isinstance(elem, ArrayType) and elem.length is not None
+            return RecArrayVal(cols, smt_int(elem.length), elem)
+        assert isinstance(arr, ArrayVal)
+        term = f"(select {arr.term} {index_term})"
+        elem = arr.type.elem
+        if isinstance(elem, ArrayType):
+            assert elem.length is not None
+            return ArrayVal(term, smt_int(elem.length), elem)
+        if not spec and not isinstance(elem, UnsupportedType):
+            if isinstance(elem, PointerType):
+                assumptions.extend(self.pointer_facts(term, elem, env))
+            else:
+                fact = self.scalar_range(term, elem)
+                if fact is not None:
+                    assumptions.append(fact)
+        return ScalarVal(term, elem)
+
+    def update_element(self, arr: Value, index_term: str, value: Value) -> Value:
+        """*arr* with element *index_term* replaced by *value*."""
+        if isinstance(arr, RecArrayVal):
+            if not isinstance(value, (RecordVal, RecArrayVal)):
+                raise SemanticError("internal: record element expected")
+            cols = {name: self.update_element(col, index_term, value.fields[name])
+                    for name, col in arr.fields.items()}
+            return RecArrayVal(cols, arr.length, arr.type)
+        assert isinstance(arr, ArrayVal)
+        new_term = value.term  # type: ignore[union-attr]
+        if new_term == f"(select {arr.term} {index_term})":
+            return arr  # unchanged column (a field write through a[i].f)
+        return ArrayVal(f"(store {arr.term} {index_term} {new_term})", arr.length, arr.type)
 
     def contract_env(self, env: dict[str, Value]) -> dict[str, Value]:
         out: dict[str, Value] = {}
@@ -1449,6 +1641,10 @@ class ProcedureVerifier:
             for fld in typ.all_fields():
                 self._nil_pointer_leaves(env, decl, f"{path}.{fld.name}", fld.type, addr)
             return
+        if isinstance(typ, ArrayType) and is_recordish(typ):
+            for name, ctype in record_columns(typ):
+                self._nil_pointer_leaves(env, decl, f"{path}.{name}", ctype, addr)
+            return
         key = self.layout.keys.get((id(decl), path))
         if key is None:
             return
@@ -1660,7 +1856,7 @@ class ProcedureVerifier:
             for condition in previous:
                 else_state.assumptions.append(smt_not(condition))
             results.extend(self.exec_block(stmt.else_body, else_state))
-        return results
+        return self.join_branches(results, len(state.assumptions), "case")
 
     def exec_for(self, stmt: For, state: State) -> list[State]:
         control_name = stmt.var.name
@@ -1814,7 +2010,21 @@ class ProcedureVerifier:
             rest.assumptions.append(smt_not(cond))
             remaining = rest
         results.extend(self.exec_block(stmt.else_body, remaining))
-        return results
+        return self.join_branches(results, len(state.assumptions), "if")
+
+    def join_branches(self, results: list[State], base_len: int, hint: str) -> list[State]:
+        """Safety mode: join the paths leaving an IF or CASE into one state
+        (exact, see merge_states), so that sequential conditionals do not
+        multiply paths.  Contract mode keeps paths separate (its proofs and
+        the proof handoff work per path)."""
+        if not self.safety or len(results) < 2:
+            return results
+        keys = set(results[0].env)
+        if any(set(st.env) != keys for st in results[1:]):
+            return results
+        if any(len(st.assumptions) < base_len for st in results):
+            return results
+        return [self.merge_states(results, base_len, hint)]
 
     def split_loop_invariants(self, stmt: While) -> LoopContract:
         return self.role_source.loop_contract(stmt.body, stmt.loop_annotation, stmt.pos)
@@ -1911,6 +2121,7 @@ class ProcedureVerifier:
                 parts.append(self._value_equality(fresh[k], st.env[k], dummy))
             disjuncts.append(smt_and(parts))
         assumptions = list(first.assumptions[:base_len])
+        note_list_copy(first.assumptions, assumptions, base_len)
         assumptions.append(smt_or(disjuncts))
         return State(env, assumptions)
 
@@ -1925,6 +2136,12 @@ class ProcedureVerifier:
         if isinstance(value, ArrayVal):
             name = self.builder.declare(hint, value.type.sort, origin)
             return ArrayVal(name, value.length, value.type)
+        if isinstance(value, RecArrayVal):
+            return RecArrayVal(
+                {k: self.fresh_like(v, f"{hint}_{k}", f"{origin}[].{k}") for k, v in value.fields.items()},
+                value.length,
+                value.type,
+            )
         if isinstance(value, RecordVal):
             return RecordVal(
                 {
@@ -1932,6 +2149,7 @@ class ProcedureVerifier:
                     for fld in value.type.all_fields()
                 },
                 value.type,
+                value.inexact,
             )
         raise SemanticError("unsupported value in a join")
 
@@ -2083,6 +2301,12 @@ class ProcedureVerifier:
         if isinstance(value, ArrayVal):
             name = self.builder.declare(hint, value.type.sort, origin)
             return ArrayVal(name, value.length, value.type)
+        if isinstance(value, RecArrayVal):
+            return RecArrayVal(
+                {k: self.havoc_value(v, f"{hint}_{k}", f"{origin}[].{k}") for k, v in value.fields.items()},
+                value.length,
+                value.type,
+            )
         if isinstance(value, RecordVal):
             fields: dict[str, Value] = {}
             for fld in value.type.all_fields():
@@ -2091,7 +2315,7 @@ class ProcedureVerifier:
                     f"{hint}_{fld.name}",
                     f"{origin}.{fld.name}",
                 )
-            return RecordVal(fields, value.type)
+            return RecordVal(fields, value.type, value.inexact)
         raise SemanticError("unsupported value in loop havoc")
 
     def modified_vars_in_statements(self, stmts: list[Stmt]) -> set[str]:
@@ -2106,6 +2330,30 @@ class ProcedureVerifier:
             root = root_ident(target)
             if root is not None:
                 modified.add(root.name)
+
+        def indirect(callee_expr: Expr, args: list[Expr]) -> bool:
+            """A call through a procedure variable or field: the effects
+            assumed by exec_indirect_call."""
+            if isinstance(callee_expr, Ident) and callee_expr.name in self.module.procs:
+                return False
+            if self.system_callee_name(callee_expr) is not None:
+                return False
+            if isinstance(callee_expr, Field) and isinstance(callee_expr.base, Ident) and \
+                    f"{callee_expr.base.name}.{callee_expr.name}" in self.module.procs:
+                return False
+            ptype = designator_type(self.module, self.proc, callee_expr)
+            if not isinstance(ptype, ProcType):
+                return False
+            globals_, _heap, memory = self._escaping_effects()
+            modified.update(globals_)
+            modified.update(self.module.imported_vars)
+            modified.update(heap)
+            if memory:
+                modified.add(MEMORY_VAR)
+            for formal, arg in zip(ptype.params, args):
+                if formal.by_var:
+                    write(arg)
+            return True
 
         def walk(body: list[Stmt]) -> None:
             for stmt in body:
@@ -2130,6 +2378,8 @@ class ProcedureVerifier:
                             write(stmt.args[1])
                         continue
                     if isinstance(stmt.callee, Ident) and stmt.callee.name in self.module.invariant_procs:
+                        continue
+                    if indirect(stmt.callee, stmt.args):
                         continue
                     callee = self.resolve_callee(stmt.callee)
                     if callee.is_imported:
@@ -2172,6 +2422,9 @@ class ProcedureVerifier:
         from .scopes import visit_stmt_exprs
 
         def on_expr(node) -> None:
+            if isinstance(node, CallExpr) and not (isinstance(node.callee, Ident) and node.callee.name in self.module.procs):
+                indirect(node.callee, node.args)
+                return
             if isinstance(node, CallExpr) and isinstance(node.callee, Ident):
                 callee = self.module.procs.get(node.callee.name)
                 if callee is None:
@@ -2241,7 +2494,7 @@ class ProcedureVerifier:
                 and value.type.kind == expected.kind
             )
         if isinstance(expected, ArrayType):
-            if not isinstance(value, ArrayVal):
+            if not isinstance(value, ARRAY_VALUES):
                 return False
             if not elem_compatible(expected.elem, value.type.elem):
                 return False
@@ -2268,9 +2521,9 @@ class ProcedureVerifier:
             current = state.env[name]
             expected = value_type(current)
             if (
-                isinstance(current, ArrayVal)
+                isinstance(current, ARRAY_VALUES)
                 and current.type.length is None
-                and isinstance(value, ArrayVal)
+                and isinstance(value, ARRAY_VALUES)
                 and not allow_open_array
             ):
                 raise SemanticError(
@@ -2281,6 +2534,9 @@ class ProcedureVerifier:
             self.require_value(expected, value, target, f"assignment to {name}")
             if isinstance(expected, PointerType) and isinstance(value, ScalarVal):
                 value = ScalarVal(value.term, expected)  # keep the static type (NIL, extensions)
+            if isinstance(current, RecordVal) and isinstance(value, RecordVal) and value.inexact != current.inexact:
+                # Whether the dynamic type is known belongs to the variable.
+                value = RecordVal(value.fields, value.type, current.inexact)
             state.env[name] = value
             return
         if isinstance(target, (Deref, TypeGuard)) or (
@@ -2293,6 +2549,22 @@ class ProcedureVerifier:
                     raise SemanticError("assignment to p^ needs a record of the same type", target.pos.line, target.pos.col)
                 for fld in ptype.target.all_fields():  # type: ignore[union-attr]
                     self.heap_store_field(state.env, ptype.target, fld.name, addr, value.fields[fld.name], target.pos)  # type: ignore[arg-type]
+                return
+            guard_base = target.base if isinstance(target, TypeGuard) else target.callee
+            guard_name = target.type_name if isinstance(target, TypeGuard) else target.args[0].name  # type: ignore[union-attr]
+            gtarget = self.proc.types.get(guard_name) or self.module.types.get(guard_name)
+            if isinstance(gtarget, RecordType) and isinstance(value, RecordVal):
+                # r(T).f := x on a VAR record parameter: the guard is checked
+                # (eval_type_guard), the record keeps its dynamic type.
+                base_rec = self.eval_expr(guard_base, state.env, state.assumptions, emit_obligations=False)
+                dyn = self.record_dynamic_type(base_rec, gtarget, target.pos)
+                if not dyn.extends(gtarget):
+                    # The guard traps on this path (checked where the
+                    # guarded designator was evaluated); nothing is written.
+                    self.add_obligation("type_guard", target.pos, state.assumptions, "false", label="type guard",
+                                        description=f"dynamic type {dyn.name} of the VAR parameter extends {gtarget.name}")
+                    return
+                self.write_lvalue(state, guard_base, value, allow_open_array=allow_open_array)
                 return
             raise SemanticError("assignment to a type-guarded designator is not supported", target.pos.line, target.pos.col)
         if isinstance(target, Field):
@@ -2327,13 +2599,13 @@ class ProcedureVerifier:
             self.write_lvalue(
                 state,
                 target.base,
-                RecordVal(new_fields, base_val.type),
+                RecordVal(new_fields, base_val.type, base_val.inexact),
                 allow_open_array=allow_open_array,
             )
             return
         if isinstance(target, Index):
             arr_val = self.eval_expr(target.base, state.env, state.assumptions, emit_obligations=True)
-            if not isinstance(arr_val, ArrayVal):
+            if not isinstance(arr_val, ARRAY_VALUES):
                 raise SemanticError("indexing a non-array value", target.pos.line, target.pos.col)
             idx_val = self.eval_expr(target.index, state.env, state.assumptions, emit_obligations=True)
             idx_term = self.require_int(idx_val, target.index, "array index")
@@ -2345,10 +2617,9 @@ class ProcedureVerifier:
                     target.pos.line,
                     target.pos.col,
                 )
-            if not isinstance(value, (ScalarVal, ArrayVal)):
-                raise SemanticError("array elements of record type are not supported", target.pos.line, target.pos.col)
-            new_term = f"(store {arr_val.term} {idx_term} {value.term})"
-            new_arr = ArrayVal(new_term, arr_val.length, arr_val.type)
+            if isinstance(value, ScalarVal) and isinstance(arr_val.type.elem, PointerType):
+                value = ScalarVal(value.term, arr_val.type.elem)
+            new_arr = self.update_element(arr_val, idx_term, value)
             self.write_lvalue(state, target.base, new_arr, allow_open_array=True)
             return
         raise SemanticError("invalid assignment target", target.pos.line, target.pos.col)
@@ -2482,8 +2753,14 @@ class ProcedureVerifier:
             return INT
         if name == "BOOLEAN":
             return BOOL
-        if name in {"ADDRESS", "BYTE"}:
+        if name in {"ADDRESS", "BYTE", "LONGINT"}:
             return INT
+        if name in {"REAL", "LONGREAL"}:
+            return REAL
+        if name == "SET":
+            return SET
+        if name == "CHAR":
+            return CHAR
         typ = self.proc.types.get(name)
         if typ is None:
             typ = self.module.types.get(name)
@@ -2524,6 +2801,20 @@ class ProcedureVerifier:
         )
 
     def convert_system_value(self, target: Type, value: Value, pos: Pos) -> Value:
+        real_in = isinstance(value, ScalarVal) and getattr(value.type, "kind", "") == "real"
+        if isinstance(target, PrimType) and target.kind == "real":
+            if isinstance(value, ScalarVal) and value.type.kind in {"real", "int", "set"}:
+                # A reinterpretation of the bits: not interpreted.
+                return self.opaque_real("SYSTEM.VAL(REAL, ...)")
+            raise SemanticError("SYSTEM.VAL(REAL, ...) requires a scalar argument", pos.line, pos.col)
+        if real_in and isinstance(target, PrimType) and target.kind in {"int", "set"}:
+            # The bit pattern of a REAL: an arbitrary value of the target
+            # type, tied to the REAL abstraction (UNKNOWN, never FAIL).
+            name = self.builder.declare(f"{self.proc.name}_realbits", target.sort, "SYSTEM.VAL of a REAL")
+            self._tie_to_real_abstraction(name)
+            if target.kind == "int" and self.check_overflow:
+                self.type_facts.append((name, self.int_range(name)))
+            return ScalarVal(name, target)
         if isinstance(target, PrimType) and target.kind == "set":
             if isinstance(value, ScalarVal) and value.type.kind == "set":
                 return value
@@ -2840,7 +3131,7 @@ class ProcedureVerifier:
             if not formal.by_var:
                 post_env[formal.name] = value
                 continue
-            length = value.length if isinstance(value, ArrayVal) else None
+            length = value.length if isinstance(value, ARRAY_VALUES) else None
             fresh = self.fresh_value(
                 value_type(value),
                 f"{self.proc.name}_{formal.name}_post_{callee.name}",
@@ -3014,7 +3305,7 @@ class ProcedureVerifier:
                     post_src[gname] = self.havoc_value(post_src[gname], f"{tag}_{gname}_post", f"{gname} (after {src_name})")
         for prm_t, prm_s, v in zip(target.params, src_params, pre_vals):
             if prm_t.by_var:
-                length = v.length if isinstance(v, ArrayVal) else None
+                length = v.length if isinstance(v, ARRAY_VALUES) else None
                 post = self.fresh_value(value_type(v), f"{tag}_{prm_t.name}_post", f"{prm_t.name} (after call)",
                                         length_override=length)
             else:
@@ -3134,7 +3425,7 @@ class ProcedureVerifier:
             if not formal.by_var:
                 post_env[formal.name] = value
                 continue
-            length = value.length if isinstance(value, ArrayVal) else None
+            length = value.length if isinstance(value, ARRAY_VALUES) else None
             fresh = self.fresh_value(
                 value_type(value),
                 f"{self.proc.name}_{formal.name}_post_ind",
@@ -3322,7 +3613,7 @@ class ProcedureVerifier:
             else:
                 actual_type = value_type(actual_values[idx])
                 length_override = None
-                if isinstance(actual_values[idx], ArrayVal):
+                if isinstance(actual_values[idx], ARRAY_VALUES):
                     length_override = actual_values[idx].length
                 fresh = self.fresh_value(
                     actual_type,
@@ -3644,7 +3935,7 @@ class ProcedureVerifier:
                 in_old=in_old,
                 allow_spec_calls=allow_spec,
             )
-            if not isinstance(base, ArrayVal):
+            if not isinstance(base, ARRAY_VALUES):
                 raise SemanticError("indexing a non-array value", expr.pos.line, expr.pos.col)
             index_value = self.eval_expr(
                 expr.index,
@@ -3671,19 +3962,7 @@ class ProcedureVerifier:
                         label="array bounds",
                         description="array index bounds",
                     )
-            term = f"(select {base.term} {index_term})"
-            elem = base.type.elem
-            if isinstance(elem, ArrayType):
-                assert elem.length is not None
-                return ArrayVal(term, smt_int(elem.length), elem)
-            if not spec:
-                if isinstance(elem, PointerType):
-                    assumptions.extend(self.pointer_facts(term, elem, env))
-                else:
-                    fact = self.scalar_range(term, elem)
-                    if fact is not None:
-                        assumptions.append(fact)
-            return ScalarVal(term, elem)
+            return self.project_element(base, index_term, env, assumptions, spec=spec)
         if isinstance(expr, CallExpr):
             if self.system_callee_name(expr.callee) is not None:
                 return self.eval_system_expr(
@@ -3723,7 +4002,7 @@ class ProcedureVerifier:
                     in_old=in_old,
                     allow_spec_calls=allow_spec,
                 )
-                if not isinstance(arg, ArrayVal):
+                if not isinstance(arg, ARRAY_VALUES):
                     raise SemanticError("LEN requires an array argument", expr.args[0].pos.line, expr.args[0].pos.col)
                 return ScalarVal(arg.length, INT)
             if isinstance(expr.callee, Ident) and is_builtin_function(expr.callee.name, self.module.procs):
@@ -3815,11 +4094,8 @@ class ProcedureVerifier:
                 raise SemanticError("IS needs a type name", expr.pos.line, expr.pos.col)
             target = self.proc.types.get(expr.right.name) or self.module.types.get(expr.right.name)
             if isinstance(left, RecordVal) or isinstance(target, RecordType):
-                raise SemanticError(
-                    "type tests on records (VAR parameters) are not supported; only on pointers",
-                    expr.pos.line,
-                    expr.pos.col,
-                )
+                dyn = self.record_dynamic_type(left, target, expr.pos)
+                return ScalarVal("true" if dyn.extends(target) else "false", BOOL)  # type: ignore[arg-type]
             if not (isinstance(left, ScalarVal) and isinstance(left.type, PointerType)
                     and isinstance(target, PointerType) and target.target is not None):
                 raise SemanticError("IS needs a pointer and a pointer type", expr.pos.line, expr.pos.col)
@@ -3845,6 +4121,7 @@ class ProcedureVerifier:
                 guard_term = self.require_bool(left, expr.left, f"left operand of {expr.op}")
                 guard = guard_term if expr.op == "&" else smt_not(guard_term)
                 sub = list(assumptions)
+                note_list_copy(assumptions, sub, len(sub))
                 sub.append(guard)
                 start = len(sub)
                 right = self.eval_expr(
@@ -3976,12 +4253,20 @@ class ProcedureVerifier:
             raise SemanticError(f"unknown type {type_name!r} in type guard", pos.line, pos.col)
         value = self.eval_expr(base_expr, env, assumptions, emit_obligations=emit, **kw)
         if isinstance(value, RecordVal) or isinstance(target, RecordType):
-            raise SemanticError(
-                "type guards and type tests on records (VAR parameters) are not supported; "
-                "only on pointers",
-                pos.line,
-                pos.col,
-            )
+            dyn = self.record_dynamic_type(value, target, pos)
+            if emit and not dyn.extends(target):  # type: ignore[arg-type]
+                self.add_obligation(
+                    "type_guard",
+                    pos,
+                    assumptions,
+                    "false",
+                    label="type guard",
+                    description=f"dynamic type {dyn.name} of the VAR parameter extends {target.name}",
+                )
+            if not dyn.extends(target):  # type: ignore[arg-type]
+                # Unreachable unless the guard traps: any value will do.
+                return self.fresh_value(target, f"{self.proc.name}_guard", f"failed guard {target.name}")  # type: ignore[arg-type]
+            return value
         if not (isinstance(value, ScalarVal) and isinstance(value.type, PointerType) and isinstance(target, PointerType)):
             raise SemanticError("type guard needs a pointer variable and a pointer type", pos.line, pos.col)
         static = value.type.target
@@ -3997,6 +4282,35 @@ class ProcedureVerifier:
                 description=f"dynamic type of the pointer extends {target.target.name} (and it is not NIL)",
             )
         return ScalarVal(value.term, target)  # type: ignore[arg-type]
+
+    def record_dynamic_type(self, value: Value, target, pos: Pos) -> RecordType:
+        """Dynamic type of a record value for ``r IS T`` / ``r(T)``.
+
+        Record variables hold exactly their static type; a VAR record
+        parameter is verified once per closed-world dynamic type, and its
+        value carries that type.  The closed world covers the record types
+        of this module (and the types it names), so the test target must be
+        one of them: a run-time type not named here behaves, for every test
+        that names a type of this module, like its nearest ancestor that is.
+        Heap objects (``p^``) are rejected: their value carries the static
+        type only."""
+        if not isinstance(value, RecordVal) or not isinstance(target, RecordType):
+            raise SemanticError("a record type test needs a record variable and a record type", pos.line, pos.col)
+        if value.inexact:
+            raise SemanticError(
+                "type tests and guards on a dereferenced record (p^ passed as a VAR parameter) are not supported",
+                pos.line,
+                pos.col,
+            )
+        known = getattr(self.module, "_record_type_ids", None)
+        if known is None:
+            known = {id(t) for t in collect_record_types(self.module)}
+            self.module._record_type_ids = known  # type: ignore[attr-defined]
+        if id(target) not in known or id(value.type) not in known:
+            raise SemanticError(
+                f"record type test with {target.name}: type not in this module's closed world", pos.line, pos.col
+            )
+        return value.type
 
     def fresh_quantifier_name(self) -> str:
         while True:
@@ -4216,7 +4530,7 @@ class ProcedureVerifier:
                 return
             ret_sort = "Bool" if function.return_type.kind == "bool" else "Int"
             array_lengths = tuple(
-                value.length if isinstance(value, ArrayVal) else None
+                value.length if isinstance(value, ARRAY_VALUES) else None
                 for value in actual_values
             )
             named = NamedSpecCall(
@@ -4655,6 +4969,24 @@ class ProcedureVerifier:
             )
         child_env: dict[str, Value] = {name: env[name] for name in shared}
         for formal, value in zip(callee.params, actual_values):
+            if isinstance(formal.type, PointerType) and isinstance(value, ScalarVal):
+                # The parameter has the formal's static type (NIL or an
+                # extension may be passed).
+                value = ScalarVal(value.term, formal.type)
+            if (
+                isinstance(formal.type, ArrayType)
+                and formal.type.length is None
+                and isinstance(value, ARRAY_VALUES)
+                and value.type.length is not None
+            ):
+                # Inside the callee the parameter is an open array (LEN is
+                # the actual's length): assignments from it are open-array
+                # copies.  The actual's type is restored on write-back.
+                open_type = ArrayType(None, value.type.elem)
+                if isinstance(value, ArrayVal):
+                    value = ArrayVal(value.term, value.length, open_type)
+                else:
+                    value = RecArrayVal(value.fields, value.length, open_type)
             child_env[formal.name] = value
         base = list(assumptions)
         saved_proc = self.proc
@@ -4664,7 +4996,9 @@ class ProcedureVerifier:
         try:
             for name, info in callee.locals.items():
                 child_env[name] = self.fresh_value(info.type, f"{callee.name}_{name}", f"{callee.name}:{name} (inlined)")
-            state = State(child_env, list(base))
+            child_assumptions = list(base)
+            note_list_copy(assumptions, child_assumptions, len(base))
+            state = State(child_env, child_assumptions)
             # Annotated preconditions of the callee are checked at the call.
             for idx, req in enumerate(callee.contract.requires, 1):
                 value = self.eval_expr(
@@ -4707,9 +5041,14 @@ class ProcedureVerifier:
         for name in shared:
             if name in merged.env:
                 env[name] = merged.env[name]
-        for formal, arg in zip(callee.params, args):
+        for formal, arg, actual in zip(callee.params, args, actual_values):
             if formal.by_var:
-                self.write_lvalue(wrapper, arg, merged.env[formal.name], allow_open_array=True)
+                post = merged.env[formal.name]
+                if isinstance(post, ArrayVal) and isinstance(actual, ArrayVal) and post.type != actual.type:
+                    post = ArrayVal(post.term, post.length, actual.type)
+                elif isinstance(post, RecArrayVal) and isinstance(actual, RecArrayVal) and post.type != actual.type:
+                    post = RecArrayVal(post.fields, post.length, actual.type)
+                self.write_lvalue(wrapper, arg, post, allow_open_array=True)
         if callee.return_type is not None:
             result = merged.env[RESULT_VAR]
         return result
@@ -4736,7 +5075,7 @@ class ProcedureVerifier:
             state.env[MEMORY_VAR] = self.fresh_like(state.env[MEMORY_VAR], f"{self.proc.name}_memory_post_{callee.name}", "memory")
         for formal, arg, value in zip(callee.params, args, actual_values):
             if formal.by_var:
-                length = value.length if isinstance(value, ArrayVal) else None
+                length = value.length if isinstance(value, ARRAY_VALUES) else None
                 fresh = self.fresh_value(
                     value_type(value),
                     f"{self.proc.name}_{formal.name}_post_{callee.name}",
@@ -4780,6 +5119,11 @@ class ProcedureVerifier:
             if a.type.elem.kind != b.type.elem.kind:
                 raise SemanticError("cannot compare arrays of different element types", expr.pos.line, expr.pos.col)
             return smt_and([f"(= {a.length} {b.length})", f"(= {a.term} {b.term})"])
+        if isinstance(a, RecArrayVal) and isinstance(b, RecArrayVal):
+            parts = [f"(= {a.length} {b.length})"]
+            for k in a.fields:
+                parts.append(self._value_equality(a.fields[k], b.fields[k], expr))
+            return smt_and(parts)
         if isinstance(a, RecordVal) and isinstance(b, RecordVal):
             if a.type is not b.type:
                 raise SemanticError("cannot compare records of different types", expr.pos.line, expr.pos.col)
@@ -5166,11 +5510,8 @@ def _solve_obligation(
 
 def used_abstractions(builder: SMTBuilder, obligation: Obligation) -> list[str]:
     text = smt_and([a for a in obligation.assumptions if a != "true"]) + " " + obligation.goal
-    return [
-        name
-        for name in builder.abstraction_selectors
-        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text)
-    ]
+    tokens = word_tokens(text)
+    return [name for name in builder.abstraction_selectors if occurs_as_word(name, text, tokens)]
 
 
 def exact_assumptions(builder: SMTBuilder, obligation: Obligation) -> list[str]:
@@ -5499,6 +5840,7 @@ def _apply_helper_dependencies(report: ModuleReport) -> None:
 __all__ = [
     "ScalarVal",
     "ArrayVal",
+    "RecArrayVal",
     "RecordVal",
     "State",
     "ProcedureReport",
