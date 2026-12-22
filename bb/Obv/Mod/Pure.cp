@@ -591,10 +591,9 @@ MODULE ObvPure;
 			FOR j := 0 TO pd.body.len - 1 DO
 				IF (cpErr = NIL) & (pd.body.Get(j) IS A.Assert) THEN
 					a := pd.body.Get(j)(A.Assert);
-					IF (ObvRolesCP.Class(a.code) = ObvRolesCP.pre) & ~InList(pre, a) THEN
-						cpErr := ObvRolesCP.PosErr(a, "must be one of the leading statements of the procedure body")
-					ELSIF (ObvRolesCP.Class(a.code) = ObvRolesCP.post) & ~InList(post, a) THEN
-						cpErr := ObvRolesCP.PosErr(a, "must be one of the trailing statements of the procedure body (before the final RETURN)")
+					IF (ObvRolesCP.Class(a.code) = ObvRolesCP.pre) & ~InList(pre, a)
+						OR (ObvRolesCP.Class(a.code) = ObvRolesCP.post) & ~InList(post, a) THEN
+						ObvRolesCP.Check(a)	(* код пред-/постусловия не на месте: проверка (трап BlackBox) *)
 					END
 				END
 			END

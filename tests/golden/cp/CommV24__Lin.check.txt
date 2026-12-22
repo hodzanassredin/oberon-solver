@@ -1,0 +1,1264 @@
+module CommV24__Lin
+pure clause Hook_IsConnected 60 requires: (hook # NIL)
+pure clause Hook_IsConnected 62 requires: (c # NIL)
+pure clause Hook_Open 66 requires: (hook # NIL)
+pure clause Hook_Close 150 requires: (hook # NIL)
+pure clause Hook_Close 153 requires: (c # NIL)
+pure clause Connection_FINALIZE 160 requires: (c # NIL)
+pure clause Hook_SendByte 169 requires: (hook # NIL)
+pure clause Hook_SendByte 172 requires: (c # NIL)
+pure clause Hook_SendByte 172 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_SendBytes 178 requires: (hook # NIL)
+pure clause Hook_SendBytes 181 requires: (c # NIL)
+pure clause Hook_SendBytes 181 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_SendBytes 182 requires: (LEN(x) >= (beg + len))
+pure clause Hook_SendBytes 183 requires: (len > 0)
+pure clause Hook_Available 189 requires: (hook # NIL)
+pure clause Hook_Available 193 requires: (c # NIL)
+pure clause Hook_Available 193 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_ReceiveByte 203 requires: (hook # NIL)
+pure clause Hook_ReceiveByte 206 requires: (c # NIL)
+pure clause Hook_ReceiveByte 206 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_ReceiveBytes 211 requires: (hook # NIL)
+pure clause Hook_ReceiveBytes 214 requires: (c # NIL)
+pure clause Hook_ReceiveBytes 214 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_ReceiveBytes 215 requires: (LEN(x) >= (beg + len))
+pure clause Hook_ReceiveBytes 216 requires: (len > 0)
+pure clause Hook_SetBuffers 221 requires: (hook # NIL)
+pure clause Hook_SetBuffers 223 requires: (c # NIL)
+pure clause Hook_SetBuffers 223 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_SetDTR 227 requires: (hook # NIL)
+pure clause Hook_SetDTR 231 requires: (c # NIL)
+pure clause Hook_SetDTR 231 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_SetDTR 232 requires: (~((inDTR IN c(Connection).opts)))
+pure clause Hook_SetRTS 244 requires: (hook # NIL)
+pure clause Hook_SetRTS 248 requires: (c # NIL)
+pure clause Hook_SetRTS 248 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_SetRTS 249 requires: (~((inRTS IN c(Connection).opts)))
+pure clause Hook_SetBreak 261 requires: (hook # NIL)
+pure clause Hook_SetBreak 264 requires: (c # NIL)
+pure clause Hook_SetBreak 264 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_CTSState 273 requires: (hook # NIL)
+pure clause Hook_CTSState 277 requires: (c # NIL)
+pure clause Hook_CTSState 277 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_DSRState 283 requires: (hook # NIL)
+pure clause Hook_DSRState 287 requires: (c # NIL)
+pure clause Hook_DSRState 287 requires: (c(Connection).hnd # (-(1)))
+pure clause Hook_CDState 293 requires: (hook # NIL)
+pure clause Hook_CDState 297 requires: (c # NIL)
+pure clause Hook_CDState 297 requires: (c(Connection).hnd # (-(1)))
+import SYSTEM system
+import Libc stub
+import Termios stub
+import Ioctl stub
+import CommV24 stub
+note: stub LinLibc: StrArray dropped (unknown type 'PtrSTR')
+note: stub LinLibc: PtrSigset_t dropped (only pointers to records are supported (Oberon-07 pointer base types are records))
+note: stub LinLibc: sigemptyset dropped (unknown type 'PtrSigset_t')
+note: stub LinLibc: sigfillset dropped (unknown type 'PtrSigset_t')
+note: stub LinLibc: sigaddset dropped (unknown type 'PtrSigset_t')
+note: stub LinLibc: sigprocmask dropped (unknown type 'PtrSigset_t')
+note: stub LinLibc: readdir dropped (type PtrDirent is not supported: pointer base type cannot be resolved)
+const Libc.NULL: INTEGER = 0
+const Libc.CLOCKS_PER_SEC: INTEGER = 1000000
+const Libc.MAP_FAILED: INTEGER = -1
+const Libc.MAP_SHARED: SET = 1
+const Libc.MAP_PRIVATE: SET = 2
+const Libc.MAP_FIXED: SET = 16
+const Libc.MAP_ANON: SET = 32
+const Libc.MAP_32BIT: SET = 64
+const Libc.PROT_NONE: SET = 0
+const Libc.PROT_READ: SET = 1
+const Libc.PROT_WRITE: SET = 2
+const Libc.PROT_EXEC: SET = 4
+const Libc.SIG_BLOCK: INTEGER = 0
+const Libc.SIG_UNBLOCK: INTEGER = 1
+const Libc.SIG_SETMASK: INTEGER = 2
+const Libc.SIG_DFL: INTEGER = 0
+const Libc.SIG_IGN: INTEGER = 1
+const Libc.SIG_ERR: INTEGER = -1
+const Libc.FPE_FLTDIV: INTEGER = 3
+const Libc.FPE_FLTOVF: INTEGER = 4
+const Libc.FPE_INTDIV: INTEGER = 1
+const Libc.FPE_FLTSUB: INTEGER = 8
+const Libc.FPE_INTOVF: INTEGER = 2
+const Libc.FPE_CONDTRAP: INTEGER = 15
+const Libc.FPE_FLTRES: INTEGER = 6
+const Libc.FPE_FLTINV: INTEGER = 7
+const Libc.FPE_FLTUND: INTEGER = 5
+const Libc.FPE_FLTUNK: INTEGER = 14
+const Libc.SA_SIGINFO: SET = 4
+const Libc.SA_ONSTACK: SET = 134217728
+const Libc.SA_NODEFER: SET = 1073741824
+const Libc.SA_RESETHAND: SET = 2147483648
+const Libc.SA_NOCLDSTOP: SET = 1
+const Libc.SA_STACK: SET = 134217728
+const Libc.SA_ONESHOT: SET = 2147483648
+const Libc.SA_RESTART: SET = 268435456
+const Libc.SA_INTERRUPT: SET = 536870912
+const Libc.SA_NOMASK: SET = 1073741824
+const Libc.SA_NOCLDWAIT: SET = 2
+const Libc.SIGSTKSZ: INTEGER = 8192
+const Libc.SIGBUS: INTEGER = 7
+const Libc.SIGTTIN: INTEGER = 21
+const Libc.SIGPROF: INTEGER = 27
+const Libc.SIGFPE: INTEGER = 8
+const Libc.SIGSTKFLT: INTEGER = 16
+const Libc.SIGUSR1: INTEGER = 10
+const Libc.SIGTTOU: INTEGER = 22
+const Libc.SIGURG: INTEGER = 23
+const Libc.SIGQUIT: INTEGER = 3
+const Libc.SIGCHLD: INTEGER = 17
+const Libc.SIGCLD: INTEGER = 17
+const Libc.SIGPOLL: INTEGER = 29
+const Libc.SIGIO: INTEGER = 29
+const Libc.SIGABRT: INTEGER = 6
+const Libc.SIGUSR2: INTEGER = 12
+const Libc.SIGTRAP: INTEGER = 5
+const Libc.SIGEV_THREAD: INTEGER = 2
+const Libc.SIGEV_NONE: INTEGER = 1
+const Libc.SIGVTALRM: INTEGER = 26
+const Libc.SIGHUP: INTEGER = 1
+const Libc.SIGSEGV: INTEGER = 11
+const Libc.SIGCONT: INTEGER = 18
+const Libc.SIGEV_THREAD_ID: INTEGER = 4
+const Libc.SIGPIPE: INTEGER = 13
+const Libc.SIGWINCH: INTEGER = 28
+const Libc.SIGXFSZ: INTEGER = 25
+const Libc.SIGRTMAX: INTEGER = 64
+const Libc.SIGSTOP: INTEGER = 19
+const Libc.SIGSYS: INTEGER = 31
+const Libc.SIGRTMIN: INTEGER = 34
+const Libc.SIGALRM: INTEGER = 14
+const Libc.SIGTSTP: INTEGER = 20
+const Libc.SIGKILL: INTEGER = 9
+const Libc.SIGXCPU: INTEGER = 24
+const Libc.SIGEV_SIGNAL: INTEGER = 0
+const Libc.SIGPWR: INTEGER = 30
+const Libc.SIGILL: INTEGER = 4
+const Libc.SIGINT: INTEGER = 2
+const Libc.SIGIOT: INTEGER = 6
+const Libc.SIGTERM: INTEGER = 15
+const Libc._NSIG: INTEGER = 65
+const Libc._SC_PAGESIZE: INTEGER = 30
+const Libc.EMULTIHOP: INTEGER = 72
+const Libc.EUNATCH: INTEGER = 49
+const Libc.EAFNOSUPPORT: INTEGER = 97
+const Libc.ELIBMAX: INTEGER = 82
+const Libc.EREMCHG: INTEGER = 78
+const Libc.EACCES: INTEGER = 13
+const Libc.EDESTADDRREQ: INTEGER = 89
+const Libc.EILSEQ: INTEGER = 84
+const Libc.ESPIPE: INTEGER = 29
+const Libc.EMLINK: INTEGER = 31
+const Libc.EOWNERDEAD: INTEGER = 130
+const Libc.ENOTTY: INTEGER = 25
+const Libc.EBADE: INTEGER = 52
+const Libc.EBADF: INTEGER = 9
+const Libc.EBADR: INTEGER = 53
+const Libc.EADV: INTEGER = 68
+const Libc.ERANGE: INTEGER = 34
+const Libc.ECANCELED: INTEGER = 125
+const Libc.ETXTBSY: INTEGER = 26
+const Libc.ENOMEM: INTEGER = 12
+const Libc.EINPROGRESS: INTEGER = 115
+const Libc.ENOTBLK: INTEGER = 15
+const Libc.EPROTOTYPE: INTEGER = 91
+const Libc.ERESTART: INTEGER = 85
+const Libc.EISNAM: INTEGER = 120
+const Libc.ENOMSG: INTEGER = 42
+const Libc.EALREADY: INTEGER = 114
+const Libc.ETIMEDOUT: INTEGER = 110
+const Libc.ENODATA: INTEGER = 61
+const Libc.EINTR: INTEGER = 4
+const Libc.ENOLINK: INTEGER = 67
+const Libc.ECHILD: INTEGER = 10
+const Libc.ENOTCONN: INTEGER = 107
+const Libc.EPERM: INTEGER = 1
+const Libc.ELOOP: INTEGER = 40
+const Libc.ESTALE: INTEGER = 116
+const Libc.ENOTSOCK: INTEGER = 88
+const Libc.ENOSR: INTEGER = 63
+const Libc.EBADMSG: INTEGER = 74
+const Libc.ELNRNG: INTEGER = 48
+const Libc.ENOTUNIQ: INTEGER = 76
+const Libc.ENOSYS: INTEGER = 38
+const Libc.EDEADLK: INTEGER = 35
+const Libc.EPIPE: INTEGER = 32
+const Libc.EBFONT: INTEGER = 59
+const Libc.ERFKILL: INTEGER = 132
+const Libc.EREMOTE: INTEGER = 66
+const Libc.ETOOMANYREFS: INTEGER = 109
+const Libc.EPFNOSUPPORT: INTEGER = 96
+const Libc.EOPNOTSUPP: INTEGER = 95
+const Libc.ENOTSUP: INTEGER = 95
+const Libc.ESRMNT: INTEGER = 69
+const Libc.ENONET: INTEGER = 64
+const Libc.EXFULL: INTEGER = 54
+const Libc.ENOTNAM: INTEGER = 118
+const Libc.EKEYREJECTED: INTEGER = 129
+const Libc.ENOCSI: INTEGER = 50
+const Libc.ENOTEMPTY: INTEGER = 39
+const Libc.EADDRINUSE: INTEGER = 98
+const Libc.ENETRESET: INTEGER = 102
+const Libc.EISDIR: INTEGER = 21
+const Libc.EIDRM: INTEGER = 43
+const Libc.ECOMM: INTEGER = 70
+const Libc.ECONNABORTED: INTEGER = 103
+const Libc.EHOSTUNREACH: INTEGER = 113
+const Libc.EBADFD: INTEGER = 77
+const Libc.EL2HLT: INTEGER = 51
+const Libc.ENOKEY: INTEGER = 126
+const Libc.EINVAL: INTEGER = 22
+const Libc.EADDRNOTAVAIL: INTEGER = 99
+const Libc.ESHUTDOWN: INTEGER = 108
+const Libc.ELIBSCN: INTEGER = 81
+const Libc.ENAVAIL: INTEGER = 119
+const Libc.EMFILE: INTEGER = 24
+const Libc.EOVERFLOW: INTEGER = 75
+const Libc.EUCLEAN: INTEGER = 117
+const Libc.ENOMEDIUM: INTEGER = 123
+const Libc.EBUSY: INTEGER = 16
+const Libc.EPROTO: INTEGER = 71
+const Libc.ENODEV: INTEGER = 19
+const Libc.EKEYEXPIRED: INTEGER = 127
+const Libc.EROFS: INTEGER = 30
+const Libc.ELIBACC: INTEGER = 79
+const Libc.EHWPOISON: INTEGER = 133
+const Libc.E2BIG: INTEGER = 7
+const Libc.ECONNRESET: INTEGER = 104
+const Libc.ENXIO: INTEGER = 6
+const Libc.EBADRQC: INTEGER = 56
+const Libc.EL3RST: INTEGER = 47
+const Libc.ENAMETOOLONG: INTEGER = 36
+const Libc.ESOCKTNOSUPPORT: INTEGER = 94
+const Libc.ELIBEXEC: INTEGER = 83
+const Libc.EDOTDOT: INTEGER = 73
+const Libc.ETIME: INTEGER = 62
+const Libc.EPROTONOSUPPORT: INTEGER = 93
+const Libc.ENOTRECOVERABLE: INTEGER = 131
+const Libc.EIO: INTEGER = 5
+const Libc.ENETUNREACH: INTEGER = 101
+const Libc.EXDEV: INTEGER = 18
+const Libc.EDQUOT: INTEGER = 122
+const Libc.EREMOTEIO: INTEGER = 121
+const Libc.ENOSPC: INTEGER = 28
+const Libc.ENOEXEC: INTEGER = 8
+const Libc.EMSGSIZE: INTEGER = 90
+const Libc.EBADSLT: INTEGER = 57
+const Libc.EDOM: INTEGER = 33
+const Libc.ENOSTR: INTEGER = 60
+const Libc.EFBIG: INTEGER = 27
+const Libc.ESRCH: INTEGER = 3
+const Libc.ECHRNG: INTEGER = 44
+const Libc.EHOSTDOWN: INTEGER = 112
+const Libc.ENOLCK: INTEGER = 37
+const Libc.ENFILE: INTEGER = 23
+const Libc.EDEADLOCK: INTEGER = 35
+const Libc.ENOANO: INTEGER = 55
+const Libc.EISCONN: INTEGER = 106
+const Libc.EUSERS: INTEGER = 87
+const Libc.ENETDOWN: INTEGER = 100
+const Libc.ENOPROTOOPT: INTEGER = 92
+const Libc.ENOBUFS: INTEGER = 105
+const Libc.EL3HLT: INTEGER = 46
+const Libc.EFAULT: INTEGER = 14
+const Libc.EAGAIN: INTEGER = 11
+const Libc.EWOULDBLOCK: INTEGER = 11
+const Libc.ELIBBAD: INTEGER = 80
+const Libc.ESTRPIPE: INTEGER = 86
+const Libc.ECONNREFUSED: INTEGER = 111
+const Libc.EEXIST: INTEGER = 17
+const Libc.EL2NSYNC: INTEGER = 45
+const Libc.ENOENT: INTEGER = 2
+const Libc.ENOPKG: INTEGER = 65
+const Libc.EKEYREVOKED: INTEGER = 128
+const Libc.ENOTDIR: INTEGER = 20
+const Libc.EMEDIUMTYPE: INTEGER = 124
+const Libc.WAIT_ANY: INTEGER = -1
+const Libc.WCONTINUED: SET = 8
+const Libc.WNOHANG: SET = 1
+const Libc.WUNTRACED: SET = 2
+const Libc.NAME_MAX: INTEGER = 255
+const Libc.SEEK_SET: INTEGER = 0
+const Libc.SEEK_CUR: INTEGER = 1
+const Libc.SEEK_END: INTEGER = 2
+const Libc.STDIN_FILENO: INTEGER = 0
+const Libc.STDOUT_FILENO: INTEGER = 1
+const Libc.STDERR_FILENO: INTEGER = 2
+const Libc.P_tmpdir: STRING = '/tmp'
+const Libc.O_NOCTTY: SET = 256
+const Libc.O_ACCMODE: SET = 3
+const Libc.O_NONBLOCK: SET = 2048
+const Libc.O_NDELAY: SET = 2048
+const Libc.O_ASYNC: SET = 8192
+const Libc.O_SYNC: SET = 1052672
+const Libc.O_RSYNC: SET = 1052672
+const Libc.O_DSYNC: SET = 4096
+const Libc.O_FSYNC: SET = 1052672
+const Libc.O_APPEND: SET = 1024
+const Libc.O_EXCL: SET = 128
+const Libc.O_RDWR: SET = 2
+const Libc.O_DIRECTORY: SET = 65536
+const Libc.O_RDONLY: SET = 0
+const Libc.O_CLOEXEC: SET = 524288
+const Libc.O_CREAT: SET = 64
+const Libc.O_TRUNC: SET = 512
+const Libc.O_WRONLY: SET = 1
+const Libc.O_NOFOLLOW: SET = 131072
+const Libc.CLOCK_MONOTONIC_COARSE: INTEGER = 6
+const Libc.CLOCK_THREAD_CPUTIME_ID: INTEGER = 3
+const Libc.CLOCK_REALTIME: INTEGER = 0
+const Libc.CLOCK_BOOTTIME_ALARM: INTEGER = 9
+const Libc.CLOCK_BOOTTIME: INTEGER = 7
+const Libc.CLOCK_REALTIME_ALARM: INTEGER = 8
+const Libc.CLOCK_MONOTONIC_RAW: INTEGER = 4
+const Libc.CLOCK_REALTIME_COARSE: INTEGER = 5
+const Libc.CLOCK_TAI: INTEGER = 11
+const Libc.CLOCK_MONOTONIC: INTEGER = 1
+const Libc.ITIMER_PROF: INTEGER = 2
+const Libc.CLOCK_PROCESS_CPUTIME_ID: INTEGER = 2
+const Libc.RLIMIT_AS: INTEGER = 9
+const Libc.RLIMIT_NLIMITS: INTEGER = 16
+const Libc.RLIMIT_DATA: INTEGER = 2
+const Libc.RLIMIT_LOCKS: INTEGER = 10
+const Libc.RLIMIT_SIGPENDING: INTEGER = 11
+const Libc.RLIMIT_OFILE: INTEGER = 7
+const Libc.RLIMIT_MSGQUEUE: INTEGER = 12
+const Libc.RLIMIT_CPU: INTEGER = 0
+const Libc.RLIMIT_NPROC: INTEGER = 6
+const Libc.RLIMIT_CORE: INTEGER = 4
+const Libc.RLIMIT_RSS: INTEGER = 5
+const Libc.RLIMIT_NOFILE: INTEGER = 7
+const Libc.RLIMIT_RTTIME: INTEGER = 15
+const Libc.RLIMIT_RTPRIO: INTEGER = 14
+const Libc.RLIMIT_MEMLOCK: INTEGER = 8
+const Libc.RLIMIT_NICE: INTEGER = 13
+const Libc.RLIMIT_FSIZE: INTEGER = 1
+const Libc.RLIMIT_STACK: INTEGER = 3
+const Libc.UTIME_NOW: INTEGER = 1073741823
+const Libc.UTIME_OMIT: INTEGER = 1073741822
+const Libc._STAT_VER_LINUX: INTEGER = 3
+const Libc.__NGREG: INTEGER = 23
+const Libc.REG_EBP: INTEGER = 10
+const Libc.REG_ESP: INTEGER = 15
+const Libc.REG_EIP: INTEGER = 16
+const Termios.B0: INTEGER = 0
+const Termios.B1200: INTEGER = 9
+const Termios.B110: INTEGER = 3
+const Termios.B1000000: INTEGER = 4104
+const Termios.B134: INTEGER = 4
+const Termios.B150: INTEGER = 5
+const Termios.B115200: INTEGER = 4098
+const Termios.B19200: INTEGER = 14
+const Termios.B1800: INTEGER = 10
+const Termios.B1152000: INTEGER = 4105
+const Termios.B1500000: INTEGER = 4106
+const Termios.B2500000: INTEGER = 4108
+const Termios.B230400: INTEGER = 4099
+const Termios.B2400: INTEGER = 11
+const Termios.B200: INTEGER = 6
+const Termios.B2000000: INTEGER = 4107
+const Termios.B3000000: INTEGER = 4109
+const Termios.B38400: INTEGER = 15
+const Termios.B3500000: INTEGER = 4110
+const Termios.B300: INTEGER = 7
+const Termios.B460800: INTEGER = 4100
+const Termios.B4800: INTEGER = 12
+const Termios.B4000000: INTEGER = 4111
+const Termios.B576000: INTEGER = 4102
+const Termios.B500000: INTEGER = 4101
+const Termios.B57600: INTEGER = 4097
+const Termios.B50: INTEGER = 1
+const Termios.B600: INTEGER = 8
+const Termios.B75: INTEGER = 2
+const Termios.B9600: INTEGER = 13
+const Termios.B921600: INTEGER = 4103
+const Termios.TCSANOW: INTEGER = 0
+const Termios.TCSADRAIN: INTEGER = 1
+const Termios.TCSAFLUSH: INTEGER = 2
+const Termios.TCOOFF: INTEGER = 0
+const Termios.TCOON: INTEGER = 1
+const Termios.TCIOFF: INTEGER = 2
+const Termios.TCION: INTEGER = 3
+const Termios.TCIFLUSH: INTEGER = 0
+const Termios.TCOFLUSH: INTEGER = 1
+const Termios.TCIOFLUSH: INTEGER = 2
+const Termios.VEOF: INTEGER = 4
+const Termios.VEOL: INTEGER = 11
+const Termios.VEOL2: INTEGER = 16
+const Termios.VERASE: INTEGER = 2
+const Termios.VWERASE: INTEGER = 14
+const Termios.VKILL: INTEGER = 3
+const Termios.VREPRINT: INTEGER = 12
+const Termios.VINTR: INTEGER = 0
+const Termios.VQUIT: INTEGER = 1
+const Termios.VSUSP: INTEGER = 10
+const Termios.VSTART: INTEGER = 8
+const Termios.VSTOP: INTEGER = 9
+const Termios.VLNEXT: INTEGER = 15
+const Termios.VDISCARD: INTEGER = 13
+const Termios.VMIN: INTEGER = 6
+const Termios.VTIME: INTEGER = 5
+const Termios.IGNBRK: INTEGER = 1
+const Termios.BRKINT: INTEGER = 2
+const Termios.IGNPAR: INTEGER = 4
+const Termios.PARMRK: INTEGER = 8
+const Termios.INPCK: INTEGER = 16
+const Termios.ISTRIP: INTEGER = 32
+const Termios.INLCR: INTEGER = 64
+const Termios.IGNCR: INTEGER = 128
+const Termios.ICRNL: INTEGER = 256
+const Termios.IXON: INTEGER = 1024
+const Termios.IXOFF: INTEGER = 4096
+const Termios.IXANY: INTEGER = 2048
+const Termios.IMAXBEL: INTEGER = 8192
+const Termios.IUCLC: INTEGER = 512
+const Termios.CSIZE: INTEGER = 48
+const Termios.CS5: INTEGER = 0
+const Termios.CS6: INTEGER = 16
+const Termios.CS7: INTEGER = 32
+const Termios.CS8: INTEGER = 48
+const Termios.CSTOPB: INTEGER = 64
+const Termios.CREAD: INTEGER = 128
+const Termios.PARENB: INTEGER = 256
+const Termios.PARODD: INTEGER = 512
+const Termios.HUPCL: INTEGER = 1024
+const Termios.CLOCAL: INTEGER = 2048
+const Termios.CRTSCTS: INTEGER = 2147483648
+const Termios.ECHOKE: INTEGER = 2048
+const Termios.ECHOE: INTEGER = 16
+const Termios.ECHOK: INTEGER = 32
+const Termios.ECHO: INTEGER = 8
+const Termios.ECHONL: INTEGER = 64
+const Termios.ECHOPRT: INTEGER = 1024
+const Termios.ECHOCTL: INTEGER = 512
+const Termios.ISIG: INTEGER = 1
+const Termios.ICANON: INTEGER = 2
+const Termios.IEXTEN: INTEGER = 32768
+const Termios.EXTPROC: INTEGER = 65536
+const Termios.TOSTOP: INTEGER = 256
+const Termios.FLUSHO: INTEGER = 4096
+const Termios.PENDIN: INTEGER = 16384
+const Termios.NOFLSH: INTEGER = 128
+const Termios.XCASE: INTEGER = 4
+const Termios.NCCS: INTEGER = 32
+const Ioctl.TIOCM_CAR: SET = 64
+const Ioctl.TIOCM_CTS: SET = 32
+const Ioctl.TIOCM_RNG: SET = 128
+const Ioctl.TIOCM_RTS: SET = 4
+const Ioctl.TIOCM_DSR: SET = 256
+const Ioctl.TIOCM_DTR: SET = 2
+const Ioctl.TIOCM_CD: SET = 64
+const Ioctl.TIOCM_LE: SET = 1
+const Ioctl.TIOCM_RI: SET = 128
+const Ioctl.TIOCM_SR: SET = 16
+const Ioctl.TIOCM_ST: SET = 8
+const Ioctl.FIONBIO: INTEGER = 21537
+const Ioctl.FIONREAD: INTEGER = 21531
+const Ioctl.TIOCMGET: INTEGER = 21525
+const Ioctl.TIOCMSET: INTEGER = 21528
+const Ioctl.TIOCEXCL: INTEGER = 21516
+const Ioctl.TIOCNXCL: INTEGER = 21517
+const Ioctl.TIOCOUTQ: INTEGER = 21521
+const Ioctl.TIOCSBRK: INTEGER = 21543
+const Ioctl.TIOCCBRK: INTEGER = 21544
+const Ioctl.TIOCMBIS: INTEGER = 21526
+const Ioctl.TIOCMBIC: INTEGER = 21527
+const CommV24.bits4: INTEGER = 0
+const CommV24.bits5: INTEGER = 1
+const CommV24.bits6: INTEGER = 2
+const CommV24.bits7: INTEGER = 3
+const CommV24.stop15: INTEGER = 4
+const CommV24.stop2: INTEGER = 5
+const CommV24.even: INTEGER = 6
+const CommV24.odd: INTEGER = 7
+const CommV24.inXonXoff: INTEGER = 8
+const CommV24.outXonXoff: INTEGER = 9
+const CommV24.inRTS: INTEGER = 10
+const CommV24.inDTR: INTEGER = 11
+const CommV24.outCTS: INTEGER = 12
+const CommV24.outDSR: INTEGER = 13
+const CommV24.inDTRon: INTEGER = 14
+const CommV24.inRTSon: INTEGER = 15
+const CommV24.nonblocking: INTEGER = 31
+const bits4: INTEGER = 0
+const bits5: INTEGER = 1
+const bits6: INTEGER = 2
+const bits7: INTEGER = 3
+const stop15: INTEGER = 4
+const stop2: INTEGER = 5
+const even: INTEGER = 6
+const odd: INTEGER = 7
+const inXonXoff: INTEGER = 8
+const outXonXoff: INTEGER = 9
+const inRTS: INTEGER = 10
+const inDTR: INTEGER = 11
+const outCTS: INTEGER = 12
+const outDSR: INTEGER = 13
+const nonblocking: INTEGER = 31
+type Libc.PtrSTR = POINTER LinLibc.PtrSTR TO LinLibc.PtrSTR^
+type Libc.PtrVoid = LONGINT
+type Libc.int = INTEGER
+type Libc.long = LONGINT
+type Libc.ulong = LONGINT
+type Libc.size_t = LONGINT
+type Libc.ssize_t = LONGINT
+type Libc.off_t = LONGINT
+type Libc.clock_t = LONGINT
+type Libc.clockid_t = INTEGER
+type Libc.time_t = LONGINT
+type Libc.mode_t = SET
+type Libc.pid_t = INTEGER
+type Libc.uid_t = INTEGER
+type Libc.gid_t = INTEGER
+type Libc.dev_t = LONGINT
+type Libc.ino_t = LONGINT
+type Libc.nlink_t = LONGINT
+type Libc.int8_t = CHAR
+type Libc.uint8_t = CHAR
+type Libc.int16_t = SHORTINT
+type Libc.uint16_t = SHORTINT
+type Libc.int32_t = INTEGER
+type Libc.uint32_t = INTEGER
+type Libc.int64_t = LONGINT
+type Libc.uint64_t = LONGINT
+type Libc.wchar_t = INTEGER
+type Libc.rlim_t = LONGINT
+type Libc.sigjmp_buf = ARRAY 25 OF LONGINT
+type Libc.intFlags = SET
+type Libc.sigset_t = ARRAY 128 OF BYTE
+type Libc.pollfd = RECORD LinLibc.pollfd fd: INTEGER; events: SHORTINT; revents: SHORTINT; END
+type Libc.epoll_event = RECORD LinLibc.epoll_event events: INTEGER; data0: INTEGER; data1: INTEGER; END
+type Libc.tm = POINTER LinLibc.tm TO LinLibc.tmDesc
+type Libc.tmDesc = RECORD LinLibc.tmDesc tm_sec: INTEGER; tm_min: INTEGER; tm_hour: INTEGER; tm_mday: INTEGER; tm_mon: INTEGER; tm_year: INTEGER; tm_wday: INTEGER; tm_yday: INTEGER; tm_isdst: INTEGER; tm_gmtoff: LONGINT; tm_zone: LinLibc.PtrSTR; END
+type Libc.Ptrsiginfo_t = UNSUPPORTED Ptrsiginfo_t: pointer base type cannot be resolved
+type Libc.Ptrucontext_t = UNSUPPORTED Ptrucontext_t: pointer base type cannot be resolved
+type Libc.sa_sigaction_t = PROCEDURE PROCEDURE(sig: INTEGER; siginfo: LinLibc.Ptrsiginfo_t; context: LinLibc.Ptrucontext_t)
+type Libc.sigaction_t = RECORD LinLibc.sigaction_t sa_sigaction: PROCEDURE; sa_mask: ARRAY 128 OF BYTE; sa_flags: SET; pad0: INTEGER; sa_restorer: PROCEDURE; END
+type Libc.stack_t = RECORD LinLibc.stack_t ss_sp: LONGINT; ss_flags: SET; pad0: INTEGER; ss_size: LONGINT; END
+type Libc.stat_t = RECORD LinLibc.stat_t st_dev: LONGINT; st_ino: LONGINT; st_nlink: LONGINT; st_mode: SET; st_uid: INTEGER; st_gid: INTEGER; st_rdev: LONGINT; st_size: LONGINT; st_blksize: LinLibc.stat_t.st_blksize; st_blocks: LinLibc.stat_t.st_blocks; st_atim: LinLibc.stat_t.st_atim; st_mtim: LinLibc.stat_t.st_mtim; st_ctim: LinLibc.stat_t.st_ctim; END
+type Libc.PtrFILE = LONGINT
+type Libc.PtrDIR = LONGINT
+type Libc.PtrDirent = UNSUPPORTED PtrDirent: pointer base type cannot be resolved
+type Libc.timespec_t = RECORD LinLibc.timespec_t tv_sec: LONGINT; tv_nsec: LONGINT; END
+type Libc.timeval_t = RECORD LinLibc.timeval_t tv_sec: LONGINT; tv_usec: LONGINT; END
+type Libc.itimerval_t = RECORD LinLibc.itimerval_t it_interval: LinLibc.timeval_t; it_value: LinLibc.timeval_t; END
+type Libc.rlimit = RECORD LinLibc.rlimit rlim_cur: LONGINT; rlim_max: LONGINT; END
+type Libc.TVP = RECORD LinLibc.TVP access: LinLibc.timespec_t; modification: LinLibc.timespec_t; END
+type Libc.off64_t = LONGINT
+type Libc.blkcnt64_t = LONGINT
+type Libc.ino64_t = LONGINT
+type Libc.stat64_t = RECORD LinLibc.stat64_t st_dev: LONGINT; st_ino: LONGINT; st_nlink: LONGINT; st_mode: SET; st_uid: INTEGER; st_gid: INTEGER; st_rdev: LONGINT; st_size: LONGINT; st_blksize: LinLibc.stat64_t.st_blksize; st_blocks: LONGINT; st_atim: LinLibc.timespec_t; st_mtim: LinLibc.timespec_t; st_ctim: LinLibc.timespec_t; END
+type Libc.sigval_t = RECORD LinLibc.sigval_t sival_int: INTEGER; sival_ptr: LONGINT; END
+type Libc.greg_t = LONGINT
+type Libc.gregset_t = ARRAY 23 OF LONGINT
+type Libc.fpregset_t = UNSUPPORTED fpregset_t: pointer base type cannot be resolved
+type Libc.mcontext_t = RECORD LinLibc.mcontext_t gregs: ARRAY 23 OF LONGINT; END
+type Termios.int = INTEGER
+type Termios.tcflag_t = INTEGER
+type Termios.cc_t = CHAR
+type Termios.speed_t = INTEGER
+type Termios.termios = RECORD LinTermios.termios c_iflag: INTEGER; c_oflag: INTEGER; c_cflag: INTEGER; c_lflag: INTEGER; c_line: CHAR; cc_c: ARRAY 32 OF CHAR; c_ispeed: INTEGER; c_ospeed: INTEGER; END
+type Ioctl.int = INTEGER
+type CommV24.Hook = POINTER CommV24.Hook TO CommV24.Hook^
+type CommV24.Connection = POINTER CommV24.Connection TO CommV24.Connection^
+type Hook = POINTER Hook TO Hook^
+type Connection = POINTER Connection TO Connection^
+var hook: Hook
+import var CommV24.isLastSendDone: BOOLEAN
+proc DecodeBaud
+  param baud: INTEGER
+  param VAR speed: INTEGER
+  modifies: 
+  assert 56:8 check
+proc Hook_IsConnected [exported] [entry]
+  param hook$1: Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+  requires: (hook$1 # NIL)
+  requires: (c # NIL)
+  modifies: 
+  assert 60:13 precondition
+  assert 62:3 precondition
+proc Hook_Open [exported] [entry]
+  param hook$2: Hook
+  param device: ARRAY OF CHAR
+  param baud: INTEGER
+  param opts: SET
+  param VAR conn: CommV24.Connection
+  local c: Connection
+  local fd: INTEGER
+  local ss: ARRAY 256 OF CHAR
+  local res: INTEGER
+  local t: LinTermios.termios
+  local speed: INTEGER
+  local flags: SET
+  requires: (hook$2 # NIL)
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 66:13 precondition
+  assert 77:3 check
+  assert 79:25 check
+  assert 80:25 check
+  assert 81:25 check
+  assert 82:25 check
+  assert 84:3 check
+  assert 85:26 check
+  assert 86:25 check
+  assert 108:27 check
+  assert 119:28 check
+  assert 120:28 check
+  assert 121:27 check
+  assert 122:32 check
+  assert 123:31 check
+  assert 124:27 check
+proc Hook_Close [exported] [entry]
+  param hook$3: Hook
+  param c: CommV24.Connection
+  local res: INTEGER
+  requires: (hook$3 # NIL)
+  requires: (c # NIL)
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 150:13 precondition
+  assert 153:3 precondition
+proc Connection_FINALIZE [exported] [entry]
+  param c: Connection
+  local res: INTEGER
+  requires: (c # NIL)
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 160:13 precondition
+proc Hook_SendByte [exported] [entry]
+  param hook$4: Hook
+  param c: CommV24.Connection
+  param x: BYTE
+  local res: LONGINT
+  requires: (hook$4 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 169:13 precondition
+  assert 172:3 precondition
+  assert 172:24 precondition
+  assert 175:48 check
+proc Hook_SendBytes [exported] [entry]
+  param hook$5: Hook
+  param c: CommV24.Connection
+  param x: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+  local res: LONGINT
+  requires: (hook$5 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  requires: (LEN(x) >= (beg + len))
+  requires: (len > 0)
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 178:13 precondition
+  assert 181:3 precondition
+  assert 181:24 precondition
+  assert 182:3 precondition
+  assert 183:3 precondition
+  assert 186:48 check
+proc Hook_Available [exported] [entry]
+  param hook$6: Hook
+  param c: CommV24.Connection
+  result: INTEGER
+  local res: INTEGER
+  local read: INTEGER
+  requires: (hook$6 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 189:13 precondition
+  assert 193:3 precondition
+  assert 193:24 precondition
+proc Hook_ReceiveByte [exported] [entry]
+  param hook$7: Hook
+  param c: CommV24.Connection
+  param VAR x: BYTE
+  local res: LONGINT
+  requires: (hook$7 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 203:13 precondition
+  assert 206:3 precondition
+  assert 206:24 precondition
+  assert 208:3 check
+proc Hook_ReceiveBytes [exported] [entry]
+  param hook$8: Hook
+  param c: CommV24.Connection
+  param VAR x: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+  local res: LONGINT
+  requires: (hook$8 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  requires: (LEN(x) >= (beg + len))
+  requires: (len > 0)
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 211:13 precondition
+  assert 214:3 precondition
+  assert 214:24 precondition
+  assert 215:3 precondition
+  assert 216:3 precondition
+  assert 218:3 check
+proc Hook_SetBuffers [exported] [entry]
+  param hook$9: Hook
+  param c: CommV24.Connection
+  param inpBufSize: INTEGER
+  param outBufSize: INTEGER
+  requires: (hook$9 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: 
+  assert 221:13 precondition
+  assert 223:3 precondition
+  assert 223:24 precondition
+proc Hook_SetDTR [exported] [entry]
+  param hook$10: Hook
+  param c: CommV24.Connection
+  param on: BOOLEAN
+  local res: INTEGER
+  local modembits: INTEGER
+  requires: (hook$10 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  requires: (~((inDTR IN c(Connection).opts)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 227:13 precondition
+  assert 231:3 precondition
+  assert 231:24 precondition
+  assert 232:3 precondition
+  assert 234:3 check
+  assert 241:3 check
+proc Hook_SetRTS [exported] [entry]
+  param hook$11: Hook
+  param c: CommV24.Connection
+  param on: BOOLEAN
+  local res: INTEGER
+  local modembits: INTEGER
+  requires: (hook$11 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  requires: (~((inRTS IN c(Connection).opts)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 244:13 precondition
+  assert 248:3 precondition
+  assert 248:24 precondition
+  assert 249:3 precondition
+  assert 251:3 check
+  assert 258:3 check
+proc Hook_SetBreak [exported] [entry]
+  param hook$12: Hook
+  param c: CommV24.Connection
+  param on: BOOLEAN
+  local res: INTEGER
+  requires: (hook$12 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 261:13 precondition
+  assert 264:3 precondition
+  assert 264:24 precondition
+  assert 270:3 check
+proc Hook_CTSState [exported] [entry]
+  param hook$13: Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+  local res: INTEGER
+  local modembits: INTEGER
+  requires: (hook$13 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 273:13 precondition
+  assert 277:3 precondition
+  assert 277:24 precondition
+  assert 279:3 check
+proc Hook_DSRState [exported] [entry]
+  param hook$14: Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+  local res: INTEGER
+  local modembits: INTEGER
+  requires: (hook$14 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 283:13 precondition
+  assert 287:3 precondition
+  assert 287:24 precondition
+  assert 289:3 check
+proc Hook_CDState [exported] [entry]
+  param hook$15: Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+  local res: INTEGER
+  local errno: INTEGER
+  local modembits: INTEGER
+  requires: (hook$15 # NIL)
+  requires: (c # NIL)
+  requires: (c(Connection).hnd # (-(1)))
+  modifies: CommV24.isLastSendDone
+  writes: heap
+  assert 293:13 precondition
+  assert 297:3 precondition
+  assert 297:24 precondition
+  assert 299:3 check
+proc Libc.__errno_location [imported]
+  result: LONGINT
+proc Libc.stat [imported]
+  param filename: LinLibc.PtrSTR
+  param VAR buf: LinLibc.stat_t
+  result: INTEGER
+proc Libc.stat64 [imported]
+  param filename: LinLibc.PtrSTR
+  param VAR buf: LinLibc.stat64_t
+  result: INTEGER
+proc Libc.fopen64 [imported]
+  param path: LinLibc.PtrSTR
+  param mode: LinLibc.PtrSTR
+  result: LONGINT
+proc Libc.lseek64 [imported]
+  param fd: INTEGER
+  param offset: LONGINT
+  param whence: INTEGER
+  result: LONGINT
+proc Libc.fseeko64 [imported]
+  param stream: LONGINT
+  param off: LONGINT
+  param whence: INTEGER
+  result: INTEGER
+proc Libc.sigsetjmp [imported]
+  param VAR env: ARRAY 25 OF LONGINT
+  param savemask: INTEGER
+  result: INTEGER
+proc Libc.siglongjmp [imported]
+  param VAR env: ARRAY 25 OF LONGINT
+  param val: INTEGER
+proc Libc.sigaction [imported]
+  param sig: INTEGER
+  param VAR act: LinLibc.sigaction_t
+  param VAR oact: LinLibc.sigaction_t
+  result: INTEGER
+proc Libc.sigaltstack [imported]
+  param VAR ss: LinLibc.stack_t
+  param VAR oss: LinLibc.stack_t
+  result: INTEGER
+proc Libc.clock_gettime [imported]
+  param clock_id: INTEGER
+  param VAR tp: LinLibc.timespec_t
+  result: INTEGER
+proc Libc.time [imported]
+  param VAR tloc: LONGINT
+  result: LONGINT
+proc Libc.gmtime [imported]
+  param VAR clock: LONGINT
+  result: LinLibc.tm
+proc Libc.localtime [imported]
+  param VAR clock: LONGINT
+  result: LinLibc.tm
+proc Libc.mktime [imported]
+  param VAR tm: LinLibc.tmDesc
+  result: LONGINT
+proc Libc.opendir [imported]
+  param filename: LinLibc.PtrSTR
+  result: LONGINT
+proc Libc.canonicalize_file_name [imported]
+  param path: LinLibc.PtrSTR
+  result: LinLibc.PtrSTR
+proc Libc.sendfile [imported]
+  param out_fd: INTEGER
+  param in_fd: INTEGER
+  param VAR offset: LONGINT
+  param count: LONGINT
+  result: LONGINT
+proc Libc.setitimer [imported]
+  param which: INTEGER
+  param VAR new: LinLibc.itimerval_t
+  param VAR old: LinLibc.itimerval_t
+  result: INTEGER
+proc Libc.pthread_self [imported]
+  result: LONGINT
+proc Libc.clock [imported]
+  result: LONGINT
+proc Libc.mmap [imported]
+  param adr: LONGINT
+  param len: LONGINT
+  param prot: SET
+  param flags: SET
+  param fd: INTEGER
+  param offset: LONGINT
+  result: LONGINT
+proc Libc.munmap [imported]
+  param adr: LONGINT
+  param len: LONGINT
+  result: INTEGER
+proc Libc.mprotect [imported]
+  param adr: LONGINT
+  param len: LONGINT
+  param prot: SET
+  result: INTEGER
+proc Libc.calloc [imported]
+  param nmemb: LONGINT
+  param size: LONGINT
+  result: LONGINT
+proc Libc.free [imported]
+  param ptr: LONGINT
+proc Libc.getenv [imported]
+  param s: LinLibc.PtrSTR
+  result: LinLibc.PtrSTR
+proc Libc.fopen [imported]
+  param path: LinLibc.PtrSTR
+  param mode: LinLibc.PtrSTR
+  result: LONGINT
+proc Libc.fdopen [imported]
+  param fildes: INTEGER
+  param mode: LinLibc.PtrSTR
+  result: LONGINT
+proc Libc.fclose [imported]
+  param stream: LONGINT
+  result: INTEGER
+proc Libc.fread [imported]
+  param ptr: LONGINT
+  param size: LONGINT
+  param nmemb: LONGINT
+  param stream: LONGINT
+  result: LONGINT
+proc Libc.fwrite [imported]
+  param ptr: LONGINT
+  param size: LONGINT
+  param nmemb: LONGINT
+  param stream: LONGINT
+  result: LONGINT
+proc Libc.fflush [imported]
+  param s: LONGINT
+  result: INTEGER
+proc Libc.printf0 [imported]
+  param format: LinLibc.PtrSTR
+  result: INTEGER
+proc Libc.printfs [imported]
+  param format: LinLibc.PtrSTR
+  param s: LinLibc.PtrSTR
+  result: INTEGER
+proc Libc.fseek [imported]
+  param stream: LONGINT
+  param offset: LONGINT
+  param whence: INTEGER
+  result: INTEGER
+proc Libc.fileno [imported]
+  param stream: LONGINT
+  result: INTEGER
+proc Libc.setvbuf [imported]
+  param stream: LONGINT
+  param buf: LONGINT
+  param mode: INTEGER
+  param size: LONGINT
+  result: INTEGER
+proc Libc.poll [imported]
+  param fds: LinLibc.poll.fds
+  param nfds: LONGINT
+  param timeout: INTEGER
+  result: INTEGER
+proc Libc.epoll_create1 [imported]
+  param flags: INTEGER
+  result: INTEGER
+proc Libc.epoll_ctl [imported]
+  param epfd: INTEGER
+  param op: INTEGER
+  param fd: INTEGER
+  param event: LinLibc.epoll_ctl.event
+  result: INTEGER
+proc Libc.epoll_wait [imported]
+  param epfd: INTEGER
+  param events: LinLibc.epoll_wait.events
+  param maxevents: INTEGER
+  param timeout: INTEGER
+  result: INTEGER
+proc Libc.rename [imported]
+  param from: LinLibc.PtrSTR
+  param to: LinLibc.PtrSTR
+  result: INTEGER
+proc Libc.mkdir [imported]
+  param path: LinLibc.PtrSTR
+  param mode: SET
+  result: INTEGER
+proc Libc.closedir [imported]
+  param dirp: LONGINT
+  result: INTEGER
+proc Libc.remove [imported]
+  param path: LinLibc.PtrSTR
+  result: INTEGER
+proc Libc.getcwd [imported]
+  param buf: LinLibc.PtrSTR
+  param size: LONGINT
+  result: LinLibc.PtrSTR
+proc Libc.exit [imported]
+  param status: INTEGER
+proc Libc.strftime [imported]
+  param buf: LinLibc.PtrSTR
+  param maxsize: LONGINT
+  param format: LinLibc.PtrSTR
+  param timeptr: LinLibc.tm
+  result: LONGINT
+proc Libc.fgets [imported]
+  param str: LinLibc.PtrSTR
+  param size: INTEGER
+  param stream: LONGINT
+  result: LinLibc.PtrSTR
+proc Libc.open [imported]
+  param path: LinLibc.PtrSTR
+  param flags: SET
+  param mode: SET
+  result: INTEGER
+proc Libc.write [imported]
+  param d: INTEGER
+  param buf: LONGINT
+  param nbytes: LONGINT
+  result: LONGINT
+proc Libc.read [imported]
+  param d: INTEGER
+  param buf: LONGINT
+  param nbytes: LONGINT
+  result: LONGINT
+proc Libc.close [imported]
+  param d: INTEGER
+  result: INTEGER
+proc Libc.fsync [imported]
+  param d: INTEGER
+  result: INTEGER
+proc Libc.fdatasync [imported]
+  param d: INTEGER
+  result: INTEGER
+proc Libc.chmod [imported]
+  param path: LinLibc.PtrSTR
+  param mode: SET
+  result: INTEGER
+proc Libc.fchmod [imported]
+  param fd: INTEGER
+  param mode: SET
+  result: INTEGER
+proc Libc.fork [imported]
+  result: INTEGER
+proc Libc.waitpid [imported]
+  param wpid: INTEGER
+  param VAR status: INTEGER
+  param options: SET
+  result: INTEGER
+proc Libc.execv [imported]
+  param path: LinLibc.PtrSTR
+  param argv: LinLibc.execv.argv
+  result: INTEGER
+proc Libc.execvp [imported]
+  param file: LinLibc.PtrSTR
+  param argv: LinLibc.execvp.argv
+  result: INTEGER
+proc Libc.system [imported]
+  param string: LinLibc.PtrSTR
+  result: INTEGER
+proc Libc.sysconf [imported]
+  param name: INTEGER
+  result: LONGINT
+proc Libc.popen [imported]
+  param command: LinLibc.PtrSTR
+  param type: LinLibc.PtrSTR
+  result: LONGINT
+proc Libc.pclose [imported]
+  param stream: LONGINT
+  result: INTEGER
+proc Libc.getrlimit [imported]
+  param resource: INTEGER
+  param VAR rlim: LinLibc.rlimit
+  result: INTEGER
+proc Libc.utimensat [imported]
+  param fd: INTEGER
+  param path: LinLibc.PtrSTR
+  param VAR times: LinLibc.TVP
+  param flag: SET
+  result: INTEGER
+proc Libc.readlink [imported]
+  param path: LinLibc.PtrSTR
+  param buf: LinLibc.PtrSTR
+  param bufsiz: LONGINT
+  result: LONGINT
+proc Termios.cfgetispeed [imported]
+  param VAR tp: LinTermios.termios
+  result: INTEGER
+proc Termios.cfsetispeed [imported]
+  param VAR tp: LinTermios.termios
+  param ispeed: INTEGER
+  result: INTEGER
+proc Termios.cfgetospeed [imported]
+  param VAR tp: LinTermios.termios
+  result: INTEGER
+proc Termios.cfsetospeed [imported]
+  param VAR tp: LinTermios.termios
+  param ospeed: INTEGER
+  result: INTEGER
+proc Termios.tcgetattr [imported]
+  param fd: INTEGER
+  param VAR tp: LinTermios.termios
+  result: INTEGER
+proc Termios.tcsetattr [imported]
+  param fd: INTEGER
+  param action: INTEGER
+  param VAR tp: LinTermios.termios
+  result: INTEGER
+proc Termios.tcdrain [imported]
+  param fd: INTEGER
+  result: INTEGER
+proc Termios.tcflow [imported]
+  param fd: INTEGER
+  param action: INTEGER
+  result: INTEGER
+proc Termios.tcflush [imported]
+  param fd: INTEGER
+  param action: INTEGER
+  result: INTEGER
+proc Termios.tcsendbreak [imported]
+  param fd: INTEGER
+  param len: INTEGER
+  result: INTEGER
+proc Ioctl.ioctl0 [imported]
+  param d: INTEGER
+  param request: INTEGER
+  result: INTEGER
+proc Ioctl.ioctl1 [imported]
+  param d: INTEGER
+  param request: INTEGER
+  param VAR arg: INTEGER
+  result: INTEGER
+proc CommV24.SetHook [imported]
+  param h: CommV24.Hook
+proc CommV24.Hook_IsConnected [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.Hook_Open [imported]
+  param h: CommV24.Hook
+  param device: ARRAY OF CHAR
+  param baud: INTEGER
+  param opts: SET
+  param VAR conn: CommV24.Connection
+proc CommV24.Hook_Close [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+proc CommV24.Hook_SendByte [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param x: BYTE
+proc CommV24.Hook_SendBytes [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param x: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+proc CommV24.Hook_Available [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  result: INTEGER
+proc CommV24.Hook_ReceiveByte [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param VAR x: BYTE
+proc CommV24.Hook_ReceiveBytes [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param VAR x: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+proc CommV24.Hook_SetBuffers [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param inpBufSize: INTEGER
+  param outBufSize: INTEGER
+proc CommV24.Hook_SetDTR [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param on: BOOLEAN
+proc CommV24.Hook_SetRTS [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param on: BOOLEAN
+proc CommV24.Hook_SetBreak [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  param on: BOOLEAN
+proc CommV24.Hook_CTSState [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.Hook_DSRState [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.Hook_CDState [imported]
+  param h: CommV24.Hook
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.IsConnected [imported]
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.Open [imported]
+  param device: ARRAY OF CHAR
+  param baud: INTEGER
+  param opts: SET
+  param VAR conn: CommV24.Connection
+proc CommV24.Close [imported]
+  param c: CommV24.Connection
+proc CommV24.SendByte [imported]
+  param c: CommV24.Connection
+  param x: BYTE
+proc CommV24.SendBytes [imported]
+  param c: CommV24.Connection
+  param x: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+proc CommV24.Available [imported]
+  param c: CommV24.Connection
+  result: INTEGER
+proc CommV24.ReceiveByte [imported]
+  param c: CommV24.Connection
+  param VAR x: BYTE
+proc CommV24.ReceiveBytes [imported]
+  param c: CommV24.Connection
+  param VAR x: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+proc CommV24.SetBuffers [imported]
+  param c: CommV24.Connection
+  param inpBufSize: INTEGER
+  param outBufSize: INTEGER
+proc CommV24.SetDTR [imported]
+  param c: CommV24.Connection
+  param on: BOOLEAN
+proc CommV24.SetRTS [imported]
+  param c: CommV24.Connection
+  param on: BOOLEAN
+proc CommV24.SetBreak [imported]
+  param c: CommV24.Connection
+  param on: BOOLEAN
+proc CommV24.CTSState [imported]
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.DSRState [imported]
+  param c: CommV24.Connection
+  result: BOOLEAN
+proc CommV24.CDState [imported]
+  param c: CommV24.Connection
+  result: BOOLEAN

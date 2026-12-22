@@ -1,0 +1,990 @@
+{
+ "file": "tests/cp_real/CommV24__Lin.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "DecodeBaud",
+   "status": "failed",
+   "line": 56,
+   "col": 8,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_IsConnected",
+   "status": "proved",
+   "line": 60,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_IsConnected",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_IsConnected",
+   "status": "failed",
+   "line": 63,
+   "col": 12,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_IsConnected",
+   "status": "proved",
+   "line": 63,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_IsConnected",
+   "status": "failed",
+   "line": 63,
+   "col": 38,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_IsConnected",
+   "status": "proved",
+   "line": 63,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "proved",
+   "line": 150,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "proved",
+   "line": 153,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "failed",
+   "line": 154,
+   "col": 7,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "proved",
+   "line": 154,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "failed",
+   "line": 155,
+   "col": 23,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "proved",
+   "line": 155,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "unknown",
+   "line": 156,
+   "col": 5,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_Close",
+   "status": "proved",
+   "line": 156,
+   "col": 5,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Connection_FINALIZE",
+   "status": "proved",
+   "line": 160,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Connection_FINALIZE",
+   "status": "proved",
+   "line": 163,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Connection_FINALIZE",
+   "status": "proved",
+   "line": 164,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Connection_FINALIZE",
+   "status": "proved",
+   "line": 165,
+   "col": 5,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "proved",
+   "line": 169,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "proved",
+   "line": 172,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "failed",
+   "line": 172,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "proved",
+   "line": 172,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "proved",
+   "line": 172,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "failed",
+   "line": 173,
+   "col": 22,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "proved",
+   "line": 173,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "unknown",
+   "line": 175,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "proved",
+   "line": 175,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendByte",
+   "status": "unknown",
+   "line": 175,
+   "col": 48,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 178,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 181,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "failed",
+   "line": 181,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 181,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 181,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 182,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 183,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "failed",
+   "line": 184,
+   "col": 22,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 184,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "unknown",
+   "line": 186,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "proved",
+   "line": 186,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SendBytes",
+   "status": "unknown",
+   "line": 186,
+   "col": 48,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "proved",
+   "line": 189,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "proved",
+   "line": 193,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "failed",
+   "line": 193,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "proved",
+   "line": 193,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "proved",
+   "line": 193,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "failed",
+   "line": 195,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_Available",
+   "status": "proved",
+   "line": 195,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "proved",
+   "line": 203,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "proved",
+   "line": 206,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "failed",
+   "line": 206,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "proved",
+   "line": 206,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "proved",
+   "line": 206,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "failed",
+   "line": 207,
+   "col": 21,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "proved",
+   "line": 207,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_ReceiveByte",
+   "status": "unknown",
+   "line": 208,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 211,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 214,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "failed",
+   "line": 214,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 214,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 214,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 215,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 216,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "failed",
+   "line": 217,
+   "col": 21,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "proved",
+   "line": 217,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_ReceiveBytes",
+   "status": "unknown",
+   "line": 218,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetBuffers",
+   "status": "proved",
+   "line": 221,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetBuffers",
+   "status": "proved",
+   "line": 223,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetBuffers",
+   "status": "failed",
+   "line": 223,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetBuffers",
+   "status": "proved",
+   "line": 223,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetBuffers",
+   "status": "proved",
+   "line": 223,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 227,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 231,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "failed",
+   "line": 231,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 231,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 231,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "failed",
+   "line": 232,
+   "col": 22,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 232,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 232,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "failed",
+   "line": 233,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 233,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "unknown",
+   "line": 234,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "unknown",
+   "line": 240,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 240,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "unknown",
+   "line": 240,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "proved",
+   "line": 240,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "unknown",
+   "line": 241,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetDTR",
+   "status": "unknown",
+   "line": 241,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 244,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 248,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "failed",
+   "line": 248,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 248,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 248,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "failed",
+   "line": 249,
+   "col": 22,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 249,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 249,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "failed",
+   "line": 250,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 250,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "unknown",
+   "line": 251,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "unknown",
+   "line": 257,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 257,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "unknown",
+   "line": 257,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "proved",
+   "line": 257,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "unknown",
+   "line": 258,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetRTS",
+   "status": "unknown",
+   "line": 258,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "proved",
+   "line": 261,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "proved",
+   "line": 264,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "failed",
+   "line": 264,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "proved",
+   "line": 264,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "proved",
+   "line": 264,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "failed",
+   "line": 266,
+   "col": 25,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "proved",
+   "line": 266,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "failed",
+   "line": 268,
+   "col": 25,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "proved",
+   "line": 268,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "unknown",
+   "line": 270,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_SetBreak",
+   "status": "unknown",
+   "line": 270,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "proved",
+   "line": 273,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "proved",
+   "line": 277,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "failed",
+   "line": 277,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "proved",
+   "line": 277,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "proved",
+   "line": 277,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "failed",
+   "line": 278,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "proved",
+   "line": 278,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_CTSState",
+   "status": "unknown",
+   "line": 279,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "proved",
+   "line": 283,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "proved",
+   "line": 287,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "failed",
+   "line": 287,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "proved",
+   "line": 287,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "proved",
+   "line": 287,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "failed",
+   "line": 288,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "proved",
+   "line": 288,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_DSRState",
+   "status": "unknown",
+   "line": 289,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "proved",
+   "line": 293,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "proved",
+   "line": 297,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "failed",
+   "line": 297,
+   "col": 32,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "proved",
+   "line": 297,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "proved",
+   "line": 297,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "failed",
+   "line": 298,
+   "col": 24,
+   "label": "type guard"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "proved",
+   "line": 298,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook_CDState",
+   "status": "unknown",
+   "line": 299,
+   "col": 3,
+   "label": "ASSERT (check)"
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,60 @@
+  DecodeBaud
+    FAIL    tests/cp_real/CommV24__Lin.cp:56:8  ASSERT may fail
+  Hook_IsConnected
+    FAIL    tests/cp_real/CommV24__Lin.cp:63:12  type guard may fail
+  Hook_Close
+    FAIL    tests/cp_real/CommV24__Lin.cp:154:7  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:156:5  type guard may fail
+  Hook_SendByte
+    FAIL    tests/cp_real/CommV24__Lin.cp:172:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:175:24  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:175:48  ASSERT may fail
+  Hook_SendBytes
+    FAIL    tests/cp_real/CommV24__Lin.cp:181:32  type guard may fail
+    FAIL    tests/cp_real/CommV24__Lin.cp:182:24  INTEGER overflow
+    FAIL    tests/cp_real/CommV24__Lin.cp:184:54  INTEGER overflow
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:186:24  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:186:48  ASSERT may fail
+  Hook_Available
+    FAIL    tests/cp_real/CommV24__Lin.cp:193:32  type guard may fail
+  Hook_ReceiveByte
+    FAIL    tests/cp_real/CommV24__Lin.cp:206:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:208:3  ASSERT may fail
+  Hook_ReceiveBytes
+    FAIL    tests/cp_real/CommV24__Lin.cp:214:32  type guard may fail
+    FAIL    tests/cp_real/CommV24__Lin.cp:215:24  INTEGER overflow
+    FAIL    tests/cp_real/CommV24__Lin.cp:217:53  INTEGER overflow
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:218:3  ASSERT may fail
+  Hook_SetBuffers
+    FAIL    tests/cp_real/CommV24__Lin.cp:223:32  type guard may fail
+  Hook_SetDTR
+    FAIL    tests/cp_real/CommV24__Lin.cp:231:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:234:3  ASSERT may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:240:24  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:241:3  ASSERT may fail
+  Hook_SetRTS
+    FAIL    tests/cp_real/CommV24__Lin.cp:248:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:251:3  ASSERT may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:257:24  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:258:3  ASSERT may fail
+  Hook_SetBreak
+    FAIL    tests/cp_real/CommV24__Lin.cp:264:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:270:3  ASSERT may fail
+  Hook_CTSState
+    FAIL    tests/cp_real/CommV24__Lin.cp:277:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:279:3  ASSERT may fail
+  Hook_DSRState
+    FAIL    tests/cp_real/CommV24__Lin.cp:287:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:289:3  ASSERT may fail
+  Hook_CDState
+    FAIL    tests/cp_real/CommV24__Lin.cp:297:32  type guard may fail
+    UNKNOWN tests/cp_real/CommV24__Lin.cp:299:3  ASSERT may fail
+  SKIPPED Hook_Open: must be INTEGER (line 90)
+  note: stub LinLibc: StrArray dropped (unknown type 'PtrSTR')
+  note: stub LinLibc: PtrSigset_t dropped (only pointers to records are supported (Oberon-07 pointer base types are records))
+  note: stub LinLibc: sigemptyset dropped (unknown type 'PtrSigset_t')
+  note: stub LinLibc: sigfillset dropped (unknown type 'PtrSigset_t')
+  note: stub LinLibc: sigaddset dropped (unknown type 'PtrSigset_t')
+  note: stub LinLibc: sigprocmask dropped (unknown type 'PtrSigset_t')
+  note: stub LinLibc: readdir dropped (type PtrDirent is not supported: pointer base type cannot be resolved)
+Total: 54 proved, 19 failed, 17 unknown

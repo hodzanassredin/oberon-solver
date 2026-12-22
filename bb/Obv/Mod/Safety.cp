@@ -92,6 +92,7 @@ MODULE ObvSafety;
 		IF kind = "bounds" THEN t := "array index out of bounds"
 		ELSIF kind = "overflow" THEN t := "INTEGER overflow"
 		ELSIF kind = "division" THEN t := "division by zero"
+		ELSIF (kind = "chr_range") & (T.charMax > 255) THEN t := "CHR argument out of 0..65535"
 		ELSIF kind = "chr_range" THEN t := "CHR argument out of 0..255"
 		ELSIF kind = "shift" THEN t := "shift count out of 0..31"
 		ELSIF kind = "assert" THEN t := "ASSERT may fail"
@@ -105,6 +106,7 @@ MODULE ObvSafety;
 		ELSIF kind = "module_invariant" THEN t := "module invariant not re-established"
 		ELSIF kind = "array_copy" THEN t := "destination array too short for assignment"
 		ELSIF kind = "proc_refinement" THEN t := "procedure does not refine the contract of its procedure type"
+		ELSIF (kind = "narrowing") & (Find(label^, " in ") >= 0) THEN RETURN ObvStr.Sub(label^, 0, Find(label^, " in "))
 		ELSE RETURN label
 		END;
 		RETURN New(t)

@@ -937,7 +937,7 @@ MODULE ObvSema;
 			root := RootIdent(target);
 			heap := OnHeap(m, ProcOf(pn), target); IF ~Ok() THEN RETURN END;
 			IF (root # NIL) & Shared(pn, root.name^) & ~heap THEN C.Incl(SetAt(direct, pn), root.name) END;
-			IF (root # NIL) & importedNames.Has(root.name^) & ~heap THEN
+			IF (root # NIL) & importedNames.Has(root.name^) & ~heap & ~C.cpDialect THEN	(* CP: экспорт * — запись разрешена *)
 				T.FailB(C.Msg("imported variable ", root.name, " is read-only"), target.line, target.col); RETURN
 			END;
 			IF heap THEN C.Incl(directHeap, pn) END
@@ -959,6 +959,21 @@ MODULE ObvSema;
 				IF RootIdent(actual) # NIL THEN saved := T.err; NoteWrite(pn, actual); T.SetErr(saved) END
 			END
 		END NoteMethod;
+
+		PROCEDURE NoteCallback (pn: Str; callee: C.ProcInfo);
+		(* --dialect cp: импортный код без контракта может звать обратно любую процедуру модуля (методы, крючки,
+			процедурные переменные) — рамка как у непривязанного метода; ср. ObvVc.HavocImportedState *)
+			VAR q: INTEGER; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+		BEGIN
+			IF ~C.cpDialect OR ~callee.opaque & (callee.contract # NIL)
+				& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)) THEN RETURN
+			END;
+			FOR q := 0 TO m.procs.Slots() - 1 DO
+				IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
+					SetAt(edges, pn).Put(k2^, NIL)
+				END
+			END
+		END NoteCallback;
 
 		PROCEDURE NoteIndirect (pn: Str; pt: T.Proc; args: A.List; line, col: INTEGER);
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual: A.Expr; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
@@ -992,13 +1007,14 @@ MODULE ObvSema;
 					END
 				END;
 				C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn);
+				NoteCallback(pn, callee);
 				RETURN
 			END;
 			IF args.len # callee.params.len THEN
 				b := C.Msg("procedure ", callee.name, " expects "); b.Int(callee.params.len); b.Add(" argument(s), got ");
 				b.Int(args.len); T.FailB(b, line, col); RETURN
 			END;
-			IF callee.isImported THEN C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn)
+			IF callee.isImported THEN C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); NoteCallback(pn, callee)
 			ELSE C.Incl(SetAt(edges, pn), callee.name)
 			END;
 			FOR q := 0 TO args.len - 1 DO
@@ -1008,7 +1024,7 @@ MODULE ObvSema;
 					IF root = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;
 					heap := OnHeap(m, ProcOf(pn), actual); IF ~Ok() THEN RETURN END;
 					IF Shared(pn, root.name^) & ~heap THEN C.Incl(SetAt(varGlobal, pn), root.name) END;
-					IF importedNames.Has(root.name^) & ~heap THEN
+					IF importedNames.Has(root.name^) & ~heap & ~C.cpDialect THEN
 						T.FailB(C.Msg("imported variable ", root.name, " is read-only"), actual.line, actual.col); RETURN
 					END;
 					IF heap THEN C.Incl(directHeap, pn) END

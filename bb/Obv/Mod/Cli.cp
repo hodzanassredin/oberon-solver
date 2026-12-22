@@ -129,7 +129,8 @@ MODULE ObvCli;
 	PROCEDURE SetDialect (cp: BOOLEAN);
 	(* --dialect cp (M8, ADR 0011): разбор ASSERT(c, n) и IN/OUT, роли по кодам трапов (ObvRolesCP) поверх --pure *)
 	BEGIN
-		ObvO7Parse.cpDialect := cp; ObvPure.cpDialect := cp; ObvPrinter.cpDialect := cp; ObvSemCore.cpDialect := cp; ObvVc.cpDialect := cp; ObvSmt.liftInt2bv := cp
+		ObvO7Parse.cpDialect := cp; ObvPure.cpDialect := cp; ObvPrinter.cpDialect := cp; ObvSemCore.cpDialect := cp; ObvVc.cpDialect := cp; ObvSmt.liftInt2bv := cp;
+		ObvTypes.SetWideChar(cp)
 	END SetDialect;
 
 	PROCEDURE Next (IN par: ARRAY OF CHAR; VAR i: INTEGER; IN want: ARRAY OF CHAR): BOOLEAN;

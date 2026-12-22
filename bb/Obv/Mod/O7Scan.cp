@@ -219,8 +219,9 @@ MODULE ObvO7Scan;
 			END;
 			IF last = "X" THEN
 				IF ~ok THEN b.Add("invalid character literal "); b.Repr(word^); L.Fail(b, line, col); RETURN NIL END;
-				IF v > 255 THEN
-					b.Add("character literal "); b.Repr(word^); b.Add(" is out of range 0X..0FFX");
+				IF (v > 255) & ~cp OR (v > 65535) THEN
+					b.Add("character literal "); b.Repr(word^);
+					IF cp THEN b.Add(" is out of range 0X..0FFFFX") ELSE b.Add(" is out of range 0X..0FFX") END;
 					L.Fail(b, line, col); RETURN NIL
 				END;
 				t := NewTok(char, word, line, col); t.ival := v; RETURN t

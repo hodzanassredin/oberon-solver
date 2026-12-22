@@ -70,6 +70,12 @@ MODULE ObvRolesCP;
 		a.code := SHORT(a.trap(A.IntLit).value); a.trap := NIL
 	END TakeCode;
 
+	PROCEDURE Check* (a: A.Assert);
+	(** ASSERT с кодом роли не на месте роли: проверка времени выполнения (код 0, тег check) *)
+	BEGIN
+		a.code := 0; a.tag := ObvStr.New("check")
+	END Check;
+
 	PROCEDURE Walk (stmts: A.List; top, invProc: BOOLEAN; OUT err: ObvErrors.Error);
 	(* top — верхний уровень тела процедуры *)
 		VAR i, j: INTEGER; s: A.Stmt; lead: BOOLEAN; cls: INTEGER;
@@ -85,7 +91,7 @@ MODULE ObvRolesCP;
 					IF e = NIL THEN TakeCode(a, e) END;
 					IF e = NIL THEN
 						c := Class(a.code);
-						IF (c = pre) OR (c = post) THEN e := PosErr(a, "is not allowed inside a loop body")
+						IF (c = pre) OR (c = post) THEN Check(a); leading := FALSE	(* в цикле — проверка *)
 						ELSIF c = chk THEN a.tag := ObvStr.New("check"); leading := FALSE
 						END
 					END
@@ -108,10 +114,8 @@ MODULE ObvRolesCP;
 					cls := Class(s.code);
 					IF invProc THEN
 						IF cls # inv THEN err := PosErr(s, "in a type-invariant procedure must use an invariant code 100..120") END
-					ELSIF cls = inv THEN
-						err := PosErr(s, "must be one of the leading statements of a loop body or stand in a type-invariant procedure <T>Inv")
-					ELSIF ((cls = pre) OR (cls = post)) & ~top THEN
-						err := PosErr(s, "must stand on the top level of a procedure body")
+					ELSIF (cls = inv) OR ((cls = pre) OR (cls = post)) & ~top THEN
+						Check(s)	(* не на своём месте: в BlackBox это просто трап — проверка *)
 					END
 				END
 			| s: A.While DO Loop(s.body, err)

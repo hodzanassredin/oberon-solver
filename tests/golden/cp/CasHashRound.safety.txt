@@ -12,4 +12,4 @@
     FAIL    tests/cp_real/slice/CasHashRound.cp:71:35  INTEGER overflow
   Start
     FAIL    tests/cp_real/slice/CasHashRound.cp:78:51  INTEGER overflow
-Total: 29 proved, 10 failed, 0 unknown
+Total: 33 proved, 10 failed, 0 unknown

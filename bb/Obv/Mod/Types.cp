@@ -10,8 +10,11 @@ MODULE ObvTypes;
 	CONST
 		int* = 0; bool* = 1; char* = 2; set* = 3; real* = 4; string* = 5;
 		array* = 6; record* = 7; pointer* = 8; proc* = 9; unsupported* = 10;
-		setBits* = 32; charMax* = 255;
+		setBits* = 32;
 		lenField* = "$len"; dataField* = "$data";	(** поля носителя POINTER TO ARRAY *)
+
+	VAR
+		charMax-: INTEGER;	(** 255 (Oberon-07, OBNC); 65535 в --dialect cp: CHAR в BlackBox 16-битный *)
 
 	TYPE
 		Str* = ObvStr.Str;
@@ -294,7 +297,13 @@ MODULE ObvTypes;
 		err := NIL
 	END Reset;
 
+	PROCEDURE SetWideChar* (wide: BOOLEAN);
+	BEGIN
+		IF wide THEN charMax := 65535 ELSE charMax := 255 END
+	END SetWideChar;
+
 BEGIN
+	charMax := 255;
 	intT := NewPrim("INTEGER", int); boolT := NewPrim("BOOLEAN", bool); charT := NewPrim("CHAR", char);
 	setT := NewPrim("SET", set); realT := NewPrim("REAL", real); stringT := NewPrim("STRING", string);
 	nilT := NewPointer(ObvStr.New("NIL"));

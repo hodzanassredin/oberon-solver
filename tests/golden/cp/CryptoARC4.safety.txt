@@ -3,7 +3,8 @@
     FAIL    tests/cp_real/CryptoARC4.cp:64:21  INTEGER overflow
     FAIL    tests/cp_real/CryptoARC4.cp:65:22  INTEGER overflow
     FAIL    tests/cp_real/CryptoARC4.cp:66:22  INTEGER overflow
-    FAIL    tests/cp_real/CryptoARC4.cp:70:34  CHR argument out of 0..255
+    FAIL    tests/cp_real/CryptoARC4.cp:70:28  SHORT to SHORTCHAR wraps
+    FAIL    tests/cp_real/CryptoARC4.cp:70:34  CHR argument out of 0..65535
     FAIL    tests/cp_real/CryptoARC4.cp:70:61  INTEGER overflow
     FAIL    tests/cp_real/CryptoARC4.cp:71:32  array index out of bounds
     UNKNOWN tests/cp_real/CryptoARC4.cp:71:37  INTEGER overflow
@@ -13,10 +14,9 @@
     FAIL    tests/cp_real/CryptoARC4.cp:78:7  INTEGER overflow in Cipher_Encrypt (line 65)
     FAIL    tests/cp_real/CryptoARC4.cp:78:7  INTEGER overflow in Cipher_Encrypt (line 66)
     FAIL    tests/cp_real/CryptoARC4.cp:78:7  INTEGER overflow in Cipher_Encrypt (line 70)
-    FAIL    tests/cp_real/CryptoARC4.cp:78:7  CHR argument out of 0..255 in Cipher_Encrypt (line 70)
+    FAIL    tests/cp_real/CryptoARC4.cp:78:7  CHR argument out of 0..65535 in Cipher_Encrypt (line 70)
+    FAIL    tests/cp_real/CryptoARC4.cp:78:7  SHORT to SHORTCHAR wraps in Cipher_Encrypt (line 70)
     UNKNOWN tests/cp_real/CryptoARC4.cp:78:7  INTEGER overflow in Cipher_Encrypt (line 71)
     FAIL    tests/cp_real/CryptoARC4.cp:78:7  array index out of bounds in Cipher_Encrypt (line 71)
-  SKIPPED Cipher_Init: method calls are not supported (line 16)
   SKIPPED Cipher_InitKey: method calls are not supported (line 31)
-  SKIPPED NewCipher: method calls are not supported (line 85)
-Total: 48 proved, 14 failed, 2 unknown
+Total: 51 proved, 16 failed, 2 unknown

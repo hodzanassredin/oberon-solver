@@ -1,1 +1,6 @@
-examples/cp/misplaced_pre.cp:9:3: error: precondition ASSERT (trap code 21) must be one of the leading statements of the procedure body
+module CpMisplaced
+proc P [exported] [entry]
+  param x: INTEGER
+  local y: INTEGER
+  modifies: 
+  assert 9:3 check

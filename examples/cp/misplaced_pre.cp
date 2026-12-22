@@ -1,5 +1,5 @@
 MODULE CpMisplaced;
-(* Position check: a precondition code after an ordinary statement. *)
+(* A precondition code after an ordinary statement: not a contract, a runtime check (BlackBox traps), ADR 0012 p. 15. *)
 
 	PROCEDURE P* (x: INTEGER);
 		VAR y: INTEGER;

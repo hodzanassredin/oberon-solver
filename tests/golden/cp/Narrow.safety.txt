@@ -1,0 +1,14 @@
+  Inc
+    FAIL    examples/cp/Narrow.cp:11:3  narrowing to BYTE wraps
+  Pos
+    FAIL    examples/cp/Narrow.cp:18:7  narrowing to BYTE wraps
+    FAIL    examples/cp/Narrow.cp:19:3  ASSERT may fail
+  Sh
+    FAIL    examples/cp/Narrow.cp:25:10  SHORT to SHORTINT wraps
+  ShC
+    FAIL    examples/cp/Narrow.cp:30:10  SHORT to SHORTCHAR wraps
+  Ch
+    FAIL    examples/cp/Narrow.cp:35:13  array index out of bounds
+  Halt
+    FAIL    examples/cp/Narrow.cp:47:17  ASSERT may fail
+Total: 6 proved, 7 failed, 0 unknown

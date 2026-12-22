@@ -16,8 +16,13 @@ cp "$ROOT/tests/cp_real/CasStore.cp" "$WORK/Cas/Mod/Store.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfCas.cp" "$WORK/Conf/Mod/Cas.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfBase64.cp" "$WORK/Conf/Mod/Base64.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfStore.cp" "$WORK/Conf/Mod/Store.cp"
+# CommV24__Lin из active_bb — под именем ConfV24Lin (мир не меняется: свой CommV24__Lin остаётся)
+sed -e '1s/^MODULE CommV24__Lin;/MODULE ConfV24Lin;/' -e 's/^END CommV24__Lin\./END ConfV24Lin./' "$ROOT/tests/cp_real/CommV24__Lin.cp" >"$WORK/Conf/Mod/V24Lin.cp"
+cp "$ROOT/tests/cp_real/confirm/ConfV24.cp" "$WORK/Conf/Mod/V24.cp"
+cp "$ROOT/tests/cp_real/confirm/ConfFiles.cp" "$WORK/Conf/Mod/Files.cp"
+cp "$ROOT/tests/cp_real/confirm/ConfInt.cp" "$WORK/Conf/Mod/Int.cp"
 log="$ROOT/.work/cp-confirm-compile.log"
-( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore\nKernel.Quit(0)\n' | ./blackboxInt ) >"$log" 2>&1
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt\nKernel.Quit(0)\n' | ./blackboxInt ) >"$log" 2>&1
 if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
 run() {
 	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
@@ -35,3 +40,10 @@ run ConfCas.HashLenWrap
 run ConfBase64.DecodeOk
 run ConfBase64.DecodeHigh
 run ConfStore.BytesWrap
+run ConfV24.SendOk
+run ConfV24.SendWrap
+run ConfV24.SendNeg
+run ConfFiles.ReadOk
+run ConfFiles.ReadWrap
+run ConfInt.Ok
+run ConfInt.Min

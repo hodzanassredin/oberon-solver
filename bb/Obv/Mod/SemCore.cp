@@ -10,7 +10,7 @@ MODULE ObvSemCore;
 		reserved = " INTEGER BOOLEAN CHAR ADDRESS BYTE LEN ASSERT SET REAL ";
 		builtinFunctions = " ABS ODD LSL ASR ROR ORD CHR LEN FLOOR FLT ";
 		builtinProcedures = " INC DEC INCL EXCL NEW PACK UNPK ";
-		cpFunctions = " LONG SHORT ASH MIN MAX ENTIER CAP ";	(* --dialect cp, ADR 0012 *)
+		cpFunctions = " LONG SHORT ASH MIN MAX ENTIER CAP BITS ";	(* --dialect cp, ADR 0012 *)
 		specReserved = " and or not div mod select store len true false forall exists let ";
 
 	TYPE
@@ -420,7 +420,7 @@ MODULE ObvSemCore;
 				IF arg.type.kind # T.int THEN T.Fail(Cat(name^, " requires an INTEGER argument"), e.line, e.col); RETURN NIL END;
 				IF name^ = "CHR" THEN
 					IF (arg.int < 0) OR (arg.int > T.charMax) THEN
-						bl := ObvStr.NewBuilder(); bl.Add("CHR argument "); bl.Int(arg.int); bl.Add(" is out of range 0..255");
+						bl := ObvStr.NewBuilder(); bl.Add("CHR argument "); bl.Int(arg.int); bl.Add(" is out of range 0.."); bl.Int(T.charMax);
 						T.FailB(bl, e.line, e.col); RETURN NIL
 					END;
 					RETURN NewConst(T.charT, arg.int)
@@ -554,6 +554,7 @@ MODULE ObvSemCore;
 			ELSIF cpDialect & (n^ = "BYTE") THEN RETURN T.byteT
 			ELSIF cpDialect & (n^ = "SHORTCHAR") THEN RETURN T.charT
 			ELSIF cpDialect & (n^ = "SHORTREAL") THEN RETURN T.realT
+			ELSIF cpDialect & (n^ = "SYSTEM.ADDRESS") THEN RETURN T.longT	(* BlackBox 64 бита (.work/bb): ADDRESS = LONGINT *)
 			ELSIF (n^ = "LONGINT") OR (n^ = "ADDRESS") OR (n^ = "BYTE") THEN RETURN T.intT
 			END;
 			T.FailB(Msg("unknown type ", n, ""), t.line, t.col); RETURN NIL

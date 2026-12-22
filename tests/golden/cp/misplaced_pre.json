@@ -3,12 +3,22 @@
  "flags": [
   "--dialect=cp"
  ],
- "exit": 2,
- "obligations": [],
- "errors": [
+ "exit": 1,
+ "obligations": [
   {
+   "proc": "P",
+   "status": "proved",
    "line": 9,
-   "col": 3
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "P",
+   "status": "failed",
+   "line": 9,
+   "col": 3,
+   "label": "ASSERT (check)"
   }
- ]
+ ],
+ "errors": []
 }

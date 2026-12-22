@@ -1,0 +1,52 @@
+{
+ "file": "examples/cp/Narrow.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Pos",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Pos",
+   "status": "failed",
+   "line": 19,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Ch",
+   "status": "failed",
+   "line": 35,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Rng",
+   "status": "proved",
+   "line": 41,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Rng",
+   "status": "proved",
+   "line": 42,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Halt",
+   "status": "failed",
+   "line": 47,
+   "col": 17,
+   "label": "ASSERT (check)"
+  }
+ ],
+ "errors": []
+}

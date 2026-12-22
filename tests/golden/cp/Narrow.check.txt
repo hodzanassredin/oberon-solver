@@ -1,0 +1,40 @@
+module CpNarrow
+pure clause Pos 17 requires: (b = 127)
+pure clause Pos 19 check: (b > 0) (mentions a value parameter that the body changes)
+var tab: ARRAY 256 OF INTEGER
+proc Inc [exported] [entry]
+  param b: BYTE
+  result: BYTE
+  modifies: 
+proc Pos [exported] [entry]
+  param b: BYTE
+  result: BOOLEAN
+  requires: (b = 127)
+  modifies: 
+  assert 17:3 precondition
+  assert 19:3 check
+proc Sh [exported] [entry]
+  param x: INTEGER
+  result: SHORTINT
+  modifies: 
+proc ShC [exported] [entry]
+  param c: CHAR
+  result: CHAR
+  modifies: 
+proc Ch [exported] [entry]
+  param c: CHAR
+  result: INTEGER
+  modifies: 
+proc Rng [exported] [entry]
+  param b: BYTE
+  result: INTEGER
+  local a: ARRAY 256 OF INTEGER
+  modifies: 
+proc Halt [exported] [entry]
+  param x: INTEGER
+  modifies: 
+  assert 47:17 check
+proc Bits [exported] [entry]
+  param x: INTEGER
+  result: BOOLEAN
+  modifies: 

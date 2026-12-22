@@ -126,7 +126,7 @@ MODULE ObvVc;
 			obligations: A.List;
 			oldEnv: Map;
 			qCounter, forCounter: INTEGER;
-			overflow: BOOLEAN;
+			overflow, noAssume: BOOLEAN;
 			dyn: Map;	(* имя параметра -> T.Record *)
 			helpersUsed: Map;	(* множество имён помощников *)
 			specStack: Names;	(* _spec_call_stack *)
@@ -551,6 +551,7 @@ MODULE ObvVc;
 		ELSIF label = "integer overflow" THEN k := "overflow"
 		ELSIF (label = "division by zero") OR (label = "positive divisor") THEN k := "division"
 		ELSIF label = "CHR range" THEN k := "chr_range"
+		ELSIF Prefix(label, "narrowing to ") OR Prefix(label, "SHORT to ") THEN k := "narrowing"	(* ADR 0012 п. 15 *)
 		ELSIF label = "shift count" THEN k := "shift"
 		ELSIF Has(label, " invariant implies ") THEN k := "invariant_strengthening"
 		ELSE k := "other"
@@ -579,8 +580,15 @@ MODULE ObvVc;
 		o.label := label; o.proc := v.root.name; o.goal := goal; o.line := line; o.col := col;
 		o.asm := v.RelevantFacts(asm, goal); AddAll(o.asm, asm);
 		v.obligations.Add(o);
-		IF v.safety THEN asm.Add(goal) END	(* assert-then-assume: проверка, которая не прошла, — ловушка *)
+		IF v.safety & ~v.noAssume THEN asm.Add(goal) END	(* assert-then-assume: проверка, которая не прошла, — ловушка *)
 	END AddObligation;
+
+	PROCEDURE (v: Verifier) AddWrapObligation (line, col: INTEGER; asm: Names; goal, label: Str), NEW;
+	(* находка без трапа (тихий перенос при сужении): значение уже перенесено точно, поэтому цель после
+		проверки не предполагается — следующие доказательства не зависят от того, что переноса не было *)
+	BEGIN
+		v.noAssume := TRUE; v.AddObligation(line, col, asm, goal, label); v.noAssume := FALSE
+	END AddWrapObligation;
 
 	PROCEDURE (v: Verifier) AddUnknownObligation (line, col: INTEGER; reason, label: Str), NEW;
 	(** add_unknown_obligation: UNKNOWN без решателя, запрос — (assert (not true)) без предположений *)
@@ -1117,6 +1125,7 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) AssumeInvariantsOfValue (val: Value; env: Map; asm: Names), NEW;
 	PROCEDURE^ (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	PROCEDURE^ (v: Verifier) ExecBlock (stmts: A.List; st: State): A.List, NEW;
+	PROCEDURE^ (v: Verifier) HavocMethodCall (callee: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 	PROCEDURE^ (v: Verifier) Write (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
 	PROCEDURE^ (v: Verifier) Freeze (e: A.Expr; env: Map; asm: Names): A.Expr, NEW;
 	PROCEDURE^ (v: Verifier) CheckModuleInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
@@ -1638,6 +1647,28 @@ MODULE ObvVc;
 		v.AddObligation(line, col, asm, TypeRange(term, t), New("integer overflow"))
 	END AddOverflowT;
 
+	PROCEDURE (v: Verifier) Narrow (ty: T.Type; val: Value; line, col: INTEGER; asm: Names; emit: BOOLEAN): Value, NEW;
+	(* --dialect cp: значение целого в место типа BYTE/SHORTINT (присваивание, параметр, RETURN). В CP тип b + 1 —
+		BYTE, BlackBox хранит младшие биты без трапа; модель считает в INTEGER, поэтому здесь — перенос по модулю
+		2^8 (2^16), а в режиме безопасности/переполнения — находка «narrowing wraps» (тихий перенос, как overflow) *)
+		VAR term: Str; x: LONGINT;
+	BEGIN
+		IF ~cpDialect OR ~((ty = T.byteT) OR (ty = T.shortT)) OR (val = NIL) OR ~(val IS Scalar)
+			OR ~T.IsPrimKind(val.type, T.int) OR (val.type = ty) OR (val.type = T.byteT) THEN RETURN val
+		END;
+		term := val(Scalar).term;
+		IF S.LiteralInt(term, x) & ((ty = T.byteT) & (x >= -128) & (x <= 127) OR (ty = T.shortT) & (x >= -32768) & (x <= 32767)) THEN
+			RETURN NewScalar(term, ty)
+		END;
+		IF emit & v.overflow THEN
+			IF ty = T.byteT THEN v.AddWrapObligation(line, col, asm, TypeRange(term, ty), New("narrowing to BYTE wraps"))
+			ELSE v.AddWrapObligation(line, col, asm, TypeRange(term, ty), New("narrowing to SHORTINT wraps"))
+			END
+		END;
+		IF ty = T.byteT THEN RETURN NewScalar(Cat("(- (mod (+ ", term^, " 128) 256) 128)", "", ""), ty) END;
+		RETURN NewScalar(Cat("(- (mod (+ ", term^, " 32768) 65536) 32768)", "", ""), ty)
+	END Narrow;
+
 	PROCEDURE (v: Verifier) AddOverflow (term: Str; line, col: INTEGER; asm: Names), NEW;
 		VAR x: LONGINT;
 	BEGIN
@@ -1757,14 +1788,24 @@ MODULE ObvVc;
 			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_entier");
 			RETURN v.Fresh(T.longT, b.Done()^, NIL, NIL)
 		END;
+		IF name^ = "BITS" THEN	(* BITS(i): INTEGER -> SET, те же 32 бита *)
+			a := RequireInt(a0, e.args.Get(0)(A.Expr));
+			IF ~Ok() THEN RETURN Dummy() END;
+			RETURN NewScalar(Cat("((_ int2bv 32) ", a^, ")", "", ""), T.setT)
+		END;
 		IF name^ = "CAP" THEN
 			IF Kind(a0) # T.char THEN Fail("CAP expects a CHAR", e.line, e.col); RETURN Dummy() END;
 			a := a0(Scalar).term;
 			RETURN NewScalar(Cat("(ite (and (<= 97 ", a^, ") (<= ", a^, Cat(" 122)) (- ", a^, " 32) ", a^, ")")^), T.charT)
 		END;
-		IF ((name^ = "LONG") OR (name^ = "SHORT")) & (Kind(a0) = T.char) THEN
-			(* SHORT(CHAR) — SHORTCHAR: CHAR верификатора уже 0..255 (ADR 0012) *)
-			RETURN a0
+		IF (name^ = "LONG") & (Kind(a0) = T.char) THEN RETURN a0 END;
+		IF (name^ = "SHORT") & (Kind(a0) = T.char) THEN
+			(* SHORT(CHAR) — SHORTCHAR: младшие 8 бит (CHAR в CP 16-битный); SHORTCHAR в модели — CHAR 0..65535 *)
+			a := a0(Scalar).term;
+			IF emit & v.overflow THEN
+				v.AddWrapObligation(e.line, e.col, asm, Cat("(<= ", a^, " 255)", "", ""), New("SHORT to SHORTCHAR wraps"))
+			END;
+			RETURN NewScalar(Cat("(mod ", a^, " 256)", "", ""), T.charT)
 		END;
 		a := RequireInt(a0, e.args.Get(0)(A.Expr));
 		IF ~Ok() THEN RETURN Dummy() END;
@@ -1774,6 +1815,12 @@ MODULE ObvVc;
 			END;
 			RETURN NewScalar(a, T.longT)
 		ELSIF name^ = "SHORT" THEN
+			IF emit & v.overflow THEN
+				IF a0.type = T.longT THEN v.AddWrapObligation(e.line, e.col, asm, TypeRange(a, T.intT), New("SHORT to INTEGER wraps"))
+				ELSIF a0.type = T.shortT THEN v.AddWrapObligation(e.line, e.col, asm, TypeRange(a, T.byteT), New("SHORT to BYTE wraps"))
+				ELSIF a0.type # T.byteT THEN v.AddWrapObligation(e.line, e.col, asm, TypeRange(a, T.shortT), New("SHORT to SHORTINT wraps"))
+				END
+			END;
 			IF a0.type = T.longT THEN RETURN NewScalar(Wrap32(a), T.intT)
 			ELSIF a0.type = T.shortT THEN RETURN NewScalar(Cat("(- (mod (+ ", a^, " 128) 256) 128)", "", ""), T.byteT)
 			END;
@@ -1813,7 +1860,7 @@ MODULE ObvVc;
 	BEGIN
 		name := e.callee(A.Ident).name;
 		IF cpDialect & ((name^ = "LONG") OR (name^ = "SHORT") OR (name^ = "ASH") OR (name^ = "MIN") OR (name^ = "MAX")
-			OR (name^ = "ENTIER") OR (name^ = "CAP")) THEN
+			OR (name^ = "ENTIER") OR (name^ = "CAP") OR (name^ = "BITS")) THEN
 			RETURN v.CpBuiltin(e, args, asm, emit)
 		END;
 		IF (name^ = "ABS") OR (name^ = "ODD") OR (name^ = "ORD") OR (name^ = "CHR") OR (name^ = "FLOOR") OR (name^ = "FLT") THEN arity := 1
@@ -2135,6 +2182,7 @@ MODULE ObvVc;
 		END;
 		c := Cx(emit); c.consts := consts;
 		val := v.Eval(arg, env, asm, c);
+		IF Ok() THEN val := v.Narrow(ft, val, arg.line, arg.col, asm, emit) END;
 		IF (ft IS T.Proc) & emit & Ok() THEN
 			v.CheckProcFlow(ft(T.Proc), val, arg);
 			IF val IS Scalar THEN val := NewScalar(val(Scalar).term, ft) END
@@ -2233,6 +2281,44 @@ MODULE ObvVc;
 		IF res # NIL THEN v.AssumeInvariantsOfValue(res, env, asm) END;
 		RETURN res
 	END ExecIndirectCall;
+
+	PROCEDURE (v: Verifier) MethodResultType (name: Str): T.Type, NEW;
+	(* --dialect cp: тип результата метода name по процедурам T_name модуля и заглушек (scripts/cp_stubgen.py пишет
+		методы импортных типов так же); у переопределений сигнатура та же;
+		NIL — нет объявления или типы расходятся *)
+		VAR i, j, k, n: INTEGER; key: ObvMap.Key; x: ANYPTR; y: LONGINT; found: T.Type; p: C.ProcInfo; ok: BOOLEAN;
+	BEGIN
+		found := NIL; n := ObvStr.Len(name^);
+		FOR i := 0 TO v.m.procs.Slots() - 1 DO
+			IF v.m.procs.At(i, key, x, y) & (x IS C.ProcInfo) THEN
+				p := x(C.ProcInfo); k := ObvStr.Len(key^);
+				IF (p.ret # NIL) & (p.params.len >= 1) & (k > n + 1) & (key[k - n - 1] = "_") THEN
+					ok := TRUE; FOR j := 0 TO n - 1 DO IF key[k - n + j] # name[j] THEN ok := FALSE END END;
+					IF ok THEN
+						IF (found # NIL) & (found # p.ret) THEN RETURN NIL END;
+						found := p.ret
+					END
+				END
+			END
+		END;
+		RETURN found
+	END MethodResultType;
+
+	PROCEDURE (v: Verifier) MethodInExpr (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* --dialect cp, --safety: вызов метода без привязки в выражении — HavocMethodCall и свежий результат *)
+		VAR rt: T.Type; st: State; res: Value;
+	BEGIN
+		rt := v.MethodResultType(e.callee(A.Field).name);
+		IF rt = NIL THEN Fail("method calls and imported function calls are not supported in the Phase-1 prototype", e.line, e.col); RETURN Dummy() END;
+		IF c.emit THEN
+			NEW(st); st.env := env; st.asm := asm;
+			v.HavocMethodCall(e.callee, e.args, st, e.line, e.col);
+			IF ~Ok() THEN RETURN Dummy() END
+		END;
+		res := v.Fresh(rt, v.Hint(e.callee(A.Field).name^, "_result")^, NIL, NIL);
+		v.AddPointerFacts(res, env, FALSE, asm);
+		RETURN res
+	END MethodInExpr;
 
 	PROCEDURE (v: Verifier) IndirectInExpr (e: A.CallExpr; pt: T.Proc; env: Map; asm: Names; c: Ctx): Value, NEW;
 	BEGIN
@@ -2791,6 +2877,13 @@ MODULE ObvVc;
 			IF (Kind(val) = T.int) OR (Kind(val) = T.char) THEN RETURN NewScalar(Cat("((_ int2bv 32) ", val(Scalar).term^, ")", "", ""), T.setT) END
 		END;
 		IF T.IsPrimKind(target, T.int) & (Kind(val) = T.set) THEN RETURN NewScalar(SetToInt(val(Scalar).term), T.intT) END;
+		IF cpDialect & ((target = T.byteT) OR (target = T.shortT)) & ((Kind(val) = T.int) OR (Kind(val) = T.char)) THEN
+			(* SYSTEM.VAL(BYTE, x): младшие биты — намеренное усечение, не находка *)
+			IF t = target THEN RETURN val END;
+			IF target = T.byteT THEN RETURN NewScalar(Cat("(- (mod (+ ", val(Scalar).term^, " 128) 256) 128)", "", ""), target) END;
+			RETURN NewScalar(Cat("(- (mod (+ ", val(Scalar).term^, " 32768) 65536) 32768)", "", ""), target)
+		END;
+		IF cpDialect & (target = T.intT) & (t = T.longT) THEN RETURN NewScalar(Wrap32(val(Scalar).term), T.intT) END;
 		IF target = T.intT THEN
 			IF (t = T.intT) OR (t = T.charT) THEN RETURN NewScalar(val(Scalar).term, T.intT)
 			ELSIF t = T.boolT THEN RETURN NewScalar(Cat("(ite ", val(Scalar).term^, " 1 0)", "", ""), T.intT)
@@ -3062,6 +3155,7 @@ MODULE ObvVc;
 			END;
 			IF ~(e.callee IS A.Ident) THEN
 				ptp := NIL; IF ~c.spec THEN ptp := v.CalleeProcType(e.callee, env) END;
+				IF (ptp = NIL) & cpDialect & v.safety & ~c.spec & (e.callee IS A.Field) THEN RETURN v.MethodInExpr(e, env, asm, c) END;
 				IF ptp = NIL THEN Fail("method calls and imported function calls are not supported in the Phase-1 prototype", e.line, e.col); RETURN Dummy() END;
 				RETURN v.IndirectInExpr(e, ptp, env, asm, c)
 			END;
@@ -3393,6 +3487,30 @@ MODULE ObvVc;
 		Fail("assignment to a type-guarded designator is not supported", target.line, target.col)
 	END WriteGuarded;
 
+	PROCEDURE (v: Verifier) WriteArrayDeref (st: State; target: A.Expr; pt: T.Pointer; addr: Str; val: Value), NEW;
+	(* p^ := a, p: POINTER TO ARRAY (--dialect cp): как присваивание открытому массиву — LEN(a) <= LEN(p^)
+		(иначе трап BlackBox), первые LEN(a) элементов из a, остальные прежние *)
+		VAR arr, src: ArrVal; goal, name, k: Str; b: Builder;
+	BEGIN
+		IF ~(val IS ArrVal) THEN Unsup("assignment to p^ of a POINTER TO ARRAY from a non-array", target.line); RETURN END;
+		src := val(ArrVal);
+		arr := v.ArrayOf(st.env, pt, addr, st.asm);
+		IF ~Ok() THEN RETURN END;
+		IF ~T.ElemCompatible(arr.type(T.Array).elem, src.type(T.Array).elem) OR (src.cols # NIL) THEN
+			Unsup("assignment to p^ of a POINTER TO ARRAY: element types", target.line); RETURN
+		END;
+		goal := Cat("(<= ", src.length^, " ", arr.length^, ")");
+		v.AddObligation(target.line, target.col, st.asm, goal, New("source array fits into destination"));
+		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_pcopy");
+		name := v.b.Declare(b.Done()^, Sort(arr.type)^);
+		k := v.FreshQ();
+		b := ObvStr.NewBuilder(); b.Add("(forall (("); b.AddStr(k); b.Add(" Int)) (= (select "); b.AddStr(name); b.Char(" "); b.AddStr(k);
+		b.Add(") (ite (and (<= 0 "); b.AddStr(k); b.Add(") (< "); b.AddStr(k); b.Char(" "); b.AddStr(src.length); b.Add(")) (select ");
+		b.AddStr(src.term); b.Char(" "); b.AddStr(k); b.Add(") (select "); b.AddStr(arr.term); b.Char(" "); b.AddStr(k); b.Add("))))");
+		st.asm.Add(b.Done());
+		v.HeapStoreField(st.env, pt.target, New(T.dataField), addr, NewArr(name, arr.length, arr.type), target.line, target.col)
+	END WriteArrayDeref;
+
 	PROCEDURE (v: Verifier) WriteImpl (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
 		VAR cur, base, idx: Value; f: T.Field; fields: Map; term: Str; arr: ArrVal; rec, decl: T.Record; pt: T.Pointer; fl: A.List;
 			i, j: INTEGER; ghost: BOOLEAN; g: Sm.GhostOwner; ptr: Scalar;
@@ -3406,6 +3524,7 @@ MODULE ObvVc;
 			END;
 			RequireValue(cur.type, val, target);
 			IF ~Ok() THEN RETURN END;
+			val := v.Narrow(cur.type, val, target.line, target.col, st.asm, TRUE);
 			IF (cur.type IS T.Pointer) & (val IS Scalar) THEN val := NewScalar(val(Scalar).term, cur.type) END;
 			IF (cur IS RecVal) & (val IS RecVal) & (val(RecVal).inexact # cur(RecVal).inexact) THEN
 				val := NewRec(val(RecVal).fields, val.type, cur(RecVal).inexact)
@@ -3422,6 +3541,7 @@ MODULE ObvVc;
 				IF decl = NIL THEN NoField(rec, target.name^, target.line, target.col); RETURN END;
 				RequireValue(OwnField(decl, target.name^).type, val, target);
 				IF ~Ok() THEN RETURN END;
+				val := v.Narrow(OwnField(decl, target.name^).type, val, target.line, target.col, st.asm, TRUE);
 				v.HeapStoreField(st.env, rec, target.name, base(Scalar).term, val, target.line, target.col);
 				IF (v.m.ghostOwners.len > 0) & (val IS Scalar) THEN
 					v.GhostClaims(st.env, st.asm, decl, target.name, base(Scalar).term, val(Scalar).term)
@@ -3434,6 +3554,7 @@ MODULE ObvVc;
 			IF f = NIL THEN Fail("record has no such field", target.line, target.col); RETURN END;
 			RequireValue(f.type, val, target);
 			IF ~Ok() THEN RETURN END;
+			val := v.Narrow(f.type, val, target.line, target.col, st.asm, TRUE);
 			IF (f.type IS T.Pointer) & (val IS Scalar) THEN val := NewScalar(val(Scalar).term, f.type) END;
 			fields := ObvScopes.CopyMap(base(RecVal).fields); fields.Put(target.name^, val);
 			v.Write(st, target.base, NewRec(fields, base.type, base(RecVal).inexact), allowOpen)
@@ -3451,6 +3572,7 @@ MODULE ObvVc;
 			arr := base(ArrVal);
 			v.AddBounds(arr, term, target.line, target.col, st.asm);
 			IF ~ValueMatches(arr.type(T.Array).elem, val) THEN Fail("array element assignment: wrong type", target.line, target.col); RETURN END;
+			val := v.Narrow(arr.type(T.Array).elem, val, target.line, target.col, st.asm, TRUE);
 			IF (val IS Scalar) & (arr.type(T.Array).elem IS T.Pointer) THEN val := NewScalar(val(Scalar).term, arr.type(T.Array).elem) END;
 			IF ptr # NIL THEN
 				v.HeapStoreField(st.env, ptr.type(T.Pointer).target, New(T.dataField), ptr.term, Update(arr, term, val), target.line, target.col)
@@ -3459,7 +3581,7 @@ MODULE ObvVc;
 		| target: A.Deref DO
 			v.EvalPointerBase(target.base, st.env, st.asm, Cx(TRUE), term, pt);
 			IF ~Ok() THEN RETURN END;
-			IF pt.arr # NIL THEN Unsup("assignment to p^ of a POINTER TO ARRAY", target.line); RETURN END;
+			IF pt.arr # NIL THEN v.WriteArrayDeref(st, target, pt, term, val); RETURN END;
 			IF ~(val IS RecVal) OR (val.type # pt.target) THEN Fail("assignment to p^ needs a record of the same type", target.line, target.col); RETURN END;
 			fl := Fields(pt.target);
 			FOR i := 0 TO fl.len - 1 DO
@@ -3580,6 +3702,10 @@ MODULE ObvVc;
 	BEGIN
 		IF callee.isImported THEN
 			C.InclKeys(out, v.m.importedVars); v.AddHeap(out);
+			IF cpDialect & (callee.opaque OR (callee.contract # NIL)
+				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
+				C.InclKeys(out, v.m.globals)	(* обратный вызов модуля, ср. HavocImportedState *)
+			END;
 			IF callee.opaque THEN
 				FOR i := 0 TO args.len - 1 DO
 					IF Sm.RootIdent(args.Get(i)(A.Expr)) # NIL THEN v.WriteName(args.Get(i)(A.Expr), out) END
@@ -3600,13 +3726,24 @@ MODULE ObvVc;
 	BEGIN
 		WITH e: A.CallExpr DO
 			IF ~((e.callee IS A.Ident) & mv.v.m.procs.Has(e.callee(A.Ident).name^)) THEN
-				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN END;
+				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN
+				ELSIF cpDialect & (e.callee IS A.Field) THEN	(* метод без привязки: MethodInExpr *)
+					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddHeap(mv.out);
+					IF Sm.RootIdent(e.callee(A.Field).base) # NIL THEN mv.v.WriteName(e.callee(A.Field).base, mv.out) END;
+					FOR i := 0 TO e.args.len - 1 DO
+						IF Sm.RootIdent(e.args.Get(i)(A.Expr)) # NIL THEN mv.v.WriteName(e.args.Get(i)(A.Expr), mv.out) END
+					END
+				END;
 				RETURN
 			END;
 			x := mv.v.m.procs.Get(e.callee(A.Ident).name^);
 			IF x # NIL THEN
 				callee := x(C.ProcInfo);
 				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.AddHeap(mv.out) END;
+				IF callee.isImported & cpDialect & (callee.opaque OR (callee.contract # NIL)
+					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
+					C.InclKeys(mv.out, mv.v.m.globals)
+				END;
 				C.InclKeys(mv.out, callee.modified);
 				IF callee.writesMemory THEN mv.out.Put(memoryVar, NIL) END;
 				IF callee.writesHeap THEN mv.v.AddHeap(mv.out) END;
@@ -3639,6 +3776,12 @@ MODULE ObvVc;
 				ELSIF s.callee IS A.Ident THEN
 					callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
 					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out) END
+				ELSIF cpDialect & (s.callee IS A.Field) THEN	(* метод без привязки: HavocMethodCall *)
+					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals); v.AddHeap(out);
+					IF Sm.RootIdent(s.callee(A.Field).base) # NIL THEN v.WriteName(s.callee(A.Field).base, out) END;
+					FOR j := 0 TO s.args.len - 1 DO
+						IF Sm.RootIdent(s.args.Get(j)(A.Expr)) # NIL THEN v.WriteName(s.args.Get(j)(A.Expr), out) END
+					END
 				ELSE Fail("method calls and imported procedure calls are not supported in the Phase-1 prototype", s.callee.line, s.callee.col)
 				END
 			| s: A.If DO
@@ -3990,7 +4133,17 @@ MODULE ObvVc;
 			x := env.Get(n.Get(i)^);
 			IF x # NIL THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
-		v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE)
+		IF cpDialect & (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
+			(* CP: импортный код без контракта может звать обратно этот модуль (методы, крючки, процедурные
+				переменные) — хавок своих глобальных переменных и всей кучи. Заглушка с контрактом заявляет и рамку. *)
+			n := C.Keys(v.m.globals);
+			FOR i := 0 TO n.len - 1 DO
+				x := env.Get(n.Get(i)^);
+				IF (x # NIL) & (x IS Value) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+			END;
+			v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE)
+		ELSE v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE)
+		END
 	END HavocImportedState;
 
 	PROCEDURE (v: Verifier) ExecImportedCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
@@ -4084,6 +4237,48 @@ MODULE ObvVc;
 		END;
 		RETURN res
 	END ExecImportedCall;
+
+	PROCEDURE (v: Verifier) HavocMethodCall (callee: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
+	(* --dialect cp, --safety: оператор-вызов метода без статической привязки (x.M(…), тип импортный или метод
+		открыт). Тело неизвестно: приёмник-указатель не NIL (BlackBox трапит до тела), затем хавок как у вызова
+		импортной процедуры без контракта — приёмник и аргументы-обозначения (VAR неизвестен), свои глобальные
+		и импортные переменные, вся куча. ObvSema.NoteMethod даёт ту же рамку вызывающим. *)
+		VAR base, arg: A.Expr; recv, val, fresh: Value; i: INTEGER; root: A.Ident; n: Names; x: ANYPTR; hint: Str;
+	BEGIN
+		base := callee(A.Field).base;
+		hint := Cat(v.p.name^, "_post_", callee(A.Field).name^, "", "");
+		recv := v.Eval(base, st.env, st.asm, Cx(TRUE));
+		IF ~Ok() THEN RETURN END;
+		IF (recv IS Scalar) & (recv.type IS T.Pointer) THEN v.NilCheck(recv(Scalar).term, base.line, base.col, st.asm, TRUE) END;
+		FOR i := 0 TO args.len - 1 DO
+			arg := args.Get(i)(A.Expr);
+			IF ~(arg IS A.StrLit) THEN val := v.Eval(arg, st.env, st.asm, Cx(TRUE)); IF ~Ok() THEN RETURN END END
+		END;
+		root := RootIdent(base);
+		IF (recv IS RecVal) & (root # NIL) & st.env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
+			v.Write(st, base, v.Havoc(recv, hint^), TRUE); IF ~Ok() THEN RETURN END
+		END;
+		FOR i := 0 TO args.len - 1 DO
+			arg := args.Get(i)(A.Expr);
+			IF ~(arg IS A.StrLit) & ~(arg IS A.CallExpr) THEN
+				root := RootIdent(arg);
+				IF (root # NIL) & st.env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
+					val := v.Eval(arg, st.env, st.asm, Cx(FALSE));
+					IF ~Ok() THEN RETURN END;
+					fresh := v.Havoc(val, hint^);
+					v.Write(st, arg, fresh, TRUE);
+					IF ~Ok() THEN RETURN END
+				END
+			END
+		END;
+		n := C.Keys(v.m.importedVars); AddAll(n, C.Keys(v.m.globals));
+		FOR i := 0 TO n.len - 1 DO
+			x := st.env.Get(n.Get(i)^);
+			IF (x # NIL) & (x IS Value) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+		END;
+		v.HavocHeap(st.env, hint^, FALSE);
+		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^))
+	END HavocMethodCall;
 
 	PROCEDURE (v: Verifier) ExecCall (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 		VAR callee: C.ProcInfo; vals, chains, roots, fargs: A.List; i, j: INTEGER; f: T.Param; val, res, post: Value; root: Str;
@@ -4278,6 +4473,7 @@ MODULE ObvVc;
 			(* встроенная функция: результат — вызывающему *)
 			res := v.Eval(s.value, st.env, st.asm, Cx(TRUE));
 			IF Ok() THEN RequireValue(v.p.ret, res, s.value) END;
+			IF Ok() THEN res := v.Narrow(v.p.ret, res, s.line, s.col, st.asm, TRUE) END;
 			st.env.Put(resultVar, res);
 			RETURN One(st)
 		END;
@@ -4288,7 +4484,8 @@ MODULE ObvVc;
 		ELSE
 			IF s.value = NIL THEN Fail("function must return a value", s.line, s.col); RETURN A.NewList() END;
 			res := v.Eval(s.value, st.env, st.asm, Cx(TRUE));
-			RequireValue(v.p.ret, res, s.value)
+			RequireValue(v.p.ret, res, s.value);
+			IF Ok() THEN res := v.Narrow(v.p.ret, res, s.line, s.col, st.asm, TRUE) END
 		END;
 		IF Ok() THEN v.CheckPostconditions(st, res, s.line, s.col) END;
 		RETURN A.NewList()
@@ -4501,6 +4698,7 @@ MODULE ObvVc;
 				RETURN One(st)
 			END;
 			IF v.safety THEN
+				IF cpDialect & (s.callee IS A.Field) THEN v.HavocMethodCall(s.callee, s.args, st, s.line, s.col); RETURN One(st) END;
 				IF ~(s.callee IS A.Ident) THEN Fail("method calls are not supported", s.callee.line, s.callee.col); RETURN One(st) END;
 				callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
 				IF Ok() & (callee # NIL) THEN val := v.InlineCall(callee, s.args, st.env, st.asm, s.line, s.col) END;
