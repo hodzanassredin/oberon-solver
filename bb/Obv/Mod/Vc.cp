@@ -16,12 +16,14 @@ MODULE ObvVc;
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
-		ObvScopes, ObvRoles, ObvHelpers, S := ObvSmt;
+		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt;
 
 	CONST
 		intMin = -2147483648; intMax = 2147483647;
 		compactChars = 600;
 		memoryVar = "$memory";
+		heapPrefix = "$heap:";
+		tagVar = "$tag";
 
 	TYPE
 		Str = ObvStr.Str;
@@ -37,6 +39,16 @@ MODULE ObvVc;
 		END;
 		RecVal* = POINTER TO RECORD (Value) fields-: Map; inexact: BOOLEAN END;
 		MemVal = POINTER TO RECORD (Value) term: Str END;
+		HeapVal = POINTER TO RECORD (Value) term, sort: Str END;	(* поле кучи или $tag *)
+
+		Layout = POINTER TO RECORD	(* HeapLayout *)
+			records: A.List;	(* все записи по имени: type_ids = индекс + 1 *)
+			keyList: Names;	(* ключи карт в порядке вставки *)
+			leaf, sort: Map;	(* ключ -> T.Type, T.Name *)
+			keys: Map;	(* "tid|path" -> T.Name(ключ) *)
+			imported: Map;
+			hasHeap: BOOLEAN
+		END;
 
 		Frozen = POINTER TO RECORD (A.Expr) value: Value END;	(* FrozenExpr *)
 
@@ -75,7 +87,14 @@ MODULE ObvVc;
 			overflow: BOOLEAN;
 			dyn: Map;	(* имя параметра -> T.Record *)
 			helpersUsed: Map;	(* множество имён помощников *)
-			specStack: Names	(* _spec_call_stack *)
+			specStack: Names;	(* _spec_call_stack *)
+			extArr: Map;	(* tid -> T.Name *)
+			heapEntry: Map;	(* ключ -> T.Name *)
+			tagEntry, heapTop: Str;
+			allocCount: INTEGER;
+			objinv: Sm.ObjectInvariant;	(* _objinv_reading *)
+			refT, refS: A.List;	(* _refinements_done *)
+			addrKeys, addrNames: Names	(* address_consts *)
 		END;
 
 		Ctx = POINTER TO RECORD
@@ -86,9 +105,14 @@ MODULE ObvVc;
 		END;
 
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
+		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
+		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
 
 	VAR
 		unsupported: Str;
+		layout: Layout;
+		procIds, procSigs: Map;	(* _proc_value_ids, _proc_value_sigs *)
+		irrelevant: Map;	(* object_invariant_irrelevant *)
 
 	PROCEDURE (o: Obligation) SetStatus* (st: INTEGER), NEW;
 	BEGIN
@@ -177,6 +201,13 @@ MODULE ObvVc;
 		RETURN v
 	END NewRec;
 
+	PROCEDURE NewHeap (term, sort: Str): HeapVal;
+		VAR v: HeapVal;
+	BEGIN
+		NEW(v); v.term := term; v.sort := sort; v.type := T.NewArray(TRUE, 0, T.intT);
+		RETURN v
+	END NewHeap;
+
 	PROCEDURE Dummy (): Value;
 	BEGIN
 		RETURN NewScalar(New("false"), T.boolT)
@@ -207,6 +238,7 @@ MODULE ObvVc;
 		WITH v: Scalar DO RETURN v.term
 		| v: ArrVal DO RETURN v.term
 		| v: MemVal DO RETURN v.term
+		| v: HeapVal DO RETURN v.term
 		ELSE RETURN New("false")
 		END
 	END TermOf;
@@ -428,7 +460,8 @@ MODULE ObvVc;
 			name := v.b.Declare(hint, Sort(t)^); v.AddScalarFact(name, t);
 			RETURN NewScalar(name, t)
 		ELSIF (t IS T.Pointer) OR (t IS T.Proc) THEN
-			Unsup("pointer or procedure value", 0); RETURN Dummy()
+			name := v.b.Declare(hint, "Int"); v.AddFact(name, Cat("(>= ", name^, " 0)", "", ""));
+			RETURN NewScalar(name, t)
 		ELSIF t IS T.Unsupported THEN
 			name := v.b.Declare(hint, "Int");
 			RETURN NewScalar(name, t)
@@ -482,6 +515,8 @@ MODULE ObvVc;
 			RETURN NewScalar(name, val.type)
 		| val: MemVal DO
 			NEW(val); val.term := v.b.Declare(hint, "(Array Int Int)"); RETURN val
+		| val: HeapVal DO
+			RETURN NewHeap(v.b.Declare(hint, val.sort^), val.sort)
 		| val: ArrVal DO
 			IF val.cols # NIL THEN
 				fl := Fields(InnermostRecord(val.type)); fields := ObvMap.New();
@@ -507,7 +542,9 @@ MODULE ObvVc;
 		END
 	END Havoc;
 
-	PROCEDURE (v: Verifier) Project (arr: ArrVal; idx: Str; asm: Names; spec: BOOLEAN): Value, NEW;
+	PROCEDURE^ (v: Verifier) PointerFacts (term: Str; pt: T.Pointer; env: Map; entry: BOOLEAN; out: Names), NEW;
+
+	PROCEDURE (v: Verifier) Project (arr: ArrVal; idx: Str; env: Map; asm: Names; spec: BOOLEAN): Value, NEW;
 		VAR term, f: Str; elem: T.Type; fl: A.List; i: INTEGER; fd: T.Field; cols: Map;
 	BEGIN
 		IF arr.cols # NIL THEN
@@ -515,7 +552,7 @@ MODULE ObvVc;
 			fl := Fields(InnermostRecord(arr.type)); cols := ObvMap.New();
 			FOR i := 0 TO fl.len - 1 DO
 				fd := fl.Get(i)(T.Field);
-				cols.Put(fd.name^, v.Project(Get(arr.cols, fd.name^)(ArrVal), idx, asm, spec))
+				cols.Put(fd.name^, v.Project(Get(arr.cols, fd.name^)(ArrVal), idx, env, asm, spec))
 			END;
 			IF elem IS T.Record THEN RETURN NewRec(cols, elem, FALSE) END;
 			RETURN NewRecArr(cols, S.Int(elem(T.Array).length), elem)
@@ -524,7 +561,7 @@ MODULE ObvVc;
 		elem := arr.type(T.Array).elem;
 		IF elem IS T.Array THEN RETURN NewArr(term, S.Int(elem(T.Array).length), elem) END;
 		IF ~spec & ~(elem IS T.Unsupported) THEN
-			IF elem IS T.Pointer THEN Unsup("pointer element", 0)
+			IF elem IS T.Pointer THEN v.PointerFacts(term, elem(T.Pointer), env, FALSE, asm)
 			ELSE f := v.ScalarRange(term, elem); IF f # NIL THEN asm.Add(f) END
 			END
 		END;
@@ -554,11 +591,185 @@ MODULE ObvVc;
 		RETURN NewArr(b.Done(), arr.length, arr.type)
 	END Update;
 
+	(* --- куча: раскладка (heap_layout) ------------------------------------ *)
+
+	PROCEDURE Contains (l: A.List; x: ANYPTR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO IF l.Get(i) = x THEN RETURN TRUE END END;
+		RETURN FALSE
+	END Contains;
+
+	PROCEDURE TypeId (r: T.Record): INTEGER;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO layout.records.len - 1 DO IF layout.records.Get(i) = r THEN RETURN i + 1 END END;
+		RETURN 0
+	END TypeId;
+
+	PROCEDURE KeyOf (r: T.Record; IN path: ARRAY OF CHAR): Str;
+	(* layout.keys.get((id(r), path)) *)
+		VAR b: Builder; x: ANYPTR;
+	BEGIN
+		IF r = NIL THEN RETURN NIL END;
+		b := ObvStr.NewBuilder(); b.Int(TypeId(r)); b.Char("|"); b.Add(path);
+		x := layout.keys.Get(b.Done()^);
+		IF x = NIL THEN RETURN NIL END;
+		RETURN x(T.Name).s
+	END KeyOf;
+
+	PROCEDURE DeclaringRecord (r: T.Record; IN name: ARRAY OF CHAR): T.Record;
+		VAR i: INTEGER;
+	BEGIN
+		WHILE r # NIL DO
+			FOR i := 0 TO r.fields.len - 1 DO
+				IF r.fields.Get(i)(T.Field).name^ = name THEN RETURN r END
+			END;
+			r := r.base
+		END;
+		RETURN NIL
+	END DeclaringRecord;
+
+	PROCEDURE OwnField (r: T.Record; IN name: ARRAY OF CHAR): T.Field;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO r.fields.len - 1 DO
+			IF r.fields.Get(i)(T.Field).name^ = name THEN RETURN r.fields.Get(i)(T.Field) END
+		END;
+		RETURN NIL
+	END OwnField;
+
+	PROCEDURE LWalk (t: T.Type; onHeap: BOOLEAN; seenOn, seenOff, recs, heap: A.List);
+		VAR i: INTEGER; r: T.Record;
+	BEGIN
+		IF t = NIL THEN RETURN END;
+		IF onHeap THEN
+			IF Contains(seenOn, t) THEN RETURN END; seenOn.Add(t)
+		ELSE
+			IF Contains(seenOff, t) THEN RETURN END; seenOff.Add(t)
+		END;
+		IF t IS T.Pointer THEN LWalk(t(T.Pointer).target, TRUE, seenOn, seenOff, recs, heap)
+		ELSIF t IS T.Array THEN LWalk(t(T.Array).elem, onHeap, seenOn, seenOff, recs, heap)
+		ELSIF t IS T.Record THEN
+			r := t(T.Record);
+			IF ~Contains(recs, r) THEN recs.Add(r) END;
+			IF onHeap & ~Contains(heap, r) THEN heap.Add(r) END;
+			IF r.base # NIL THEN LWalk(r.base, onHeap, seenOn, seenOff, recs, heap) END;
+			FOR i := 0 TO r.fields.len - 1 DO LWalk(r.fields.Get(i)(T.Field).type, FALSE, seenOn, seenOff, recs, heap) END
+		END
+	END LWalk;
+
+	PROCEDURE LWalkMap (m: Map; vars: BOOLEAN; seenOn, seenOff, recs, heap: A.List);
+		VAR i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT;
+	BEGIN
+		FOR i := 0 TO m.Slots() - 1 DO
+			IF m.At(i, k, x, n) & (x # NIL) THEN
+				IF vars THEN LWalk(x(C.VarInfo).type, FALSE, seenOn, seenOff, recs, heap)
+				ELSIF x IS T.Type THEN LWalk(x(T.Type), FALSE, seenOn, seenOff, recs, heap)
+				END
+			END
+		END
+	END LWalkMap;
+
+	PROCEDURE SortByName (l: A.List);
+		VAR i, j: INTEGER; x: ANYPTR;
+	BEGIN
+		FOR i := 1 TO l.len - 1 DO
+			x := l.Get(i); j := i;
+			WHILE (j > 0) & (l.Get(j - 1)(T.Record).name^ > x(T.Record).name^) DO l.Set(j, l.Get(j - 1)); DEC(j) END;
+			l.Set(j, x)
+		END
+	END SortByName;
+
+	PROCEDURE Leaves (prefix: Str; t: T.Type; outP: Names; outT: A.List);
+		VAR fl: A.List; i: INTEGER; f: T.Field;
+	BEGIN
+		IF t IS T.Record THEN
+			fl := Fields(t(T.Record));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field); Leaves(Cat(prefix^, ".", f.name^, "", ""), f.type, outP, outT)
+			END
+		ELSIF (t IS T.Array) & IsRecordish(t) THEN
+			fl := Fields(InnermostRecord(t));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field); Leaves(Cat(prefix^, ".", f.name^, "", ""), ReplaceInnermost(t, f.type), outP, outT)
+			END
+		ELSE outP.Add(prefix); outT.Add(t)
+		END
+	END Leaves;
+
+	PROCEDURE BuildLayout (m: Sm.ModuleInfo): Layout;
+		VAR l: Layout; seenOn, seenOff, recs, heap, hs, lt: A.List; i, j, k: INTEGER; kk: ObvMap.Key; x: ANYPTR; n: LONGINT;
+			p: C.ProcInfo; r, base: T.Record; changed: BOOLEAN; f: T.Field; lp: Names; key: Str; b: Builder;
+	BEGIN
+		seenOn := A.NewList(); seenOff := A.NewList(); recs := A.NewList(); heap := A.NewList();
+		LWalkMap(m.types, FALSE, seenOn, seenOff, recs, heap);
+		LWalkMap(m.globals, TRUE, seenOn, seenOff, recs, heap);
+		LWalkMap(m.importedVars, TRUE, seenOn, seenOff, recs, heap);
+		FOR i := 0 TO m.procs.Slots() - 1 DO
+			IF m.procs.At(i, kk, x, n) THEN
+				p := x(C.ProcInfo);
+				FOR j := 0 TO p.params.len - 1 DO LWalk(p.params.Get(j)(T.Param).type, FALSE, seenOn, seenOff, recs, heap) END;
+				IF p.ret # NIL THEN LWalk(p.ret, FALSE, seenOn, seenOff, recs, heap) END;
+				LWalkMap(p.locals, TRUE, seenOn, seenOff, recs, heap);
+				LWalkMap(p.types, FALSE, seenOn, seenOff, recs, heap)
+			END
+		END;
+		changed := TRUE;
+		WHILE changed DO
+			changed := FALSE;
+			FOR i := 0 TO recs.len - 1 DO
+				r := recs.Get(i)(T.Record);
+				IF ~Contains(heap, r) & (r.base # NIL) THEN
+					base := r.base;
+					WHILE base # NIL DO
+						IF Contains(heap, base) THEN heap.Add(r); changed := TRUE; base := NIL ELSE base := base.base END
+					END
+				END
+			END
+		END;
+		NEW(l); l.records := recs.Copy(); SortByName(l.records);
+		l.keyList := A.NewNames(); l.leaf := ObvMap.New(); l.sort := ObvMap.New(); l.keys := ObvMap.New();
+		l.imported := ObvMap.New(); l.hasHeap := heap.len > 0;
+		layout := l;
+		hs := heap.Copy(); SortByName(hs);
+		FOR i := 0 TO hs.len - 1 DO
+			r := hs.Get(i)(T.Record);
+			FOR j := 0 TO r.fields.len - 1 DO
+				f := r.fields.Get(j)(T.Field);
+				lp := A.NewNames(); lt := A.NewList(); Leaves(f.name, f.type, lp, lt);
+				FOR k := 0 TO lp.len - 1 DO
+					b := ObvStr.NewBuilder(); b.Add(heapPrefix); b.AddStr(r.name); b.Char("#"); b.Int(TypeId(r)); b.Char(".");
+					b.AddStr(lp.Get(k)); key := b.Done();
+					l.keyList.Add(key); l.leaf.Put(key^, lt.Get(k));
+					l.sort.Put(key^, T.Box(Cat("(Array Int ", Sort(lt.Get(k)(T.Type))^, ")", "", "")));
+					b := ObvStr.NewBuilder(); b.Int(TypeId(r)); b.Char("|"); b.AddStr(lp.Get(k));
+					l.keys.Put(b.Done()^, T.Box(key));
+					IF Contains(m.importedRecords, r) THEN l.imported.Put(key^, NIL) END
+				END
+			END
+		END;
+		RETURN l
+	END BuildLayout;
+
+	PROCEDURE HeapKeys (): Names;
+		VAR n: Names;
+	BEGIN
+		n := CopyNames(layout.keyList);
+		IF layout.hasHeap THEN n.Add(New(tagVar)) END;
+		RETURN n
+	END HeapKeys;
+
+	PROCEDURE SortOfKey (IN key: ARRAY OF CHAR): Str;
+	BEGIN
+		RETURN layout.sort.Get(key)(T.Name).s
+	END SortOfKey;
+
 	PROCEDURE (v: Verifier) SharedNames (p: C.ProcInfo): Names, NEW;
 		VAR n: Names;
 	BEGIN
 		n := C.Keys(v.m.globals); AddAll(n, C.Keys(v.m.importedVars)); AddAll(n, C.Keys(p.outer));
-		n.Add(New(memoryVar));
+		n.Add(New(memoryVar)); AddAll(n, HeapKeys());
 		RETURN n
 	END SharedNames;
 
@@ -610,6 +821,13 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) AssumeInvariantsOfValue (val: Value; env: Map; asm: Names), NEW;
 	PROCEDURE^ (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	PROCEDURE^ (v: Verifier) ExecBlock (stmts: A.List; st: State): A.List, NEW;
+	PROCEDURE^ (v: Verifier) Write (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
+	PROCEDURE^ (v: Verifier) Freeze (e: A.Expr; env: Map; asm: Names): A.Expr, NEW;
+	PROCEDURE^ (v: Verifier) CheckModuleInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
+	PROCEDURE^ (v: Verifier) AssumeModuleInvariant (st: State), NEW;
+	PROCEDURE^ (v: Verifier) AssumeGlobalInvariant (st: State), NEW;
+	PROCEDURE^ (v: Verifier) Hint (IN name, suffix: ARRAY OF CHAR): Str, NEW;
+	PROCEDURE^ (v: Verifier) CheckAssignmentInvariants (st: State; target: A.Expr), NEW;
 
 	PROCEDURE RequireBool (val: Value; e: A.Expr): Str;
 	BEGIN
@@ -629,7 +847,10 @@ MODULE ObvVc;
 		VAR ea: T.Array; va: T.Array;
 	BEGIN
 		IF val = NIL THEN RETURN FALSE END;
-		IF (expected IS T.Proc) OR (expected IS T.Pointer) THEN RETURN FALSE
+		IF expected IS T.Proc THEN
+			RETURN (val IS Scalar) & ((val.type = T.nilT) OR (val.type IS T.Proc) & T.ProcSignatureMatches(expected(T.Proc), val.type(T.Proc)))
+		ELSIF expected IS T.Pointer THEN
+			RETURN (val IS Scalar) & (val.type IS T.Pointer) & T.PointerAccepts(expected(T.Pointer), val.type(T.Pointer))
 		ELSIF expected IS T.Prim THEN
 			RETURN (val IS Scalar) & ~(val.type IS T.Pointer) & (val.type.kind = expected.kind)
 		ELSIF expected IS T.Array THEN
@@ -648,6 +869,454 @@ MODULE ObvVc;
 	BEGIN
 		IF Ok() & ~ValueMatches(expected, val) THEN Fail("value of an unexpected type", e.line, e.col) END
 	END RequireValue;
+
+	(* --- куча: операции ------------------------------------------------------ *)
+
+	PROCEDURE^ (v: Verifier) FreshQ (): Str, NEW;
+
+	PROCEDURE (v: Verifier) ExtArray (r: T.Record): Str, NEW;
+	(* ext_array: (Array Int Bool), какие id типов — расширения r *)
+		VAR b: Builder; x: ANYPTR; name: Str; i: INTEGER; o: T.Record;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Int(TypeId(r));
+		x := v.extArr.Get(b.Done()^);
+		IF x # NIL THEN RETURN x(T.Name).s END;
+		name := v.b.Declare(Cat("ext_", r.name^, "", "", "")^, "(Array Int Bool)");
+		v.extArr.Put(b.Done()^, T.Box(name));
+		FOR i := 0 TO layout.records.len - 1 DO
+			o := layout.records.Get(i)(T.Record);
+			b := ObvStr.NewBuilder(); b.Add("(= (select "); b.AddStr(name); b.Char(" "); b.Int(i + 1); b.Add(") ");
+			b.AddStr(S.Bool(o.Extends(r))); b.Char(")");
+			v.AddFact(name, b.Done())
+		END;
+		RETURN name
+	END ExtArray;
+
+	PROCEDURE (v: Verifier) TagTerm (env: Map): Str, NEW;
+		VAR x: ANYPTR;
+	BEGIN
+		x := env.Get(tagVar);
+		IF (x # NIL) & (x IS HeapVal) THEN RETURN x(HeapVal).term END;
+		RETURN v.tagEntry
+	END TagTerm;
+
+	PROCEDURE (v: Verifier) TypeTestTerm (ptr: Str; r: T.Record; env: Map): Str, NEW;
+		VAR tag: Str; b: Builder;
+	BEGIN
+		tag := v.TagTerm(env);
+		b := ObvStr.NewBuilder(); b.Add("(and (not (= "); b.AddStr(ptr); b.Add(" 0)) (select "); b.AddStr(v.ExtArray(r));
+		b.Add(" (select "); b.AddStr(tag); b.Char(" "); b.AddStr(ptr); b.Add(")))");
+		RETURN b.Done()
+	END TypeTestTerm;
+
+	PROCEDURE (v: Verifier) PointerFacts (term: Str; pt: T.Pointer; env: Map; entry: BOOLEAN; out: Names), NEW;
+		VAR tag: Str; b: Builder;
+	BEGIN
+		out.Add(Cat("(>= ", term^, " 0)", "", ""));
+		IF entry THEN out.Add(Cat("(< ", term^, " ", v.heapTop^, ")")) END;
+		IF (pt.target # NIL) & layout.hasHeap & (TypeId(pt.target) > 0) THEN
+			tag := v.TagTerm(env);
+			b := ObvStr.NewBuilder(); b.Add("(=> (not (= "); b.AddStr(term); b.Add(" 0)) (select "); b.AddStr(v.ExtArray(pt.target));
+			b.Add(" (select "); b.AddStr(tag); b.Char(" "); b.AddStr(term); b.Add(")))");
+			out.Add(b.Done())
+		END
+	END PointerFacts;
+
+	PROCEDURE HeapMap (env: Map; key: Str): HeapVal;
+		VAR x: ANYPTR;
+	BEGIN
+		x := env.Get(key^);
+		IF (x = NIL) OR ~(x IS HeapVal) THEN
+			Fail(Cat("internal: heap field map ", key^, " missing", "", "")^, 0, 0); RETURN NewHeap(New("false"), New("Int"))
+		END;
+		RETURN x(HeapVal)
+	END HeapMap;
+
+	PROCEDURE NoField (r: T.Record; IN name: ARRAY OF CHAR; line, col: INTEGER);
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("record "); b.AddStr(r.name); b.Add(" has no field '"); b.Add(name); b.Char("'");
+		T.FailB(b, line, col)
+	END NoField;
+
+	PROCEDURE (v: Verifier) NilCheck (ptr: Str; line, col: INTEGER; asm: Names; emit: BOOLEAN), NEW;
+	BEGIN
+		IF emit THEN v.AddObligation(line, col, asm, Cat("(not (= ", ptr^, " 0))", "", ""), New("NIL dereference")) END
+	END NilCheck;
+
+	PROCEDURE (v: Verifier) HeapLoadPath (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str; asm: Names): Value, NEW;
+		VAR fl: A.List; i: INTEGER; f: T.Field; fields: Map; key, term, entry, fact: Str; x: ANYPTR; b: Builder;
+	BEGIN
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF t IS T.Record THEN
+			fl := Fields(t(T.Record)); fields := ObvMap.New();
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				fields.Put(f.name^, v.HeapLoadPath(env, decl, Cat(path^, ".", f.name^, "", ""), f.type, addr, asm))
+			END;
+			RETURN NewRec(fields, t, FALSE)
+		ELSIF (t IS T.Array) & IsRecordish(t) THEN
+			v.RejectInvariantElements(t(T.Array));
+			fl := Fields(InnermostRecord(t)); fields := ObvMap.New();
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				fields.Put(f.name^, v.HeapLoadPath(env, decl, Cat(path^, ".", f.name^, "", ""), ReplaceInnermost(t, f.type), addr, asm))
+			END;
+			RETURN NewRecArr(fields, S.Int(t(T.Array).length), t)
+		END;
+		key := KeyOf(decl, path^);
+		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN Dummy() END;
+		term := Cat("(select ", HeapMap(env, key).term^, " ", addr^, ")");
+		IF t IS T.Array THEN RETURN NewArr(term, S.Int(t(T.Array).length), t) END;
+		IF t IS T.Pointer THEN
+			x := v.heapEntry.Get(key^);
+			IF x # NIL THEN
+				entry := x(T.Name).s;
+				b := ObvStr.NewBuilder(); b.Add("(and (>= (select "); b.AddStr(entry); b.Char(" "); b.AddStr(addr); b.Add(") 0) (< (select ");
+				b.AddStr(entry); b.Char(" "); b.AddStr(addr); b.Add(") "); b.AddStr(v.heapTop); b.Add("))");
+				asm.Add(b.Done())
+			END;
+			v.PointerFacts(term, t(T.Pointer), env, FALSE, asm)
+		ELSE
+			fact := v.ScalarRange(term, t); IF fact # NIL THEN asm.Add(fact) END
+		END;
+		RETURN NewScalar(term, t)
+	END HeapLoadPath;
+
+	PROCEDURE (v: Verifier) HeapLoadField (env: Map; r: T.Record; name: Str; addr: Str; asm: Names; line, col: INTEGER): Value, NEW;
+		VAR decl: T.Record;
+	BEGIN
+		decl := DeclaringRecord(r, name^);
+		IF decl = NIL THEN NoField(r, name^, line, col); RETURN Dummy() END;
+		RETURN v.HeapLoadPath(env, decl, name, OwnField(decl, name^).type, addr, asm)
+	END HeapLoadField;
+
+	PROCEDURE (v: Verifier) HeapLoadRecord (env: Map; r: T.Record; addr: Str; asm: Names; line, col: INTEGER): Value, NEW;
+		VAR fl: A.List; i: INTEGER; f: T.Field; fields: Map;
+	BEGIN
+		fl := Fields(r); fields := ObvMap.New();
+		FOR i := 0 TO fl.len - 1 DO
+			f := fl.Get(i)(T.Field); fields.Put(f.name^, v.HeapLoadField(env, r, f.name, addr, asm, line, col))
+		END;
+		RETURN NewRec(fields, r, TRUE)
+	END HeapLoadRecord;
+
+	PROCEDURE (v: Verifier) HeapStorePath (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str; val: Value), NEW;
+		VAR fl: A.List; i: INTEGER; f: T.Field; key: Str; hm: HeapVal; b: Builder;
+	BEGIN
+		IF ~Ok() THEN RETURN END;
+		IF t IS T.Record THEN
+			IF ~(val IS RecVal) THEN Fail("internal: record value expected for a heap store", 0, 0); RETURN END;
+			fl := Fields(t(T.Record));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				v.HeapStorePath(env, decl, Cat(path^, ".", f.name^, "", ""), f.type, addr, Get(val(RecVal).fields, f.name^))
+			END;
+			RETURN
+		ELSIF (t IS T.Array) & IsRecordish(t) THEN
+			IF ~((val IS ArrVal) & (val(ArrVal).cols # NIL)) THEN Fail("internal: array-of-records value expected for a heap store", 0, 0); RETURN END;
+			fl := Fields(InnermostRecord(t));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field);
+				v.HeapStorePath(env, decl, Cat(path^, ".", f.name^, "", ""), ReplaceInnermost(t, f.type), addr, Get(val(ArrVal).cols, f.name^))
+			END;
+			RETURN
+		END;
+		key := KeyOf(decl, path^);
+		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN END;
+		hm := HeapMap(env, key);
+		b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.AddStr(TermOf(val)); b.Char(")");
+		env.Put(key^, NewHeap(b.Done(), hm.sort))
+	END HeapStorePath;
+
+	PROCEDURE (v: Verifier) HeapStoreField (env: Map; r: T.Record; name: Str; addr: Str; val: Value; line, col: INTEGER), NEW;
+		VAR decl: T.Record;
+	BEGIN
+		decl := DeclaringRecord(r, name^);
+		IF decl = NIL THEN NoField(r, name^, line, col); RETURN END;
+		v.HeapStorePath(env, decl, name, OwnField(decl, name^).type, addr, val)
+	END HeapStoreField;
+
+	PROCEDURE (v: Verifier) EvalPointerBase (e: A.Expr; env: Map; asm: Names; c: Ctx; OUT addr: Str; OUT pt: T.Pointer), NEW;
+		VAR val: Value;
+	BEGIN
+		addr := New("0"); pt := T.nilT;
+		val := v.Eval(e, env, asm, c);
+		IF ~Ok() THEN RETURN END;
+		IF ~(val IS Scalar) OR ~(val.type IS T.Pointer) THEN Fail("dereference of a non-pointer value", e.line, e.col); RETURN END;
+		IF val.type(T.Pointer).target = NIL THEN Fail("dereference of NIL or of a pointer with an unknown base type", e.line, e.col); RETURN END;
+		IF c.emit THEN v.NilCheck(val(Scalar).term, e.line, e.col, asm, TRUE) END;
+		addr := val(Scalar).term; pt := val.type(T.Pointer)
+	END EvalPointerBase;
+
+	PROCEDURE (v: Verifier) GhostClaims (env: Map; asm: Names; decl: T.Record; name: Str; a, val: Str), NEW;
+	(* _ghost_claims: автоматическое обновление поля владельца после a.name := val *)
+		VAR i, j: INTEGER; g: Sm.GhostOwner; key, lkey, m, m1, name1, cur, nxt, w: Str; sort: Str; facts: Names; b: Builder;
+	BEGIN
+		FOR i := 0 TO v.m.ghostOwners.len - 1 DO
+			g := v.m.ghostOwners.Get(i)(Sm.GhostOwner);
+			key := KeyOf(g.record, g.field^);
+			IF (key # NIL) & env.Has(key^) THEN
+				m := HeapMap(env, key).term; sort := HeapMap(env, key).sort;
+				IF (decl = g.record) & (g.links.Index(name^) >= 0) THEN
+					b := ObvStr.NewBuilder();
+					b.Add("(store "); b.AddStr(m); b.Char(" "); b.AddStr(val); b.Add(" (ite (and (not (= "); b.AddStr(val); b.Add(" 0)) (= (select ");
+					b.AddStr(m); b.Char(" "); b.AddStr(val); b.Add(") 0) (not (= (select "); b.AddStr(m); b.Char(" "); b.AddStr(a);
+					b.Add(") 0))) (select "); b.AddStr(m); b.Char(" "); b.AddStr(a); b.Add(") (select "); b.AddStr(m); b.Char(" ");
+					b.AddStr(val); b.Add(")))");
+					env.Put(key^, NewHeap(b.Done(), sort))
+				ELSIF (g.owner.target # NIL) & (decl = DeclaringRecord(g.owner.target, name^)) & (g.roots.Index(name^) >= 0) THEN
+					b := ObvStr.NewBuilder();
+					b.Add("(store "); b.AddStr(m); b.Char(" "); b.AddStr(val); b.Add(" (ite (and (not (= "); b.AddStr(val); b.Add(" 0)) (= (select ");
+					b.AddStr(m); b.Char(" "); b.AddStr(val); b.Add(") 0)) "); b.AddStr(a); b.Add(" (select "); b.AddStr(m); b.Char(" ");
+					b.AddStr(val); b.Add(")))");
+					m1 := b.Done();
+					name1 := v.b.Declare(Cat(v.p.name^, "_own", "", "", "")^, sort^);
+					cur := name1; facts := A.NewNames(); facts.Add(Cat("(= ", name1^, " ", m1^, ")"));
+					FOR j := 0 TO g.links.len - 1 DO
+						lkey := KeyOf(g.record, g.links.Get(j)^);
+						IF (lkey # NIL) & env.Has(lkey^) THEN
+							w := Cat("(select ", HeapMap(env, lkey).term^, " ", val^, ")");
+							nxt := v.b.Declare(Cat(v.p.name^, "_own", "", "", "")^, sort^);
+							b := ObvStr.NewBuilder();
+							b.Add("(= "); b.AddStr(nxt); b.Add(" (store "); b.AddStr(cur); b.Char(" "); b.AddStr(w);
+							b.Add(" (ite (and (not (= "); b.AddStr(w); b.Add(" 0)) (= (select "); b.AddStr(cur); b.Char(" "); b.AddStr(w);
+							b.Add(") 0) (= (select "); b.AddStr(cur); b.Char(" "); b.AddStr(val); b.Add(") "); b.AddStr(a); b.Add(")) ");
+							b.AddStr(a); b.Add(" (select "); b.AddStr(cur); b.Char(" "); b.AddStr(w); b.Add("))))");
+							facts.Add(b.Done());
+							cur := nxt
+						END
+					END;
+					AddAll(asm, facts);
+					env.Put(key^, NewHeap(cur, sort))
+				END
+			END
+		END
+	END GhostClaims;
+
+	PROCEDURE (v: Verifier) HavocHeap (env: Map; IN hint: ARRAY OF CHAR; importedOnly: BOOLEAN), NEW;
+		VAR i: INTEGER; key: Str; old: HeapVal;
+	BEGIN
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(i);
+			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) THEN
+				old := HeapMap(env, key);
+				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
+			END
+		END;
+		IF ~importedOnly & env.Has(tagVar) THEN
+			old := Get(env, tagVar)(HeapVal);
+			env.Put(tagVar, NewHeap(v.b.Declare(Cat(hint, "_tag", "", "", "")^, old.sort^), old.sort))
+		END
+	END HavocHeap;
+
+	PROCEDURE (v: Verifier) NilPointerLeaves (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str), NEW;
+		VAR fl: A.List; i: INTEGER; f: T.Field; key, fresh, inner: Str; hm: HeapVal; b: Builder;
+	BEGIN
+		IF t IS T.Record THEN
+			fl := Fields(t(T.Record));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field); v.NilPointerLeaves(env, decl, Cat(path^, ".", f.name^, "", ""), f.type, addr)
+			END;
+			RETURN
+		ELSIF (t IS T.Array) & IsRecordish(t) THEN
+			fl := Fields(InnermostRecord(t));
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field); v.NilPointerLeaves(env, decl, Cat(path^, ".", f.name^, "", ""), ReplaceInnermost(t, f.type), addr)
+			END;
+			RETURN
+		END;
+		key := KeyOf(decl, path^);
+		IF key = NIL THEN RETURN END;
+		hm := HeapMap(env, key);
+		b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Char(" ");
+		IF t IS T.Pointer THEN b.Add("0")
+		ELSIF (t IS T.Array) & (t(T.Array).elem IS T.Pointer) THEN b.Add("((as const (Array Int Int)) 0)")
+		ELSE
+			inner := ObvStr.Sub(hm.sort^, 11, ObvStr.Len(hm.sort^) - 12);	(* "(Array Int X)" -> X *)
+			fresh := v.b.Declare(Cat(v.p.name^, "_new", "", "", "")^, inner^);
+			IF t IS T.Prim THEN v.AddScalarFact(fresh, t) END;
+			b.AddStr(fresh)
+		END;
+		b.Char(")");
+		env.Put(key^, NewHeap(b.Done(), hm.sort))
+	END NilPointerLeaves;
+
+	PROCEDURE PointerLeaves (val: Value; terms: Names; types: A.List);
+		VAR fl: A.List; i: INTEGER;
+	BEGIN
+		IF val = NIL THEN RETURN END;
+		IF (val IS Scalar) & (val.type IS T.Pointer) THEN terms.Add(val(Scalar).term); types.Add(val.type)
+		ELSIF val IS RecVal THEN
+			fl := Fields(val.type(T.Record));
+			FOR i := 0 TO fl.len - 1 DO PointerLeaves(Get(val(RecVal).fields, fl.Get(i)(T.Field).name^), terms, types) END
+		END
+	END PointerLeaves;
+
+	PROCEDURE (v: Verifier) AddPointerFacts (val: Value; env: Map; entry: BOOLEAN; asm: Names), NEW;
+		VAR terms: Names; types: A.List; i: INTEGER;
+	BEGIN
+		terms := A.NewNames(); types := A.NewList(); PointerLeaves(val, terms, types);
+		FOR i := 0 TO terms.len - 1 DO v.PointerFacts(terms.Get(i), types.Get(i)(T.Pointer), env, entry, asm) END
+	END AddPointerFacts;
+
+	(* --- объектные инварианты ------------------------------------------------ *)
+
+	PROCEDURE (v: Verifier) ObjectGuard (oi: Sm.ObjectInvariant; addr: Str; env: Map): Str, NEW;
+		VAR x: ANYPTR; typed, key: Str; i: INTEGER; g: Sm.GhostOwner; b: Builder;
+	BEGIN
+		x := env.Get(tagVar);
+		IF (x = NIL) OR ~(x IS HeapVal) OR (oi.ptype.target = NIL) THEN
+			Fail(Cat("object invariant of ", oi.typeName^, ": no heap model", "", "")^, oi.line, oi.col); RETURN New("false")
+		END;
+		b := ObvStr.NewBuilder(); b.Add("(select "); b.AddStr(v.ExtArray(oi.ptype.target)); b.Add(" (select "); b.AddStr(x(HeapVal).term);
+		b.Char(" "); b.AddStr(addr); b.Add("))"); typed := b.Done();
+		FOR i := 0 TO v.m.ghostOwners.len - 1 DO
+			g := v.m.ghostOwners.Get(i)(Sm.GhostOwner); key := KeyOf(g.record, g.field^);
+			IF (oi.ptype.target = g.record) & (key # NIL) & env.Has(key^) THEN
+				b := ObvStr.NewBuilder(); b.Add("(or "); b.AddStr(typed); b.Add(" (not (= (select "); b.AddStr(HeapMap(env, key).term);
+				b.Char(" "); b.AddStr(addr); b.Add(") 0)))"); typed := b.Done()
+			END
+		END;
+		RETURN Cat("(and (> ", addr^, " 0) ", typed^, ")")
+	END ObjectGuard;
+
+	PROCEDURE (v: Verifier) ObjectInvariantTerm (oi: Sm.ObjectInvariant; addr: Str; env: Map; asm: Names): Str, NEW;
+		VAR ienv: Map; n: Names; i: INTEGER; x: ANYPTR; saved: Sm.ObjectInvariant; val: Value;
+	BEGIN
+		n := v.SharedNames(v.p); ienv := ObvMap.New();
+		FOR i := 0 TO n.len - 1 DO x := env.Get(n.Get(i)^); IF x # NIL THEN ienv.Put(n.Get(i)^, x) END END;
+		x := env.Get(tagVar); IF x # NIL THEN ienv.Put(tagVar, x) END;
+		ienv.Put("self", NewScalar(addr, oi.ptype));
+		saved := v.objinv; v.objinv := oi;
+		val := v.Eval(oi.expr, ienv, asm, SpecCx(NIL, NIL, v.m.constants));
+		v.objinv := saved;
+		RETURN RequireBool(val, oi.expr)
+	END ObjectInvariantTerm;
+
+	PROCEDURE (v: Verifier) ObjInvApply (): BOOLEAN, NEW;
+	BEGIN
+		RETURN (v.m.objectInvariants.len > 0) & ~irrelevant.Has(v.p.name^)
+	END ObjInvApply;
+
+	PROCEDURE FieldReadPattern (n: X.Node; IN bound: ARRAY OF CHAR; avoid: Map): Str;
+	(* _field_read_pattern: первое (select M bound), M не упоминает bound и не в avoid *)
+		VAR i: INTEGER; r: Str;
+	BEGIN
+		IF n.atom # NIL THEN RETURN NIL END;
+		IF (n.Len() = 3) & n.Kid(0).Is("select") & n.Kid(2).Is(bound) & ~X.Mentions(n.Kid(1), bound)
+			& ((avoid = NIL) OR ~avoid.Has(X.ToStr(n.Kid(1))^)) THEN
+			RETURN X.ToStr(n)
+		END;
+		FOR i := 0 TO n.Len() - 1 DO
+			r := FieldReadPattern(n.Kid(i), bound, avoid);
+			IF r # NIL THEN RETURN r END
+		END;
+		RETURN NIL
+	END FieldReadPattern;
+
+	PROCEDURE (v: Verifier) ObjectInvariantAssumptions (env: Map): Names, NEW;
+		VAR out, scratch: Names; i, j, nd, ne: INTEGER; oi: Sm.ObjectInvariant; bound, term, pat, key: Str; avoid: Map;
+			g: Sm.GhostOwner; node: X.Node; b: Builder;
+	BEGIN
+		out := A.NewNames();
+		FOR i := 0 TO v.m.objectInvariants.len - 1 DO
+			oi := v.m.objectInvariants.Get(i)(Sm.ObjectInvariant);
+			bound := v.FreshQ();
+			nd := v.b.decls.Count(); ne := v.extArr.Count();
+			scratch := A.NewNames();
+			term := v.ObjectInvariantTerm(oi, bound, env, scratch);
+			IF ~Ok() THEN RETURN out END;
+			IF v.b.decls.Count() - nd # v.extArr.Count() - ne THEN
+				Fail(Cat("object invariant of ", oi.typeName^, " is too complex to quantify (it needs auxiliary constants)", "", "")^,
+					oi.line, oi.col);
+				RETURN out
+			END;
+			avoid := ObvMap.New();
+			FOR j := 0 TO v.m.ghostOwners.len - 1 DO
+				g := v.m.ghostOwners.Get(j)(Sm.GhostOwner); key := KeyOf(g.record, g.field^);
+				IF (key # NIL) & env.Has(key^) THEN avoid.Put(HeapMap(env, key).term^, NIL) END
+			END;
+			node := X.ParseOne(term^); pat := NIL;
+			IF node # NIL THEN
+				pat := FieldReadPattern(node, bound^, avoid);
+				IF pat = NIL THEN pat := FieldReadPattern(node, bound^, NIL) END
+			END;
+			IF pat = NIL THEN pat := Cat("(select ", Get(env, tagVar)(HeapVal).term^, " ", bound^, ")") END;
+			b := ObvStr.NewBuilder(); b.Add("(forall (("); b.AddStr(bound); b.Add(" Int)) (! (=> "); b.AddStr(v.ObjectGuard(oi, bound, env));
+			b.Char(" "); b.AddStr(term); b.Add(") :pattern ("); b.AddStr(pat); b.Add(") :qid objinv))");
+			out.Add(b.Done())
+		END;
+		RETURN out
+	END ObjectInvariantAssumptions;
+
+	PROCEDURE (v: Verifier) AssumeObjectInvariants (st: State), NEW;
+	BEGIN
+		IF v.ObjInvApply() THEN AddAll(st.asm, v.ObjectInvariantAssumptions(st.env)) END
+	END AssumeObjectInvariants;
+
+	PROCEDURE (v: Verifier) CheckObjectInvariants (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
+		VAR i: INTEGER; oi: Sm.ObjectInvariant; c, term: Str; asm: Names; b: Builder;
+	BEGIN
+		IF ~v.ObjInvApply() THEN RETURN END;
+		FOR i := 0 TO v.m.objectInvariants.len - 1 DO
+			oi := v.m.objectInvariants.Get(i)(Sm.ObjectInvariant);
+			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_obj_"); b.AddStr(oi.typeName);
+			c := v.b.Declare(b.Done()^, "Int");
+			asm := CopyNames(st.asm);
+			term := v.ObjectInvariantTerm(oi, c, st.env, asm);
+			IF ~Ok() THEN RETURN END;
+			b := ObvStr.NewBuilder(); b.Add("object invariant #"); b.Int(i + 1); b.Add(" of "); b.AddStr(oi.typeName); b.Add(" (");
+			b.Add(what); b.Char(")");
+			v.AddObligation(line, col, asm, Cat("(=> ", v.ObjectGuard(oi, c, st.env)^, " ", term^, ")"), b.Done())
+		END
+	END CheckObjectInvariants;
+
+	PROCEDURE (v: Verifier) CheckObjinvField (r: T.Record; e: A.Field), NEW;
+		VAR decl: T.Record; i: INTEGER; pf: Sm.PrivateField; ok: BOOLEAN; b: Builder;
+	BEGIN
+		decl := DeclaringRecord(r, e.name^); ok := FALSE;
+		IF decl # NIL THEN
+			FOR i := 0 TO v.m.privateFields.len - 1 DO
+				pf := v.m.privateFields.Get(i)(Sm.PrivateField);
+				IF (pf.record = decl) & (pf.name^ = e.name^) THEN ok := TRUE END
+			END
+		END;
+		IF ~ok THEN
+			b := ObvStr.NewBuilder(); b.Add("object invariant of "); b.AddStr(v.objinv.typeName); b.Add(" reads field '"); b.AddStr(e.name);
+			b.Add("', which is exported or declared in another module (other modules could write it)");
+			T.FailB(b, e.line, e.col)
+		END
+	END CheckObjinvField;
+
+	PROCEDURE (v: Verifier) CheckFreshObjectInvariants (st: State), NEW;
+		VAR i, j: INTEGER; oi: Sm.ObjectInvariant; r: T.Record; c, term: Str; env: Map; x: ANYPTR; fl, asm: A.List; f: T.Field;
+			a: Names; b: Builder;
+	BEGIN
+		FOR i := 0 TO v.m.objectInvariants.len - 1 DO
+			oi := v.m.objectInvariants.Get(i)(Sm.ObjectInvariant);
+			IF oi.clientAllocatable THEN
+				r := oi.ptype.target;
+				c := v.b.Declare(Cat("fresh_obj_", oi.typeName^, "", "", "")^, "Int");
+				env := ObvScopes.CopyMap(st.env);
+				x := env.Get(tagVar);
+				IF (x # NIL) & (x IS HeapVal) THEN
+					b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(x(HeapVal).term); b.Char(" "); b.AddStr(c); b.Char(" ");
+					b.Int(TypeId(r)); b.Char(")");
+					env.Put(tagVar, NewHeap(b.Done(), x(HeapVal).sort))
+				END;
+				fl := Fields(r);
+				FOR j := 0 TO fl.len - 1 DO
+					f := fl.Get(j)(T.Field); v.NilPointerLeaves(env, DeclaringRecord(r, f.name^), f.name, f.type, c)
+				END;
+				a := A.NewNames(); a.Add(Cat("(> ", c^, " 0)", "", ""));
+				term := v.ObjectInvariantTerm(oi, c, env, a);
+				IF ~Ok() THEN RETURN END;
+				b := ObvStr.NewBuilder(); b.Add("object invariant #"); b.Int(i + 1); b.Add(" of "); b.AddStr(oi.typeName); b.Add(" (new object)");
+				v.AddObligation(oi.line, oi.col, a, term, b.Done())
+			END
+		END
+	END CheckFreshObjectInvariants;
 
 	PROCEDURE (v: Verifier) AddOverflow (term: Str; line, col: INTEGER; asm: Names), NEW;
 		VAR x: LONGINT;
@@ -668,10 +1337,15 @@ MODULE ObvVc;
 		VAR n: Names; fl: A.List; i: INTEGER; f: T.Field;
 	BEGIN
 		IF ~Ok() THEN RETURN New("false") END;
+		IF ((a IS MemVal) OR (a IS HeapVal)) & ((b IS MemVal) OR (b IS HeapVal)) THEN RETURN S.App("=", TermOf(a), TermOf(b)) END;
 		IF (a IS Scalar) & (b IS Scalar) THEN
-			IF (a.type IS T.Pointer) OR (b.type IS T.Pointer) OR (a.type IS T.Proc) OR (b.type IS T.Proc) THEN
-				Unsup("pointer comparison", e.line); RETURN New("false")
+			IF (a.type IS T.Proc) OR (b.type IS T.Proc) THEN
+				IF ~(((a.type IS T.Proc) OR (a.type = T.nilT)) & ((b.type IS T.Proc) OR (b.type = T.nilT))) THEN
+					Fail("a procedure value can only be compared with a procedure or NIL", e.line, e.col); RETURN New("false")
+				END;
+				RETURN S.App("=", a(Scalar).term, b(Scalar).term)
 			END;
+			IF (a.type IS T.Pointer) & (b.type IS T.Pointer) THEN RETURN S.App("=", a(Scalar).term, b(Scalar).term) END;
 			IF a.type.kind # b.type.kind THEN Fail("cannot compare", e.line, e.col); RETURN New("false") END;
 			RETURN S.App("=", a(Scalar).term, b(Scalar).term)
 		ELSIF (a IS ArrVal) & (b IS ArrVal) & (a(ArrVal).cols # NIL) & (b(ArrVal).cols # NIL) THEN
@@ -799,14 +1473,338 @@ MODULE ObvVc;
 		RETURN FALSE
 	END StringConst;
 
+	(* --- процедурные значения ------------------------------------------------ *)
+
+	PROCEDURE (v: Verifier) ProcValue (name: Str; line, col: INTEGER): Value, NEW;
+		VAR callee: C.ProcInfo; x: ANYPTR; n: Names; i: INTEGER; sig: T.Proc; id: LONGINT; nm: Str;
+	BEGIN
+		callee := v.m.procs.Get(name^)(C.ProcInfo);
+		IF (callee.parent # NIL) & (callee.parent^ # "") THEN
+			nm := callee.sourceName; IF (nm = NIL) OR (nm^ = "") THEN nm := name END;
+			Fail(Cat("local procedure ", nm^, " cannot be used as a value (Oberon-07)", "", "")^, line, col); RETURN Dummy()
+		END;
+		IF callee.isModuleBody OR v.m.invariantProcs.Has(name^) THEN
+			Fail(Cat(name^, " cannot be used as a value", "", "", "")^, line, col); RETURN Dummy()
+		END;
+		IF procIds = NIL THEN
+			procIds := ObvMap.New(); procSigs := ObvMap.New(); n := C.SortedKeys(v.m.procs);
+			FOR i := 0 TO n.len - 1 DO procIds.PutInt(n.Get(i)^, i + 1) END
+		END;
+		x := procSigs.Get(name^);
+		IF x = NIL THEN
+			sig := T.NewProc(Cat("PROCEDURE ", name^, "", "", ""), callee.params, callee.ret); sig.proc := callee;
+			procSigs.Put(name^, sig)
+		ELSE sig := x(T.Proc)
+		END;
+		IF ~procIds.GetInt(name^, id) THEN id := 0 END;
+		RETURN NewScalar(IntStr(id), sig)
+	END ProcValue;
+
+	PROCEDURE (v: Verifier) CalleeProcType (callee: A.Expr; env: Map): T.Proc, NEW;
+		VAR t: T.Type;
+	BEGIN
+		IF callee IS A.Ident THEN
+			IF ~env.Has(callee(A.Ident).name^) THEN RETURN NIL END;
+			t := Sm.VariableType(v.m, v.p, callee(A.Ident).name);
+			IF (t # NIL) & (t IS T.Proc) THEN RETURN t(T.Proc) END;
+			RETURN NIL
+		END;
+		IF (callee IS A.Field) & (callee(A.Field).base IS A.Ident) & (callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN RETURN NIL END;
+		IF ~((callee IS A.Field) OR (callee IS A.Index) OR (callee IS A.Deref) OR (callee IS A.TypeGuard)) THEN RETURN NIL END;
+		t := Sm.DesignatorType(v.m, v.p, callee);
+		IF (t # NIL) & (t IS T.Proc) THEN RETURN t(T.Proc) END;
+		RETURN NIL
+	END CalleeProcType;
+
+	PROCEDURE (v: Verifier) EscapingEffects (globals: Map; OUT memory: BOOLEAN), NEW;
+	(* _escaping_effects; куча — всегда *)
+		VAR i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT; p: C.ProcInfo; g: Names; j: INTEGER;
+	BEGIN
+		memory := FALSE;
+		FOR i := 0 TO v.m.procs.Slots() - 1 DO
+			IF v.m.procs.At(i, k, x, n) THEN
+				p := x(C.ProcInfo);
+				IF p.escapes THEN
+					g := C.Keys(p.modified);
+					FOR j := 0 TO g.len - 1 DO IF v.m.globals.Has(g.Get(j)^) THEN globals.Put(g.Get(j)^, NIL) END END;
+					memory := memory OR p.writesMemory
+				END
+			END
+		END
+	END EscapingEffects;
+
+	PROCEDURE ContractOf (t: T.Proc): A.Contract;
+	BEGIN
+		IF t.proc # NIL THEN RETURN t.proc(C.ProcInfo).contract END;
+		RETURN t.contract
+	END ContractOf;
+
+	PROCEDURE (v: Verifier) EmitRefinement (target, src: T.Proc; line, col: INTEGER), NEW;
+		VAR tgtReq, tgtEns, srcReq, srcEns, srcParams: A.List; proc: C.ProcInfo; srcConsts, tconsts, world, tgtEnv, srcEnv,
+			postSrc, postTgt: Map; srcName, tag, term: Str; asm, g: Names; preVals: A.List; i: INTEGER; prm, prmS: T.Param;
+			val, post, res: Value; x: ANYPTR; e: A.Expr; lenOv: Str; b: Builder;
+	BEGIN
+		tgtReq := A.NewList(); tgtEns := A.NewList();
+		IF target.contract # NIL THEN tgtReq := target.contract.requires; tgtEns := target.contract.ensures END;
+		proc := NIL; IF src.proc # NIL THEN proc := src.proc(C.ProcInfo) END;
+		IF proc # NIL THEN
+			srcReq := proc.contract.requires; srcEns := proc.contract.ensures; srcConsts := proc.consts; srcName := proc.name;
+			srcParams := proc.params
+		ELSE
+			srcReq := A.NewList(); srcEns := A.NewList();
+			IF src.contract # NIL THEN srcReq := src.contract.requires; srcEns := src.contract.ensures END;
+			IF src.consts # NIL THEN srcConsts := src.consts(Map) ELSE srcConsts := v.m.constants END;
+			srcName := Cat("type ", src.name^, "", "", ""); srcParams := src.params
+		END;
+		IF (srcReq.len = 0) & (tgtEns.len = 0) THEN RETURN END;
+		IF target.consts # NIL THEN tconsts := target.consts(Map) ELSE tconsts := v.m.constants END;
+		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_ref"); b.Int(v.refT.len); tag := b.Done();
+		asm := A.NewNames(); preVals := A.NewList();
+		FOR i := 0 TO target.params.len - 1 DO
+			prm := target.params.Get(i)(T.Param);
+			preVals.Add(v.Fresh(prm.type, Cat(tag^, "_", prm.name^, "", "")^, asm, NIL))
+		END;
+		world := ObvMap.New();
+		IF proc # NIL THEN
+			g := C.Keys(v.m.globals);
+			FOR i := 0 TO g.len - 1 DO
+				x := v.m.globals.Get(g.Get(i)^);
+				IF ~(x(C.VarInfo).type IS T.Unsupported) THEN
+					world.Put(g.Get(i)^, v.Fresh(x(C.VarInfo).type, Cat(tag^, "_", g.Get(i)^, "", "")^, NIL, NIL))
+				END
+			END
+		END;
+		tgtEnv := ObvMap.New();
+		FOR i := 0 TO target.params.len - 1 DO tgtEnv.Put(target.params.Get(i)(T.Param).name^, preVals.Get(i)) END;
+		srcEnv := ObvScopes.CopyMap(world);
+		FOR i := 0 TO MIN(srcParams.len, preVals.len) - 1 DO srcEnv.Put(srcParams.Get(i)(T.Param).name^, preVals.Get(i)) END;
+		FOR i := 0 TO tgtReq.len - 1 DO
+			e := tgtReq.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, tgtEnv, asm, SpecCx(NIL, NIL, tconsts)), e))
+		END;
+		IF (proc # NIL) & EntryPoint(proc) & (v.m.moduleInvariants.len > 0) THEN
+			FOR i := 0 TO v.m.moduleInvariants.len - 1 DO
+				e := v.m.moduleInvariants.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, world, asm, SpecCx(NIL, NIL, v.m.constants)), e))
+			END
+		END;
+		FOR i := 0 TO srcReq.len - 1 DO
+			e := srcReq.Get(i)(A.Expr);
+			term := RequireBool(v.Eval(e, srcEnv, asm, SpecCx(NIL, NIL, srcConsts)), e);
+			b := ObvStr.NewBuilder(); b.Add("precondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(srcName);
+			b.Add(" follows from the contract of "); b.AddStr(target.name);
+			v.AddObligation(line, col, asm, term, b.Done());
+			asm.Add(term)
+		END;
+		IF tgtEns.len = 0 THEN RETURN END;
+		postSrc := ObvScopes.CopyMap(world); postTgt := ObvMap.New();
+		IF proc # NIL THEN
+			g := C.Keys(proc.modified);
+			FOR i := 0 TO g.len - 1 DO
+				IF postSrc.Has(g.Get(i)^) THEN
+					postSrc.Put(g.Get(i)^, v.Havoc(Get(postSrc, g.Get(i)^), Cat(tag^, "_", g.Get(i)^, "_post", "")^))
+				END
+			END
+		END;
+		FOR i := 0 TO target.params.len - 1 DO
+			prm := target.params.Get(i)(T.Param); val := preVals.Get(i)(Value);
+			IF prm.byVar THEN
+				lenOv := NIL; IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
+				post := v.Fresh(val.type, Cat(tag^, "_", prm.name^, "_post", "")^, NIL, lenOv)
+			ELSE post := val
+			END;
+			postTgt.Put(prm.name^, post);
+			IF i < srcParams.len THEN prmS := srcParams.Get(i)(T.Param); postSrc.Put(prmS.name^, post) END
+		END;
+		res := NIL;
+		IF target.ret # NIL THEN res := v.Fresh(target.ret, Cat(tag^, "_result", "", "", "")^, NIL, NIL) END;
+		FOR i := 0 TO srcEns.len - 1 DO
+			e := srcEns.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, postSrc, asm, SpecCx(srcEnv, res, srcConsts)), e))
+		END;
+		FOR i := 0 TO tgtEns.len - 1 DO
+			e := tgtEns.Get(i)(A.Expr);
+			term := RequireBool(v.Eval(e, postTgt, asm, SpecCx(tgtEnv, res, tconsts)), e);
+			b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(target.name);
+			b.Add(" follows from the contract of "); b.AddStr(srcName);
+			v.AddObligation(line, col, asm, term, b.Done())
+		END
+	END EmitRefinement;
+
+	PROCEDURE (v: Verifier) CheckProcFlow (target: T.Proc; val: Value; e: A.Expr), NEW;
+		VAR src: T.Proc; key: ANYPTR; i: INTEGER; b: Builder;
+	BEGIN
+		IF ~Ok() THEN RETURN END;
+		IF ~(val IS Scalar) THEN Fail(Cat("expected a procedure of type ", target.name^, "", "", "")^, e.line, e.col); RETURN END;
+		IF val.type = T.nilT THEN RETURN END;
+		IF ~(val.type IS T.Proc) OR ~T.ProcSignatureMatches(target, val.type(T.Proc)) THEN
+			b := ObvStr.NewBuilder(); b.Add("procedure of type "); T.Ref(val.type, b); b.Add(" is not compatible with "); T.Ref(target, b);
+			b.Add(" (formal parameters and result must match)"); T.FailB(b, e.line, e.col); RETURN
+		END;
+		src := val.type(T.Proc);
+		IF src = target THEN RETURN END;
+		IF (src.proc = NIL) & (ContractOf(src) = target.contract) THEN RETURN END;
+		IF src.proc # NIL THEN key := src.proc ELSE key := src END;
+		FOR i := 0 TO v.refT.len - 1 DO
+			IF (v.refT.Get(i) = target) & (v.refS.Get(i) = key) THEN RETURN END
+		END;
+		v.refT.Add(target); v.refS.Add(key);
+		v.EmitRefinement(target, src, e.line, e.col)
+	END CheckProcFlow;
+
+	PROCEDURE (v: Verifier) EvalReach (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* eval_reach: Reach(x, y, f) / ListLen(x, y, f) — отрезок списка по полю f (REACH_PREAMBLE) *)
+		VAR name, fname, key, m, xt, yt, term: Str; c2: Ctx; xv, yv: Value; pt: T.Pointer; decl: T.Record; f: T.Field; b: Builder;
+	BEGIN
+		name := e.callee(A.Ident).name;
+		IF (e.args.len # 3) OR ~(e.args.Get(2) IS A.Ident) THEN
+			Fail(Cat(name^, " expects (x, y, field): two pointers and a pointer field name", "", "", "")^, e.line, e.col); RETURN Dummy()
+		END;
+		c2 := CopyCx(c); c2.emit := FALSE;
+		xv := v.Eval(e.args.Get(0)(A.Expr), env, asm, c2);
+		yv := v.Eval(e.args.Get(1)(A.Expr), env, asm, c2);
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF ~(xv IS Scalar) OR ~(xv.type IS T.Pointer) OR ~(yv IS Scalar) OR ~(yv.type IS T.Pointer) THEN
+			Fail(Cat(name^, ": the first two arguments must be pointers", "", "", "")^, e.line, e.col); RETURN Dummy()
+		END;
+		pt := xv.type(T.Pointer);
+		IF pt.target = NIL THEN
+			Fail(Cat(name^, ": the pointer type of the list is unknown (both arguments NIL?)", "", "", "")^, e.line, e.col); RETURN Dummy()
+		END;
+		fname := e.args.Get(2)(A.Ident).name;
+		decl := DeclaringRecord(pt.target, fname^);
+		IF decl = NIL THEN NoField(pt.target, fname^, e.line, e.col); RETURN Dummy() END;
+		key := KeyOf(decl, fname^); f := OwnField(decl, fname^);
+		IF ~(f.type IS T.Pointer) OR (key = NIL) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": '"); b.AddStr(fname); b.Add("' is not a pointer field of "); b.AddStr(pt.target.name);
+			T.FailB(b, e.line, e.col); RETURN Dummy()
+		END;
+		m := HeapMap(env, key).term; xt := xv(Scalar).term; yt := yv(Scalar).term;
+		b := ObvStr.NewBuilder();
+		IF name^ = "Reach" THEN
+			term := Cat("(reach_ll ", m^, " ", xt^, Cat(" ", yt^, ")", "", "")^);
+			b.Add("(= "); b.AddStr(term); b.Add(" (or (= "); b.AddStr(xt); b.Char(" "); b.AddStr(yt); b.Add(") (and (not (= "); b.AddStr(xt);
+			b.Add(" 0)) (reach_ll "); b.AddStr(m); b.Add(" (select "); b.AddStr(m); b.Char(" "); b.AddStr(xt); b.Add(") "); b.AddStr(yt);
+			b.Add("))))");
+			asm.Add(b.Done());
+			RETURN NewScalar(term, T.boolT)
+		END;
+		term := Cat("(llen_ll ", m^, " ", xt^, Cat(" ", yt^, ")", "", "")^);
+		b.Add("(=> (and (reach_ll "); b.AddStr(m); b.Char(" "); b.AddStr(xt); b.Char(" "); b.AddStr(yt); b.Add(") (not (= "); b.AddStr(xt);
+		b.Char(" "); b.AddStr(yt); b.Add("))) (= "); b.AddStr(term); b.Add(" (+ 1 (llen_ll "); b.AddStr(m); b.Add(" (select "); b.AddStr(m);
+		b.Char(" "); b.AddStr(xt); b.Add(") "); b.AddStr(yt); b.Add("))))");
+		asm.Add(b.Done());
+		RETURN NewScalar(term, T.intT)
+	END EvalReach;
+
 	PROCEDURE (v: Verifier) EvalArg (arg: A.Expr; ft: T.Type; env: Map; asm: Names; emit: BOOLEAN; consts: Map): Value, NEW;
-		VAR c: Ctx;
+		VAR c: Ctx; val: Value;
 	BEGIN
 		IF (ft IS T.Array) & (v.StringConst(arg, env) OR (arg IS A.StrLit)) THEN Unsup("string argument", arg.line); RETURN Dummy() END;
-		IF ft IS T.Proc THEN Unsup("procedure argument", arg.line); RETURN Dummy() END;
 		c := Cx(emit); c.consts := consts;
-		RETURN v.Eval(arg, env, asm, c)
+		val := v.Eval(arg, env, asm, c);
+		IF (ft IS T.Proc) & emit & Ok() THEN
+			v.CheckProcFlow(ft(T.Proc), val, arg);
+			IF val IS Scalar THEN val := NewScalar(val(Scalar).term, ft) END
+		END;
+		RETURN val
 	END EvalArg;
+
+	PROCEDURE (v: Verifier) ExecIndirectCall (calleeE: A.Expr; pt: T.Proc; args: A.List; env: Map; asm: Names;
+		line, col: INTEGER): Value, NEW;
+	(* exec_indirect_call: вызов через процедурную переменную — контракт её типа *)
+		VAR st: State; pv, val, res, fresh: Value; vals, fargs, req, ens: A.List; i: INTEGER; f: T.Param; arg, e: A.Expr; consts, preEnv, postEnv,
+			mod: Map; memory: BOOLEAN; names, iv: Names; name, term, lenOv: Str; b: Builder; what: Str;
+	BEGIN
+		st := NewState(env, asm);
+		pv := v.Eval(calleeE, env, asm, Cx(TRUE));
+		IF ~Ok() THEN RETURN Dummy() END;
+		term := Cat("(not (= ", pv(Scalar).term^, " 0))", "", "");
+		v.AddObligation(line, col, asm, term, New("procedure variable is not NIL"));
+		asm.Add(term);
+		IF args.len # pt.params.len THEN
+			b := ObvStr.NewBuilder(); b.Add("procedure of type "); b.AddStr(pt.name); b.Add(" expects "); b.Int(pt.params.len);
+			b.Add(" argument(s), got "); b.Int(args.len); T.FailB(b, line, col); RETURN Dummy()
+		END;
+		vals := A.NewList();
+		FOR i := 0 TO pt.params.len - 1 DO
+			f := pt.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
+			val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN Dummy() END;
+			IF f.byVar & (Sm.RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN Dummy() END;
+			vals.Add(val)
+		END;
+		fargs := A.NewList();
+		FOR i := 0 TO pt.params.len - 1 DO
+			IF pt.params.Get(i)(T.Param).byVar THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm)) ELSE fargs.Add(args.Get(i)) END
+		END;
+		IF ~Ok() THEN RETURN Dummy() END;
+		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), env, asm, line, col, TRUE) END;
+		what := Cat("call through a ", pt.name^, "", "", "");
+		v.CheckModuleInvariant(st, line, col, what^);
+		v.CheckGlobalInvariant(st, line, col, what^);
+		IF pt.consts # NIL THEN consts := pt.consts(Map) ELSE consts := v.m.constants END;
+		preEnv := ObvMap.New();
+		FOR i := 0 TO pt.params.len - 1 DO preEnv.Put(pt.params.Get(i)(T.Param).name^, vals.Get(i)) END;
+		req := A.NewList(); ens := A.NewList();
+		IF pt.contract # NIL THEN req := pt.contract.requires; ens := pt.contract.ensures END;
+		FOR i := 0 TO req.len - 1 DO
+			e := req.Get(i)(A.Expr);
+			term := RequireBool(v.Eval(e, preEnv, asm, SpecCx(NIL, NIL, consts)), e);
+			b := ObvStr.NewBuilder(); b.Add("precondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(pt.name);
+			v.AddObligation(line, col, asm, term, b.Done())
+		END;
+		IF ~Ok() THEN RETURN Dummy() END;
+		mod := C.NewSet(); v.EscapingEffects(mod, memory); names := C.SortedKeys(mod);
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i);
+			IF env.Has(name^) THEN env.Put(name^, v.Havoc(Get(env, name^), v.Hint(name^, "_post_ind")^)) END
+		END;
+		iv := C.Keys(v.m.importedVars);
+		FOR i := 0 TO iv.len - 1 DO
+			name := iv.Get(i);
+			IF env.Has(name^) THEN env.Put(name^, v.Havoc(Get(env, name^), v.Hint(name^, "_post_ind")^)) END
+		END;
+		v.HavocHeap(env, Cat(v.p.name^, "_post_ind", "", "", "")^, FALSE);
+		IF memory & env.Has(memoryVar) THEN env.Put(memoryVar, v.Havoc(Get(env, memoryVar), v.Hint("memory", "_post_ind")^)) END;
+		FOR i := 0 TO names.len - 1 DO
+			IF env.Has(names.Get(i)^) THEN v.AddPointerFacts(Get(env, names.Get(i)^), env, FALSE, asm) END
+		END;
+		postEnv := ObvMap.New();
+		FOR i := 0 TO pt.params.len - 1 DO
+			f := pt.params.Get(i)(T.Param); val := vals.Get(i)(Value);
+			IF ~f.byVar THEN postEnv.Put(f.name^, val)
+			ELSE
+				lenOv := NIL; IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
+				fresh := v.Fresh(val.type, v.Hint(f.name^, "_post_ind")^, NIL, lenOv);
+				v.AddPointerFacts(fresh, env, FALSE, asm);
+				v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE);
+				postEnv.Put(f.name^, fresh)
+			END;
+			IF ~Ok() THEN RETURN Dummy() END
+		END;
+		res := NIL;
+		IF pt.ret # NIL THEN
+			res := v.Fresh(pt.ret, Cat(v.p.name^, "_ind_result", "", "", "")^, NIL, NIL);
+			v.AddPointerFacts(res, env, FALSE, asm)
+		END;
+		FOR i := 0 TO ens.len - 1 DO
+			e := ens.Get(i)(A.Expr);
+			asm.Add(RequireBool(v.Eval(e, postEnv, asm, SpecCx(preEnv, res, consts)), e))
+		END;
+		v.AssumeModuleInvariant(st);
+		v.AssumeGlobalInvariant(st);
+		FOR i := 0 TO names.len - 1 DO
+			IF env.Has(names.Get(i)^) THEN v.AssumeInvariantsOfValue(Get(env, names.Get(i)^), env, asm) END
+		END;
+		IF res # NIL THEN v.AssumeInvariantsOfValue(res, env, asm) END;
+		RETURN res
+	END ExecIndirectCall;
+
+	PROCEDURE (v: Verifier) IndirectInExpr (e: A.CallExpr; pt: T.Proc; env: Map; asm: Names; c: Ctx): Value, NEW;
+	BEGIN
+		IF ~c.emit THEN Fail("a call through a procedure variable cannot be evaluated here", e.line, e.col); RETURN Dummy() END;
+		IF pt.ret = NIL THEN Fail("a proper procedure cannot be called in an expression", e.line, e.col); RETURN Dummy() END;
+		RETURN v.ExecIndirectCall(e.callee, pt, e.args, env, asm, e.line, e.col)
+	END IndirectInExpr;
 
 	PROCEDURE (v: Verifier) UserCall (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR callee: C.ProcInfo; x: ANYPTR; i: INTEGER; f: T.Param; vals: A.List; val, res: Value; formalEnv: Map;
@@ -1047,7 +2045,6 @@ MODULE ObvVc;
 	END EvalBinop;
 
 	PROCEDURE^ CollectRecordTypes (m: Sm.ModuleInfo): A.List;
-	PROCEDURE^ Contains (l: A.List; x: ANYPTR): BOOLEAN;
 
 	PROCEDURE (v: Verifier) LookupType (IN name: ARRAY OF CHAR): T.Type, NEW;
 		VAR x: ANYPTR;
@@ -1090,7 +2087,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) EvalTypeGuard (base: A.Expr; IN tname: ARRAY OF CHAR; line, col: INTEGER; env: Map;
 		asm: Names; c: Ctx): Value, NEW;
-		VAR target: T.Type; val: Value; dyn: T.Record; b: Builder;
+		VAR target: T.Type; val: Value; dyn, st: T.Record; b: Builder;
 	BEGIN
 		target := v.LookupType(tname);
 		IF target = NIL THEN Fail("unknown type in type guard", line, col); RETURN Dummy() END;
@@ -1106,11 +2103,208 @@ MODULE ObvVc;
 			END;
 			RETURN val
 		END;
-		Unsup("pointer type guard", line); RETURN Dummy()
+		IF ~((val IS Scalar) & (val.type IS T.Pointer) & (target IS T.Pointer)) THEN
+			Fail("type guard needs a pointer variable and a pointer type", line, col); RETURN Dummy()
+		END;
+		IF target(T.Pointer).target = NIL THEN Fail("type guard with an unresolved pointer type", line, col); RETURN Dummy() END;
+		st := val.type(T.Pointer).target;
+		IF c.emit & ~((st # NIL) & st.Extends(target(T.Pointer).target)) THEN
+			v.AddObligation(line, col, asm, v.TypeTestTerm(val(Scalar).term, target(T.Pointer).target, env), New("type guard"))
+		END;
+		RETURN NewScalar(val(Scalar).term, target)
 	END EvalTypeGuard;
+
+	(* --- SYSTEM (exec_system_statement, eval_system_expr) --------------------- *)
+
+	PROCEDURE (v: Verifier) Memory (env: Map; line, col: INTEGER): MemVal, NEW;
+		VAR x: ANYPTR;
+	BEGIN
+		x := env.Get(memoryVar);
+		IF (x = NIL) OR ~(x IS MemVal) THEN
+			Fail("SYSTEM memory is not available in this verification context", line, col); RETURN NIL
+		END;
+		RETURN x(MemVal)
+	END Memory;
+
+	PROCEDURE NewMem (term: Str): MemVal;
+		VAR mv: MemVal;
+	BEGIN
+		NEW(mv); mv.term := term; RETURN mv
+	END NewMem;
+
+	PROCEDURE (v: Verifier) SystemAvailable (line, col: INTEGER): BOOLEAN, NEW;
+	BEGIN
+		IF v.m.imports.Index("SYSTEM") < 0 THEN Fail("SYSTEM is not imported in this module", line, col); RETURN FALSE END;
+		RETURN TRUE
+	END SystemAvailable;
+
+	PROCEDURE (v: Verifier) ResolveTypeName (name: Str; line, col: INTEGER): T.Type, NEW;
+		VAR t: T.Type;
+	BEGIN
+		IF name^ = "INTEGER" THEN RETURN T.intT
+		ELSIF name^ = "BOOLEAN" THEN RETURN T.boolT
+		ELSIF (name^ = "ADDRESS") OR (name^ = "BYTE") OR (name^ = "LONGINT") THEN RETURN T.intT
+		ELSIF (name^ = "REAL") OR (name^ = "LONGREAL") THEN RETURN T.realT
+		ELSIF name^ = "SET" THEN RETURN T.setT
+		ELSIF name^ = "CHAR" THEN RETURN T.charT
+		END;
+		t := v.LookupType(name^);
+		IF t = NIL THEN Fail(Cat("unknown type '", name^, "'", "", "")^, line, col) END;
+		RETURN t
+	END ResolveTypeName;
+
+	PROCEDURE TypeSize (t: T.Type; line, col: INTEGER): LONGINT;
+		VAR fl: A.List; i: INTEGER; n: LONGINT;
+	BEGIN
+		IF t IS T.Prim THEN RETURN 1
+		ELSIF t IS T.Array THEN
+			IF t(T.Array).open THEN Fail("SYSTEM.SIZE of an open array is not a constant", line, col); RETURN 0 END;
+			RETURN t(T.Array).length * TypeSize(t(T.Array).elem, line, col)
+		ELSIF t IS T.Record THEN
+			fl := Fields(t(T.Record)); n := 0;
+			FOR i := 0 TO fl.len - 1 DO INC(n, TypeSize(fl.Get(i)(T.Field).type, line, col)) END;
+			RETURN n
+		END;
+		Fail("unsupported type in SYSTEM.SIZE", line, col); RETURN 0
+	END TypeSize;
+
+	PROCEDURE (v: Verifier) AddressKey (e: A.Expr; env: Map; line, col: INTEGER): Str, NEW;
+		VAR k: Str;
+	BEGIN
+		IF e IS A.Ident THEN
+			IF ~env.Has(e(A.Ident).name^) THEN
+				Fail(Cat("SYSTEM.ADR: '", e(A.Ident).name^, "' is not a variable", "", "")^, line, col); RETURN New("")
+			END;
+			RETURN e(A.Ident).name
+		ELSIF e IS A.Field THEN
+			k := v.AddressKey(e(A.Field).base, env, line, col);
+			RETURN Cat(k^, ".", e(A.Field).name^, "", "")
+		END;
+		Fail("SYSTEM.ADR supports only a variable or record-field designator", line, col); RETURN New("")
+	END AddressKey;
+
+	PROCEDURE (v: Verifier) ConvertSystemValue (target: T.Type; val: Value; line, col: INTEGER): Value, NEW;
+		VAR t: T.Type;
+	BEGIN
+		IF val IS Scalar THEN t := val.type ELSE t := NIL END;
+		IF (target = T.realT) OR (target = T.setT) OR (t = T.realT) OR (t = T.setT) THEN
+			Unsup("SYSTEM.VAL with REAL or SET", line); RETURN Dummy()
+		END;
+		IF target = T.intT THEN
+			IF (t = T.intT) OR (t = T.charT) THEN RETURN NewScalar(val(Scalar).term, T.intT)
+			ELSIF t = T.boolT THEN RETURN NewScalar(Cat("(ite ", val(Scalar).term^, " 1 0)", "", ""), T.intT)
+			END;
+			Fail("SYSTEM.VAL(INTEGER, ...) requires an INTEGER or BOOLEAN argument", line, col); RETURN Dummy()
+		ELSIF target = T.boolT THEN
+			IF t = T.boolT THEN RETURN val
+			ELSIF t = T.intT THEN RETURN NewScalar(Cat("(not (= ", val(Scalar).term^, " 0))", "", ""), T.boolT)
+			END;
+			Fail("SYSTEM.VAL(BOOLEAN, ...) requires a BOOLEAN or INTEGER argument", line, col); RETURN Dummy()
+		END;
+		IF ValueMatches(target, val) THEN RETURN val END;
+		Unsup("SYSTEM.VAL conversion", line); RETURN Dummy()
+	END ConvertSystemValue;
+
+	PROCEDURE (v: Verifier) EvalSystem (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+		VAR name, addr, key: Str; mem: MemVal; t: T.Type; val: Value; c2: Ctx; i: INTEGER;
+	BEGIN
+		name := e.callee(A.Field).name;
+		IF ~v.SystemAvailable(e.line, e.col) THEN RETURN Dummy() END;
+		IF name^ = "GET" THEN
+			IF e.args.len # 1 THEN Fail("SYSTEM.GET in an expression expects one address argument", e.line, e.col); RETURN Dummy() END;
+			addr := RequireInt(v.Eval(e.args.Get(0)(A.Expr), env, asm, c), e.args.Get(0)(A.Expr));
+			IF ~Ok() THEN RETURN Dummy() END;
+			mem := v.Memory(env, e.line, e.col);
+			IF mem = NIL THEN RETURN Dummy() END;
+			RETURN NewScalar(Cat("(select ", mem.term^, " ", addr^, ")"), T.intT)
+		ELSIF name^ = "SIZE" THEN
+			IF (e.args.len # 1) OR ~(e.args.Get(0) IS A.Ident) THEN Fail("SYSTEM.SIZE expects a type name", e.line, e.col); RETURN Dummy() END;
+			t := v.ResolveTypeName(e.args.Get(0)(A.Ident).name, e.line, e.col);
+			IF ~Ok() THEN RETURN Dummy() END;
+			RETURN NewScalar(S.Int(TypeSize(t, e.line, e.col)), T.intT)
+		ELSIF name^ = "VAL" THEN
+			IF (e.args.len # 2) OR ~(e.args.Get(0) IS A.Ident) THEN
+				Fail("SYSTEM.VAL expects a type name and an expression", e.line, e.col); RETURN Dummy()
+			END;
+			t := v.ResolveTypeName(e.args.Get(0)(A.Ident).name, e.line, e.col);
+			IF ~Ok() THEN RETURN Dummy() END;
+			val := v.Eval(e.args.Get(1)(A.Expr), env, asm, c);
+			IF ~Ok() THEN RETURN Dummy() END;
+			RETURN v.ConvertSystemValue(t, val, e.line, e.col)
+		ELSIF name^ = "ADR" THEN
+			IF e.args.len # 1 THEN Fail("SYSTEM.ADR expects one argument", e.line, e.col); RETURN Dummy() END;
+			IF e.args.Get(0) IS A.Index THEN Fail("SYSTEM.ADR of an array element is not supported in the prototype", e.line, e.col); RETURN Dummy() END;
+			key := v.AddressKey(e.args.Get(0)(A.Expr), env, e.line, e.col);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF e.args.Get(0) IS A.Field THEN
+				c2 := CopyCx(c); c2.emit := FALSE; val := v.Eval(e.args.Get(0)(A.Expr), env, asm, c2);
+				IF ~Ok() THEN RETURN Dummy() END
+			END;
+			i := v.addrKeys.Index(key^);
+			IF i < 0 THEN
+				addr := v.b.Declare(Cat("addr_", key^, "", "", "")^, "Int");
+				v.addrKeys.Add(key); v.addrNames.Add(addr);
+				asm.Add(Cat("(>= ", addr^, " 0)", "", ""));
+				FOR i := 0 TO v.addrNames.len - 2 DO asm.Add(Cat("(not (= ", addr^, " ", v.addrNames.Get(i)^, "))")) END;
+				RETURN NewScalar(addr, T.intT)
+			END;
+			RETURN NewScalar(v.addrNames.Get(i), T.intT)
+		END;
+		Fail(Cat("SYSTEM.", name^, " cannot be used in an expression", "", "")^, e.line, e.col); RETURN Dummy()
+	END EvalSystem;
+
+	PROCEDURE Offset (base: Str; d: INTEGER): Str;
+	BEGIN
+		IF d = 0 THEN RETURN base END;
+		RETURN Cat("(+ ", base^, " ", S.Int(d)^, ")")
+	END Offset;
+
+	PROCEDURE (v: Verifier) ExecSystem (s: A.CallStmt; st: State), NEW;
+		VAR name, addr, val, src, dst, len, nm: Str; mem: MemVal; n: LONGINT; i: INTEGER; args: A.List; b: Builder;
+	BEGIN
+		name := s.callee(A.Field).name; args := s.args;
+		IF ~v.SystemAvailable(s.line, s.col) THEN RETURN END;
+		IF name^ = "PUT" THEN
+			IF args.len # 2 THEN Fail("SYSTEM.PUT expects two arguments", s.line, s.col); RETURN END;
+			addr := RequireInt(v.Eval(args.Get(0)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(0)(A.Expr)); IF ~Ok() THEN RETURN END;
+			val := RequireInt(v.Eval(args.Get(1)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(1)(A.Expr)); IF ~Ok() THEN RETURN END;
+			mem := v.Memory(st.env, s.line, s.col); IF mem = NIL THEN RETURN END;
+			b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(mem.term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.AddStr(val); b.Char(")");
+			st.env.Put(memoryVar, NewMem(b.Done()))
+		ELSIF (name^ = "MOVE") OR (name^ = "COPY") THEN
+			IF args.len # 3 THEN Fail("SYSTEM.MOVE expects three arguments", s.line, s.col); RETURN END;
+			src := RequireInt(v.Eval(args.Get(0)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(0)(A.Expr)); IF ~Ok() THEN RETURN END;
+			dst := RequireInt(v.Eval(args.Get(1)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(1)(A.Expr)); IF ~Ok() THEN RETURN END;
+			len := RequireInt(v.Eval(args.Get(2)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(2)(A.Expr)); IF ~Ok() THEN RETURN END;
+			IF ~S.LiteralInt(len, n) THEN Fail("SYSTEM.MOVE requires a constant length in the Phase-4 prototype", s.line, s.col); RETURN END;
+			IF (n < 0) OR (n > 4096) THEN Fail("SYSTEM.MOVE length must be between 0 and 4096 in the prototype", s.line, s.col); RETURN END;
+			mem := v.Memory(st.env, s.line, s.col); IF mem = NIL THEN RETURN END;
+			nm := mem.term;
+			FOR i := 0 TO SHORT(n) - 1 DO
+				b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(nm); b.Char(" "); b.AddStr(Offset(dst, i)); b.Add(" (select ");
+				b.AddStr(mem.term); b.Char(" "); b.AddStr(Offset(src, i)); b.Add("))"); nm := b.Done()
+			END;
+			st.env.Put(memoryVar, NewMem(nm))
+		ELSIF name^ = "GET" THEN
+			IF args.len = 2 THEN
+				addr := RequireInt(v.Eval(args.Get(0)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(0)(A.Expr)); IF ~Ok() THEN RETURN END;
+				mem := v.Memory(st.env, s.line, s.col); IF mem = NIL THEN RETURN END;
+				v.Write(st, args.Get(1)(A.Expr), NewScalar(Cat("(select ", mem.term^, " ", addr^, ")"), T.intT), FALSE);
+				v.CheckAssignmentInvariants(st, args.Get(1)(A.Expr))
+			ELSIF args.len = 1 THEN
+				addr := RequireInt(v.Eval(args.Get(0)(A.Expr), st.env, st.asm, Cx(TRUE)), args.Get(0)(A.Expr)); IF ~Ok() THEN RETURN END;
+				mem := v.Memory(st.env, s.line, s.col)
+			ELSE Fail("SYSTEM.GET expects one or two arguments", s.line, s.col)
+			END
+		ELSIF (name^ = "SIZE") OR (name^ = "VAL") OR (name^ = "ADR") THEN
+			Fail(Cat("SYSTEM.", name^, " must be used in an expression, not as a statement", "", "")^, s.line, s.col)
+		ELSE Fail(Cat("unknown SYSTEM procedure '", name^, "'", "", "")^, s.line, s.col)
+		END
+	END ExecSystem;
 
 	PROCEDURE (v: Verifier) Eval (e: A.Expr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR dyn: T.Record; tt: T.Type; x: ANYPTR; cv: C.ConstValue; val, base, idx: Value; name, term, g: Str; f: T.Field; consts: Map;
+			pt: T.Pointer; ptp: T.Proc;
 			c2: Ctx; sub, extra: Names; start, i: INTEGER; args: A.List; ix: LONGINT; n: LONGINT; s: Builder;
 			left, right: Value;
 	BEGIN
@@ -1121,6 +2315,11 @@ MODULE ObvVc;
 		| e: A.IntLit DO RETURN NewScalar(S.Int(e.value), T.intT)
 		| e: A.BoolLit DO RETURN NewScalar(S.Bool(e.value), T.boolT)
 		| e: A.CharLit DO RETURN NewScalar(IntStr(e.value), T.charT)
+		| e: A.NilLit DO RETURN NewScalar(New("0"), T.nilT)
+		| e: A.Deref DO
+			v.EvalPointerBase(e.base, env, asm, c, term, pt);
+			IF ~Ok() THEN RETURN Dummy() END;
+			RETURN v.HeapLoadRecord(env, pt.target, term, asm, e.line, e.col)
 		| e: A.StrLit DO
 			IF (ObvStr.Len(e.value^) = 1) & (ORD(e.value[0]) <= T.charMax) THEN RETURN NewScalar(IntStr(ORD(e.value[0])), T.charT) END;
 			Unsup("string literal", e.line); RETURN Dummy()
@@ -1136,7 +2335,7 @@ MODULE ObvVc;
 				END;
 				Unsup("string/SET/REAL constant", e.line); RETURN Dummy()
 			END;
-			IF v.m.procs.Has(name^) & ~v.m.specFunctions.Has(name^) THEN Unsup("procedure value", e.line); RETURN Dummy() END;
+			IF v.m.procs.Has(name^) & ~v.m.specFunctions.Has(name^) THEN RETURN v.ProcValue(name, e.line, e.col) END;
 			x := v.m.globals.Get(name^);
 			IF (x # NIL) & (x(C.VarInfo).type IS T.Unsupported) THEN Fail("module variable has an unsupported type", e.line, e.col); RETURN Dummy() END;
 			Fail("undefined variable", e.line, e.col); RETURN Dummy()
@@ -1153,8 +2352,14 @@ MODULE ObvVc;
 		| e: A.Field DO
 			base := v.Eval(e.base, env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
-			IF (base IS Scalar) & (base.type IS T.Pointer) THEN Unsup("pointer field", e.line); RETURN Dummy() END;
+			IF (base IS Scalar) & (base.type IS T.Pointer) THEN
+				IF base.type(T.Pointer).target = NIL THEN Fail("field selection on NIL", e.line, e.col); RETURN Dummy() END;
+				IF c.emit THEN v.NilCheck(base(Scalar).term, e.base.line, e.base.col, asm, TRUE) END;
+				IF v.objinv # NIL THEN v.CheckObjinvField(base.type(T.Pointer).target, e); IF ~Ok() THEN RETURN Dummy() END END;
+				RETURN v.HeapLoadField(env, base.type(T.Pointer).target, e.name, base(Scalar).term, asm, e.line, e.col)
+			END;
 			IF ~(base IS RecVal) THEN Fail("field selection on a non-record value", e.line, e.col); RETURN Dummy() END;
+			IF v.objinv # NIL THEN v.CheckObjinvField(base.type(T.Record), e); IF ~Ok() THEN RETURN Dummy() END END;
 			f := base.type(T.Record).FieldOf(e.name^);
 			IF ~T.Ok() THEN RETURN Dummy() END;
 			IF f = NIL THEN Fail("record has no such field", e.line, e.col); RETURN Dummy() END;
@@ -1166,18 +2371,25 @@ MODULE ObvVc;
 			term := RequireInt(v.Eval(e.index, env, asm, c), e.index);
 			IF ~Ok() THEN RETURN Dummy() END;
 			IF c.emit THEN v.AddBounds(base(ArrVal), term, e.line, e.col, asm) END;
-			RETURN v.Project(base(ArrVal), term, asm, c.spec)
+			RETURN v.Project(base(ArrVal), term, env, asm, c.spec)
 		| e: A.CallExpr DO
 			IF (e.callee IS A.Field) & (e.callee(A.Field).base IS A.Ident) & (e.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
-				Unsup("SYSTEM", e.line); RETURN Dummy()
+				RETURN v.EvalSystem(e, env, asm, c)
 			END;
 			IF ((e.callee IS A.Ident) OR (e.callee IS A.Field) OR (e.callee IS A.Index) OR (e.callee IS A.Deref)
 				OR (e.callee IS A.TypeGuard)) & v.IsGuardCall(e, env) THEN
 				RETURN v.EvalTypeGuard(e.callee, e.args.Get(0)(A.Ident).name^, e.line, e.col, env, asm, c)
 			END;
-			IF ~(e.callee IS A.Ident) THEN Unsup("call through a designator", e.line); RETURN Dummy() END;
+			IF (e.callee IS A.Ident) & ((e.callee(A.Ident).name^ = "Reach") OR (e.callee(A.Ident).name^ = "ListLen"))
+				& ~v.m.procs.Has(e.callee(A.Ident).name^) THEN
+				RETURN v.EvalReach(e, env, asm, c)
+			END;
+			IF ~(e.callee IS A.Ident) THEN
+				ptp := NIL; IF ~c.spec THEN ptp := v.CalleeProcType(e.callee, env) END;
+				IF ptp = NIL THEN Fail("method calls and imported function calls are not supported in the Phase-1 prototype", e.line, e.col); RETURN Dummy() END;
+				RETURN v.IndirectInExpr(e, ptp, env, asm, c)
+			END;
 			name := e.callee(A.Ident).name;
-			IF ((name^ = "Reach") OR (name^ = "ListLen")) & ~v.m.procs.Has(name^) THEN Unsup("reachability", e.line); RETURN Dummy() END;
 			IF name^ = "LEN" THEN
 				IF e.args.len # 1 THEN Fail("LEN expects exactly one argument", e.line, e.col); RETURN Dummy() END;
 				val := v.Eval(e.args.Get(0)(A.Expr), env, asm, c);
@@ -1194,9 +2406,8 @@ MODULE ObvVc;
 			IF v.m.specFunctions.Has(name^) & (c.allowSpec OR v.m.helperProcs.Has(name^)) THEN
 				RETURN v.EvalSpecFunction(e, env, asm, c)
 			END;
-			IF ~c.spec & env.Has(name^) & (Sm.VariableType(v.m, v.p, name) IS T.Proc) THEN
-				Unsup("procedure variable call", e.line); RETURN Dummy()
-			END;
+			ptp := NIL; IF ~c.spec THEN ptp := v.CalleeProcType(e.callee, env) END;
+			IF ptp # NIL THEN RETURN v.IndirectInExpr(e, ptp, env, asm, c) END;
 			RETURN v.UserCall(e, env, asm, c)
 		| e: A.UnOp DO
 			val := v.Eval(e.operand, env, asm, c);
@@ -1221,7 +2432,10 @@ MODULE ObvVc;
 					IF ~Ok() THEN RETURN Dummy() END;
 					RETURN NewScalar(S.Bool(dyn.Extends(tt(T.Record))), T.boolT)
 				END;
-				Unsup("pointer IS", e.line); RETURN Dummy()
+				IF ~((left IS Scalar) & (left.type IS T.Pointer) & (tt # NIL) & (tt IS T.Pointer) & (tt(T.Pointer).target # NIL)) THEN
+					Fail("IS needs a pointer and a pointer type", e.line, e.col); RETURN Dummy()
+				END;
+				RETURN NewScalar(v.TypeTestTerm(left(Scalar).term, tt(T.Pointer).target, env), T.boolT)
 			END;
 			left := v.Eval(e.left, env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
@@ -1261,13 +2475,6 @@ MODULE ObvVc;
 		END;
 		RETURN NIL
 	END InvariantFor;
-
-	PROCEDURE Contains (l: A.List; x: ANYPTR): BOOLEAN;
-		VAR i: INTEGER;
-	BEGIN
-		FOR i := 0 TO l.len - 1 DO IF l.Get(i) = x THEN RETURN TRUE END END;
-		RETURN FALSE
-	END Contains;
 
 	PROCEDURE (v: Verifier) Nodes (val: Value; seen, out: A.List), NEW;
 		VAR fl: A.List; i: INTEGER;
@@ -1362,6 +2569,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	BEGIN
+		v.CheckObjectInvariants(st, line, col, what);
 		v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what)
 	END CheckGlobalInvariant;
 
@@ -1372,7 +2580,8 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) AssumeGlobalInvariant (st: State), NEW;
 	BEGIN
-		IF v.m.globalInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.globalInvariants, st.env, st.asm)) END
+		IF v.m.globalInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.globalInvariants, st.env, st.asm)) END;
+		v.AssumeObjectInvariants(st)
 	END AssumeGlobalInvariant;
 
 	PROCEDURE (v: Verifier) AssumeModuleInvariant (st: State), NEW;
@@ -1418,12 +2627,15 @@ MODULE ObvVc;
 
 	(* --- присваивание ----------------------------------------------------- *)
 
-	PROCEDURE^ (v: Verifier) Write (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
-
 	PROCEDURE (v: Verifier) NameLarge (val: Value; asm: Names; IN hint: ARRAY OF CHAR): Value, NEW;
 		VAR fl: A.List; fd: T.Field; name: Str; fields: Map; i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT; nv: Value; same: BOOLEAN; b: Builder;
 	BEGIN
-		WITH val: ArrVal DO
+		WITH val: HeapVal DO
+			IF ObvStr.Len(val.term^) <= compactChars THEN RETURN val END;
+			name := v.b.Declare(hint, val.sort^);
+			asm.Add(S.App("=", name, val.term));
+			RETURN NewHeap(name, val.sort)
+		| val: ArrVal DO
 			IF val.cols # NIL THEN
 				fields := ObvMap.New(); same := TRUE; fl := Fields(InnermostRecord(val.type));
 				FOR i := 0 TO fl.len - 1 DO
@@ -1458,14 +2670,20 @@ MODULE ObvVc;
 	END NameLarge;
 
 	PROCEDURE (v: Verifier) Compact (st: State; target: A.Expr), NEW;
-		VAR root: A.Ident; val, nv: Value; b: Builder;
+	(* _compact_after_write: корень цели и все карты кучи *)
+		VAR root: A.Ident; val, nv: Value; b: Builder; keys: Names; i: INTEGER; key: Str;
 	BEGIN
+		keys := A.NewNames();
 		root := Sm.RootIdent(target);
-		IF (root # NIL) & st.env.Has(root.name^) THEN
-			val := Get(st.env, root.name^);
-			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Char("_"); b.AddStr(root.name); b.Add("_w");
+		IF (root # NIL) & st.env.Has(root.name^) THEN keys.Add(root.name) END;
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			IF st.env.Has(layout.keyList.Get(i)^) THEN keys.Add(layout.keyList.Get(i)) END
+		END;
+		FOR i := 0 TO keys.len - 1 DO
+			key := keys.Get(i); val := Get(st.env, key^);
+			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Char("_"); b.AddStr(key); b.Add("_w");
 			nv := v.NameLarge(val, st.asm, b.Done()^);
-			IF nv # val THEN st.env.Put(root.name^, nv) END
+			IF nv # val THEN st.env.Put(key^, nv) END
 		END
 	END Compact;
 
@@ -1483,12 +2701,12 @@ MODULE ObvVc;
 			END;
 			v.Write(st, base, val, allowOpen); RETURN
 		END;
-		IF (gt # NIL) & (gt IS T.Pointer) THEN Unsup("pointer type guard", target.line); RETURN END;
 		Fail("assignment to a type-guarded designator is not supported", target.line, target.col)
 	END WriteGuarded;
 
 	PROCEDURE (v: Verifier) WriteImpl (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
-		VAR cur, base, idx: Value; f: T.Field; fields: Map; term: Str; arr: ArrVal;
+		VAR cur, base, idx: Value; f: T.Field; fields: Map; term: Str; arr: ArrVal; rec, decl: T.Record; pt: T.Pointer; fl: A.List;
+			i, j: INTEGER; ghost: BOOLEAN; g: Sm.GhostOwner;
 	BEGIN
 		IF ~Ok() THEN RETURN END;
 		WITH target: A.Ident DO
@@ -1499,6 +2717,7 @@ MODULE ObvVc;
 			END;
 			RequireValue(cur.type, val, target);
 			IF ~Ok() THEN RETURN END;
+			IF (cur.type IS T.Pointer) & (val IS Scalar) THEN val := NewScalar(val(Scalar).term, cur.type) END;
 			IF (cur IS RecVal) & (val IS RecVal) & (val(RecVal).inexact # cur(RecVal).inexact) THEN
 				val := NewRec(val(RecVal).fields, val.type, cur(RecVal).inexact)
 			END;
@@ -1506,13 +2725,27 @@ MODULE ObvVc;
 		| target: A.Field DO
 			base := v.Eval(target.base, st.env, st.asm, Cx(TRUE));
 			IF ~Ok() THEN RETURN END;
-			IF (base IS Scalar) & (base.type IS T.Pointer) THEN Unsup("pointer field write", target.line); RETURN END;
+			IF (base IS Scalar) & (base.type IS T.Pointer) THEN
+				rec := base.type(T.Pointer).target;
+				IF rec = NIL THEN Fail("field selection on NIL", target.line, target.col); RETURN END;
+				v.NilCheck(base(Scalar).term, target.base.line, target.base.col, st.asm, TRUE);
+				decl := DeclaringRecord(rec, target.name^);
+				IF decl = NIL THEN NoField(rec, target.name^, target.line, target.col); RETURN END;
+				RequireValue(OwnField(decl, target.name^).type, val, target);
+				IF ~Ok() THEN RETURN END;
+				v.HeapStoreField(st.env, rec, target.name, base(Scalar).term, val, target.line, target.col);
+				IF (v.m.ghostOwners.len > 0) & (val IS Scalar) THEN
+					v.GhostClaims(st.env, st.asm, decl, target.name, base(Scalar).term, val(Scalar).term)
+				END;
+				RETURN
+			END;
 			IF ~(base IS RecVal) THEN Fail("field selection on a non-record value", target.line, target.col); RETURN END;
 			f := base.type(T.Record).FieldOf(target.name^);
 			IF ~T.Ok() THEN RETURN END;
 			IF f = NIL THEN Fail("record has no such field", target.line, target.col); RETURN END;
 			RequireValue(f.type, val, target);
 			IF ~Ok() THEN RETURN END;
+			IF (f.type IS T.Pointer) & (val IS Scalar) THEN val := NewScalar(val(Scalar).term, f.type) END;
 			fields := ObvScopes.CopyMap(base(RecVal).fields); fields.Put(target.name^, val);
 			v.Write(st, target.base, NewRec(fields, base.type, base(RecVal).inexact), allowOpen)
 		| target: A.Index DO
@@ -1524,7 +2757,21 @@ MODULE ObvVc;
 			arr := base(ArrVal);
 			v.AddBounds(arr, term, target.line, target.col, st.asm);
 			IF ~ValueMatches(arr.type(T.Array).elem, val) THEN Fail("array element assignment: wrong type", target.line, target.col); RETURN END;
+			IF (val IS Scalar) & (arr.type(T.Array).elem IS T.Pointer) THEN val := NewScalar(val(Scalar).term, arr.type(T.Array).elem) END;
 			v.Write(st, target.base, Update(arr, term, val), TRUE)
+		| target: A.Deref DO
+			v.EvalPointerBase(target.base, st.env, st.asm, Cx(TRUE), term, pt);
+			IF ~Ok() THEN RETURN END;
+			IF ~(val IS RecVal) OR (val.type # pt.target) THEN Fail("assignment to p^ needs a record of the same type", target.line, target.col); RETURN END;
+			fl := Fields(pt.target);
+			FOR i := 0 TO fl.len - 1 DO
+				f := fl.Get(i)(T.Field); decl := DeclaringRecord(pt.target, f.name^); ghost := FALSE;
+				FOR j := 0 TO v.m.ghostOwners.len - 1 DO
+					g := v.m.ghostOwners.Get(j)(Sm.GhostOwner);
+					IF (g.record = decl) & (g.field^ = f.name^) THEN ghost := TRUE END
+				END;
+				IF ~ghost THEN v.HeapStoreField(st.env, pt.target, f.name, term, Get(val(RecVal).fields, f.name^), target.line, target.col) END
+			END
 		| target: A.TypeGuard DO v.WriteGuarded(st, target, target.base, target.typeName, val, allowOpen)
 		| target: A.CallExpr DO
 			IF (target.args.len = 1) & (target.args.Get(0) IS A.Ident) & v.IsGuardCall(target, st.env) THEN
@@ -1583,71 +2830,118 @@ MODULE ObvVc;
 	(* --- изменяемые переменные -------------------------------------------- *)
 
 	PROCEDURE (v: Verifier) WriteName (target: A.Expr; out: Map), NEW;
-		VAR root: A.Ident;
+		VAR root: A.Ident; hk: Names; i: INTEGER;
 	BEGIN
-		IF Sm.OnHeap(v.m, v.p, target) THEN Unsup("write to the heap", target.line); RETURN END;
+		IF Sm.OnHeap(v.m, v.p, target) THEN
+			hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END;
+			RETURN
+		END;
 		root := Sm.RootIdent(target);
 		IF root # NIL THEN out.Put(root.name^, NIL) END
 	END WriteName;
 
-	PROCEDURE (v: Verifier) Indirect (callee: A.Expr): BOOLEAN, NEW;
-		VAR t: T.Type;
+	PROCEDURE (v: Verifier) AddHeap (out: Map), NEW;
+		VAR hk: Names; i: INTEGER;
+	BEGIN
+		hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END
+	END AddHeap;
+
+	PROCEDURE SystemName (callee: A.Expr): Str;
+	(* system_callee_name *)
+	BEGIN
+		IF (callee IS A.Field) & (callee(A.Field).base IS A.Ident) & (callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
+			RETURN callee(A.Field).name
+		END;
+		RETURN NIL
+	END SystemName;
+
+	PROCEDURE (v: Verifier) Indirect (callee: A.Expr; args: A.List; out: Map): BOOLEAN, NEW;
+	(* indirect(): вызов через процедурную переменную — эффекты exec_indirect_call *)
+		VAR t: T.Type; mem: BOOLEAN; pt: T.Proc; i: INTEGER;
 	BEGIN
 		IF (callee IS A.Ident) & v.m.procs.Has(callee(A.Ident).name^) THEN RETURN FALSE END;
 		IF (callee IS A.Field) & (callee(A.Field).base IS A.Ident) THEN
-			IF callee(A.Field).base(A.Ident).name^ = "SYSTEM" THEN RETURN FALSE END
+			IF callee(A.Field).base(A.Ident).name^ = "SYSTEM" THEN RETURN FALSE END;
+			IF v.m.procs.Has(Cat(callee(A.Field).base(A.Ident).name^, ".", callee(A.Field).name^, "", "")^) THEN RETURN FALSE END
 		END;
 		t := Sm.DesignatorType(v.m, v.p, callee);
-		IF (t # NIL) & (t IS T.Proc) THEN Unsup("procedure variable call", callee.line); RETURN TRUE END;
-		RETURN FALSE
+		IF (t = NIL) OR ~(t IS T.Proc) THEN RETURN FALSE END;
+		pt := t(T.Proc);
+		v.EscapingEffects(out, mem);
+		C.InclKeys(out, v.m.importedVars);
+		v.AddHeap(out);
+		IF mem THEN out.Put(memoryVar, NIL) END;
+		FOR i := 0 TO MIN(pt.params.len, args.len) - 1 DO
+			IF pt.params.Get(i)(T.Param).byVar THEN v.WriteName(args.Get(i)(A.Expr), out) END
+		END;
+		RETURN TRUE
 	END Indirect;
 
 	PROCEDURE (v: Verifier) CalleeEffects (callee: C.ProcInfo; args: A.List; out: Map), NEW;
 		VAR i: INTEGER;
 	BEGIN
-		IF callee.isImported THEN Unsup("imported procedure call", 0); RETURN END;
+		IF callee.isImported THEN
+			C.InclKeys(out, v.m.importedVars); v.AddHeap(out);
+			IF callee.opaque THEN
+				FOR i := 0 TO args.len - 1 DO
+					IF Sm.RootIdent(args.Get(i)(A.Expr)) # NIL THEN v.WriteName(args.Get(i)(A.Expr), out) END
+				END;
+				RETURN
+			END
+		END;
 		C.InclKeys(out, callee.modified);
 		IF callee.writesMemory THEN out.Put(memoryVar, NIL) END;
-		IF callee.writesHeap THEN Unsup("procedure writes the heap", 0) END;
+		IF callee.writesHeap THEN v.AddHeap(out) END;
 		FOR i := 0 TO MIN(callee.params.len, args.len) - 1 DO
 			IF callee.params.Get(i)(T.Param).byVar THEN v.WriteName(args.Get(i)(A.Expr), out) END
 		END
 	END CalleeEffects;
 
 	PROCEDURE (mv: MVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
-		VAR x: ANYPTR;
+		VAR x: ANYPTR; callee: C.ProcInfo; i: INTEGER;
 	BEGIN
 		WITH e: A.CallExpr DO
 			IF ~((e.callee IS A.Ident) & mv.v.m.procs.Has(e.callee(A.Ident).name^)) THEN
-				IF mv.v.Indirect(e.callee) THEN END;
+				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN END;
 				RETURN
 			END;
 			x := mv.v.m.procs.Get(e.callee(A.Ident).name^);
-			IF x # NIL THEN mv.v.CalleeEffects(x(C.ProcInfo), e.args, mv.out) END
+			IF x # NIL THEN
+				callee := x(C.ProcInfo);
+				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.AddHeap(mv.out) END;
+				C.InclKeys(mv.out, callee.modified);
+				IF callee.writesMemory THEN mv.out.Put(memoryVar, NIL) END;
+				IF callee.writesHeap THEN mv.v.AddHeap(mv.out) END;
+				FOR i := 0 TO MIN(callee.params.len, e.args.len) - 1 DO
+					IF callee.params.Get(i)(T.Param).byVar THEN mv.v.WriteName(e.args.Get(i)(A.Expr), mv.out) END
+				END
+			END
 		ELSE
 		END
 	END Visit;
 
 	PROCEDURE (v: Verifier) Walk (body: A.List; out: Map), NEW;
-		VAR i, j: INTEGER; s: A.Stmt; name: Str; callee: C.ProcInfo;
+		VAR i, j: INTEGER; s: A.Stmt; name, sys: Str; callee: C.ProcInfo;
 	BEGIN
 		FOR i := 0 TO body.len - 1 DO
 			s := body.Get(i)(A.Stmt);
 			WITH s: A.Assign DO v.WriteName(s.target, out)
 			| s: A.CallStmt DO
+				sys := SystemName(s.callee);
 				IF (s.callee IS A.Ident) & C.IsBuiltinProcedure(s.callee(A.Ident).name^, v.m.procs) THEN
 					name := s.callee(A.Ident).name;
 					IF s.args.len > 0 THEN v.WriteName(s.args.Get(0)(A.Expr), out) END;
 					IF (name^ = "UNPK") & (s.args.len > 1) THEN v.WriteName(s.args.Get(1)(A.Expr), out) END;
-					IF name^ = "NEW" THEN Unsup("NEW", s.line) END
-				ELSIF (s.callee IS A.Field) & (s.callee(A.Field).base IS A.Ident) & (s.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
-					Unsup("SYSTEM", s.line)
+					IF name^ = "NEW" THEN v.AddHeap(out) END
+				ELSIF sys # NIL THEN
+					IF (sys^ = "PUT") OR (sys^ = "MOVE") OR (sys^ = "COPY") THEN out.Put(memoryVar, NIL) END;
+					IF (sys^ = "GET") & (s.args.len >= 2) THEN v.WriteName(s.args.Get(1)(A.Expr), out) END
 				ELSIF (s.callee IS A.Ident) & v.m.invariantProcs.Has(s.callee(A.Ident).name^) THEN
-				ELSIF v.Indirect(s.callee) THEN
+				ELSIF v.Indirect(s.callee, s.args, out) THEN
 				ELSIF s.callee IS A.Ident THEN
 					callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
 					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out) END
-				ELSE Fail("method calls are not supported", s.callee.line, s.callee.col)
+				ELSE Fail("method calls and imported procedure calls are not supported in the Phase-1 prototype", s.callee.line, s.callee.col)
 				END
 			| s: A.If DO
 				FOR j := 0 TO s.branches.len - 1 DO v.Walk(s.branches.Get(j)(A.IfBranch).body, out) END;
@@ -1919,12 +3213,15 @@ MODULE ObvVc;
 	END ChainsAlias;
 
 	PROCEDURE (v: Verifier) Freeze (e: A.Expr; env: Map; asm: Names): A.Expr, NEW;
-		VAR f: A.Field; ix: A.Index; fr: Frozen; base: A.Expr; val: Value;
+		VAR f: A.Field; ix: A.Index; fr: Frozen; base: A.Expr; val: Value; dr: A.Deref; tg: A.TypeGuard;
 	BEGIN
 		IF (e IS A.Ident) OR (e IS Frozen) THEN RETURN e END;
 		IF e IS A.Field THEN
 			base := v.Freeze(e(A.Field).base, env, asm);
 			val := v.Eval(base, env, asm, Cx(FALSE));
+			IF (val IS Scalar) & (val.type IS T.Pointer) THEN
+				NEW(fr); fr.value := val; A.SetPos(fr, e(A.Field).base.line, e(A.Field).base.col); base := fr
+			END;
 			NEW(f); f.base := base; f.name := e(A.Field).name; A.SetPos(f, e.line, e.col);
 			RETURN f
 		ELSIF e IS A.Index THEN
@@ -1932,8 +3229,14 @@ MODULE ObvVc;
 			NEW(fr); fr.value := v.Eval(e(A.Index).index, env, asm, Cx(FALSE)); A.SetPos(fr, e(A.Index).index.line, e(A.Index).index.col);
 			NEW(ix); ix.base := base; ix.index := fr; A.SetPos(ix, e.line, e.col);
 			RETURN ix
+		ELSIF e IS A.Deref THEN
+			NEW(fr); fr.value := v.Eval(e(A.Deref).base, env, asm, Cx(FALSE)); A.SetPos(fr, e(A.Deref).base.line, e(A.Deref).base.col);
+			NEW(dr); dr.base := fr; A.SetPos(dr, e.line, e.col);
+			RETURN dr
+		ELSIF e IS A.TypeGuard THEN
+			NEW(tg); tg.base := v.Freeze(e(A.TypeGuard).base, env, asm); tg.typeName := e(A.TypeGuard).typeName; A.SetPos(tg, e.line, e.col);
+			RETURN tg
 		END;
-		Unsup("VAR actual", e.line);
 		RETURN e
 	END Freeze;
 
@@ -1955,9 +3258,10 @@ MODULE ObvVc;
 			IF ~Ok() THEN RETURN END;
 			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN END;
 			IF f.byVar THEN
-				IF Sm.OnHeap(v.m, v.p, arg) THEN Unsup("VAR actual on the heap", arg.line); RETURN END;
 				chain := A.NewNames();
-				IF ~ChainOf(arg, root, chain) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN END;
+				IF Sm.OnHeap(v.m, v.p, arg) THEN root := New("$heap")
+				ELSIF ~ChainOf(arg, root, chain) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN
+				END;
 				chains.Add(chain); roots.Add(T.Box(root))
 			ELSE chains.Add(NIL); roots.Add(NIL)
 			END;
@@ -2012,7 +3316,12 @@ MODULE ObvVc;
 				st.env.Put(name^, v.Fresh(x(C.VarInfo).type, v.Hint(name^, b.Done()^)^, NIL, NIL))
 			END
 		END;
-		IF callee.writesHeap OR callee.writesMemory THEN Unsup("heap/SYSTEM memory effects", line); RETURN END;
+		IF callee.writesHeap THEN v.HavocHeap(st.env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE) END;
+		IF callee.writesMemory THEN
+			x := st.env.Get(memoryVar);
+			IF (x = NIL) OR ~(x IS MemVal) THEN Fail("SYSTEM memory is not available in this verification context", line, col); RETURN END;
+			st.env.Put(memoryVar, v.Havoc(x(Value), v.Hint("memory", Cat("_post_", callee.name^, "", "", "")^)^))
+		END;
 		postVals := ObvMap.New();
 		FOR i := 0 TO callee.params.len - 1 DO
 			f := callee.params.Get(i)(T.Param); arg := fargs.Get(i)(A.Expr);
@@ -2068,6 +3377,26 @@ MODULE ObvVc;
 		IF res # NIL THEN v.AssumeInvariantsOfValue(res, st.env, st.asm) END
 	END ExecCall;
 
+	PROCEDURE (v: Verifier) ExecNew (target: A.Expr; pt: T.Pointer; st: State), NEW;
+	(* exec_new: новый объект по адресу heap_top + k; поля-указатели NIL, прочие неизвестны *)
+		VAR r: T.Record; addr: Str; b: Builder; x: ANYPTR; fl: A.List; i: INTEGER; f: T.Field;
+	BEGIN
+		r := pt.target;
+		b := ObvStr.NewBuilder(); b.Add("(+ "); b.AddStr(v.heapTop); b.Char(" "); b.Int(v.allocCount); b.Char(")"); addr := b.Done();
+		INC(v.allocCount);
+		x := st.env.Get(tagVar);
+		IF (x # NIL) & (x IS HeapVal) THEN
+			b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(x(HeapVal).term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.Int(TypeId(r));
+			b.Char(")");
+			st.env.Put(tagVar, NewHeap(b.Done(), x(HeapVal).sort))
+		END;
+		fl := Fields(r);
+		FOR i := 0 TO fl.len - 1 DO
+			f := fl.Get(i)(T.Field); v.NilPointerLeaves(st.env, DeclaringRecord(r, f.name^), f.name, f.type, addr)
+		END;
+		v.Write(st, target, NewScalar(addr, pt), FALSE)
+	END ExecNew;
+
 	PROCEDURE (v: Verifier) ExplicitInvariantCall (s: A.CallStmt; st: State): BOOLEAN, NEW;
 		VAR x: ANYPTR; declared: T.Record; val: Value; info: Sm.InvariantInfo; terms: Names; i: INTEGER;
 	BEGIN
@@ -2115,7 +3444,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) ExecStmt (s: A.Stmt; st: State): A.List, NEW;
 		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp;
-			amount: A.Expr; lit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx;
+			amount: A.Expr; lit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
 		WITH s: A.Assign DO
@@ -2130,6 +3459,15 @@ MODULE ObvVc;
 			val := v.Eval(s.value, st.env, st.asm, Cx(TRUE));
 			IF ~Ok() THEN RETURN One(st) END;
 			IF (val IS ArrVal) & val.type(T.Array).open THEN Unsup("open array assignment", s.line); RETURN One(st) END;
+			IF (val IS Scalar) & ((val.type IS T.Proc) OR (val.type = T.nilT)) THEN
+				t := Sm.DesignatorType(v.m, v.p, s.target);
+				IF ~Ok() THEN RETURN One(st) END;
+				IF t = NIL THEN t := v.Eval(s.target, st.env, st.asm, Cx(FALSE)).type END;
+				IF (t # NIL) & (t IS T.Proc) THEN
+					v.CheckProcFlow(t(T.Proc), val, s.value);
+					val := NewScalar(val(Scalar).term, t)
+				END
+			END;
 			v.Write(st, s.target, val, FALSE);
 			v.CheckAssignmentInvariants(st, s.target);
 			RETURN One(st)
@@ -2151,6 +3489,16 @@ MODULE ObvVc;
 		| s: A.CallStmt DO
 			IF (s.callee IS A.Ident) & C.IsBuiltinProcedure(s.callee(A.Ident).name^, v.m.procs) THEN
 				name := s.callee(A.Ident).name;
+				IF name^ = "NEW" THEN
+					IF s.args.len # 1 THEN Fail("NEW expects one argument", s.line, s.col); RETURN One(st) END;
+					val := v.Eval(s.args.Get(0)(A.Expr), st.env, st.asm, Cx(FALSE));
+					IF ~Ok() THEN RETURN One(st) END;
+					IF ~((val IS Scalar) & (val.type IS T.Pointer) & (val.type(T.Pointer).target # NIL)) THEN
+						Fail("NEW needs a pointer variable", s.line, s.col); RETURN One(st)
+					END;
+					v.ExecNew(s.args.Get(0)(A.Expr), val.type(T.Pointer), st);
+					RETURN One(st)
+				END;
 				IF (name^ # "INC") & (name^ # "DEC") THEN Unsup("predeclared procedure", s.line); RETURN One(st) END;
 				IF (s.args.len < 1) OR (s.args.len > 2) THEN Fail("INC/DEC expects one or two arguments", s.line, s.col); RETURN One(st) END;
 				val := v.Eval(s.args.Get(0)(A.Expr), st.env, st.asm, Cx(FALSE));
@@ -2166,14 +3514,13 @@ MODULE ObvVc;
 			END;
 			IF v.ExplicitInvariantCall(s, st) THEN RETURN One(st) END;
 			IF (s.callee IS A.Field) & (s.callee(A.Field).base IS A.Ident) & (s.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
-				Unsup("SYSTEM", s.line); RETURN One(st)
+				v.ExecSystem(s, st); RETURN One(st)
 			END;
-			IF (s.callee IS A.Ident) & st.env.Has(s.callee(A.Ident).name^) THEN
-				t := Sm.VariableType(v.m, v.p, s.callee(A.Ident).name);
-				IF (t # NIL) & (t IS T.Proc) THEN Unsup("procedure variable call", s.line); RETURN One(st) END
-			ELSIF ~(s.callee IS A.Ident) THEN
-				t := Sm.DesignatorType(v.m, v.p, s.callee);
-				IF (t # NIL) & (t IS T.Proc) THEN Unsup("procedure variable call", s.line); RETURN One(st) END
+			pt := v.CalleeProcType(s.callee, st.env);
+			IF ~Ok() THEN RETURN One(st) END;
+			IF pt # NIL THEN
+				val := v.ExecIndirectCall(s.callee, pt, s.args, st.env, st.asm, s.line, s.col);
+				RETURN One(st)
 			END;
 			v.ExecCall(s.callee, s.args, st, s.line, s.col);
 			RETURN One(st)
@@ -2205,6 +3552,13 @@ MODULE ObvVc;
 		v.obligations := A.NewList(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
 		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames();
 		IF v.dyn = NIL THEN v.dyn := ObvMap.New() END;
+		v.extArr := ObvMap.New(); v.heapEntry := ObvMap.New(); v.tagEntry := New("0"); v.heapTop := New("0");
+		v.allocCount := 0; v.objinv := NIL; v.refT := A.NewList(); v.refS := A.NewList();
+		v.addrKeys := A.NewNames(); v.addrNames := A.NewNames();
+		IF layout.hasHeap THEN
+			v.heapTop := v.b.Declare(Cat(p.name^, "_heap_top", "", "", "")^, "Int");
+			v.AddFact(v.heapTop, Cat("(> ", v.heapTop^, " 0)", "", ""))
+		END;
 		RETURN v
 	END NewVerifier;
 
@@ -2237,7 +3591,7 @@ MODULE ObvVc;
 	END ZeroFacts;
 
 	PROCEDURE (v: Verifier) InitialEnv (asm: Names): Map, NEW;
-		VAR env: Map; n: Names; i: INTEGER; x: ANYPTR; prm: T.Param; t: T.Type; mv: MemVal; b: Builder;
+		VAR env: Map; n: Names; i: INTEGER; x: ANYPTR; prm: T.Param; t: T.Type; mv: MemVal; b: Builder; key, sort, name: Str;
 	BEGIN
 		env := ObvMap.New();
 		n := C.Keys(v.m.globals);
@@ -2254,6 +3608,20 @@ MODULE ObvVc;
 		n := C.Keys(v.p.outer);
 		FOR i := 0 TO n.len - 1 DO
 			env.Put(n.Get(i)^, v.Fresh(v.p.outer.Get(n.Get(i)^)(C.VarInfo).type, v.Hint(n.Get(i)^, "")^, NIL, NIL))
+		END;
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(i); sort := SortOfKey(key^);
+			name := v.b.Declare(v.Hint(key^, "")^, sort^);
+			v.heapEntry.Put(key^, T.Box(name)); env.Put(key^, NewHeap(name, sort));
+			IF layout.leaf.Get(key^) IS T.Pointer THEN v.b.reachFacts.Add(Cat("(closed_ll ", name^, " ", v.heapTop^, ")")) END
+		END;
+		IF layout.hasHeap THEN
+			v.tagEntry := v.b.Declare(v.Hint("tag", "")^, "(Array Int Int)"); env.Put(tagVar, NewHeap(v.tagEntry, New("(Array Int Int)")))
+		END;
+		n := C.Keys(v.m.globals); AddAll(n, C.Keys(v.m.importedVars)); AddAll(n, C.Keys(v.p.outer));
+		FOR i := 0 TO v.p.params.len - 1 DO n.Add(v.p.params.Get(i)(T.Param).name) END;
+		FOR i := 0 TO n.len - 1 DO
+			x := env.Get(n.Get(i)^); IF x # NIL THEN v.AddPointerFacts(x(Value), env, TRUE, asm) END
 		END;
 		IF v.p.isModuleBody & (v.m.globalInvariants.len > 0) THEN
 			n := C.Keys(v.m.globals);
@@ -2282,7 +3650,9 @@ MODULE ObvVc;
 		END;
 		IF EntryPoint(v.p) THEN v.AssumeModuleInvariant(st) END;
 		IF ~v.p.isModuleBody THEN v.AssumeGlobalInvariant(st)
-		ELSIF v.m.objectInvariants.len > 0 THEN Unsup("object invariants", 0)
+		ELSIF v.m.objectInvariants.len > 0 THEN
+			v.CheckFreshObjectInvariants(NewState(ObvScopes.CopyMap(st.env), A.NewNames()));
+			v.AssumeObjectInvariants(st)
 		END;
 		n := C.Keys(v.m.globals);
 		FOR i := 0 TO n.len - 1 DO
@@ -2310,7 +3680,6 @@ MODULE ObvVc;
 		VAR i: INTEGER; r: T.Record;
 	BEGIN
 		IF t = NIL THEN RETURN END;
-		IF (t IS T.Pointer) OR (t IS T.Proc) THEN Unsup("pointer or procedure types", 0); RETURN END;
 		IF t IS T.Record THEN
 			r := t(T.Record);
 			IF Contains(out, r) THEN RETURN END;
@@ -2491,21 +3860,137 @@ MODULE ObvVc;
 		END
 	END ApplyHelperDependencies;
 
+	(* --- object_invariant_irrelevant ------------------------------------------ *)
+
+	PROCEDURE (nv: NameVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	BEGIN
+		WITH e: A.Field DO nv.names.Put(e.name^, NIL)
+		| e: A.Ident DO nv.names.Put(e.name^, NIL)
+		ELSE
+		END
+	END Visit;
+
+	PROCEDURE (hv: HitVis) Call (callee: A.Expr), NEW;
+		VAR name: Str; i: INTEGER; isVar: BOOLEAN;
+	BEGIN
+		IF callee IS A.Ident THEN
+			name := callee(A.Ident).name;
+			IF name^ = "NEW" THEN hv.hit := TRUE
+			ELSIF hv.m.procs.Has(name^) THEN hv.out.Put(name^, NIL)
+			ELSE
+				isVar := hv.p.locals.Has(name^) OR hv.m.globals.Has(name^);
+				FOR i := 0 TO hv.p.params.len - 1 DO IF hv.p.params.Get(i)(T.Param).name^ = name^ THEN isVar := TRUE END END;
+				IF isVar THEN hv.hit := TRUE END
+			END
+		ELSIF ~((callee IS A.Field) & (callee(A.Field).base IS A.Ident)
+				& ((hv.m.imports.Index(callee(A.Field).base(A.Ident).name^) >= 0) OR (callee(A.Field).base(A.Ident).name^ = "SYSTEM"))) THEN
+			hv.hit := TRUE
+		END
+	END Call;
+
+	PROCEDURE (hv: HitVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	BEGIN
+		WITH e: A.Field DO IF hv.names.Has(e.name^) THEN hv.hit := TRUE END
+		| e: A.CallExpr DO hv.Call(e.callee)
+		ELSE
+		END
+	END Visit;
+
+	PROCEDURE VisitAnn (ann: A.LoopAnnotation; v: ObvScopes.Visitor);
+		VAR i: INTEGER;
+	BEGIN
+		IF ann = NIL THEN RETURN END;
+		IF ann.variant # NIL THEN ObvScopes.VisitExpr(ann.variant, v, FALSE) END;
+		IF ann.invariants # NIL THEN
+			FOR i := 0 TO ann.invariants.len - 1 DO
+				IF ann.invariants.Get(i) IS A.Expr THEN ObvScopes.VisitExpr(ann.invariants.Get(i)(A.Expr), v, FALSE) END
+			END
+		END
+	END VisitAnn;
+
+	PROCEDURE ProcHits (m: Sm.ModuleInfo; p: C.ProcInfo; names: Map; out: Map): BOOLEAN;
+		VAR hv: HitVis; all: A.List; i: INTEGER; s: A.Stmt;
+	BEGIN
+		NEW(hv); hv.m := m; hv.p := p; hv.names := names; hv.out := out; hv.hit := FALSE;
+		all := ObvScopes.AllStmts(p.body);
+		FOR i := 0 TO all.len - 1 DO
+			s := all.Get(i)(A.Stmt);
+			WITH s: A.Assign DO
+				IF (s.target IS A.Deref) OR (s.target IS A.Ident) & names.Has(s.target(A.Ident).name^) THEN hv.hit := TRUE END
+			| s: A.CallStmt DO hv.Call(s.callee)
+			| s: A.While DO VisitAnn(s.loopAnnotation, hv)
+			| s: A.Repeat DO VisitAnn(s.loopAnnotation, hv)
+			ELSE
+			END
+		END;
+		ObvScopes.VisitStmtExprs(p.body, hv);
+		RETURN hv.hit
+	END ProcHits;
+
+	PROCEDURE ComputeIrrelevant (m: Sm.ModuleInfo): Map;
+		VAR names, relevant, res: Map; nv: NameVis; i, j: INTEGER; oi: Sm.ObjectInvariant; g: Sm.GhostOwner; pnames: Names;
+			calls: A.List; k: ObvMap.Key; x: ANYPTR; n: LONGINT; p: C.ProcInfo; out: Map; changed: BOOLEAN; cn: Names;
+	BEGIN
+		res := ObvMap.New();
+		IF m.objectInvariants.len = 0 THEN RETURN res END;
+		names := ObvMap.New(); NEW(nv); nv.names := names;
+		FOR i := 0 TO m.objectInvariants.len - 1 DO
+			oi := m.objectInvariants.Get(i)(Sm.ObjectInvariant); ObvScopes.VisitExpr(oi.expr, nv, FALSE)
+		END;
+		FOR i := 0 TO m.ghostOwners.len - 1 DO
+			g := m.ghostOwners.Get(i)(Sm.GhostOwner);
+			IF names.Has(g.field^) THEN
+				FOR j := 0 TO g.links.len - 1 DO names.Put(g.links.Get(j)^, NIL) END;
+				FOR j := 0 TO g.roots.len - 1 DO names.Put(g.roots.Get(j)^, NIL) END
+			END
+		END;
+		pnames := A.NewNames(); calls := A.NewList(); relevant := ObvMap.New();
+		FOR i := 0 TO m.procs.Slots() DO
+			p := NIL;
+			IF i < m.procs.Slots() THEN
+				IF m.procs.At(i, k, x, n) THEN p := x(C.ProcInfo) END
+			ELSE p := m.moduleBody
+			END;
+			IF (p # NIL) & ~p.isImported THEN
+				out := ObvMap.New();
+				IF ProcHits(m, p, names, out) THEN relevant.Put(p.name^, NIL) END;
+				pnames.Add(p.name); calls.Add(out)
+			END
+		END;
+		changed := TRUE;
+		WHILE changed DO
+			changed := FALSE;
+			FOR i := 0 TO pnames.len - 1 DO
+				IF ~relevant.Has(pnames.Get(i)^) THEN
+					cn := C.Keys(calls.Get(i)(Map));
+					FOR j := 0 TO cn.len - 1 DO
+						IF relevant.Has(cn.Get(j)^) & ~relevant.Has(pnames.Get(i)^) THEN relevant.Put(pnames.Get(i)^, NIL); changed := TRUE END
+					END
+				END
+			END
+		END;
+		FOR i := 0 TO pnames.len - 1 DO
+			IF ~relevant.Has(pnames.Get(i)^) THEN res.Put(pnames.Get(i)^, NIL) END
+		END;
+		RETURN res
+	END ComputeIrrelevant;
+
 	PROCEDURE VerifyModule* (m: Sm.ModuleInfo; overflow: BOOLEAN): Result;
 	(** verify_module без решателя: отчёты с обязательствами в порядке Python. *)
 		VAR res: Result; recs: A.List; i: INTEGER; p: C.ProcInfo; x: ANYPTR;
 	BEGIN
 		unsupported := NIL; T.SetErr(NIL);
 		NEW(res); res.reports := A.NewList();
+		procIds := NIL; procSigs := NIL;
+		layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
 		recs := CollectRecordTypes(m);
-		IF m.objectInvariants.len > 0 THEN Unsup("object invariants", 0) END;
 		i := 0;
 		WHILE Ok() & (i < m.procOrder.len) DO
 			x := m.procs.Get(m.procOrder.Get(i)^); p := x(C.ProcInfo);
 			Variants(m, p, recs, overflow, res);
 			INC(i)
 		END;
-		IF Ok() & (m.moduleBody.body.len > 0) THEN VerifyOne(m, m.moduleBody, m.moduleBody.name, NIL, TRUE, overflow, res) END;
+		IF Ok() & ((m.moduleBody.body.len > 0) OR (m.objectInvariants.len > 0)) THEN VerifyOne(m, m.moduleBody, m.moduleBody.name, NIL, TRUE, overflow, res) END;
 		IF Ok() THEN Strengthening(m, overflow, res) END;
 		res.err := T.err; res.unsupported := unsupported;
 		IF res.err # NIL THEN res.reports := A.NewList() END;

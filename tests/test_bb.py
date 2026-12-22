@@ -159,7 +159,10 @@ class BlackBoxTest(unittest.TestCase):
         res = obv("verify", "tests/sema_bad/duplicate_decl.obn")
         self.assertEqual(res.returncode, 2)
         self.assertIn('"errors": [\n  {\n   "line": 3,\n   "col": 5', res.stdout)
-        res = obv("verify", "examples/list_reach.obn")
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp, "R.obn")
+            real.write_text("MODULE R;\nVAR x: REAL;\nPROCEDURE P*;\nBEGIN x := 1.5\nEND P;\nEND R.\n", encoding="utf-8")
+            res = obv("verify", str(real))
         self.assertEqual(res.returncode, 3)
         self.assertIn("unsupported:", res.stderr)
 

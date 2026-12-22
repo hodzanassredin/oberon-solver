@@ -217,6 +217,8 @@ MODULE ObvCli;
 				rep := res.reports.Get(i)(ObvVc.Report);
 				FOR j := 0 TO rep.obligations.len - 1 DO
 					o := rep.obligations.Get(j)(ObvVc.Obligation);
+					(* check_obligation: OBJINV_TIMEOUT_MS для «object invariant ...» *)
+					IF (ObvStr.Len(o.label^) >= 16) & ObvStr.Eq(ObvStr.Sub(o.label^, 0, 16), "object invariant") THEN solver.timeoutMs := 4000 ELSE solver.timeoutMs := 10000 END;
 					st := solver.Check(rep.builder, o.asm, o.goal);
 					o.SetStatus(st);
 					INC(n)
@@ -244,7 +246,9 @@ MODULE ObvCli;
 					ELSE status := ObvStr.New("unknown")
 					END;
 					out.Add("  {"); out.Char(0AX);
-					out.Add('   "proc": '); JsonStr(out, rep.name); out.Char(","); out.Char(0AX);
+					out.Add('   "proc": ');
+					IF rep.moduleBody THEN JsonStr(out, ObvStr.New("module body")) ELSE JsonStr(out, rep.name) END;
+					out.Char(","); out.Char(0AX);
 					out.Add('   "status": '); JsonStr(out, status); out.Char(","); out.Char(0AX);
 					out.Add('   "line": '); out.Int(o.line); out.Char(","); out.Char(0AX);
 					out.Add('   "col": '); out.Int(o.col); out.Char(","); out.Char(0AX);

@@ -222,7 +222,7 @@ MODULE ObvScopes;
 
 	(* --- обход выражений ------------------------------------------------ *)
 
-	PROCEDURE VisitExpr (e: A.Expr; v: Visitor; isCallee: BOOLEAN);
+	PROCEDURE VisitExpr* (e: A.Expr; v: Visitor; isCallee: BOOLEAN);
 		VAR i: INTEGER; se: A.SetElem;
 	BEGIN
 		IF e = NIL THEN RETURN END;

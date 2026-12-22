@@ -82,6 +82,9 @@ SMT_CASES = [
 	# M5 stage 2 (ADR 0006): helpers, define-fun-rec, helper_equivalence
 	"examples__binary_search_spec", "rattle__adler32", "rattle__adler32_bad", "rattle__adler32_block_bad",
 	"rattle__huffman", "rattle__huffman_bad", "rattle__inflate", "rattle__inflate_bad",
+	# M5 stages 3-4 (ADR 0007): heap, procedure values, Reach, object invariants, SYSTEM
+	"examples__dynamic_dispatch", "examples__list_reach", "examples__owned_ring", "examples__piece_ring",
+	"examples__text_objects", "examples__system_memory",
 ]
 MODES = {"": [], "pure": ["--pure"], "rattle": ["--check-overflow"]}
 STATUS = {"PASS": "proved", "FAIL": "failed", "UNKNOWN": "unknown"}

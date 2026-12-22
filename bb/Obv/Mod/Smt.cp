@@ -28,6 +28,7 @@ MODULE ObvSmt;
 		SmtBuilder* = POINTER TO RECORD
 			decls-: ObvMap.Map;	(** имя -> сорт (Box) в порядке объявления *)
 			funs-: A.List;	(** FunDef в порядке вставки (как dict в Python) *)
+			reachFacts*: A.Names;	(** reach_facts: замкнутость входных карт кучи *)
 			counter: INTEGER
 		END;
 
@@ -137,7 +138,7 @@ MODULE ObvSmt;
 	PROCEDURE NewBuilder* (): SmtBuilder;
 		VAR b: SmtBuilder;
 	BEGIN
-		NEW(b); b.decls := ObvMap.New(); b.funs := A.NewList(); b.counter := 0;
+		NEW(b); b.decls := ObvMap.New(); b.funs := A.NewList(); b.counter := 0; b.reachFacts := A.NewNames();
 		RETURN b
 	END NewBuilder;
 
@@ -284,12 +285,71 @@ MODULE ObvSmt;
 		RETURN all.Done()
 	END AllText;
 
+	PROCEDURE UsesReach* (IN t: ARRAY OF CHAR): BOOLEAN;
+	(** uses_reach: "reach_ll" или "llen_ll" в тексте *)
+		VAR i: INTEGER;
+	BEGIN
+		i := 0;
+		WHILE (i < LEN(t) - 7) & (t[i] # 0X) DO
+			IF ((t[i] = "r") & (t[i+1] = "e") & (t[i+2] = "a") & (t[i+3] = "c") & (t[i+4] = "h")
+				OR (t[i] = "l") & (t[i+1] = "l") & (t[i+2] = "e") & (t[i+3] = "n")) THEN
+				IF (t[i] = "r") & (t[i+5] = "_") & (t[i+6] = "l") & (t[i+7] = "l") THEN RETURN TRUE END;
+				IF (t[i] = "l") & (t[i+4] = "_") & (t[i+5] = "l") & (t[i+6] = "l") THEN RETURN TRUE END
+			END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END UsesReach;
+
+	PROCEDURE ReachPreamble* (b: Builder);
+	(** REACH_PREAMBLE, по строке на элемент *)
+	BEGIN
+		b.Add("(declare-fun reach_ll ((Array Int Int) Int Int) Bool)");
+		b.Char(0AX);
+		b.Add("(declare-fun llen_ll ((Array Int Int) Int Int) Int)");
+		b.Char(0AX);
+		b.Add("(declare-fun closed_ll ((Array Int Int) Int) Bool)");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (x Int)) (! (and (reach_ll m x x) (= (llen_ll m x x) 0)) :pattern ((reach_ll m x x)) :pattern ((llen_ll m x x)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (x Int) (y Int)) (! (=> (reach_ll m x y) (and (>= (llen_ll m x y) 0) (=> (not (= y 0)) (not (= x 0))))) :pattern ((reach_ll m x y)) :pattern ((");
+		b.Add("llen_ll m x y)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (x Int) (y Int)) (! (and (= (reach_ll m x y) (or (= x y) (and (not (= x 0)) (reach_ll m (select m x) y)))) (=> (reach_ll m x y) (and (>= (llen_");
+		b.Add("ll m x y) 0) (=> (not (= x y)) (= (llen_ll m x y) (+ 1 (llen_ll m (select m x) y))))))) :pattern ((reach_ll m x y) (select m x)) :pattern ((llen_ll m x y) (select m x)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (b Int) (z Int)) (! (=> (and (closed_ll m b) (< 0 z) (< z b)) (and (<= 0 (select m z)) (< (select m z) b))) :pattern ((closed_ll m b) (select m");
+		b.Add(" z)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (b Int) (x Int) (y Int)) (! (=> (and (closed_ll m b) (reach_ll m x y) (<= 0 x) (< x b)) (and (<= 0 y) (< y b))) :pattern ((closed_ll m b) (reac");
+		b.Add("h_ll m x y)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (b Int) (a Int) (v Int)) (! (=> (and (closed_ll m b) (or (>= a b) (<= a 0) (and (<= 0 v) (< v b)))) (closed_ll (store m a v) b)) :pattern ((clo");
+		b.Add("sed_ll m b) (store m a v)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (a Int) (v Int) (x Int) (y Int)) (! (=> (and (reach_ll m x y) (not (and (reach_ll m x a) (< (llen_ll m x a) (llen_ll m x y))))) (and (reach_ll ");
+		b.Add("(store m a v) x y) (= (llen_ll (store m a v) x y) (llen_ll m x y)))) :pattern ((reach_ll (store m a v) x y)) :pattern ((llen_ll (store m a v) x y)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (a Int) (v Int) (x Int) (y Int) (b Int)) (! (=> (and (reach_ll m x y) (closed_ll m b) (<= 0 x) (< x b) (>= a b)) (and (reach_ll (store m a v) x");
+		b.Add(" y) (= (llen_ll (store m a v) x y) (llen_ll m x y)))) :pattern ((reach_ll (store m a v) x y) (closed_ll m b)) :pattern ((reach_ll m x y) (store m a v) (closed_ll m b)))))");
+		b.Char(0AX);
+		b.Add("(assert (forall ((m (Array Int Int)) (v Int) (x Int) (y Int)) (! (=> (and (reach_ll m v x) (reach_ll m x y)) (and (reach_ll m v y) (=> (< (llen_ll m v x) (llen_ll m v y)) (= (llen_");
+		b.Add("ll m v y) (+ (llen_ll m v x) (llen_ll m x y)))))) :pattern ((reach_ll m v x) (reach_ll m x y)))))");
+		b.Char(0AX);
+	END ReachPreamble;
+
 	PROCEDURE (b: SmtBuilder) Query* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
 	(** build_query(assumptions, goal, timeout) *)
-		VAR comb: A.Names; i, j: INTEGER; s: Builder; all: Str; funs: A.List; f: FunDef;
+		VAR comb: A.Names; i, j: INTEGER; s: Builder; all: Str; funs: A.List; f: FunDef; reach: BOOLEAN;
 	BEGIN
 		comb := Combined(assumptions); all := AllText(comb, goal);
+		reach := UsesReach(all^);
+		IF reach & (b.reachFacts.len > 0) THEN
+			FOR i := 0 TO b.reachFacts.len - 1 DO comb.Add(b.reachFacts.Get(i)) END;
+			all := AllText(comb, goal)
+		END;
 		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		IF reach THEN ReachPreamble(s) END;
 		funs := b.UsedFunctions(all^);
 		FOR i := 0 TO funs.len - 1 DO
 			f := funs.Get(i)(FunDef);
@@ -349,7 +409,7 @@ MODULE ObvSmt;
 	BEGIN
 		comb := Combined(assumptions); all := AllText(comb, goal);
 		funs := b.UsedFunctions(all^);
-		IF (funs.len = 0) OR HasBinder(all^) THEN RETURN NIL END;
+		IF (funs.len = 0) OR UsesReach(all^) OR HasBinder(all^) THEN RETURN NIL END;
 		apps := A.NewNames(); seen := ObvMap.New(); n := ObvStr.Len(all^);
 		FOR i := 0 TO funs.len - 1 DO
 			f := funs.Get(i)(FunDef); m := ObvStr.Len(f.name^);

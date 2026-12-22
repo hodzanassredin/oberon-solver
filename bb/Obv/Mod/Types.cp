@@ -39,7 +39,8 @@ MODULE ObvTypes;
 			params*: List;	(** of Param *)
 			ret*: Type;
 			contract*: ObvAst.Contract;
-			consts*: ANYPTR
+			consts*: ANYPTR;
+			proc*: ANYPTR	(** ProcType.proc: процедура-значение (ObvVc), иначе NIL *)
 		END;
 		Unsupported* = POINTER TO RECORD (Type) reason*: Str END;
 		Name* = POINTER TO RECORD s*: Str END;	(** строка как ANYPTR (значение ObvMap, элемент List) *)

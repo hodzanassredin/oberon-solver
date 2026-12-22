@@ -24,6 +24,11 @@ M5 stages 0 and 2 done (ADR `docs/adr/0006-m5-helpers.md`): record fields walked
 declaration order; helpers and spec functions (`define-fun-rec`, `helper_equivalence`,
 helper-dependency downgrade, unfold-once retry in `Solver.Check`); 24/41 examples
 byte-identical. Heap, SYSTEM, stubs and `--pure` remain.
+M5 stages 3 and 4 done (ADR `docs/adr/0007-m5-heap.md`): heap model (`NEW`, pointer fields,
+tags, pointer `IS`/guards), procedure values and refinement, indirect calls, `Reach`/`ListLen`
+with `REACH_PREAMBLE`, object invariants and ghost ownership, `SYSTEM`; 30/41 examples
+byte-identical queries and identical verdicts. `--pure` (M6), the object-invariant and
+bounded-Reach solver stages, and the proof engine remain.
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 
