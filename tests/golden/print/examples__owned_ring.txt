@@ -1,0 +1,108 @@
+MODULE OwnedRing;
+(*@ ghost field Piece.owner: Text links: next, prev roots: trailer *)
+(*@ object invariant Piece: (self.owner # NIL) ->
+          ((self.next # NIL) & (self.next.prev = self) & (self.next.owner = self.owner)) *)
+(*@ object invariant Piece: (self.owner # NIL) ->
+          ((self.prev # NIL) & (self.prev.next = self) & (self.prev.owner = self.owner)) *)
+(*@ object invariant Text: (self.trailer # NIL) ->
+          ((self.trailer.owner = self) & (self.pce # NIL) & (self.pce.owner = self)) *)
+TYPE
+  Piece = POINTER TO PieceDesc;
+  PieceDesc = RECORD
+  len: INTEGER;
+  prev: Piece;
+  next: Piece
+END;
+  Text* = POINTER TO TextDesc;
+  TextDesc* = RECORD
+  trailer: Piece;
+  pce: Piece
+END;
+PROCEDURE Open*(T: Text);
+VAR
+  Q: Piece;
+BEGIN
+  IF (T # NIL) THEN
+    NEW(Q);
+    Q.len := 1;
+    Q.next := Q;
+    Q.prev := Q;
+    T.trailer := Q;
+    T.pce := Q;
+  END;
+END Open;
+PROCEDURE OpenWith*(T: Text; len: INTEGER);
+VAR
+  Q: Piece;
+  q: Piece;
+BEGIN
+  IF (T # NIL) THEN
+    NEW(Q);
+    Q.len := 1;
+    NEW(q);
+    q.len := len;
+    Q.next := q;
+    q.prev := Q;
+    q.next := Q;
+    Q.prev := q;
+    T.trailer := Q;
+    T.pce := Q;
+  END;
+END OpenWith;
+PROCEDURE Move*(T: Text; n: INTEGER);
+VAR
+  p: Piece;
+BEGIN
+  IF ((T # NIL) & (T.trailer # NIL)) THEN
+    p := T.pce;
+    IF (n >= 0) THEN
+      WHILE (n > 0) DO
+        (*@ decreases: n
+            invariant: (((p # NIL) & (p.owner = T)) & (n >= 0)) *)
+        p := p.next;
+        DEC(n);
+      END;
+    ELSE
+      WHILE (n < 0) DO
+        (*@ decreases: (-(n))
+            invariant: (((p # NIL) & (p.owner = T)) & (n <= 0)) *)
+        p := p.prev;
+        INC(n);
+      END;
+    END;
+    T.pce := p;
+  END;
+END Move;
+(*@ requires: (p # NIL) & (p.owner # NIL) *)
+PROCEDURE Split(p: Piece; off: INTEGER);
+VAR
+  q: Piece;
+BEGIN
+  IF ((off > 0) & (off < p.len)) THEN
+    NEW(q);
+    q.len := (p.len - off);
+    p.len := off;
+    q.next := p.next;
+    p.next := q;
+    q.prev := p;
+    q.next.prev := q;
+  END;
+END Split;
+PROCEDURE SplitCache*(T: Text; off: INTEGER);
+BEGIN
+  IF ((T # NIL) & (T.trailer # NIL)) THEN
+    Split(T.pce, off);
+  END;
+END SplitCache;
+PROCEDURE CacheLen*(T: Text): INTEGER;
+VAR
+  n: INTEGER;
+BEGIN
+  n := 0;
+  IF ((T # NIL) & (T.trailer # NIL)) THEN
+    n := T.pce.prev.next.len;
+  END;
+  RETURN n
+END CacheLen;
+BEGIN
+END OwnedRing.

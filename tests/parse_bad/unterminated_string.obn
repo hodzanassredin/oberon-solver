@@ -1,0 +1,4 @@
+MODULE M;
+CONST s = "abc
+;
+END M.

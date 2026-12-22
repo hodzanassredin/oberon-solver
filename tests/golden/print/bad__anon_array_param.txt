@@ -1,0 +1,1 @@
+2:21: error: anonymous fixed-size array type in a parameter list is not Oberon-07 (FormalType = {ARRAY OF} qualident); declare a named type, e.g. TYPE Vec = ARRAY 4 OF INTEGER, and use it for the parameter

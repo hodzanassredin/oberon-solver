@@ -1,0 +1,4 @@
+MODULE M;
+PROCEDURE P*(VAR x: INTEGER);
+BEGIN x := 0; (*@ check *) x := 1 END P;
+END M.

@@ -1,0 +1,4 @@
+MODULE M;
+PROCEDURE P*(x: INTEGER);
+BEGIN ASSERT(x >= 0) (*@ trap 100 *) END P;
+END M.

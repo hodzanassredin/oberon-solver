@@ -1,0 +1,4 @@
+MODULE M;
+PROCEDURE P*(x: INTEGER);
+BEGIN ASSERT(x >= 0) (*@ Check  #1 *) END P;
+END M.

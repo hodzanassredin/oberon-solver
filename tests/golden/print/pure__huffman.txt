@@ -1,0 +1,93 @@
+MODULE Huffman;
+CONST
+  MaxSyms = 320;
+  MaxBits = 15;
+  MaxInt = 2147483647;
+  CodeCap = 16777216;
+PROCEDURE CountFrom*(ls: ARRAY OF INTEGER; n: INTEGER; i0: INTEGER; c0: INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  c: INTEGER;
+BEGIN
+  i := i0;
+  c := c0;
+  WHILE (((0 <= i) & (i < LEN(ls))) & (c < MaxInt)) DO
+    ASSERT(TRUE);
+    c := (c + ORD((ls[i] = n)));
+    i := (i + 1);
+  END;
+  RETURN c
+END CountFrom;
+PROCEDURE BlCountSpec*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  r := CountFrom(ls, b, (-(ORD((b = 0)))), 0);
+  RETURN r
+END BlCountSpec;
+PROCEDURE NextFrom*(ls: ARRAY OF INTEGER; len: INTEGER; b0: INTEGER; code0: INTEGER): INTEGER;
+VAR
+  b: INTEGER;
+  code: INTEGER;
+BEGIN
+  b := b0;
+  code := code0;
+  WHILE (((((b < len) & (0 <= code)) & (code < CodeCap)) & (0 <= BlCountSpec(ls, b))) & (BlCountSpec(ls, b) <= MaxSyms)) DO
+    ASSERT(TRUE);
+    code := ((code + BlCountSpec(ls, b)) * 2);
+    b := (b + 1);
+  END;
+  RETURN code
+END NextFrom;
+PROCEDURE Count*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  c: INTEGER;
+BEGIN
+  i := 0;
+  c := 0;
+  WHILE (i < LEN(ls)) DO
+    ASSERT(((((0 <= i) & (i <= LEN(ls))) & (0 <= c)) & (c <= i)));
+    ASSERT((CountFrom(ls, n, i, c) = CountFrom(ls, n, 0, 0)));
+    IF (ls[i] = n) THEN
+      c := (c + 1);
+    END;
+    i := (i + 1);
+  END;
+  ASSERT((c = CountFrom(ls, n, 0, 0)));
+  ASSERT(((0 <= c) & (c <= LEN(ls))));
+  RETURN c
+END Count;
+PROCEDURE BlCount*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  IF (b = 0) THEN
+    r := 0;
+  ELSE
+    r := Count(ls, b);
+  END;
+  ASSERT((r = BlCountSpec(ls, b)));
+  ASSERT(((0 <= r) & (r <= LEN(ls))));
+  RETURN r
+END BlCount;
+PROCEDURE NextCode*(ls: ARRAY OF INTEGER; len: INTEGER): INTEGER;
+VAR
+  b: INTEGER;
+  code: INTEGER;
+BEGIN
+  ASSERT((((LEN(ls) <= MaxSyms) & (0 <= len)) & (len <= MaxBits)));
+  b := 0;
+  code := 0;
+  WHILE (b < len) DO
+    ASSERT(((((0 <= b) & (b <= len)) & (0 <= code)) & (code <= (640 * (LSL(1, b) - 1)))));
+    ASSERT((NextFrom(ls, len, b, code) = NextFrom(ls, len, 0, 0)));
+    code := ((code + BlCount(ls, b)) * 2);
+    b := (b + 1);
+  END;
+  ASSERT((code = NextFrom(ls, len, 0, 0)));
+  ASSERT(((0 <= code) & (code <= (640 * 32767))));
+  RETURN code
+END NextCode;
+BEGIN
+END Huffman.

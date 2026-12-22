@@ -3,6 +3,9 @@
 Status: M0 and M1 done on BB64 (ADR `docs/adr/0001-runtime.md`): `scripts/bb_setup.sh`,
 `bin/obv`, `bb/Obv` (ObvLibc, ObvBuf, ObvMap, ObvProc, ObvJsonIo, ObvRun), tests in
 `bb/Obv_dev`, golden harness `scripts/golden.py` -> `tests/golden/`. ObvBigInt deferred.
+M2 done (ADR `docs/adr/0002-frontend.md`): ObvStr, ObvErrors, ObvAst, ObvO7Scan, ObvRoles
+(tags only), ObvO7Parse, ObvPrinter, `ObvCli.Print` / `bin/obv print FILE`; printer goldens
+`scripts/golden.py --print` -> `tests/golden/print/` (83/83 byte-identical incl. 42 parse errors).
 Marks: **[run]** = executed on this machine on 2026-12-22; **[local]** = read in
 a local source tree, not run; **[unverified]** = assumption to check.
 

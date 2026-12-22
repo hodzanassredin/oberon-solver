@@ -41,5 +41,26 @@ class GoldenTest(unittest.TestCase):
                 self.assertEqual(golden.run_case(path, flags), want)
 
 
+class PrintGoldenTest(unittest.TestCase):
+    """Printer goldens (tests/golden/print, milestone M2): no z3 needed."""
+
+    def test_every_case_has_a_print_golden(self) -> None:
+        keys = {key for key, _ in golden.print_cases()}
+        files = {p.stem for p in golden.PRINT_GOLDEN.glob("*.txt")}
+        self.assertEqual(keys, files)
+
+    def test_python_matches_print_goldens(self) -> None:
+        for key, path in golden.print_cases():
+            with self.subTest(key=key):
+                want = (golden.PRINT_GOLDEN / f"{key}.txt").read_text(encoding="utf-8")
+                self.assertEqual(golden.print_case(path), want)
+
+    def test_bad_inputs_fail_with_position(self) -> None:
+        for key, path in golden.print_cases():
+            if key.startswith("bad__"):
+                with self.subTest(key=key):
+                    self.assertRegex(golden.print_case(path), r"^(\d+:\d+: )?error: ")
+
+
 if __name__ == "__main__":
     unittest.main()

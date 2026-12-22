@@ -1,0 +1,1 @@
+3:22: error: unknown ASSERT role tag (*@ trap 100 *); allowed tags: loop invariant, check, requires [#n], ensures [#n]

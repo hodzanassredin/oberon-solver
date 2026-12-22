@@ -1,0 +1,1 @@
+2:21: error: anonymous RECORD/POINTER type in a parameter list is not Oberon-07; declare a named type

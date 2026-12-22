@@ -1,0 +1,1183 @@
+MODULE ObvO7Parse;
+(** Рекурсивный спуск для подмножества Oberon-07 (parser.py), включая
+	аннотации (*@ ... *): контракты, теги ASSERT, аннотации головы цикла,
+	модульные инварианты, выражения спецификаций и слой аннотаций.
+	Исключений нет: первая ошибка запоминается в p.err, после неё Peek
+	всегда отдаёт eof, и все циклы разбора завершаются. Тексты сообщений
+	повторяют Python посимвольно (repr лексем — ObvStr.Builder.Repr). *)
+
+	IMPORT ObvStr, ObvErrors, A := ObvAst, S := ObvO7Scan, ObvRoles;
+
+	CONST
+		(* наборы терминаторов parse_stmt_list *)
+		tEnd = 0; tEndReturn = 1; tIf = 2; tCase = 3; tUntil = 4;
+
+	TYPE
+		Str = ObvStr.Str;
+		Token = S.Token;
+
+		Clause = POINTER TO RECORD	(* предложение аннотации головы цикла *)
+			isDecreases: BOOLEAN;
+			body: Str;
+			line: INTEGER
+		END;
+
+		Parser = POINTER TO RECORD
+			toks: S.Tokens;
+			i: INTEGER;
+			spec, interface, isDef: BOOLEAN;
+			aliases, mapAlias, mapReal: A.Names;
+			leftover: A.List;
+			err: ObvErrors.Error
+		END;
+
+	(* --- лексемы ---------------------------------------------------------- *)
+
+	PROCEDURE NewParser (toks: S.Tokens; spec, interface: BOOLEAN): Parser;
+		VAR p: Parser;
+	BEGIN
+		NEW(p); p.toks := toks; p.i := 0; p.spec := spec; p.interface := interface; p.isDef := FALSE;
+		p.aliases := A.NewNames(); p.mapAlias := A.NewNames(); p.mapReal := A.NewNames();
+		p.leftover := A.NewList(); p.err := NIL;
+		RETURN p
+	END NewParser;
+
+	PROCEDURE (p: Parser) Ok (): BOOLEAN, NEW;
+	BEGIN
+		RETURN p.err = NIL
+	END Ok;
+
+	PROCEDURE (p: Parser) Peek (k: INTEGER): Token, NEW;
+		VAR j: INTEGER;
+	BEGIN
+		j := p.i + k;
+		IF (p.err # NIL) OR (j >= p.toks.len) THEN j := p.toks.len - 1 END;
+		RETURN p.toks.Get(j)
+	END Peek;
+
+	PROCEDURE (p: Parser) At (k: INTEGER): BOOLEAN, NEW;
+	BEGIN
+		RETURN p.Peek(0).kind = k
+	END At;
+
+	PROCEDURE (p: Parser) AtIdent (IN v: ARRAY OF CHAR): BOOLEAN, NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Peek(0);
+		RETURN (t.kind = S.ident) & (t.s^ = v)
+	END AtIdent;
+
+	PROCEDURE (p: Parser) Advance (): Token, NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Peek(0);
+		IF (t.kind # S.eof) & (p.err = NIL) THEN INC(p.i) END;
+		RETURN t
+	END Advance;
+
+	PROCEDURE (p: Parser) Skip, NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Advance()
+	END Skip;
+
+	PROCEDURE (p: Parser) Accept (k: INTEGER): BOOLEAN, NEW;
+	BEGIN
+		IF p.At(k) THEN p.Skip; RETURN TRUE END;
+		RETURN FALSE
+	END Accept;
+
+	PROCEDURE (p: Parser) Opt (k: INTEGER), NEW;
+		VAR b: BOOLEAN;
+	BEGIN
+		b := p.Accept(k)
+	END Opt;
+
+	PROCEDURE (p: Parser) Fail (b: ObvStr.Builder; line, col: INTEGER), NEW;
+	BEGIN
+		IF p.err = NIL THEN p.err := ObvErrors.New(ObvErrors.parse, b.Done(), line, col) END
+	END Fail;
+
+	PROCEDURE (p: Parser) FailS (IN msg: ARRAY OF CHAR; line, col: INTEGER), NEW;
+	BEGIN
+		IF p.err = NIL THEN p.err := ObvErrors.NewS(ObvErrors.parse, msg, line, col) END
+	END FailS;
+
+	PROCEDURE (p: Parser) Error (IN msg: ARRAY OF CHAR), NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Peek(0); p.FailS(msg, t.line, t.col)
+	END Error;
+
+	PROCEDURE (p: Parser) ErrorB (b: ObvStr.Builder), NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Peek(0); p.Fail(b, t.line, t.col)
+	END ErrorB;
+
+	PROCEDURE Found (b: ObvStr.Builder; t: Token);
+	(* «found 'KIND' (value)» *)
+	BEGIN
+		b.Add("found "); S.KindRepr(t.kind, b); b.Add(" ("); S.ValueRepr(t, b); b.Char(")")
+	END Found;
+
+	PROCEDURE (p: Parser) Expect (k: INTEGER): Token, NEW;
+		VAR t: Token; b: ObvStr.Builder;
+	BEGIN
+		t := p.Peek(0);
+		IF t.kind # k THEN
+			b := ObvStr.NewBuilder(); b.Add("expected "); S.KindRepr(k, b); b.Add(", "); Found(b, t);
+			p.Fail(b, t.line, t.col);
+			RETURN t
+		END;
+		RETURN p.Advance()
+	END Expect;
+
+	PROCEDURE (p: Parser) Need (k: INTEGER), NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Expect(k)
+	END Need;
+
+	PROCEDURE (p: Parser) ExpectIdent (): Token, NEW;
+		VAR t: Token; b: ObvStr.Builder;
+	BEGIN
+		t := p.Peek(0);
+		IF t.kind # S.ident THEN
+			b := ObvStr.NewBuilder(); b.Add("expected identifier, "); Found(b, t);
+			p.Fail(b, t.line, t.col);
+			RETURN t
+		END;
+		RETURN p.Advance()
+	END ExpectIdent;
+
+	PROCEDURE KindStr (k: INTEGER): Str;
+		VAR s: ARRAY 16 OF CHAR;
+	BEGIN
+		S.KindName(k, s); RETURN ObvStr.New(s)
+	END KindStr;
+
+	(* --- разбор текста аннотаций (регулярные выражения parser.py) --------- *)
+
+	PROCEDURE SkipWs (IN s: ARRAY OF CHAR; VAR i: INTEGER): BOOLEAN;
+	(* \s*; TRUE, если пропущен хотя бы один символ *)
+		VAR j: INTEGER;
+	BEGIN
+		j := i; WHILE ObvStr.IsSpace(s[i]) DO INC(i) END;
+		RETURN i > j
+	END SkipWs;
+
+	PROCEDURE Ws (IN s: ARRAY OF CHAR; VAR i: INTEGER);
+	BEGIN
+		WHILE ObvStr.IsSpace(s[i]) DO INC(i) END
+	END Ws;
+
+	PROCEDURE Word (IN s: ARRAY OF CHAR; VAR i: INTEGER; IN w: ARRAY OF CHAR): BOOLEAN;
+	(* w без учёта регистра (w в нижнем регистре); i сдвигается только при успехе *)
+		VAR k: INTEGER;
+	BEGIN
+		k := 0; WHILE (w[k] # 0X) & (ObvStr.Lower(s[i + k]) = w[k]) DO INC(k) END;
+		IF w[k] = 0X THEN INC(i, k); RETURN TRUE END;
+		RETURN FALSE
+	END Word;
+
+	PROCEDURE IsLetterCh (ch: CHAR): BOOLEAN;
+	BEGIN
+		RETURN (ch >= "a") & (ch <= "z") OR (ch >= "A") & (ch <= "Z")
+	END IsLetterCh;
+
+	PROCEDURE Name (IN s: ARRAY OF CHAR; VAR i: INTEGER): BOOLEAN;
+	(* [A-Za-z][A-Za-z0-9_]* *)
+	BEGIN
+		IF ~IsLetterCh(s[i]) THEN RETURN FALSE END;
+		INC(i);
+		WHILE IsLetterCh(s[i]) OR (s[i] >= "0") & (s[i] <= "9") OR (s[i] = "_") DO INC(i) END;
+		RETURN TRUE
+	END Name;
+
+	PROCEDURE IsModuleAnnotation* (IN c: ARRAY OF CHAR): BOOLEAN;
+	(** _is_module_annotation: \s*((module|global)\s+invariant | object\s+invariant\s+Name
+		| ghost\s+field\s+Name.Name)\s*: без учёта регистра. *)
+		VAR i: INTEGER; ok: BOOLEAN;
+	BEGIN
+		i := 0; Ws(c, i);
+		IF Word(c, i, "module") OR Word(c, i, "global") THEN
+			ok := SkipWs(c, i) & Word(c, i, "invariant")
+		ELSIF Word(c, i, "object") THEN
+			ok := SkipWs(c, i) & Word(c, i, "invariant") & SkipWs(c, i) & Name(c, i)
+		ELSIF Word(c, i, "ghost") THEN
+			ok := SkipWs(c, i) & Word(c, i, "field") & SkipWs(c, i) & Name(c, i);
+			IF ok THEN ok := c[i] = "."; INC(i); ok := ok & Name(c, i) END
+		ELSE ok := FALSE
+		END;
+		IF ok THEN Ws(c, i); ok := c[i] = ":" END;
+		RETURN ok
+	END IsModuleAnnotation;
+
+	PROCEDURE Strip (IN s: ARRAY OF CHAR; from, to: INTEGER): Str;
+	(* s[from:to].strip() *)
+	BEGIN
+		WHILE (from < to) & ObvStr.IsSpace(s[from]) DO INC(from) END;
+		WHILE (to > from) & ObvStr.IsSpace(s[to - 1]) DO DEC(to) END;
+		RETURN ObvStr.Sub(s, from, to - from)
+	END Strip;
+
+	(* --- выражения спецификаций (classmethods Parser) ------------------- *)
+
+	PROCEDURE^ (p: Parser) Expression (): A.Expr, NEW;
+	PROCEDURE^ (p: Parser) RelationExpression (): A.Expr, NEW;
+	PROCEDURE^ (p: Parser) Type (): A.TypeExpr, NEW;
+	PROCEDURE^ (p: Parser) Formals (oberonParams: BOOLEAN): A.List, NEW;
+
+	PROCEDURE (p: Parser) Trailing (IN what: ARRAY OF CHAR), NEW;
+		VAR t: Token; b: ObvStr.Builder;
+	BEGIN
+		IF p.Ok() & ~p.At(S.eof) THEN
+			t := p.Peek(0);
+			b := ObvStr.NewBuilder(); b.Add("unexpected token "); S.KindRepr(t.kind, b); b.Add(" in "); b.Add(what);
+			p.Fail(b, t.line, t.col)
+		END
+	END Trailing;
+
+	PROCEDURE SpecParser (text: Str; line: INTEGER; OUT p: Parser; OUT err: ObvErrors.Error);
+		VAR toks: S.Tokens;
+	BEGIN
+		p := NIL;
+		S.Lex(text, line - 1, toks, err);
+		IF err = NIL THEN p := NewParser(toks, TRUE, FALSE) END
+	END SpecParser;
+
+	PROCEDURE ParseSpecExpression* (text: Str; line: INTEGER; OUT e: A.Expr; OUT err: ObvErrors.Error);
+	(** parse_spec_expression: выражение аннотации с номерами строк от line. *)
+		VAR p: Parser;
+	BEGIN
+		e := NIL; SpecParser(text, line, p, err);
+		IF err = NIL THEN
+			e := p.Expression(); p.Trailing("annotation expression");
+			err := p.err; IF err # NIL THEN e := NIL END
+		END
+	END ParseSpecExpression;
+
+	PROCEDURE ParseSpecSignature* (text: Str; line: INTEGER; OUT name: Str; OUT params: A.List; OUT ret: A.TypeExpr;
+		OUT err: ObvErrors.Error);
+	(** parse_spec_signature: Name(param: Type; ...): ReturnType. *)
+		VAR p: Parser;
+	BEGIN
+		name := NIL; params := NIL; ret := NIL; SpecParser(text, line, p, err);
+		IF err = NIL THEN
+			name := p.ExpectIdent().s;
+			IF p.At(S.lparen) THEN params := p.Formals(FALSE) ELSE params := A.NewList() END;
+			p.Need(S.colon);
+			ret := p.Type();
+			p.Trailing("specification signature");
+			err := p.err
+		END
+	END ParseSpecSignature;
+
+	PROCEDURE ParseSpecDefinition* (text: Str; line: INTEGER; OUT name: Str; OUT args: A.Names; OUT body: A.Expr;
+		OUT err: ObvErrors.Error);
+	(** parse_spec_definition: Name(a, b) = expr. *)
+		VAR p: Parser;
+	BEGIN
+		name := NIL; args := A.NewNames(); body := NIL; SpecParser(text, line, p, err);
+		IF err = NIL THEN
+			name := p.ExpectIdent().s;
+			IF p.Accept(S.lparen) THEN
+				IF ~p.At(S.rparen) THEN
+					args.Add(p.ExpectIdent().s);
+					WHILE p.Ok() & p.Accept(S.comma) DO args.Add(p.ExpectIdent().s) END
+				END;
+				p.Need(S.rparen)
+			END;
+			p.Need(S.eql);
+			body := p.Expression();
+			p.Trailing("specification definition");
+			err := p.err
+		END
+	END ParseSpecDefinition;
+
+	(* --- идентификаторы ------------------------------------------------- *)
+
+	PROCEDURE (p: Parser) Qualident (): Token, NEW;
+	(* [alias "."] ident: квалифицированное имя — одна лексема alias.ident *)
+		VAR t, n, r: Token; b: ObvStr.Builder;
+	BEGIN
+		t := p.ExpectIdent();
+		IF p.Ok() & (p.aliases.Index(t.s^) >= 0) & p.At(S.period) & (p.Peek(1).kind = S.ident) THEN
+			p.Skip; n := p.ExpectIdent();
+			b := ObvStr.NewBuilder(); b.AddStr(t.s); b.Char("."); b.AddStr(n.s);
+			NEW(r); r^ := t^; r.s := b.Done();
+			RETURN r
+		END;
+		RETURN t
+	END Qualident;
+
+	PROCEDURE (p: Parser) AnnotationBlock (t: Token): A.Annotation, NEW;
+	BEGIN
+		RETURN A.NewAnnotation(t.s, t.line, t.col)
+	END AnnotationBlock;
+
+	(* --- типы ------------------------------------------------------------- *)
+
+	PROCEDURE (p: Parser) Type (): A.TypeExpr, NEW;
+		VAR t, n: Token; named: A.NamedType; pt: A.ProcType; at: A.ArrayType; rt: A.RecordType; ptr: A.PointerType;
+			fd: A.FieldDecl; names: A.List; ft: A.TypeExpr; i: INTEGER; b: ObvStr.Builder;
+	BEGIN
+		t := p.Peek(0);
+		IF p.At(S.ident) THEN
+			n := p.Qualident(); NEW(named); named.name := n.s; A.SetPos(named, t.line, t.col);
+			RETURN named
+		ELSIF p.At(S.procedure) THEN
+			p.Skip; NEW(pt); A.SetPos(pt, t.line, t.col); pt.params := A.NewList(); pt.returnType := NIL;
+			IF p.At(S.lparen) THEN pt.params := p.Formals(FALSE) END;
+			IF p.Accept(S.colon) THEN pt.returnType := p.Type() END;
+			RETURN pt
+		ELSIF p.At(S.array) THEN
+			p.Skip; NEW(at); A.SetPos(at, t.line, t.col); at.lengths := A.NewList();
+			IF p.At(S.of) THEN at.lengths.Add(NIL)
+			ELSE
+				at.lengths.Add(p.Expression());
+				WHILE p.Ok() & p.Accept(S.comma) DO at.lengths.Add(p.Expression()) END
+			END;
+			p.Need(S.of);
+			at.elem := p.Type();
+			RETURN at
+		ELSIF p.At(S.record) THEN
+			p.Skip; NEW(rt); A.SetPos(rt, t.line, t.col); rt.fields := A.NewList(); rt.base := NIL;
+			IF p.Accept(S.lparen) THEN rt.base := p.Qualident().s; p.Need(S.rparen) END;
+			WHILE p.Ok() & ~p.At(S.end) DO
+				IF p.Accept(S.semicolon) THEN (* дальше *)
+				ELSIF ~p.At(S.ident) THEN p.Error("expected record field declaration or END")
+				ELSE
+					names := A.NewList();
+					REPEAT
+						n := p.ExpectIdent();
+						NEW(fd); fd.name := n.s; A.SetPos(fd, n.line, n.col); fd.exported := p.Accept(S.times);
+						names.Add(fd)
+					UNTIL ~p.Ok() OR ~p.Accept(S.comma);
+					p.Need(S.colon);
+					ft := p.Type();
+					FOR i := 0 TO names.len - 1 DO
+						fd := names.Get(i)(A.FieldDecl); fd.type := ft; rt.fields.Add(fd)
+					END;
+					IF ~p.Accept(S.semicolon) & ~p.At(S.end) THEN p.Error("expected ';' or END after record field") END
+				END
+			END;
+			p.Need(S.end);
+			RETURN rt
+		ELSIF p.At(S.pointer) THEN
+			p.Skip; p.Need(S.to); NEW(ptr); A.SetPos(ptr, t.line, t.col);
+			ptr.target := p.Type();
+			RETURN ptr
+		END;
+		b := ObvStr.NewBuilder(); b.Add("expected a type, found "); S.KindRepr(t.kind, b);
+		p.ErrorB(b);
+		RETURN NIL
+	END Type;
+
+	PROCEDURE (p: Parser) CheckFormalType (texpr: A.TypeExpr; t: Token), NEW;
+	(* Oberon-07 FormalType = {ARRAY OF} qualident *)
+		VAR i: INTEGER; b: ObvStr.Builder;
+	BEGIN
+		WHILE (texpr # NIL) & (texpr IS A.ArrayType) DO
+			FOR i := 0 TO texpr(A.ArrayType).lengths.len - 1 DO
+				IF texpr(A.ArrayType).lengths.Get(i) # NIL THEN
+					b := ObvStr.NewBuilder();
+					b.Add("anonymous fixed-size array type in a parameter list is not Oberon-07 ");
+					b.Add("(FormalType = {ARRAY OF} qualident); declare a named type, e.g. ");
+					b.Add("TYPE Vec = ARRAY 4 OF INTEGER, and use it for the parameter");
+					p.Fail(b, t.line, t.col); RETURN
+				END
+			END;
+			texpr := texpr(A.ArrayType).elem
+		END;
+		IF (texpr # NIL) & ((texpr IS A.RecordType) OR (texpr IS A.PointerType) OR (texpr IS A.ProcType)) THEN
+			b := ObvStr.NewBuilder();
+			b.Add("anonymous RECORD/POINTER type in a parameter list is not Oberon-07; declare a named type");
+			p.Fail(b, t.line, t.col)
+		END
+	END CheckFormalType;
+
+	PROCEDURE (p: Parser) Formals (oberonParams: BOOLEAN): A.List, NEW;
+		VAR params, names: A.List; byVar: BOOLEAN; t, n: Token; texpr: A.TypeExpr; i: INTEGER; par: A.Param;
+	BEGIN
+		params := A.NewList();
+		p.Need(S.lparen);
+		WHILE p.Ok() & ~p.At(S.rparen) DO
+			IF ~p.Accept(S.semicolon) THEN
+				byVar := p.Accept(S.var);
+				names := A.NewList();
+				REPEAT n := p.ExpectIdent(); p.Opt(S.times); names.Add(n) UNTIL ~p.Ok() OR ~p.Accept(S.comma);
+				p.Need(S.colon);
+				t := p.Peek(0);
+				texpr := p.Type();
+				IF oberonParams THEN p.CheckFormalType(texpr, t) END;
+				FOR i := 0 TO names.len - 1 DO
+					n := names.Get(i)(Token);
+					NEW(par); par.name := n.s; par.type := texpr; par.byVar := byVar; A.SetPos(par, n.line, n.col);
+					params.Add(par)
+				END;
+				IF ~p.Accept(S.semicolon) & ~p.At(S.rparen) THEN p.Error("expected ';' or ')' after formal parameter") END
+			END
+		END;
+		p.Need(S.rparen);
+		RETURN params
+	END Formals;
+
+	(* --- выражения ------------------------------------------------------ *)
+
+	PROCEDURE^ (p: Parser) Designator (): A.Expr, NEW;
+	PROCEDURE^ (p: Parser) Factor (): A.Expr, NEW;
+
+	PROCEDURE (p: Parser) Actuals (): A.List, NEW;
+		VAR args: A.List;
+	BEGIN
+		args := A.NewList();
+		p.Need(S.lparen);
+		IF ~p.At(S.rparen) THEN
+			args.Add(p.Expression());
+			WHILE p.Ok() & p.Accept(S.comma) DO args.Add(p.Expression()) END
+		END;
+		p.Need(S.rparen);
+		RETURN args
+	END Actuals;
+
+	PROCEDURE (p: Parser) AtTypeGuard (): BOOLEAN, NEW;
+	(* ( qualident ) и затем селектор — охрана типа *)
+		VAR k, nk: INTEGER;
+	BEGIN
+		k := 1;
+		IF p.Peek(k).kind # S.ident THEN RETURN FALSE END;
+		INC(k);
+		IF (p.Peek(k).kind = S.period) & (p.Peek(k + 1).kind = S.ident) THEN INC(k, 2) END;
+		IF p.Peek(k).kind # S.rparen THEN RETURN FALSE END;
+		nk := p.Peek(k + 1).kind;
+		RETURN (nk = S.period) OR (nk = S.lbrak) OR (nk = S.arrow)
+	END AtTypeGuard;
+
+	PROCEDURE (p: Parser) Selectors (e: A.Expr): A.Expr, NEW;
+		VAR t, n: Token; f: A.Field; ix: A.Index; d: A.Deref; g: A.TypeGuard;
+	BEGIN
+		LOOP
+			IF ~p.Ok() THEN EXIT END;
+			IF p.At(S.period) THEN
+				t := p.Advance(); n := p.ExpectIdent();
+				NEW(f); f.base := e; f.name := n.s; A.SetPos(f, t.line, t.col); e := f
+			ELSIF p.At(S.lbrak) THEN
+				t := p.Advance();
+				NEW(ix); ix.base := e; ix.index := p.Expression(); A.SetPos(ix, t.line, t.col); e := ix;
+				WHILE p.Ok() & p.At(S.comma) DO	(* a[i, j] = a[i][j] *)
+					p.Skip;
+					NEW(ix); ix.base := e; ix.index := p.Expression(); A.SetPos(ix, t.line, t.col); e := ix
+				END;
+				p.Need(S.rbrak)
+			ELSIF p.At(S.arrow) THEN
+				t := p.Advance(); NEW(d); d.base := e; A.SetPos(d, t.line, t.col); e := d
+			ELSIF p.At(S.lparen) & p.AtTypeGuard() THEN
+				t := p.Advance(); n := p.Qualident(); p.Need(S.rparen);
+				NEW(g); g.base := e; g.typeName := n.s; A.SetPos(g, t.line, t.col); e := g
+			ELSE EXIT
+			END
+		END;
+		RETURN e
+	END Selectors;
+
+	PROCEDURE (p: Parser) Designator (): A.Expr, NEW;
+		VAR t: Token;
+	BEGIN
+		t := p.Qualident();
+		RETURN p.Selectors(A.NewIdent(t.s, t.line, t.col))
+	END Designator;
+
+	PROCEDURE (p: Parser) CallOrDesignator (): A.Expr, NEW;
+		VAR e: A.Expr; c: A.CallExpr;
+	BEGIN
+		e := p.Designator();
+		IF p.At(S.lparen) THEN
+			NEW(c); c.callee := e; c.args := p.Actuals(); A.SetPos(c, e.line, e.col); e := c
+		END;
+		RETURN p.Selectors(e)
+	END CallOrDesignator;
+
+	PROCEDURE (p: Parser) OldOperand (): A.Expr, NEW;
+		VAR e: A.Expr;
+	BEGIN
+		IF p.At(S.lparen) THEN
+			p.Skip; e := p.Expression(); p.Need(S.rparen);
+			RETURN e
+		END;
+		RETURN p.CallOrDesignator()
+	END OldOperand;
+
+	PROCEDURE (p: Parser) Factor (): A.Expr, NEW;
+		VAR t, st: Token; il: A.IntLit; bl: A.BoolLit; q: A.QuantExpr; old: A.OldExpr; res: A.ResultExpr;
+			e: A.Expr; nl: A.NilLit; rl: A.RealLit; sl: A.SetLit; se: A.SetElem; cl: A.CharLit; str: A.StrLit;
+			b: ObvStr.Builder;
+	BEGIN
+		t := p.Peek(0);
+		IF p.At(S.int) THEN
+			p.Skip; NEW(il); il.value := t.ival; A.SetPos(il, t.line, t.col); RETURN il
+		ELSIF p.At(S.true) OR p.At(S.false) THEN
+			p.Skip; NEW(bl); bl.value := t.kind = S.true; A.SetPos(bl, t.line, t.col); RETURN bl
+		ELSIF p.spec & (p.At(S.forall) OR p.At(S.exists)) THEN
+			st := p.Advance(); NEW(q); A.SetPos(q, st.line, st.col);
+			IF st.kind = S.forall THEN q.kind := ObvStr.New("forall") ELSE q.kind := ObvStr.New("exists") END;
+			q.vars := A.NewNames(); q.vars.Add(p.ExpectIdent().s);
+			WHILE p.Ok() & p.Accept(S.comma) DO q.vars.Add(p.ExpectIdent().s) END;
+			p.Need(S.colon);
+			q.domain := p.RelationExpression();
+			p.Need(S.implies);
+			q.body := p.Expression();
+			RETURN q
+		ELSIF p.At(S.ident) THEN
+			IF p.spec & (t.s^ = "old") THEN
+				p.Skip; NEW(old); A.SetPos(old, t.line, t.col); old.inner := p.OldOperand(); RETURN old
+			ELSIF p.spec & (t.s^ = "result") THEN
+				p.Skip; NEW(res); A.SetPos(res, t.line, t.col); RETURN p.Selectors(res)
+			END;
+			RETURN p.CallOrDesignator()
+		ELSIF p.At(S.lparen) THEN
+			p.Skip; e := p.Expression(); p.Need(S.rparen); RETURN e
+		ELSIF p.At(S.not) THEN
+			p.Skip; e := p.Factor(); RETURN A.NewUnOp(KindStr(S.not), e, t.line, t.col)
+		ELSIF p.At(S.nil) THEN
+			p.Skip; NEW(nl); A.SetPos(nl, t.line, t.col); RETURN nl
+		ELSIF p.At(S.real) THEN
+			p.Skip; NEW(rl); rl.text := t.s; A.SetPos(rl, t.line, t.col); RETURN rl
+		ELSIF p.At(S.lbrace) THEN
+			p.Skip; NEW(sl); sl.elements := A.NewList(); A.SetPos(sl, t.line, t.col);
+			IF ~p.At(S.rbrace) THEN
+				REPEAT
+					NEW(se); se.first := p.Expression(); se.last := NIL;
+					IF p.Accept(S.upto) THEN se.last := p.Expression() END;
+					sl.elements.Add(se)
+				UNTIL ~p.Ok() OR ~p.Accept(S.comma)
+			END;
+			p.Need(S.rbrace);
+			RETURN sl
+		ELSIF p.At(S.char) THEN
+			p.Skip; NEW(cl); cl.value := SHORT(t.ival); A.SetPos(cl, t.line, t.col); RETURN cl
+		ELSIF p.At(S.string) THEN
+			p.Skip; NEW(str); str.value := t.s; A.SetPos(str, t.line, t.col); RETURN str
+		END;
+		b := ObvStr.NewBuilder(); b.Add("expected an expression, found "); S.KindRepr(t.kind, b);
+		p.ErrorB(b);
+		RETURN NIL
+	END Factor;
+
+	PROCEDURE (p: Parser) Term (): A.Expr, NEW;
+		VAR e: A.Expr; t: Token; k: INTEGER;
+	BEGIN
+		e := p.Factor();
+		LOOP
+			k := p.Peek(0).kind;
+			IF ~p.Ok() OR ~((k = S.times) OR (k = S.slash) OR (k = S.div) OR (k = S.mod) OR (k = S.and)) THEN EXIT END;
+			t := p.Advance();
+			e := A.NewBinOp(KindStr(t.kind), e, p.Factor(), t.line, t.col)
+		END;
+		RETURN e
+	END Term;
+
+	PROCEDURE (p: Parser) SimpleExpression (): A.Expr, NEW;
+		VAR e: A.Expr; t, sign: Token; k: INTEGER;
+	BEGIN
+		sign := NIL; k := p.Peek(0).kind;
+		IF (k = S.plus) OR (k = S.minus) THEN sign := p.Advance() END;
+		e := p.Term();
+		IF (sign # NIL) & (sign.kind = S.minus) THEN e := A.NewUnOp(KindStr(S.minus), e, sign.line, sign.col) END;
+		LOOP
+			k := p.Peek(0).kind;
+			IF ~p.Ok() OR ~((k = S.plus) OR (k = S.minus) OR (k = S.or)) THEN EXIT END;
+			t := p.Advance();
+			e := A.NewBinOp(KindStr(t.kind), e, p.Term(), t.line, t.col)
+		END;
+		RETURN e
+	END SimpleExpression;
+
+	PROCEDURE IsRelation (k: INTEGER): BOOLEAN;
+	BEGIN
+		RETURN (k = S.eql) OR (k = S.neq) OR (k = S.lss) OR (k = S.leq) OR (k = S.gtr) OR (k = S.geq)
+			OR (k = S.in) OR (k = S.is)
+	END IsRelation;
+
+	PROCEDURE (p: Parser) RelationExpression (): A.Expr, NEW;
+	(* в спецификациях цепочка a < b <= c = (a < b) & (b <= c) *)
+		VAR left, right: A.Expr; result, cmp: A.BinOp; t: Token;
+	BEGIN
+		left := p.SimpleExpression();
+		IF ~IsRelation(p.Peek(0).kind) THEN RETURN left END;
+		IF ~p.spec THEN
+			t := p.Advance(); right := p.SimpleExpression();
+			RETURN A.NewBinOp(KindStr(t.kind), left, right, t.line, t.col)
+		END;
+		result := NIL;
+		WHILE p.Ok() & IsRelation(p.Peek(0).kind) DO
+			t := p.Advance(); right := p.SimpleExpression();
+			cmp := A.NewBinOp(KindStr(t.kind), left, right, t.line, t.col);
+			IF result = NIL THEN result := cmp
+			ELSE result := A.NewBinOp(KindStr(S.and), result, cmp, result.line, result.col)
+			END;
+			left := right
+		END;
+		RETURN result
+	END RelationExpression;
+
+	PROCEDURE (p: Parser) Expression (): A.Expr, NEW;
+		VAR left: A.Expr; t: Token;
+	BEGIN
+		left := p.RelationExpression();
+		IF p.Ok() & p.At(S.implies) THEN
+			t := p.Advance();
+			IF ~p.spec THEN p.FailS("implication '->' is only available in annotations", t.line, t.col) END;
+			RETURN A.NewBinOp(KindStr(S.implies), left, p.Expression(), t.line, t.col)
+		END;
+		RETURN left
+	END Expression;
+
+	(* --- аннотации в теле -------------------------------------------- *)
+
+	PROCEDURE (p: Parser) AnnotationError (t: Token), NEW;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		b.Add("annotation (*@ ... *) is not attached to anything here; inside a body ");
+		b.Add("annotations are allowed only as an ASSERT role tag 'ASSERT(c) (*@ check *)' ");
+		b.Add("or as a loop-head annotation right after 'WHILE c DO' / 'REPEAT' ");
+		b.Add("('(*@ decreases: V  invariant: P *)')");
+		p.Fail(b, t.line, t.col)
+	END AnnotationError;
+
+	PROCEDURE (p: Parser) LoopAnnotationText (t: Token; la: A.LoopAnnotation), NEW;
+	(* _split_loop_clauses + разбор: строки текста — предложения decreases:/invariant: *)
+		VAR s, raw, tail: Str; n, pos, e, next, line, i: INTEGER; isDec, match: BOOLEAN;
+			clauses: A.List; c: Clause; b: ObvStr.Builder; expr: A.Expr; err: ObvErrors.Error;
+	BEGIN
+		s := t.s; n := ObvStr.Len(s^); pos := 0; line := t.line; clauses := A.NewList(); c := NIL;
+		WHILE (pos < n) & p.Ok() DO
+			e := pos; WHILE (e < n) & ~ObvStr.IsLineBreak(s[e]) DO INC(e) END;
+			next := e + 1; IF (e + 1 < n) & (s[e] = 0DX) & (s[e + 1] = 0AX) THEN next := e + 2 END;
+			raw := ObvStr.Sub(s^, pos, e - pos);
+			IF ObvStr.Len(Strip(raw^, 0, e - pos)^) > 0 THEN
+				(* ^\s*(decreases|invariant)\s*:\s*(.+)$ без учёта регистра, хвост может быть пустым *)
+				i := 0; Ws(raw^, i); match := FALSE;
+				IF Word(raw^, i, "decreases") THEN isDec := TRUE; match := TRUE
+				ELSIF Word(raw^, i, "invariant") THEN isDec := FALSE; match := TRUE
+				END;
+				IF match THEN Ws(raw^, i); match := raw[i] = ":"; INC(i) END;
+				IF match THEN
+					NEW(c); c.isDecreases := isDec; c.line := line; c.body := Strip(raw^, i, e - pos); clauses.Add(c)
+				ELSIF c # NIL THEN
+					b := ObvStr.NewBuilder(); b.AddStr(c.body); b.Char(" "); b.AddStr(Strip(raw^, 0, e - pos));
+					tail := b.Done(); c.body := Strip(tail^, 0, ObvStr.Len(tail^))
+				ELSE
+					b := ObvStr.NewBuilder();
+					b.Add("loop-head annotation must consist of 'decreases: V' and/or 'invariant: P' clauses");
+					p.Fail(b, line, t.col)
+				END
+			END;
+			pos := next; INC(line)
+		END;
+		i := 0;
+		WHILE (i < clauses.len) & p.Ok() DO
+			c := clauses.Get(i)(Clause);
+			IF c.body[0] = 0X THEN
+				b := ObvStr.NewBuilder(); b.Add("empty ");
+				IF c.isDecreases THEN b.Add("decreases") ELSE b.Add("invariant") END;
+				b.Add(" clause"); p.Fail(b, c.line, t.col)
+			END;
+			INC(i)
+		END;
+		i := 0;
+		WHILE (i < clauses.len) & p.Ok() DO
+			c := clauses.Get(i)(Clause);
+			ParseSpecExpression(c.body, c.line, expr, err);
+			IF err # NIL THEN p.err := err
+			ELSIF c.isDecreases THEN
+				IF la.variant # NIL THEN p.FailS("loop has more than one decreases clause", c.line, t.col)
+				ELSE la.variant := expr; la.variantLine := c.line; la.variantCol := t.col
+				END
+			ELSE la.invariants.Add(expr)
+			END;
+			INC(i)
+		END
+	END LoopAnnotationText;
+
+	PROCEDURE (p: Parser) LoopAnnotation (): A.LoopAnnotation, NEW;
+		VAR la: A.LoopAnnotation;
+	BEGIN
+		IF ~p.At(S.annotation) THEN RETURN NIL END;
+		NEW(la); la.variant := NIL; la.invariants := A.NewList();
+		WHILE p.Ok() & p.At(S.annotation) DO p.LoopAnnotationText(p.Advance(), la) END;
+		RETURN la
+	END LoopAnnotation;
+
+	(* --- операторы ------------------------------------------------------ *)
+
+	PROCEDURE^ (p: Parser) Statement (): A.Stmt, NEW;
+
+	PROCEDURE IsTerm (set, k: INTEGER): BOOLEAN;
+	BEGIN
+		CASE set OF
+		| tEnd: RETURN k = S.end
+		| tEndReturn: RETURN (k = S.end) OR (k = S.return)
+		| tIf: RETURN (k = S.elsif) OR (k = S.else) OR (k = S.end)
+		| tCase: RETURN (k = S.bar) OR (k = S.else) OR (k = S.end)
+		| tUntil: RETURN k = S.until
+		END
+	END IsTerm;
+
+	PROCEDURE (p: Parser) StmtList (set: INTEGER): A.List, NEW;
+		VAR l: A.List; b: ObvStr.Builder;
+	BEGIN
+		l := A.NewList();
+		WHILE p.Ok() & ~IsTerm(set, p.Peek(0).kind) DO
+			IF p.At(S.annotation) THEN p.AnnotationError(p.Peek(0)) END;
+			IF p.Accept(S.semicolon) THEN (* пусто *)
+			ELSIF p.Ok() THEN
+				l.Add(p.Statement());
+				IF ~p.Accept(S.semicolon) & ~IsTerm(set, p.Peek(0).kind) THEN
+					b := ObvStr.NewBuilder(); b.Add("expected ';' or ");
+					CASE set OF
+					| tEnd: b.Add("['END']")
+					| tEndReturn: b.Add("['END', 'RETURN']")
+					| tIf: b.Add("['ELSE', 'ELSIF', 'END']")
+					| tCase: b.Add("['ELSE', 'END', '|']")
+					| tUntil: b.Add("['UNTIL']")
+					END;
+					p.ErrorB(b)
+				END
+			END
+		END;
+		RETURN l
+	END StmtList;
+
+	PROCEDURE (p: Parser) If (): A.Stmt, NEW;
+		VAR s: A.If; t: Token; br: A.IfBranch;
+	BEGIN
+		t := p.Expect(S.if); NEW(s); A.SetPos(s, t.line, t.col); s.branches := A.NewList();
+		NEW(br); br.cond := p.Expression(); p.Need(S.then); br.body := p.StmtList(tIf); s.branches.Add(br);
+		WHILE p.Ok() & p.Accept(S.elsif) DO
+			NEW(br); br.cond := p.Expression(); p.Need(S.then); br.body := p.StmtList(tIf); s.branches.Add(br)
+		END;
+		IF p.Accept(S.else) THEN s.elseBody := p.StmtList(tEnd) ELSE s.elseBody := A.NewList() END;
+		p.Need(S.end);
+		RETURN s
+	END If;
+
+	PROCEDURE (p: Parser) While (): A.Stmt, NEW;
+		VAR s: A.While; t: Token;
+	BEGIN
+		t := p.Expect(S.while); NEW(s); A.SetPos(s, t.line, t.col);
+		s.cond := p.Expression(); p.Need(S.do);
+		s.loopAnnotation := p.LoopAnnotation();
+		s.body := p.StmtList(tEnd); p.Need(S.end);
+		RETURN s
+	END While;
+
+	PROCEDURE (p: Parser) Case (): A.Stmt, NEW;
+		VAR s: A.Case; t: Token; br: A.CaseBranch; lab: A.CaseLabel; b: ObvStr.Builder;
+	BEGIN
+		t := p.Expect(S.case); NEW(s); A.SetPos(s, t.line, t.col); s.branches := A.NewList();
+		s.expr := p.Expression(); p.Need(S.of);
+		WHILE p.Ok() & ~p.At(S.else) & ~p.At(S.end) & ~p.At(S.eof) DO
+			WHILE p.Accept(S.bar) DO END;
+			IF p.At(S.else) OR p.At(S.end) OR p.At(S.eof) THEN (* выход по условию цикла *)
+			ELSE
+				NEW(br); br.labels := A.NewList(); A.SetPos(br, t.line, t.col);
+				REPEAT
+					NEW(lab); lab.start := p.Expression(); lab.end := NIL;
+					IF p.Accept(S.upto) THEN lab.end := p.Expression() END;
+					br.labels.Add(lab)
+				UNTIL ~p.Ok() OR ~p.Accept(S.comma);
+				p.Need(S.colon);
+				br.body := p.StmtList(tCase);
+				s.branches.Add(br)
+			END
+		END;
+		IF p.At(S.else) THEN
+			b := ObvStr.NewBuilder();
+			b.Add("CASE with ELSE is not Oberon-07 (OBNC rejects it: CaseStatement = ");
+			b.Add("CASE expression OF case {'|' case} END); cover every value with labels, ");
+			b.Add("or test the remaining values with an IF around the CASE");
+			p.ErrorB(b)
+		END;
+		s.hasElse := FALSE; s.elseBody := A.NewList();
+		p.Need(S.end);
+		RETURN s
+	END Case;
+
+	PROCEDURE (p: Parser) For (): A.Stmt, NEW;
+		VAR s: A.For; t, v: Token; b: ObvStr.Builder;
+	BEGIN
+		t := p.Expect(S.for); NEW(s); A.SetPos(s, t.line, t.col);
+		IF ~p.At(S.ident) THEN p.Error("FOR expects a control variable") END;
+		v := p.Advance(); s.var := A.NewIdent(v.s, v.line, v.col);
+		p.Need(S.becomes); s.start := p.Expression();
+		p.Need(S.to); s.end := p.Expression();
+		s.step := NIL;
+		IF p.Accept(S.by) THEN s.step := p.Expression() END;
+		p.Need(S.do);
+		IF p.At(S.annotation) THEN
+			v := p.Peek(0); b := ObvStr.NewBuilder();
+			b.Add("FOR loops terminate by construction and get their range invariant ");
+			b.Add("automatically; write invariants as leading ASSERTs, no loop-head annotation");
+			p.Fail(b, v.line, v.col)
+		END;
+		s.body := p.StmtList(tEnd); p.Need(S.end);
+		RETURN s
+	END For;
+
+	PROCEDURE (p: Parser) Repeat (): A.Stmt, NEW;
+		VAR s: A.Repeat; t: Token;
+	BEGIN
+		t := p.Expect(S.repeat); NEW(s); A.SetPos(s, t.line, t.col);
+		s.loopAnnotation := p.LoopAnnotation();
+		s.body := p.StmtList(tUntil); p.Need(S.until);
+		s.cond := p.Expression();
+		RETURN s
+	END Repeat;
+
+	PROCEDURE (p: Parser) Statement (): A.Stmt, NEW;
+		VAR t: Token; as: A.Assert; old: BOOLEAN; b: ObvStr.Builder; d: A.Expr; asg: A.Assign; cs: A.CallStmt;
+			err: ObvErrors.Error;
+	BEGIN
+		IF p.At(S.if) THEN RETURN p.If()
+		ELSIF p.At(S.while) THEN RETURN p.While()
+		ELSIF p.At(S.case) THEN RETURN p.Case()
+		ELSIF p.At(S.for) THEN RETURN p.For()
+		ELSIF p.At(S.repeat) THEN RETURN p.Repeat()
+		ELSIF p.At(S.return) THEN
+			b := ObvStr.NewBuilder();
+			b.Add("RETURN is only allowed once, at the very end of a function procedure body ");
+			b.Add("(Oberon-07: ProcedureBody = ... [BEGIN StatementSequence] [RETURN expression] END); ");
+			b.Add("use a result variable instead of an early return");
+			p.ErrorB(b); RETURN NIL
+		ELSIF p.At(S.with) THEN p.Error("statement 'WITH' is not supported in the prototype"); RETURN NIL
+		ELSIF p.AtIdent("ASSERT") THEN
+			t := p.Advance(); p.Need(S.lparen);
+			NEW(as); A.SetPos(as, t.line, t.col); as.trap := NIL; as.tag := NIL;
+			old := p.spec; p.spec := TRUE; as.cond := p.Expression(); p.spec := old;
+			IF p.Ok() & p.At(S.comma) THEN
+				b := ObvStr.NewBuilder();
+				b.Add("Oberon-07 ASSERT takes exactly one argument; the trap code is not ");
+				b.Add("used for roles: leading ASSERTs of a loop body are loop invariants, ");
+				b.Add("other ASSERTs are checks, and a tag 'ASSERT(c) (*@ check *)' / ");
+				b.Add("'(*@ loop invariant *)' can state the role explicitly");
+				p.ErrorB(b)
+			END;
+			p.Need(S.rparen);
+			IF p.Ok() & p.At(S.annotation) THEN
+				t := p.Advance();
+				ObvRoles.NormalizeTag(t.s^, t.line, t.col, as.tag, err);
+				IF err # NIL THEN p.err := err END
+			END;
+			RETURN as
+		ELSIF p.At(S.ident) THEN
+			d := p.Designator();
+			IF p.Accept(S.becomes) THEN
+				NEW(asg); asg.target := d; asg.value := p.Expression(); A.SetPos(asg, d.line, d.col); RETURN asg
+			END;
+			NEW(cs); cs.callee := d; A.SetPos(cs, d.line, d.col);
+			IF p.At(S.lparen) THEN cs.args := p.Actuals() ELSE cs.args := A.NewList() END;
+			RETURN cs
+		END;
+		p.Error("expected a statement");
+		RETURN NIL
+	END Statement;
+
+	(* --- объявления ------------------------------------------------------ *)
+
+	PROCEDURE (p: Parser) ConstSection (out: A.List), NEW;
+		VAR n: Token; c: A.ConstDecl;
+	BEGIN
+		p.Need(S.const);
+		WHILE p.Ok() & p.At(S.ident) DO
+			n := p.ExpectIdent(); NEW(c); c.name := n.s; A.SetPos(c, n.line, n.col);
+			c.exported := p.Accept(S.times);
+			p.Need(S.eql); c.expr := p.Expression(); p.Need(S.semicolon);
+			out.Add(c)
+		END
+	END ConstSection;
+
+	PROCEDURE (p: Parser) TypeSection (out: A.List), NEW;
+	(* хвостовые аннотации секции — в p.leftover *)
+		VAR n: Token; td: A.TypeDecl; pending: A.List;
+	BEGIN
+		p.Need(S.type); pending := A.NewList();
+		WHILE p.Ok() & (p.At(S.ident) OR p.At(S.annotation)) DO
+			IF p.At(S.annotation) THEN pending.Add(p.AnnotationBlock(p.Advance()))
+			ELSE
+				n := p.ExpectIdent(); NEW(td); td.name := n.s; A.SetPos(td, n.line, n.col);
+				td.exported := p.Accept(S.times);
+				p.Need(S.eql); td.type := p.Type(); p.Need(S.semicolon);
+				td.annotations := pending; pending := A.NewList();
+				out.Add(td)
+			END
+		END;
+		p.leftover := pending
+	END TypeSection;
+
+	PROCEDURE (p: Parser) VarSection (out: A.List), NEW;
+		VAR n: Token; names: A.List; v: A.VarDecl; texpr: A.TypeExpr; i: INTEGER;
+	BEGIN
+		p.Need(S.var);
+		WHILE p.Ok() & p.At(S.ident) DO
+			names := A.NewList();
+			REPEAT
+				n := p.ExpectIdent(); NEW(v); v.name := n.s; A.SetPos(v, n.line, n.col);
+				v.exported := p.Accept(S.times); names.Add(v)
+			UNTIL ~p.Ok() OR ~p.Accept(S.comma);
+			p.Need(S.colon); texpr := p.Type(); p.Need(S.semicolon);
+			FOR i := 0 TO names.len - 1 DO v := names.Get(i)(A.VarDecl); v.type := texpr; out.Add(v) END
+		END
+	END VarSection;
+
+	PROCEDURE (p: Parser) SkipToEndName (name: Str), NEW;
+	(* режим интерфейса: пропустить лексемы до END name (не включая) *)
+		VAR b: ObvStr.Builder; t: Token;
+	BEGIN
+		WHILE p.Ok() & ~p.At(S.eof) DO
+			t := p.Peek(1);
+			IF p.At(S.end) & (t.kind = S.ident) & (t.s^ = name^) THEN RETURN END;
+			p.Skip
+		END;
+		b := ObvStr.NewBuilder(); b.Add("missing 'END "); b.AddStr(name); b.Char("'"); p.ErrorB(b)
+	END SkipToEndName;
+
+	PROCEDURE NewReturn (value: A.Expr; t: Token): A.Return;
+		VAR r: A.Return;
+	BEGIN
+		NEW(r); r.value := value; A.SetPos(r, t.line, t.col);
+		RETURN r
+	END NewReturn;
+
+	PROCEDURE (p: Parser) Procedure (pending: A.List): A.ProcDecl, NEW;
+		VAR pr: A.ProcDecl; start, name, rt, en: Token; b: ObvStr.Builder;
+	BEGIN
+		start := p.Expect(S.procedure);
+		IF p.At(S.lparen) THEN
+			b := ObvStr.NewBuilder();
+			b.Add("type-bound procedures (PROCEDURE (r: T) Name) are Oberon-2, not Oberon-07; ");
+			b.Add("write an ordinary procedure PROCEDURE Name(VAR r: T) and link it to the type ");
+			b.Add("with (*@ invariant: Name *) before the TYPE declaration");
+			p.ErrorB(b)
+		END;
+		name := p.ExpectIdent();
+		NEW(pr); pr.name := name.s; A.SetPos(pr, start.line, start.col);
+		pr.exported := p.Accept(S.times);
+		IF p.At(S.lparen) THEN pr.params := p.Formals(TRUE) ELSE pr.params := A.NewList() END;
+		pr.returnType := NIL;
+		IF p.Accept(S.colon) THEN pr.returnType := p.Type() END;
+		IF p.isDef THEN p.Opt(S.semicolon) ELSE p.Need(S.semicolon) END;
+		pr.annotations := pending.Copy();
+		pr.consts := A.NewList(); pr.types := A.NewList(); pr.vars := A.NewList(); pr.body := A.NewList();
+		pr.nested := A.NewList(); pr.headingOnly := FALSE;
+		IF p.isDef OR p.interface THEN
+			WHILE p.Ok() & p.At(S.annotation) DO pr.annotations.Add(p.AnnotationBlock(p.Advance())) END
+		END;
+		IF p.isDef THEN
+			pr.exported := TRUE; pr.headingOnly := TRUE;
+			RETURN pr
+		END;
+		IF p.interface THEN
+			p.SkipToEndName(name.s); p.Need(S.end); en := p.ExpectIdent(); p.Opt(S.semicolon);
+			pr.headingOnly := TRUE;
+			RETURN pr
+		END;
+		WHILE p.Ok() & ~p.At(S.begin) & ~p.At(S.end) & ~p.At(S.return) & ~p.At(S.eof) DO
+			IF p.At(S.annotation) THEN pr.annotations.Add(p.AnnotationBlock(p.Advance()))
+			ELSIF p.At(S.const) THEN p.ConstSection(pr.consts)
+			ELSIF p.At(S.type) THEN p.TypeSection(pr.types); pr.annotations.AddAll(p.leftover)
+			ELSIF p.At(S.var) THEN p.VarSection(pr.vars)
+			ELSIF p.At(S.procedure) THEN pr.nested.Add(p.Procedure(A.NewList()))
+			ELSIF p.At(S.import) THEN p.Error("IMPORT inside a procedure is not supported")
+			ELSE
+				b := ObvStr.NewBuilder(); b.Add("unexpected token "); S.KindRepr(p.Peek(0).kind, b);
+				b.Add(" in procedure declarations"); p.ErrorB(b)
+			END
+		END;
+		IF p.Accept(S.begin) THEN pr.body := p.StmtList(tEndReturn) END;
+		IF p.Ok() & p.At(S.return) THEN
+			rt := p.Advance();
+			IF pr.returnType = NIL THEN
+				b := ObvStr.NewBuilder(); b.Add("proper procedure "); b.Repr(name.s^);
+				b.Add(" must not contain RETURN (Oberon-07: only function procedures have a single final RETURN)");
+				p.Fail(b, rt.line, rt.col)
+			ELSE
+				pr.body.Add(NewReturn(p.Expression(), rt))
+			END
+		ELSIF p.Ok() & (pr.returnType # NIL) THEN
+			b := ObvStr.NewBuilder(); b.Add("function procedure "); b.Repr(name.s^);
+			b.Add(" must end with 'RETURN expression' immediately before END");
+			p.ErrorB(b)
+		END;
+		p.Need(S.end);
+		en := p.ExpectIdent();
+		IF p.Ok() & (en.s^ # name.s^) THEN
+			b := ObvStr.NewBuilder(); b.Add("procedure END name "); b.Repr(en.s^);
+			b.Add(" does not match "); b.Repr(name.s^); p.Fail(b, en.line, en.col)
+		END;
+		p.Opt(S.semicolon);
+		RETURN pr
+	END Procedure;
+
+	PROCEDURE (p: Parser) Import (imports: A.Names), NEW;
+	(* IMPORT [A :=] M, ...; в imports — псевдонимы *)
+		VAR first, real: Str;
+	BEGIN
+		p.Need(S.import);
+		REPEAT
+			first := p.ExpectIdent().s; real := first;
+			IF p.Accept(S.becomes) THEN real := p.ExpectIdent().s END;
+			imports.Add(first);
+			IF p.mapAlias.Index(first^) < 0 THEN p.mapAlias.Add(first); p.mapReal.Add(real)
+			ELSE p.mapReal.Set(p.mapAlias.Index(first^), real)
+			END;
+			IF (first^ # "SYSTEM") & (p.aliases.Index(first^) < 0) THEN p.aliases.Add(first) END
+		UNTIL ~p.Ok() OR ~p.Accept(S.comma);
+		p.Need(S.semicolon)
+	END Import;
+
+	PROCEDURE MoveModuleAnnotations (from, to: A.List);
+	(* блоки модульного уровня из from переносятся в to *)
+		VAR keep: A.List; i: INTEGER; a: A.Annotation;
+	BEGIN
+		keep := A.NewList();
+		FOR i := 0 TO from.len - 1 DO
+			a := from.Get(i)(A.Annotation);
+			IF IsModuleAnnotation(a.content^) THEN to.Add(a) ELSE keep.Add(a) END
+		END;
+		from.Clear; from.AddAll(keep)
+	END MoveModuleAnnotations;
+
+	PROCEDURE (p: Parser) Module (): A.Module, NEW;
+		VAR m: A.Module; start, name, en: Token; pending, section: A.List; i: INTEGER; b: ObvStr.Builder;
+	BEGIN
+		IF p.AtIdent("DEFINITION") THEN start := p.Advance(); p.isDef := TRUE; p.interface := TRUE
+		ELSE start := p.Expect(S.module)
+		END;
+		name := p.ExpectIdent(); p.Need(S.semicolon);
+		NEW(m); m.name := name.s; A.SetPos(m, start.line, start.col);
+		m.imports := A.NewNames(); m.consts := A.NewList(); m.types := A.NewList(); m.vars := A.NewList();
+		m.procs := A.NewList(); m.body := A.NewList(); m.annotations := A.NewList();
+		pending := A.NewList();
+		WHILE p.Ok() & ~p.At(S.begin) & ~p.At(S.end) & ~p.At(S.eof) DO
+			IF p.At(S.annotation) THEN pending.Add(p.AnnotationBlock(p.Advance()))
+			ELSIF p.At(S.import) THEN p.Import(m.imports)
+			ELSIF p.At(S.const) THEN p.ConstSection(m.consts)
+			ELSIF p.At(S.type) THEN
+				section := A.NewList(); p.TypeSection(section);
+				FOR i := 0 TO section.len - 1 DO
+					(* (*@ object invariant T: P *) на объявлении типа — модульного уровня *)
+					MoveModuleAnnotations(section.Get(i)(A.TypeDecl).annotations, m.annotations)
+				END;
+				m.types.AddAll(section); pending.AddAll(p.leftover)
+			ELSIF p.At(S.var) THEN p.VarSection(m.vars)
+			ELSIF p.At(S.procedure) THEN
+				MoveModuleAnnotations(pending, m.annotations);
+				m.procs.Add(p.Procedure(pending)); pending := A.NewList()
+			ELSE
+				b := ObvStr.NewBuilder(); b.Add("unexpected token "); S.KindRepr(p.Peek(0).kind, b);
+				b.Add(" in module declarations"); p.ErrorB(b)
+			END
+		END;
+		MoveModuleAnnotations(pending, m.annotations);
+		IF p.interface & p.At(S.begin) THEN p.SkipToEndName(name.s)
+		ELSIF p.Accept(S.begin) THEN m.body := p.StmtList(tEnd)
+		END;
+		p.Need(S.end);
+		en := p.ExpectIdent();
+		IF p.Ok() & (en.s^ # name.s^) THEN
+			b := ObvStr.NewBuilder(); b.Add("module END name "); b.Repr(en.s^);
+			b.Add(" does not match "); b.Repr(name.s^); p.Fail(b, en.line, en.col)
+		END;
+		p.Need(S.period);
+		IF p.Ok() & ~p.At(S.eof) THEN p.Error("unexpected token after module end") END;
+		m.importAliases := p.mapAlias; m.importReals := p.mapReal; m.isDefinition := p.isDef;
+		RETURN m
+	END Module;
+
+	(* --- вход ------------------------------------------------------------ *)
+
+	PROCEDURE Parse (src: Str; interface: BOOLEAN; OUT m: A.Module; OUT err: ObvErrors.Error);
+		VAR toks: S.Tokens; p: Parser;
+	BEGIN
+		ASSERT(src # NIL, 20);
+		m := NIL;
+		S.Lex(src, 0, toks, err);
+		IF err = NIL THEN
+			p := NewParser(toks, FALSE, interface);
+			m := p.Module(); err := p.err;
+			IF err # NIL THEN m := NIL END
+		END;
+		ASSERT((m = NIL) # (err = NIL), 60)
+	END Parse;
+
+	PROCEDURE ParseModule* (src: Str; OUT m: A.Module; OUT err: ObvErrors.Error);
+	(** parse_module. *)
+	BEGIN
+		Parse(src, FALSE, m, err)
+	END ParseModule;
+
+	PROCEDURE ParseInterface* (src: Str; OUT m: A.Module; OUT err: ObvErrors.Error);
+	(** parse_interface: DEFINITION или MODULE без тел процедур и модуля. *)
+	BEGIN
+		Parse(src, TRUE, m, err)
+	END ParseInterface;
+
+	PROCEDURE CaseSensitive (IN c: ARRAY OF CHAR; from: INTEGER; IN w: ARRAY OF CHAR): BOOLEAN;
+		VAR k: INTEGER;
+	BEGIN
+		k := 0; WHILE (w[k] # 0X) & (c[from + k] = w[k]) DO INC(k) END;
+		RETURN w[k] = 0X
+	END CaseSensitive;
+
+	PROCEDURE LayerProc (IN c: ARRAY OF CHAR; OUT end: INTEGER; OUT target: Str): BOOLEAN;
+	(* _LAYER_PROC_RE: \s*procedure\s+(Name(?:\.Name)?)\s*(?:\n|$); end — конец совпадения *)
+		VAR i, from, lastNl, n: INTEGER; ok: BOOLEAN;
+	BEGIN
+		end := 0; target := NIL;
+		i := 0; Ws(c, i);
+		IF ~CaseSensitive(c, i, "procedure") THEN RETURN FALSE END;
+		INC(i, 9);
+		IF ~SkipWs(c, i) THEN RETURN FALSE END;
+		from := i;
+		IF ~Name(c, i) THEN RETURN FALSE END;
+		IF (c[i] = ".") & IsLetterCh(c[i + 1]) THEN INC(i); ok := Name(c, i) END;
+		target := ObvStr.Sub(c, from, i - from);
+		lastNl := -1;
+		WHILE ObvStr.IsSpace(c[i]) DO IF c[i] = 0AX THEN lastNl := i END; INC(i) END;
+		n := ObvStr.Len(c);
+		IF i = n THEN end := n; RETURN TRUE END;	(* \s* до конца, затем $ *)
+		IF lastNl >= 0 THEN end := lastNl + 1; RETURN TRUE END;
+		RETURN FALSE
+	END LayerProc;
+
+	PROCEDURE AnnotationLayer* (text: Str; IN path: ARRAY OF CHAR; OUT blocks: A.List; OUT err: ObvErrors.Error);
+	(** load_annotation_layer по тексту файла (выбор файла в каталоге — дело CLI):
+		блоки модульного уровня и (*@ procedure Name requires: .. *); прочий текст пропускается. *)
+		VAR toks: S.Tokens; i, k, end, nl: INTEGER; t: Token; a: A.Annotation; target: Str; b: ObvStr.Builder;
+	BEGIN
+		blocks := A.NewList();
+		S.Lex(text, 0, toks, err);
+		IF err # NIL THEN RETURN END;
+		FOR i := 0 TO toks.len - 1 DO
+			t := toks.Get(i);
+			IF (t.kind = S.annotation) & (err = NIL) THEN
+				IF LayerProc(t.s^, end, target) THEN
+					nl := 0; FOR k := 0 TO end - 1 DO IF t.s[k] = 0AX THEN INC(nl) END END;
+					a := A.NewAnnotation(ObvStr.Sub(t.s^, end, ObvStr.Len(t.s^) - end), t.line + nl, t.col);
+					a.target := target; blocks.Add(a)
+				ELSIF IsModuleAnnotation(t.s^) THEN blocks.Add(A.NewAnnotation(t.s, t.line, t.col))
+				ELSE
+					b := ObvStr.NewBuilder(); b.Add(path);
+					b.Add(": only '(*@ module invariant: P *)', '(*@ global invariant: P *)', ");
+					b.Add("'(*@ object invariant T: P *)', '(*@ ghost field T.f: O links: .. roots: .. *)' and ");
+					b.Add("'(*@ procedure Name requires: P ensures: Q *)' blocks are allowed in an annotation file");
+					err := ObvErrors.New(ObvErrors.parse, b.Done(), t.line, t.col)
+				END
+			END
+		END
+	END AnnotationLayer;
+
+END ObvO7Parse.

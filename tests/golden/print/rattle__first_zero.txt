@@ -1,0 +1,19 @@
+MODULE FirstZero;
+(*@ ensures: (0 <= result) & (result <= LEN(s))
+    ensures: FORALL k: (0 <= k) & (k < result) -> (s[k] # 0X)
+    ensures: (result < LEN(s)) -> (s[result] = 0X) *)
+PROCEDURE Find*(s: ARRAY OF CHAR): INTEGER;
+VAR
+  i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE ((i < LEN(s)) & (s[i] # 00X)) DO
+    (*@ decreases: (LEN(s) - i)
+        invariant: (FORALL k: ((0 <= k) & (k < i)) -> (s[k] # 00X)) *)
+    ASSERT(((0 <= i) & (i <= LEN(s))));
+    i := (i + 1);
+  END;
+  RETURN i
+END Find;
+BEGIN
+END FirstZero.

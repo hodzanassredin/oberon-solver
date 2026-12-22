@@ -1,0 +1,4 @@
+MODULE M;
+VAR s: SET;
+BEGIN s := {1, 2..3}
+END M.

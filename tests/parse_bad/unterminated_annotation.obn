@@ -1,0 +1,3 @@
+MODULE M;
+(*@ module invariant: TRUE
+END M.

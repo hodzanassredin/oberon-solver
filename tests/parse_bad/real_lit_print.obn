@@ -1,0 +1,4 @@
+MODULE M;
+VAR r: REAL;
+BEGIN r := 1.5E3
+END M.

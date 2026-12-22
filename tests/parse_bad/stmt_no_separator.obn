@@ -1,0 +1,5 @@
+MODULE M;
+VAR x, y: INTEGER;
+BEGIN
+  IF x > 0 THEN x := 1 y := 2 END
+END M.

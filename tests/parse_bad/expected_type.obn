@@ -1,0 +1,3 @@
+MODULE M;
+VAR x: 5;
+END M.

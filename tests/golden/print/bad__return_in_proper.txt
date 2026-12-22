@@ -1,0 +1,1 @@
+5:3: error: proper procedure 'P' must not contain RETURN (Oberon-07: only function procedures have a single final RETURN)

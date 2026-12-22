@@ -1,0 +1,7 @@
+MODULE M;
+VAR x: INTEGER;
+PROCEDURE P*;
+BEGIN
+  ASSERT(old(x) = x)
+END P;
+END M.

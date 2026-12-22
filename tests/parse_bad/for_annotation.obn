@@ -1,0 +1,9 @@
+MODULE M;
+PROCEDURE P*(n: INTEGER);
+VAR i: INTEGER;
+BEGIN
+  FOR i := 0 TO n DO (*@ decreases: n - i *)
+    ASSERT(i >= 0)
+  END
+END P;
+END M.

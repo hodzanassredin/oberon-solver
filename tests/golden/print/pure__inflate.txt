@@ -1,0 +1,335 @@
+MODULE Inflate;
+CONST
+  MaxIn = 16777216;
+  MaxBit = 1073741824;
+PROCEDURE Msb*(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER; acc: INTEGER): INTEGER;
+VAR
+  q: INTEGER;
+  k: INTEGER;
+  a: INTEGER;
+BEGIN
+  q := p;
+  k := n;
+  a := acc;
+  WHILE ((((((k > 0) & (0 <= q)) & (q < MaxBit)) & ((q DIV 8) < LEN(in))) & (0 <= a)) & (a < MaxBit)) DO
+    ASSERT(TRUE);
+    a := ((a * 2) + ORD(ODD(ASR(ORD(in[(q DIV 8)]), (q MOD 8)))));
+    q := (q + 1);
+    k := (k - 1);
+  END;
+  RETURN a
+END Msb;
+PROCEDURE DecodeLit*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR sym: INTEGER; VAR code: INTEGER; VAR len: INTEGER; VAR ok: BOOLEAN);
+VAR
+  p0: INTEGER;
+  found: BOOLEAN;
+BEGIN
+  ASSERT((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)));
+  p0 := pos;
+  len := 0;
+  code := 0;
+  found := FALSE;
+  sym := 0;
+  WHILE (((~(found)) & (len < 9)) & (pos < (8 * LEN(in)))) DO
+    ASSERT(((((0 <= len) & (len <= 9)) & (pos = (p0 + len))) & (pos <= (8 * LEN(in)))));
+    ASSERT(((0 <= code) & (code < LSL(1, len))));
+    ASSERT(((~(found)) OR (((((((7 <= len) & (0 <= sym)) & (sym <= 287)) & ((sym > 143) OR ((len = 8) & (code = (sym + 48))))) & (((sym < 144) OR (sym > 255)) OR ((len = 9) & (code = (sym + 256))))) & (((sym < 256) OR (sym > 279)) OR ((len = 7) & (code = (sym - 256))))) & ((sym < 280) OR ((len = 8) & (code = (sym - 88)))))));
+    ASSERT(((len > 7) OR (Msb(in, pos, (7 - len), code) = Msb(in, p0, 7, 0))));
+    ASSERT(((len > 8) OR (Msb(in, pos, (8 - len), code) = Msb(in, p0, 8, 0))));
+    ASSERT((Msb(in, pos, (9 - len), code) = Msb(in, p0, 9, 0)));
+    code := ((code * 2) + ORD(ODD(ASR(ORD(in[(pos DIV 8)]), (pos MOD 8)))));
+    pos := (pos + 1);
+    len := (len + 1);
+    IF ((len = 7) & (code <= 23)) THEN
+      sym := (code + 256);
+      found := TRUE;
+    ELSIF (((len = 8) & (48 <= code)) & (code <= 191)) THEN
+      sym := (code - 48);
+      found := TRUE;
+    ELSIF (((len = 8) & (192 <= code)) & (code <= 199)) THEN
+      sym := (code + 88);
+      found := TRUE;
+    ELSIF ((len = 9) & (400 <= code)) THEN
+      sym := (code - 256);
+      found := TRUE;
+    END;
+  END;
+  ok := found;
+  ASSERT(((p0 <= pos) & (pos <= (8 * LEN(in)))));
+  ASSERT(((~(ok)) OR (((len = (pos - p0)) & (7 <= len)) & (len <= 9))));
+  ASSERT(((~(ok)) OR (code = Msb(in, p0, len, 0))));
+  ASSERT(((~(ok)) OR ((0 <= sym) & (sym <= 287))));
+  ASSERT((((~(ok)) OR (sym > 143)) OR ((len = 8) & (code = (sym + 48)))));
+  ASSERT(((((~(ok)) OR (sym < 144)) OR (sym > 255)) OR ((len = 9) & (code = (sym + 256)))));
+  ASSERT(((((~(ok)) OR (sym < 256)) OR (sym > 279)) OR ((len = 7) & (code = (sym - 256)))));
+  ASSERT((((~(ok)) OR (sym < 280)) OR ((len = 8) & (code = (sym - 88)))));
+END DecodeLit;
+PROCEDURE GetBits*(in: ARRAY OF CHAR; VAR pos: INTEGER; n: INTEGER; VAR v: INTEGER; VAR ok: BOOLEAN);
+VAR
+  k: INTEGER;
+  w: INTEGER;
+  p0: INTEGER;
+BEGIN
+  ASSERT((((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= n)) & (n <= 13)));
+  p0 := pos;
+  k := 0;
+  v := 0;
+  w := 1;
+  WHILE ((k < n) & (pos < (8 * LEN(in)))) DO
+    ASSERT(((((0 <= k) & (k <= n)) & (pos <= (8 * LEN(in)))) & (pos = (p0 + k))));
+    ASSERT((((w = LSL(1, k)) & (0 <= v)) & (v < w)));
+    IF ODD(ASR(ORD(in[(pos DIV 8)]), (pos MOD 8))) THEN
+      v := (v + w);
+    END;
+    w := (w * 2);
+    pos := (pos + 1);
+    k := (k + 1);
+  END;
+  ok := (k = n);
+  ASSERT(((p0 <= pos) & (pos <= (8 * LEN(in)))));
+  ASSERT(((~(ok)) OR (pos = (p0 + n))));
+  ASSERT(((0 <= v) & (v < 8192)));
+END GetBits;
+PROCEDURE LengthBase*(s: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  ASSERT(((257 <= s) & (s <= 285)));
+  CASE s OF
+    257..264:
+      r := (s - 254);
+    | 265:
+      r := 11;
+    | 266:
+      r := 13;
+    | 267:
+      r := 15;
+    | 268:
+      r := 17;
+    | 269:
+      r := 19;
+    | 270:
+      r := 23;
+    | 271:
+      r := 27;
+    | 272:
+      r := 31;
+    | 273:
+      r := 35;
+    | 274:
+      r := 43;
+    | 275:
+      r := 51;
+    | 276:
+      r := 59;
+    | 277:
+      r := 67;
+    | 278:
+      r := 83;
+    | 279:
+      r := 99;
+    | 280:
+      r := 115;
+    | 281:
+      r := 131;
+    | 282:
+      r := 163;
+    | 283:
+      r := 195;
+    | 284:
+      r := 227;
+    | 285:
+      r := 258;
+  END;
+  ASSERT(((3 <= r) & (r <= 258)));
+  RETURN r
+END LengthBase;
+PROCEDURE LengthExtra*(s: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  ASSERT(((257 <= s) & (s <= 285)));
+  IF ((s < 265) OR (s = 285)) THEN
+    r := 0;
+  ELSE
+    r := ((s - 261) DIV 4);
+  END;
+  ASSERT(((0 <= r) & (r <= 5)));
+  RETURN r
+END LengthExtra;
+PROCEDURE DistBase*(d: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  ASSERT(((0 <= d) & (d <= 29)));
+  CASE d OF
+    0..3:
+      r := (d + 1);
+    | 4:
+      r := 5;
+    | 5:
+      r := 7;
+    | 6:
+      r := 9;
+    | 7:
+      r := 13;
+    | 8:
+      r := 17;
+    | 9:
+      r := 25;
+    | 10:
+      r := 33;
+    | 11:
+      r := 49;
+    | 12:
+      r := 65;
+    | 13:
+      r := 97;
+    | 14:
+      r := 129;
+    | 15:
+      r := 193;
+    | 16:
+      r := 257;
+    | 17:
+      r := 385;
+    | 18:
+      r := 513;
+    | 19:
+      r := 769;
+    | 20:
+      r := 1025;
+    | 21:
+      r := 1537;
+    | 22:
+      r := 2049;
+    | 23:
+      r := 3073;
+    | 24:
+      r := 4097;
+    | 25:
+      r := 6145;
+    | 26:
+      r := 8193;
+    | 27:
+      r := 12289;
+    | 28:
+      r := 16385;
+    | 29:
+      r := 24577;
+  END;
+  ASSERT(((1 <= r) & (r <= 24577)));
+  RETURN r
+END DistBase;
+PROCEDURE DistExtra*(d: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+BEGIN
+  ASSERT(((0 <= d) & (d <= 29)));
+  IF (d < 4) THEN
+    r := 0;
+  ELSE
+    r := ((d - 2) DIV 2);
+  END;
+  ASSERT(((0 <= r) & (r <= 13)));
+  RETURN r
+END DistExtra;
+PROCEDURE Copied*(out: ARRAY OF CHAR; s: INTEGER; n: INTEGER; d: INTEGER): BOOLEAN;
+VAR
+  k: INTEGER;
+  ok: BOOLEAN;
+BEGIN
+  ok := TRUE;
+  k := n;
+  WHILE (((((((ok & (LEN(out) <= MaxIn)) & (k > 0)) & (k <= LEN(out))) & (0 <= s)) & (s <= LEN(out))) & (0 <= d)) & (d <= LEN(out))) DO
+    ASSERT(TRUE);
+    ok := (((0 <= (((s + k) - 1) - d)) & (((s + k) - 1) < LEN(out))) & (out[((s + k) - 1)] = out[(((s + k) - 1) - d)]));
+    k := (k - 1);
+  END;
+  RETURN ok
+END Copied;
+PROCEDURE CopyBack*(VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; len: INTEGER; dist: INTEGER);
+VAR
+  i: INTEGER;
+  start: INTEGER;
+BEGIN
+  ASSERT(((((1 <= dist) & (dist <= outLen)) & (0 <= len)) & (len <= (LEN(out) - outLen))));
+  start := outLen;
+  i := 0;
+  WHILE (i < len) DO
+    ASSERT((((0 <= i) & (i <= len)) & (outLen = (start + i))));
+    ASSERT(Copied(out, start, i, dist));
+    out[outLen] := out[(outLen - dist)];
+    outLen := (outLen + 1);
+    i := (i + 1);
+  END;
+  ASSERT((outLen = (start + len)));
+  ASSERT(Copied(out, start, len, dist));
+END CopyBack;
+PROCEDURE Inflate*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+VAR
+  pos: INTEGER;
+  sym: INTEGER;
+  code: INTEGER;
+  len: INTEGER;
+  live: INTEGER;
+  hdr: INTEGER;
+  extra: INTEGER;
+  length: INTEGER;
+  d: INTEGER;
+  dist: INTEGER;
+BEGIN
+  ASSERT(((1 <= LEN(in)) & (LEN(in) <= MaxIn)));
+  pos := 0;
+  outLen := 0;
+  GetBits(in, pos, 3, hdr, ok);
+  ok := (ok & (hdr = 3));
+  IF ok THEN
+    live := 1;
+  ELSE
+    live := 0;
+  END;
+  WHILE (live = 1) DO
+    ASSERT(((((0 <= pos) & (pos <= (8 * LEN(in)))) & (0 <= outLen)) & (outLen <= LEN(out))));
+    DecodeLit(in, pos, sym, code, len, ok);
+    IF (~(ok)) THEN
+      live := 0;
+    ELSIF (sym < 256) THEN
+      IF (outLen < LEN(out)) THEN
+        out[outLen] := CHR(sym);
+        outLen := (outLen + 1);
+      ELSE
+        ok := FALSE;
+        live := 0;
+      END;
+    ELSIF (sym = 256) THEN
+      live := 0;
+    ELSIF (sym > 285) THEN
+      ok := FALSE;
+      live := 0;
+    ELSE
+      GetBits(in, pos, LengthExtra(sym), extra, ok);
+      length := (LengthBase(sym) + extra);
+      IF ok THEN
+        GetBits(in, pos, 5, d, ok);
+      END;
+      IF ok THEN
+        d := ((((((d MOD 2) * 16) + (((d DIV 2) MOD 2) * 8)) + (((d DIV 4) MOD 2) * 4)) + (((d DIV 8) MOD 2) * 2)) + ((d DIV 16) MOD 2));
+        ok := (d <= 29);
+      END;
+      IF ok THEN
+        GetBits(in, pos, DistExtra(d), extra, ok);
+        dist := (DistBase(d) + extra);
+        ok := ((ok & (dist <= outLen)) & (length <= (LEN(out) - outLen)));
+      END;
+      IF ok THEN
+        CopyBack(out, outLen, length, dist);
+      ELSE
+        live := 0;
+      END;
+    END;
+  END;
+  ASSERT(((0 <= outLen) & (outLen <= LEN(out))));
+END Inflate;
+BEGIN
+END Inflate.

@@ -31,12 +31,12 @@ for d in "$ROOT"/bb/*/; do
 done
 
 # Порядок важен: импортируемые раньше импортирующих.
-MODS="${OBV_MODS:-JsonBase JsonNative JsonDom JsonWrite UnitAssert UnitRunner ObvLibc ObvBuf ObvMap ObvProc ObvJsonIo ObvRun Obv_devBuf Obv_devMap Obv_devProc Obv_devJson Obv_devMain}"
+MODS="${OBV_MODS:-JsonBase JsonNative JsonDom JsonWrite UnitAssert UnitRunner ObvLibc ObvBuf ObvMap ObvProc ObvJsonIo ObvRun ObvStr ObvErrors ObvAst ObvO7Scan ObvRoles ObvO7Parse ObvPrinter ObvCli Obv_devBuf Obv_devMap Obv_devProc Obv_devJson Obv_devFront Obv_devMain}"
 log="$ROOT/.work/bb-compile.log"
 ( cd "$WORK" && printf 'DevCompiler.CompileThis %s\nKernel.Quit(0)\n' "$MODS" | ./blackboxInt ) >"$log" 2>&1 || true
-if grep -qiE 'error|not found|incompatible' "$log"; then
+if grep -qiE ': error|errors? detected|not found|incompatible' "$log"; then
 	echo "bb_setup: ошибки компиляции, см. $log" >&2
-	grep -iE -B1 'error|not found' "$log" | head -40 >&2
+	grep -iE -B1 ': error|detected|not found' "$log" | head -40 >&2
 	exit 1
 fi
 echo "bb_setup: готово, мир в $WORK"

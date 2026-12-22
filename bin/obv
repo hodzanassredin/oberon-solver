@@ -4,10 +4,12 @@
 #   bin/obv [--z3=PATH] run 'Mod.Cmd [par]' ...   # команды CP по строкам, затем ObvRun.Exit
 #   bin/obv [--z3=PATH] test                       # Unit-тесты Obv_dev (UnitRunner.Run Obv)
 #   bin/obv [--z3=PATH] z3                         # дымовой (check-sat) через ObvProc
+#   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 #
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
-# (трап, неизвестная команда, ошибка загрузки) — 70. test — 0 только при
+# (трап, неизвестная команда, ошибка загрузки) — 70. print: текст в stdout, код 0;
+# ошибка разбора — «FILE:L:C: error: ...» в stderr, код 1; файл не прочитан — 2. test — 0 только при
 # «failed 0» и коде 0 от UnitRunner. Нет мира BlackBox — 75.
 # z3: --z3=, иначе OBV_Z3, Z3, z3 на PATH, vendor/z3-root (scripts/fetch_z3.sh).
 set -u
@@ -52,6 +54,19 @@ case "$cmd" in
 		if [ -z "$n" ]; then echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		[ "$n" = "$rc" ] || { echo "obv: маркер $n, код процесса $rc" >&2; exit 70; }
 		exit "$rc";;
+	print)
+		[ $# -eq 1 ] || { echo "obv: print: нужен ровно один файл" >&2; exit 2; }
+		case "$1" in /*) src="$1";; *) src="$(pwd)/$1";; esac
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-print.XXXXXX")"
+		trap 'rm -f "$out" "$res"' EXIT
+		printf 'ObvCli.Print %s %s\nObvRun.Exit\n' "$src" "$res" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		if [ "$rc" -eq 0 ]; then cat "$res"
+		else sed -e "s|^error: |$1: error: |;t" -e "s|^|$1:|" "$res" >&2
+		fi
+		exit "$rc";;
 	test)
 		printf 'Obv_devMain.Load\nUnitRunner.Run Obv quit\n' | bb
 		rc=$?
@@ -59,5 +74,5 @@ case "$cmd" in
 		[ $rc -ne 0 ] && exit "$rc"
 		exit 1;;
 	*)
-		sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
+		sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2;;
 esac

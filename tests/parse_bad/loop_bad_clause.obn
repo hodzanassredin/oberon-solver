@@ -1,0 +1,11 @@
+MODULE M;
+PROCEDURE P*(n: INTEGER);
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE i < n DO
+    (*@ bound: n - i *)
+    i := i + 1
+  END
+END P;
+END M.

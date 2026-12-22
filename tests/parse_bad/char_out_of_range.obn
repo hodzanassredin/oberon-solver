@@ -1,0 +1,3 @@
+MODULE M;
+CONST c = 100X;
+END M.

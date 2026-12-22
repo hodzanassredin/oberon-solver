@@ -1,0 +1,4 @@
+MODULE M;
+CONST a = 1 (*@ x
+	"y' *)
+END M.

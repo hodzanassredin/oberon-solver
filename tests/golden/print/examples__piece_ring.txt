@@ -1,0 +1,64 @@
+MODULE PieceRing;
+(*@ module invariant: (trailer # NIL) & Reach(trailer.next, trailer, next) *)
+TYPE
+  Piece* = POINTER TO PieceDesc;
+  PieceDesc* = RECORD
+  len*: INTEGER;
+  prev: Piece;
+  next: Piece
+END;
+VAR
+  trailer: Piece;
+PROCEDURE Insert*(len: INTEGER);
+VAR
+  p: Piece;
+BEGIN
+  NEW(p);
+  p.len := len;
+  p.next := trailer.next;
+  p.prev := trailer;
+  trailer.next.prev := p;
+  trailer.next := p;
+END Insert;
+PROCEDURE DeleteFirst*;
+BEGIN
+  IF (trailer.next # trailer) THEN
+    trailer.next := trailer.next.next;
+    trailer.next.prev := trailer;
+  END;
+END DeleteFirst;
+PROCEDURE Count*: INTEGER;
+VAR
+  p: Piece;
+  n: INTEGER;
+BEGIN
+  n := 0;
+  p := trailer.next;
+  WHILE (p # trailer) DO
+    (*@ decreases: ListLen(p, trailer, next)
+        invariant: Reach(p, trailer, next) *)
+    INC(n);
+    p := p.next;
+  END;
+  RETURN n
+END Count;
+PROCEDURE FindPiece*(pos: INTEGER; VAR org: INTEGER): Piece;
+VAR
+  p: Piece;
+BEGIN
+  p := trailer.next;
+  org := 0;
+  WHILE ((p # trailer) & ((org + p.len) <= pos)) DO
+    (*@ decreases: ListLen(p, trailer, next)
+        invariant: Reach(p, trailer, next) *)
+    org := (org + p.len);
+    p := p.next;
+  END;
+  RETURN p
+END FindPiece;
+BEGIN
+  NEW(trailer);
+  trailer.len := 0;
+  trailer.next := trailer;
+  trailer.prev := trailer;
+END PieceRing.

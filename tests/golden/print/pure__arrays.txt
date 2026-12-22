@@ -1,0 +1,26 @@
+MODULE Arrays;
+TYPE
+  Vec4* = ARRAY 4 OF INTEGER;
+PROCEDURE IncAt*(VAR a: ARRAY OF INTEGER; i: INTEGER);
+VAR
+  ai: INTEGER;
+  n: INTEGER;
+BEGIN
+  ASSERT(((i >= 0) & (i < LEN(a))));
+  ai := a[i];
+  n := LEN(a);
+  a[i] := (a[i] + 1);
+  ASSERT((a[i] = (ai + 1)));
+  ASSERT((LEN(a) = n));
+END IncAt;
+PROCEDURE UseArray*(VAR b: Vec4; j: INTEGER);
+VAR
+  bj: INTEGER;
+BEGIN
+  ASSERT(((j >= 0) & (j < 4)));
+  bj := b[j];
+  IncAt(b, j);
+  ASSERT((b[j] = (bj + 1)));
+END UseArray;
+BEGIN
+END Arrays.

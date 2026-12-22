@@ -1,0 +1,1 @@
+error: old is only allowed in specification annotations

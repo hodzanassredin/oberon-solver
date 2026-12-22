@@ -5,8 +5,10 @@ scripts/bb_setup.sh) and .work/bb is not set up.  See docs/adr/0001-runtime.md.
 """
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -52,6 +54,35 @@ class BlackBoxTest(unittest.TestCase):
             self.skipTest("z3 is not available to bin/obv")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("z3: sat", res.stdout)
+
+    def test_printer_matches_python_goldens(self) -> None:
+        """M2: ObvCli.Print output is byte-identical to tests/golden/print/*.txt
+        (examples, pure, rattle; parse errors of tests/parse_bad with line,
+        column and message)."""
+        spec = importlib.util.spec_from_file_location("golden", ROOT / "scripts" / "golden.py")
+        golden = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(golden)
+        cases = golden.print_cases()
+        with tempfile.TemporaryDirectory() as tmp:
+            cmds = [f"ObvCli.Print {path} {tmp}/{key}.txt" for key, path in cases]
+            res = obv("run", *cmds)
+            self.assertIn(res.returncode, (0, 1), res.stdout + res.stderr)
+            same = 0
+            for key, _ in cases:
+                with self.subTest(key=key):
+                    got = Path(tmp, f"{key}.txt").read_bytes()
+                    want = (golden.PRINT_GOLDEN / f"{key}.txt").read_bytes()
+                    self.assertEqual(got, want)
+                    same += 1
+            self.assertEqual(same, len(cases))
+
+    def test_print_command(self) -> None:
+        res = obv("print", "examples/loop.obn")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, (ROOT / "tests/golden/print/examples__loop.txt").read_text(encoding="utf-8"))
+        res = obv("print", "tests/parse_bad/unknown_tag.obn")
+        self.assertEqual(res.returncode, 1)
+        self.assertTrue(res.stderr.startswith("tests/parse_bad/unknown_tag.obn:3:22: error: unknown ASSERT role tag"))
 
 
 if __name__ == "__main__":

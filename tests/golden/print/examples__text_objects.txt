@@ -1,0 +1,117 @@
+MODULE TextObjects;
+(*@ object invariant Text: (self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next) *)
+(*@ object invariant Counter: self.n >= 0 *)
+TYPE
+  Piece = POINTER TO PieceDesc;
+  PieceDesc = RECORD
+  len: INTEGER;
+  next: Piece
+END;
+  Text* = POINTER TO TextDesc;
+  TextDesc* = RECORD
+  trailer: Piece
+END;
+  Counter = POINTER TO CounterDesc;
+  CounterDesc = RECORD
+  n: INTEGER
+END;
+VAR
+  count: Counter;
+PROCEDURE Open*(T: Text);
+VAR
+  Q: Piece;
+BEGIN
+  IF (T # NIL) THEN
+    NEW(Q);
+    Q.len := 0;
+    Q.next := Q;
+    T.trailer := Q;
+  END;
+END Open;
+PROCEDURE OpenWith*(T: Text; len: INTEGER);
+VAR
+  Q: Piece;
+  q: Piece;
+BEGIN
+  IF (T # NIL) THEN
+    NEW(Q);
+    Q.len := 0;
+    NEW(q);
+    q.len := len;
+    q.next := Q;
+    Q.next := q;
+    T.trailer := Q;
+  END;
+END OpenWith;
+PROCEDURE Count*(T: Text): INTEGER;
+VAR
+  p: Piece;
+  n: INTEGER;
+BEGIN
+  n := 0;
+  IF ((T # NIL) & (T.trailer # NIL)) THEN
+    p := T.trailer.next;
+    WHILE (p # T.trailer) DO
+      (*@ decreases: ListLen(p, T.trailer, next)
+          invariant: Reach(p, T.trailer, next) *)
+      IF (n < 1000) THEN
+        INC(n);
+      END;
+      p := p.next;
+    END;
+  END;
+  RETURN n
+END Count;
+PROCEDURE FindPiece*(T: Text; pos: INTEGER; VAR org: INTEGER): INTEGER;
+VAR
+  p: Piece;
+  len: INTEGER;
+BEGIN
+  org := 0;
+  len := 0;
+  IF (((T # NIL) & (T.trailer # NIL)) & (pos >= 0)) THEN
+    p := T.trailer.next;
+    WHILE (((p # T.trailer) & (p.len >= 0)) & (org <= (pos - p.len))) DO
+      (*@ decreases: ListLen(p, T.trailer, next)
+          invariant: (Reach(p, T.trailer, next) & (org >= 0)) *)
+      org := (org + p.len);
+      p := p.next;
+    END;
+    len := p.len;
+  END;
+  RETURN len
+END FindPiece;
+PROCEDURE Inc(c: Counter);
+BEGIN
+  IF ((c # NIL) & (c.n < 1000)) THEN
+    INC(c.n);
+  END;
+END Inc;
+PROCEDURE Dec(c: Counter);
+BEGIN
+  IF ((c # NIL) & (c.n > 0)) THEN
+    DEC(c.n);
+  END;
+END Dec;
+PROCEDURE Up*;
+BEGIN
+  Inc(count);
+END Up;
+PROCEDURE Down*;
+BEGIN
+  Dec(count);
+END Down;
+PROCEDURE Value*: INTEGER;
+VAR
+  v: INTEGER;
+BEGIN
+  v := 0;
+  IF (count # NIL) THEN
+    v := count.n;
+  END;
+  RETURN v
+END Value;
+BEGIN
+  NEW(count);
+  count.n := 0;
+END TextObjects.

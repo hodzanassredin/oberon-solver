@@ -1,0 +1,70 @@
+MODULE SystemMemory;
+IMPORT SYSTEM;
+TYPE
+  Pair* = RECORD
+  a*: INTEGER;
+  b*: INTEGER
+END;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(adr) = x *)
+PROCEDURE Put*(adr: INTEGER; x: INTEGER);
+BEGIN
+  SYSTEM.PUT(adr, x);
+END Put;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(adr) = x *)
+PROCEDURE UsePut*(adr: INTEGER; x: INTEGER);
+BEGIN
+  Put(adr, x);
+END UsePut;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(adr) = x *)
+PROCEDURE RoundTrip*(adr: INTEGER; x: INTEGER);
+VAR
+  y: INTEGER;
+BEGIN
+  SYSTEM.PUT(adr, x);
+  SYSTEM.GET(adr, y);
+  ASSERT((y = x));
+END RoundTrip;
+(*@ requires: TRUE
+    ensures:  SYSTEM.GET(dst) = old SYSTEM.GET(src)
+    ensures:  SYSTEM.GET(dst + 1) = old SYSTEM.GET(src + 1) *)
+PROCEDURE MoveCopy*(src: INTEGER; dst: INTEGER);
+BEGIN
+  SYSTEM.COPY(src, dst, 2);
+END MoveCopy;
+(*@ requires: TRUE
+    ensures:  TRUE *)
+PROCEDURE SizeAndVal*;
+BEGIN
+  ASSERT((SYSTEM.SIZE(INTEGER) = 1));
+  ASSERT((SYSTEM.SIZE(Pair) = 2));
+  ASSERT((SYSTEM.VAL(INTEGER, TRUE) = 1));
+  ASSERT((SYSTEM.VAL(BOOLEAN, 0) = FALSE));
+END SizeAndVal;
+(*@ requires: TRUE
+    ensures:  TRUE *)
+PROCEDURE AddressRoundTrip*(x: INTEGER);
+VAR
+  y: INTEGER;
+BEGIN
+  SYSTEM.PUT(SYSTEM.ADR(x), x);
+  SYSTEM.GET(SYSTEM.ADR(x), y);
+  ASSERT((y = x));
+END AddressRoundTrip;
+(*@ requires: TRUE
+    ensures:  TRUE *)
+PROCEDURE LoopPut*(adr: INTEGER);
+VAR
+  i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE (i < 2) DO
+    ASSERT((i >= 0));
+    SYSTEM.PUT((adr + i), i);
+    i := (i + 1);
+  END;
+END LoopPut;
+BEGIN
+END SystemMemory.

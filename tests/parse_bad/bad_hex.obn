@@ -1,0 +1,3 @@
+MODULE M;
+CONST h = 0FGH;
+END M.

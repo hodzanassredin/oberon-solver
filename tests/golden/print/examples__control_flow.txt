@@ -1,0 +1,83 @@
+MODULE ControlFlow;
+(*@ requires: TRUE
+    ensures:  result >= 0 *)
+PROCEDURE Classify*(x: INTEGER): INTEGER;
+VAR
+  res: INTEGER;
+BEGIN
+  IF ((x >= 0) & (x <= 1)) THEN
+    CASE x OF
+      0:
+        res := 10;
+      | 1:
+        res := 20;
+    END;
+  ELSE
+    res := 30;
+  END;
+  RETURN res
+END Classify;
+(*@ requires: TRUE
+    ensures:  r >= 0 *)
+PROCEDURE BoolCase*(b: BOOLEAN; VAR r: INTEGER);
+BEGIN
+  IF b THEN
+    r := 1;
+  ELSE
+    r := 2;
+  END;
+END BoolCase;
+(*@ requires: TRUE
+    ensures:  y >= 0 *)
+PROCEDURE RangeCase*(x: INTEGER; VAR y: INTEGER);
+BEGIN
+  IF ((x >= 0) & (x <= 19)) THEN
+    CASE x OF
+      0..9:
+        y := 1;
+      | 10..19:
+        y := 2;
+    END;
+  ELSE
+    y := 0;
+  END;
+END RangeCase;
+(*@ requires: n >= 0
+    ensures:  s = ((n * (n + 1)) DIV 2) *)
+PROCEDURE Sum*(n: INTEGER; VAR s: INTEGER);
+VAR
+  i: INTEGER;
+BEGIN
+  s := 0;
+  FOR i := 1 TO n DO
+    ASSERT(((i >= 1) & (i <= (n + 1))));
+    ASSERT((s = (((i - 1) * i) DIV 2)));
+    s := (s + i);
+  END;
+END Sum;
+(*@ requires: n >= 1
+    ensures:  i = n *)
+PROCEDURE CountUp*(n: INTEGER; VAR i: INTEGER);
+BEGIN
+  i := 0;
+  REPEAT
+    (*@ decreases: (n - i) *)
+    ASSERT(((i >= 0) & (i <= n)));
+    i := (i + 1);
+  UNTIL (i >= n);
+END CountUp;
+(*@ requires: n >= 1
+    ensures:  s = ((n * (n + 1)) DIV 2) *)
+PROCEDURE Down*(n: INTEGER; VAR s: INTEGER);
+VAR
+  i: INTEGER;
+BEGIN
+  s := 0;
+  FOR i := n TO 1 BY (-(1)) DO
+    ASSERT(((i >= 0) & (i <= n)));
+    ASSERT((s = (((n * (n + 1)) - (i * (i + 1))) DIV 2)));
+    s := (s + i);
+  END;
+END Down;
+BEGIN
+END ControlFlow.

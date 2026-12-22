@@ -1,0 +1,53 @@
+MODULE Ring;
+CONST
+  Size = 16;
+TYPE
+  Ring* = RECORD
+  data*: ARRAY Size OF INTEGER;
+  head*: INTEGER;
+  count*: INTEGER
+END;
+(*@ requires: (r.count >= 0) & (r.count < Size) & (r.head >= 0) & (r.head < Size)
+    ensures:  r.count = old r.count + 1
+    ensures:  r.head  = old r.head
+    ensures:  r.data[(old r.head + old r.count) MOD Size] = x *)
+PROCEDURE Push*(VAR r: Ring; x: INTEGER);
+VAR
+  tail: INTEGER;
+  oldCount: INTEGER;
+  oldHead: INTEGER;
+BEGIN
+  ASSERT(((r.count >= 0) & (r.count < Size))) (*@ requires *);
+  ASSERT(((r.head >= 0) & (r.head < Size))) (*@ requires *);
+  oldCount := r.count;
+  oldHead := r.head;
+  tail := ((r.head + r.count) MOD Size);
+  ASSERT(((tail >= 0) & (tail < Size)));
+  r.data[tail] := x;
+  r.count := (r.count + 1);
+  ASSERT((r.count = (oldCount + 1))) (*@ ensures *);
+  ASSERT((r.head = oldHead)) (*@ ensures *);
+  ASSERT((r.data[((oldHead + oldCount) MOD Size)] = x)) (*@ ensures *);
+END Push;
+(*@ requires: (r.count > 0) & (r.count <= Size) & (r.head >= 0) & (r.head < Size)
+    ensures:  r.count = old r.count - 1
+    ensures:  r.head = (old r.head + 1) MOD Size
+    ensures:  x = old r.data[old r.head]
+    ensures:  r.data = old r.data *)
+PROCEDURE Pop*(VAR r: Ring; VAR x: INTEGER);
+VAR
+  oldHead: INTEGER;
+  oldCount: INTEGER;
+BEGIN
+  ASSERT(((r.count > 0) & (r.count <= Size))) (*@ requires *);
+  ASSERT(((r.head >= 0) & (r.head < Size))) (*@ requires *);
+  oldHead := r.head;
+  oldCount := r.count;
+  x := r.data[r.head];
+  r.head := ((r.head + 1) MOD Size);
+  r.count := (r.count - 1);
+  ASSERT((r.count = (oldCount - 1))) (*@ ensures *);
+  ASSERT((r.head = ((oldHead + 1) MOD Size))) (*@ ensures *);
+END Pop;
+BEGIN
+END Ring.
