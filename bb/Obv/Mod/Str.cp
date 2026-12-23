@@ -24,12 +24,21 @@ MODULE ObvStr;
 		RETURN n
 	END Len;
 
+	PROCEDURE SafeLen* (n, elemSize: INTEGER): INTEGER;
+	(** длина одномерного массива для NEW в обход ошибки ядра BB64LIN (docs/findings/bb_kernel_sliver.md): блок
+		tsize = (28 + n * elemSize + 23) DIV 16 * 16 = 262096 в свежем кластере оставляет 16-байтовый осколок —
+		Kernel.NewBlock ASSERT 22. Такой длине добавляется 32 байта; строки и буферы кончаются 0X, лишнее не видно *)
+	BEGIN
+		IF (28 + n * elemSize + 23) DIV 16 * 16 = 262096 THEN RETURN n + 32 DIV elemSize END;
+		RETURN n
+	END SafeLen;
+
 	PROCEDURE Sub* (IN s: ARRAY OF CHAR; from, n: INTEGER): Str;
 	(** s[from..from+n) как новая строка. *)
 		VAR r: Str; i: INTEGER;
 	BEGIN
 		ASSERT((from >= 0) & (n >= 0), 20);
-		NEW(r, n + 1);
+		NEW(r, SafeLen(n + 1, 2));
 		FOR i := 0 TO n - 1 DO r[i] := s[from + i] END;
 		r[n] := 0X;
 		RETURN r
@@ -90,7 +99,7 @@ MODULE ObvStr;
 		VAR ns: Str; i: INTEGER;
 	BEGIN
 		IF b.len + 2 > LEN(b.s^) THEN
-			NEW(ns, LEN(b.s^) * 2);
+			NEW(ns, SafeLen(LEN(b.s^) * 2, 2));
 			FOR i := 0 TO b.len - 1 DO ns[i] := b.s[i] END;
 			b.s := ns
 		END;

@@ -1,0 +1,31 @@
+module ScanFill
+pure loop Equal 11:3 [size - i] chosen size - i
+pure loop BadEqual 19:3 [size - i] chosen size - i
+const size: INTEGER = 32
+type Id = ARRAY 32 OF BYTE
+proc Equal [exported] [entry]
+  param a: ARRAY 32 OF BYTE
+  param b: ARRAY 32 OF BYTE
+  result: BOOLEAN
+  local i: INTEGER
+  modifies: 
+  loop WHILE 11:3 invariants 1 decreases (size - i)
+    ghost invariant TRUE
+proc BadEqual [exported] [entry]
+  param a: ARRAY 32 OF BYTE
+  param b: ARRAY 32 OF BYTE
+  result: BOOLEAN
+  local i: INTEGER
+  modifies: 
+  loop WHILE 19:3 invariants 1 decreases (size - i)
+    ghost invariant TRUE
+proc Clear [exported] [entry]
+  param VAR id: ARRAY 32 OF BYTE
+  local i: INTEGER
+  modifies: 
+  loop FOR 26:3 invariants 0
+proc BadClear [exported] [entry]
+  param VAR id: ARRAY 32 OF BYTE
+  local i: INTEGER
+  modifies: 
+  loop FOR 32:3 invariants 0

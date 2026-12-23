@@ -1,0 +1,40 @@
+module ObjInvForall
+pure clause Mem_Add 7 requires: (m # NIL)
+pure clause Mem_Add 10 requires: (v >= 0)
+pure clause Mem_Get 14 requires: (m # NIL)
+pure clause Mem_BadAdd 22 requires: (m # NIL)
+pure clause Mem_BadSet 28 requires: (m # NIL)
+type Item = POINTER Item TO Item^
+type Mem = POINTER Mem TO Mem^
+proc Mem_Add [exported] [entry]
+  param m: Mem
+  param v: INTEGER
+  local it: Item
+  requires: (m # NIL)
+  requires: (v >= 0)
+  modifies: 
+  writes: heap
+  assert 7:13 precondition
+  assert 10:3 precondition
+proc Mem_Get [exported] [entry]
+  param m: Mem
+  result: INTEGER
+  local r: INTEGER
+  requires: (m # NIL)
+  modifies: 
+  assert 14:13 precondition
+  assert 19:3 check
+proc Mem_BadAdd [exported] [entry]
+  param m: Mem
+  param v: INTEGER
+  local it: Item
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 22:13 precondition
+proc Mem_BadSet [exported] [entry]
+  param m: Mem
+  requires: (m # NIL)
+  modifies: 
+  writes: heap
+  assert 28:13 precondition

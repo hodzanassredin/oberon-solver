@@ -18,3 +18,10 @@
    FromHex: i in 0..31 of id). *)
 (*@ procedure PutByte
       requires: (i >= 0) & (i < LEN(b)) *)
+
+(* Equal/Clear: contracts of tests/cp_real/stubs/CasHash.def (used by CasStore), proved here
+   on the real bodies (scan/fill loop invariants, ADR 0012 item 52). *)
+(*@ procedure Equal
+      ensures: result = (FORALL k: (k >= 0) & (k < size) -> (a[k] = b[k])) *)
+(*@ procedure Clear
+      ensures: FORALL k: (k >= 0) & (k < size) -> (id[k] = 0) *)

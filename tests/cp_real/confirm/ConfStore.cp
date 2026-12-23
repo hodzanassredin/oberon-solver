@@ -22,4 +22,33 @@ MODULE ConfStore;
 		m.Put(d, n, id, res); Int("after block 2: blocks = ", m.blocks); Int("after block 2: bytes = ", m.bytes)
 	END BytesWrap;
 
+	(** ValidRef принимает имя без 0X (ветка i = LEN(name)), а CasRef копирует его как строку: r.name := name$ читает
+		за концом name до первого 0X в соседней памяти (BlackBox не проверяет границу источника $). Имя "abc" в
+		ARRAY 3 OF CHAR, за ним в записи — поле tail "XYZ": сохранённая ссылка называется не "abc".
+		Контроль RefOk — то же имя с 0X (ARRAY 4). *)
+	PROCEDURE Name (IN label, s: ARRAY OF CHAR);
+	BEGIN
+		Console.WriteStr(label); Console.WriteStr(s); Console.WriteLn
+	END Name;
+
+	PROCEDURE RefNoZero*;
+		VAR r: RECORD a: ARRAY 3 OF CHAR; tail: ARRAY 4 OF CHAR END; m: CasStore.Mem; o, n, id: CasHash.Id; res: INTEGER;
+	BEGIN
+		r.a[0] := "a"; r.a[1] := "b"; r.a[2] := "c"; r.tail := "XYZ";
+		IF CasStore.ValidRef(r.a) THEN Name("ValidRef: ", "TRUE") ELSE Name("ValidRef: ", "FALSE") END;
+		Int("LEN(name$) = ", LEN(r.a$));
+		m := CasStore.NewMem(); CasHash.Clear(o); n := o; n[0] := 7;
+		IF m.CasRef(r.a, o, n, res) THEN Name("CasRef: ", "TRUE") END;
+		m.GetRef("abc", id, res); Int("GetRef(abc) id[0] = ", id[0])
+	END RefNoZero;
+
+	PROCEDURE RefOk*;
+		VAR a: ARRAY 4 OF CHAR; m: CasStore.Mem; o, n, id: CasHash.Id; res: INTEGER;
+	BEGIN
+		a := "abc";
+		m := CasStore.NewMem(); CasHash.Clear(o); n := o; n[0] := 7;
+		IF m.CasRef(a, o, n, res) THEN Name("CasRef: ", "TRUE") END;
+		m.GetRef("abc", id, res); Int("GetRef(abc) id[0] = ", id[0])
+	END RefOk;
+
 END ConfStore.

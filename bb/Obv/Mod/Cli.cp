@@ -22,6 +22,9 @@ MODULE ObvCli;
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
 		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower;
 
+	CONST
+		rlimitPerMs = 2000;	(* единиц :rlimit z3 на мс срока запроса (ADR 0012 п. 53; z3 4.8.12 — около 1–2 млн в секунду) *)
+
 	VAR
 		engine: ObvEngine.Engine;	(* движок доказательств verify (M7); NIL — --safety, --bitvec, --smt *)
 		agentCmd: ObvStr.Str;	(* --agent-cmd (файлом от bin/obv), NIL — встроенный агент *)
@@ -370,12 +373,14 @@ MODULE ObvCli;
 	(* _solve_obligation по всем обязательствам отчёта; движок доказательств — если engine # NIL
 		(не --safety и не --bitvec) и в построителе нет абстракций *)
 		VAR j, k, st, est: INTEGER; o: ObvVc.Obligation; sel, exact, descs: ObvAst.Names; cand: BOOLEAN; reason, d: ObvStr.Str;
-			b: ObvStr.Builder; start: LONGINT;
+			b: ObvStr.Builder; start, q0: LONGINT;
 	BEGIN
-		start := ObvVc.Now();
+		start := ObvVc.Now(); q0 := ObvSmt.queries;
 		FOR j := 0 TO rep.obligations.len - 1 DO
 			o := rep.obligations.Get(j)(ObvVc.Obligation);
 			IF o.forced # NIL THEN o.SetStatus(ObvSmt.unknown)
+			ELSIF ObvVc.QueryOver(q0) THEN	(* --query-budget: остаток процедуры — unknown (детерминированно) *)
+				o.SetResult(ObvSmt.unknown, FALSE, ObvStr.New("query budget exhausted (--query-budget)"))
 			ELSIF ObvVc.OverBudget(start) THEN	(* --budget/--deadline: остаток процедуры — unknown *)
 				o.SetResult(ObvSmt.unknown, FALSE, ObvStr.New("time budget exhausted (--budget/--deadline)"))
 			ELSIF (engine # NIL) & (rep.builder.abstractions.len = 0) THEN SolveWithEngine(rep, o, solver)
@@ -710,7 +715,7 @@ MODULE ObvCli;
 		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st, unroll, k: INTEGER; overflow, smt, pure: BOOLEAN;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
 			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
-			budget, deadline: INTEGER;
+			budget, deadline, qbudget: INTEGER; wall: BOOLEAN;
 			certify: BOOLEAN; cvc5, carcara, certDir: ARRAY 2048 OF CHAR;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
@@ -719,7 +724,7 @@ MODULE ObvCli;
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; SetDialect(FALSE);
-		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0);
+		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; wall := FALSE;
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--safety" THEN safety := TRUE
@@ -744,6 +749,8 @@ MODULE ObvCli;
 			ELSIF tok = "--reasons" THEN showReasons := TRUE
 			ELSIF tok = "--budget" THEN Token(par, i, tok); IF ~Nat(tok, budget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--deadline" THEN Token(par, i, tok); IF ~Nat(tok, deadline) THEN ObvRun.SetStatus(2); RETURN END
+			ELSIF tok = "--query-budget" THEN Token(par, i, tok); IF ~Nat(tok, qbudget) THEN ObvRun.SetStatus(2); RETURN END
+			ELSIF tok = "--wall-timeouts" THEN wall := TRUE	(* сроки z3 по часам, как до ADR 0012 п. 53 *)
 			ELSIF tok = "--certify" THEN certify := TRUE
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
 			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
@@ -777,13 +784,14 @@ MODULE ObvCli;
 			out.Char(0AX); st := 2
 		ELSIF ReadText(in, src) THEN
 			ObvSmt.SetBitvec(bitvecWidth); ObvVc.SetBitvec(bitvecWidth > 0);
+			IF ~smt & ~wall THEN ObvSmt.rlimitPerMs := rlimitPerMs END;	(* сроки z3 — счётчиком ресурсов (ADR 0012 п. 53) *)
 			IF safety THEN
-				ObvVc.SetBudget(budget, deadline);
+				ObvVc.SetBudget(budget, deadline); ObvVc.gQueryBudget := qbudget;
 				st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out);
-				ObvVc.SetBudget(0, 0)
+				ObvVc.SetBudget(0, 0); ObvVc.gQueryBudget := 0
 			ELSE st := VerifySource(src, name, overflow, smt, pure, stubs, layers, out)
 			END;
-			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE)
+			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE); ObvSmt.rlimitPerMs := 0
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		bytes := ObvBuf.New(); out.Encode(bytes);

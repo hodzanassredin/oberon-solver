@@ -1,0 +1,10 @@
+  Mem_Put
+    UNKNOWN tests/cp_real/CasStore.cp:114:2  module invariant not re-established
+    UNKNOWN tests/cp_real/CasStore.cp:123:9  module invariant not re-established
+    UNKNOWN tests/cp_real/CasStore.cp:124:4  INTEGER overflow
+    UNKNOWN tests/cp_real/CasStore.cp:124:19  INTEGER overflow
+  Mem_Get
+    UNKNOWN tests/cp_real/CasStore.cp:135:11  NIL dereference
+  Mem_CasRef
+    UNKNOWN tests/cp_real/CasStore.cp:171:41  string is 0X-terminated
+Total: 137 proved, 0 failed, 6 unknown

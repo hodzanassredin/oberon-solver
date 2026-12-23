@@ -1,0 +1,8 @@
+(*@ procedure Equal
+      ensures: result = (FORALL k: (k >= 0) & (k < size) -> (a[k] = b[k])) *)
+(*@ procedure BadEqual
+      ensures: result = (FORALL k: (k >= 0) & (k < size) -> (a[k] = b[k])) *)
+(*@ procedure Clear
+      ensures: FORALL k: (k >= 0) & (k < size) -> (id[k] = 0) *)
+(*@ procedure BadClear
+      ensures: FORALL k: (k >= 0) & (k < size) -> (id[k] = 0) *)

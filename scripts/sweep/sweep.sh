@@ -6,7 +6,8 @@ set -eu
 S="$REPO/scripts/sweep"
 JOBS="${JOBS:-16}"; TMO="${TMO:-180}"; TMO2="${TMO2:-600}"
 # --budget/--deadline (ADR 0012 п. 33): частичный итог модуля раньше внешнего тайм-аута; SWEEP_BUDGET=0 — без них
-budget() { [ "${SWEEP_BUDGET:-1}" = 0 ] && return; echo "--budget $(( $1 / 6 )) --deadline $(( $1 * 85 / 100 ))"; }
+# основной бюджет — детерминированный --query-budget (ADR 0012 п. 53), --budget/--deadline по часам — страховка
+budget() { [ "${SWEEP_BUDGET:-1}" = 0 ] && return; echo "--query-budget ${SWEEP_QUERIES:-2000} --budget $(( $1 / 3 )) --deadline $(( $1 * 85 / 100 ))"; }
 mkdir -p "$SWEEP_OUT/out"
 stages="${*:-snapshot list stubs check verify rerun report}"
 for st in $stages; do

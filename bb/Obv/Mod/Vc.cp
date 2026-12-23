@@ -32,8 +32,12 @@ MODULE ObvVc;
 		memoryVar = "$memory";
 		resultVar = "$result";
 		maxInlineDepth = 8; inlineBudget = 1000; maxInlinedCalleeSize = 300;	(* verifier.py *)
-		maxHoudiniSteps = 6; houdiniSeconds = 25;
-		cpHoudiniSeconds = 100;	(* --dialect cp: Of в CasHash встраивает Compress трижды, 25 с не хватало на поздние циклы *)
+		maxHoudiniSteps = 6;
+		(* бюджет Houdini процедуры (ADR 0012 п. 53) — число запросов к решателю, а не время: вердикт не зависит от
+			загрузки машины. Время — только страховка (houdiniSeconds/cpHoudiniSeconds): по ней циклы остаются без
+			выведенных инвариантов (вердикт слабее, не неверный) *)
+		houdiniQueries = 1500; cpHoudiniQueries = 6000;	(* CP: Of в CasHash встраивает Compress трижды *)
+		houdiniSeconds = 100; cpHoudiniSeconds = 600;
 		houdiniQueryMs = 2000; houdiniMaxDepth = 2;
 		returnFactMaxSize = 300;
 		heapPrefix = "$heap:";
@@ -147,7 +151,7 @@ MODULE ObvVc;
 			(* --safety (ADR 0009) *)
 			safety, assumeTerm, houdini: BOOLEAN;
 			unroll, inlineSpent, houdiniDepth: INTEGER;
-			houdiniStart: LONGINT;
+			houdiniStart, houdiniQ0: LONGINT;
 			inlineStack: A.List;	(* of T.Name *)
 			callSites: A.List;	(* of Pos *)
 			root: C.ProcInfo;
@@ -189,6 +193,9 @@ MODULE ObvVc;
 		gGenDeadline: LONGINT;	(* построение условий — до 60% срока: остальное на решение *)
 		gInferDeadline: LONGINT;	(* вывод «result # NIL» (InferReturnFacts) — до 30% срока: CtlExcel9 — тысячи функций *)
 		gProcStart: LONGINT;
+		gQueryBudget*: INTEGER;	(** --query-budget N (ADR 0012 п. 53): запросов к решателю на процедуру (построение условий
+			и решение — порознь), 0 — нет; детерминированная замена --budget, который остаётся страховкой по времени *)
+		gProcQ0: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
 
@@ -228,6 +235,12 @@ MODULE ObvVc;
 		now := Services.Ticks();
 		RETURN (gBudgetMs > 0) & (now - start > gBudgetMs) OR (gDeadline > 0) & (now > gDeadline)
 	END OverBudget;
+
+	PROCEDURE QueryOver* (q0: LONGINT): BOOLEAN;
+	(** --query-budget: с отметки q0 (ObvSmt.queries) запросов больше бюджета *)
+	BEGIN
+		RETURN (gQueryBudget > 0) & (S.queries - q0 > gQueryBudget)
+	END QueryOver;
 
 	PROCEDURE PastDeadline* (): BOOLEAN;
 	BEGIN
@@ -1796,6 +1809,24 @@ MODULE ObvVc;
 			New("array bounds"))
 	END AddBounds;
 
+	PROCEDURE^ (v: Verifier) FreshQ (): Str, NEW;
+
+	PROCEDURE (v: Verifier) StrEquality (a, b: ArrVal): Str, NEW;
+	(* CP: сравнение массивов CHAR — сравнение строк до 0X, длины массивов не важны (ADR 0012 п. 52): есть n, где
+		обе строки кончаются (0X) и до n совпадают. Прежнее «LEN и все элементы равны» было ложным для r.name = name
+		при LEN(r.name) # LEN(name): путь «равны» становился недостижимым. *)
+		VAR n, j: Str; s: Builder;
+	BEGIN
+		n := v.FreshQ(); j := v.FreshQ();
+		s := ObvStr.NewBuilder(); s.Add("(exists (("); s.AddStr(n); s.Add(" Int)) (and (<= 0 "); s.AddStr(n); s.Add(") (< ");
+		s.AddStr(n); s.Char(" "); s.AddStr(a.length); s.Add(") (< "); s.AddStr(n); s.Char(" "); s.AddStr(b.length);
+		s.Add(") (= (select "); s.AddStr(a.term); s.Char(" "); s.AddStr(n); s.Add(") 0) (= (select "); s.AddStr(b.term); s.Char(" ");
+		s.AddStr(n); s.Add(") 0) (forall (("); s.AddStr(j); s.Add(" Int)) (=> (and (<= 0 "); s.AddStr(j); s.Add(") (< "); s.AddStr(j);
+		s.Char(" "); s.AddStr(n); s.Add(")) (= (select "); s.AddStr(a.term); s.Char(" "); s.AddStr(j); s.Add(") (select ");
+		s.AddStr(b.term); s.Char(" "); s.AddStr(j); s.Add("))))))");
+		RETURN s.Done()
+	END StrEquality;
+
 	PROCEDURE (v: Verifier) ValueEquality (a, b: Value; e: A.Expr): Str, NEW;
 		VAR n: Names; fl: A.List; i: INTEGER; f: T.Field;
 	BEGIN
@@ -2702,6 +2733,40 @@ MODULE ObvVc;
 		RETURN res
 	END EvalSpecFunction;
 
+	PROCEDURE (v: Verifier) EvalStrCopy (e: A.UnOp; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* CP s$ (ADR 0012 п. 52): строка s до 0X — массив CHAR длины strlen(s) + 1 с первыми элементами s; s: POINTER TO
+		ARRAY — s^ с проверкой NIL. Обязательство «0X в пределах LEN(s)» (иначе BlackBox трапит), strlen — свежее n:
+		s[n] = 0X, s[0..n-1] # 0X. Копия r := s$ — присваивание открытого массива: n + 1 <= LEN(r), хвост r прежний. *)
+		VAR val: Value; arr: ArrVal; n, k, j, goal, facts: Str; b: Builder;
+	BEGIN
+		val := v.Eval(e.operand, env, asm, c);
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF (val IS Scalar) & (val.type IS T.Pointer) & (val.type(T.Pointer).arr # NIL) THEN
+			IF c.emit THEN v.NilCheck(val(Scalar).term, e.line, e.col, asm, TRUE) END;
+			val := v.ArrayOf(env, val.type(T.Pointer), val(Scalar).term, asm);
+			IF ~Ok() THEN RETURN Dummy() END
+		END;
+		IF ~(val IS ArrVal) OR (val(ArrVal).cols # NIL) OR ~T.IsPrimKind(val.type(T.Array).elem, T.char) THEN
+			Fail("'$' needs an array of CHAR", e.line, e.col); RETURN Dummy()
+		END;
+		arr := val(ArrVal);
+		k := v.FreshQ();
+		b := ObvStr.NewBuilder(); b.Add("(exists (("); b.AddStr(k); b.Add(" Int)) (and (<= 0 "); b.AddStr(k); b.Add(") (< ");
+		b.AddStr(k); b.Char(" "); b.AddStr(arr.length); b.Add(") (= (select "); b.AddStr(arr.term); b.Char(" "); b.AddStr(k);
+		b.Add(") 0)))"); goal := b.Done();
+		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_strlen"); n := v.b.Declare(b.Done()^, "Int");
+		j := v.FreshQ();
+		b := ObvStr.NewBuilder(); b.Add("(and (<= 0 "); b.AddStr(n); b.Add(") (< "); b.AddStr(n); b.Char(" "); b.AddStr(arr.length);
+		b.Add(") (= (select "); b.AddStr(arr.term); b.Char(" "); b.AddStr(n); b.Add(") 0) (forall (("); b.AddStr(j);
+		b.Add(" Int)) (=> (and (<= 0 "); b.AddStr(j); b.Add(") (< "); b.AddStr(j); b.Char(" "); b.AddStr(n); b.Add(")) (not (= (select ");
+		b.AddStr(arr.term); b.Char(" "); b.AddStr(j); b.Add(") 0)))))"); facts := b.Done();
+		IF c.emit & ~(v.safety & v.assumeTerm) THEN v.AddObligation(e.line, e.col, asm, goal, New("string is 0X-terminated")) END;
+		IF c.emit THEN asm.Add(goal); asm.Add(facts)	(* после проверки (или --assume-terminated-strings) *)
+		ELSE asm.Add(S.App("=>", goal, facts))	(* без проверки: свойства n — только для строки с 0X *)
+		END;
+		RETURN NewArr(arr.term, Cat("(+ ", n^, " 1)", "", ""), T.NewArray(TRUE, 0, arr.type(T.Array).elem))
+	END EvalStrCopy;
+
 	PROCEDURE (v: Verifier) FreshQ (): Str, NEW;
 		VAR b: Builder; n: Str;
 	BEGIN
@@ -2712,7 +2777,8 @@ MODULE ObvVc;
 	END FreshQ;
 
 	PROCEDURE (v: Verifier) EvalQuant (e: A.QuantExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
-		VAR q: Names; env2, old2: Map; i, j: INTEGER; val: Value; dom, body, term: Str; c2: Ctx; b: Builder;
+		VAR q, asm2, local, toks: Names; env2, old2, qs: Map; i, j, nd: INTEGER; val: Value; dom, body, term: Str; c2: Ctx; b: Builder;
+			bound: BOOLEAN;
 	BEGIN
 		IF e.vars.len = 0 THEN Fail("quantifier bound variables must be distinct and non-empty", e.line, e.col); RETURN Dummy() END;
 		FOR i := 0 TO e.vars.len - 1 DO
@@ -2728,8 +2794,22 @@ MODULE ObvVc;
 			env2.Put(e.vars.Get(i)^, val); IF old2 # NIL THEN old2.Put(e.vars.Get(i)^, val) END
 		END;
 		c2 := CopyCx(c); c2.emit := FALSE; c2.old := old2;
-		dom := RequireBool(v.Eval(e.domain, env2, asm, c2), e.domain);
-		body := RequireBool(v.Eval(e.body, env2, asm, c2), e.body);
+		(* факты, порождённые вычислением домена и тела (диапазоны прочитанных значений, рамки кучи), с переменной
+			квантора — под квантор (посылкой), остальные — в допущения: связанная q_N не выходит наружу *)
+		asm2 := CopyNames(asm); nd := v.b.decls.Count();
+		dom := RequireBool(v.Eval(e.domain, env2, asm2, c2), e.domain);
+		body := RequireBool(v.Eval(e.body, env2, asm2, c2), e.body);
+		local := A.NewNames(); qs := ObvMap.New(); FOR i := 0 TO q.len - 1 DO qs.Put(q.Get(i)^, NIL) END;
+		FOR i := asm.len TO asm2.len - 1 DO
+			toks := A.NewNames(); Tokens(asm2.Get(i), toks); bound := FALSE;
+			FOR j := 0 TO toks.len - 1 DO IF qs.Has(toks.Get(j)^) THEN bound := TRUE END END;
+			IF bound THEN local.Add(asm2.Get(i)) ELSE asm.Add(asm2.Get(i)) END
+		END;
+		IF (local.len > 0) & (v.b.decls.Count() # nd) THEN
+			(* свежая константа, определённая через q_N (Shorten, ASH), снаружи квантора смысла не имеет *)
+			Fail("quantifier body needs an auxiliary definition over the bound variable (not supported)", e.line, e.col); RETURN Dummy()
+		END;
+		FOR i := local.len - 1 TO 0 BY -1 DO dom := S.App("and", local.Get(i), dom) END;
 		IF e.kind^ = "forall" THEN term := S.App("=>", dom, body) ELSE term := S.App("and", dom, body) END;
 		FOR i := q.len - 1 TO 0 BY -1 DO
 			b := ObvStr.NewBuilder(); b.Char("("); b.AddStr(e.kind); b.Add(" (("); b.AddStr(q.Get(i)); b.Add(" Int)) ");
@@ -2870,7 +2950,11 @@ MODULE ObvVc;
 			a := RequireBool(l, e.left); b := RequireBool(r, e.right);
 			RETURN NewScalar(S.Or2(S.Not(a), b), T.boolT)
 		ELSIF (op^ = "=") OR (op^ = "#") THEN
-			eq := v.ValueEquality(l, r, e);
+			IF cpDialect & (l IS ArrVal) & (r IS ArrVal) & (l(ArrVal).cols = NIL) & (r(ArrVal).cols = NIL)
+				& T.IsPrimKind(l.type(T.Array).elem, T.char) & T.IsPrimKind(r.type(T.Array).elem, T.char) THEN
+				eq := v.StrEquality(l(ArrVal), r(ArrVal))	(* s = t в коде CP — сравнение строк, не массивов *)
+			ELSE eq := v.ValueEquality(l, r, e)
+			END;
 			IF op^ = "#" THEN eq := S.Not(eq) END;
 			RETURN NewScalar(eq, T.boolT)
 		ELSIF (op^ = "<") OR (op^ = "<=") OR (op^ = ">") OR (op^ = ">=") THEN
@@ -3331,6 +3415,11 @@ MODULE ObvVc;
 			name := e.callee(A.Ident).name;
 			IF name^ = "LEN" THEN
 				IF e.args.len # 1 THEN Fail("LEN expects exactly one argument", e.line, e.col); RETURN Dummy() END;
+				IF (e.args.Get(0) IS A.UnOp) & (e.args.Get(0)(A.UnOp).op^ = "$") THEN	(* LEN(s$) — число знаков до 0X *)
+					val := v.EvalStrCopy(e.args.Get(0)(A.UnOp), env, asm, c);
+					IF ~Ok() THEN RETURN Dummy() END;
+					RETURN NewScalar(Cat("(- ", val(ArrVal).length^, " 1)", "", ""), T.intT)
+				END;
 				val := v.Eval(e.args.Get(0)(A.Expr), env, asm, c);
 				IF ~Ok() THEN RETURN Dummy() END;
 				IF ArrayPtr(val) THEN	(* LEN(p) = LEN(p^) *)
@@ -3364,6 +3453,7 @@ MODULE ObvVc;
 			IF ptp # NIL THEN RETURN v.IndirectInExpr(e, ptp, env, asm, c) END;
 			RETURN v.UserCall(e, env, asm, c)
 		| e: A.UnOp DO
+			IF e.op^ = "$" THEN RETURN v.EvalStrCopy(e, env, asm, c) END;
 			val := v.Eval(e.operand, env, asm, c);
 			IF ~Ok() THEN RETURN Dummy() END;
 			IF (e.op^ = "-") & (Kind(val) = T.set) THEN RETURN NewScalar(Cat("(bvnot ", val(Scalar).term^, ")", "", ""), T.setT) END;
@@ -3910,6 +4000,20 @@ MODULE ObvVc;
 		hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END
 	END AddHeap;
 
+	PROCEDURE ImportFrame (callee: C.ProcInfo; out: Map);
+	(* куча, которую трогает вызов импорта: без контракта — вся (обратный вызов модуля), со контрактом заглушки — только
+		карты импортных типов, как HavocImportedState (ADR 0012 п. 52: рамка цикла с CasHash.Equal) *)
+		VAR i: INTEGER; key: Str; hk: Names;
+	BEGIN
+		IF cpDialect & ~callee.opaque & (callee.contract # NIL)
+			& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)) THEN
+			FOR i := 0 TO layout.keyList.len - 1 DO
+				key := layout.keyList.Get(i); IF layout.imported.Has(key^) THEN out.Put(key^, NIL) END
+			END
+		ELSE hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END
+		END
+	END ImportFrame;
+
 	PROCEDURE SystemName (callee: A.Expr): Str;
 	(* system_callee_name *)
 	BEGIN
@@ -3946,7 +4050,7 @@ MODULE ObvVc;
 		VAR i: INTEGER;
 	BEGIN
 		IF callee.isImported THEN
-			C.InclKeys(out, v.m.importedVars); v.AddHeap(out);
+			C.InclKeys(out, v.m.importedVars); ImportFrame(callee, out);
 			IF cpDialect & (callee.opaque OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 				C.InclKeys(out, v.m.globals); v.AddMemory(out)	(* обратный вызов модуля и память, ср. HavocImportedState *)
@@ -3984,7 +4088,7 @@ MODULE ObvVc;
 			x := mv.v.m.procs.Get(e.callee(A.Ident).name^);
 			IF x # NIL THEN
 				callee := x(C.ProcInfo);
-				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.AddHeap(mv.out) END;
+				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); ImportFrame(callee, mv.out) END;
 				IF callee.isImported & cpDialect & (callee.opaque OR (callee.contract # NIL)
 					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out)
@@ -4871,6 +4975,7 @@ MODULE ObvVc;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
 		IF gSafety & (OverBudget(gProcStart) OR (gGenDeadline > 0) & (Services.Ticks() > gGenDeadline)) THEN Fail("time budget exhausted (--budget/--deadline)", s.line, s.col); RETURN A.NewList() END;
+		IF gSafety & QueryOver(gProcQ0) THEN Fail("query budget exhausted (--query-budget)", s.line, s.col); RETURN A.NewList() END;
 		WITH s: A.Assign DO
 			lit := v.AsStringLiteral(s.value, st.env, FALSE);
 			IF (lit = NIL) & (s.value IS A.Ident) THEN
@@ -5506,6 +5611,7 @@ MODULE ObvVc;
 		IF e = NIL THEN RETURN TRUE END;
 		WITH e: A.Ident DO RETURN TRUE
 		| e: A.IntLit DO RETURN TRUE
+		| e: A.CharLit DO RETURN TRUE
 		| e: A.Field DO RETURN CandSafe(e.base)
 		| e: A.Deref DO RETURN CandSafe(e.base)
 		| e: A.Index DO RETURN CandSafe(e.base) & CandSafe(e.index)
@@ -5619,6 +5725,9 @@ MODULE ObvVc;
 		RETURN b.Done()
 	END SnapPrefix;
 
+	PROCEDURE^ (v: Verifier) ScanCandidates (s: A.While; mod: Map; x, x0: Str; step: LONGINT; out: A.List), NEW;
+	PROCEDURE^ (v: Verifier) FillCandidates (s: A.While; mod: Map; x, x0: Str; step: LONGINT; out: A.List), NEW;
+
 	PROCEDURE (v: Verifier) CounterCandidates (s: A.While; st: State; out: A.List), NEW;
 	(** счётчики с постоянным шагом в теле (на верхнем уровне): x >= x0 / x <= x0 и для пар
 		cy * (x - x0) = cx * (y - y0); x0 — значение на входе в абстракцию (снимок $lent_… в st.env,
@@ -5640,6 +5749,12 @@ MODULE ObvVc;
 			st.env.Put(snap.Get(i)^, st.env.Get(names.Get(i)^))
 		END;
 		FOR i := 0 TO n - 1 DO
+			IF (ABS(steps[i]) = 1) & (v.p.contract # NIL) & (v.p.contract.ensures.len > 0) THEN
+				(* кванторные кандидаты — только под постусловие: FORALL в допущениях лишает z3 модели (sat -> unknown),
+					и FAIL прочих процедур становились UNKNOWN (CryptoBase64) *)
+				v.ScanCandidates(s, v.ModifiedVars(s.body), names.Get(i), snap.Get(i), steps[i], out);
+				v.FillCandidates(s, v.ModifiedVars(s.body), names.Get(i), snap.Get(i), steps[i], out)
+			END;
 			IF steps[i] > 0 THEN e := NewBin(">=", NewIdent(names.Get(i)^, L, C), NewIdent(snap.Get(i)^, L, C), L, C)
 			ELSE e := NewBin("<=", NewIdent(names.Get(i)^, L, C), NewIdent(snap.Get(i)^, L, C), L, C)
 			END;
@@ -5653,6 +5768,104 @@ MODULE ObvVc;
 		END
 	END CounterCandidates;
 
+	PROCEDURE SubstId (e: A.Expr; IN name: ARRAY OF CHAR; by: A.Expr): A.Expr;
+	(* копия выражения-кандидата (CandSafe) с заменой имени name на by *)
+		VAR f: A.Field; ix: A.Index; d: A.Deref; ce: A.CallExpr; i: INTEGER;
+	BEGIN
+		WITH e: A.Ident DO IF e.name^ = name THEN RETURN by END; RETURN e
+		| e: A.Field DO NEW(f); f^ := e^; f.base := SubstId(e.base, name, by); RETURN f
+		| e: A.Deref DO NEW(d); d^ := e^; d.base := SubstId(e.base, name, by); RETURN d
+		| e: A.Index DO NEW(ix); ix^ := e^; ix.base := SubstId(e.base, name, by); ix.index := SubstId(e.index, name, by); RETURN ix
+		| e: A.BinOp DO RETURN A.NewBinOp(e.op, SubstId(e.left, name, by), SubstId(e.right, name, by), e.line, e.col)
+		| e: A.UnOp DO RETURN A.NewUnOp(e.op, SubstId(e.operand, name, by), e.line, e.col)
+		| e: A.CallExpr DO
+			NEW(ce); ce^ := e^; ce.args := A.NewList();
+			FOR i := 0 TO e.args.len - 1 DO ce.args.Add(SubstId(e.args.Get(i)(A.Expr), name, by)) END;
+			RETURN ce
+		ELSE RETURN e
+		END
+	END SubstId;
+
+	PROCEDURE (v: Verifier) ScanCandidates (s: A.While; mod: Map; x, x0: Str; step: LONGINT; out: A.List), NEW;
+	(** поиск по массиву (ADR 0012 п. 52): конъюнкт P(x) условия цикла, где x — счётчик с шагом +-1, а прочие
+		изменяемые в теле в P не входят, верен на всех пройденных: FORALL k: x0 <= k < x -> P(k) (шаг -1: x < k <= x0).
+		Так CasHash.Equal: WHILE (i < size) & (a[i] = b[i]) — FORALL k: 0 <= k < i -> a[k] = b[k]. *)
+		VAR parts: A.List; i, j: INTEGER; p, dom, k: A.Expr; fi: Map; keys: Names; ok: BOOLEAN; q: A.QuantExpr; ln, cl: INTEGER;
+	BEGIN
+		parts := A.NewList(); Conj(s.cond, parts); ln := s.line; cl := s.col;
+		FOR i := 0 TO parts.len - 1 DO
+			p := parts.Get(i)(A.Expr);
+			IF CandSafe(p) & ~((p IS A.BinOp) & ((p(A.BinOp).left IS A.Ident) OR (p(A.BinOp).right IS A.Ident))) THEN
+				fi := ObvPure.FreeIdents(p); keys := C.Keys(fi); ok := fi.Has(x^);
+				IF ok THEN
+					ok := TRUE;
+					FOR j := 0 TO keys.len - 1 DO IF mod.Has(keys.Get(j)^) & (keys.Get(j)^ # x^) THEN ok := FALSE END END
+				END;
+				IF ok THEN
+					k := NewIdent("$scan", ln, cl);
+					IF step > 0 THEN
+						dom := NewBin("&", NewBin(">=", k, NewIdent(x0^, ln, cl), ln, cl), NewBin("<", k, NewIdent(x^, ln, cl), ln, cl), ln, cl)
+					ELSE
+						dom := NewBin("&", NewBin(">", k, NewIdent(x^, ln, cl), ln, cl), NewBin("<=", k, NewIdent(x0^, ln, cl), ln, cl), ln, cl)
+					END;
+					NEW(q); A.SetPos(q, ln, cl); q.kind := New("forall"); q.vars := A.NewNames(); q.vars.Add(New("$scan"));
+					q.domain := dom; q.body := SubstId(p, x^, k);
+					v.AddCand(out, q, s, "scan");
+					(* то же от 0: развёрнутые итерации до абстракции (снимок x0 — после них) *)
+					k := NewIdent("$scan", ln, cl);
+					IF step > 0 THEN
+						dom := NewBin("&", NewBin(">=", k, IntLitAt(0, ln, cl), ln, cl), NewBin("<", k, NewIdent(x^, ln, cl), ln, cl), ln, cl)
+					ELSE
+						dom := NewBin("&", NewBin(">", k, NewIdent(x^, ln, cl), ln, cl), NewBin("<=", k, IntLitAt(0, ln, cl), ln, cl), ln, cl)
+					END;
+					NEW(q); A.SetPos(q, ln, cl); q.kind := New("forall"); q.vars := A.NewNames(); q.vars.Add(New("$scan"));
+					q.domain := dom; q.body := SubstId(p, x^, k);
+					v.AddCand(out, q, s, "scan")
+				END
+			END
+		END
+	END ScanCandidates;
+
+	PROCEDURE (v: Verifier) FillCandidates (s: A.While; mod: Map; x, x0: Str; step: LONGINT; out: A.List), NEW;
+	(** заполнение массива (ADR 0012 п. 52): оператор тела верхнего уровня a[x] := E, x — счётчик с шагом +-1, E не
+		зависит от изменяемых в теле: FORALL k: x0 <= k < x -> a[k] = E (шаг -1: x < k <= x0). CasHash.Clear. *)
+		VAR i, j: INTEGER; st: A.Stmt; a: A.Assign; ix: A.Index; fi: Map; keys: Names; ok: BOOLEAN; q: A.QuantExpr;
+			k, dom: A.Expr; ln, cl: INTEGER;
+	BEGIN
+		ln := s.line; cl := s.col;
+		FOR i := 0 TO s.body.len - 1 DO
+			st := s.body.Get(i)(A.Stmt);
+			IF (st IS A.Assign) & (st(A.Assign).target IS A.Index) THEN
+				a := st(A.Assign); ix := a.target(A.Index);
+				IF (ix.base IS A.Ident) & (ix.index IS A.Ident) & (ix.index(A.Ident).name^ = x^) & CandSafe(a.value) THEN
+					fi := ObvPure.FreeIdents(a.value); keys := C.Keys(fi); ok := TRUE;
+					FOR j := 0 TO keys.len - 1 DO IF mod.Has(keys.Get(j)^) THEN ok := FALSE END END;
+					IF ok THEN
+						k := NewIdent("$scan", ln, cl);
+						IF step > 0 THEN
+							dom := NewBin("&", NewBin(">=", k, NewIdent(x0^, ln, cl), ln, cl), NewBin("<", k, NewIdent(x^, ln, cl), ln, cl), ln, cl)
+						ELSE
+							dom := NewBin("&", NewBin(">", k, NewIdent(x^, ln, cl), ln, cl), NewBin("<=", k, NewIdent(x0^, ln, cl), ln, cl), ln, cl)
+						END;
+						NEW(q); A.SetPos(q, ln, cl); q.kind := New("forall"); q.vars := A.NewNames(); q.vars.Add(New("$scan"));
+						q.domain := dom; q.body := NewBin("=", SubstId(ix, x^, k), a.value, ln, cl);
+						v.AddCand(out, q, s, "fill");
+					(* то же от 0: развёрнутые итерации до абстракции (снимок x0 — после них) *)
+					k := NewIdent("$scan", ln, cl);
+						IF step > 0 THEN
+							dom := NewBin("&", NewBin(">=", k, IntLitAt(0, ln, cl), ln, cl), NewBin("<", k, NewIdent(x^, ln, cl), ln, cl), ln, cl)
+						ELSE
+							dom := NewBin("&", NewBin(">", k, NewIdent(x^, ln, cl), ln, cl), NewBin("<=", k, IntLitAt(0, ln, cl), ln, cl), ln, cl)
+						END;
+						NEW(q); A.SetPos(q, ln, cl); q.kind := New("forall"); q.vars := A.NewNames(); q.vars.Add(New("$scan"));
+						q.domain := dom; q.body := NewBin("=", SubstId(ix, x^, k), a.value, ln, cl);
+						v.AddCand(out, q, s, "fill")
+					END
+				END
+			END
+		END
+	END FillCandidates;
+
 	PROCEDURE DropSnapshots (s: A.While; states: A.List);
 		VAR pre: Str; i, j: INTEGER; keys: Names; env: Map; dummy: BOOLEAN;
 	BEGIN
@@ -5662,6 +5875,60 @@ MODULE ObvVc;
 			FOR j := 0 TO keys.len - 1 DO IF Prefix(keys.Get(j)^, pre^) THEN dummy := env.Delete(keys.Get(j)^) END END
 		END
 	END DropSnapshots;
+
+	PROCEDURE ResLits (body: A.List; res: Map);
+	(* присваивания cpRes… := литерал в теле (рекурсивно): res[имя] — литерал (A.Expr) или NIL, если их несколько разных *)
+		VAR i, j: INTEGER; st: A.Stmt; a: A.Assign; n: Str; x: ANYPTR; lit: BOOLEAN;
+	BEGIN
+		IF body = NIL THEN RETURN END;
+		FOR i := 0 TO body.len - 1 DO
+			st := body.Get(i)(A.Stmt);
+			WITH st: A.Assign DO
+				a := st;
+				IF (a.target IS A.Ident) & Prefix(a.target(A.Ident).name^, "cpRes") THEN
+					n := a.target(A.Ident).name;
+					lit := (a.value IS A.IntLit) OR (a.value IS A.BoolLit) OR (a.value IS A.NilLit) OR (a.value IS A.CharLit);
+					IF ~lit THEN res.Put(n^, NIL)
+					ELSIF ~res.Has(n^) THEN res.Put(n^, a.value)
+					ELSE
+						x := res.Get(n^);
+						IF (x # NIL) & (ExprKey(x(A.Expr))^ # ExprKey(a.value)^) THEN res.Put(n^, NIL) END
+					END
+				END
+			| st: A.If DO
+				FOR j := 0 TO st.branches.len - 1 DO ResLits(st.branches.Get(j)(A.IfBranch).body, res) END;
+				ResLits(st.elseBody, res)
+			| st: A.While DO ResLits(st.body, res)
+			| st: A.Repeat DO ResLits(st.body, res)
+			| st: A.For DO ResLits(st.body, res)
+			| st: A.Case DO
+				FOR j := 0 TO st.branches.len - 1 DO ResLits(st.branches.Get(j)(A.CaseBranch).body, res) END;
+				ResLits(st.elseBody, res)
+			ELSE
+			END
+		END
+	END ResLits;
+
+	PROCEDURE (v: Verifier) FlagCandidates (s: A.While; mod: Map; out: A.List), NEW;
+	(** досрочный RETURN литерала в цикле (CpLower: cpRes := L; cpRet := TRUE): cpRet -> cpRes = L, если в теле
+		cpRes получает только L (ValidRef: RETURN FALSE) — иначе после абстракции результат на этом выходе неизвестен *)
+		VAR res: Map; keys, flags: Names; i, j: INTEGER; x: ANYPTR; e: A.Expr; ln, cl: INTEGER;
+	BEGIN
+		res := ObvMap.New(); ResLits(s.body, res);
+		keys := C.SortedKeys(res); flags := C.SortedKeys(mod); ln := s.line; cl := s.col;
+		FOR i := 0 TO keys.len - 1 DO
+			x := res.Get(keys.Get(i)^);
+			IF (x # NIL) & v.IsLocal(keys.Get(i)^) THEN
+				FOR j := 0 TO flags.len - 1 DO
+					IF Prefix(flags.Get(j)^, "cpRet") & v.IsLocal(flags.Get(j)^) THEN
+						e := NewBin("OR", A.NewUnOp(New("~"), NewIdent(flags.Get(j)^, ln, cl), ln, cl),
+							NewBin("=", NewIdent(keys.Get(i)^, ln, cl), x(A.Expr), ln, cl), ln, cl);
+						v.AddCand(out, e, s, "flag")
+					END
+				END
+			END
+		END
+	END FlagCandidates;
 
 	PROCEDURE (v: Verifier) LoopCandidates (s: A.While; st: State; body: A.List): A.List, NEW;
 	(** loop_candidates: v # NIL, v >= 0 для изменяемых локальных, Reach обходов, глобальные инварианты.
@@ -5689,7 +5956,8 @@ MODULE ObvVc;
 			END
 		END;
 		IF cpDialect THEN	(* ADR 0012 п. 7: границы из условия, предусловия, счётчики *)
-			v.GuardCandidates(s, mod, out); v.PreCandidates(s, mod, out); v.CounterCandidates(s, st, out)
+			v.GuardCandidates(s, mod, out); v.PreCandidates(s, mod, out); v.CounterCandidates(s, st, out);
+			v.FlagCandidates(s, mod, out)
 		END;
 		vs := A.NewNames(); fs := A.NewNames(); ends := A.NewList();
 		v.PointerWalks(s, vs, fs, ends);
@@ -5811,7 +6079,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) ExecWhileSafety (s: A.While; st: State; isFor: BOOLEAN): A.List, NEW;
 	(** exec_while_safety: unroll точных итераций, затем абстракция под селектором (+ Houdini); выходы сливаются *)
-		VAR sc: SafeContract; ann: A.LoopAnnotation; i, baseLen, prefix, k, budget: INTEGER; e: A.Expr; needVariant, hou: BOOLEAN;
+		VAR sc: SafeContract; ann: A.LoopAnnotation; i, baseLen, prefix, k, budget, qbudget: INTEGER; e: A.Expr; needVariant, hou: BOOLEAN;
 			exits, finals: A.List; current, ex, bs: State; cond, sel: Str; b: Builder;
 	BEGIN
 		ann := s.loopAnnotation;
@@ -5823,8 +6091,8 @@ MODULE ObvVc;
 		END;
 		IF ann # NIL THEN sc.variant := ann.variant; sc.vl := ann.variantLine; sc.vc := ann.variantCol END;
 		needVariant := ~isFor & (sc.variant = NIL);
-		budget := houdiniSeconds; IF cpDialect THEN budget := cpHoudiniSeconds END;
-		hou := v.houdini & (gSolver # NIL) & (Services.Ticks() - v.houdiniStart < budget * 1000);
+		budget := houdiniSeconds; qbudget := houdiniQueries; IF cpDialect THEN budget := cpHoudiniSeconds; qbudget := cpHoudiniQueries END;
+		hou := v.houdini & (gSolver # NIL) & (S.queries - v.houdiniQ0 < qbudget) & (Services.Ticks() - v.houdiniStart < LONG(budget) * 1000);
 		IF ~hou & cpDialect & v.houdini & (gSolver # NIL) THEN
 			(* срок Houdini процедуры вышел, но этот цикл уже разбирался (встроенный вызов той же процедуры):
 				кандидаты из памяти перепроверяются здесь же — одна-две пробные итерации, не полный перебор *)
@@ -6182,7 +6450,7 @@ MODULE ObvVc;
 		v.safety := gSafety; v.assumeTerm := gAssumeTerm; v.houdini := gHoudini; v.unroll := gUnroll;
 		IF v.unroll < 0 THEN v.unroll := 0 END;
 		IF v.safety THEN v.overflow := TRUE END;	(* check_overflow or safety *)
-		v.inlineSpent := 0; v.houdiniDepth := 0; v.houdiniStart := Services.Ticks();
+		v.inlineSpent := 0; v.houdiniDepth := 0; v.houdiniStart := Services.Ticks(); v.houdiniQ0 := S.queries;
 		v.inlineStack := A.NewList(); v.callSites := A.NewList(); v.root := p; v.inputs := A.NewList();
 		v.hMemo := ObvMap.New();
 		(* spec_named_terms и spec_function_definitions *)
@@ -6402,7 +6670,7 @@ MODULE ObvVc;
 	PROCEDURE VerifyOne (m: Sm.ModuleInfo; p: C.ProcInfo; name: Str; dyn: Map; body, overflow: BOOLEAN; res: Result);
 		VAR v: Verifier; b: Builder;
 	BEGIN
-		gProcStart := Services.Ticks();
+		gProcStart := Services.Ticks(); gProcQ0 := S.queries;
 		IF gSafety & gKeepGoing & (gGenDeadline > 0) & (gProcStart > gGenDeadline) THEN
 			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": time budget exhausted (--deadline)"); res.skipped.Add(b.Done());
 			RETURN

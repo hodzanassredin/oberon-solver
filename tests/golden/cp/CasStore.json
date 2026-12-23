@@ -366,6 +366,13 @@
    "proc": "Mem_CasRef",
    "status": "proved",
    "line": 171,
+   "col": 41,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
    "col": 28,
    "label": "source array fits into destination"
   },
@@ -410,6 +417,13 @@
    "line": 172,
    "col": 3,
    "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "failed",
+   "line": 171,
+   "col": 41,
+   "label": "string is 0X-terminated"
   },
   {
    "proc": "Mem_CasRef",
@@ -464,6 +478,13 @@
    "proc": "Mem_CasRef",
    "status": "proved",
    "line": 171,
+   "col": 41,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
    "col": 28,
    "label": "source array fits into destination"
   },
@@ -508,6 +529,13 @@
    "line": 172,
    "col": 3,
    "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_CasRef",
+   "status": "proved",
+   "line": 171,
+   "col": 41,
+   "label": "string is 0X-terminated"
   },
   {
    "proc": "Mem_CasRef",

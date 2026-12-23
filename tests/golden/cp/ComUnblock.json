@@ -105,16 +105,23 @@
   },
   {
    "proc": "Copy",
-   "status": "proved",
+   "status": "failed",
    "line": 50,
-   "col": 14,
+   "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "Copy",
    "status": "failed",
    "line": 50,
-   "col": 15,
+   "col": 21,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 50,
+   "col": 14,
    "label": "NIL dereference"
   },
   {
@@ -140,7 +147,7 @@
   },
   {
    "proc": "Copy",
-   "status": "failed",
+   "status": "unknown",
    "line": 51,
    "col": 24,
    "label": "array bounds"

@@ -22,6 +22,8 @@ cp "$ROOT/tests/cp_real/confirm/ConfV24.cp" "$WORK/Conf/Mod/V24.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfFiles.cp" "$WORK/Conf/Mod/Files.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfInt.cp" "$WORK/Conf/Mod/Int.cp"
 cp "$ROOT/tests/cp_real/confirm/ConfHex.cp" "$WORK/Conf/Mod/Hex.cp"
+# ошибка ядра BB64LIN (не active_bb): Kernel.NewBlock ASSERT 22 «sliver», docs/findings/bb_kernel_sliver.md
+cp "$ROOT/tests/cp_real/confirm/ConfSliver.cp" "$WORK/Conf/Mod/Sliver.cp"
 AB="${ACTIVE_BB:-$ROOT/../active_bb}"
 # CommTCP__Lin (находка 8) из active_bb — под именем ConfTCPLin, если дерево есть (только чтение)
 TCP=""
@@ -59,7 +61,7 @@ if [ -f "$AB/Crypto/Mod/TLSPush.cp" ]; then
 	cp "$ROOT/tests/cp_real/confirm/ConfTLSPush.cp" "$WORK/Conf/Mod/TLSPush.cp"; PUSH="$PUSH ConfTLSPush"
 fi
 log="$ROOT/.work/cp-confirm-compile.log"
-( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt ConfHex%s%s%s\nKernel.Quit(0)\n' "$TCP" "$CRYPTO" "$PUSH" | ./blackboxInt ) >"$log" 2>&1
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt ConfHex ConfSliver%s%s%s\nKernel.Quit(0)\n' "$TCP" "$CRYPTO" "$PUSH" | ./blackboxInt ) >"$log" 2>&1
 if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
 run() {
 	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
@@ -78,6 +80,8 @@ run ConfCas.HashAbc
 run ConfBase64.DecodeOk
 run ConfBase64.DecodeHigh
 run ConfStore.BytesWrap
+run ConfStore.RefOk
+run ConfStore.RefNoZero
 run ConfV24.SendOk
 run ConfV24.SendWrap
 run ConfV24.SendNeg
@@ -87,6 +91,8 @@ run ConfInt.Ok
 run ConfInt.Min
 run ConfHex.Show
 run ConfHex.Wrap
+run ConfSliver.Ok
+run ConfSliver.Sliver
 if [ -n "$CRYPTO" ]; then
 	run ConfSig.Ok
 	run ConfSig.Wrap

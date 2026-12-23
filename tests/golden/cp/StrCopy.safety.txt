@@ -1,0 +1,15 @@
+  Len
+    FAIL    examples/cp/StrCopy.cp:7:15  string is 0X-terminated
+  CopyBad
+    FAIL    examples/cp/StrCopy.cp:20:3  destination array too short for assignment
+    FAIL    examples/cp/StrCopy.cp:20:9  string is 0X-terminated
+  LenBad
+    FAIL    examples/cp/StrCopy.cp:25:3  ASSERT may fail
+    FAIL    examples/cp/StrCopy.cp:25:15  string is 0X-terminated
+  LenBad2
+    FAIL    examples/cp/StrCopy.cp:30:21  ASSERT may fail
+  EqBad
+    FAIL    examples/cp/StrCopy.cp:42:17  ASSERT may fail
+  Pass
+    FAIL    examples/cp/StrCopy.cp:60:15  string is 0X-terminated
+Total: 22 proved, 8 failed, 0 unknown

@@ -64,7 +64,9 @@ MODULE ObvPrinter;
 				p.b.Char("("); p.Expr(e.left); p.b.Char(" "); p.b.AddStr(e.op); p.b.Char(" "); p.Expr(e.right); p.b.Char(")")
 			END
 		| e: A.UnOp DO
-			p.b.Char("("); p.b.AddStr(e.op); p.b.Char("("); p.Expr(e.operand); p.b.Add("))")
+			IF e.op^ = "$" THEN p.Expr(e.operand); p.b.Char("$")	(* CP s$: постфикс, операнд — обозначение *)
+			ELSE p.b.Char("("); p.b.AddStr(e.op); p.b.Char("("); p.Expr(e.operand); p.b.Add("))")
+			END
 		| e: A.QuantExpr DO
 			p.b.Char("(");
 			IF e.kind^ = "forall" THEN p.b.Add("FORALL ") ELSE p.b.Add("EXISTS ") END;

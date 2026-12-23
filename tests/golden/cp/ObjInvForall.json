@@ -1,0 +1,157 @@
+{
+ "file": "examples/cp/ObjInvForall.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 7,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 10,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 11,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 11,
+   "col": 34,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 11,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 11,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Add",
+   "status": "proved",
+   "line": 11,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 14,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 18,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 18,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 18,
+   "col": 36,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "failed",
+   "line": 19,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Mem_Get",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Mem_BadAdd",
+   "status": "proved",
+   "line": 22,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_BadAdd",
+   "status": "proved",
+   "line": 25,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_BadAdd",
+   "status": "proved",
+   "line": 25,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_BadAdd",
+   "status": "proved",
+   "line": 25,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_BadSet",
+   "status": "proved",
+   "line": 28,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Mem_BadSet",
+   "status": "proved",
+   "line": 30,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_BadSet",
+   "status": "proved",
+   "line": 30,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Mem_BadSet",
+   "status": "proved",
+   "line": 30,
+   "col": 31,
+   "label": "NIL dereference"
+  }
+ ],
+ "errors": []
+}

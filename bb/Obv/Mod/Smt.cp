@@ -14,6 +14,7 @@ MODULE ObvSmt;
 	CONST
 		proved* = 0; failed* = 1; unknown* = 2;
 		sentinel = "@@oberon-verifier-end@@";
+		fallbackFactor* = 4;	(** rlimitPerMs > 0: страховочный :timeout — во столько раз дольше срока *)
 
 	TYPE
 		Str* = ObvStr.Str;
@@ -53,6 +54,9 @@ MODULE ObvSmt;
 		bvWidth-: INTEGER;	(** --bitvec: ширина, 0 — выключено *)
 		liftInt2bv*: BOOLEAN;	(** --dialect cp (ADR 0012): Query выносит ((_ int2bv 32) x) в свежую константу-слово *)
 		liftOff: BOOLEAN;	(* CheckPlain: первая короткая попытка без выноса *)
+		rlimitPerMs*: INTEGER;	(** ADR 0012 п. 53: > 0 — срок запроса T мс задаётся счётчиком ресурсов z3 (:rlimit T * rlimitPerMs,
+			не зависит от загрузки машины), а :timeout — лишь страховка (T * fallbackFactor); 0 — только :timeout T *)
+		queries-: LONGINT;	(** число запросов к решателю (RunText) с запуска: детерминированный бюджет, ObvVc.QueryOver *)
 		bvError*: Str;	(** первая ошибка перевода в битовые векторы (ValueError Python) или NIL *)
 
 	(* --- термы ---------------------------------------------------------- *)
@@ -464,7 +468,11 @@ MODULE ObvSmt;
 		VAR i: INTEGER; v: ANYPTR;
 	BEGIN
 		s.Add("(set-logic ALL)"); s.Char(0AX); s.Add("(set-option :produce-models true)"); s.Char(0AX);
-		IF timeoutMs > 0 THEN s.Add("(set-option :timeout "); s.Int(timeoutMs); s.Char(")"); s.Char(0AX) END;
+		IF (timeoutMs > 0) & (rlimitPerMs > 0) THEN
+			s.Add("(set-option :rlimit "); s.Int(LONG(timeoutMs) * rlimitPerMs); s.Char(")"); s.Char(0AX);
+			s.Add("(set-option :timeout "); s.Int(LONG(timeoutMs) * fallbackFactor); s.Char(")"); s.Char(0AX)
+		ELSIF timeoutMs > 0 THEN s.Add("(set-option :timeout "); s.Int(timeoutMs); s.Char(")"); s.Char(0AX)
+		END;
 		FOR i := 0 TO used.len - 1 DO
 			v := b.decls.Get(used.Get(i)^);
 			s.Add("(declare-const "); s.AddStr(used.Get(i)); s.Char(" ");
@@ -1328,6 +1336,7 @@ MODULE ObvSmt;
 		b := ObvStr.NewBuilder(); b.AddStr(cmds); b.Char(0AX); b.Add('(echo "' + sentinel + '")'); b.Char(0AX);
 		IF ~s.p.SendString(b.Done()^) THEN s.Close; RETURN FALSE END;
 		deadline := s.timeoutMs + 10000; IF deadline < 10000 THEN deadline := 10000 END;
+		IF rlimitPerMs > 0 THEN deadline := s.timeoutMs * fallbackFactor + 10000 END;
 		r := s.p.ReadUntil(sentinel + 0AX, deadline, out);
 		IF r # ObvProc.ok THEN s.Close; RETURN FALSE END;
 		out.Truncate(out.len - ObvStr.Len(sentinel) - 1);
@@ -1365,6 +1374,7 @@ MODULE ObvSmt;
 	(* SolverBackend._run в сеансе: (reset), скрипт; сбой или срок — "unknown" *)
 		VAR q: Builder; out: ObvBuf.Buffer;
 	BEGIN
+		INC(queries);
 		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(script);
 		out := ObvBuf.New();
 		IF ~s.Exchange(q.Done(), out) THEN text := ObvStr.New("unknown"); RETURN unknown END;

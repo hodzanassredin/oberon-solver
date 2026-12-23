@@ -30,6 +30,7 @@ MODULE ObvBuf;
 		IF b.len + n + 1 > LEN(b.data^) THEN
 			cap := LEN(b.data^) * 2;
 			WHILE cap < b.len + n + 1 DO cap := cap * 2 END;
+			IF (28 + cap + 23) DIV 16 * 16 = 262096 THEN INC(cap, 32) END;	(* ошибка ядра BB64LIN: ObvStr.SafeLen *)
 			NEW(nd, cap);
 			IF b.len > 0 THEN SYSTEM.MOVE(SYSTEM.ADR(b.data[0]), SYSTEM.ADR(nd[0]), b.len) END;
 			b.data := nd

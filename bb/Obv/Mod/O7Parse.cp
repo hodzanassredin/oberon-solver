@@ -546,7 +546,8 @@ MODULE ObvO7Parse;
 				p.Need(S.rbrak)
 			ELSIF p.At(S.arrow) THEN
 				t := p.Advance(); NEW(d); d.base := e; A.SetPos(d, t.line, t.col); e := d
-			ELSIF cpDialect & p.At(S.dollar) THEN p.Skip	(* s$ — строка до 0X: значение массива s *)
+			ELSIF cpDialect & p.At(S.dollar) THEN	(* s$ — строка до 0X (ObvVc.EvalStrCopy): UnOp "$" *)
+				t := p.Advance(); e := A.NewUnOp(ObvStr.New("$"), e, t.line, t.col)
 			ELSIF p.At(S.lparen) & p.AtTypeGuard() THEN
 				t := p.Advance(); n := p.Qualident(); p.Need(S.rparen);
 				NEW(g); g.base := e; g.typeName := n.s; A.SetPos(g, t.line, t.col); e := g

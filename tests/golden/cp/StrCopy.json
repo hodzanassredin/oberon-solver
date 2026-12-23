@@ -1,0 +1,199 @@
+{
+ "file": "examples/cp/StrCopy.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Len",
+   "status": "failed",
+   "line": 7,
+   "col": 15,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "CopyOk",
+   "status": "failed",
+   "line": 13,
+   "col": 44,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CopyOk",
+   "status": "proved",
+   "line": 13,
+   "col": 11,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CopyOk",
+   "status": "proved",
+   "line": 13,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CopyOk",
+   "status": "failed",
+   "line": 14,
+   "col": 33,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CopyOk",
+   "status": "failed",
+   "line": 14,
+   "col": 54,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "CopyOk",
+   "status": "failed",
+   "line": 14,
+   "col": 48,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "CopyBad",
+   "status": "failed",
+   "line": 20,
+   "col": 9,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "CopyBad",
+   "status": "failed",
+   "line": 20,
+   "col": 3,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "LenBad",
+   "status": "failed",
+   "line": 25,
+   "col": 15,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "LenBad",
+   "status": "failed",
+   "line": 25,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "LenBad2",
+   "status": "failed",
+   "line": 30,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "LenBad2",
+   "status": "failed",
+   "line": 30,
+   "col": 33,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "LenBad2",
+   "status": "failed",
+   "line": 30,
+   "col": 21,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "LenOk",
+   "status": "proved",
+   "line": 35,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "LenOk",
+   "status": "proved",
+   "line": 35,
+   "col": 50,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "LenOk",
+   "status": "proved",
+   "line": 35,
+   "col": 38,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "EqBad",
+   "status": "failed",
+   "line": 42,
+   "col": 17,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "EqOk",
+   "status": "proved",
+   "line": 49,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "EqOk",
+   "status": "proved",
+   "line": 49,
+   "col": 17,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "PtrOk",
+   "status": "proved",
+   "line": 55,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "PtrOk",
+   "status": "proved",
+   "line": 55,
+   "col": 37,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "PtrOk",
+   "status": "proved",
+   "line": 55,
+   "col": 38,
+   "label": "array bounds"
+  },
+  {
+   "proc": "PtrOk",
+   "status": "proved",
+   "line": 55,
+   "col": 55,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "PtrOk",
+   "status": "proved",
+   "line": 55,
+   "col": 55,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "PtrOk",
+   "status": "proved",
+   "line": 55,
+   "col": 49,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Pass",
+   "status": "failed",
+   "line": 60,
+   "col": 15,
+   "label": "string is 0X-terminated"
+  }
+ ],
+ "errors": []
+}

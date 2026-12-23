@@ -1,0 +1,6 @@
+(* Annotation layer for tests/cp_real/CasStore.cp (byte-identical copy of active_bb
+   Cas/Mod/Store.cp, not edited).  Object invariants of Mem: the lists are acyclic and
+   end in NIL (Put/CasRef only prepend a fresh node).  They are checked at the end of every
+   method of Mem (and NewMem), and assumed on entry -- ADR 0012 item 52. *)
+(*@ object invariant Mem: Reach(self.refs, NIL, next) *)
+(*@ object invariant Mem: FORALL b: (b >= 0) & (b < buckets) -> Reach(self.tab[b], NIL, next) *)

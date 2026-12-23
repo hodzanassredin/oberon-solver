@@ -1,0 +1,1 @@
+(*@ object invariant Mem: FORALL b: (b >= 0) & (b < 4) -> ((self.tab[b] = NIL) OR (self.tab[b].v >= 0)) *)

@@ -142,8 +142,10 @@ proc CasHash.Equal [imported]
   param a: ARRAY 32 OF BYTE
   param b: ARRAY 32 OF BYTE
   result: BOOLEAN
+  ensures: (result = (FORALL k: ((k >= 0) & (k < size)) -> (a[k] = b[k])))
 proc CasHash.Clear [imported]
   param VAR id: ARRAY 32 OF BYTE
+  ensures: (FORALL k: ((k >= 0) & (k < size)) -> (id[k] = 0))
 proc CasHash.IsNil [imported]
   param id: ARRAY 32 OF BYTE
   result: BOOLEAN

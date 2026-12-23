@@ -1,0 +1,108 @@
+{
+ "file": "examples/cp/ScanFill.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Equal",
+   "status": "failed",
+   "line": 11,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Equal",
+   "status": "failed",
+   "line": 11,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Equal",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Equal",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BadEqual",
+   "status": "failed",
+   "line": 19,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadEqual",
+   "status": "failed",
+   "line": 19,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadEqual",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "BadEqual",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 26,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadClear",
+   "status": "proved",
+   "line": 32,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "BadClear",
+   "status": "proved",
+   "line": 32,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadClear",
+   "status": "proved",
+   "line": 32,
+   "col": 3,
+   "label": "loop invariant preservation"
+  }
+ ],
+ "errors": []
+}

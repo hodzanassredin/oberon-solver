@@ -137,6 +137,13 @@
    "line": 63,
    "col": 3,
    "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Len",
+   "status": "proved",
+   "line": 76,
+   "col": 15,
+   "label": "string is 0X-terminated"
   }
  ],
  "errors": []

@@ -1,0 +1,50 @@
+module StrCopy
+pure loop CopyOk 13:11 [LEN(s) - i | 7 - i] chosen LEN(s) - i
+type P = POINTER P TO P^
+type Name = ARRAY 8 OF CHAR
+proc Len [exported] [entry]
+  param s: ARRAY OF CHAR
+  result: INTEGER
+  modifies: 
+proc CopyOk [exported] [entry]
+  param s: ARRAY OF CHAR
+  local n: ARRAY 8 OF CHAR
+  local i: INTEGER
+  modifies: 
+  loop WHILE 13:11 invariants 1 decreases (LEN(s) - i)
+    ghost invariant TRUE
+proc CopyBad [exported] [entry]
+  param s: ARRAY OF CHAR
+  local n: ARRAY 8 OF CHAR
+  modifies: 
+proc LenBad [exported] [entry]
+  param s: ARRAY OF CHAR
+  modifies: 
+  assert 25:3 check
+proc LenBad2 [exported] [entry]
+  param s: ARRAY OF CHAR
+  modifies: 
+  assert 30:21 check
+proc LenOk [exported] [entry]
+  param s: ARRAY OF CHAR
+  modifies: 
+  assert 35:38 check
+proc EqBad [exported] [entry]
+  param a: ARRAY OF CHAR
+  local b: ARRAY 8 OF CHAR
+  modifies: 
+  assert 42:17 check
+proc EqOk [exported] [entry]
+  param a: ARRAY OF CHAR
+  local b: ARRAY 8 OF CHAR
+  modifies: 
+  assert 49:17 check
+proc PtrOk [exported] [entry]
+  param p: P
+  local n: ARRAY 8 OF CHAR
+  modifies: 
+  writes: heap
+proc Pass [exported] [entry]
+  param s: ARRAY OF CHAR
+  result: INTEGER
+  modifies: 

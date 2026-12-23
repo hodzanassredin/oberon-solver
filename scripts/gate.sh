@@ -126,7 +126,7 @@ done
 # режим безопасности на CP (ADR 0012): вердикты без входов контрпримеров (они зависят от z3)
 # LoopInv — вывод инвариантов цикла (ADR 0012 п. 7): хорошие процедуры доказаны целиком, Bad* не доказаны
 # CasStore — POINTER TO ARRAY, методы (ADR 0012 п. 11–12); CasHashRound — срез CasHash (раунд SHA-256, начало Of): скорость int2bv и ложная тревога MIN(LONGINT)
-for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp tests/cp_real/ComUnblock.cp examples/cp/LoopInv.cp; do
+for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp tests/cp_real/ComUnblock.cp examples/cp/LoopInv.cp examples/cp/StrCopy.cp; do
 	stem="$(basename "$f" .cp)"
 	"$OBV" verify "$f" --stubs tests/cp_real/stubs --safety --keep-going 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.safety.txt"
 	cmp -s "$G/cp/$stem.safety.txt" "$T/cp/$stem.safety.txt" || bad "cp: bin/obv verify --safety $f differs"
@@ -135,6 +135,15 @@ done
 "$OBV" verify tests/cp_merge/Merge.cp --stubs tests/cp_real/stubs --stubs tests/cp_merge/stubs2 --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/Merge.safety.txt"
 cmp -s "$G/cp/Merge.safety.txt" "$T/cp/Merge.safety.txt" || bad "cp: stub merge (tests/cp_merge) differs"
+# слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
+# ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
+for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \
+	tests/cp_real/CasStore.cp:tests/cp_real/ann/CasStore.ann; do
+	f="${pair%%:*}"; a="${pair#*:}"; stem="$(basename "$f" .cp)"
+	"$OBV" verify "$f" --stubs tests/cp_real/stubs --annotations "$a" --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.ann.safety.txt"
+	cmp -s "$G/cp/$stem.ann.safety.txt" "$T/cp/$stem.ann.safety.txt" || bad "cp: bin/obv verify --safety --annotations $a differs"
+done
 # O7-режим не принимает ASSERT с кодом
 "$OBV" check examples/cp/Counter.cp --dialect o7 >/dev/null 2>"$T/cp/o7.err"
 grep -q "Oberon-07 ASSERT takes exactly one argument" "$T/cp/o7.err" || bad "cp: --dialect o7 accepts ASSERT(c, n)"

@@ -1,0 +1,5 @@
+  Mem_BadAdd
+    FAIL    examples/cp/ObjInvForall.cp:22:2  module invariant not re-established
+  Mem_BadSet
+    FAIL    examples/cp/ObjInvForall.cp:28:2  module invariant not re-established
+Total: 16 proved, 2 failed, 0 unknown

@@ -6,7 +6,7 @@
     FAIL    tests/cp_real/CasStore.cp:124:19  INTEGER overflow
   Mem_Get
     UNKNOWN tests/cp_real/CasStore.cp:132:10  loop termination in Mem_Find (line 110)
-    UNKNOWN tests/cp_real/CasStore.cp:135:11  NIL dereference
+    FAIL    tests/cp_real/CasStore.cp:135:11  NIL dereference
   Mem_Has
     UNKNOWN tests/cp_real/CasStore.cp:143:11  loop termination in Mem_Find (line 110)
   Mem_FindRef
@@ -15,5 +15,5 @@
     UNKNOWN tests/cp_real/CasStore.cp:158:9  loop termination in Mem_FindRef (line 150)
   Mem_CasRef
     UNKNOWN tests/cp_real/CasStore.cp:168:20  loop termination in Mem_FindRef (line 150)
-    UNKNOWN tests/cp_real/CasStore.cp:171:28  destination array too short for assignment
-Total: 82 proved, 2 failed, 9 unknown
+    FAIL    tests/cp_real/CasStore.cp:171:41  string is 0X-terminated
+Total: 83 proved, 4 failed, 7 unknown

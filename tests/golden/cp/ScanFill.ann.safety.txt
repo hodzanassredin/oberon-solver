@@ -1,0 +1,5 @@
+  BadEqual
+    UNKNOWN examples/cp/ScanFill.cp:4:8  postcondition #1
+  BadClear
+    UNKNOWN examples/cp/ScanFill.cp:8:1  postcondition #1
+Total: 20 proved, 0 failed, 2 unknown
