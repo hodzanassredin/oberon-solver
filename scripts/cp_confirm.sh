@@ -44,9 +44,22 @@ if [ -f "$AB/Crypto/Mod/SigState.cp" ]; then
 		cp "$AB/Crypto/Mod/$m.cp" "$WORK/Crypto/Mod/$m.cp"; CRYPTO="$CRYPTO Crypto$m"
 	done
 	cp "$ROOT/tests/cp_real/confirm/ConfSig.cp" "$WORK/Conf/Mod/Sig.cp"; CRYPTO="$CRYPTO ConfSig"
+	# находка 9: CryptoAosStreams.Writer.Bytes (уже в списке выше) — чтение за концом x
+	cp "$ROOT/tests/cp_real/confirm/ConfStreams.cp" "$WORK/Conf/Mod/Streams.cp"; CRYPTO="$CRYPTO ConfStreams"
+fi
+# находка 10: CryptoTLSPush и его импорты Crypto из active_bb (порядок компиляции); в копии CryptoAosTCP
+# ListenerHandle без CommStreams.Listener.Handle (мир BlackBox старее active_bb), остальное без правок
+PUSH=""
+if [ -f "$AB/Crypto/Mod/TLSPush.cp" ]; then
+	mkdir -p "$WORK/Crypto/Mod" "$WORK/Crypto/Code" "$WORK/Crypto/Sym"
+	for m in Cnsa MontAsm Arch AosCompat AosRealConversions AosStrings AosIP AosStreams AosCommStreams AosTCP AosFileStreams AosBIT AosClock AosDates Ciphers Hashes HMAC AosRandom OsRandom AosBigNumbers Utils SHA256 Fortuna FortunaRng MD5 SHA1 Base64 ModExp RSA PKCS1 ASN1 EC ECDSA FieldElement Sha512Sse SHA512 Ed25519 PSS KeccakF1600 KeccakSponge MLDSA SLHDSA X509 AosPipes X25519 AES AesNi Gcm ChaCha20 HKDF MLKEM PKCS8 TLS TLSPush; do
+		cp "$AB/Crypto/Mod/$m.cp" "$WORK/Crypto/Mod/$m.cp"; PUSH="$PUSH Crypto$m"
+	done
+	sed -i 's/RETURN c\.l\.Handle()/RETURN -1/' "$WORK/Crypto/Mod/AosTCP.cp"
+	cp "$ROOT/tests/cp_real/confirm/ConfTLSPush.cp" "$WORK/Conf/Mod/TLSPush.cp"; PUSH="$PUSH ConfTLSPush"
 fi
 log="$ROOT/.work/cp-confirm-compile.log"
-( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt ConfHex%s%s\nKernel.Quit(0)\n' "$TCP" "$CRYPTO" | ./blackboxInt ) >"$log" 2>&1
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt ConfHex%s%s%s\nKernel.Quit(0)\n' "$TCP" "$CRYPTO" "$PUSH" | ./blackboxInt ) >"$log" 2>&1
 if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
 run() {
 	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
@@ -76,6 +89,12 @@ run ConfHex.Wrap
 if [ -n "$CRYPTO" ]; then
 	run ConfSig.Ok
 	run ConfSig.Wrap
+	run ConfStreams.Ok
+	run ConfStreams.Over
+fi
+if [ -n "$PUSH" ]; then
+	run ConfTLSPush.Ok
+	run ConfTLSPush.Over
 fi
 if [ -n "$TCP" ]; then
 	run ConfTCP.ReadOk

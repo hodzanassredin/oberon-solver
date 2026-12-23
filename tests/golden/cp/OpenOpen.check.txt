@@ -1,0 +1,23 @@
+module CpOpenOpen
+type Grid = POINTER Grid TO Grid^
+var g: Grid
+var n: INTEGER
+proc Len [exported] [entry]
+  param s: ARRAY OF ARRAY OF CHAR
+  modifies: 
+  assert 13:3 check
+proc Row [exported] [entry]
+  param s: ARRAY OF ARRAY OF CHAR
+  result: INTEGER
+  modifies: 
+  assert 18:3 check
+proc Heap [exported] [entry]
+  modifies: 
+  assert 24:19 check
+proc Make [exported] [entry]
+  modifies: g
+  writes: heap
+proc Other [exported] [entry]
+  param i: INTEGER
+  local a: ARRAY 4 OF INTEGER
+  modifies: n

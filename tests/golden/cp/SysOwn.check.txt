@@ -1,0 +1,60 @@
+module CpSysOwn
+pure clause Val 30 check: (x = 0) (mentions local(s) x)
+pure clause This 38 check: (y = 1) (mentions local(s) y)
+pure clause Dyn 45 ensures: (g = 0)
+pure clause Inc 62 check: (p.a = 0) (mentions local(s) p)
+pure clause IncLoop 70 check: (x = 0) (mentions local(s) x)
+pure loop IncLoop 69:3 [n - i] chosen n - i
+import SYSTEM system
+type R = RECORD R a: INTEGER; END
+type E = RECORD E (R) b: INTEGER; END
+var g: INTEGER
+proc Set
+  param VAR r: R
+  modifies: 
+proc Kind
+  param VAR r: R
+  modifies: g
+proc Val [exported] [entry]
+  local x: LONGINT
+  modifies: 
+  assert 30:3 check
+proc This [exported] [entry]
+  param adr: LONGINT
+  param tag: LONGINT
+  local y: INTEGER
+  modifies: 
+  writes: memory heap
+  assert 38:3 check
+proc Dyn [exported] [entry]
+  param adr: LONGINT
+  param tag: LONGINT
+  ensures: (g = 0)
+  modifies: g
+  writes: memory heap
+  assert 45:3 postcondition
+proc Idx [exported] [entry]
+  param i: INTEGER
+  local a: ARRAY 4 OF LONGINT
+  modifies: 
+proc Inc [exported] [entry]
+  local x: INTEGER
+  local s: SET
+  local p: Inc.p
+  modifies: 
+  writes: heap
+  assert 58:3 check
+  assert 60:3 check
+  assert 62:3 check
+proc IncLoop [exported] [entry]
+  param n: INTEGER
+  local x: INTEGER
+  local i: INTEGER
+  modifies: 
+  loop WHILE 69:3 invariants 1 decreases (n - i)
+    ghost invariant TRUE
+  assert 70:3 check
+proc Ovf [exported] [entry]
+  local p: Ovf.p
+  modifies: 
+  writes: heap

@@ -1,0 +1,17 @@
+{
+ "file": "examples/cp/OpenOpen.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Other",
+   "status": "failed",
+   "line": 35,
+   "col": 4,
+   "label": "array bounds"
+  }
+ ],
+ "errors": []
+}

@@ -254,7 +254,7 @@ MODULE ObvO7Scan;
 		ELSIF allDigits THEN
 			v := 0; k := 0;
 			WHILE k < n DO
-				IF v > (MAX(LONGINT) - 9) DIV 10 THEN
+				IF v > (MAX(LONGINT) - (ORD(word[k]) - ORD("0"))) DIV 10 THEN	(* MAX(LONGINT) = 9223372036854775807 — допустим *)
 					b.Add("integer literal "); b.Repr(word^); b.Add(" is too large");
 					L.Fail(b, line, col); RETURN NIL
 				END;

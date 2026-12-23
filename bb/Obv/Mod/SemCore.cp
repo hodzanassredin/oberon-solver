@@ -74,6 +74,7 @@ MODULE ObvSemCore;
 		selfDecl: Str;	(* ResolveTypeSection: имя объявляемого CP-типа POINTER TO RECORD *)
 		placeholders: Map;	(* ResolveTypeSection, CP: заранее объявленные указатели (владелец -> T.Pointer), ссылки вперёд *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): типы CP — SET, CHAR, LONGINT, SHORTINT ... в SYSTEM.VAL спецификаций *)
+		constVars*: A.List;	(** --dialect cp: карты имя -> VarInfo (по порядку поиска), видимые LEN(x) в константах (ADR 0012 п. 45); NIL — нет *)
 		constTypes*: Map;	(** --dialect cp: типы, видимые константным выражениям (LEN/SIZE/MAX/MIN от имени типа); NIL — только основные *)
 
 	PROCEDURE (h: ErrHandler) Handle- (name: Str; e: ObvErrors.Error), NEW, ABSTRACT;
@@ -327,6 +328,48 @@ MODULE ObvSemCore;
 		RETURN NIL
 	END NamedConstType;
 
+	PROCEDURE ConstVar (IN n: ARRAY OF CHAR): T.Type;
+		VAR i: INTEGER; x: ANYPTR;
+	BEGIN
+		IF constVars = NIL THEN RETURN NIL END;
+		FOR i := 0 TO constVars.len - 1 DO
+			x := constVars.Get(i)(Map).Get(n);
+			IF x # NIL THEN
+				WITH x: VarInfo DO RETURN x.type | x: T.Param DO RETURN x.type | x: T.Type DO RETURN x ELSE RETURN NIL END
+			END
+		END;
+		RETURN NIL
+	END ConstVar;
+
+	PROCEDURE ConstVarType (e: A.Expr): T.Type;
+	(* --dialect cp: статический тип обозначения-переменной в LEN(x) константы (локальная, параметр, глобальная, импортная,
+		их поля и элементы; ADR 0012 п. 45); NIL — не переменная *)
+		VAR t: T.Type; f: T.Field;
+	BEGIN
+		IF ~cpDialect OR (constVars = NIL) THEN RETURN NIL END;
+		WITH e: A.Ident DO RETURN ConstVar(e.name^)
+		| e: A.Field DO
+			t := NIL;
+			IF (e.base IS A.Ident) & (ConstVar(e.base(A.Ident).name^) = NIL) THEN	(* M.x — импортная *)
+				RETURN ConstVar(Cat3(e.base(A.Ident).name^, ".", e.name^)^)
+			END;
+			t := ConstVarType(e.base);
+			IF (t # NIL) & (t IS T.Pointer) THEN t := t(T.Pointer).target END;
+			IF (t # NIL) & (t IS T.Record) THEN f := t(T.Record).FieldOf(e.name^); IF f # NIL THEN RETURN f.type END END;
+			RETURN NIL
+		| e: A.Index DO
+			t := ConstVarType(e.base);
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr # NIL) THEN t := t(T.Pointer).arr END;
+			IF (t # NIL) & (t IS T.Array) THEN RETURN t(T.Array).elem END;
+			RETURN NIL
+		| e: A.Deref DO
+			t := ConstVarType(e.base);
+			IF (t # NIL) & (t IS T.Pointer) THEN IF t(T.Pointer).arr # NIL THEN RETURN t(T.Pointer).arr ELSE RETURN t(T.Pointer).target END END;
+			RETURN NIL
+		ELSE RETURN NIL
+		END
+	END ConstVarType;
+
 	PROCEDURE PrimBounds (n: Str; OUT lo, hi: LONGINT): BOOLEAN;
 	(* MIN/MAX целого, символьного типа или SET по имени; псевдоним CHAR/SHORTCHAR неоднозначен — FALSE *)
 		VAR t: T.Type;
@@ -424,6 +467,11 @@ MODULE ObvSemCore;
 			IF (tn # NIL) & SizeOf(tn, size) THEN RETURN IntConst(size) END;
 			T.FailS("SIZE of this type is not supported in a constant expression", e.line, e.col); RETURN NIL
 		ELSIF (name^ = "LEN") & (e.args.len = 1) THEN
+			t := ConstVarType(e.args.Get(0)(A.Expr));
+			IF t # NIL THEN
+				IF (t IS T.Array) & ~t(T.Array).open THEN RETURN IntConst(t(T.Array).length) END;
+				T.FailS("LEN of this operand is not supported in a constant expression", e.line, e.col); RETURN NIL
+			END;
 			tn := ConstTypeName(e.args.Get(0)(A.Expr));
 			IF (tn # NIL) & ~consts.Has(tn^) THEN
 				t := NamedConstType(tn);
@@ -434,6 +482,13 @@ MODULE ObvSemCore;
 			IF a.type.kind = T.string THEN RETURN IntConst(ObvStr.Len(a.str^)) END;	(* LEN("abc") = 3 в BlackBox *)
 			IF a.type.kind = T.char THEN RETURN IntConst(1) END;
 			T.FailS("LEN of this operand is not supported in a constant expression", e.line, e.col); RETURN NIL
+		ELSIF (name^ = "ASH") & (e.args.len = 2) THEN	(* ASH(x, n) = x * 2^n (n < 0 — ENTIER(x / 2^-n)) *)
+			a := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+			b := ConstEval(e.args.Get(1)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
+			IF (a.type.kind # T.int) OR (b.type.kind # T.int) THEN T.FailS("ASH needs two integer constants", e.line, e.col); RETURN NIL END;
+			IF (b.int >= 0) & (b.int <= 62) & (ABS(a.int) < ASH(1L, 62 - SHORT(b.int))) THEN RETURN IntConst(ASH(a.int, SHORT(b.int))) END;
+			IF (b.int < 0) & (b.int >= -63) THEN RETURN IntConst(ASH(a.int, SHORT(b.int))) END;
+			T.FailS("ASH constant out of range", e.line, e.col); RETURN NIL
 		ELSIF ((name^ = "SHORT") OR (name^ = "LONG") OR (name^ = "ENTIER") OR (name^ = "BITS")) & (e.args.len = 1) THEN
 			a := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
 			IF name^ = "ENTIER" THEN
@@ -635,7 +690,9 @@ MODULE ObvSemCore;
 			IF len < 0 THEN T.FailS("array length must be non-negative", le.line, le.col); RETURN NIL END
 		END;
 		elem := ResolveTypeExpr(t.elem, types, consts, allowOpen & open, owner, pending); IF ~T.Ok() THEN RETURN NIL END;
-		IF (elem IS T.Array) & elem(T.Array).open THEN
+		(* CP: ARRAY OF ARRAY OF T — тип допустим (параметр, POINTER TO); значения такого типа ObvVc не строит
+			(ObvVc.NewArr — ошибка, процедура пропускается: ADR 0012 п. 42) *)
+		IF (elem IS T.Array) & elem(T.Array).open & ~cpDialect THEN
 			T.FailS("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", t.elem.line, t.elem.col);
 			RETURN NIL
 		END;
@@ -653,7 +710,7 @@ MODULE ObvSemCore;
 		at := ResolveTypeExpr(t.target, types, consts, TRUE, n, pending); IF ~T.Ok() THEN RETURN NIL END;
 		(* элемент — базовый тип, указатель, запись (столбцы по полям, как массив записей) или массив
 			фиксированной длины; открытые внутренние измерения (NEW(p, n, m)) не поддержаны *)
-		IF ~(at IS T.Array) OR (at(T.Array).elem IS T.Array) & at(T.Array).elem(T.Array).open THEN
+		IF ~(at IS T.Array) OR (at(T.Array).elem IS T.Array) & at(T.Array).elem(T.Array).open & ~cpDialect THEN
 			T.FailS("POINTER TO ARRAY: open inner dimensions (POINTER TO ARRAY OF ARRAY OF T) are not supported", t.line, t.col);
 			RETURN NIL
 		END;
@@ -821,6 +878,53 @@ MODULE ObvSemCore;
 		pd.ptr.target := r(T.Record)
 	END ResolvePending;
 
+	PROCEDURE TypeDeps (t: A.TypeExpr; out: A.Names);
+	(* имена, от которых зависит разрешение t (кроме целей указателей — те откладываются, Pending) *)
+		VAR i: INTEGER; x: ANYPTR;
+	BEGIN
+		IF t = NIL THEN RETURN END;
+		WITH t: A.NamedType DO out.Add(t.name)
+		| t: A.ArrayType DO TypeDeps(t.elem, out)
+		| t: A.RecordType DO
+			IF t.base # NIL THEN out.Add(t.base) END;
+			FOR i := 0 TO t.fields.len - 1 DO TypeDeps(t.fields.Get(i)(A.FieldDecl).type, out) END
+		| t: A.PointerType DO	(* POINTER TO RECORD … END: поля разрешаются сразу; цель-имя — отложенно *)
+			IF ~(t.target IS A.NamedType) THEN TypeDeps(t.target, out) END
+		| t: A.ProcType DO
+			FOR i := 0 TO t.params.len - 1 DO
+				x := t.params.Get(i); IF x IS A.Param THEN TypeDeps(x(A.Param).type, out) END
+			END;
+			TypeDeps(t.returnType, out)
+		ELSE
+		END
+	END TypeDeps;
+
+	PROCEDURE DepOrder (decls: A.List): A.List;
+	(* CP: тип можно использовать до его объявления в том же разделе TYPE (stat_t с полем timespec_t ниже):
+		объявления в порядке зависимостей (поиск в глубину; цикл — исходный порядок) *)
+		VAR out: A.List; state: POINTER TO ARRAY OF INTEGER; names: A.Names; i: INTEGER;
+
+		PROCEDURE Visit (i: INTEGER);
+			VAR deps: A.Names; j, k: INTEGER;
+		BEGIN
+			IF state[i] # 0 THEN RETURN END;
+			state[i] := 1;
+			deps := A.NewNames(); TypeDeps(decls.Get(i)(A.TypeDecl).type, deps);
+			FOR j := 0 TO deps.len - 1 DO
+				k := names.Index(deps.Get(j)^);
+				(* имя указателя этого раздела уже есть (заготовка pre) — не зависимость *)
+				IF (k >= 0) & (k # i) & ~(decls.Get(k)(A.TypeDecl).type IS A.PointerType) THEN Visit(k) END
+			END;
+			state[i] := 2; out.Add(decls.Get(i))
+		END Visit;
+
+	BEGIN
+		out := A.NewList(); NEW(state, decls.len + 1); names := A.NewNames();
+		FOR i := 0 TO decls.len - 1 DO names.Add(decls.Get(i)(A.TypeDecl).name) END;
+		FOR i := 0 TO decls.len - 1 DO Visit(i) END;
+		RETURN out
+	END DepOrder;
+
 	PROCEDURE ResolveTypeSection* (decls: A.List; types, consts: Map; IN prefix: ARRAY OF CHAR; onError: ErrHandler);
 		VAR pending, unresolved: A.List; i, j: INTEGER; td: A.TypeDecl; t: T.Type; e: ObvErrors.Error;
 			k: ObvMap.Key; v: ANYPTR; x: LONGINT; hit: BOOLEAN; pre: Map; ptr: T.Pointer;
@@ -835,7 +939,8 @@ MODULE ObvSemCore;
 					ptr := T.NewPointer(Cat(prefix, td.name^)); pre.Put(Cat(prefix, td.name^)^, ptr); types.Put(td.name^, ptr)
 				END
 			END;
-			placeholders := pre
+			placeholders := pre;
+			decls := DepOrder(decls)
 		END;
 		FOR i := 0 TO decls.len - 1 DO
 			td := decls.Get(i)(A.TypeDecl);

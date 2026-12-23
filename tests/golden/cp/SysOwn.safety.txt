@@ -1,0 +1,15 @@
+  Val
+    FAIL    examples/cp/SysOwn.cp:30:3  ASSERT may fail
+  This
+    FAIL    examples/cp/SysOwn.cp:38:3  ASSERT may fail
+  Idx
+    FAIL    examples/cp/SysOwn.cp:51:22  array index out of bounds
+  Inc
+    FAIL    examples/cp/SysOwn.cp:58:3  ASSERT may fail
+    FAIL    examples/cp/SysOwn.cp:60:3  ASSERT may fail
+    FAIL    examples/cp/SysOwn.cp:62:3  ASSERT may fail
+  IncLoop
+    FAIL    examples/cp/SysOwn.cp:70:3  ASSERT may fail
+  SKIPPED Dyn: type tests and guards on a dereferenced record (p^ passed as a VAR parameter) are not supported (line 23)
+  SKIPPED Ovf: SYSTEM.VAL(INTEGER, ...) requires an INTEGER or BOOLEAN argument (line 76)
+Total: 8 proved, 7 failed, 0 unknown

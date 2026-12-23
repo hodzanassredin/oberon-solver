@@ -21,6 +21,12 @@ for st in $stages; do
 		rm -rf "$SWEEP_OUT/gen"; mkdir -p "$SWEEP_OUT/gen"
 		mods=$(cd "$ACTIVE_BB" && xargs -a "$SWEEP_OUT/cps.txt" grep -a -h -m1 -oP '^\s*MODULE\s+\K\w+' | sort -u)
 		"$REPO/bin/obv" stubgen "$ACTIVE_BB" "$SWEEP_OUT/gen" $mods 2>"$SWEEP_OUT/stubgen.log" || true
+		# по каталогу варианта модуля (chk.sh): genMod, genModActive, genMod64Active — свой вариант первым
+		for v in Mod:Mod,Mod64,ModActive,Mod64Active ModActive:ModActive,Mod,Mod64Active,Mod64 \
+			Mod64Active:Mod64Active,Mod64,ModActive,Mod; do
+			d="$SWEEP_OUT/gen${v%%:*}"; rm -rf "$d"; mkdir -p "$d"
+			"$REPO/bin/obv" stubgen "$ACTIVE_BB" "$d" "--order=${v#*:}" $mods 2>>"$SWEEP_OUT/stubgen.log" || true
+		done
 		ls "$SWEEP_OUT/gen" | wc -l >&2;;
 	check)
 		xargs -a "$SWEEP_OUT/cps.txt" -P "$JOBS" -n1 "$S/chk.sh" >"$SWEEP_OUT/check.tsv";;

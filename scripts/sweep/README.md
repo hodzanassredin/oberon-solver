@@ -27,11 +27,13 @@ JOBS=8 TMO=120 scripts/sweep/sweep.sh check verify rerun report
 1. `snapshot` — копия `.work/bb` в `$SWEEP_OUT/bb`; все команды прогона идут через `OBV_WORK`,
    так что пересборка верификатора (`bin/obv setup`, гейт) во время прогона его не меняет.
 2. `list` — `cps.txt`: все `.cp` дерева (без `*/.work/*`).
-3. `stubs` — `gen/`: заглушки всех модулей дерева, `bin/obv stubgen` (ручные `tests/cp_real/stubs`
-   при проверке приоритетнее).
-4. `check` — `check.tsv`: первая ошибка `bin/obv check` или `OK` (`chk.sh`).
+3. `stubs` — `gen/`: заглушки всех модулей дерева, `bin/obv stubgen` (варианты Mod64, Mod, Mod64Active, ModActive);
+   `genMod/`, `genModActive/`, `genMod64Active/` — свой вариант первым (`--order=…`, ADR 0012 п. 40). Ручные
+   `tests/cp_real/stubs` при проверке приоритетнее, недостающие объявления берутся из сгенерированных (слияние).
+4. `check` — `check.tsv`: первая ошибка `bin/obv check` или `OK` (`chk.sh`): сначала набор заглушек каталога
+   варианта модуля (`Sub/ModActive/X.cp` — `genModActive`, не вариант — `gen`), затем остальные; выбор — `sel/<ключ>`.
 5. `verify` — `ver1.tsv`, `out/*.txt`: `bin/obv verify --dialect cp --safety --keep-going` для всех `OK`
-   (`ver.sh`), с `--budget TMO/6 --deadline TMO*85/100`: модуль отдаёт частичный итог (процедура сверх
+   (`ver.sh`, заглушки — набор из `sel/`), с `--budget TMO/6 --deadline TMO*85/100`: модуль отдаёт частичный итог (процедура сверх
    бюджета — `SKIPPED` или её обязательства `unknown`) до внешнего тайм-аута.
 6. `rerun` — `ver2.tsv`: тайм-ауты первого прохода с `TMO2`.
 7. `report` — `report.py` (таблица, `summary.txt`), `fails.py` (классы FAIL; ручной разбор — словари

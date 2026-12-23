@@ -171,6 +171,7 @@ MODULE ObvVc;
 
 	VAR
 		unsupported: Str;
+		sysTemps: INTEGER;	(* счётчик $sysargN, SysTemps *)
 		layout: Layout;
 		procIds, procSigs: Map;	(* _proc_value_ids, _proc_value_sigs *)
 		irrelevant: Map;	(* object_invariant_irrelevant *)
@@ -296,9 +297,19 @@ MODULE ObvVc;
 		RETURN v
 	END NewScalar;
 
+	PROCEDURE OpenOfOpen (t: T.Type);
+	(* значение ARRAY OF ARRAY OF T (CP): у внутреннего измерения нет длины в модели — ошибка, процедура
+		пропускается (ADR 0012 п. 42); NewArr, NewRecArr — все значения-массивы строятся здесь *)
+	BEGIN
+		IF (t # NIL) & (t IS T.Array) & (t(T.Array).elem IS T.Array) & t(T.Array).elem(T.Array).open THEN
+			Fail("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", 0, 0)
+		END
+	END OpenOfOpen;
+
 	PROCEDURE NewArr (term, length: Str; t: T.Type): ArrVal;
 		VAR v: ArrVal;
 	BEGIN
+		OpenOfOpen(t);
 		NEW(v); v.term := term; v.length := length; v.type := t;
 		RETURN v
 	END NewArr;
@@ -306,6 +317,7 @@ MODULE ObvVc;
 	PROCEDURE NewRecArr (cols: Map; length: Str; t: T.Type): ArrVal;
 		VAR v: ArrVal;
 	BEGIN
+		OpenOfOpen(t);
 		NEW(v); v.term := ObvStr.New("false"); v.cols := cols; v.length := length; v.type := t;
 		RETURN v
 	END NewRecArr;
@@ -950,11 +962,15 @@ MODULE ObvVc;
 				cols.Put(fd.name^, v.Project(Get(arr.cols, fd.name^)(ArrVal), idx, env, asm, spec))
 			END;
 			IF elem IS T.Record THEN RETURN NewRec(cols, elem, FALSE) END;
+			IF elem(T.Array).open THEN Fail("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", 0, 0) END;
 			RETURN NewRecArr(cols, S.Int(elem(T.Array).length), elem)
 		END;
 		term := Cat("(select ", arr.term^, " ", idx^, ")");
 		elem := arr.type(T.Array).elem;
-		IF elem IS T.Array THEN RETURN NewArr(term, S.Int(elem(T.Array).length), elem) END;
+		IF elem IS T.Array THEN
+			IF elem(T.Array).open THEN Fail("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", 0, 0) END;
+			RETURN NewArr(term, S.Int(elem(T.Array).length), elem)
+		END;
 		IF ~spec & ~(elem IS T.Unsupported) THEN
 			IF elem IS T.Pointer THEN v.PointerFacts(term, elem(T.Pointer), env, FALSE, asm)
 			ELSE f := v.ScalarRange(term, elem); IF f # NIL THEN asm.Add(f) END
@@ -2476,6 +2492,7 @@ MODULE ObvVc;
 	END IndirectInExpr;
 
 	PROCEDURE^ (v: Verifier) ExecImportedCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+	PROCEDURE^ (v: Verifier) ExecCall (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 	PROCEDURE^ (v: Verifier) InlineCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 
 	PROCEDURE (v: Verifier) UserCall (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
@@ -4485,7 +4502,7 @@ MODULE ObvVc;
 		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^))
 	END HavocMethodCall;
 
-	PROCEDURE (v: Verifier) ExecCall (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
+	PROCEDURE (v: Verifier) ExecCall0 (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 		VAR callee: C.ProcInfo; vals, chains, roots, fargs: A.List; i, j: INTEGER; f: T.Param; val, res, post: Value; root: Str;
 			chain: Names; preG, preEnv, postEnv, oldEnv, postVals: Map; req: A.Expr; term: Str; b: Builder;
 			havoc: Map; names: Names; name: Str; x: ANYPTR; arg: A.Expr; lenOv: Str; rb: T.Name;
@@ -4620,7 +4637,7 @@ MODULE ObvVc;
 			END
 		END;
 		IF res # NIL THEN v.AssumeInvariantsOfValue(res, st.env, st.asm) END
-	END ExecCall;
+	END ExecCall0;
 
 	PROCEDURE (v: Verifier) ExecNew (target: A.Expr; pt: T.Pointer; st: State; OUT addr: Str), NEW;
 	(* exec_new: новый объект по адресу heap_top + k; поля-указатели NIL, прочие неизвестны *)
@@ -4765,8 +4782,31 @@ MODULE ObvVc;
 		RETURN FALSE
 	END LeadingPre;
 
+	PROCEDURE (v: Verifier) ExecSysUpdate (s: A.CallStmt; st: State): A.List, NEW;
+	(* --dialect cp: INC/DEC/INCL/EXCL(SYSTEM.VAL(T, d), …) — запись в d через переосмысление (ADR 0012 п. 41):
+		временная $sysargN := SYSTEM.VAL(T, d) (значение типа T, как в выражении), над ней — обычный INC/… со всеми
+		проверками (переполнение), затем она удаляется, а d забывается (хавок всего корня d или кучи). *)
+		VAR tmp: A.Expr; val: Value; b: Builder; name: Str; c: A.CallStmt; i, k: INTEGER; res: A.List; x: State;
+	BEGIN
+		tmp := s.args.Get(0)(A.Expr);
+		val := v.Eval(tmp, st.env, st.asm, Cx(TRUE));
+		IF ~Ok() THEN RETURN One(st) END;
+		INC(sysTemps); b := ObvStr.NewBuilder(); b.Add("$sysarg"); b.Int(sysTemps); name := b.Done();
+		st.env.Put(name^, val);
+		NEW(c); c^ := s^; c.args := A.NewList(); c.args.Add(A.NewIdent(name, tmp.line, tmp.col));
+		FOR i := 1 TO s.args.len - 1 DO c.args.Add(s.args.Get(i)) END;
+		res := v.ExecStmt(c, st);
+		IF ~Ok() THEN RETURN res END;
+		FOR k := 0 TO res.len - 1 DO
+			x := res.Get(k)(State);
+			IF x.env.Delete(name^) THEN END;
+			IF v.HavocSysVarArg(x, tmp, "_sysupd") THEN END
+		END;
+		RETURN res
+	END ExecSysUpdate;
+
 	PROCEDURE (v: Verifier) ExecStmt (s: A.Stmt; st: State): A.List, NEW;
-		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp;
+		VAR val: Value; t: T.Type; role: INTEGER; err: ObvErrors.Error; term: Str; asg: A.Assign; bin: A.BinOp; sysInner: A.Expr;
 			amount: A.Expr; ilit: A.IntLit; name: Str; op: ARRAY 2 OF CHAR; c: Ctx; pt: T.Proc; lit: A.StrLit;
 			sl: A.SetLit; se: A.SetElem; b: Builder; callee: C.ProcInfo; ap: T.Pointer; lenTerm: Str;
 	BEGIN
@@ -4852,6 +4892,10 @@ MODULE ObvVc;
 					v.ExecNew(s.args.Get(0)(A.Expr), ap, st, term);
 					IF Ok() THEN v.HeapStoreField(st.env, ap.target, New(T.lenField), term, NewScalar(lenTerm, T.intT), s.line, s.col) END;
 					RETURN One(st)
+				END;
+				IF cpDialect & ((name^ = "INC") OR (name^ = "DEC") OR (name^ = "INCL") OR (name^ = "EXCL")) & (s.args.len > 0)
+					& (RootIdent(s.args.Get(0)(A.Expr)) = NIL) & (Sm.SysVarArg(s.args.Get(0)(A.Expr), sysInner) = 2) THEN
+					RETURN v.ExecSysUpdate(s, st)
 				END;
 				IF (name^ = "INCL") OR (name^ = "EXCL") THEN
 					IF s.args.len # 2 THEN Fail(Cat(name^, " expects two arguments", "", "", "")^, s.line, s.col); RETURN One(st) END;
@@ -5652,7 +5696,7 @@ MODULE ObvVc;
 		RETURN res
 	END AbstractCall;
 
-	PROCEDURE (v: Verifier) InlineCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+	PROCEDURE (v: Verifier) InlineCall0 (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 	(** inline_call: тело вызываемой процедуры вместо вызова; проверки — в месте внешнего вызова, пути сливаются *)
 		VAR vals, chains, roots, fargs, finals: A.List; i, j, size, baseLen: INTEGER; f: T.Param; arg: A.Expr; val, post, res, actual: Value;
 			chain: Names; root, name: Str; wrapper, state, merged: State; shared, keys: Names; child: Map; x: ANYPTR;
@@ -5789,6 +5833,67 @@ MODULE ObvVc;
 			IF x = NIL THEN Fail("function may complete without RETURN", line, col); RETURN NIL END;
 			res := x(Value)
 		END;
+		RETURN res
+	END InlineCall0;
+
+
+	PROCEDURE (v: Verifier) SysTemps (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; OUT orig: A.List): A.List, NEW;
+	(* --dialect cp: SYSTEM.VAL(T, d) или SYSTEM.THISRECORD(…) на месте VAR-параметра своей процедуры (ADR 0012 п. 41):
+		временная переменная $sysargN — свежее значение типа формального (запись — с неизвестным динамическим типом:
+		проверки типа в вызываемой — «не поддержано», процедура пропускается); после вызова она удаляется, а
+		обозначение d (или куча и память SYSTEM) забывается — HavocSysVarArg. orig: пары (имя, исходный аргумент). *)
+		VAR out: A.List; i: INTEGER; f: T.Param; arg, inner: A.Expr; val: Value; b: Builder; name: Str;
+	BEGIN
+		orig := NIL;
+		IF ~cpDialect OR callee.isImported OR callee.isModuleBody OR (args.len # callee.params.len) THEN RETURN args END;
+		out := A.NewList();
+		FOR i := 0 TO args.len - 1 DO
+			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
+			IF f.byVar & (RootIdent(arg) = NIL) & (Sm.SysVarArg(arg, inner) >= 2) THEN
+				val := v.EvalSysVarArg(arg, f.type, env, asm);
+				IF ~Ok() THEN RETURN args END;
+				IF val IS RecVal THEN val := NewRec(val(RecVal).fields, val.type, TRUE) END;
+				INC(sysTemps); b := ObvStr.NewBuilder(); b.Add("$sysarg"); b.Int(sysTemps); name := b.Done();
+				env.Put(name^, val);
+				IF orig = NIL THEN orig := A.NewList() END;
+				orig.Add(T.Box(name)); orig.Add(arg);
+				out.Add(A.NewIdent(name, arg.line, arg.col))
+			ELSE out.Add(arg)
+			END
+		END;
+		RETURN out
+	END SysTemps;
+
+	PROCEDURE (v: Verifier) SysTempsDone (callee: C.ProcInfo; orig: A.List; env: Map; asm: Names), NEW;
+		VAR i: INTEGER; st: State;
+	BEGIN
+		IF orig = NIL THEN RETURN END;
+		st := NewState(env, asm);
+		FOR i := 0 TO orig.len - 1 BY 2 DO
+			IF env.Delete(orig.Get(i)(T.Name).s^) THEN END;
+			IF Ok() & v.HavocSysVarArg(st, orig.Get(i + 1)(A.Expr), Cat("_post_", callee.name^, "", "", "")^) THEN END
+		END
+	END SysTempsDone;
+
+	PROCEDURE (v: Verifier) ExecCall (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
+		VAR callee: C.ProcInfo; orig: A.List;
+	BEGIN
+		orig := NIL;
+		IF cpDialect & (calleeE IS A.Ident) THEN
+			callee := Sm.ResolveProcName(v.m, calleeE(A.Ident).name, calleeE.line, calleeE.col);
+			IF ~Ok() OR (callee = NIL) THEN RETURN END;
+			args := v.SysTemps(callee, args, st.env, st.asm, orig); IF ~Ok() THEN RETURN END
+		END;
+		v.ExecCall0(calleeE, args, st, line, col);
+		IF Ok() THEN v.SysTempsDone(callee, orig, st.env, st.asm) END
+	END ExecCall;
+
+	PROCEDURE (v: Verifier) InlineCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+		VAR orig: A.List; res: Value;
+	BEGIN
+		args := v.SysTemps(callee, args, env, asm, orig); IF ~Ok() THEN RETURN NIL END;
+		res := v.InlineCall0(callee, args, env, asm, line, col);
+		IF Ok() THEN v.SysTempsDone(callee, orig, env, asm) END;
 		RETURN res
 	END InlineCall;
 

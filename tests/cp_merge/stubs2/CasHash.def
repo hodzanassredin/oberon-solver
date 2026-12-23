@@ -1,0 +1,8 @@
+DEFINITION CasHash;
+  (* Вторая заглушка CasHash (как сгенерированная, ADR 0012 п. 40): Of без предусловий, ToHex. Ручная
+     tests/cp_real/stubs/CasHash.def приоритетнее: Of — её (с предусловиями), ToHex — отсюда. *)
+  CONST size = 32;
+  TYPE Id = ARRAY size OF BYTE;
+  PROCEDURE Of(IN data: ARRAY OF BYTE; beg, len: INTEGER; OUT id: Id);
+  PROCEDURE ToHex(IN id: Id; OUT s: ARRAY OF CHAR);
+END CasHash.

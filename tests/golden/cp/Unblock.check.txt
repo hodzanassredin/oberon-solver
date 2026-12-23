@@ -1,0 +1,65 @@
+module CpUnblock
+pure clause Fwd 26 ensures: (r.t.a = 1)
+pure clause Inc 40 check: (x <= (MAX(INTEGER) - 1)) (calls a procedure that is not a specification helper)
+pure clause Post 62 ensures: (x # Two())
+pure clause Lit 78 check: (x = MAX(LONGINT)) (calls a procedure that is not a specification helper)
+pure clause Lit 79 ensures: (sh = 43)
+pure clause Lit 80 check: (a = 8) (mentions local(s) a)
+const big: INTEGER = 9223372036854775807
+const sh: INTEGER = 43
+type Node = POINTER Node TO Node^
+type Leaf = POINTER Leaf TO Leaf^
+type Pair = RECORD Pair a: INTEGER; b: INTEGER; END
+type Rec = RECORD Rec t: Pair; n: INTEGER; END
+type ADDRESS = LONGINT
+var buf: ARRAY 7 OF CHAR
+var nodes: ARRAY 4 OF Node
+proc Fwd [exported] [entry]
+  param VAR r: Rec
+  ensures: (r.t.a = 1)
+  modifies: 
+  assert 26:3 postcondition
+proc Len [exported] [entry]
+  local loc: ARRAY 3 OF INTEGER
+  local key: ARRAY 13 OF CHAR
+  modifies: 
+  assert 33:3 check
+  assert 34:3 check
+  assert 35:3 check
+proc Inc
+  param x: INTEGER
+  result: INTEGER
+  modifies: 
+  assert 40:3 check
+proc Good [exported] [entry]
+  result: INTEGER
+  modifies: 
+proc Bad [exported] [entry]
+  result: INTEGER
+  modifies: 
+proc Two [helper]
+  result: INTEGER
+  modifies: 
+proc Post [exported] [entry]
+  param VAR x: INTEGER
+  ensures: (x # Two())
+  modifies: 
+  assert 62:3 postcondition
+proc Guard [exported] [entry]
+  param i: INTEGER
+  result: INTEGER
+  local l: Leaf
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+proc Lit [exported] [entry]
+  local x: LONGINT
+  local a: LONGINT
+  ensures: (sh = 43)
+  modifies: 
+  assert 78:3 check
+  assert 79:3 postcondition
+  assert 80:3 check
+spec function Two helper(): INTEGER
+  body: 2
+  derived: Two() = 2

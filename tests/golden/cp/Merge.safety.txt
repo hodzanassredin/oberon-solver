@@ -1,0 +1,6 @@
+  Bad
+    FAIL    tests/cp_merge/Merge.cp:11:3  precondition of callee
+    FAIL    tests/cp_merge/Merge.cp:11:27  INTEGER overflow
+  Hex
+    UNKNOWN tests/cp_merge/Merge.cp:18:3  ASSERT may fail
+Total: 1 proved, 2 failed, 1 unknown

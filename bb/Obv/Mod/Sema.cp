@@ -76,6 +76,9 @@ MODULE ObvSema;
 		GhostUse = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
 		AdrVis = POINTER TO RECORD (ObvScopes.Visitor) m: ModuleInfo; proc: C.ProcInfo; out: Map END;
 
+	VAR
+		cvModule: A.List;	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
+
 	(* --- общее --------------------------------------------------------- *)
 
 	PROCEDURE Ok (): BOOLEAN;
@@ -1077,7 +1080,7 @@ MODULE ObvSema;
 		END NoteIndirect;
 
 		PROCEDURE NoteCall (pn: Str; callee: C.ProcInfo; args: A.List; line, col: INTEGER);
-			VAR q: INTEGER; b: Builder; formal: T.Param; actual: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
+			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
 		BEGIN
 			IF callee.opaque THEN
 				FOR q := 0 TO args.len - 1 DO
@@ -1099,7 +1102,8 @@ MODULE ObvSema;
 			END;
 			FOR q := 0 TO args.len - 1 DO
 				formal := callee.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
-				IF formal.byVar & (RootIdent(actual) = NIL) & callee.isImported THEN
+				IF formal.byVar & (RootIdent(actual) = NIL) & (callee.isImported OR (SysVarArg(actual, inner) >= 2)) THEN
+					(* своя процедура: VAL(T, d)/THISRECORD — временная переменная, ObvVc.SysTemps (ADR 0012 п. 41) *)
 					IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
 					IF ~Ok() THEN RETURN END
 				ELSIF formal.byVar THEN
@@ -1114,6 +1118,16 @@ MODULE ObvSema;
 				END
 			END
 		END NoteCall;
+
+		PROCEDURE GuardCall (owner: Str; call: A.CallExpr): BOOLEAN;
+			VAR arg: A.Expr; p: C.ProcInfo; n: Str;
+		BEGIN
+			IF (call.args.len # 1) OR (RootIdent(call.callee) = NIL) THEN RETURN FALSE END;
+			arg := call.args.Get(0)(A.Expr); IF ~(arg IS A.Ident) THEN RETURN FALSE END;
+			n := arg(A.Ident).name; p := ProcOf(owner);
+			IF VariableType(m, p, n) # NIL THEN RETURN FALSE END;
+			RETURN (p # NIL) & p.types.Has(n^) OR m.types.Has(n^)
+		END GuardCall;
 
 		PROCEDURE VisitExpression (owner: Str; e: A.Expr);
 			VAR calls: A.List; q: INTEGER; call: A.CallExpr; pt: T.Proc; name: Str; x2: ANYPTR; callee: C.ProcInfo;
@@ -1149,6 +1163,9 @@ MODULE ObvSema;
 							END;
 							NoteCall(owner, callee, call.args, call.line, call.col)
 						END
+					ELSIF C.cpDialect & GuardCall(owner, call) THEN
+						(* CP: охрана типа d(T) при d — элемент массива, поле, внешняя переменная (разбор не отличает её от
+							вызова); ObvVc.IsGuardCall/EvalTypeGuard (ADR 0012 п. 44) *)
 					ELSIF C.cpDialect & ((call.callee IS A.Field) OR (call.callee IS A.Deref)) THEN
 						NoteMethod(owner, call.args)	(* CP: метод без статической привязки, см. NoteMethod *)
 					ELSE
@@ -1159,7 +1176,7 @@ MODULE ObvSema;
 		END VisitExpression;
 
 		PROCEDURE VisitProc (pn: Str; p: C.ProcInfo);
-			VAR sts: A.List; q, r, lim: INTEGER; s: A.Stmt; name: Str; pt: T.Proc; callee: C.ProcInfo; tgt: A.Expr;
+			VAR sts: A.List; q, r, lim: INTEGER; s: A.Stmt; name: Str; pt: T.Proc; callee: C.ProcInfo; tgt, inner: A.Expr;
 				cf: A.Field;
 		BEGIN
 			sts := ObvScopes.AllStmts(p.body);
@@ -1176,10 +1193,15 @@ MODULE ObvSema;
 						IF lim > s.args.len THEN lim := s.args.len END;
 						FOR r := 0 TO lim - 1 DO
 							tgt := s.args.Get(r)(A.Expr);
-							IF RootIdent(tgt) = NIL THEN
-								T.Fail(C.Cat3("the first argument of ", name^, " must be a variable"), tgt.line, tgt.col); RETURN
-							END;
-							NoteWrite(pn, tgt); IF ~Ok() THEN RETURN END
+							IF (RootIdent(tgt) = NIL) & ((name^ = "INC") OR (name^ = "DEC") OR (name^ = "INCL") OR (name^ = "EXCL"))
+								& (SysVarArg(tgt, inner) = 2) THEN	(* INC(SYSTEM.VAL(T, d)): запись d, ObvVc.ExecSysUpdate *)
+								NoteWrite(pn, inner); IF ~Ok() THEN RETURN END
+							ELSE
+								IF RootIdent(tgt) = NIL THEN
+									T.Fail(C.Cat3("the first argument of ", name^, " must be a variable"), tgt.line, tgt.col); RETURN
+								END;
+								NoteWrite(pn, tgt); IF ~Ok() THEN RETURN END
+							END
 						END;
 						IF name^ = "NEW" THEN C.Incl(directHeap, pn) END;
 						FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
@@ -1319,7 +1341,7 @@ MODULE ObvSema;
 	PROCEDURE CheckName (name: Str; line, col: INTEGER; seen: Map; IN kind: ARRAY OF CHAR);
 		VAR b: Builder;
 	BEGIN
-		IF C.Reserved(name^) THEN
+		IF C.Reserved(name^) & ~(C.cpDialect & (name^ = "ADDRESS")) THEN	(* CP: ADDRESS — только SYSTEM.ADDRESS *)
 			b := ObvStr.NewBuilder(); b.Add(kind); b.Char(" "); b.Repr(name^); b.Add(" shadows a predeclared identifier");
 			T.FailB(b, line, col); RETURN
 		END;
@@ -1393,7 +1415,8 @@ MODULE ObvSema;
 	END ImportStubs;
 
 	PROCEDURE FirstPass (pd: A.ProcDecl; parent: Str; constants, types: Map; procs: Map): C.ProcInfo;
-		VAR baseConsts, baseTypes, outer, paramNames, localNames, localConsts, merged, localTypes, localVars: Map;
+		VAR baseConsts, baseTypes, outer, paramNames, localNames, localConsts, merged, localTypes, localVars, paramMap: Map;
+			cvScope: A.List;
 			pinfo, p: C.ProcInfo; i, j: INTEGER; prm: A.Param; tp: T.Param; pt, rt, vt: T.Type; cd: A.ConstDecl;
 			td: A.TypeDecl; vd: A.VarDecl; cv: C.ConstValue; params: A.List; b: Builder; key: ObvMap.Key; v: ANYPTR;
 			x: LONGINT;
@@ -1430,6 +1453,10 @@ MODULE ObvSema;
 		END;
 		localNames := C.NewSet(); C.InclKeys(localNames, paramNames);
 		localConsts := ObvMap.New();
+		(* LEN(x) в константах и длинах массивов (ADR 0012 п. 45): локальные, параметры, объемлющие, глобальные, импортные *)
+		localVars := ObvMap.New(); cvScope := A.NewList(); cvScope.Add(localVars);
+		paramMap := ObvMap.New(); FOR i := 0 TO params.len - 1 DO paramMap.Put(params.Get(i)(T.Param).name^, params.Get(i)) END;
+		cvScope.Add(paramMap); cvScope.Add(outer); IF cvModule # NIL THEN cvScope.AddAll(cvModule) END;
 		FOR i := 0 TO pd.consts.len - 1 DO
 			cd := pd.consts.Get(i)(A.ConstDecl);
 			IF localNames.Has(cd.name^) OR C.Reserved(cd.name^) THEN
@@ -1440,7 +1467,8 @@ MODULE ObvSema;
 			FOR j := 0 TO localConsts.Slots() - 1 DO
 				IF localConsts.At(j, key, v, x) THEN merged.Put(key^, v) END
 			END;
-			C.constTypes := baseTypes; cv := C.ConstEval(cd.expr, merged); C.constTypes := NIL; IF ~Ok() THEN RETURN NIL END;
+			C.constTypes := baseTypes; C.constVars := cvScope;
+			cv := C.ConstEval(cd.expr, merged); C.constTypes := NIL; C.constVars := NIL; IF ~Ok() THEN RETURN NIL END;
 			localConsts.Put(cd.name^, cv)
 		END;
 		(* без своих констант и типов — общие карты объемлющей области (копия на каждую процедуру — n²: CtlExcel9) *)
@@ -1458,14 +1486,15 @@ MODULE ObvSema;
 			C.Incl(localNames, td.name)
 		END;
 		C.ResolveTypeSection(pd.types, localTypes, merged, C.Cat(pd.name^, ".")^, NIL); IF ~Ok() THEN RETURN NIL END;
-		localVars := ObvMap.New();
 		FOR i := 0 TO pd.vars.len - 1 DO
 			vd := pd.vars.Get(i)(A.VarDecl);
 			IF localNames.Has(vd.name^) OR C.Reserved(vd.name^) THEN
 				T.FailB(C.Msg("duplicate or shadowing local variable ", vd.name, ""), vd.line, vd.col); RETURN NIL
 			END;
 			C.Incl(localNames, vd.name);
+			C.constVars := cvScope;
 			vt := C.ResolveTypeExpr(vd.type, localTypes, merged, FALSE, C.Cat3(pd.name^, ".", vd.name^), NIL);
+			C.constVars := NIL;
 			IF ~Ok() THEN RETURN NIL END;
 			localVars.Put(vd.name^, C.NewVar(vd.name, vt, vd.line, vd.col, FALSE))
 		END;
@@ -1680,7 +1709,8 @@ MODULE ObvSema;
 		FOR i := 0 TO m.consts.len - 1 DO
 			cd := m.consts.Get(i)(A.ConstDecl);
 			CheckName(cd.name, cd.line, cd.col, moduleNames, "constant"); IF ~Ok() THEN RETURN END;
-			C.constTypes := types; cv := C.ConstEval(cd.expr, constants); C.constTypes := NIL; IF ~Ok() THEN RETURN END;
+			C.constTypes := types; C.constVars := A.NewList(); C.constVars.Add(importedVars);
+			cv := C.ConstEval(cd.expr, constants); C.constTypes := NIL; C.constVars := NIL; IF ~Ok() THEN RETURN END;
 			constants.Put(cd.name^, cv)
 		END;
 		FOR i := 0 TO m.types.len - 1 DO
@@ -1691,7 +1721,9 @@ MODULE ObvSema;
 		FOR i := 0 TO m.vars.len - 1 DO
 			vd := m.vars.Get(i)(A.VarDecl);
 			CheckName(vd.name, vd.line, vd.col, moduleNames, "variable"); IF ~Ok() THEN RETURN END;
-			vt := C.ResolveTypeExpr(vd.type, types, constants, FALSE, C.Cat("variable ", vd.name^), NIL); IF ~Ok() THEN RETURN END;
+			C.constVars := A.NewList(); C.constVars.Add(globals); C.constVars.Add(importedVars);
+			vt := C.ResolveTypeExpr(vd.type, types, constants, FALSE, C.Cat("variable ", vd.name^), NIL); C.constVars := NIL;
+			IF ~Ok() THEN RETURN END;
 			globals.Put(vd.name^, C.NewVar(vd.name, vt, vd.line, vd.col, TRUE));
 			globals.Get(vd.name^)(C.VarInfo).writable := vd.writable
 		END;
@@ -1709,11 +1741,13 @@ MODULE ObvSema;
 		FOR i := 0 TO m.procs.len - 1 DO ObvScopes.CallsMisparsedAsGuards(m.procs.Get(i)(A.ProcDecl).body, isp) END;
 		ObvScopes.CallsMisparsedAsGuards(m.body, isp);
 		procs := ObvMap.New();
+		cvModule := A.NewList(); cvModule.Add(globals); cvModule.Add(importedVars);
 		FOR i := 0 TO lifted.len - 1 DO
 			lf := lifted.Get(i)(ObvScopes.Lifted);
-			p := FirstPass(lf.decl, lf.parent, constants, types, procs); IF ~Ok() THEN RETURN END;
+			p := FirstPass(lf.decl, lf.parent, constants, types, procs); IF ~Ok() THEN cvModule := NIL; RETURN END;
 			procs.Put(lf.decl.name^, p)
 		END;
+		cvModule := NIL;
 		declsByName := ObvMap.New();
 		FOR i := 0 TO m.procs.len - 1 DO pd := m.procs.Get(i)(A.ProcDecl); IF procs.Has(pd.name^) THEN declsByName.Put(pd.name^, pd) END END;
 		helperNames := FindHelperProcedures(m, procs, TRUE); IF ~Ok() THEN RETURN END;

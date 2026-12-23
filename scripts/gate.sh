@@ -125,11 +125,15 @@ for f in examples/cp/*.cp tests/cp_real/*.cp; do
 done
 # режим безопасности на CP (ADR 0012): вердикты без входов контрпримеров (они зависят от z3)
 # CasStore — POINTER TO ARRAY, методы (ADR 0012 п. 11–12); CasHashRound — срез CasHash (раунд SHA-256, начало Of): скорость int2bv и ложная тревога MIN(LONGINT)
-for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp; do
+for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp; do
 	stem="$(basename "$f" .cp)"
 	"$OBV" verify "$f" --stubs tests/cp_real/stubs --safety --keep-going 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.safety.txt"
 	cmp -s "$G/cp/$stem.safety.txt" "$T/cp/$stem.safety.txt" || bad "cp: bin/obv verify --safety $f differs"
 done
+# слияние заглушек одного модуля из двух каталогов --stubs (ADR 0012 п. 40): ручная приоритетнее, недостающее — из второй
+"$OBV" verify tests/cp_merge/Merge.cp --stubs tests/cp_real/stubs --stubs tests/cp_merge/stubs2 --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/Merge.safety.txt"
+cmp -s "$G/cp/Merge.safety.txt" "$T/cp/Merge.safety.txt" || bad "cp: stub merge (tests/cp_merge) differs"
 # O7-режим не принимает ASSERT с кодом
 "$OBV" check examples/cp/Counter.cp --dialect o7 >/dev/null 2>"$T/cp/o7.err"
 grep -q "Oberon-07 ASSERT takes exactly one argument" "$T/cp/o7.err" || bad "cp: --dialect o7 accepts ASSERT(c, n)"

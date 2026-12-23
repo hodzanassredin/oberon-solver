@@ -1,0 +1,129 @@
+{
+ "file": "examples/cp/Unblock.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Fwd",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Fwd",
+   "status": "proved",
+   "line": 26,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Len",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Len",
+   "status": "proved",
+   "line": 34,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Len",
+   "status": "failed",
+   "line": 35,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Inc",
+   "status": "failed",
+   "line": 40,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Post",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Post",
+   "status": "proved",
+   "line": 62,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Guard",
+   "status": "proved",
+   "line": 68,
+   "col": 42,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Guard",
+   "status": "proved",
+   "line": 68,
+   "col": 61,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Guard",
+   "status": "proved",
+   "line": 69,
+   "col": 14,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Guard",
+   "status": "proved",
+   "line": 69,
+   "col": 14,
+   "label": "type guard"
+  },
+  {
+   "proc": "Guard",
+   "status": "proved",
+   "line": 69,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lit",
+   "status": "proved",
+   "line": 78,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Lit",
+   "status": "proved",
+   "line": 79,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Lit",
+   "status": "proved",
+   "line": 80,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Lit",
+   "status": "proved",
+   "line": 79,
+   "col": 5,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

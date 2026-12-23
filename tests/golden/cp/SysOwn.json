@@ -1,0 +1,108 @@
+{
+ "file": "examples/cp/SysOwn.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Val",
+   "status": "failed",
+   "line": 30,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "This",
+   "status": "failed",
+   "line": 38,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Dyn",
+   "status": "failed",
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Dyn",
+   "status": "failed",
+   "line": 45,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Idx",
+   "status": "failed",
+   "line": 51,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Inc",
+   "status": "failed",
+   "line": 58,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Inc",
+   "status": "failed",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 61,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 61,
+   "col": 45,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 62,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Inc",
+   "status": "failed",
+   "line": 62,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "IncLoop",
+   "status": "proved",
+   "line": 69,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "IncLoop",
+   "status": "proved",
+   "line": 69,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "IncLoop",
+   "status": "failed",
+   "line": 70,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

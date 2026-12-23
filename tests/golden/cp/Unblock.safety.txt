@@ -1,0 +1,5 @@
+  Len
+    FAIL    examples/cp/Unblock.cp:35:3  ASSERT may fail
+  Bad
+    FAIL    examples/cp/Unblock.cp:51:10  ASSERT may fail in Inc (line 40)
+Total: 15 proved, 2 failed, 0 unknown

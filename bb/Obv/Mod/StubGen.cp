@@ -10,7 +10,7 @@ MODULE ObvStubGen;
 	(ModActive/Mod64Active — если в Mod нет). Заглушка: CONST (все, и TRUE/FALSE модуля), TYPE (все — на закрытые
 	ссылаются экспортные заголовки; поля записей без метки экспорта выброшены; флаг [union] остаётся — ADR 0012
 	п. 34), экспортные VAR, заголовки процедур (методы — псевдопроцедуры T_M(приёмник; …),
-	без [code] и опережающих объявлений). Контрактов нет. Существующий файл перезаписывается, только если
+	[code] — заголовок без байтов, без опережающих объявлений). Контрактов нет. Существующий файл перезаписывается, только если
 	он сам сгенерирован (содержит "cp_stubgen.py"). Сообщения (как stderr Python) — в RESULT. *)
 
 	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun;
@@ -263,6 +263,26 @@ MODULE ObvStubGen;
 		END
 	END SkipBody;
 
+	PROCEDURE CodeHeader (hdr: Toks);
+	(* PROCEDURE [code] P* (…): T 0FAH, …; — в hdr остаются (…) и «: T» *)
+		VAR i, depth: INTEGER;
+	BEGIN
+		i := 0;
+		IF (hdr.n > 0) & Is(hdr.a[0], "(") THEN
+			depth := 0;
+			LOOP
+				IF i >= hdr.n THEN EXIT END;
+				IF Is(hdr.a[i], "(") THEN INC(depth) ELSIF Is(hdr.a[i], ")") THEN DEC(depth); IF depth = 0 THEN INC(i); EXIT END END;
+				INC(i)
+			END
+		END;
+		IF (i < hdr.n) & Is(hdr.a[i], ":") THEN
+			INC(i, 2);
+			IF (i + 1 < hdr.n) & Is(hdr.a[i], ".") THEN INC(i, 2) END
+		END;
+		IF i < hdr.n THEN hdr.n := i END
+	END CodeHeader;
+
 	PROCEDURE Line (b: ObvStr.Builder; IN s: ARRAY OF CHAR);
 	BEGIN
 		b.Add(s); b.Char(0AX)
@@ -339,7 +359,10 @@ MODULE ObvStubGen;
 				code := FALSE; FOR i := 0 TO flags.n - 1 DO IF Is(flags.a[i], "code") THEN code := TRUE END END;
 				nobody := fwd OR abstract OR emptyAttr OR foreign OR code;
 				IF ~nobody THEN SkipBody(p, pname) END;
-				IF exported & ~method & ~fwd & ~code THEN
+				IF code & exported & ~method & ~fwd THEN	(* [code]: заголовок без байтов кода; вызов — без контракта (хавок) *)
+					CodeHeader(hdr)
+				END;
+				IF exported & ~method & ~fwd THEN
 					b := ObvStr.NewBuilder(); b.Add("PROCEDURE "); b.AddStr(pname); b.Char(" ");
 					h := NoFlags(hdr); Join(h, 0, h.n, " ", b); b.Char(";"); Add(procs, b.Done())
 				ELSIF exported & method & ~fwd THEN
@@ -534,9 +557,22 @@ MODULE ObvStubGen;
 		END
 	END Words;
 
+	PROCEDURE SetOrder (IN s: ARRAY OF CHAR);
+		VAR i, v, k: INTEGER;
+	BEGIN
+		i := 8; v := 0; k := 0;
+		WHILE (s[i] # 0X) & (v < LEN(variants)) DO
+			IF s[i] = "," THEN variants[v][k] := 0X; INC(v); k := 0
+			ELSIF k < LEN(variants[0]) - 1 THEN variants[v][k] := s[i]; INC(k)
+			END;
+			INC(i)
+		END;
+		IF v < LEN(variants) THEN variants[v][k] := 0X END
+	END SetOrder;
+
 	PROCEDURE Run*;
 	(** ObvStubGen.Run ROOT OUTDIR RESULT Module... (или @FILE со списком имён); статус 0, 2 — неверные параметры. *)
-		VAR par, text: Str; args, todo: Toks; i: INTEGER; msgs: ObvStr.Builder; bytes: ObvBuf.Buffer;
+		VAR par, text: Str; args, todo: Toks; i, j: INTEGER; msgs: ObvStr.Builder; bytes: ObvBuf.Buffer;
 	BEGIN
 		par := GetPar(); args := NewToks(); Words(par^, args);
 		IF args.n < 3 THEN ObvRun.SetStatus(2); RETURN END;
@@ -548,6 +584,14 @@ MODULE ObvStubGen;
 			ELSE Add(todo, args.a[i])
 			END
 		END;
+		j := 0;
+		FOR i := 0 TO todo.n - 1 DO
+			IF (ObvStr.Len(todo.a[i]^) > 8) & (ObvStr.Sub(todo.a[i]^, 0, 8)^ = "--order=") THEN	(* --order=Mod,Mod64,ModActive,Mod64Active: порядок вариантов *)
+				SetOrder(todo.a[i]^)
+			ELSE todo.a[j] := todo.a[i]; INC(j)
+			END
+		END;
+		todo.n := j;
 		msgs := ObvStr.NewBuilder();
 		Generate(args.a[0]^, args.a[1]^, todo, msgs);
 		bytes := ObvBuf.New(); msgs.Encode(bytes);

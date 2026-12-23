@@ -74,20 +74,77 @@ MODULE ObvStubs;
 		RETURN b.Done()
 	END PathOf;
 
-	PROCEDURE (l: Loader) Find (IN name: ARRAY OF CHAR; OUT text: Str): Str, NEW;
+	PROCEDURE (l: Loader) Find (IN name: ARRAY OF CHAR; from: INTEGER; OUT text: Str; OUT dir: INTEGER): Str, NEW;
+	(* первый файл заглушки name в каталогах from.. (dir — номер каталога) *)
 		VAR i, k: INTEGER; p: Str; raw: ObvBuf.Buffer; ext: ARRAY 8 OF CHAR;
 	BEGIN
-		text := NIL;
-		FOR i := 0 TO l.dirs.len - 1 DO
+		text := NIL; dir := -1;
+		FOR i := from TO l.dirs.len - 1 DO
 			FOR k := 0 TO 3 DO
 				CASE k OF 0: ext := ".def" | 1: ext := ".obn" | 2: ext := ".Mod" | 3: ext := ".mod" END;
 				p := PathOf(l.dirs.Get(i)^, name, ext);
 				raw := ObvBuf.New();
-				IF ObvJsonIo.ReadFile(p^, raw) THEN text := Latin1(raw); RETURN p END
+				IF ObvJsonIo.ReadFile(p^, raw) THEN text := Latin1(raw); dir := i; RETURN p END
 			END
 		END;
 		RETURN NIL
 	END Find;
+
+	PROCEDURE DeclName (x: ANYPTR): Str;
+	BEGIN
+		WITH x: A.ConstDecl DO RETURN x.name
+		| x: A.TypeDecl DO RETURN x.name
+		| x: A.VarDecl DO RETURN x.name
+		| x: A.ProcDecl DO RETURN x.name
+		ELSE RETURN NIL
+		END
+	END DeclName;
+
+	PROCEDURE Declared (m: A.Module; IN name: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO m.consts.len - 1 DO IF DeclName(m.consts.Get(i))^ = name THEN RETURN TRUE END END;
+		FOR i := 0 TO m.types.len - 1 DO IF DeclName(m.types.Get(i))^ = name THEN RETURN TRUE END END;
+		FOR i := 0 TO m.vars.len - 1 DO IF DeclName(m.vars.Get(i))^ = name THEN RETURN TRUE END END;
+		FOR i := 0 TO m.procs.len - 1 DO IF DeclName(m.procs.Get(i))^ = name THEN RETURN TRUE END END;
+		RETURN FALSE
+	END Declared;
+
+	PROCEDURE MergeList (m: A.Module; dst, src: A.List; public: BOOLEAN);
+		VAR i: INTEGER; x: ANYPTR; n: Str; exp: BOOLEAN;
+	BEGIN
+		FOR i := 0 TO src.len - 1 DO
+			x := src.Get(i); n := DeclName(x);
+			IF (n # NIL) & ~Declared(m, n^) THEN
+				IF ~public THEN	(* дополнение из DEFINITION: в заглушке-модуле объявление открыто *)
+					WITH x: A.ConstDecl DO x.exported := TRUE | x: A.TypeDecl DO x.exported := TRUE
+					| x: A.VarDecl DO x.exported := TRUE | x: A.ProcDecl DO x.exported := TRUE ELSE END
+				END;
+				dst.Add(x)
+			END
+		END
+	END MergeList;
+
+	PROCEDURE Merge (m, extra: A.Module);
+	(** Дополнение заглушки m объявлениями extra (заглушка того же модуля из следующего каталога --stubs,
+		обычно сгенерированная): объявления, которых в m нет по имени (ручная заглушка приоритетнее, ADR 0012 п. 40).
+		Импорты extra с новым псевдонимом добавляются. Процедуры extra без контракта — хавок, как любой вызов без контракта. *)
+		VAR i: INTEGER; alias: Str; cs, ts, vs, ps: A.List;
+	BEGIN
+		FOR i := 0 TO extra.importAliases.len - 1 DO
+			alias := extra.importAliases.Get(i);
+			IF m.importAliases.Index(alias^) < 0 THEN
+				m.importAliases.Add(alias); m.importReals.Add(extra.importReals.Get(i))
+			END
+		END;
+		(* имена проверяются по m до слияния: объявления extra друг другу не мешают *)
+		cs := A.NewList(); ts := A.NewList(); vs := A.NewList(); ps := A.NewList();
+		MergeList(m, cs, extra.consts, m.isDefinition OR ~extra.isDefinition);
+		MergeList(m, ts, extra.types, m.isDefinition OR ~extra.isDefinition);
+		MergeList(m, vs, extra.vars, m.isDefinition OR ~extra.isDefinition);
+		MergeList(m, ps, extra.procs, m.isDefinition OR ~extra.isDefinition);
+		m.consts.AddAll(cs); m.types.AddAll(ts); m.vars.AddAll(vs); m.procs.AddAll(ps)
+	END Merge;
 
 	PROCEDURE HidePrivate (t: A.TypeExpr);
 		VAR keep: A.List; i: INTEGER; fd: A.FieldDecl;
@@ -131,22 +188,28 @@ MODULE ObvStubs;
 
 	PROCEDURE^ (l: Loader) Load* (name: Str): StubModule, NEW;
 
-	PROCEDURE (l: Loader) LoadImpl (name, path, text: Str): StubModule, NEW;
-		VAR m: A.Module; err: ObvErrors.Error; b: ObvStr.Builder; stub: StubModule; public: BOOLEAN;
+	PROCEDURE ParseStub (name, path, text: Str; OUT m: A.Module): BOOLEAN;
+		VAR err: ObvErrors.Error; b: ObvStr.Builder;
+	BEGIN
+		ObvO7Parse.ParseInterface(text, m, err);
+		IF err # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("cannot parse stub "); b.AddStr(path); b.Add(": "); b.AddStr(err.msg);
+			b.Add(" (line "); b.Int(err.line); b.Add(")"); T.FailB(b, 0, 0); RETURN FALSE
+		END;
+		IF m.name^ # name^ THEN
+			b := ObvStr.NewBuilder(); b.Add("stub "); b.AddStr(path); b.Add(" declares module "); b.Repr(m.name^);
+			b.Add(", expected "); b.Repr(name^); T.FailB(b, 0, 0); RETURN FALSE
+		END;
+		RETURN TRUE
+	END ParseStub;
+
+	PROCEDURE (l: Loader) LoadImpl (name, path: Str; m: A.Module): StubModule, NEW;
+		VAR b: ObvStr.Builder; stub: StubModule; public: BOOLEAN;
 			constants, types, typeNames: Map; i, j, k: INTEGER; alias, real: Str; sub: StubModule;
 			key: ObvMap.Key; v: ANYPTR; x: LONGINT; drop: Drop; before: A.List; known: BOOLEAN;
 			cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl; prm: A.Param; cv: C.ConstValue;
 			t, pt, rt: T.Type; params: A.List; contract: A.Contract; pi: C.ProcInfo; saved: ObvErrors.Error;
 	BEGIN
-		ObvO7Parse.ParseInterface(text, m, err);
-		IF err # NIL THEN
-			b := ObvStr.NewBuilder(); b.Add("cannot parse stub "); b.AddStr(path); b.Add(": "); b.AddStr(err.msg);
-			b.Add(" (line "); b.Int(err.line); b.Add(")"); T.FailB(b, 0, 0); RETURN NIL
-		END;
-		IF m.name^ # name^ THEN
-			b := ObvStr.NewBuilder(); b.Add("stub "); b.AddStr(path); b.Add(" declares module "); b.Repr(m.name^);
-			b.Add(", expected "); b.Repr(name^); T.FailB(b, 0, 0); RETURN NIL
-		END;
 		NEW(stub); stub.name := name; stub.path := path;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
 		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList();
@@ -245,17 +308,24 @@ MODULE ObvStubs;
 
 	PROCEDURE (l: Loader) Load* (name: Str): StubModule, NEW;
 	(** load: NIL — нет заглушки (или цикл импорта); ошибка — T.Fail. *)
-		VAR path, text: Str; stub: StubModule; saved: BOOLEAN; v: ANYPTR;
+		VAR path, path2, text: Str; stub: StubModule; saved: BOOLEAN; v: ANYPTR; dir: INTEGER; m, m2: A.Module;
 	BEGIN
 		IF l.cache.Has(name^) THEN
 			v := l.cache.Get(name^); IF v = NIL THEN RETURN NIL ELSE RETURN v(StubModule) END
 		END;
 		IF l.loading.Has(name^) THEN RETURN NIL END;
-		path := l.Find(name^, text);
+		path := l.Find(name^, 0, text, dir);
 		IF path = NIL THEN l.cache.Put(name^, NIL); RETURN NIL END;
+		IF ~ParseStub(name, path, text, m) THEN RETURN NIL END;
+		path2 := l.Find(name^, dir + 1, text, dir);
+		WHILE path2 # NIL DO
+			IF ~ParseStub(name, path2, text, m2) THEN RETURN NIL END;
+			Merge(m, m2);
+			path2 := l.Find(name^, dir + 1, text, dir)
+		END;
 		l.loading.Put(name^, NIL);
 		saved := C.lenientFields; C.lenientFields := TRUE;
-		stub := l.LoadImpl(name, path, text);
+		stub := l.LoadImpl(name, path, m);
 		C.lenientFields := saved;
 		IF l.loading.Delete(name^) THEN END;
 		IF ~T.Ok() THEN RETURN NIL END;

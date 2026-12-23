@@ -1,0 +1,7 @@
+  Other
+    FAIL    examples/cp/OpenOpen.cp:35:4  array index out of bounds
+  SKIPPED Len: open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported
+  SKIPPED Row: open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported
+  SKIPPED Heap: open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported
+  SKIPPED Make: NEW expects one argument (line 29)
+Total: 0 proved, 1 failed, 0 unknown

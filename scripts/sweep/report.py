@@ -51,7 +51,11 @@ def reason(path, err):
         return "внешняя библиотека", 'интерфейс внешней библиотеки (`MODULE M ["lib"]`): кода нет'
     m = re.search(r"error: (.*)", err)
     msg = m.group(1) if m else err
-    msg = msg.replace(S + "/gen/", "")
+    msg = re.sub(re.escape(S) + r"/gen\w*/", "", msg)
+    if re.search(r"undefined procedure '(VALID|COM\.ID|COM\.QUERY)'", msg):
+        return "COM", "встроенная функция COM компилятора (`VALID`, `COM.ID`, `COM.QUERY`) не выражена: " + msg
+    if "SIZE of this type is not supported" in msg:
+        return "LEN/SIZE в константах", "`SIZE` записи в константе: раскладка записей CP не моделируется — " + msg
     if "cannot parse stub" in msg:
         mm = re.search(r"cannot parse stub (\w+)\.def: (.*)", msg)
         return "заглушка импорта", "заглушка `%s` не разбирается: %s" % (mm.group(1), mm.group(2)) if mm else msg

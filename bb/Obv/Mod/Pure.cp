@@ -498,7 +498,7 @@ MODULE ObvPure;
 	END Unresolvable;
 
 	PROCEDURE CallsNonHelper (e: A.Expr; procNames, helpers: Map): BOOLEAN;
-		VAR calls: A.List; i: INTEGER; ce: A.CallExpr;
+		VAR calls: A.List; i: INTEGER; ce: A.CallExpr; n: Str;
 	BEGIN
 		calls := A.NewList(); CallsIn(e, calls);
 		FOR i := 0 TO calls.len - 1 DO
@@ -511,6 +511,17 @@ MODULE ObvPure;
 			IF cpDialect & ~(ce.callee IS A.Ident)
 				& ~((ce.callee IS A.Field) & (ce.callee(A.Field).base IS A.Ident) & (ce.callee(A.Field).base(A.Ident).name^ = "SYSTEM")) THEN
 				RETURN TRUE
+			END;
+			(* CP: язык спецификаций (ObvSemCore.CheckRec) знает только LEN(x), ORD, CHR, ABS, ODD, помощники и
+				SYSTEM.GET/SIZE/VAL; MAX(T), MIN(T), LEN(x, n), SYSTEM.ADR … — ASSERT остаётся проверкой (ADR 0012 п. 43) *)
+			IF cpDialect & (ce.callee IS A.Ident) & ~IsQualified(ce.callee(A.Ident).name)
+				& ~(procNames.Has(ce.callee(A.Ident).name^) & helpers.Has(ce.callee(A.Ident).name^)) THEN
+				n := ce.callee(A.Ident).name;
+				IF ~((n^ = "LEN") & (ce.args.len = 1) OR (n^ = "ORD") OR (n^ = "CHR") OR (n^ = "ABS") OR (n^ = "ODD")) THEN RETURN TRUE END
+			END;
+			IF cpDialect & (ce.callee IS A.Field) & (ce.callee(A.Field).base IS A.Ident) & (ce.callee(A.Field).base(A.Ident).name^ = "SYSTEM") THEN
+				n := ce.callee(A.Field).name;
+				IF ~((n^ = "GET") OR (n^ = "SIZE") OR (n^ = "VAL")) THEN RETURN TRUE END
 			END
 		END;
 		RETURN FALSE
@@ -668,6 +679,11 @@ MODULE ObvPure;
 				sub.ok := FALSE; sub.reason := b.Done()
 			END;
 			IF sub.ok & Meets(fi, mvp) THEN sub.ok := FALSE; sub.reason := C.S("mentions a value parameter that the body changes") END;
+			IF sub.ok & cpDialect & CallsNonHelper(a.cond, c.sigs, helpers) THEN
+				sub.ok := FALSE; sub.reason := C.S("calls a procedure that is not a specification helper")
+			ELSIF sub.ok & cpDialect & Unresolvable(a.cond) THEN
+				sub.ok := FALSE; sub.reason := C.S("mentions an imported name, IS or a REAL literal")
+			END;
 			IF ~sub.ok THEN NewClause(c.info, pd.name, a.line, "check", src, sub.reason)
 			ELSE
 				a.tag := C.S("ensures");
