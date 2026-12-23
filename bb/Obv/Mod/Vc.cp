@@ -3668,17 +3668,30 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) WriteArrayDeref (st: State; target: A.Expr; pt: T.Pointer; addr: Str; val: Value), NEW;
 	(* p^ := a, p: POINTER TO ARRAY (--dialect cp): как присваивание открытому массиву — LEN(a) <= LEN(p^)
 		(иначе трап BlackBox), первые LEN(a) элементов из a, остальные прежние *)
-		VAR arr, src: ArrVal; goal, name, k: Str; b: Builder;
+		VAR arr, src: ArrVal; goal, name, k: Str; b: Builder; havoc: BOOLEAN;
 	BEGIN
+		havoc := FALSE;
+		IF (val IS Scalar) & (val.type IS T.Pointer) & (val.type(T.Pointer).arr # NIL) THEN
+			(* p^ := q$ (q: POINTER TO ARRAY; селектор $ пропущен разбором): q^ с проверкой NIL; LEN(q^) <= LEN(p^)
+				сильнее настоящего LEN(q$) + 1 <= LEN(p^) (ложная тревога возможна, ложное доказательство — нет);
+				содержимое p^ после копии до 0X — неизвестно (хавок) *)
+			v.NilCheck(val(Scalar).term, target.line, target.col, st.asm, TRUE);
+			val := v.ArrayOf(st.env, val.type(T.Pointer), val(Scalar).term, st.asm); IF ~Ok() THEN RETURN END;
+			havoc := TRUE
+		END;
 		IF ~(val IS ArrVal) THEN Unsup("assignment to p^ of a POINTER TO ARRAY from a non-array", target.line); RETURN END;
 		src := val(ArrVal);
 		arr := v.ArrayOf(st.env, pt, addr, st.asm);
 		IF ~Ok() THEN RETURN END;
-		IF ~T.ElemCompatible(arr.type(T.Array).elem, src.type(T.Array).elem) OR (src.cols # NIL) THEN
+		IF ~T.ElemCompatible(arr.type(T.Array).elem, src.type(T.Array).elem) THEN
 			Unsup("assignment to p^ of a POINTER TO ARRAY: element types", target.line); RETURN
 		END;
 		goal := Cat("(<= ", src.length^, " ", arr.length^, ")");
 		v.AddObligation(target.line, target.col, st.asm, goal, New("source array fits into destination"));
+		IF havoc OR (src.cols # NIL) OR (arr.cols # NIL) THEN	(* массив записей (по столбцам) или копия строки: содержимое неизвестно *)
+			v.HeapStoreField(st.env, pt.target, New(T.dataField), addr, v.Havoc(arr, "pcopy"), target.line, target.col);
+			RETURN
+		END;
 		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_pcopy");
 		name := v.b.Declare(b.Done()^, Sort(arr.type)^);
 		k := v.FreshQ();

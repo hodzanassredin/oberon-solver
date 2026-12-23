@@ -505,6 +505,7 @@ MODULE ObvSemCore;
 			(* SHORT: константа, что не помещается, — ошибка компиляции BlackBox; REAL -> SHORTREAL меняет значение *)
 			IF (a.type.kind = T.int) & (a.int >= MIN(INTEGER)) & (a.int <= MAX(INTEGER)) THEN RETURN a END;
 			IF (a.type.kind = T.char) & (a.int <= 0FFH) THEN RETURN a END;
+			IF (a.type.kind = T.real) & (ABS(a.real) <= MAX(SHORTREAL)) THEN RETURN NewReal(SHORT(a.real)) END;	(* округление как в BlackBox *)
 			bl := ObvStr.NewBuilder(); bl.Add("SHORT of this constant is not supported");
 			T.FailB(bl, e.line, e.col); RETURN NIL
 		END;

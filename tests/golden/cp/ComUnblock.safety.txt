@@ -1,0 +1,20 @@
+  Valid
+    UNKNOWN tests/cp_real/ComUnblock.cp:28:23  array index out of bounds
+    UNKNOWN tests/cp_real/ComUnblock.cp:29:24  array index out of bounds
+  Id
+    UNKNOWN tests/cp_real/ComUnblock.cp:34:33  array index out of bounds
+    UNKNOWN tests/cp_real/ComUnblock.cp:35:41  array index out of bounds
+    UNKNOWN tests/cp_real/ComUnblock.cp:36:50  array index out of bounds
+  Query
+    UNKNOWN tests/cp_real/ComUnblock.cp:43:37  array index out of bounds
+    UNKNOWN tests/cp_real/ComUnblock.cp:44:24  array index out of bounds
+  Copy
+    FAIL    tests/cp_real/ComUnblock.cp:50:15  NIL dereference
+    FAIL    tests/cp_real/ComUnblock.cp:50:15  destination array too short for assignment
+    FAIL    tests/cp_real/ComUnblock.cp:51:24  array index out of bounds
+  RecCopy
+    FAIL    tests/cp_real/ComUnblock.cp:57:15  destination array too short for assignment
+    FAIL    tests/cp_real/ComUnblock.cp:58:25  array index out of bounds
+  Guard
+    FAIL    tests/cp_real/ComUnblock.cp:68:8  type guard may fail
+Total: 8 proved, 6 failed, 7 unknown

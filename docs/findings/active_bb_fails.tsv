@@ -174,6 +174,34 @@ Actor/ModActive/VDebug.cp	Letters	371:21	SHORT to SHORTINT wraps in Get (line 34
 Actor/ModActive/VDebug.cp	Letters	371:21	INTEGER overflow in Get (line 347)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor/ModActive/VDebug.cp	Letters	371:21	INTEGER overflow in Get (line 351)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor/ModActive/VDebug.cp	Letters	371:21	INTEGER overflow in Get (line 352)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Map	390:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Actor/ModActive/VGrain.cp	Unmap	396:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Actor/ModActive/VGrain.cp	Off	404:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Pages	410:18	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Pages	411:13	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Zero	418:49	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Actor/ModActive/VGrain.cp	Zero	419:32	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Actor/ModActive/VGrain.cp	BufTake	457:11	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Actor/ModActive/VGrain.cp	BufTake	457:55	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Actor/ModActive/VGrain.cp	Split	476:23	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Actor/ModActive/VGrain.cp	Join	483:11	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Actor/ModActive/VGrain.cp	Join	484:39	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Join	484:48	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Join	484:56	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Join	484:65	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	492:43	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:10	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:56	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:64	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:66	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:91	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:99	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	493:115	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Hash	494:10	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Slot	504:10	INTEGER overflow in Hash (line 492)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Slot	504:10	INTEGER overflow in Hash (line 493)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Slot	504:10	INTEGER overflow in Hash (line 494)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor/ModActive/VGrain.cp	Slot	504:26	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor/ModActive/VHash.cp	Weight	28:11	array index out of bounds in Weight.Add (line 23)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor/ModActive/VHash.cp	Weight	28:11	SHORT to BYTE wraps in Weight.Add (line 23)	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor/ModActive/VHash.cp	Weight	28:24	array index out of bounds in Weight.Add (line 23)	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -246,9 +274,6 @@ Actor/ModActive/VNet.cp	Zero	384:63	INTEGER overflow	перенос в усло�
 Actor/ModActive/VNet.cp	Zero	385:32	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Actor/ModActive/VNet.cp	Mix	458:39	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor/ModActive/VNet.cp	NameHash	466:27	INTEGER overflow in Mix (line 458)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor/ModActive/VNet.cp	AddKey	562:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Actor/ModActive/VNet.cp	AddKey	562:35	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
-Actor/ModActive/VNet.cp	AddKey	563:7	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor/ModActive/VOs__Lin.cp	Impl_Guard	110:23	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor/ModActive/VOs__Lin.cp	Impl_Unwind	117:21	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor/ModActive/VOs__Win.cp	Veh	146:32	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -940,7 +965,6 @@ Actor_dev/Mod/Rx.cp	Even_Test	54:21	type guard may fail	недостающее �
 Actor_dev/Mod/Rx.cp	Even_Test	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/Rx.cp	Even_Test	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/Rx.cp	Even_Test	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
-Actor_dev/Mod/Rx.cp	Square_Map	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/Rx.cp	Square_Map	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/Rx.cp	Square_Map	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/Rx.cp	Square_Map	54:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -2271,30 +2295,17 @@ Actor_dev/Mod/VGrainPar.cp		61:57	INTEGER overflow	тихий перенос INT
 Actor_dev/Mod/VGrainPar.cp		61:62	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor_dev/Mod/VGrainPar.cp		61:62	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor_dev/Mod/VGrainPar.cp		65:4	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		65:4	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		66:16	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor_dev/Mod/VGrainPar.cp		66:16	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor_dev/Mod/VGrainPar.cp		68:21	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		68:21	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		68:24	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor_dev/Mod/VGrainPar.cp		68:24	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor_dev/Mod/VGrainPar.cp		68:40	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		68:40	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		68:51	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrainPar.cp		68:51	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrainPar.cp		68:56	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Actor_dev/Mod/VGrainPar.cp		68:56	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Actor_dev/Mod/VGrainPar.cp		74:4	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrainPar.cp		74:4	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrainPar.cp		77:27	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		77:27	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		77:30	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor_dev/Mod/VGrainPar.cp		77:30	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Actor_dev/Mod/VGrainPar.cp		77:46	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		77:46	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrainPar.cp		77:57	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		77:57	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Actor_dev/Mod/VGrainPar.cp		77:62	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor_dev/Mod/VGrainPar.cp		77:62	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor_dev/Mod/VGrainPar.cp		81:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrainPar.cp		81:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -2325,25 +2336,35 @@ Actor_dev/Mod/VGrainStress.cp	PerSec	92:16	INTEGER overflow	тихий пере�
 Actor_dev/Mod/VGrain.cp		45:29	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		45:29	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		45:29	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VGrain.cp		45:29	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VGrain.cp		46:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:25	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:25	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:25	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VGrain.cp		46:25	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:42	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:42	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:42	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VGrain.cp		46:42	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VGrain.cp		46:61	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VGrain.cp		46:66	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		46:66	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		46:66	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		47:19	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		47:19	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
+Actor_dev/Mod/VGrain.cp		47:19	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		49:43	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		49:43	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
+Actor_dev/Mod/VGrain.cp		49:43	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Actor_dev/Mod/VGrain.cp		51:16	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Actor_dev/Mod/VGrain.cp		51:16	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Actor_dev/Mod/VGrain.cp		51:16	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Actor_dev/Mod/VGrain.cp		51:16	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Actor_dev/Mod/VGrain.cp		54:44	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Actor_dev/Mod/VGrain.cp		54:44	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Actor_dev/Mod/VGrain.cp		54:44	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Actor_dev/Mod/VGrain.cp		54:44	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Actor_dev/Mod/VJournal.cp		40:29	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -2470,6 +2491,10 @@ Actor_dev/Mod/VPersist.cp	Account_Persisted	160:3	INTEGER overflow	тихий п
 Actor_dev/Mod/VPersist.cp	Account_Persisted	160:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VPersist.cp	Account_Persisted	160:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VPersist.cp	Account_Handle	183:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VPersist.cp	Account_Handle	183:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VProf.cp	Spin	50:19	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VProf.cp	StopMany	79:19	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Actor_dev/Mod/VProf.cp	Fan	157:3	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Actor_dev/Mod/VRemindStress.cp	Pct	97:18	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VRemindStress.cp	Pct	97:22	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Actor_dev/Mod/VRemindStress.cp	Pct	98:26	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
@@ -3121,15 +3146,32 @@ Check/Mod/WinKernel64.cp	TrapViewer	12:8	INTEGER overflow	тихий перен�
 Check/Mod/WinKernel64.cp	Fault	14:8	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Check/Mod/WinPrinting64.cp	CloseDialog	27:3	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Check/Mod/WindowsTitles.cp	Do	8:7	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Com/Mod/Connect.cp	CreateCEnumConnections	116:29	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Com/Mod/Connect.cp	CreateCEnumConnections	116:40	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Com/Mod/Debug.cp	NewRuler	50:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Com/Mod/EnumRect.cp	EnumRECT_Skip	71:15	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Com/Mod/Enum.cp	CreateIEnumUnknown	55:4	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Com/Mod/Enum.cp	CreateIEnumUnknown	57:40	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Com/Mod/Enum.cp	IEnumUnknown_Skip	83:15	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Com/Mod/Enum.cp	IEnumString_Skip	147:15	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Com/Mod/KoalaDll.cp	Koala_RELEASE	41:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/KoalaDll.cp	KoalaFactory_LockServer	67:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/KoalaDll.cp	KoalaFactory_LockServer	67:36	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/KoalaExe.cp	Koala_RELEASE	42:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/KoalaExe.cp	KoalaFactory_LockServer	72:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/KoalaExe.cp	KoalaFactory_LockServer	72:36	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Com/Mod/KoalaTst.cp	Release	58:30	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Com/Mod/Koala.cp	KoalaFactory_LockServer	59:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/Koala.cp	KoalaFactory_LockServer	59:36	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Com/Mod/Object.cp	IClassFactory_LockServer	115:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Com/Mod/Object.cp	IClassFactory_LockServer	115:36	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Com/Mod/Object.cp	IOleObject_SetClientSite	137:7	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Com/Mod/Object.cp	IOleObject_GetClientSite	143:15	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Com/Mod/PhoneBookActiveX.cp	CLookup_LookupByName	60:31	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Com/Mod/PhoneBookActiveX.cp	CLookup_LookupByNumber	76:33	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Com/Mod/PhoneBookActiveX.cp	CLookup_RELEASE	153:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Com/Mod/PhoneBookActiveX.cp	LookupFactory_LockServer	177:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Com/Mod/PhoneBookActiveX.cp	LookupFactory_LockServer	177:36	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Com/Mod/PhoneBook.cp	CLookup_LookupByName	54:31	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Com/Mod/PhoneBook.cp	CLookup_LookupByNumber	64:33	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Com/Mod/PhoneBook.cp	LookupFactory_LockServer	85:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -3200,6 +3242,15 @@ Comm/Mod/TCP__Obsd.cp	Stream_WriteBytes	387:70	INTEGER overflow	тихий пе�
 Comm/Mod/TCP__Obsd.cp	Stream_ReadBytes	405:24	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Comm/Mod/TCP__Obsd.cp	Stream_ReadBytes	406:67	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Comm/Mod/TCP__Obsd.cp	CreateStream	441:40	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Comm/Mod/TCP__Win.cp	CopyOfAdrString	51:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Comm/Mod/TCP__Win.cp	IsIPAddress	77:29	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	ParseAdr	86:13	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	ParseAdr	94:13	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	ParseLocalAdr	110:15	destination array too short for assignment	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	ParseLocalAdr	113:14	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	ParseLocalAdr	114:24	array index out of bounds in ParseAdr (line 86)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	ParseLocalAdr	114:24	array index out of bounds in ParseAdr (line 94)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Comm/Mod/TCP__Win.cp	Listener_LocalAdr	166:10	NIL dereference in CopyOfAdrString (line 51)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Comm/Mod/TCP.cp	NewListener	33:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Comm/Mod/TCP.cp	NewStream	38:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Comm/Mod/V24__Fbsd.cp	DecodeBaud	56:8	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
@@ -3622,7 +3673,21 @@ Crypto/Mod/AosPipes.cp	PipeSender_Send	105:10	array index out of bounds in Pipe_
 Crypto/Mod/AosPipes.cp	PipeSender_Send	105:10	INTEGER overflow in Pipe_SendPending (line 70)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Crypto/Mod/AosPipes.cp	PipeSender_Send	105:10	division by zero in Pipe_SendPending (line 70)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto/Mod/AosPipes.cp	PipeSender_Send	105:10	INTEGER overflow in Pipe_SendPending (line 71)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Crypto/Mod/AosPipes.cp	Pipe_Init	152:4	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Generator_Rand	48:27	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Crypto/Mod/AosRandom.cp	Generator_InitSeed	64:31	INTEGER overflow in Generator_Rand (line 48)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Crypto/Mod/AosRandom.cp	Generator_Integer	98:41	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Generator_Dice	110:14	array index out of bounds in Generator_Integer (line 98)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Generator_Dice	110:25	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Generator_Uniform	116:14	array index out of bounds in Generator_Integer (line 98)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Sequence_InitSeed	140:9	ASSERT may fail in Generator_InitSeed (line 57)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Crypto/Mod/AosRandom.cp	Sequence_InitSeed	140:9	INTEGER overflow in Generator_Rand (line 48)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Crypto/Mod/AosRandom.cp	Sequence_Integer	150:16	ASSERT may fail in Generator_Integer (line 87)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Crypto/Mod/AosRandom.cp	Sequence_Integer	150:16	array index out of bounds in Generator_Integer (line 98)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Sequence_Dice	155:16	ASSERT may fail in Generator_Dice (line 108)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Crypto/Mod/AosRandom.cp	Sequence_Dice	155:16	array index out of bounds in Generator_Integer (line 98)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Sequence_Dice	155:16	division by zero in Generator_Dice (line 110)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto/Mod/AosRandom.cp	Sequence_Uniform	160:16	ASSERT may fail in Generator_Uniform (line 113)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Crypto/Mod/AosRandom.cp	Sequence_Uniform	160:16	array index out of bounds in Generator_Integer (line 98)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto/Mod/AosRealConversions.cp	RealL	26:28	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Crypto/Mod/AosRealConversions.cp	RealL	27:28	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Crypto/Mod/AosRealConversions.cp	ExpoL	262:28	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -4294,7 +4359,6 @@ Crypto/Mod/TLSStream.cp	TLSListener_Close	36:4	NIL dereference	недостаю�
 Crypto/Mod/TLSStream.cp	TLSStream_Close	46:4	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Crypto/Mod/TLSStream.cp	TLSStream_IsConnected	51:11	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Crypto/Mod/TLS.cp	X25519Group_Shared	600:17	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Crypto/Mod/TLS.cp	HybridGroup_Shared	637:36	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto/Mod/Utils.cp	InitBuffer_Init	20:3	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto/Mod/Utils.cp	InitBuffer_Add	35:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Crypto/Mod/Utils.cp	InitBuffer_Add	35:12	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -4648,6 +4712,8 @@ Crypto_dev/Mod/TLSWeb.cp	HexKey	47:11	array index out of bounds	недостаю
 Crypto_dev/Mod/TLSWeb.cp	ToS	62:66	SHORT to SHORTCHAR wraps	надабстракция: SHORTCHAR = CHAR (0..65535) / значение не ограничено
 Crypto_dev/Mod/TLSWeb.cp	Put	70:40	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto_dev/Mod/TLSWeb.cp	LoadHost	76:9	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Crypto_dev/Mod/TLS.cp	EqualBytes	27:27	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Crypto_dev/Mod/TLS.cp	EqualBytes	27:39	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto_dev/Mod/Timing.cp	StrLen	19:18	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto_dev/Mod/TlsMem.cp	Pump	26:4	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Crypto_dev/Mod/TlsMem.cp	Servers	61:19	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -4707,6 +4773,9 @@ Crypto_dev/Mod/XMSS.cp	Rd32	71:80	INTEGER overflow	тихий перенос INT
 Crypto_dev/Mod/XMSS.cp	Rd32	71:87	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Crypto_dev/Mod/XMSS.cp	ReadFile	380:20	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Crypto_dev/Mod/XMSS.cp	WriteFile	394:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Ctl/Mod/T.cp	OleDateFromDateAndTime	162:15	SHORT to SHORTINT wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
+Ctl/Mod/T.cp	OleDateFromDateAndTime	163:16	SHORT to SHORTINT wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
+Ctl/Mod/T.cp	OleDateFromDateAndTime	164:14	SHORT to SHORTINT wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Demo/Mod64/FixCFloatWin.cp	Out	17:3	destination array too short for assignment	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Demo/Mod64/MD5.cp	Bits	13:25	SHORT to INTEGER wraps	намеренное усечение (байты, MOD 256): перенос задуман
 Demo/Mod64/MD5.cp	Rotate	27:7	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -5114,6 +5183,7 @@ Dev/Mod/CPL486.cp	GenDirOp	427:31	array index out of bounds	недостающе
 Dev/Mod/CPL486.cp	GenDirOp	428:3	ASSERT may fail in CheckSize (line 209)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Dev/Mod/CPL486.cp	GenDirOp	430:22	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Dev/Mod/CPL486.cp	GenDirOp	430:26	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Dev/Mod/CPL486.cp	GenDirOp	432:22	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Dev/Mod/CPLamd64.cp	MakeReg	112:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Dev/Mod/CPLamd64.cp	SetLabel	156:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Dev/Mod/CPLamd64.cp	SetLabel	156:27	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
@@ -5145,9 +5215,6 @@ Dev/Mod/CPLamd64.cp	GenDExt	322:3	INTEGER overflow in GenCExt (line 310)	тих�
 Dev/Mod/CPLamd64.cp	GenDExt	322:17	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Dev/Mod/CPLamd64.cp	GenExtMove	431:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Dev/Mod/CPLamd64.cp	GenExtMove	432:11	set element out of 0..31	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Dev/Mod/CPLamd64.cp	GenLoadAdr	458:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Dev/Mod/CPLamd64.cp	GenLoadAdr	458:12	set element out of 0..31	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Dev/Mod/CPLamd64.cp	GenLoadAdr	463:25	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Dev/Mod/CPM.cp	Get	158:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Dev/Mod/CPM.cp	GetProcSysFlag	264:84	narrowing to SHORTINT wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Dev/Mod/CPM.cp	GetProcSysFlag	265:50	narrowing to SHORTINT wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
@@ -5234,7 +5301,6 @@ Dev/Mod/CPM.cp	err	528:3	INTEGER overflow in Mark (line 518)	тихий пере
 Dev/Mod/CPM.cp	err	528:3	ASSERT may fail in Mark (line 520)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Dev/Mod/CPM.cp	err	528:3	INTEGER overflow in Mark (line 522)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Dev/Mod/CPM.cp	err	528:3	array index out of bounds in Mark (line 522)	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Dev/Mod/CPM.cp	FPrint	582:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Dev/Mod/CPP.cp	IncompleteType	111:6	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Dev/Mod/CPP.cp	IncompleteType	115:37	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Dev/Mod/CPP.cp	SetType	121:41	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -5884,9 +5950,6 @@ Fig/Mod/Basic.cp	SetOvalProperties	800:41	NIL dereference	недостающее
 Fig/Mod/Basic.cp	SetOvalProperties	802:44	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Fig/Mod/Basic.cp	SetOvalPropOp_Do	813:3	NIL dereference in SetOvalProperties (line 800)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Fig/Mod/Basic.cp	SetOvalPropOp_Do	813:3	NIL dereference in SetOvalProperties (line 802)	недостающее предусловие/инвариант: указатель или динамический тип входа
-Fig/Mod/Basic.cp	SetOvalPropOp_Do	814:22	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Fig/Mod/Basic.cp	NewOval	836:34	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Fig/Mod/Basic.cp	GetOpenBezierProperties	862:38	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Fig/Mod/Cmds.cp	PollFigureProp	60:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Fig/Mod/Cmds.cp	PollPointProp	67:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Fig/Mod/Cmds.cp	SetTProp	523:42	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -6511,6 +6574,12 @@ Kv/ModActive/Tree.cp	Insert	298:25	array index out of bounds	недостающ�
 Kv/ModActive/Tree.cp	Insert	299:27	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Kv/ModActive/Tree.cp	Insert	299:36	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Kv/ModActive/Tree.cp	Insert	299:41	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Kv/ModActive/Tree.cp	Insert	300:16	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Kv/ModActive/Tree.cp	Insert	300:25	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Kv/ModActive/Tree.cp	Insert	300:30	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Kv/ModActive/Tree.cp	Insert	300:45	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Kv/ModActive/Tree.cp	Insert	300:54	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Kv/ModActive/Tree.cp	Insert	300:58	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Kv_dev/Mod/Basic.cp	Commit	113:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Kv_dev/Mod/Basic.cp	PutCommit	158:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Kv_dev/Mod/Basic.cp	SecondWriter	216:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -6957,6 +7026,8 @@ Nbsd/Mod/Backends.cp	ConfigureHandler_Do	390:20	ASSERT may fail	ASSERT: недо
 Nbsd/Mod/Backends.cp	ConfigureHandler_Do	390:42	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Nbsd/Mod/Backends.cp	ConfigureHandler_Do	391:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Nbsd/Mod/Backends.cp	ConfigureHandler_Do	391:29	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Nbsd/Mod/Backends.cp	ExposeHandler_Do	430:24	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Nbsd/Mod/Backends.cp	ScrollHandler_Do	456:21	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Nbsd/Mod/Dialog.cp	FindConverter	378:32	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Nbsd/Mod/Env.cp	Extract	44:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Nbsd/Mod/Env.cp	Extract	45:34	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -7100,10 +7171,6 @@ Nbsd/Mod/Ports.cp	Rider_Scroll	632:53	INTEGER overflow	тихий перенос
 Nbsd/Mod/Ports.cp	Rider_Scroll	635:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Nbsd/Mod/Ports.cp	Rider_Scroll	635:47	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Nbsd/Mod/Ports.cp	Rider_Scroll	635:54	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Nbsd/Mod/Ports.cp	Rider_Scroll	637:26	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Nbsd/Mod/Ports.cp	Rider_Scroll	637:47	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Nbsd/Mod/Ports.cp	Rider_Scroll	637:54	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Nbsd/Mod/Ports.cp	Rider_Scroll	639:31	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Nbsd/Mod/RastersPng.cp	Dispose	44:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Nbsd/Mod/RastersPng.cp	ThisUnitPixbuf	108:25	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Nbsd/Mod/RastersPng.cp	ThisUnitPixbuf	109:7	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -7136,6 +7203,8 @@ Obsd/Mod/Backends.cp	ConfigureHandler_Do	390:20	ASSERT may fail	ASSERT: недо
 Obsd/Mod/Backends.cp	ConfigureHandler_Do	390:42	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obsd/Mod/Backends.cp	ConfigureHandler_Do	391:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obsd/Mod/Backends.cp	ConfigureHandler_Do	391:29	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Obsd/Mod/Backends.cp	ExposeHandler_Do	430:24	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Obsd/Mod/Backends.cp	ScrollHandler_Do	456:21	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Obsd/Mod/Dialog.cp	FindConverter	378:32	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Obsd/Mod/Env.cp	Extract	44:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obsd/Mod/Env.cp	Extract	45:34	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -7538,28 +7607,6 @@ Obx/Mod64Active/CityMap.cp	Crop	159:58	NIL dereference	недостающее п
 Obx/Mod64Active/CityMap.cp	Crop	159:62	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Obx/Mod64Active/CityMap.cp	Crop	159:79	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Obx/Mod64Active/CityMap.cp	Crop	159:84	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Crop	162:23	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	Crop	162:40	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	CellOf	169:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Obx/Mod64Active/CityMap.cp	CellOf	169:12	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	CellOf	169:16	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	CellOf	169:16	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	CellOf	169:27	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	CellOf	169:33	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	CellOf	169:35	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Obx/Mod64Active/CityMap.cp	CellOf	169:37	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Order	176:3	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Order	176:21	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	Order	177:20	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	Order	178:7	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Obx/Mod64Active/CityMap.cp	Order	178:12	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Order	178:28	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	Order	178:37	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Order	178:38	NIL dereference in CellOf (line 169)	недостающее предусловие/инвариант: указатель или динамический тип входа
-Obx/Mod64Active/CityMap.cp	Order	178:38	array index out of bounds in CellOf (line 169)	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Order	178:38	division by zero in CellOf (line 169)	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Obx/Mod64Active/CityMap.cp	Order	178:38	INTEGER overflow in CellOf (line 169)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Obx/Mod64Active/CityMap.cp	Order	178:48	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Obx/Mod64Active/CityView.cp	Heat	67:11	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Obx/Mod64Active/CityView.cp	Heat	67:17	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Obx/Mod64Active/CityView.cp	Heat	68:50	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
@@ -8165,7 +8212,6 @@ Obx/Mod/FldCtrls.cp	VectorField_Restore	111:4	ASSERT may fail	ASSERT: недос
 Obx/Mod/FldCtrls.cp	VectorField_Restore	111:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obx/Mod/FldCtrls.cp	VectorField_Restore	111:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obx/Mod/FldCtrls.cp	VectorField_Restore	111:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Obx/Mod/FldCtrls.cp	VectorField_Restore	111:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obx/Mod/Graphs.cp	ModelOp_Do	40:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Obx/Mod/Graphs.cp	Model_CopyFrom	72:21	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Obx/Mod/Graphs.cp	View_CopyFromModelView	124:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
@@ -8263,7 +8309,6 @@ Obx/Mod/Points.cp	Compare	34:56	INTEGER overflow	тихий перенос INTEG
 Obx/Mod/Random.cp	Uniform	19:26	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Obx/Mod/RatCalc.cp	ReadInteger	47:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Obx/Mod/RatCalc.cp	Scanner_Read	77:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Obx/Mod/RatCalc.cp	Scanner_ConnectTo	98:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Obx/Mod/Sample.cp	Rider_SetPos	35:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obx/Mod/Sample.cp	Rider_SetPos	35:21	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Obx/Mod/Sample.cp	Rider_SetPos	35:36	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -8623,6 +8668,9 @@ Obx_dev/Mod/Visitor.cp	Printer_DoRect	31:31	array index out of bounds in Printer
 Obx_dev/Mod/Visitor.cp	Printer_DoRect	31:43	array index out of bounds in Printer_Put (line 15)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Obx_dev/Mod/Visitor.cp	Printer_DoRect	31:58	array index out of bounds in Printer_Put (line 15)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Obx_dev/Mod/Visitor.cp	Printer_DoRect	31:69	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Ole/Mod/Client.cp	Connect	141:12	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Ole/Mod/Client.cp	Connect	141:18	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Ole/Mod/Views.cp	Connect	105:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Ole/Mod/Windows.cp	DoClose	27:39	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Ole/Mod/Windows.cp	DoClose	27:40	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Ole/Mod/Windows.cp	Open	38:8	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
@@ -9128,7 +9176,6 @@ Std/Mod/Api.cp	FileExists	43:9	NIL dereference	недостающее преду
 Std/Mod/Api.cp	PathToSpec	53:26	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Api.cp	ThisDialog	94:3	array index out of bounds in CheckQualident (line 33)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Std/Mod/Api.cp	ThisMask	129:8	ASSERT may fail in ThisDialog (line 92)	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Std/Mod/Api.cp	ThisMask	129:8	array index out of bounds in CheckQualident (line 33)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Std/Mod/CFrames.cp	Frame_Update	156:13	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Std/Mod/CFrames.cp	Frame_Update	156:30	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Std/Mod/CFrames.cp	Frame_Update	156:47	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -9146,6 +9193,7 @@ Std/Mod/Cmds.cp	SaveConvByName	164:34	array index out of bounds	недостаю
 Std/Mod/Cmds.cp	OpenConvByName	179:34	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Std/Mod/Cmds.cp	Undo	655:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Cmds.cp	Redo	665:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Cmds.cp	Size	831:18	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Std/Mod/Coder.cp	Write	92:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Coder.cp	Write	92:22	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Std/Mod/Coder.cp	Read	157:11	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -9278,6 +9326,28 @@ Std/Mod/Inflate.cp	FillBase	648:27	array index out of bounds	недостающ�
 Std/Mod/Inflate.cp	FillBase	648:39	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Std/Mod/Inflate.cp	FillBase	648:48	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Std/Mod/Inflate.cp	FillBase	648:59	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Std/Mod/Links.cp	Prop_IntersectWith	86:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Std/Mod/Links.cp	Prop_IntersectWith	88:26	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	Prop_IntersectWith	88:35	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	Notifier	236:50	set element out of 0..31	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Std/Mod/Links.cp	InFrame	245:11	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	Mark	250:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	ThisPos	257:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	GetRange	324:10	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	GetRange	324:19	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	MarkRange	332:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	TrackSingle	406:4	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	OpenProperties	435:3	NIL dereference in GetRange (line 324)	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	OpenProperties	435:3	type guard may fail in GetRange (line 324)	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	Link_CopyFromSimpleView	495:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Std/Mod/Links.cp	Link_CopyFromSimpleView	496:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Std/Mod/Links.cp	Target_CopyFromSimpleView	509:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Std/Mod/Links.cp	Target_CopyFromSimpleView	510:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
+Std/Mod/Links.cp	HasWideChars	549:52	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Std/Mod/Links.cp	RestoreView	618:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	RestoreView	623:16	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	Link_Restore	633:22	NIL dereference in RestoreView (line 623)	недостающее предусловие/инвариант: указатель или динамический тип входа
+Std/Mod/Links.cp	Link_Restore	634:8	NIL dereference in RestoreView (line 623)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Loader.cp	Error	59:25	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Loader.cp	Append	67:18	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Std/Mod/Loader.cp	Append	68:25	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -9440,8 +9510,6 @@ Std/Mod/Scrollers.cp	GetSB	313:8	NIL dereference	недостающее пред
 Std/Mod/Scrollers.cp	GetSB	313:9	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Scrollers.cp	ScrollBar_GetNewFrame	333:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Std/Mod/Scrollers.cp	ScrollBar_Restore	341:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Std/Mod/Scrollers.cp	ScrollBar_Restore	347:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Std/Mod/Scrollers.cp	ScrollBar_Restore	347:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Std/Mod/Scrollers.cp	ScrollBar_Restore	347:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Std/Mod/Scrollers.cp	ScrollBar_Restore	347:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Std/Mod/Scrollers.cp	ScrollBar_Restore	347:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
@@ -10316,9 +10384,6 @@ System_dev/Mod64/TasksObj.cp	Buf_Exclusive	373:4	ASSERT may fail	ASSERT: нед�
 System_dev/Mod64/TasksObj.cp	Buf_Exclusive	373:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 System_dev/Mod64/TasksObj.cp	Buf_Exclusive	373:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 System_dev/Mod64/TasksObj.cp	Buf_Exclusive	373:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-System_dev/Mod64/TasksObj.cp	Buf_Exclusive	373:4	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-System_dev/Mod64/TasksObj.cp	BufProd_Body	382:5	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-System_dev/Mod64/TasksObj.cp	BufCons_Body	391:5	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 System_dev/Mod64/TasksSim.cp	App	245:18	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 System_dev/Mod64/TasksSim.cp	Prio	259:39	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 System_dev/Mod64/TasksSim.cp	Violation	282:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -10662,10 +10727,6 @@ Text/Mod/Rulers.cp	TabGrid	822:13	INTEGER overflow	тихий перенос INT
 Text/Mod/Rulers.cp	TabGrid	822:30	division by zero	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Text/Mod/Rulers.cp	TabGrid	822:30	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Text/Mod/Rulers.cp	TabGrid	822:42	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Text/Mod/Rulers.cp	DrawNiceRect	838:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
-Text/Mod/Rulers.cp	DrawNiceRect	839:22	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Text/Mod/Rulers.cp	DrawNiceRect	839:29	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
-Text/Mod/Rulers.cp	DrawScale	847:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Text/Mod/Setters.cp	Reader_Read	171:21	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Text/Mod/Setters.cp	Reader_Read	178:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Text/Mod/Setters.cp	Setter_CopyFrom	193:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
@@ -10828,6 +10889,10 @@ Web/ModActive/Chain.cp	Leaf	530:32	array index out of bounds	недостающ�
 Web/ModActive/Chain.cp	Walk	548:27	NIL dereference in Leaf (line 530)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web/ModActive/Chain.cp	Walk	548:27	array index out of bounds in Leaf (line 530)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/ModActive/Chain.cp	Walk	550:24	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/Chain.cp	Walk	551:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Web/ModActive/Chain.cp	Walk	551:15	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/Chain.cp	Walk	553:7	array index out of bounds in Fits (line 513)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/Chain.cp	Walk	553:7	INTEGER overflow in Fits (line 518)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/ModActive/Client.cp	Client_CloseIdle	81:25	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/ModActive/Client.cp	Client_CloseIdle	81:38	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web/ModActive/Client.cp	Client_CloseIdle	81:41	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -11013,6 +11078,19 @@ Web/ModActive/H2.cp	Get32	167:94	array index out of bounds	недостающе�
 Web/ModActive/H2.cp	Is	182:23	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/ModActive/H2.cp	Is	183:8	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/ModActive/H2.cp	Is	186:24	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	215:47	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/ModActive/H2.cp	ParsePriority	217:4	array index out of bounds in ParsePriority.Ows (line 212)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	224:46	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	226:35	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	230:22	array index out of bounds in ParsePriority.Skip (line 200)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	230:22	array index out of bounds in ParsePriority.Skip (line 203)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	230:22	INTEGER overflow in ParsePriority.Skip (line 203)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/ModActive/H2.cp	ParsePriority	230:22	INTEGER overflow in ParsePriority.Skip (line 205)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/ModActive/H2.cp	ParsePriority	231:26	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	251:4	array index out of bounds in ParsePriority.Skip (line 200)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	251:4	array index out of bounds in ParsePriority.Skip (line 203)	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web/ModActive/H2.cp	ParsePriority	251:4	INTEGER overflow in ParsePriority.Skip (line 203)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/ModActive/H2.cp	ParsePriority	251:4	INTEGER overflow in ParsePriority.Skip (line 205)	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/ModActive/H2.cp	Session_Send	264:4	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web/ModActive/H2.cp	Session_Send	264:28	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/ModActive/H2.cp	Session_SendRst	269:26	NIL dereference in Session_Send (line 264)	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -11036,7 +11114,6 @@ Web/ModActive/H2.cp	Session_Drop	367:4	NIL dereference in Session_Release (line 
 Web/ModActive/H2.cp	Session_Drop	367:4	NIL dereference in Session_Release (line 357)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web/ModActive/H2.cp	Session_Drop	367:4	NIL dereference in Session_Release (line 358)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web/ModActive/H2.cp	Session_ConnError	378:4	NIL dereference in Session_Send (line 264)	недостающее предусловие/инвариант: указатель или динамический тип входа
-Web/ModActive/H2.cp	Session_StreamError	387:4	NIL dereference in Session_Send (line 264)	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web/ModActive/H3Transport.cp	Ext_Lookup	89:66	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/ModActive/H3Transport.cp	Ext_Lookup	89:67	SHORT to INTEGER wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Web/ModActive/H3Transport.cp	Ext_Unregister	111:14	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -11380,7 +11457,6 @@ Web/ModActive/Reply.cp	Html_Open	217:8	array index out of bounds	недоста�
 Web/ModActive/Reply.cp	Html_Open	219:8	array index out of bounds in Body_Put (line 118)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/ModActive/Reply.cp	Html_Open	219:8	INTEGER overflow in Body_Room (line 100)	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Web/ModActive/Reply.cp	Html_Open	219:8	INTEGER overflow in Body_Room (line 102)	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
-Web/ModActive/Reply.cp	Html_Open	220:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/ModActive/Server.cp	NewBuf	299:3	NEW length is non-negative	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/ModActive/Server.cp	Server_GetWork	307:54	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/ModActive/Server.cp	Server_PutWork	320:11	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -11618,6 +11694,10 @@ Web/Mod/Deflate.cp	Inflater_Bits	261:17	INTEGER overflow	тихий перено
 Web/Mod/Deflate.cp	Inflater_Bits	262:11	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/Mod/Deflate.cp	Inflater_Bits	262:21	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/Mod/Deflate.cp	Inflater_Bits	262:26	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/Mod/Deflate.cp	Inflater_Decode	272:46	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/Mod/Deflate.cp	Inflater_Decode	279:12	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Web/Mod/Deflate.cp	Inflater_Decode	280:30	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web/Mod/Deflate.cp	Inflater_Decode	284:19	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web/Mod/Hpack.cp	S1	68:8	destination array too short for assignment	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/Mod/Hpack.cp	S1	68:8	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web/Mod/Hpack.cp	S1	68:23	destination array too short for assignment	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -11898,6 +11978,10 @@ Web_dev/Mod/Elm.cp	SendS	129:3	NIL dereference in SendB (line 122)	недост�
 Web_dev/Mod/Elm.cp	Read	136:5	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web_dev/Mod/Elm.cp	Read	136:19	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web_dev/Mod/Elm.cp	Read	136:36	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
+Web_dev/Mod/Elm.cp	Has	190:20	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web_dev/Mod/Elm.cp	Has	191:27	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web_dev/Mod/Elm.cp	Has	193:22	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
+Web_dev/Mod/Elm.cp	Has	193:27	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Form.cp	Ev	71:18	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Form.cp	Name	163:17	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Form.cp	Name	163:60	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
@@ -11990,6 +12074,7 @@ Web_dev/Mod/H2Tls.cp	Gen_Fill	60:27	INTEGER overflow	перенос в усло�
 Web_dev/Mod/H2Tls.cp	Gen_Fill	61:19	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/H2Tls.cp	Gen_Fill	61:27	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/H2Tls.cp	Gen_Fill	62:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web_dev/Mod/H2Tls.cp	Hd_Serve	68:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web_dev/Mod/H2Up.cp	Hd_Serve	57:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Web_dev/Mod/H2Up.cp	Cnt_Chunk	73:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/H2Up.cp	Cnt_Chunk	73:18	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
@@ -12289,6 +12374,9 @@ Web_dev/Mod/Server.cp	Recv	211:6	NIL dereference	недостающее пред
 Web_dev/Mod/Server.cp	Recv	211:37	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/Server.cp	Count	219:20	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Server.cp	Count	221:23	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web_dev/Mod/Server.cp	Value	546:21	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Web_dev/Mod/Server.cp	Value	547:23	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Web_dev/Mod/Server.cp	Value	547:27	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/Sse.cp	Send	60:18	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Sse.cp	Send	61:6	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Sse.cp	Send	61:6	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -12338,8 +12426,6 @@ Web_dev/Mod/Upload.cp	SendB	188:7	NIL dereference	недостающее пре�
 Web_dev/Mod/Upload.cp	SendS	200:18	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Upload.cp	SendS	201:10	array index out of bounds in SendB (line 188)	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Web_dev/Mod/Upload.cp	SendS	201:10	NIL dereference in SendB (line 188)	недостающее предусловие/инвариант: указатель или динамический тип входа
-Web_dev/Mod/Upload.cp	Occurs	222:20	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Web_dev/Mod/Upload.cp	Occurs	224:23	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/WsActor.cp	Answer	35:3	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/WsActor.cp	Answer	36:23	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Web_dev/Mod/WsActor.cp	Answer	40:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -12489,7 +12575,6 @@ Win/Mod64/TabFrames.cp	GetSize	46:22	NIL dereference	недостающее пр
 Win/Mod64/TextConv.cp	MemReader_ReadByte	59:42	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Win/Mod64/TextConv.cp	MemReader_ReadByte	59:51	narrowing to BYTE wraps	тихий перенос при сужении: вход не ограничен (недостающее предусловие)
 Win/Mod64/TextConv.cp	MemReader_ReadBytes	66:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
-Win/Mod64/Trace.cp	Value	23:15	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Win/Mod64/Windows.cp	GetSection	141:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Win/Mod64/Windows.cp	SetOrigin	160:3	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Win/Mod64/Windows.cp	Scroll	167:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
@@ -12515,15 +12600,19 @@ Win/Mod/Env.cp	SubStr	37:27	array index out of bounds	недостающее п�
 Win/Mod/Env.cp	SubStr	38:15	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Win/Mod/Env.cp	Extract	45:3	ASSERT may fail	ASSERT: недостающее предусловие вызывающего или инвариант объекта
 Win/Mod/Env.cp	Extract	46:34	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Win/Mod/Files64.cp	IntToString	174:22	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
-Win/Mod/Files64.cp	IntToString	177:42	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
-Win/Mod/Files64.cp	IntToString	179:4	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Win/Mod/Files64.cp	Int	185:3	INTEGER overflow in IntToString (line 174)	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Win/Mod/Files64.cp	Error	202:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Win/Mod/Files.cp	IntToString	197:22	INTEGER overflow	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Win/Mod/Files.cp	IntToString	200:42	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Win/Mod/Files.cp	IntToString	202:4	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Win/Mod/Files.cp	Int	208:3	INTEGER overflow in IntToString (line 197)	перенос в условии (разобран вручную): вход не ограничен (даты, координаты, счётчики) — недостающее предусловие
 Win/Mod/Files.cp	Error	225:15	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Win/Mod/Fonts.cp	Font_SStringWidth	242:21	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Win/Mod/Fonts.cp	Font_SStringWidth	242:34	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Win/Mod/Fonts.cp	Font_SStringWidth	242:61	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
+Win/Mod/Fonts.cp	Font_SStringWidth	243:11	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Win/Mod/Fonts.cp	Font_SStringWidth	243:31	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
+Win/Mod/Fonts.cp	Font_SStringWidth	243:45	array index out of bounds	недостающее предусловие: индекс/длина/делитель входа не ограничены
 Win/Mod/Kernel.cp	Platform_Commit	218:24	INTEGER overflow	тихий перенос INTEGER: вход не ограничен или арифметика по модулю 2^32 (хеши, счётчики)
 Win/Mod/Mechanisms.cp	Fixed	66:8	NIL dereference	недостающее предусловие/инвариант: указатель или динамический тип входа
 Win/Mod/Mechanisms.cp	Fixed	66:17	type guard may fail	недостающее предусловие/инвариант: указатель или динамический тип входа

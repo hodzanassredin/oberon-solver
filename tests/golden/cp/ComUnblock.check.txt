@@ -1,0 +1,54 @@
+module CpComUnblock
+import COM stub
+const third: REAL = <real>
+type COM.RESULT = INTEGER
+type COM.GUID = ARRAY 16 OF BYTE
+type COM.IUnknown = POINTER COM.IUnknown TO COM.IUnknown^
+type IFoo = POINTER IFoo TO IFoo^
+type Str = POINTER Str TO Str^
+type Recs = POINTER Recs TO Recs^
+type R = RECORD R a: INTEGER; b: INTEGER; END
+type Base = RECORD Base x: INTEGER; END
+type Ext = RECORD Ext (Base) y: INTEGER; END
+var arr: ARRAY 3 OF INTEGER
+import var COM.cpAnyId: ARRAY 16 OF BYTE
+proc Valid [exported] [entry]
+  param VAR f: INTEGER
+  modifies: COM.cpAnyId, arr
+  writes: heap
+proc Id [exported] [entry]
+  param iid: ARRAY 16 OF BYTE
+  modifies: COM.cpAnyId, arr
+  writes: heap
+proc Query [exported] [entry]
+  param p: COM.IUnknown
+  param iid: ARRAY 16 OF BYTE
+  local int: COM.IUnknown
+  modifies: COM.cpAnyId, arr
+  writes: heap
+proc Copy [exported] [entry]
+  param a: Str
+  local b: Str
+  modifies: arr
+  writes: heap
+proc RecCopy [exported] [entry]
+  param VAR a: ARRAY OF R
+  local p: Recs
+  modifies: arr
+  writes: heap
+proc SetY
+  param VAR e: Ext
+  modifies: 
+proc Guard [exported] [entry]
+  param VAR s: Base
+  modifies: 
+proc COM.QUERY [imported]
+  param p: COM.IUnknown
+  param iid: ARRAY 16 OF BYTE
+  param VAR int: COM.IUnknown
+  result: BOOLEAN
+proc COM.cpValid [imported]
+  result: BOOLEAN
+proc COM.cpSameId [imported]
+  param id: ARRAY 16 OF BYTE
+  result: BOOLEAN

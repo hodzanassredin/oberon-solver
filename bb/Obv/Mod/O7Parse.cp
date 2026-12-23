@@ -1372,7 +1372,7 @@ MODULE ObvO7Parse;
 		p.Need(S.period);
 		IF p.Ok() & ~p.At(S.eof) & ~cpDialect THEN p.Error("unexpected token after module end") END;	(* CP: текст после END M. не читается *)
 		m.importAliases := p.mapAlias; m.importReals := p.mapReal; m.isDefinition := p.isDef;
-		IF cpDialect & p.Ok() THEN ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
+		IF cpDialect & p.Ok() THEN ObvCpLower.LowerCom(m); ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
 		RETURN m
 	END Module;
 

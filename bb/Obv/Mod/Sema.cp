@@ -1081,6 +1081,7 @@ MODULE ObvSema;
 
 		PROCEDURE NoteCall (pn: Str; callee: C.ProcInfo; args: A.List; line, col: INTEGER);
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
+				gn: Str; tg: A.TypeGuard;
 		BEGIN
 			IF callee.opaque THEN
 				FOR q := 0 TO args.len - 1 DO
@@ -1102,6 +1103,15 @@ MODULE ObvSema;
 			END;
 			FOR q := 0 TO args.len - 1 DO
 				formal := callee.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
+				IF C.cpDialect & formal.byVar & (actual IS A.CallExpr) & (actual(A.CallExpr).args.len = 1)
+					& (RootIdent(actual(A.CallExpr).callee) # NIL) & (actual(A.CallExpr).args.Get(0) IS A.Ident) THEN
+					(* d(T) на месте VAR-параметра: охрана типа (разбор не отличает её от вызова), ADR 0012 п. 49 *)
+					gn := actual(A.CallExpr).args.Get(0)(A.Ident).name;
+					IF (VariableType(m, ProcOf(pn), gn) = NIL) & ((ProcOf(pn) # NIL) & ProcOf(pn).types.Has(gn^) OR m.types.Has(gn^)) THEN
+						NEW(tg); tg.base := actual(A.CallExpr).callee; tg.typeName := gn; A.SetPos(tg, actual.line, actual.col);
+						args.Set(q, tg); actual := tg
+					END
+				END;
 				IF formal.byVar & (RootIdent(actual) = NIL) & (callee.isImported OR (SysVarArg(actual, inner) >= 2)) THEN
 					(* своя процедура: VAL(T, d)/THISRECORD — временная переменная, ObvVc.SysTemps (ADR 0012 п. 41) *)
 					IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
@@ -1673,6 +1683,22 @@ MODULE ObvSema;
 		END
 	END ModuleAnnotations;
 
+
+	PROCEDURE MentionsSize (e: A.Expr): BOOLEAN;
+	(* в константном выражении есть вызов SIZE(…) *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "SIZE") THEN RETURN TRUE END;
+			FOR i := 0 TO e.args.len - 1 DO IF MentionsSize(e.args.Get(i)(A.Expr)) THEN RETURN TRUE END END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN MentionsSize(e.left) OR MentionsSize(e.right)
+		| e: A.UnOp DO RETURN MentionsSize(e.operand)
+		ELSE RETURN FALSE
+		END
+	END MentionsSize;
+
 	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
 		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
 			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
@@ -1710,8 +1736,13 @@ MODULE ObvSema;
 			cd := m.consts.Get(i)(A.ConstDecl);
 			CheckName(cd.name, cd.line, cd.col, moduleNames, "constant"); IF ~Ok() THEN RETURN END;
 			C.constTypes := types; C.constVars := A.NewList(); C.constVars.Add(importedVars);
-			cv := C.ConstEval(cd.expr, constants); C.constTypes := NIL; C.constVars := NIL; IF ~Ok() THEN RETURN END;
-			constants.Put(cd.name^, cv)
+			cv := C.ConstEval(cd.expr, constants); C.constTypes := NIL; C.constVars := NIL;
+			IF ~Ok() & C.cpDialect & MentionsSize(cd.expr) THEN
+				T.SetErr(NIL)	(* SIZE записи (раскладка не моделируется): константа без значения — её имя не объявлено, и
+					любое её использование — ошибка семантики; неиспользуемая на код не влияет (ADR 0012 п. 48) *)
+			ELSIF ~Ok() THEN RETURN
+			ELSE constants.Put(cd.name^, cv)
+			END
 		END;
 		FOR i := 0 TO m.types.len - 1 DO
 			td := m.types.Get(i)(A.TypeDecl); CheckName(td.name, td.line, td.col, moduleNames, "type"); IF ~Ok() THEN RETURN END

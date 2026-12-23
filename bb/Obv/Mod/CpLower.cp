@@ -756,6 +756,129 @@ MODULE ObvCpLower;
 		ms.List(m.body)
 	END ResolveMethods;
 
+	(* --- встроенные функции COM (ADR 0012 п. 47) ------------------------------------ *)
+
+	PROCEDURE ComQ (alias: Str; IN name: ARRAY OF CHAR; line, col: INTEGER): A.Ident;
+	(* alias.name — одна лексема, как у ObvO7Parse.Qualident *)
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.AddStr(alias); b.Char("."); b.Add(name);
+		RETURN IdS(b.Done(), line, col)
+	END ComQ;
+
+	PROCEDURE IsComCall (e: A.Expr; alias: Str; IN name: ARRAY OF CHAR): BOOLEAN;
+		VAR c: A.Expr;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE
+		ELSIF e IS A.CallExpr THEN c := e(A.CallExpr).callee
+		ELSIF e IS A.TypeGuard THEN c := e(A.TypeGuard).base	(* COM.ID(T) разобран как охрана типа *)
+		ELSE RETURN FALSE
+		END;
+		RETURN (c IS A.Ident) & (c(A.Ident).name^ = ComQ(alias, name, 0, 0).name^)
+	END IsComCall;
+
+	PROCEDURE ComCall (alias: Str; IN name: ARRAY OF CHAR; args: A.List; line, col: INTEGER): A.CallExpr;
+		VAR c: A.CallExpr;
+	BEGIN
+		NEW(c); c.callee := ComQ(alias, name, line, col); c.args := args; A.SetPos(c, line, col);
+		RETURN c
+	END ComCall;
+
+	PROCEDURE^ ComList (l: A.List; alias: Str);
+
+	PROCEDURE ComE (e: A.Expr; alias: Str): A.Expr;
+	(* VALID(x) -> COM.cpValid() (неизвестный BOOLEAN: x — VAR-параметр [nil], без побочных эффектов);
+		a = COM.ID(T), a # COM.ID(T) -> COM.cpSameId(a) / ~COM.cpSameId(a) (неизвестный BOOLEAN);
+		прочий COM.ID(T) -> переменная COM.cpAnyId (неизвестный GUID); COM.QUERY — процедура заглушки. *)
+		VAR i: INTEGER; se: A.SetElem; l: A.List; other: A.Expr; c: A.CallExpr;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Field DO e.base := ComE(e.base, alias)
+		| e: A.Index DO e.base := ComE(e.base, alias); e.index := ComE(e.index, alias)
+		| e: A.Deref DO e.base := ComE(e.base, alias)
+		| e: A.TypeGuard DO
+			IF IsComCall(e, alias, "ID") THEN RETURN ComQ(alias, "cpAnyId", e.line, e.col) END;
+			e.base := ComE(e.base, alias)
+		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "VALID") & (e.args.len = 1) THEN
+				RETURN ComCall(alias, "cpValid", A.NewList(), e.line, e.col)
+			ELSIF IsComCall(e, alias, "ID") THEN
+				RETURN ComQ(alias, "cpAnyId", e.line, e.col)
+			END;
+			FOR i := 0 TO e.args.len - 1 DO e.args.Set(i, ComE(e.args.Get(i)(A.Expr), alias)) END;
+			e.callee := ComE(e.callee, alias)
+		| e: A.BinOp DO
+			IF ((e.op^ = "=") OR (e.op^ = "#")) & (IsComCall(e.left, alias, "ID") OR IsComCall(e.right, alias, "ID")) THEN
+				IF IsComCall(e.left, alias, "ID") THEN other := e.right ELSE other := e.left END;
+				IF IsComCall(other, alias, "ID") THEN other := ComQ(alias, "cpAnyId", e.line, e.col)
+				ELSE other := ComE(other, alias)
+				END;
+				l := A.NewList(); l.Add(other);
+				c := ComCall(alias, "cpSameId", l, e.line, e.col);
+				IF e.op^ = "#" THEN RETURN Not(c) END;
+				RETURN c
+			END;
+			e.left := ComE(e.left, alias); e.right := ComE(e.right, alias)
+		| e: A.UnOp DO e.operand := ComE(e.operand, alias)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); se.first := ComE(se.first, alias); se.last := ComE(se.last, alias)
+			END
+		ELSE
+		END;
+		RETURN e
+	END ComE;
+
+	PROCEDURE ComS (s: A.Stmt; alias: Str);
+		VAR i: INTEGER; br: A.IfBranch;
+	BEGIN
+		WITH s: A.Assign DO s.target := ComE(s.target, alias); s.value := ComE(s.value, alias)
+		| s: A.CallStmt DO
+			FOR i := 0 TO s.args.len - 1 DO s.args.Set(i, ComE(s.args.Get(i)(A.Expr), alias)) END
+		| s: A.Assert DO s.cond := ComE(s.cond, alias)
+		| s: A.If DO
+			FOR i := 0 TO s.branches.len - 1 DO
+				br := s.branches.Get(i)(A.IfBranch); br.cond := ComE(br.cond, alias); ComList(br.body, alias)
+			END;
+			ComList(s.elseBody, alias)
+		| s: A.Case DO
+			s.expr := ComE(s.expr, alias);
+			FOR i := 0 TO s.branches.len - 1 DO ComList(s.branches.Get(i)(A.CaseBranch).body, alias) END;
+			ComList(s.elseBody, alias)
+		| s: A.While DO s.cond := ComE(s.cond, alias); ComList(s.body, alias)
+		| s: A.Repeat DO s.cond := ComE(s.cond, alias); ComList(s.body, alias)
+		| s: A.For DO s.start := ComE(s.start, alias); s.end := ComE(s.end, alias); ComList(s.body, alias)
+		| s: A.Return DO s.value := ComE(s.value, alias)
+		ELSE
+		END
+	END ComS;
+
+	PROCEDURE ComList (l: A.List; alias: Str);
+		VAR i: INTEGER;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		FOR i := 0 TO l.len - 1 DO ComS(l.Get(i)(A.Stmt), alias) END
+	END ComList;
+
+	PROCEDURE ComProc (pd: A.ProcDecl; alias: Str);
+		VAR i: INTEGER;
+	BEGIN
+		ComList(pd.body, alias);
+		FOR i := 0 TO pd.nested.len - 1 DO ComProc(pd.nested.Get(i)(A.ProcDecl), alias) END
+	END ComProc;
+
+	PROCEDURE LowerCom* (m: A.Module);
+	(** Встроенные функции COM компилятора BlackBox (VALID, COM.ID) — в вызовы/переменные заглушки COM
+		с неизвестным значением (tests/cp_real/stubs/COM.def); только если модуль импортирует COM. *)
+		VAR i: INTEGER; alias: Str;
+	BEGIN
+		IF m.importReals = NIL THEN RETURN END;
+		i := m.importReals.Index("COM"); IF i < 0 THEN RETURN END;
+		alias := m.importAliases.Get(i);
+		FOR i := 0 TO m.procs.len - 1 DO ComProc(m.procs.Get(i)(A.ProcDecl), alias) END;
+		ComList(m.body, alias)
+	END LowerCom;
+
 	(* --- функции-предикаты с параметрами-записями в ASSERT: подстановка тела ------- *)
 
 	PROCEDURE CopyE (e: A.Expr; params: A.Names; args: A.List): A.Expr;

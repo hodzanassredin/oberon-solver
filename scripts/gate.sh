@@ -125,7 +125,7 @@ for f in examples/cp/*.cp tests/cp_real/*.cp; do
 done
 # режим безопасности на CP (ADR 0012): вердикты без входов контрпримеров (они зависят от z3)
 # CasStore — POINTER TO ARRAY, методы (ADR 0012 п. 11–12); CasHashRound — срез CasHash (раунд SHA-256, начало Of): скорость int2bv и ложная тревога MIN(LONGINT)
-for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp; do
+for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp tests/cp_real/ComUnblock.cp; do
 	stem="$(basename "$f" .cp)"
 	"$OBV" verify "$f" --stubs tests/cp_real/stubs --safety --keep-going 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.safety.txt"
 	cmp -s "$G/cp/$stem.safety.txt" "$T/cp/$stem.safety.txt" || bad "cp: bin/obv verify --safety $f differs"

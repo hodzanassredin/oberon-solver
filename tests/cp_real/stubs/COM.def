@@ -1,9 +1,16 @@
 DEFINITION COM;
   (* Заглушка встроенного модуля COM компилятора BlackBox (Dev/Mod/CPT.cp, «initialization of module COM»;
      исходника нет). GUID — ARRAY 16 OF BYTE, RESULT — INTEGER, IUnknown — указатель на абстрактную запись
-     без полей (интерфейс). ID/QUERY — встроенные функции компилятора: не выражены, их вызов — ошибка семантики. *)
+     без полей (интерфейс). Встроенные функции компилятора (ADR 0012 п. 47): COM.QUERY — процедура без контракта
+     (результат и int неизвестны); VALID(x) и COM.ID(T) переписывает ObvCpLower.LowerCom: VALID -> cpValid(),
+     a = COM.ID(T) -> cpSameId(a), прочий COM.ID(T) -> cpAnyId — значения неизвестны (не настоящие имена COM). *)
   TYPE
     RESULT = INTEGER;
     GUID = ARRAY 16 OF BYTE;
     IUnknown = POINTER TO ABSTRACT RECORD END;
+  VAR
+    cpAnyId-: GUID;
+  PROCEDURE QUERY (p: IUnknown; IN iid: GUID; OUT int: IUnknown): BOOLEAN;
+  PROCEDURE cpValid (): BOOLEAN;
+  PROCEDURE cpSameId (IN id: GUID): BOOLEAN;
 END COM.

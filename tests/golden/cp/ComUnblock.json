@@ -1,0 +1,206 @@
+{
+ "file": "tests/cp_real/ComUnblock.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Valid",
+   "status": "unknown",
+   "line": 28,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Valid",
+   "status": "unknown",
+   "line": 29,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Valid",
+   "status": "unknown",
+   "line": 29,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 34,
+   "col": 33,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 35,
+   "col": 41,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 35,
+   "col": 41,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 36,
+   "col": 50,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 36,
+   "col": 50,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 36,
+   "col": 50,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Id",
+   "status": "unknown",
+   "line": 36,
+   "col": 50,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Query",
+   "status": "unknown",
+   "line": 43,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Query",
+   "status": "unknown",
+   "line": 44,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Query",
+   "status": "unknown",
+   "line": 44,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 50,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "failed",
+   "line": 50,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "failed",
+   "line": 50,
+   "col": 15,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 51,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 51,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copy",
+   "status": "failed",
+   "line": 51,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "RecCopy",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "RecCopy",
+   "status": "proved",
+   "line": 57,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "RecCopy",
+   "status": "failed",
+   "line": 57,
+   "col": 15,
+   "label": "source array fits into destination"
+  },
+  {
+   "proc": "RecCopy",
+   "status": "proved",
+   "line": 58,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "RecCopy",
+   "status": "proved",
+   "line": 58,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "RecCopy",
+   "status": "failed",
+   "line": 58,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Guard",
+   "status": "failed",
+   "line": 68,
+   "col": 8,
+   "label": "type guard"
+  },
+  {
+   "proc": "Guard",
+   "status": "failed",
+   "line": 68,
+   "col": 8,
+   "label": "type guard"
+  }
+ ],
+ "errors": []
+}
