@@ -25,11 +25,16 @@ MODULE ObvMap;
 			count: INTEGER
 		END;
 
+	VAR
+		ops-: LONGINT;	(** символов хеширования ключей и шагов обхода At с запуска: детерминированная мера работы
+			(ADR 0012 п. 54, ObvVc.Work) *)
+
 	PROCEDURE Hash (IN s: ARRAY OF CHAR): INTEGER;
 		VAR h: LONGINT; i: INTEGER;
 	BEGIN
 		h := 5381; i := 0;
 		WHILE (i < LEN(s)) & (s[i] # 0X) DO h := (h * 131 + ORD(s[i])) MOD prime; INC(i) END;
+		INC(ops, i + 1);
 		RETURN SHORT(h)
 	END Hash;
 
@@ -141,7 +146,7 @@ MODULE ObvMap;
 		VAR e: Entry;
 	BEGIN
 		ASSERT((i >= 0) & (i < m.used), 20);
-		e := m.order[i];
+		e := m.order[i]; INC(ops, 4);
 		IF e.live THEN key := e.key; val := e.val; int := e.int; RETURN TRUE
 		ELSE key := NIL; val := NIL; int := 0; RETURN FALSE
 		END

@@ -368,6 +368,46 @@ ADR 0011 ограничил `--dialect cp` пересечением с Oberon-07
     `--query-budget N` — запросов z3 на процедуру (построение и решение порознь): остаток — SKIPPED / unknown «query
     budget exhausted»; `--budget`/`--deadline` остаются страховкой по часам. `scripts/sweep` — `--query-budget 2000`
     (`SWEEP_QUERIES`), `--budget TMO/3`.
+54. **Итог прогона не зависит от загрузки машины; находки со слоем; находка 12.**
+    - Замер прогона 7: `--query-budget 2000` не срабатывал, а срок модуля по часам — в 404 модулях; при этом у
+      многих тяжёлых модулей запросов мало (`Excel9` — 0, `Glx` — 23), время уходит на построение условий (обход
+      списков `ObvAst`, хеш-таблицы, строки) и на запросы z3 с медленным `:rlimit`. Детерминированная мера работы
+      `ObvVc.Work` (мс «ненагруженной машины»): символы новых строк (`ObvStr.work`, 25000/мс) + операции `ObvMap`
+      (символы хеша и шаги `At`, 50000/мс) + обращения `List.Get`/`Names.Get` (`ObvAst.ops`, 50000/мс) + `:rlimit`
+      z3 (`ObvSmt.zwork` по `(get-info :rlimit)` после каждого запроса, 2000/мс). `--work-budget S` — на процедуру
+      (как `--query-budget`), `--module-work-budget S` — на модуль: вывод «result # NIL» до 30%, построение условий
+      до 60%, решение до 100%, входы контрпримеров до 110% — те же доли, что у `--deadline`, но счётом;
+      `--module-query-budget N` — то же по числу запросов. Сработавший бюджет — SKIPPED / unknown «… budget
+      exhausted (…)».
+    - Страховки по часам (`--budget`, `--deadline` и его доли, срок Houdini процедуры — для CP теперь 3600 с
+      (600 с сработал под нагрузкой в `VAnts`), срок процесса z3, `:timeout` z3 — теперь `30 T`,
+      `ObvSmt.fallbackFactor`) считаются: `ObvSmt.wallCaps`, по видам `capKinds`; при любом бюджете вывод `--safety`
+      кончается строкой `Budget: Q queries, work … = W s, K emergency caps [(z3 a, deadline b, houdini c)]`
+      (K > 0 — итог мог зависеть от часов).
+      Разбор и семантика модуля бюджетом не прерываются (`Excel9`: ≈ 90 с одной семантики) — они детерминированы.
+    - `scripts/sweep`: `--query-budget 2000 --work-budget 40 --module-work-budget 120 --deadline TMO*0.9`,
+      `TMO = 2400`, `JOBS = 10`; `report.py` пишет `caps.txt` и `caps_modules` в `summary.txt`.
+    - `ObvSmt.BoundRewrite`: `reach_ll` в полярности 0 вне кванторов (булево `v_cpdef_N = (…)`) — `ExactReach`:
+      `reach_lo6` и условие `reach_lo6 = reach_hi6` (при нём оба совпадают с настоящей достижимостью); `NilHeap`:
+      при `unknown` ограниченного запроса — он же с картами списков входа (`next`, `refs`, `tab`, …), равными NIL
+      (лишь сужение моделей, sat — настоящий контрпример). `CasStore` со слоем `CasStore.ann`: находки 4 и 11 — FAIL
+      (были UNKNOWN: слой предусловий не добавляет, z3 не строил модель с кванторными инвариантами), 137 / 3 / 3.
+    - Находка 12 (`CryptoSigState.Seal` 62:60) подтверждена `ConfSig.Big`: тело `2^31 - 40` байт — память `calloc`
+      (`tests/cp_real/confirm/ConfSigMem.cp`) с заголовком блока массива BlackBox; `NEW` (NIL), глобальный (загрузчик:
+      not enough memory) и локальный (компилятор: structure too large) массивы такой длины невозможны.
+    - `GATE_SLOW=1 scripts/gate.sh` — весь `CasHash` со слоем `CasHash.ann` под детерминированными бюджетами,
+      эталон `tests/golden/cp/CasHash.ann.slow.txt` (со строкой `Budget:` без меры работы: зависит от путей).
+    - Против зависаний z3 вне `:rlimit`: страховочный `:timeout` — `max(30 T, 120 с)` (`ObvSmt.Fallback`); такое
+      зависание засчитывается в меру работы всем сроком (бюджеты процедуры и модуля останавливают следующие —
+      `Raft/VLog`, `VMembers` были `rc=124`), `unknown` — всегда полным `:rlimit` запроса (потраченный при
+      срабатывании часов зависит от загрузки: `Obx/Ants` расходился на одну строку SKIPPED); запрос длиннее
+      `maxQueryChars` = 4 МБ при бюджетах не посылается (`Check/WinFiles64`: 7 МБ — разбор дольше 30 с вне `:rlimit`;
+      `N queries too large` в строке `Budget:`).
+    - Прогон 8 (`.work/swp08`, 1232 / 0 / 151 модулей): 61641 / 10656 / 47966 обязательств (прогон 7 — 71466 /
+      12009 / 62229: срок модуля по часам давал тяжёлым модулям больше работы). Страховки по часам — в 28 модулях:
+      7 — срок модуля у COM-обёрток (`Ctl/ADODB`, `DAO36`, `MSForms`, `OfficeBinder`, `VBIDE`, `Com/TypeLibs`,
+      `Async_dev/WinWorkers`; время — распределитель ядра `Kernel.GetOldFreeBlock` под `HavocHeap`/`InitialEnv`,
+      мера работы его не видит), 21 — по 1–4 зависания z3 (страховочный `:timeout`). Остальные 1204 — без страховок.
 
 ## Следствия
 

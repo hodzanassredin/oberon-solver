@@ -1,0 +1,29 @@
+  Compress
+    UNKNOWN tests/cp_real/CasHash.cp:64:5  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:64:16  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:65:5  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:70:13  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:71:5  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:72:5  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:72:12  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:75:5  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:77:36  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:78:36  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:80:16  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:80:34  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:81:16  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:81:34  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:82:16  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:82:34  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:83:16  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:83:34  INTEGER overflow
+  Of
+    FAIL    tests/cp_real/CasHash.cp:101:51  INTEGER overflow
+    UNKNOWN tests/cp_real/CasHash.cp:105:22  INTEGER overflow in Compress (line 64)
+    UNKNOWN tests/cp_real/CasHash.cp:105:22  INTEGER overflow in Compress (line 65)
+    UNKNOWN tests/cp_real/CasHash.cp:105:22  INTEGER overflow in Compress (line 70)
+    UNKNOWN tests/cp_real/CasHash.cp:116:3  INTEGER overflow in Compress (line 64)
+    UNKNOWN tests/cp_real/CasHash.cp:116:3  INTEGER overflow in Compress (line 65)
+    UNKNOWN tests/cp_real/CasHash.cp:116:3  INTEGER overflow in Compress (line 70)
+Total: 332 proved, 1 failed, 24 unknown
+Budget: 2254 queries, 0 emergency caps

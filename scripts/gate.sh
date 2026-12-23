@@ -3,6 +3,7 @@
 #
 #   scripts/gate.sh            # всё: setup, Unit, эталоны, команды CLI, M8 (--dialect cp), OBNC
 #   OBV_GATE_SKIP_OBNC=1 scripts/gate.sh   # без scripts/check_obnc.sh (нет obnc)
+#   GATE_SLOW=1 scripts/gate.sh              # плюс медленная цель: весь CasHash --safety со слоем (минуты)
 #
 # Эталоны — только файлы в tests/golden (заморожены scripts/freeze_goldens.py
 # из Python; список случаев — tests/golden/manifest.tsv). Сверка:
@@ -23,6 +24,8 @@ if [ -z "${OBV_Z3:-}" ] && [ -x "$VZ3" ]; then export OBV_Z3="$VZ3"; fi
 T="$(mktemp -d "${TMPDIR:-/tmp}/obv-gate.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 fail=0
+# бюджет медленной цели (GATE_SLOW): запросов на процедуру, мера работы на процедуру и модуль (с), страховка по часам
+SLOW_BUDGET="--query-budget 4000 --work-budget 900 --module-work-budget 3000 --deadline 7200"
 section() { printf '\n== %s\n' "$*"; }
 bad() { echo "FAIL $*"; fail=1; }
 
@@ -144,6 +147,17 @@ for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp
 		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.ann.safety.txt"
 	cmp -s "$G/cp/$stem.ann.safety.txt" "$T/cp/$stem.ann.safety.txt" || bad "cp: bin/obv verify --safety --annotations $a differs"
 done
+# GATE_SLOW=1 (ADR 0012 п. 54): весь CasHash в режиме безопасности со слоем tests/cp_real/ann/CasHash.ann — долго
+# (минуты); бюджеты детерминированные (запросы и мера работы), срок по часам — страховка: строка «Budget:» эталона
+# (запросы, 0 срабатываний страховок) подтверждает, что итог не зависит от загрузки машины
+if [ -n "${GATE_SLOW:-}" ]; then
+	"$OBV" verify tests/cp_real/CasHash.cp --stubs tests/cp_real/stubs --annotations tests/cp_real/ann/CasHash.ann --safety --keep-going \
+		$SLOW_BUDGET 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total|^Budget' | sed 's/, work .* Mlist = [0-9]* s,/,/' >"$T/cp/CasHash.ann.slow.txt"
+	cmp -s "$G/cp/CasHash.ann.slow.txt" "$T/cp/CasHash.ann.slow.txt" || bad "cp (GATE_SLOW): CasHash --safety --annotations differs"
+	grep -q ' 0 emergency caps$' "$T/cp/CasHash.ann.slow.txt" || bad "cp (GATE_SLOW): CasHash: wall-clock emergency cap fired"
+	echo "GATE_SLOW: CasHash $(grep '^Total' "$T/cp/CasHash.ann.slow.txt")"
+fi
 # O7-режим не принимает ASSERT с кодом
 "$OBV" check examples/cp/Counter.cp --dialect o7 >/dev/null 2>"$T/cp/o7.err"
 grep -q "Oberon-07 ASSERT takes exactly one argument" "$T/cp/o7.err" || bad "cp: --dialect o7 accepts ASSERT(c, n)"

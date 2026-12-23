@@ -888,7 +888,7 @@ MODULE ObvSafety;
 		solver.timeoutMs := 10000;
 		FOR i := 0 TO findings.len - 1 DO
 			f := findings.Get(i)(Finding);
-			IF ((f.status = S.failed) OR (f.status = S.unknown) & f.candidate) & ~V.PastDeadline() THEN	(* --deadline: без входов *)
+			IF ((f.status = S.failed) OR (f.status = S.unknown) & f.candidate) & ~V.PastDeadline() & ~V.ModQueryOver(110) THEN	(* --deadline / --module-query-budget: без входов *)
 				f.cex := ConcreteCex(solver, f.rep, f.ob);
 				IF (c # NIL) & (f.kind^ # "module_invariant") & (f.kind^ # "proc_refinement") THEN
 					IF f.cex = NIL THEN f.confStatus := New(driverFailed); f.confDetail := New("no concrete counterexample")

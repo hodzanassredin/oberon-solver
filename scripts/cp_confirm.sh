@@ -45,7 +45,8 @@ if [ -f "$AB/Crypto/Mod/SigState.cp" ]; then
 	for m in MontAsm Arch AosCompat Cnsa Hashes AosRandom AosRealConversions AosStreams OsRandom AosBigNumbers AosBIT Utils SHA256 SigState; do
 		cp "$AB/Crypto/Mod/$m.cp" "$WORK/Crypto/Mod/$m.cp"; CRYPTO="$CRYPTO Crypto$m"
 	done
-	cp "$ROOT/tests/cp_real/confirm/ConfSig.cp" "$WORK/Conf/Mod/Sig.cp"; CRYPTO="$CRYPTO ConfSig"
+	cp "$ROOT/tests/cp_real/confirm/ConfSigMem.cp" "$WORK/Conf/Mod/SigMem.cp"
+	cp "$ROOT/tests/cp_real/confirm/ConfSig.cp" "$WORK/Conf/Mod/Sig.cp"; CRYPTO="$CRYPTO ConfSigMem ConfSig"
 	# находка 9: CryptoAosStreams.Writer.Bytes (уже в списке выше) — чтение за концом x
 	cp "$ROOT/tests/cp_real/confirm/ConfStreams.cp" "$WORK/Conf/Mod/Streams.cp"; CRYPTO="$CRYPTO ConfStreams"
 fi
@@ -96,6 +97,7 @@ run ConfSliver.Sliver
 if [ -n "$CRYPTO" ]; then
 	run ConfSig.Ok
 	run ConfSig.Wrap
+	run ConfSig.Big
 	run ConfStreams.Ok
 	run ConfStreams.Over
 fi

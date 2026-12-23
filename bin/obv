@@ -9,7 +9,7 @@
 #                                                  # семантика и печать (ObvCli.Check, M3)
 #   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--annotations F]... [--smt]
 #       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
-#        [--budget S] [--deadline S] [--query-budget N]]   # S секунд на процедуру / на модуль (страховка по часам), N запросов z3
+#        [--budget S] [--deadline S] [--query-budget N] [--module-query-budget M]]   # S секунд на процедуру / на модуль (страховка по часам), N/M запросов z3 на процедуру/модуль
 #                                                  # на процедуру (детерминированно): остаток — SKIPPED или unknown
 #       [--wall-timeouts]                          # сроки z3 по :timeout (без :rlimit, ADR 0012 п. 53)
 #       [--bitvec[=W]] [--certify [--certify-out DIR]] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
@@ -138,7 +138,7 @@ case "$cmd" in
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in ''|*[!0-9]*|0) echo "obv: verify: --agent-timeout-ms must be positive" >&2; exit 2;; esac
 					flags="$flags $1 $2"; shift 2;;
-				--unroll|--budget|--deadline|--query-budget)
+				--unroll|--budget|--deadline|--query-budget|--module-query-budget|--work-budget|--module-work-budget)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					flags="$flags $1 $2"; shift 2;;
 				--stubs|--annotations)

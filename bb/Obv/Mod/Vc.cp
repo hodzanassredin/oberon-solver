@@ -37,8 +37,10 @@ MODULE ObvVc;
 			загрузки машины. Время — только страховка (houdiniSeconds/cpHoudiniSeconds): по ней циклы остаются без
 			выведенных инвариантов (вердикт слабее, не неверный) *)
 		houdiniQueries = 1500; cpHoudiniQueries = 6000;	(* CP: Of в CasHash встраивает Compress трижды *)
-		houdiniSeconds = 100; cpHoudiniSeconds = 600;
+		houdiniSeconds = 100; cpHoudiniSeconds = 3600;	(* CP: страховка дальше --work-budget (ADR 0012 п. 54) *)
 		houdiniQueryMs = 2000; houdiniMaxDepth = 2;
+		charsPerMs = 25000; rlimitPerMs = 2000; mapOpsPerMs = 50000; listOpsPerMs = 50000;	(* Work (ADR 0012 п. 54): символов новых строк / единиц :rlimit z3 на мс
+			ненагруженной машины (замер прогона active_bb) *)
 		returnFactMaxSize = 300;
 		heapPrefix = "$heap:";
 		tagVar = "$tag";
@@ -196,6 +198,13 @@ MODULE ObvVc;
 		gQueryBudget*: INTEGER;	(** --query-budget N (ADR 0012 п. 53): запросов к решателю на процедуру (построение условий
 			и решение — порознь), 0 — нет; детерминированная замена --budget, который остаётся страховкой по времени *)
 		gProcQ0: LONGINT;
+		gModQBudget*: INTEGER;	(** --module-query-budget N (ADR 0012 п. 54): запросов на модуль, 0 — нет; вывод фактов
+			«result # NIL» — до 30%, построение условий — до 60%, решение — до 100% (как доли --deadline, но счётом) *)
+		gModQ0: LONGINT;
+		gWorkBudget*, gModWorkBudget*: INTEGER;	(** --work-budget / --module-work-budget W (ADR 0012 п. 54): мера работы в мс
+			«ненагруженной машины» — символы новых строк (ObvStr.work, charsPerMs) и :rlimit z3 (ObvSmt.zwork, rlimitPerMs);
+			не зависит от загрузки. 0 — нет. Доли модуля — как у --module-query-budget *)
+		gModW0, gProcW0: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
 
@@ -233,7 +242,8 @@ MODULE ObvVc;
 		VAR now: LONGINT;
 	BEGIN
 		now := Services.Ticks();
-		RETURN (gBudgetMs > 0) & (now - start > gBudgetMs) OR (gDeadline > 0) & (now > gDeadline)
+		IF (gBudgetMs > 0) & (now - start > gBudgetMs) OR (gDeadline > 0) & (now > gDeadline) THEN S.NoteWallCap(S.capDeadline); RETURN TRUE END;
+		RETURN FALSE
 	END OverBudget;
 
 	PROCEDURE QueryOver* (q0: LONGINT): BOOLEAN;
@@ -242,9 +252,48 @@ MODULE ObvVc;
 		RETURN (gQueryBudget > 0) & (S.queries - q0 > gQueryBudget)
 	END QueryOver;
 
+	PROCEDURE GenLate (): BOOLEAN;
+	(* построение условий позже 60% --deadline (страховка по часам) *)
+	BEGIN
+		IF (gGenDeadline > 0) & (Services.Ticks() > gGenDeadline) THEN S.NoteWallCap(S.capDeadline); RETURN TRUE END;
+		RETURN FALSE
+	END GenLate;
+
+	PROCEDURE Work* (): LONGINT;
+	(** детерминированная мера работы с запуска, мс «ненагруженной машины» *)
+	BEGIN
+		RETURN ObvStr.work DIV charsPerMs + S.zwork DIV rlimitPerMs + ObvMap.ops DIV mapOpsPerMs + A.ops DIV listOpsPerMs
+	END Work;
+
+	PROCEDURE ModQueryOver* (pct: INTEGER): BOOLEAN;
+	(** --module-query-budget / --module-work-budget: с начала модуля запросов (работы) больше pct% бюджета *)
+	BEGIN
+		RETURN (gModQBudget > 0) & (S.queries - gModQ0 > LONG(gModQBudget) * pct DIV 100)
+			OR (gModWorkBudget > 0) & (Work() - gModW0 > LONG(gModWorkBudget) * pct DIV 100)
+	END ModQueryOver;
+
+	PROCEDURE WorkOver* (w0: LONGINT): BOOLEAN;
+	(** --work-budget: с отметки w0 (Work) работы процедуры больше бюджета *)
+	BEGIN
+		RETURN (gWorkBudget > 0) & (Work() - w0 > gWorkBudget)
+	END WorkOver;
+
+	PROCEDURE SetModuleQueryBudget* (n: INTEGER);
+	(** отсчёт --module-query-budget — с этого вызова *)
+	BEGIN
+		gModQBudget := n; gModQ0 := S.queries
+	END SetModuleQueryBudget;
+
+	PROCEDURE SetWorkBudget* (proc, module: INTEGER);
+	(** --work-budget (на процедуру) и --module-work-budget (отсчёт — с этого вызова), мс работы *)
+	BEGIN
+		gWorkBudget := proc; gModWorkBudget := module; gModW0 := Work()
+	END SetWorkBudget;
+
 	PROCEDURE PastDeadline* (): BOOLEAN;
 	BEGIN
-		RETURN (gDeadline > 0) & (Services.Ticks() > gDeadline)
+		IF (gDeadline > 0) & (Services.Ticks() > gDeadline) THEN S.NoteWallCap(S.capDeadline); RETURN TRUE END;
+		RETURN FALSE
 	END PastDeadline;
 
 	PROCEDURE SetBudget* (budgetS, deadlineS: INTEGER);
@@ -4974,8 +5023,10 @@ MODULE ObvVc;
 			sl: A.SetLit; se: A.SetElem; b: Builder; callee: C.ProcInfo; ap: T.Pointer; lenTerm: Str;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
-		IF gSafety & (OverBudget(gProcStart) OR (gGenDeadline > 0) & (Services.Ticks() > gGenDeadline)) THEN Fail("time budget exhausted (--budget/--deadline)", s.line, s.col); RETURN A.NewList() END;
 		IF gSafety & QueryOver(gProcQ0) THEN Fail("query budget exhausted (--query-budget)", s.line, s.col); RETURN A.NewList() END;
+		IF gSafety & WorkOver(gProcW0) THEN Fail("work budget exhausted (--work-budget)", s.line, s.col); RETURN A.NewList() END;
+		IF gSafety & ModQueryOver(60) THEN Fail("module budget exhausted (--module-query-budget/--module-work-budget)", s.line, s.col); RETURN A.NewList() END;
+		IF gSafety & (OverBudget(gProcStart) OR GenLate()) THEN Fail("time budget exhausted (--budget/--deadline)", s.line, s.col); RETURN A.NewList() END;
 		WITH s: A.Assign DO
 			lit := v.AsStringLiteral(s.value, st.env, FALSE);
 			IF (lit = NIL) & (s.value IS A.Ident) THEN
@@ -6092,7 +6143,8 @@ MODULE ObvVc;
 		IF ann # NIL THEN sc.variant := ann.variant; sc.vl := ann.variantLine; sc.vc := ann.variantCol END;
 		needVariant := ~isFor & (sc.variant = NIL);
 		budget := houdiniSeconds; qbudget := houdiniQueries; IF cpDialect THEN budget := cpHoudiniSeconds; qbudget := cpHoudiniQueries END;
-		hou := v.houdini & (gSolver # NIL) & (S.queries - v.houdiniQ0 < qbudget) & (Services.Ticks() - v.houdiniStart < LONG(budget) * 1000);
+		hou := v.houdini & (gSolver # NIL) & (S.queries - v.houdiniQ0 < qbudget);
+		IF hou & (Services.Ticks() - v.houdiniStart >= LONG(budget) * 1000) THEN hou := FALSE; S.NoteWallCap(S.capHoudini) END;	(* страховка по часам *)
 		IF ~hou & cpDialect & v.houdini & (gSolver # NIL) THEN
 			(* срок Houdini процедуры вышел, но этот цикл уже разбирался (встроенный вызов той же процедуры):
 				кандидаты из памяти перепроверяются здесь же — одна-две пробные итерации, не полный перебор *)
@@ -6670,8 +6722,13 @@ MODULE ObvVc;
 	PROCEDURE VerifyOne (m: Sm.ModuleInfo; p: C.ProcInfo; name: Str; dyn: Map; body, overflow: BOOLEAN; res: Result);
 		VAR v: Verifier; b: Builder;
 	BEGIN
-		gProcStart := Services.Ticks(); gProcQ0 := S.queries;
+		gProcStart := Services.Ticks(); gProcQ0 := S.queries; gProcW0 := Work();
+		IF gSafety & gKeepGoing & ModQueryOver(60) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": module budget exhausted (--module-query-budget/--module-work-budget)"); res.skipped.Add(b.Done());
+			RETURN
+		END;
 		IF gSafety & gKeepGoing & (gGenDeadline > 0) & (gProcStart > gGenDeadline) THEN
+			S.NoteWallCap(S.capDeadline);
 			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": time budget exhausted (--deadline)"); res.skipped.Add(b.Done());
 			RETURN
 		END;
@@ -6964,7 +7021,8 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO m.procOrder.len - 1 DO
 			x := m.procs.Get(m.procOrder.Get(i)^);
-			IF (gInferDeadline > 0) & (Services.Ticks() > gInferDeadline) THEN x := NIL END;	(* срок: остальные без факта (честно) *)
+			IF ModQueryOver(30) THEN x := NIL END;	(* --module-query-budget: остальные без факта (честно) *)
+			IF (x # NIL) & (gInferDeadline > 0) & (Services.Ticks() > gInferDeadline) THEN x := NIL; S.NoteWallCap(S.capDeadline) END;	(* срок: остальные без факта (честно) *)
 			IF x # NIL THEN
 				p := x(C.ProcInfo);
 				IF (p.parent = NIL) & (p.ret # NIL) & (p.ret IS T.Pointer) & (StatementCount(p.body) <= returnFactMaxSize) THEN

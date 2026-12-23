@@ -126,3 +126,17 @@ with open(S + "/summary.txt", "w") as f:
     f.write("total\t%d %d %d\n" % tuple(tot))
     f.write("gui\t%d\n" % sum(1 for r in rows if r[5]))
     f.write("gui_blocked\t%d\n" % sum(1 for r in rows if r[5] and r[1] == "заблокирован"))
+# ADR 0012 п. 54: строка «Budget: …, N emergency caps» — страховки по часам; > 0 — итог модуля зависит от загрузки
+caps = {}
+for rel_p, v in ver.items():
+    fn = S + "/out/" + rel_p.replace("/", "_").replace(".", "_") + ".txt"
+    if not os.path.exists(fn):
+        continue
+    m = re.search(r"^Budget: (\d+) queries.*?(\d+) emergency caps", open(fn, encoding="utf-8", errors="replace").read(), re.M)
+    if m and int(m.group(2)) > 0:
+        caps[rel_p] = int(m.group(2))
+with open(S + "/summary.txt", "a") as f:
+    f.write("caps_modules\t%d\n" % len(caps))
+with open(S + "/caps.txt", "w") as f:
+    for k in sorted(caps):
+        f.write("%s\t%d\n" % (k, caps[k]))

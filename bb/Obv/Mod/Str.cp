@@ -17,6 +17,10 @@ MODULE ObvStr;
 			len-: INTEGER
 		END;
 
+	VAR
+		work-: LONGINT;	(** символов в новых строках (Sub) с запуска: детерминированная мера работы построения условий
+			(ADR 0012 п. 54, ObvVc.WorkOver) *)
+
 	PROCEDURE Len* (IN s: ARRAY OF CHAR): INTEGER;
 		VAR n: INTEGER;
 	BEGIN
@@ -38,7 +42,7 @@ MODULE ObvStr;
 		VAR r: Str; i: INTEGER;
 	BEGIN
 		ASSERT((from >= 0) & (n >= 0), 20);
-		NEW(r, SafeLen(n + 1, 2));
+		NEW(r, SafeLen(n + 1, 2)); INC(work, n + 16);
 		FOR i := 0 TO n - 1 DO r[i] := s[from + i] END;
 		r[n] := 0X;
 		RETURN r

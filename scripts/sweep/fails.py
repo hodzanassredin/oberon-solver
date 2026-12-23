@@ -9,6 +9,7 @@ CONFIRMED = {
     ("Cas/Mod/Store.cp", 124): "ошибка, подтверждена (4)",
     ("Crypto/Mod/Base64.cp", 65): "ошибка, подтверждена (1)",
     ("Crypto/Mod/Base64.cp", 83): "ошибка, подтверждена (1)",
+    ("Crypto/Mod/SigState.cp", 62): "ошибка, подтверждена (12): body ≥ 2^31 - 40 байт — через память calloc (NEW даёт NIL), ConfSig.Big",
 }
 for plat in ("Lin", "Fbsd", "Nbsd", "Obsd"):
     CONFIRMED[("Comm/Mod/V24__%s.cp" % plat, 182)] = "ошибка, подтверждена (5)"
@@ -16,7 +17,6 @@ for plat in ("Lin", "Fbsd", "Nbsd", "Obsd"):
 for plat in ("Lin", "Fbsd", "Nbsd", "Obsd"):
     CONFIRMED[("%s/Mod/Gui.cp" % plat, 85)] = "ошибка, подтверждена (7)"
 MANUAL = {
-    ("Crypto/Mod/SigState.cp", 62): "перенос в проверке длины при body ≥ 2^31 - 40 байт: в BlackBox такой массив не создать (NEW даёт NIL, ConfSig.Wrap) — не достижимо",
     ("Web/ModActive/Transport.cp", 336): "перенос i + n при i ≈ 2^31 (e = beg + len уже переносится): трап индекса — недостающее предусловие",
     ("Web/ModActive/Transport.cp", 379): "перенос beg + 4 при beg ≈ 2^31: дальше трап индекса b[i] — недостающее предусловие",
     ("Kv/ModActive/Fault.cp", 85): "перенос в проверке при beg ≈ 2^31: buf[beg] проверяется индексом раньше — ложная тревога",

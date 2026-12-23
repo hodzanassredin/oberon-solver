@@ -9,12 +9,14 @@ MODULE ObvSmt;
 	инвариантов (лёгкий запрос, наземные экземпляры, закреплённая модель,
 	конечная вселенная) и поиск контрпримера Reach глубины 6. *)
 
-	IMPORT ObvStr, ObvMap, ObvBuf, ObvProc, A := ObvAst, X := ObvSexp;
+	IMPORT ObvStr, ObvMap, ObvBuf, ObvProc, A := ObvAst, X := ObvSexp, Services;
 
 	CONST
 		proved* = 0; failed* = 1; unknown* = 2;
 		sentinel = "@@oberon-verifier-end@@";
-		fallbackFactor* = 4;	(** rlimitPerMs > 0: страховочный :timeout — во столько раз дольше срока *)
+		fallbackFactor* = 30;
+		maxQueryChars* = 4000000;	(** trackWork: запрос длиннее — unknown без z3 *)
+		capZ3* = 0; capDeadline* = 1; capHoudini* = 2;	(** rlimitPerMs > 0: страховочный :timeout — во столько раз дольше срока *)
 
 	TYPE
 		Str* = ObvStr.Str;
@@ -43,7 +45,8 @@ MODULE ObvSmt;
 			p: ObvProc.Process;
 			timeoutMs*: INTEGER;
 			output-: Str;	(** QueryResult.output последней проверки (модель при failed) *)
-			reason-: Str	(** причина особого вердикта: "finite-universe model", "bounded reachability (depth 6)" или NIL *)
+			reason-: Str;	(** причина особого вердикта: "finite-universe model", "bounded reachability (depth 6)" или NIL *)
+			timedOut: BOOLEAN	(* последний Exchange: срок чтения по часам (а не конец вывода z3) *)
 		END;
 
 		Universe = POINTER TO RECORD	(* упорядоченный dict: текст терма -> терм *)
@@ -56,6 +59,14 @@ MODULE ObvSmt;
 		liftOff: BOOLEAN;	(* CheckPlain: первая короткая попытка без выноса *)
 		rlimitPerMs*: INTEGER;	(** ADR 0012 п. 53: > 0 — срок запроса T мс задаётся счётчиком ресурсов z3 (:rlimit T * rlimitPerMs,
 			не зависит от загрузки машины), а :timeout — лишь страховка (T * fallbackFactor); 0 — только :timeout T *)
+		wallCaps-: INTEGER;
+		capKinds-: ARRAY 3 OF INTEGER;	(** по видам: capZ3 — :timeout z3 / срок процесса, capDeadline — --budget/--deadline и
+			его доли, capHoudini — срок Houdini процедуры *)	(** срабатывания страховок по часам (:timeout z3, срок процесса, --budget/--deadline, сроки Houdini):
+			> 0 — итог зависит от загрузки машины (ADR 0012 п. 54) *)
+		brBound: INTEGER; brSide: A.Names;	(* BoundRewrite: глубина кванторов, условия точности ExactReach *)
+		zwork-: LONGINT;	(** trackWork: сумма :rlimit z3 по запросам (get-info :rlimit) — детерминированная мера работы решателя *)
+		trackWork*: BOOLEAN;
+		bigQueries-: INTEGER;	(** запросов, не посланных из-за maxQueryChars *)
 		queries-: LONGINT;	(** число запросов к решателю (RunText) с запуска: детерминированный бюджет, ObvVc.QueryOver *)
 		bvError*: Str;	(** первая ошибка перевода в битовые векторы (ValueError Python) или NIL *)
 
@@ -464,13 +475,20 @@ MODULE ObvSmt;
 		RETURN out
 	END UsedFunctions;
 
+	PROCEDURE Fallback* (timeoutMs: INTEGER): LONGINT;
+	(** страховочный :timeout запроса со сроком T (режим :rlimit): max(fallbackFactor * T, 120 с) — разбор и
+		упрощение огромного запроса z3 :rlimit не считает (ADR 0012 п. 54) *)
+	BEGIN
+		RETURN MAX(LONG(timeoutMs) * fallbackFactor, 120000)
+	END Fallback;
+
 	PROCEDURE Header (s: Builder; used: A.Names; b: SmtBuilder; timeoutMs: INTEGER);
 		VAR i: INTEGER; v: ANYPTR;
 	BEGIN
 		s.Add("(set-logic ALL)"); s.Char(0AX); s.Add("(set-option :produce-models true)"); s.Char(0AX);
 		IF (timeoutMs > 0) & (rlimitPerMs > 0) THEN
 			s.Add("(set-option :rlimit "); s.Int(LONG(timeoutMs) * rlimitPerMs); s.Char(")"); s.Char(0AX);
-			s.Add("(set-option :timeout "); s.Int(LONG(timeoutMs) * fallbackFactor); s.Char(")"); s.Char(0AX)
+			s.Add("(set-option :timeout "); s.Int(Fallback(timeoutMs)); s.Char(")"); s.Char(0AX)
 		ELSIF timeoutMs > 0 THEN s.Add("(set-option :timeout "); s.Int(timeoutMs); s.Char(")"); s.Char(0AX)
 		END;
 		FOR i := 0 TO used.len - 1 DO
@@ -1175,8 +1193,23 @@ MODULE ObvSmt;
 		RETURN X.Equal(cons, exp)
 	END IsLlenUnfoldingInstance;
 
+	PROCEDURE ExactReach (n: X.Node; k: INTEGER): X.Node;
+	(* ADR 0012 п. 54: reach_ll m x y вне кванторов в полярности 0 (под «=» булевых, в условии ite): reach_lo<k>, а
+		в допущения — (= reach_lo<k> reach_hi<k>) того же терма. lo — путь до y не длиннее k, hi — путь не длиннее k
+		или после k шагов не NIL; при lo = hi оба совпадают с настоящей достижимостью, так что модель с этим
+		условием — настоящий контрпример (условие лишь сужает модели) *)
+		VAR lo, hi: X.Node; i: INTEGER; nb: Builder;
+	BEGIN
+		lo := X.List(); hi := X.List();
+		nb := ObvStr.NewBuilder(); nb.Add("reach_lo"); nb.Int(k); lo.Add(X.Atom(nb.Done()));
+		nb := ObvStr.NewBuilder(); nb.Add("reach_hi"); nb.Int(k); hi.Add(X.Atom(nb.Done()));
+		FOR i := 1 TO 3 DO lo.Add(n.Kid(i)); hi.Add(n.Kid(i)) END;
+		brSide.Add(X.ToStr(X.L3(X.AtomS("="), lo, hi)));
+		RETURN lo
+	END ExactReach;
+
 	PROCEDURE BoundRewrite (n: X.Node; pol, k: INTEGER; VAR ok: BOOLEAN): X.Node;
-	(* _bound_rewrite; ok := FALSE вместо _NoBound *)
+	(* _bound_rewrite; ok := FALSE вместо _NoBound; полярность 0 вне кванторов — ExactReach *)
 		VAR h: X.Node; r: X.Node; i: INTEGER; name: Builder;
 	BEGIN
 		IF ~ok THEN RETURN n END;
@@ -1187,9 +1220,11 @@ MODULE ObvSmt;
 		IF IsUnfoldingInstance(n) OR IsLlenUnfoldingInstance(n) THEN RETURN X.AtomS("true") END;
 		h := n.Kid(0);
 		IF h.Is("reach_ll") THEN
-			IF (pol = 0) OR (n.Len() # 4) OR ContainsReach(n.Kid(1)) OR ContainsReach(n.Kid(2)) OR ContainsReach(n.Kid(3)) THEN
+			IF (n.Len() # 4) OR ContainsReach(n.Kid(1)) OR ContainsReach(n.Kid(2)) OR ContainsReach(n.Kid(3))
+				OR (pol = 0) & (brBound > 0) THEN
 				ok := FALSE; RETURN n
 			END;
+			IF pol = 0 THEN RETURN ExactReach(n, k) END;
 			name := ObvStr.NewBuilder(); name.Add("reach_"); IF pol > 0 THEN name.Add("lo") ELSE name.Add("hi") END; name.Int(k);
 			r := X.List(); r.Add(X.Atom(name.Done())); FOR i := 1 TO 3 DO r.Add(n.Kid(i)) END;
 			RETURN r
@@ -1211,7 +1246,10 @@ MODULE ObvSmt;
 			r.Add(BoundRewrite(n.Kid(3), pol, k, ok));
 			RETURN r
 		ELSIF (h.Is("forall") OR h.Is("exists")) & (n.Len() = 3) THEN
-			RETURN X.L3(h, n.Kid(1), BoundRewrite(n.Kid(2), pol, k, ok))
+			INC(brBound); r := X.L3(h, n.Kid(1), BoundRewrite(n.Kid(2), pol, k, ok)); DEC(brBound);
+			RETURN r
+		ELSIF h.Is("=") & (n.Len() = 3) THEN	(* равенство булевых (v_cpdef_N = …): обе стороны — полярность 0 *)
+			RETURN X.L3(h, BoundRewrite(n.Kid(1), 0, k, ok), BoundRewrite(n.Kid(2), 0, k, ok))
 		ELSIF h.Is("!") THEN
 			RETURN BoundRewrite(n.Kid(1), pol, k, ok)
 		END;
@@ -1221,7 +1259,7 @@ MODULE ObvSmt;
 	PROCEDURE BoundedReachFormulas (asm: A.Names; goal: Str; k: INTEGER; OUT na: A.Names; OUT ng: Str): BOOLEAN;
 		VAR i: INTEGER; l: A.List; ok: BOOLEAN; r: X.Node;
 	BEGIN
-		na := A.NewNames(); ng := NIL; ok := TRUE;
+		na := A.NewNames(); ng := NIL; ok := TRUE; brBound := 0; brSide := A.NewNames();
 		FOR i := 0 TO asm.len - 1 DO
 			l := X.Parse(asm.Get(i)^);
 			IF l.len # 1 THEN RETURN FALSE END;
@@ -1234,6 +1272,7 @@ MODULE ObvSmt;
 		r := BoundRewrite(l.Get(0)(X.Node), -1, k, ok);
 		IF ~ok THEN RETURN FALSE END;
 		ng := X.ToStr(r);
+		FOR i := 0 TO brSide.len - 1 DO na.Add(brSide.Get(i)) END;
 		RETURN TRUE
 	END BoundedReachFormulas;
 
@@ -1252,6 +1291,57 @@ MODULE ObvSmt;
 		Tail(s, na, ng);
 		RETURN s.Done()
 	END BoundedReachQuery;
+
+	PROCEDURE NilCands (n: X.Node; c: ObvMap.Map);
+	(* карты в позиции m у reach_lo/reach_hi/closed_ll и основания select-цепочек в позиции x *)
+		VAR i: INTEGER; b: X.Node;
+	BEGIN
+		IF n.atom # NIL THEN RETURN END;
+		IF (n.Len() >= 3) & (n.Kid(0).atom # NIL)
+			& (StartsWith(n.Kid(0).atom^, "reach_lo") OR StartsWith(n.Kid(0).atom^, "reach_hi") OR n.Kid(0).Is("closed_ll")) THEN
+			IF n.Kid(1).atom # NIL THEN c.Put(n.Kid(1).atom^, NIL) END;
+			IF ~n.Kid(0).Is("closed_ll") THEN
+				b := n.Kid(2); WHILE IsList(b) & (b.Len() = 3) & b.Kid(0).Is("select") DO b := b.Kid(1) END;
+				IF b.atom # NIL THEN c.Put(b.atom^, NIL) END
+			END
+		END;
+		FOR i := 0 TO n.Len() - 1 DO NilCands(n.Kid(i), c) END
+	END NilCands;
+
+	PROCEDURE NilHeap (script: Str): Str;
+	(* ADR 0012 п. 54: ограниченный запрос Reach с «пустой кучей на входе» — объявленные карты кучи из NilCands
+		(next, refs, tab, …) равны постоянному NIL. Лишь сужение моделей: sat — настоящий контрпример; списки входа
+		пусты, так что кванторные инварианты ацикличности (слой CasStore.ann) z3 упрощает до true. NIL — нечего *)
+		VAR nodes: A.List; c: ObvMap.Map; i, c0: INTEGER; n, s0: X.Node; out: A.Names; add: A.Names; srt, nm: Str; sb: Builder;
+	BEGIN
+		nodes := X.Parse(script^); c := ObvMap.New();
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node); IF n.HeadIs("assert") THEN NilCands(n, c) END
+		END;
+		add := A.NewNames();
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF n.HeadIs("declare-const") & (n.Len() = 3) & (n.Kid(1).atom # NIL) & c.Has(n.Kid(1).atom^)
+				& Contains(n.Kid(1).atom^, "_heap_") THEN
+				nm := n.Kid(1).atom; s0 := n.Kid(2); srt := X.ToStr(s0); sb := ObvStr.NewBuilder();
+				IF srt^ = "(Array Int Int)" THEN
+					sb.Add("(assert (= "); sb.AddStr(nm); sb.Add(" ((as const (Array Int Int)) 0)))"); add.Add(sb.Done())
+				ELSIF srt^ = "(Array Int (Array Int Int))" THEN
+					sb.Add("(assert (= "); sb.AddStr(nm); sb.Add(" ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 0))))");
+					add.Add(sb.Done())
+				END
+			END
+		END;
+		IF add.len = 0 THEN RETURN NIL END;
+		out := A.NewNames();
+		FOR i := 0 TO nodes.len - 1 DO
+			n := nodes.Get(i)(X.Node);
+			IF n.HeadIs("check-sat") THEN FOR c0 := 0 TO add.len - 1 DO out.Add(add.Get(c0)) END END;
+			out.Add(X.ToStr(n))
+		END;
+		sb := ObvStr.NewBuilder(); sb.AddStr(JoinLines(out)); sb.Char(0AX);
+		RETURN sb.Done()
+	END NilHeap;
 
 	PROCEDURE FindDefineFuns (n: X.Node; out: A.List);
 		VAR i: INTEGER;
@@ -1313,6 +1403,12 @@ MODULE ObvSmt;
 
 	(* --- решатель ------------------------------------------------------- *)
 
+	PROCEDURE NoteWallCap* (kind: INTEGER);
+	(** сработала страховка по часам вне решателя (ObvVc, ObvCli): capDeadline / capHoudini *)
+	BEGIN
+		INC(wallCaps); INC(capKinds[kind])
+	END NoteWallCap;
+
 	PROCEDURE NewSolver* (IN z3: ARRAY OF CHAR; timeoutMs: INTEGER): Solver;
 		VAR s: Solver;
 	BEGIN
@@ -1329,6 +1425,7 @@ MODULE ObvSmt;
 	(* Z3Session._exchange: срок max(10 с, таймаут + 10 с); out — вывод до маркера *)
 		VAR b: Builder; r, deadline: INTEGER;
 	BEGIN
+		s.timedOut := FALSE;
 		IF s.p = NIL THEN
 			s.p := ObvProc.New(s.path); s.p.AddArg("-in");
 			IF ~s.p.Start() THEN s.p := NIL; RETURN FALSE END
@@ -1336,8 +1433,8 @@ MODULE ObvSmt;
 		b := ObvStr.NewBuilder(); b.AddStr(cmds); b.Char(0AX); b.Add('(echo "' + sentinel + '")'); b.Char(0AX);
 		IF ~s.p.SendString(b.Done()^) THEN s.Close; RETURN FALSE END;
 		deadline := s.timeoutMs + 10000; IF deadline < 10000 THEN deadline := 10000 END;
-		IF rlimitPerMs > 0 THEN deadline := s.timeoutMs * fallbackFactor + 10000 END;
-		r := s.p.ReadUntil(sentinel + 0AX, deadline, out);
+		IF rlimitPerMs > 0 THEN deadline := SHORT(Fallback(s.timeoutMs)) + 10000 END;
+		r := s.p.ReadUntil(sentinel + 0AX, deadline, out); s.timedOut := r = ObvProc.timeout;
 		IF r # ObvProc.ok THEN s.Close; RETURN FALSE END;
 		out.Truncate(out.len - ObvStr.Len(sentinel) - 1);
 		RETURN TRUE
@@ -1370,16 +1467,54 @@ MODULE ObvSmt;
 		RETURN (StatusOf(t) = failed) & ~Contains(t^, "(error")
 	END CleanSat;
 
+	PROCEDURE (s: Solver) AddRlimit, NEW;
+	(* zwork += (:rlimit N) последнего check-sat; сбой обмена — срок запроса целиком *)
+		VAR out: ObvBuf.Buffer; t: Str; i: INTEGER; x: LONGINT;
+	BEGIN
+		out := ObvBuf.New();
+		IF ~s.Exchange(ObvStr.New("(get-info :rlimit)"), out) THEN INC(zwork, LONG(s.timeoutMs) * MAX(rlimitPerMs, 1)); RETURN END;
+		t := ObvStr.Decode(out, FALSE); i := 0; x := 0;
+		WHILE (t[i] # 0X) & ((t[i] < "0") OR (t[i] > "9")) DO INC(i) END;
+		WHILE (t[i] >= "0") & (t[i] <= "9") DO x := x * 10 + ORD(t[i]) - ORD("0"); INC(i) END;
+		INC(zwork, x)
+	END AddRlimit;
+
 	PROCEDURE (s: Solver) RunText* (script: Str; OUT text: Str): INTEGER, NEW;
 	(* SolverBackend._run в сеансе: (reset), скрипт; сбой или срок — "unknown" *)
-		VAR q: Builder; out: ObvBuf.Buffer;
+		VAR q: Builder; out: ObvBuf.Buffer; t0: LONGINT; st: INTEGER;
 	BEGIN
 		INC(queries);
+		IF trackWork & (ObvStr.Len(script^) > maxQueryChars) THEN
+			(* ADR 0012 п. 54: разбор такого запроса z3 :rlimit не ограничивает (WinFiles64: 7 МБ — 30 с и больше) —
+				при детерминированных бюджетах он не посылается: unknown *)
+			INC(bigQueries); text := ObvStr.New("unknown"); RETURN unknown
+		END;
 		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(script);
-		out := ObvBuf.New();
-		IF ~s.Exchange(q.Done(), out) THEN text := ObvStr.New("unknown"); RETURN unknown END;
-		text := ObvStr.Decode(out, FALSE);
-		RETURN StatusOf(text)
+		out := ObvBuf.New(); t0 := Services.Ticks();
+		IF ~s.Exchange(q.Done(), out) THEN
+			text := ObvStr.New("unknown");
+			IF s.timedOut THEN INC(wallCaps); INC(capKinds[capZ3]) END;	(* сбой z3 (конец вывода) — не часы *)
+			IF trackWork & s.timedOut & (rlimitPerMs > 0) THEN INC(zwork, Fallback(s.timeoutMs) * rlimitPerMs)
+			ELSIF trackWork THEN INC(zwork, LONG(s.timeoutMs) * MAX(rlimitPerMs, 1))
+			END;
+			RETURN unknown
+		END;
+		text := ObvStr.Decode(out, FALSE); st := StatusOf(text);
+		IF trackWork THEN
+			(* unknown — всегда полный бюджет запроса: при срабатывании :timeout потраченный rlimit зависит от часов *)
+			IF (st = unknown) & (rlimitPerMs > 0) & (s.timeoutMs > 0) THEN INC(zwork, LONG(s.timeoutMs) * rlimitPerMs)
+			ELSE s.AddRlimit
+			END
+		END;
+		(* rlimit: unknown не раньше 90% страховочного :timeout — сработали часы, а не счётчик ресурсов *)
+		IF (st = unknown) & (rlimitPerMs > 0) & (s.timeoutMs > 0)
+			& (Services.Ticks() - t0 >= Fallback(s.timeoutMs) * 9 DIV 10) THEN
+			INC(wallCaps); INC(capKinds[capZ3]);
+			(* зависание z3 вне :rlimit: работа — весь страховочный срок, чтобы бюджеты процедуры и модуля
+				остановили следующие такие запросы (VLog, VMembers: десятки зависаний по 120 с) *)
+			IF trackWork THEN INC(zwork, (Fallback(s.timeoutMs) - s.timeoutMs) * rlimitPerMs) END
+		END;
+		RETURN st
 	END RunText;
 
 	PROCEDURE (s: Solver) QuickValid* (b: SmtBuilder; assumptions: A.Names; goal: Str; timeoutMs: INTEGER): BOOLEAN, NEW;
@@ -1491,7 +1626,12 @@ MODULE ObvSmt;
 			script := b.BoundedReachQuery(assumptions, goal, 6, MinT(s.timeoutMs, 2000));
 			IF script # NIL THEN
 				st := s.RunText(Cat(script, ObvStr.New("(get-model)" + 0AX)), text);
-				IF CleanSat(text) THEN s.output := text; s.reason := ObvStr.New("bounded reachability (depth 6)"); RETURN failed END
+				IF CleanSat(text) THEN s.output := text; s.reason := ObvStr.New("bounded reachability (depth 6)"); RETURN failed END;
+				script := NilHeap(script);
+				IF script # NIL THEN
+					st := s.RunText(Cat(script, ObvStr.New("(get-model)" + 0AX)), text);
+					IF CleanSat(text) THEN s.output := text; s.reason := ObvStr.New("bounded reachability, NIL heap on entry"); RETURN failed END
+				END
 			END;
 			s.output := text; RETURN unknown
 		END;

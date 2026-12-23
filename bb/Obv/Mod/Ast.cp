@@ -122,6 +122,10 @@ MODULE ObvAst;
 
 	(* List *)
 
+
+	VAR
+		ops-: LONGINT;	(** обращений List.Get / Names.Get с запуска: детерминированная мера работы (ADR 0012 п. 54, ObvVc.Work) *)
+
 	PROCEDURE NewList* (): List;
 		VAR l: List;
 	BEGIN
@@ -142,7 +146,7 @@ MODULE ObvAst;
 
 	PROCEDURE (l: List) Get* (i: INTEGER): ANYPTR, NEW;
 	BEGIN
-		ASSERT((i >= 0) & (i < l.len), 20);
+		ASSERT((i >= 0) & (i < l.len), 20); INC(ops);
 		RETURN l.a[i]
 	END Get;
 
@@ -201,7 +205,7 @@ MODULE ObvAst;
 
 	PROCEDURE (n: Names) Get* (i: INTEGER): Str, NEW;
 	BEGIN
-		ASSERT((i >= 0) & (i < n.len), 20);
+		ASSERT((i >= 0) & (i < n.len), 20); INC(ops);
 		RETURN n.a[i]
 	END Get;
 
