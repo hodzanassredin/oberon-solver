@@ -1,0 +1,9 @@
+  BadScan
+    FAIL    examples/cp/LoopInv.cp:72:14  array index out of bounds
+  BadWords
+    UNKNOWN examples/cp/LoopInv.cp:82:10  array index out of bounds
+    UNKNOWN examples/cp/LoopInv.cp:82:15  INTEGER overflow
+  BadLoop
+    UNKNOWN examples/cp/LoopInv.cp:93:3  loop termination
+    UNKNOWN examples/cp/LoopInv.cp:93:28  INTEGER overflow
+Total: 46 proved, 1 failed, 4 unknown

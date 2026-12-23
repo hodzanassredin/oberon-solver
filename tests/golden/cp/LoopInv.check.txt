@@ -1,0 +1,87 @@
+module CpLoopInv
+pure clause Copy 38 requires: ((len > 0) & (len <= LEN(data)))
+pure clause Words 47 requires: ((beg >= 0) & (beg <= (LEN(m) - 64)))
+pure clause Blocks 60 requires: ((beg >= 0) & (len >= 0))
+pure clause Blocks 60 requires: (len <= (LEN(data) - beg))
+pure clause BadWords 79 requires: ((beg >= 0) & (beg <= (LEN(m) - 61)))
+pure loop Scan 17:3 [LEN(name) - i | 64 - i] chosen LEN(name) - i
+pure loop Hex 29:3 [32 - i] chosen 32 - i
+pure loop Blocks 62:3 [len - 64 + 1] chosen len - 64 + 1
+pure loop BadScan 71:3 [LEN(name) - i] chosen LEN(name) - i
+pure loop BadLoop 93:3 [n - i | i - n] chosen n - i
+type Block = POINTER Block TO Block^
+type Item = POINTER Item TO Item^
+proc Scan [exported] [entry]
+  param name: ARRAY OF CHAR
+  result: BOOLEAN
+  local i: INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: BOOLEAN
+  modifies: 
+  loop WHILE 17:3 invariants 1 decreases (LEN(name) - i)
+    ghost invariant TRUE
+proc Hex [exported] [entry]
+  param s: ARRAY OF CHAR
+  param VAR ok: BOOLEAN
+  local i: INTEGER
+  modifies: 
+  loop WHILE 29:3 invariants 1 decreases (32 - i)
+    ghost invariant TRUE
+proc Copy [exported] [entry]
+  param data: ARRAY OF BYTE
+  param len: INTEGER
+  local it: Item
+  local i: INTEGER
+  requires: ((len > 0) & (len <= LEN(data)))
+  modifies: 
+  writes: heap
+  assert 38:3 precondition
+  loop FOR 40:3 invariants 0
+proc Words [exported] [entry]
+  param m: ARRAY OF BYTE
+  param beg: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local s: INTEGER
+  requires: ((beg >= 0) & (beg <= (LEN(m) - 64)))
+  modifies: 
+  assert 47:3 precondition
+  loop FOR 49:3 invariants 0
+proc Blocks [exported] [entry]
+  param data: ARRAY OF BYTE
+  param beg: INTEGER
+  param len: INTEGER
+  result: INTEGER
+  local s: INTEGER
+  requires: ((beg >= 0) & (len >= 0))
+  requires: (len <= (LEN(data) - beg))
+  modifies: 
+  assert 60:3 precondition
+  assert 60:40 precondition
+  loop WHILE 62:3 invariants 1 decreases ((len - 64) + 1)
+    ghost invariant TRUE
+proc BadScan [exported] [entry]
+  param name: ARRAY OF CHAR
+  result: CHAR
+  local i: INTEGER
+  modifies: 
+  loop WHILE 71:3 invariants 1 decreases (LEN(name) - i)
+    ghost invariant TRUE
+proc BadWords [exported] [entry]
+  param m: ARRAY OF BYTE
+  param beg: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local s: INTEGER
+  requires: ((beg >= 0) & (beg <= (LEN(m) - 61)))
+  modifies: 
+  assert 79:3 precondition
+  loop FOR 81:3 invariants 0
+proc BadLoop [exported] [entry]
+  param n: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local done: BOOLEAN
+  modifies: 
+  loop WHILE 93:3 invariants 1 decreases (n - i)
+    ghost invariant TRUE

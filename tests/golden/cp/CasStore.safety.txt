@@ -1,31 +1,19 @@
-  ValidRef
-    UNKNOWN tests/cp_real/CasStore.cp:51:3  loop termination
-    UNKNOWN tests/cp_real/CasStore.cp:58:60  array index out of bounds
   Mem_Find
     UNKNOWN tests/cp_real/CasStore.cp:110:3  loop termination
   Mem_Put
     UNKNOWN tests/cp_real/CasStore.cp:120:7  loop termination in Mem_Find (line 110)
-    UNKNOWN tests/cp_real/CasStore.cp:122:31  NIL dereference
-    UNKNOWN tests/cp_real/CasStore.cp:122:36  array index out of bounds
     FAIL    tests/cp_real/CasStore.cp:124:4  INTEGER overflow
     FAIL    tests/cp_real/CasStore.cp:124:19  INTEGER overflow
   Mem_Get
     UNKNOWN tests/cp_real/CasStore.cp:132:10  loop termination in Mem_Find (line 110)
     UNKNOWN tests/cp_real/CasStore.cp:135:11  NIL dereference
-    UNKNOWN tests/cp_real/CasStore.cp:136:33  array index out of bounds
-    UNKNOWN tests/cp_real/CasStore.cp:136:42  NIL dereference
-    UNKNOWN tests/cp_real/CasStore.cp:136:47  array index out of bounds
   Mem_Has
     UNKNOWN tests/cp_real/CasStore.cp:143:11  loop termination in Mem_Find (line 110)
   Mem_FindRef
     UNKNOWN tests/cp_real/CasStore.cp:150:3  loop termination
   Mem_GetRef
-    UNKNOWN tests/cp_real/CasStore.cp:157:10  loop termination in ValidRef (line 51)
-    UNKNOWN tests/cp_real/CasStore.cp:157:10  array index out of bounds in ValidRef (line 58)
     UNKNOWN tests/cp_real/CasStore.cp:158:9  loop termination in Mem_FindRef (line 150)
   Mem_CasRef
-    UNKNOWN tests/cp_real/CasStore.cp:167:10  loop termination in ValidRef (line 51)
-    UNKNOWN tests/cp_real/CasStore.cp:167:10  array index out of bounds in ValidRef (line 58)
     UNKNOWN tests/cp_real/CasStore.cp:168:20  loop termination in Mem_FindRef (line 150)
     UNKNOWN tests/cp_real/CasStore.cp:171:28  destination array too short for assignment
-Total: 68 proved, 2 failed, 20 unknown
+Total: 82 proved, 2 failed, 9 unknown

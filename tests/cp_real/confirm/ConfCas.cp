@@ -52,4 +52,19 @@ MODULE ConfCas;
 		Console.WriteStr("no trap"); Console.WriteLn
 	END HashLenOk;
 
+	(** CasHash.Compress: сложения INTEGER в раундах (строки 64–83, UNKNOWN «INTEGER overflow» режима безопасности)
+		переносятся на любом настоящем входе, и перенос задуман — сложение по модулю 2^32: SHA-256("abc") совпадает с
+		вектором NIST FIPS 180-4 ba7816bf…15ad только при переносе (BlackBox не трапит на переполнении INTEGER). *)
+	PROCEDURE HashAbc*;
+		VAR d: ARRAY 3 OF BYTE; id: CasHash.Id; s: ARRAY 65 OF CHAR;
+	BEGIN
+		d[0] := 61H; d[1] := 62H; d[2] := 63H;
+		CasHash.Of(d, 0, 3, id); CasHash.ToHex(id, s);
+		Console.WriteStr("SHA-256(abc) = "); Console.WriteStr(s);
+		IF s = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" THEN Console.WriteStr(" = NIST")
+		ELSE Console.WriteStr(" # NIST")
+		END;
+		Console.WriteLn
+	END HashAbc;
+
 END ConfCas.

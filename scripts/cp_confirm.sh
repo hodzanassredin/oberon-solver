@@ -74,6 +74,7 @@ run() {
 run ConfCas.ChunkMaxWrap
 run ConfCas.HashLenOk
 run ConfCas.HashLenWrap
+run ConfCas.HashAbc
 run ConfBase64.DecodeOk
 run ConfBase64.DecodeHigh
 run ConfStore.BytesWrap

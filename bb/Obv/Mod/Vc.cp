@@ -32,7 +32,9 @@ MODULE ObvVc;
 		memoryVar = "$memory";
 		resultVar = "$result";
 		maxInlineDepth = 8; inlineBudget = 1000; maxInlinedCalleeSize = 300;	(* verifier.py *)
-		maxHoudiniSteps = 6; houdiniSeconds = 25; houdiniQueryMs = 2000; houdiniMaxDepth = 2;
+		maxHoudiniSteps = 6; houdiniSeconds = 25;
+		cpHoudiniSeconds = 100;	(* --dialect cp: Of в CasHash встраивает Compress трижды, 25 с не хватало на поздние циклы *)
+		houdiniQueryMs = 2000; houdiniMaxDepth = 2;
 		returnFactMaxSize = 300;
 		heapPrefix = "$heap:";
 		tagVar = "$tag";
@@ -3840,6 +3842,49 @@ MODULE ObvVc;
 
 	(* --- изменяемые переменные -------------------------------------------- *)
 
+	PROCEDURE (v: Verifier) FieldKeys (decl: T.Record; name: Str; out: Map): BOOLEAN, NEW;
+	(* карты кучи всех листьев поля decl.name (поле-запись или массив записей — несколько) *)
+		VAR f: T.Field; lp: Names; lt: A.List; k: INTEGER; key: Str;
+	BEGIN
+		f := OwnField(decl, name^); IF f = NIL THEN RETURN FALSE END;
+		lp := A.NewNames(); lt := A.NewList(); Leaves(name, f.type, lp, lt);
+		IF lp.len = 0 THEN RETURN FALSE END;
+		FOR k := 0 TO lp.len - 1 DO
+			key := KeyOf(decl, lp.Get(k)^); IF key = NIL THEN RETURN FALSE END;
+			out.Put(key^, NIL)
+		END;
+		RETURN TRUE
+	END FieldKeys;
+
+	PROCEDURE (v: Verifier) HeapTargetKeys (e: A.Expr; out: Map): BOOLEAN, NEW;
+	(** --dialect cp: точные карты кучи, в которые пишет цель в куче (WriteImpl пишет только в карту
+		последнего разыменования: поле p.f — карты decl(f).f, элемент p[i] — $data носителя). FALSE —
+		не разобрано (p^, охрана типа, вызов): вызывающий берёт все карты. *)
+		VAR bt: T.Type; rec, decl: T.Record; base: A.Expr;
+	BEGIN
+		IF e IS A.Field THEN base := e(A.Field).base
+		ELSIF e IS A.Index THEN base := e(A.Index).base
+		ELSE RETURN FALSE
+		END;
+		bt := Sm.DesignatorType(v.m, v.p, base);
+		IF ~T.Ok() THEN T.SetErr(NIL); RETURN FALSE END;
+		IF bt = NIL THEN RETURN FALSE END;
+		IF bt IS T.Pointer THEN
+			rec := bt(T.Pointer).target; IF rec = NIL THEN RETURN FALSE END;
+			IF e IS A.Field THEN
+				IF bt(T.Pointer).arr # NIL THEN RETURN FALSE END;
+				decl := DeclaringRecord(rec, e(A.Field).name^); IF decl = NIL THEN RETURN FALSE END;
+				RETURN v.FieldKeys(decl, e(A.Field).name, out)
+			ELSE
+				IF bt(T.Pointer).arr = NIL THEN RETURN FALSE END;
+				RETURN v.FieldKeys(rec, New(T.dataField), out)
+			END
+		ELSIF (e IS A.Field) & (bt IS T.Record) OR (e IS A.Index) & (bt IS T.Array) THEN
+			RETURN v.HeapTargetKeys(base, out)
+		END;
+		RETURN FALSE
+	END HeapTargetKeys;
+
 	PROCEDURE (v: Verifier) WriteName (target: A.Expr; out: Map), NEW;
 		VAR root: A.Ident; hk: Names; i: INTEGER; inner: A.Expr;
 	BEGIN
@@ -3851,6 +3896,7 @@ MODULE ObvVc;
 			END
 		END;
 		IF Sm.OnHeap(v.m, v.p, target) THEN
+			IF cpDialect & (v.m.ghostOwners.len = 0) & v.HeapTargetKeys(target, out) THEN RETURN END;
 			hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END;
 			RETURN
 		END;
@@ -5201,9 +5247,39 @@ MODULE ObvVc;
 		RETURN RequireBool(v.Eval(inv.cond, env, asm, SpecCx(old, NIL, NIL)), inv.cond)
 	END InvTerm;
 
+	PROCEDURE Conj (e: A.Expr; out: A.List);
+	BEGIN
+		IF (e IS A.BinOp) & (e(A.BinOp).op^ = "&") THEN Conj(e(A.BinOp).left, out); Conj(e(A.BinOp).right, out)
+		ELSE out.Add(e)
+		END
+	END Conj;
+
+	PROCEDURE (v: Verifier) FlagGuard (cond: A.Expr; st: State): Str, NEW;
+	(** --dialect cp: конъюнкция флагов условия цикла (b, ~b; так CpLower сводит досрочный RETURN и EXIT) в
+		состоянии st, NIL — флагов нет. Ложный флаг после тела — выход из цикла, поэтому вариант обязан убывать
+		только при истинных флагах (условие в целом может быть истинно лишь тогда). *)
+		VAR parts: A.List; i: INTEGER; e, id: A.Expr; x: ANYPTR; t, out: Str;
+	BEGIN
+		parts := A.NewList(); out := NIL;
+		IF (cond IS A.BinOp) & (cond(A.BinOp).op^ = "&") THEN Conj(cond, parts) ELSE parts.Add(cond) END;
+		FOR i := 0 TO parts.len - 1 DO
+			e := parts.Get(i)(A.Expr); id := e;
+			IF (e IS A.UnOp) & (e(A.UnOp).op^ = "~") THEN id := e(A.UnOp).operand END;
+			IF id IS A.Ident THEN
+				x := st.env.Get(id(A.Ident).name^);
+				IF (x # NIL) & (x IS Scalar) & (Kind(x(Value)) = T.bool) THEN
+					t := RequireBool(v.Eval(e, st.env, st.asm, Cx(FALSE)), e);
+					IF ~Ok() THEN RETURN NIL END;
+					IF out = NIL THEN out := t ELSE out := S.App("and", out, t) END
+				END
+			END
+		END;
+		RETURN out
+	END FlagGuard;
+
 	PROCEDURE (v: Verifier) ExecWhileContractS (s: A.While; st: State; sc: SafeContract): A.List, NEW;
 	(** exec_while_contract режима --safety: инварианты с candidate_key, доказанные Houdini пропускаются *)
-		VAR i, j, count, vl, vc: INTEGER; inv: SafeInv; term, cond, vh, vf: Str; head, exit, body, fin: State; mod: Map;
+		VAR i, j, count, vl, vc: INTEGER; inv: SafeInv; term, cond, vh, vf, flags: Str; head, exit, body, fin: State; mod: Map;
 			names: Names; name: Str; x: ANYPTR; finals, res: A.List; lbl: Str;
 	BEGIN
 		res := A.NewList();
@@ -5257,8 +5333,13 @@ MODULE ObvVc;
 			END;
 			IF vh # NIL THEN
 				vf := RequireInt(v.Eval(sc.variant, fin.env, fin.asm, Cx(FALSE)), sc.variant);
+				term := S.App("<", vf, vh);
+				IF cpDialect THEN
+					flags := v.FlagGuard(s.cond, fin);
+					IF flags # NIL THEN term := S.App("or", S.Not(flags), term) END
+				END;
 				count := v.obligations.len;
-				v.AddObligation(vl, vc, fin.asm, S.App("<", vf, vh), New("loop variant decreases"));
+				v.AddObligation(vl, vc, fin.asm, term, New("loop variant decreases"));
 				v.MarkVariantCandidate(sc, count)
 			END
 		END;
@@ -5418,6 +5499,170 @@ MODULE ObvVc;
 		RETURN out
 	END VariantCandidates;
 
+	PROCEDURE CandSafe (e: A.Expr): BOOLEAN;
+	(* выражение для кандидата: без вызовов, кроме LEN *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN TRUE END;
+		WITH e: A.Ident DO RETURN TRUE
+		| e: A.IntLit DO RETURN TRUE
+		| e: A.Field DO RETURN CandSafe(e.base)
+		| e: A.Deref DO RETURN CandSafe(e.base)
+		| e: A.Index DO RETURN CandSafe(e.base) & CandSafe(e.index)
+		| e: A.BinOp DO RETURN CandSafe(e.left) & CandSafe(e.right)
+		| e: A.UnOp DO RETURN CandSafe(e.operand)
+		| e: A.CallExpr DO
+			IF ~((e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "LEN")) THEN RETURN FALSE END;
+			FOR i := 0 TO e.args.len - 1 DO IF ~CandSafe(e.args.Get(i)(A.Expr)) THEN RETURN FALSE END END;
+			RETURN TRUE
+		ELSE RETURN FALSE
+		END
+	END CandSafe;
+
+	PROCEDURE IntLitAt (x: LONGINT; line, col: INTEGER): A.IntLit;
+		VAR lit: A.IntLit;
+	BEGIN
+		NEW(lit); lit.value := x; A.SetPos(lit, line, col);
+		RETURN lit
+	END IntLitAt;
+
+	PROCEDURE (v: Verifier) AddCand (out: A.List; e: A.Expr; s: A.While; IN kind: ARRAY OF CHAR), NEW;
+		VAR i: INTEGER; key: Str;
+	BEGIN
+		key := KeyStr(s.line, s.col, kind, ExprKey(e)^, "", "");
+		FOR i := 0 TO out.len - 1 DO IF out.Get(i)(SafeInv).key^ = key^ THEN RETURN END END;
+		out.Add(NewSafeInv(e, s.line, s.col, FALSE, key))
+	END AddCand;
+
+	PROCEDURE (v: Verifier) GuardCandidates (s: A.While; mod: Map; out: A.List), NEW;
+	(** границы из условия цикла: x < E — x <= E, x <= E — x <= E + 1, x # E — x <= E и x >= E (и зеркально);
+		x — изменяемая в теле переменная, E — не зависит от изменяемых. Кандидаты проверяет Houdini. *)
+		VAR parts: A.List; i: INTEGER; c: A.BinOp; x, e: A.Expr; op: ARRAY 4 OF CHAR; fi: Map; L, C: INTEGER;
+	BEGIN
+		parts := A.NewList(); Conj(s.cond, parts); L := s.line; C := s.col;
+		FOR i := 0 TO parts.len - 1 DO
+			IF parts.Get(i) IS A.BinOp THEN
+				c := parts.Get(i)(A.BinOp); op := c.op^$; x := NIL; e := NIL;
+				IF (c.left IS A.Ident) & mod.Has(c.left(A.Ident).name^) THEN x := c.left; e := c.right
+				ELSIF (c.right IS A.Ident) & mod.Has(c.right(A.Ident).name^) THEN
+					x := c.right; e := c.left;
+					IF op = "<" THEN op := ">" ELSIF op = ">" THEN op := "<" ELSIF op = "<=" THEN op := ">=" ELSIF op = ">=" THEN op := "<=" END
+				END;
+				IF (x # NIL) & CandSafe(e) THEN
+					fi := ObvPure.FreeIdents(e);
+					IF ~ObvPure.Meets(fi, mod) THEN
+						IF op = "<" THEN v.AddCand(out, NewBin("<=", x, e, L, C), s, "guard")
+						ELSIF op = "<=" THEN v.AddCand(out, NewBin("<=", x, NewBin("+", e, IntLitAt(1, L, C), L, C), L, C), s, "guard")
+						ELSIF op = ">" THEN v.AddCand(out, NewBin(">=", x, e, L, C), s, "guard")
+						ELSIF op = ">=" THEN v.AddCand(out, NewBin(">=", x, NewBin("-", e, IntLitAt(1, L, C), L, C), L, C), s, "guard")
+						ELSIF op = "#" THEN
+							v.AddCand(out, NewBin("<=", x, e, L, C), s, "guard"); v.AddCand(out, NewBin(">=", x, e, L, C), s, "guard")
+						END
+					END
+				END
+			END
+		END
+	END GuardCandidates;
+
+	PROCEDURE (v: Verifier) PreCandidates (s: A.While; mod: Map; out: A.List), NEW;
+	(** конъюнкты ведущих ASSERT процедуры (предусловия CP), зависящие от изменяемых в цикле *)
+		VAR i, j: INTEGER; parts: A.List; e: A.Expr;
+	BEGIN
+		IF v.p.body = NIL THEN RETURN END;
+		i := 0;
+		WHILE (i < v.p.body.len) & (v.p.body.Get(i) IS A.Assert) DO
+			parts := A.NewList(); Conj(v.p.body.Get(i)(A.Assert).cond, parts);
+			FOR j := 0 TO parts.len - 1 DO
+				e := parts.Get(j)(A.Expr);
+				IF CandSafe(e) & ObvPure.Meets(ObvPure.FreeIdents(e), mod) THEN v.AddCand(out, e, s, "pre") END
+			END;
+			INC(i)
+		END
+	END PreCandidates;
+
+	PROCEDURE StepOf (st: A.Stmt; OUT name: Str; OUT c: LONGINT): BOOLEAN;
+	(* INC(x[, c]), DEC(x[, c]), x := x + c, x := x - c с целым литералом c *)
+		VAR cs: A.CallStmt; a: A.Assign; b: A.BinOp; n: Str;
+	BEGIN
+		name := NIL; c := 0;
+		IF st IS A.CallStmt THEN
+			cs := st(A.CallStmt);
+			IF (cs.callee IS A.Ident) & (cs.args.len >= 1) & (cs.args.Get(0) IS A.Ident) THEN
+				n := cs.callee(A.Ident).name;
+				IF (n^ = "INC") OR (n^ = "DEC") THEN
+					IF cs.args.len = 1 THEN c := 1
+					ELSIF cs.args.Get(1) IS A.IntLit THEN c := cs.args.Get(1)(A.IntLit).value
+					ELSE RETURN FALSE
+					END;
+					IF n^ = "DEC" THEN c := -c END;
+					name := cs.args.Get(0)(A.Ident).name; RETURN TRUE
+				END
+			END
+		ELSIF st IS A.Assign THEN
+			a := st(A.Assign);
+			IF (a.target IS A.Ident) & (a.value IS A.BinOp) THEN
+				b := a.value(A.BinOp);
+				IF (b.left IS A.Ident) & (b.left(A.Ident).name^ = a.target(A.Ident).name^) & (b.right IS A.IntLit)
+					& ((b.op^ = "+") OR (b.op^ = "-")) THEN
+					c := b.right(A.IntLit).value; IF b.op^ = "-" THEN c := -c END;
+					name := a.target(A.Ident).name; RETURN TRUE
+				END
+			END
+		END;
+		RETURN FALSE
+	END StepOf;
+
+	PROCEDURE SnapPrefix (s: A.While): Str;
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("$lent_"); b.Int(s.line); b.Char("_"); b.Int(s.col); b.Char("_");
+		RETURN b.Done()
+	END SnapPrefix;
+
+	PROCEDURE (v: Verifier) CounterCandidates (s: A.While; st: State; out: A.List), NEW;
+	(** счётчики с постоянным шагом в теле (на верхнем уровне): x >= x0 / x <= x0 и для пар
+		cy * (x - x0) = cx * (y - y0); x0 — значение на входе в абстракцию (снимок $lent_… в st.env,
+		тело его не меняет; вызывающий убирает снимки из выходов) *)
+		VAR i, j, n: INTEGER; name: Str; c: LONGINT; names: Names; steps: POINTER TO ARRAY OF LONGINT; x: ANYPTR;
+			pre: Str; L, C: INTEGER; snap: Names; e, dx, dy: A.Expr;
+	BEGIN
+		names := A.NewNames(); NEW(steps, 8); n := 0; L := s.line; C := s.col;
+		FOR i := 0 TO s.body.len - 1 DO
+			IF StepOf(s.body.Get(i)(A.Stmt), name, c) & (c # 0) & (n < 8) & (names.Index(name^) < 0) THEN
+				x := st.env.Get(name^);
+				IF (x # NIL) & (x IS Scalar) & (Kind(x(Value)) = T.int) THEN names.Add(name); steps[n] := c; INC(n) END
+			END
+		END;
+		IF n = 0 THEN RETURN END;
+		pre := SnapPrefix(s); snap := A.NewNames();
+		FOR i := 0 TO n - 1 DO
+			snap.Add(Cat(pre^, names.Get(i)^, "", "", ""));
+			st.env.Put(snap.Get(i)^, st.env.Get(names.Get(i)^))
+		END;
+		FOR i := 0 TO n - 1 DO
+			IF steps[i] > 0 THEN e := NewBin(">=", NewIdent(names.Get(i)^, L, C), NewIdent(snap.Get(i)^, L, C), L, C)
+			ELSE e := NewBin("<=", NewIdent(names.Get(i)^, L, C), NewIdent(snap.Get(i)^, L, C), L, C)
+			END;
+			v.AddCand(out, e, s, "mono");
+			FOR j := i + 1 TO n - 1 DO
+				dx := NewBin("-", NewIdent(names.Get(i)^, L, C), NewIdent(snap.Get(i)^, L, C), L, C);
+				dy := NewBin("-", NewIdent(names.Get(j)^, L, C), NewIdent(snap.Get(j)^, L, C), L, C);
+				e := NewBin("=", NewBin("*", IntLitAt(steps[j], L, C), dx, L, C), NewBin("*", IntLitAt(steps[i], L, C), dy, L, C), L, C);
+				v.AddCand(out, e, s, "linear")
+			END
+		END
+	END CounterCandidates;
+
+	PROCEDURE DropSnapshots (s: A.While; states: A.List);
+		VAR pre: Str; i, j: INTEGER; keys: Names; env: Map; dummy: BOOLEAN;
+	BEGIN
+		pre := SnapPrefix(s);
+		FOR i := 0 TO states.len - 1 DO
+			env := states.Get(i)(State).env; keys := C.Keys(env);
+			FOR j := 0 TO keys.len - 1 DO IF Prefix(keys.Get(j)^, pre^) THEN dummy := env.Delete(keys.Get(j)^) END END
+		END
+	END DropSnapshots;
+
 	PROCEDURE (v: Verifier) LoopCandidates (s: A.While; st: State; body: A.List): A.List, NEW;
 	(** loop_candidates: v # NIL, v >= 0 для изменяемых локальных, Reach обходов, глобальные инварианты.
 		Отступление: кандидаты владения (ghost owner) и объектных инвариантов не предлагаются. *)
@@ -5442,6 +5687,9 @@ MODULE ObvVc;
 					END
 				END
 			END
+		END;
+		IF cpDialect THEN	(* ADR 0012 п. 7: границы из условия, предусловия, счётчики *)
+			v.GuardCandidates(s, mod, out); v.PreCandidates(s, mod, out); v.CounterCandidates(s, st, out)
 		END;
 		vs := A.NewNames(); fs := A.NewNames(); ends := A.NewList();
 		v.PointerWalks(s, vs, fs, ends);
@@ -5563,7 +5811,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) ExecWhileSafety (s: A.While; st: State; isFor: BOOLEAN): A.List, NEW;
 	(** exec_while_safety: unroll точных итераций, затем абстракция под селектором (+ Houdini); выходы сливаются *)
-		VAR sc: SafeContract; ann: A.LoopAnnotation; i, baseLen, prefix, k: INTEGER; e: A.Expr; needVariant, hou: BOOLEAN;
+		VAR sc: SafeContract; ann: A.LoopAnnotation; i, baseLen, prefix, k, budget: INTEGER; e: A.Expr; needVariant, hou: BOOLEAN;
 			exits, finals: A.List; current, ex, bs: State; cond, sel: Str; b: Builder;
 	BEGIN
 		ann := s.loopAnnotation;
@@ -5575,7 +5823,14 @@ MODULE ObvVc;
 		END;
 		IF ann # NIL THEN sc.variant := ann.variant; sc.vl := ann.variantLine; sc.vc := ann.variantCol END;
 		needVariant := ~isFor & (sc.variant = NIL);
-		hou := v.houdini & (gSolver # NIL) & (Services.Ticks() - v.houdiniStart < houdiniSeconds * 1000);
+		budget := houdiniSeconds; IF cpDialect THEN budget := cpHoudiniSeconds END;
+		hou := v.houdini & (gSolver # NIL) & (Services.Ticks() - v.houdiniStart < budget * 1000);
+		IF ~hou & cpDialect & v.houdini & (gSolver # NIL) THEN
+			(* срок Houdini процедуры вышел, но этот цикл уже разбирался (встроенный вызов той же процедуры):
+				кандидаты из памяти перепроверяются здесь же — одна-две пробные итерации, не полный перебор *)
+			b := ObvStr.NewBuilder(); b.Int(s.line); b.Char(":"); b.Int(s.col);
+			hou := v.hMemo.Has(b.Done()^)
+		END;
 		IF needVariant & ~hou THEN
 			v.AddUnknownObligation(s.line, s.col, New("no (*@ decreases: V *) hint: termination is not checked"), New("loop termination"))
 		END;
@@ -5605,7 +5860,9 @@ MODULE ObvVc;
 						New("loop termination"))
 				END
 			END;
-			exits.AddAll(v.ExecWhileContractS(s, current, sc))
+			finals := v.ExecWhileContractS(s, current, sc);
+			DropSnapshots(s, finals);
+			exits.AddAll(finals)
 		END;
 		IF (exits.len = 0) OR ~Ok() THEN RETURN A.NewList() END;
 		RETURN One(v.MergeStates(exits, baseLen, "loopexit", NIL))

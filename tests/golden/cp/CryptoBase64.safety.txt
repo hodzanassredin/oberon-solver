@@ -1,7 +1,4 @@
   module body
-    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 219)
-    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 223)
-    UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 227)
     UNKNOWN tests/cp_real/CryptoBase64.cp:241:2  array index out of bounds in InitTables (line 236)
   Encode
     FAIL    tests/cp_real/CryptoBase64.cp:20:19  INTEGER overflow
@@ -70,8 +67,5 @@
     UNKNOWN tests/cp_real/CryptoBase64.cp:195:36  SHORT to SHORTCHAR wraps
     UNKNOWN tests/cp_real/CryptoBase64.cp:198:10  array index out of bounds
   InitTables
-    UNKNOWN tests/cp_real/CryptoBase64.cp:219:8  array index out of bounds
-    UNKNOWN tests/cp_real/CryptoBase64.cp:223:8  array index out of bounds
-    UNKNOWN tests/cp_real/CryptoBase64.cp:227:8  array index out of bounds
     UNKNOWN tests/cp_real/CryptoBase64.cp:236:8  array index out of bounds
-Total: 138 proved, 26 failed, 44 unknown
+Total: 144 proved, 26 failed, 38 unknown

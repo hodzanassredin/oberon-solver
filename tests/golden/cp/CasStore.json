@@ -112,14 +112,14 @@
   },
   {
    "proc": "Mem_Put",
-   "status": "failed",
+   "status": "proved",
    "line": 122,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "Mem_Put",
-   "status": "failed",
+   "status": "proved",
    "line": 122,
    "col": 36,
    "label": "array bounds"
@@ -266,7 +266,7 @@
   },
   {
    "proc": "Mem_Get",
-   "status": "failed",
+   "status": "proved",
    "line": 136,
    "col": 47,
    "label": "array bounds"
@@ -280,7 +280,7 @@
   },
   {
    "proc": "Mem_Get",
-   "status": "failed",
+   "status": "proved",
    "line": 136,
    "col": 33,
    "label": "array bounds"

@@ -1,0 +1,20 @@
+(* Annotation layer for tests/cp_real/CasHash.cp (byte-identical copy of active_bb
+   Cas/Mod/Hash.cp, not edited).  Caller preconditions of the internal helpers: every
+   call in the module satisfies them, and the verifier checks that at each call site
+   (inlined calls) -- they are not assumptions about the callers. *)
+
+(* Rotr/Shr: the shift amount is a literal 2..25 at every call. *)
+(*@ procedure Rotr
+      requires: (n >= 0) & (n < 32) *)
+(*@ procedure Shr
+      requires: (n >= 0) & (n < 32) *)
+
+(* Compress: h is the 8-word state, m[beg .. beg + 63] the block (Of: beg multiple of
+   64 below beg + len <= LEN(data); tail: beg 0 or 64, LEN(tail) = 128). *)
+(*@ procedure Compress
+      requires: (LEN(h) >= 8) & (beg >= 0) & (beg <= LEN(m) - 64) *)
+
+(* PutByte: i is an index of b (Of: n - i in 56..127 of tail, i in 0..31 of id;
+   FromHex: i in 0..31 of id). *)
+(*@ procedure PutByte
+      requires: (i >= 0) & (i < LEN(b)) *)

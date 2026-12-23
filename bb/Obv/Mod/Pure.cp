@@ -100,7 +100,7 @@ MODULE ObvPure;
 		END
 	END Walk;
 
-	PROCEDURE FreeIdents (e: A.Expr): Map;
+	PROCEDURE FreeIdents* (e: A.Expr): Map;
 		VAR s: Map; h: BOOLEAN;
 	BEGIN
 		s := C.NewSet(); h := FALSE; Walk(e, s, h);
@@ -114,7 +114,7 @@ MODULE ObvPure;
 		RETURN h
 	END HasCall;
 
-	PROCEDURE Meets (a, b: Map): BOOLEAN;
+	PROCEDURE Meets* (a, b: Map): BOOLEAN;
 	(* a & b не пусто *)
 		VAR i: INTEGER; k: ObvMap.Key; v: ANYPTR; x: LONGINT;
 	BEGIN

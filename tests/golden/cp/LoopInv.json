@@ -1,0 +1,255 @@
+{
+ "file": "examples/cp/LoopInv.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Scan",
+   "status": "unknown",
+   "line": 17,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Scan",
+   "status": "failed",
+   "line": 17,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Scan",
+   "status": "failed",
+   "line": 18,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Scan",
+   "status": "failed",
+   "line": 21,
+   "col": 45,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Hex",
+   "status": "unknown",
+   "line": 29,
+   "col": 3,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Hex",
+   "status": "failed",
+   "line": 30,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Hex",
+   "status": "failed",
+   "line": 30,
+   "col": 40,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 39,
+   "col": 12,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 39,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 40,
+   "col": 46,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 40,
+   "col": 28,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 40,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 40,
+   "col": 35,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Words",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Words",
+   "status": "proved",
+   "line": 49,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Words",
+   "status": "failed",
+   "line": 50,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Words",
+   "status": "failed",
+   "line": 50,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Words",
+   "status": "proved",
+   "line": 49,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Blocks",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Blocks",
+   "status": "proved",
+   "line": 60,
+   "col": 40,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Blocks",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Blocks",
+   "status": "failed",
+   "line": 62,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Blocks",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BadScan",
+   "status": "failed",
+   "line": 71,
+   "col": 32,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadScan",
+   "status": "proved",
+   "line": 71,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "BadScan",
+   "status": "proved",
+   "line": 71,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BadScan",
+   "status": "failed",
+   "line": 72,
+   "col": 14,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadWords",
+   "status": "proved",
+   "line": 79,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "BadWords",
+   "status": "proved",
+   "line": 81,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "BadWords",
+   "status": "failed",
+   "line": 82,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadWords",
+   "status": "proved",
+   "line": 81,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "unknown",
+   "line": 93,
+   "col": 3,
+   "label": "loop termination"
+  }
+ ],
+ "errors": []
+}
