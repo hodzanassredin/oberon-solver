@@ -370,11 +370,14 @@ MODULE ObvCli;
 	(* _solve_obligation по всем обязательствам отчёта; движок доказательств — если engine # NIL
 		(не --safety и не --bitvec) и в построителе нет абстракций *)
 		VAR j, k, st, est: INTEGER; o: ObvVc.Obligation; sel, exact, descs: ObvAst.Names; cand: BOOLEAN; reason, d: ObvStr.Str;
-			b: ObvStr.Builder;
+			b: ObvStr.Builder; start: LONGINT;
 	BEGIN
+		start := ObvVc.Now();
 		FOR j := 0 TO rep.obligations.len - 1 DO
 			o := rep.obligations.Get(j)(ObvVc.Obligation);
 			IF o.forced # NIL THEN o.SetStatus(ObvSmt.unknown)
+			ELSIF ObvVc.OverBudget(start) THEN	(* --budget/--deadline: остаток процедуры — unknown *)
+				o.SetResult(ObvSmt.unknown, FALSE, ObvStr.New("time budget exhausted (--budget/--deadline)"))
 			ELSIF (engine # NIL) & (rep.builder.abstractions.len = 0) THEN SolveWithEngine(rep, o, solver)
 			ELSE
 				st := Direct(rep, o, solver, reason); cand := FALSE;
@@ -707,6 +710,7 @@ MODULE ObvCli;
 		VAR par: ARRAY 8192 OF CHAR; in, outPath, name, tok: ARRAY 2048 OF CHAR; i, st, unroll, k: INTEGER; overflow, smt, pure: BOOLEAN;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
 			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
+			budget, deadline: INTEGER;
 			certify: BOOLEAN; cvc5, carcara, certDir: ARRAY 2048 OF CHAR;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
@@ -715,6 +719,7 @@ MODULE ObvCli;
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; SetDialect(FALSE);
+		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0);
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--safety" THEN safety := TRUE
@@ -737,6 +742,8 @@ MODULE ObvCli;
 			ELSIF tok = "--agent-timeout-ms" THEN
 				Token(par, i, tok); IF ~Nat(tok, k) OR (k <= 0) THEN ObvRun.SetStatus(2); RETURN END; agentTimeoutMs := k
 			ELSIF tok = "--reasons" THEN showReasons := TRUE
+			ELSIF tok = "--budget" THEN Token(par, i, tok); IF ~Nat(tok, budget) THEN ObvRun.SetStatus(2); RETURN END
+			ELSIF tok = "--deadline" THEN Token(par, i, tok); IF ~Nat(tok, deadline) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--certify" THEN certify := TRUE
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
 			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
@@ -770,7 +777,10 @@ MODULE ObvCli;
 			out.Char(0AX); st := 2
 		ELSIF ReadText(in, src) THEN
 			ObvSmt.SetBitvec(bitvecWidth); ObvVc.SetBitvec(bitvecWidth > 0);
-			IF safety THEN st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out)
+			IF safety THEN
+				ObvVc.SetBudget(budget, deadline);
+				st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out);
+				ObvVc.SetBudget(0, 0)
 			ELSE st := VerifySource(src, name, overflow, smt, pure, stubs, layers, out)
 			END;
 			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE)

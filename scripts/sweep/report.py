@@ -1,13 +1,15 @@
 import os, re, sys, collections
-S = os.path.dirname(os.path.abspath(__file__))
-ROOT = "/home/hodza/sources/active_bb/"
+_R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = _R + "/"
+S = os.environ.get("SWEEP_OUT", REPO + ".work/sweep")
+ROOT = os.path.realpath(os.environ.get("ACTIVE_BB", REPO + "../active_bb")) + "/"
 cps = [l.strip() for l in open(S + "/cps.txt")]
 check = {}
-for l in open(S + "/check10.tsv"):
+for l in open(S + "/check.tsv"):
     p, e = l.rstrip("\n").split("\t", 1)
     check[p] = e
 ver = {}
-for fn in ["ver10.tsv", "ver11.tsv"]:
+for fn in ["ver1.tsv", "ver2.tsv"]:
     if not os.path.exists(S + "/" + fn):
         continue
     for l in open(S + "/" + fn):
@@ -49,7 +51,7 @@ def reason(path, err):
         return "внешняя библиотека", 'интерфейс внешней библиотеки (`MODULE M ["lib"]`): кода нет'
     m = re.search(r"error: (.*)", err)
     msg = m.group(1) if m else err
-    msg = re.sub(r"/tmp/\S*/gen2/", "", msg)
+    msg = msg.replace(S + "/gen/", "")
     if "cannot parse stub" in msg:
         mm = re.search(r"cannot parse stub (\w+)\.def: (.*)", msg)
         return "заглушка импорта", "заглушка `%s` не разбирается: %s" % (mm.group(1), mm.group(2)) if mm else msg
@@ -87,14 +89,14 @@ for p in cps:
             for i, x in enumerate((pr, fa, un)):
                 tot[i] += x
             key = rel.replace("/", "_").replace(".", "_")
-            out = open(S + "/out2/__" + key + ".txt", encoding="utf-8", errors="replace").read() if os.path.exists(S + "/out2/__" + key + ".txt") else ""
+            out = open(S + "/out/__" + key + ".txt", encoding="utf-8", errors="replace").read() if os.path.exists(S + "/out/__" + key + ".txt") else ""
             skipped = len(re.findall(r"^  SKIPPED ", out, re.M))
             status = "проверен"
             cnt[status] += 1
             rows.append((rel, status, "%d / %d / %d" % (pr, fa, un), str(skipped), secs, gui))
         elif rc != "rc=124":
             key = rel.replace("/", "_").replace(".", "_")
-            fn = S + "/out2/__" + key + ".txt"
+            fn = S + "/out/__" + key + ".txt"
             first = open(fn, encoding="utf-8", errors="replace").readline().strip() if os.path.exists(fn) else rc
             first = re.sub(r"^.*?error: ", "", first)
             if "TRAP REPORT" in first:
@@ -110,11 +112,11 @@ for p in cps:
         cnt["заблокирован: " + cat] += 1
         rows.append((rel, "заблокирован", why.replace("|", "\\|"), "", "", gui))
 print(cnt, tot, file=sys.stderr)
-with open(S + "/table2.md", "w") as f:
+with open(S + "/table.md", "w") as f:
     f.write("| модуль | статус | безопасность: proved / failed / unknown или причина | SKIPPED | время | GUI |\n|---|---|---|---|---|---|\n")
     for r in rows:
         f.write("| " + " | ".join(r) + " |\n")
-with open(S + "/summary2.txt", "w") as f:
+with open(S + "/summary.txt", "w") as f:
     for k, v in sorted(cnt.items(), key=lambda kv: -kv[1]):
         f.write("%s\t%d\n" % (k, v))
     f.write("total\t%d %d %d\n" % tuple(tot))

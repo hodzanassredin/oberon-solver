@@ -1,0 +1,262 @@
+{
+ "file": "examples/cp/Hooks.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Fsw",
+   "status": "failed",
+   "line": 20,
+   "col": 2,
+   "label": "missing return"
+  },
+  {
+   "proc": "Hex",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Call",
+   "status": "proved",
+   "line": 34,
+   "col": 22,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Call",
+   "status": "failed",
+   "line": 35,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Call",
+   "status": "proved",
+   "line": 35,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Call",
+   "status": "failed",
+   "line": 35,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Call",
+   "status": "proved",
+   "line": 35,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Fsw2",
+   "status": "unknown",
+   "line": 42,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 52,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 52,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 52,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 53,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 53,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 51,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 52,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 52,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 52,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Items0",
+   "status": "proved",
+   "line": 53,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Items0",
+   "status": "failed",
+   "line": 53,
+   "col": 12,
+   "label": "array bounds"
+  }
+ ],
+ "errors": []
+}

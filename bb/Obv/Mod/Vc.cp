@@ -26,6 +26,9 @@ MODULE ObvVc;
 	CONST
 		intMin = -2147483648; intMax = 2147483647;
 		compactChars = 600;
+		compactScalarChars = 3000;	(* CP: скаляр длиннее — имя и равенство в фактах (SHA-1: термы растут экспоненциально) *)
+		compactJoinChars = 4000;	(* CP: формула пути слияния длиннее — имя (MergeStates, Shrink) *)
+		hugeTermChars = 16000000;	(* CP: формула пути длиннее — процедура пропускается (Shrink) *)
 		memoryVar = "$memory";
 		resultVar = "$result";
 		maxInlineDepth = 8; inlineBudget = 1000; maxInlinedCalleeSize = 300;	(* verifier.py *)
@@ -175,6 +178,13 @@ MODULE ObvVc;
 		gUnroll: INTEGER;
 		gSolver: S.Solver;
 		gKeepGoing: BOOLEAN;
+		(* --budget / --deadline (--safety): бюджет времени процедуры, мс (0 — нет), и срок модуля (Services.Ticks,
+			0 — нет). Исчерпан — процедура SKIPPED (построение условий) или оставшиеся обязательства unknown (решение,
+			ObvCli.SolveReport): модуль даёт частичный итог вместо внешнего тайм-аута *)
+		gBudgetMs*: INTEGER;
+		gDeadline*: LONGINT;
+		gGenDeadline: LONGINT;	(* построение условий — до 60% срока: остальное на решение *)
+		gProcStart: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
 
@@ -206,6 +216,34 @@ MODULE ObvVc;
 	BEGIN
 		T.FailS(msg, line, col)
 	END Fail;
+
+	PROCEDURE OverBudget* (start: LONGINT): BOOLEAN;
+	(** бюджет процедуры, начатой в start (Services.Ticks), или срок модуля исчерпан *)
+		VAR now: LONGINT;
+	BEGIN
+		now := Services.Ticks();
+		RETURN (gBudgetMs > 0) & (now - start > gBudgetMs) OR (gDeadline > 0) & (now > gDeadline)
+	END OverBudget;
+
+	PROCEDURE PastDeadline* (): BOOLEAN;
+	BEGIN
+		RETURN (gDeadline > 0) & (Services.Ticks() > gDeadline)
+	END PastDeadline;
+
+	PROCEDURE SetBudget* (budgetS, deadlineS: INTEGER);
+	(** --budget S (на процедуру), --deadline S (на модуль, от вызова); 0 — без ограничения *)
+	BEGIN
+		gBudgetMs := budgetS * 1000;
+		IF deadlineS > 0 THEN
+			gDeadline := Services.Ticks() + LONG(deadlineS) * 1000; gGenDeadline := Services.Ticks() + LONG(deadlineS) * 600
+		ELSE gDeadline := 0; gGenDeadline := 0
+		END
+	END SetBudget;
+
+	PROCEDURE Now* (): LONGINT;
+	BEGIN
+		RETURN Services.Ticks()
+	END Now;
 
 	PROCEDURE Unsup (IN what: ARRAY OF CHAR; line: INTEGER);
 		VAR b: Builder;
@@ -473,6 +511,43 @@ MODULE ObvVc;
 		END
 	END Tokens;
 
+	PROCEDURE IsDefName (t: Str): BOOLEAN;
+	(* имя v.Define: «v_cpdef…» без пробелов *)
+		VAR i: INTEGER;
+	BEGIN
+		IF ~((t[0] = "v") & (t[1] = "_") & (t[2] = "c") & (t[3] = "p") & (t[4] = "d") & (t[5] = "e") & (t[6] = "f")) THEN RETURN FALSE END;
+		i := 7; WHILE (t[i] # 0X) & (t[i] # " ") & (t[i] # "(") DO INC(i) END;
+		RETURN t[i] = 0X
+	END IsDefName;
+
+	PROCEDURE IsDefFact (f: Str): BOOLEAN;
+	(* определение v.Define: «(= v_cpdef… терм)» *)
+	BEGIN
+		RETURN (f[0] = "(") & (f[1] = "=") & (f[2] = " ") & (f[3] = "v") & (f[4] = "_") & (f[5] = "c") & (f[6] = "p")
+			& (f[7] = "d") & (f[8] = "e") & (f[9] = "f")
+	END IsDefFact;
+
+	PROCEDURE (v: Verifier) Define (term: Str; t: T.Type; IN sort: ARRAY OF CHAR): Str, NEW;
+	(** --dialect cp: свежая константа с определяющим равенством среди фактов (RelevantFacts берёт факты имён
+		из определения транзитивно) — большой терм в путях и значениях не копируется *)
+		VAR name: Str;
+	BEGIN
+		name := v.b.Declare("cpdef", sort);
+		v.AddFact(name, Cat("(= ", name^, " ", term^, ")"));
+		RETURN name
+	END Define;
+
+	PROCEDURE (v: Verifier) Shrink (term: Str): Str, NEW;
+	(** --dialect cp: формула пути длиннее compactJoinChars — имя (Define); длиннее hugeTermChars — процедура
+		пропускается (иначе NEW в ObvStr.Builder даёт NIL и трап, Crypto_dev/Mod/X509Slh.cp) *)
+	BEGIN
+		IF ~cpDialect OR (ObvStr.Len(term^) <= compactJoinChars) OR (term[0] = "v") & IsDefName(term) THEN RETURN term END;
+		IF ObvStr.Len(term^) > hugeTermChars THEN
+			Fail("path formula too large (> 16M characters)", v.p.line, v.p.col); RETURN C.S("true")
+		END;
+		RETURN v.Define(term, T.boolT, "Bool")
+	END Shrink;
+
 	PROCEDURE (v: Verifier) FactsOf (IN name: ARRAY OF CHAR; out: Names), NEW;
 		VAR i: INTEGER;
 	BEGIN
@@ -500,6 +575,20 @@ MODULE ObvVc;
 		FOR j := 0 TO toks.len - 1 DO
 			t := toks.Get(j);
 			IF names.Has(t^) & ~found.Has(t^) THEN v.FactsOf(t^, facts) END
+		END;
+		IF cpDialect THEN	(* замыкание по определениям v.Define *)
+			FOR j := 0 TO toks.len - 1 DO found.Put(toks.Get(j)^, NIL) END;
+			i := 0;
+			WHILE i < facts.len DO
+				IF IsDefFact(facts.Get(i)) THEN
+					toks := A.NewNames(); Tokens(facts.Get(i), toks);
+					FOR j := 0 TO toks.len - 1 DO
+						t := toks.Get(j);
+						IF names.Has(t^) & ~found.Has(t^) THEN found.Put(t^, NIL); v.FactsOf(t^, facts) END
+					END
+				END;
+				INC(i)
+			END
 		END;
 		RETURN facts
 	END RelevantFacts;
@@ -1315,6 +1404,7 @@ MODULE ObvVc;
 		n := v.HeapLoadField(env, pt.target, New(T.lenField), addr, asm, 0, 0);
 		IF ~Ok() OR ~(d IS ArrVal) OR ~(n IS Scalar) THEN Fail("internal: POINTER TO ARRAY layout", 0, 0); RETURN NewArr(New("0"), New("0"), pt.arr) END;
 		asm.Add(Cat("(and (>= ", n(Scalar).term^, " 0) (<= ", n(Scalar).term^, " 2147483647))"));
+		IF d(ArrVal).cols # NIL THEN RETURN NewRecArr(d(ArrVal).cols, n(Scalar).term, pt.arr) END;	(* массив записей: столбцы *)
 		RETURN NewArr(d(ArrVal).term, n(Scalar).term, pt.arr)
 	END ArrayOf;
 
@@ -2239,7 +2329,13 @@ MODULE ObvVc;
 			v.AddObligation(line, col, asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN Dummy() END;
-		mod := C.NewSet(); v.EscapingEffects(mod, memory); names := C.SortedKeys(mod);
+		mod := C.NewSet(); v.EscapingEffects(mod, memory);
+		(* CP: значение процедурного типа может быть процедурой другого модуля (крючки, обработчики), а та —
+			звать обратно любую процедуру этого модуля: рамка — все свои глобальные, как у импортной без контракта
+			(HavocImportedState); раньше хавок ограничивался процедурами модуля, чей адрес берётся, и
+			ASSERT(g = 0) после hook(x) доказывался ложно *)
+		IF cpDialect THEN C.InclKeys(mod, v.m.globals) END;
+		names := C.SortedKeys(mod);
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i);
 			IF env.Has(name^) THEN env.Put(name^, v.Havoc(Get(env, name^), v.Hint(name^, "_post_ind")^)) END
@@ -2671,7 +2767,9 @@ MODULE ObvVc;
 			END;
 			RETURN NewScalar(term, T.setT)
 		END;
-		IF (lk = T.real) & (rk = T.real) THEN
+		IF (lk = T.real) & (rk = T.real)
+			OR cpDialect & ((lk = T.real) & (rk = T.int) OR (lk = T.int) & (rk = T.real) OR (lk = T.int) & (rk = T.int) & (op^ = "/")) THEN
+			(* CP: целый операнд REAL-выражения приводится к REAL; i / j целых — REAL *)
 			IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "/") THEN RETURN v.OpaqueReal() END;
 			IF (op^ = "=") OR (op^ = "#") OR (op^ = "<") OR (op^ = "<=") OR (op^ = ">") OR (op^ = ">=") THEN RETURN v.OpaqueBool() END
 		END;
@@ -3459,6 +3557,9 @@ MODULE ObvVc;
 			END;
 			IF same THEN RETURN val END;
 			RETURN NewRec(fields, val.type, val.inexact)
+		| val: Scalar DO
+			IF ~cpDialect OR (val.term = NIL) OR (ObvStr.Len(val.term^) <= compactScalarChars) THEN RETURN val END;
+			RETURN NewScalar(v.Define(val.term, val.type, Sort(val.type)^), val.type)
 		ELSE RETURN val
 		END
 	END NameLarge;
@@ -4581,6 +4682,7 @@ MODULE ObvVc;
 			sl: A.SetLit; se: A.SetElem; b: Builder; callee: C.ProcInfo; ap: T.Pointer; lenTerm: Str;
 	BEGIN
 		IF ~Ok() THEN RETURN A.NewList() END;
+		IF gSafety & (OverBudget(gProcStart) OR (gGenDeadline > 0) & (Services.Ticks() > gGenDeadline)) THEN Fail("time budget exhausted (--budget/--deadline)", s.line, s.col); RETURN A.NewList() END;
 		WITH s: A.Assign DO
 			lit := v.AsStringLiteral(s.value, st.env, FALSE);
 			IF (lit = NIL) & (s.value IS A.Ident) THEN
@@ -4891,16 +4993,21 @@ MODULE ObvVc;
 		disj := A.NewNames();
 		FOR j := 0 TO states.len - 1 DO
 			st := states.Get(j)(State); parts := A.NewNames();
-			FOR k := baseLen TO st.asm.len - 1 DO parts.Add(st.asm.Get(k)) END;
+			FOR k := baseLen TO st.asm.len - 1 DO parts.Add(v.Shrink(st.asm.Get(k))) END;
 			FOR i := 0 TO diff.len - 1 DO
 				name := diff.Get(i);
-				parts.Add(v.ValueEquality(Get(fresh, name^), Get(st.env, name^), dummy))
+				parts.Add(v.Shrink(v.ValueEquality(Get(fresh, name^), Get(st.env, name^), dummy)))
 			END;
-			disj.Add(S.And(parts))
+			disj.Add(v.Shrink(S.And(parts)));
+			IF ~Ok() THEN RETURN first END
 		END;
 		asm := A.NewNames();
 		FOR k := 0 TO baseLen - 1 DO asm.Add(first.asm.Get(k)) END;
-		asm.Add(S.Or(disj));
+		name := S.Or(disj);
+		(* CP: дизъюнкция путей вложенных циклов и ветвлений растёт (CityMap: NEW в ObvStr.Builder давал NIL) —
+			имя с определением вместо копии в каждом следующем слиянии *)
+		IF cpDialect & (ObvStr.Len(name^) > compactJoinChars) THEN name := v.Define(name, T.boolT, "Bool") END;
+		asm.Add(name);
 		RETURN NewState(env, asm)
 	END MergeStates;
 
@@ -5831,6 +5938,11 @@ MODULE ObvVc;
 	PROCEDURE VerifyOne (m: Sm.ModuleInfo; p: C.ProcInfo; name: Str; dyn: Map; body, overflow: BOOLEAN; res: Result);
 		VAR v: Verifier; b: Builder;
 	BEGIN
+		gProcStart := Services.Ticks();
+		IF gSafety & gKeepGoing & (gGenDeadline > 0) & (gProcStart > gGenDeadline) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": time budget exhausted (--deadline)"); res.skipped.Add(b.Done());
+			RETURN
+		END;
 		v := NewVerifier(m, p, overflow, dyn);
 		v.Verify;
 		IF Ok() THEN res.reports.Add(NewReport(name, body, v))
@@ -6172,7 +6284,7 @@ MODULE ObvVc;
 		i := 0;
 		WHILE Ok() & (i < m.procOrder.len) DO
 			x := m.procs.Get(m.procOrder.Get(i)^); p := x(C.ProcInfo);
-			IF p.parent = NIL THEN Variants(m, p, recs, FALSE, res) END;
+			IF (p.parent = NIL) & ~p.isImported THEN Variants(m, p, recs, FALSE, res) END;	(* CP [code]: тела нет *)
 			INC(i)
 		END;
 		IF Ok() & ((m.moduleBody.body.len > 0) OR (m.objectInvariants.len > 0)) THEN VerifyOne(m, m.moduleBody, m.moduleBody.name, NIL, TRUE, FALSE, res) END;

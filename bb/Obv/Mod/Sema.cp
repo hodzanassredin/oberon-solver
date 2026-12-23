@@ -906,6 +906,16 @@ MODULE ObvSema;
 			RETURN mm.Get(n^)(Map)
 		END SetAt;
 
+		PROCEDURE InclWritable (dst: Map);
+		(* CP: глобальные с экспортом * — их может писать чужой код (импортный без контракта, процедурное значение,
+			метод без привязки); остальные пишут только процедуры модуля — они в рамке через рёбра вызовов *)
+			VAR q: INTEGER; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+		BEGIN
+			FOR q := 0 TO m.globals.Slots() - 1 DO
+				IF m.globals.At(q, k2, v2, x2) & (v2 IS C.VarInfo) & (v2(C.VarInfo).writable OR ~C.cpDialect) THEN dst.Put(k2^, NIL) END
+			END
+		END InclWritable;
+
 		PROCEDURE Shared (pn: Str; IN name: ARRAY OF CHAR): BOOLEAN;
 		BEGIN
 			RETURN m.globals.Has(name) OR m.procs.Get(pn^)(C.ProcInfo).outer.Has(name)
@@ -954,6 +964,7 @@ MODULE ObvSema;
 				END
 			END;
 			C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn);
+			InclWritable(SetAt(direct, pn));	(* экспорт * пишут и другие модули *)
 			FOR q := 0 TO args.len - 1 DO
 				actual := args.Get(q)(A.Expr);
 				IF RootIdent(actual) # NIL THEN saved := T.err; NoteWrite(pn, actual); T.SetErr(saved) END
@@ -972,7 +983,8 @@ MODULE ObvSema;
 				IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
 					SetAt(edges, pn).Put(k2^, NIL)
 				END
-			END
+			END;
+			InclWritable(SetAt(direct, pn))	(* экспорт *; прочие свои глобальные — через рёбра выше *)
 		END NoteCallback;
 
 		PROCEDURE NoteIndirect (pn: Str; pt: T.Proc; args: A.List; line, col: INTEGER);
@@ -987,6 +999,14 @@ MODULE ObvSema;
 			END;
 			C.InclKeys(SetAt(direct, pn), importedNames);
 			C.Incl(directHeap, pn);
+			IF C.cpDialect THEN	(* как ObvVc.ExecIndirectCall: процедура другого модуля, обратные вызовы, экспорт * *)
+				InclWritable(SetAt(direct, pn));
+				FOR q := 0 TO m.procs.Slots() - 1 DO
+					IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
+						SetAt(edges, pn).Put(k2^, NIL)
+					END
+				END
+			END;
 			FOR q := 0 TO args.len - 1 DO
 				formal := pt.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
 				IF formal.byVar THEN
@@ -1373,6 +1393,7 @@ MODULE ObvSema;
 		p.parent := parent; p.outer := outer;
 		IF pd.sourceName # NIL THEN p.sourceName := pd.sourceName ELSE p.sourceName := pd.name END;
 		p.exported := pd.exported & (parent = NIL);
+		IF pd.isCode THEN p.isImported := TRUE END;	(* CP [code]: тела нет — вызов как у импортной без контракта (хавок) *)
 		RETURN p
 	END FirstPass;
 
@@ -1590,7 +1611,8 @@ MODULE ObvSema;
 			vd := m.vars.Get(i)(A.VarDecl);
 			CheckName(vd.name, vd.line, vd.col, moduleNames, "variable"); IF ~Ok() THEN RETURN END;
 			vt := C.ResolveTypeExpr(vd.type, types, constants, FALSE, C.Cat("variable ", vd.name^), NIL); IF ~Ok() THEN RETURN END;
-			globals.Put(vd.name^, C.NewVar(vd.name, vt, vd.line, vd.col, TRUE))
+			globals.Put(vd.name^, C.NewVar(vd.name, vt, vd.line, vd.col, TRUE));
+			globals.Get(vd.name^)(C.VarInfo).writable := vd.writable
 		END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl); CheckName(pd.name, pd.line, pd.col, moduleNames, "procedure"); IF ~Ok() THEN RETURN END

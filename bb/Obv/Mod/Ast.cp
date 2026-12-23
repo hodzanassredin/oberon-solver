@@ -57,7 +57,7 @@ MODULE ObvAst;
 		ProcType* = POINTER TO RECORD (TypeExpr) params*: List; returnType*: TypeExpr END;
 		ConstDecl* = POINTER TO RECORD (Node) name*: Str; expr*: Expr; exported*: BOOLEAN END;
 		TypeDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*: BOOLEAN; annotations*: List END;
-		VarDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*: BOOLEAN END;
+		VarDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*: BOOLEAN; writable*: BOOLEAN END;	(** writable — CP x*: пишут и другие модули *)
 		Param* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; byVar*, inMode*: BOOLEAN END;	(** inMode — CP IN (значение, но запись сохраняет динамический тип) *)
 		Annotation* = POINTER TO RECORD
 			content*: Str;
@@ -101,6 +101,7 @@ MODULE ObvAst;
 			exported*: BOOLEAN;
 			nested*: List;
 			headingOnly*: BOOLEAN;
+			isCode*: BOOLEAN;	(** CP: PROCEDURE [code] P … байты; — тела нет, вызов — как импортной без контракта *)
 			sourceName*: Str;	(** M3, scopes.py: имя в источнике у поднятой процедуры *)
 			renameMap*: ANYPTR	(** M3: ObvMap имя -> внутреннее имя (rename_map) *)
 		END;

@@ -8,7 +8,8 @@
 #   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure] [--dialect o7|cp]
 #                                                  # семантика и печать (ObvCli.Check, M3)
 #   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--annotations F]... [--smt]
-#       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]]
+#       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
+#        [--budget S] [--deadline S]]   # S секунд на процедуру / на модуль: остаток — SKIPPED или unknown
 #       [--bitvec[=W]] [--certify [--certify-out DIR]] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
 #                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
@@ -18,6 +19,7 @@
 #                                                  # пакет передачи цели: движок доказательств (proof_cli.py, M7)
 #   bin/obv stubgen ROOT OUTDIR Module...           # заглушки DEFINITION из исходников CP (ObvStubGen; был cp_stubgen.py)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
+# OBV_WORK=DIR — другой мир BlackBox вместо .work/bb (снимок для долгих прогонов, scripts/sweep).
 #
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
 # (трап, неизвестная команда, ошибка загрузки) — 70. print: текст в stdout, код 0;
@@ -26,7 +28,7 @@
 # z3: --z3=, иначе OBV_Z3, Z3, z3 на PATH, vendor/z3-root (scripts/fetch_z3.sh).
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WORK="$ROOT/.work/bb"
+WORK="${OBV_WORK:-$ROOT/.work/bb}"
 Z3PATH="${OBV_Z3:-${Z3:-}}"
 case "${1:-}" in --z3=*) Z3PATH="${1#--z3=}"; shift;; esac
 
@@ -134,7 +136,7 @@ case "$cmd" in
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in ''|*[!0-9]*|0) echo "obv: verify: --agent-timeout-ms must be positive" >&2; exit 2;; esac
 					flags="$flags $1 $2"; shift 2;;
-				--unroll)
+				--unroll|--budget|--deadline)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					flags="$flags $1 $2"; shift 2;;
 				--stubs|--annotations)

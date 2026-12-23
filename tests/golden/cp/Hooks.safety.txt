@@ -1,0 +1,9 @@
+  Hex
+    FAIL    examples/cp/Hooks.cp:27:12  INTEGER overflow
+  Call
+    FAIL    examples/cp/Hooks.cp:35:3  ASSERT may fail
+  Fsw2
+    UNKNOWN examples/cp/Hooks.cp:42:18  array index out of bounds
+  Items0
+    FAIL    examples/cp/Hooks.cp:53:12  array index out of bounds
+Total: 12 proved, 3 failed, 1 unknown

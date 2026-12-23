@@ -1,6 +1,8 @@
 import os, re, glob, collections
-S = os.path.dirname(os.path.abspath(__file__))
-ROOT = "/home/hodza/sources/active_bb/./"
+_R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = _R + "/"
+S = os.environ.get("SWEEP_OUT", REPO + ".work/sweep")
+ROOT = os.path.realpath(os.environ.get("ACTIVE_BB", REPO + "../active_bb")) + "/"
 CONFIRMED = {
     ("Cas/Mod/Chunk.cp", 48): "ошибка, подтверждена (3)",
     ("Cas/Mod/Hash.cp", 101): "ошибка, подтверждена (2)",
@@ -28,7 +30,16 @@ MANUAL = {
     ("Web/Mod/Ws.cp", 131): "plen < 126 проверен; SHORT(plen) при plen < 0 — недостающее предусловие",
     ("Web_dev/Mod/Json.cp", 37): "-v при v = MIN(LONGINT): шаблон находки 7 (тестовый модуль _dev), не подтверждалась отдельно",
     ("Actor/ModActive/VNetTcp.cp", 113): "w.np — число открытых сокетов (инвариант объекта)",
+    ("Cas/Mod/Change.cp", 81): "перенос r.n + bytes при r.n ≈ 2^31: дальше трап индекса r.b[r.n] — не порча памяти",
+    ("Cas/Mod/Change.cp", 100): "перенос r.n + size при r.n ≈ 2^31: дальше трап индекса r.b[r.n] — не порча памяти",
+    ("Lin/Mod64/Files64.cp", 176): "-x при x = MIN(LONGINT): шаблон находки 7 (IntToString), та же строка",
+    ("Kv/ModActive/Tree.cp", 186): "сумма двух LEN строк ключа и значения: перенос только при массивах > 2^30 — не достижимо",
+    ("Dev/Mod/CPL486.cp", 154): "pc и связи фиксапов компилятора ограничены размером кода — недостающее предусловие",
+    ("Dev/Mod/CPLamd64.cp", 160): "pc и связи фиксапов компилятора ограничены размером кода — недостающее предусловие",
 }
+# PackedFiles.Reader.ReadBytes: перенос в ASSERT 22, но len := MIN(l.len, len) сразу после — нижний ReadBytes трапит 23
+for plat in ("Lin", "Fbsd", "Nbsd", "Obsd"):
+    MANUAL[("%s/Mod/PackedFiles.cp" % plat, 533)] = "перенос beg + len в ASSERT 22 (шаблон находки 6), но len := MIN(l.len, len) сразу после: нижний ReadBytes трапит 23 — код трапа не тот, порчи памяти нет"
 
 def src(path, ln):
     try:
@@ -67,7 +78,7 @@ def classify(path, ln, label, line):
     return "прочее: " + label
 
 rows = []
-for fn in sorted(glob.glob(S + "/out2/*.txt")):
+for fn in sorted(glob.glob(S + "/out/*.txt")):
     proc = ""
     for l in open(fn, encoding="utf-8", errors="replace"):
         m = re.match(r"^  ([A-Za-z_][\w ]*)$", l.rstrip("\n"))
@@ -75,7 +86,7 @@ for fn in sorted(glob.glob(S + "/out2/*.txt")):
             proc = m.group(1); continue
         m = re.match(r"^    FAIL +(\S+):(\d+):(\d+)  (.*)$", l.rstrip("\n"))
         if m:
-            path = m.group(1).replace(ROOT, "")
+            path = m.group(1).replace(ROOT + "./", "").replace(ROOT, "")
             ln = int(m.group(2)); label = m.group(4)
             via = re.search(r" in (\w+) \(line (\d+)\)$", label)
             sl = ln
@@ -84,12 +95,12 @@ for fn in sorted(glob.glob(S + "/out2/*.txt")):
             line = src(path, sl)
             rows.append((path, proc, "%d:%s" % (ln, m.group(3)), label, classify(path, sl, label, line)))
 cnt = collections.Counter(r[4] for r in rows)
-with open(S + "/fails2.tsv", "w") as f:
+with open(S + "/fails.tsv", "w") as f:
     f.write("# модуль\tпроцедура\tстрока:столбец\tнаходка\tкласс\n")
     for r in rows:
         f.write("\t".join(r) + "\n")
-with open(S + "/fails_summary2.txt", "w") as f:
+with open(S + "/fails_summary.txt", "w") as f:
     for k, v in cnt.most_common():
         f.write("%d\t%s\n" % (v, k))
     f.write("%d\tвсего\n" % len(rows))
-print(open(S + "/fails_summary2.txt").read())
+print(open(S + "/fails_summary.txt").read())

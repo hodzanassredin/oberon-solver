@@ -26,7 +26,8 @@ MODULE ObvSemCore;
 		END;
 
 		VarInfo* = POINTER TO RECORD
-			name*: Str; type*: T.Type; line*, col*: INTEGER; isGlobal*: BOOLEAN
+			name*: Str; type*: T.Type; line*, col*: INTEGER; isGlobal*: BOOLEAN;
+			writable*: BOOLEAN	(** глобальная CP с экспортом * — её пишут и другие модули *)
 		END;
 
 		ProcInfo* = POINTER TO RECORD
@@ -638,7 +639,7 @@ MODULE ObvSemCore;
 			T.FailS("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", t.elem.line, t.elem.col);
 			RETURN NIL
 		END;
-		IF ~((elem IS T.Prim) OR (elem IS T.Pointer) OR (elem IS T.Array) OR (elem IS T.Record)) THEN
+		IF ~((elem IS T.Prim) OR (elem IS T.Pointer) OR (elem IS T.Array) OR (elem IS T.Record) OR cpDialect & (elem IS T.Proc)) THEN
 			T.FailS("arrays of this element type are not supported", t.elem.line, t.elem.col); RETURN NIL
 		END;
 		RETURN T.NewArray(open, len, elem)
@@ -650,8 +651,10 @@ MODULE ObvSemCore;
 		VAR at: T.Type; r: T.Record; b: Builder;
 	BEGIN
 		at := ResolveTypeExpr(t.target, types, consts, TRUE, n, pending); IF ~T.Ok() THEN RETURN NIL END;
-		IF ~(at IS T.Array) OR (at(T.Array).elem IS T.Array) OR (at(T.Array).elem IS T.Record) THEN
-			T.FailS("POINTER TO ARRAY: only one-dimensional arrays of basic types or pointers are supported", t.line, t.col);
+		(* элемент — базовый тип, указатель, запись (столбцы по полям, как массив записей) или массив
+			фиксированной длины; открытые внутренние измерения (NEW(p, n, m)) не поддержаны *)
+		IF ~(at IS T.Array) OR (at(T.Array).elem IS T.Array) & at(T.Array).elem(T.Array).open THEN
+			T.FailS("POINTER TO ARRAY: open inner dimensions (POINTER TO ARRAY OF ARRAY OF T) are not supported", t.line, t.col);
 			RETURN NIL
 		END;
 		IF (n = NIL) OR (n^ = "") THEN b := ObvStr.NewBuilder(); b.Add("<array at "); PosStr(b, t.line, t.col); b.Char(">"); n := b.Done() END;

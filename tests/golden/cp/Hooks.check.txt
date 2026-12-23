@@ -1,0 +1,39 @@
+module CpHooks
+pure clause Hex 26 check: (f < 0) (mentions local(s) f)
+pure clause Call 35 ensures: (g = 0)
+import SYSTEM system
+type Items = POINTER Items TO Items^
+type Item = RECORD Item key: INTEGER; val: INTEGER; END
+type Hook = PROCEDURE Hook(VAR x: INTEGER)
+var g: INTEGER
+var hook: Hook
+var a: ARRAY 4 OF INTEGER
+proc Fsw [imported]
+  result: INTEGER
+proc Hex [exported] [entry]
+  param a$1: INTEGER
+  result: INTEGER
+  local f: INTEGER
+  modifies: 
+  assert 26:3 check
+proc Call [exported] [entry]
+  local x: INTEGER
+  ensures: (g = 0)
+  modifies: a, g, hook
+  writes: heap
+  assert 35:3 postcondition
+proc Fsw2 [exported] [entry]
+  result: INTEGER
+  local s: INTEGER
+  modifies: a, g, hook
+  writes: heap
+proc Items0 [exported] [entry]
+  param n: INTEGER
+  result: INTEGER
+  local it: Items
+  local i: INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+  writes: heap
+  assert 52:3 check

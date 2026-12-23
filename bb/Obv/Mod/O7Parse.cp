@@ -456,7 +456,7 @@ MODULE ObvO7Parse;
 				p.Need(S.colon);
 				t := p.Peek(0);
 				texpr := p.Type();
-				IF oberonParams THEN p.CheckFormalType(texpr, t) END;
+				IF oberonParams & ~cpDialect THEN p.CheckFormalType(texpr, t) END;	(* CP: ARRAY n OF T в параметре допустим *)
 				FOR i := 0 TO names.len - 1 DO
 					n := names.Get(i)(Token);
 					NEW(par); par.name := n.s; par.type := texpr; par.byVar := byVar; par.inMode := inMode; A.SetPos(par, n.line, n.col);
@@ -494,7 +494,11 @@ MODULE ObvO7Parse;
 		k := 1;
 		IF p.Peek(k).kind # S.ident THEN RETURN FALSE END;
 		INC(k);
-		IF (p.Peek(k).kind = S.period) & (p.Peek(k + 1).kind = S.ident) THEN INC(k, 2) END;
+		IF (p.Peek(k).kind = S.period) & (p.Peek(k + 1).kind = S.ident) THEN
+			(* (a.b) — охрана только если a — модуль импорта; иначе это аргумент вызова: F(s.x)^ *)
+			IF p.aliases.Index(p.Peek(1).s^) < 0 THEN RETURN FALSE END;
+			INC(k, 2)
+		END;
 		IF p.Peek(k).kind # S.rparen THEN RETURN FALSE END;
 		nk := p.Peek(k + 1).kind;
 		RETURN (nk = S.period) OR (nk = S.lbrak) OR (nk = S.arrow)
@@ -536,15 +540,29 @@ MODULE ObvO7Parse;
 		RETURN p.Selectors(A.NewIdent(t.s, t.line, t.col))
 	END Designator;
 
+	PROCEDURE (p: Parser) AtResultGuard (): BOOLEAN, NEW;
+	(* p.At(lparen) после вызова: ( ident ) или ( alias.ident ) *)
+	BEGIN
+		IF p.Peek(1).kind # S.ident THEN RETURN FALSE END;
+		IF p.Peek(2).kind = S.rparen THEN RETURN TRUE END;
+		RETURN (p.Peek(2).kind = S.period) & (p.Peek(3).kind = S.ident) & (p.Peek(4).kind = S.rparen)
+			& (p.aliases.Index(p.Peek(1).s^) >= 0)
+	END AtResultGuard;
+
 	PROCEDURE (p: Parser) CallOrDesignator (): A.Expr, NEW;
-		VAR e: A.Expr; c: A.CallExpr;
+		VAR e: A.Expr; c: A.CallExpr; t, n: Token; g: A.TypeGuard;
 	BEGIN
 		e := p.Designator();
 		IF p.At(S.lparen) THEN
 			NEW(c); c.callee := e; c.args := p.Actuals(); A.SetPos(c, e.line, e.col); e := c;
 			e := p.Selectors(e);
 			WHILE cpDialect & p.Ok() & p.At(S.lparen) DO	(* CP: a.B().C(x) *)
-				NEW(c); c.callee := e; c.args := p.Actuals(); A.SetPos(c, e.line, e.col); e := p.Selectors(c)
+				IF p.AtResultGuard() THEN	(* F(x)(T): охрана типа результата функции, не вызов процедурного значения *)
+					t := p.Advance(); n := p.Qualident(); p.Need(S.rparen);
+					NEW(g); g.base := e; g.typeName := n.s; A.SetPos(g, t.line, t.col); e := p.Selectors(g)
+				ELSE
+					NEW(c); c.callee := e; c.args := p.Actuals(); A.SetPos(c, e.line, e.col); e := p.Selectors(c)
+				END
 			END
 		END;
 		RETURN p.Selectors(e)
@@ -935,7 +953,7 @@ MODULE ObvO7Parse;
 			w.hasElse := FALSE;
 			REPEAT
 				IF p.At(S.bar) THEN p.Skip END;
-				NEW(wb); n := p.ExpectIdent(); wb.var := A.NewIdent(n.s, n.line, n.col);
+				NEW(wb); n := p.Qualident(); wb.var := A.NewIdent(n.s, n.line, n.col);	(* и M.v: переменная импорта *)
 				p.Need(S.colon); wb.typeName := p.Qualident().s; p.Need(S.do);
 				wb.body := p.StmtList(tCase); w.branches.Add(wb)
 			UNTIL ~p.Ok() OR ~p.At(S.bar);
@@ -958,7 +976,8 @@ MODULE ObvO7Parse;
 		ELSIF p.AtIdent("ASSERT") THEN
 			t := p.Advance(); p.Need(S.lparen);
 			NEW(as); A.SetPos(as, t.line, t.col); as.trap := NIL; as.tag := NIL;
-			old := p.spec; p.spec := TRUE; as.cond := p.Expression(); p.spec := old;
+			(* CP: в ASSERT нет синтаксиса спецификаций — old, result — обычные имена *)
+			old := p.spec; p.spec := ~cpDialect; as.cond := p.Expression(); p.spec := old;
 			IF p.Ok() & p.At(S.comma) & cpDialect THEN
 				t := p.Advance(); as.trap := p.Expression()
 			ELSIF p.Ok() & p.At(S.comma) THEN
@@ -1034,7 +1053,7 @@ MODULE ObvO7Parse;
 			names := A.NewList();
 			REPEAT
 				n := p.ExpectIdent(); NEW(v); v.name := n.s; A.SetPos(v, n.line, n.col);
-				v.exported := p.Accept(S.times);
+				v.exported := p.Accept(S.times); v.writable := v.exported;
 				IF cpDialect & ~v.exported THEN v.exported := p.Accept(S.minus) END;	(* CP: экспорт только для чтения *)
 				names.Add(v)
 			UNTIL ~p.Ok() OR ~p.Accept(S.comma);
@@ -1069,11 +1088,16 @@ MODULE ObvO7Parse;
 		EXTENSIBLE, опережающее объявление PROCEDURE^, RETURN/LOOP/EXIT/WITH в теле (ObvCpLower) *)
 		VAR pr: A.ProcDecl; name, en, rn, attr: Token; b: ObvStr.Builder; recv: A.Param; rbyVar, fwd, abstract: BOOLEAN;
 			body, params: A.List; rtype: Str; nt: A.NamedType; msg: Str; line, col: INTEGER; isNew, open: BOOLEAN;
-			nl: A.NilLit; code: A.IntLit; asr: A.Assert;
+			nl: A.NilLit; code: A.IntLit; asr: A.Assert; isCode: BOOLEAN;
 	BEGIN
-		recv := NIL; fwd := FALSE; abstract := FALSE; rtype := NIL; attr := NIL;
+		recv := NIL; fwd := FALSE; abstract := FALSE; rtype := NIL; attr := NIL; isCode := FALSE;
 		IF p.Accept(S.arrow) THEN fwd := TRUE END;
-		IF p.At(S.lbrak) THEN WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak) END;
+		IF p.At(S.lbrak) THEN
+			(* [code] или старое [1]: кодовая процедура — байты машинного кода вместо тела *)
+			isCode := cpDialect & ((p.Peek(1).kind = S.ident) & (p.Peek(1).s^ = "code") OR (p.Peek(1).kind = S.int) & (p.Peek(1).ival = 1))
+				& (p.Peek(2).kind = S.rbrak);
+			WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak)
+		END;
 		IF p.Accept(S.lparen) THEN
 			rbyVar := p.Accept(S.var);
 			IF ~rbyVar & p.Accept(S.in) THEN rbyVar := TRUE END;	(* VAR/IN — приёмник-запись, иначе указатель *)
@@ -1089,6 +1113,7 @@ MODULE ObvO7Parse;
 		ELSE pr.name := name.s
 		END;
 		pr.exported := p.Accept(S.times) OR p.Accept(S.minus);
+		IF p.At(S.lbrak) THEN WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak) END;	(* имя ["dll", "символ"] *)
 		IF p.At(S.lparen) THEN pr.params := p.Formals(TRUE) ELSE pr.params := A.NewList() END;
 		IF recv # NIL THEN params := A.NewList(); params.Add(recv); params.AddAll(pr.params); pr.params := params END;
 		pr.returnType := NIL;
@@ -1101,10 +1126,14 @@ MODULE ObvO7Parse;
 			ELSIF attr.s^ = "NEW" THEN isNew := TRUE
 			END
 		END;
+		IF isCode THEN	(* байты кода: список констант до ';' *)
+			WHILE p.Ok() & ~p.At(S.semicolon) & ~p.At(S.eof) DO p.Skip END
+		END;
 		IF p.isDef THEN p.Opt(S.semicolon) ELSE p.Need(S.semicolon) END;
 		pr.annotations := pending.Copy();
 		pr.consts := A.NewList(); pr.types := A.NewList(); pr.vars := A.NewList(); pr.body := A.NewList();
-		pr.nested := A.NewList(); pr.headingOnly := FALSE;
+		pr.nested := A.NewList(); pr.headingOnly := FALSE; pr.isCode := isCode;
+		IF isCode & ~p.isDef THEN pr.headingOnly := TRUE; RETURN pr END;
 		IF p.isDef THEN
 			WHILE p.Ok() & p.At(S.annotation) DO pr.annotations.Add(p.AnnotationBlock(p.Advance())) END;
 			pr.exported := TRUE; pr.headingOnly := TRUE; RETURN pr
@@ -1280,7 +1309,7 @@ MODULE ObvO7Parse;
 		m.imports := A.NewNames(); m.consts := A.NewList(); m.types := A.NewList(); m.vars := A.NewList();
 		m.procs := A.NewList(); m.body := A.NewList(); m.annotations := A.NewList();
 		pending := A.NewList();
-		WHILE p.Ok() & ~p.At(S.begin) & ~p.At(S.end) & ~p.At(S.eof) DO
+		WHILE p.Ok() & ~p.At(S.begin) & ~p.At(S.end) & ~p.At(S.eof) & ~(cpDialect & p.AtIdent("CLOSE")) DO
 			IF p.At(S.annotation) THEN pending.Add(p.AnnotationBlock(p.Advance()))
 			ELSIF p.At(S.import) THEN p.Import(m.imports)
 			ELSIF p.At(S.const) THEN p.ConstSection(m.consts)

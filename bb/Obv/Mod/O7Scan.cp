@@ -182,11 +182,17 @@ MODULE ObvO7Scan;
 	END Annotation;
 
 	PROCEDURE (VAR L: Lexer) Number (): Token, NEW;
-		VAR line, col, from, n, k: INTEGER; b: ObvStr.Builder; word: ObvStr.Str; allDigits, ok: BOOLEAN;
+		VAR line, col, from, n, k, nd: INTEGER; b: ObvStr.Builder; word: ObvStr.Str; allDigits, ok: BOOLEAN;
 			v: LONGINT; last: CHAR; t: Token;
 	BEGIN
 		line := L.line; col := L.col; from := L.i;
-		WHILE (L.i < L.n) & IsAlnum(L.Peek(0)) DO L.Skip(1) END;
+		IF cp THEN
+			(* DevCPS: цифры и A..F, затем одна буква-суффикс (H, X, L); 16THEN — число 16 и THEN *)
+			WHILE (L.i < L.n) & (IsDigit(L.Peek(0)) OR (L.Peek(0) >= "A") & (L.Peek(0) <= "F")) DO L.Skip(1) END;
+			IF (L.i < L.n) & ((L.Peek(0) = "H") OR (L.Peek(0) = "X") OR (L.Peek(0) = "L")) THEN L.Skip(1) END
+		ELSE
+			WHILE (L.i < L.n) & IsAlnum(L.Peek(0)) DO L.Skip(1) END
+		END;
 		n := L.i - from; word := ObvStr.Sub(L.src^, from, n);
 		allDigits := TRUE; k := 0;
 		WHILE k < n DO IF ~IsDigit(word[k]) THEN allDigits := FALSE END; INC(k) END;
@@ -204,7 +210,25 @@ MODULE ObvO7Scan;
 		END;
 		last := word[n - 1];
 		b := ObvStr.NewBuilder();
-		IF (last = "X") OR (last = "H") OR (last = "h") OR cp & (last = "L") & IsDigit(word[0]) THEN
+		IF cp & ((last = "H") OR (last = "L")) & IsDigit(word[0]) THEN
+			(* DevCPS: H — не более 8 значащих цифр, 32-битное дополнение до двух (8F1BBCDCH < 0);
+				L — не более 16, 64-битное (0FFFFFFFFFFFFFFFFL = -1) *)
+			ok := n > 1; v := 0; k := 0; nd := 0;
+			WHILE k < n - 1 DO
+				IF ~IsHex(word[k]) THEN ok := FALSE
+				ELSIF ok & ((nd > 0) OR (word[k] # "0")) THEN
+					INC(nd);
+					IF (last = "H") & (nd > 8) OR (nd > 16) THEN
+						b.Add("integer literal "); b.Repr(word^); b.Add(" is too large");
+						L.Fail(b, line, col); RETURN NIL
+					END;
+					v := v * 16 + HexVal(word[k])	(* LONGINT переносится без трапа, как в DevCPS *)
+				END;
+				INC(k)
+			END;
+			IF ~ok THEN b.Add("invalid hexadecimal literal "); b.Repr(word^); L.Fail(b, line, col); RETURN NIL END;
+			IF (last = "H") & (v > 7FFFFFFFH) THEN v := v - 100000000L END
+		ELSIF (last = "X") OR (last = "H") OR (last = "h") OR cp & (last = "L") & IsDigit(word[0]) THEN
 			ok := n > 1; v := 0; k := 0;
 			WHILE k < n - 1 DO
 				IF ~IsHex(word[k]) THEN ok := FALSE
@@ -309,7 +333,14 @@ MODULE ObvO7Scan;
 					IF k < firstOne THEN L.Skip(2) ELSE L.Skip(1) END
 				END
 			END;
-			IF t # NIL THEN toks.Add(t) END
+			IF t # NIL THEN
+				toks.Add(t);
+				(* CP: после END Имя. модуля текст не читается (BlackBox хранит там документацию, примеры команд) *)
+				IF cp & (t.kind = period) & (toks.len >= 5) & (toks.a[toks.len - 2].kind = ident) & (toks.a[toks.len - 3].kind = end)
+					& ((toks.a[0].kind = module) OR (toks.a[0].s^ = "DEFINITION")) & (toks.a[1].s^ = toks.a[toks.len - 2].s^) THEN
+					L.i := L.n
+				END
+			END
 		END;
 		err := L.err;
 		IF err # NIL THEN toks := NIL

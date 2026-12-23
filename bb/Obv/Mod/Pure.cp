@@ -327,7 +327,7 @@ MODULE ObvPure;
 
 		PROCEDURE Lit (e: A.Expr): BOOLEAN;
 		BEGIN
-			RETURN (e IS A.CharLit) OR (e IS A.StrLit) OR (e IS A.SetLit)	(* множество — не мера *)
+			RETURN (e IS A.CharLit) OR (e IS A.StrLit) OR (e IS A.SetLit) OR (e IS A.RealLit)	(* множество, REAL — не мера *)
 		END Lit;
 
 		PROCEDURE Diff (p, q: Str; plusOne: BOOLEAN): Str;
@@ -457,13 +457,61 @@ MODULE ObvPure;
 		END
 	END DropNonHelpers;
 
+	PROCEDURE IsQualified (n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (n[i] # 0X) & (n[i] # ".") DO INC(i) END;
+		RETURN n[i] = "."
+	END IsQualified;
+
+	PROCEDURE IsSystem (n: Str): BOOLEAN;
+	BEGIN
+		RETURN (n[0] = "S") & (n[1] = "Y") & (n[2] = "S") & (n[3] = "T") & (n[4] = "E") & (n[5] = "M") & (n[6] = ".")
+	END IsSystem;
+
+	PROCEDURE Unresolvable (e: A.Expr): BOOLEAN;
+	(* --dialect cp: в выражении есть M.x (не SYSTEM), IS, литерал REAL или имя old/result *)
+		VAR i: INTEGER; se: A.SetElem;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.Ident DO	(* old, result — имена CP, а в тексте контракта — синтаксис спецификаций *)
+			RETURN IsQualified(e.name) & ~IsSystem(e.name) OR (e.name^ = "old") OR (e.name^ = "result")
+		| e: A.Field DO RETURN Unresolvable(e.base)
+		| e: A.Deref DO RETURN Unresolvable(e.base)
+		| e: A.TypeGuard DO RETURN Unresolvable(e.base)
+		| e: A.RealLit DO RETURN TRUE	(* текст контракта не печатает литерал REAL *)
+		| e: A.Index DO RETURN Unresolvable(e.base) OR Unresolvable(e.index)
+		| e: A.CallExpr DO
+			IF Unresolvable(e.callee) THEN RETURN TRUE END;
+			FOR i := 0 TO e.args.len - 1 DO IF Unresolvable(e.args.Get(i)(A.Expr)) THEN RETURN TRUE END END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN (e.op^ = "IS") OR Unresolvable(e.left) OR Unresolvable(e.right)
+		| e: A.UnOp DO RETURN Unresolvable(e.operand)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem);
+				IF Unresolvable(se.first) OR Unresolvable(se.last) THEN RETURN TRUE END
+			END;
+			RETURN FALSE
+		ELSE RETURN FALSE
+		END
+	END Unresolvable;
+
 	PROCEDURE CallsNonHelper (e: A.Expr; procNames, helpers: Map): BOOLEAN;
 		VAR calls: A.List; i: INTEGER; ce: A.CallExpr;
 	BEGIN
 		calls := A.NewList(); CallsIn(e, calls);
 		FOR i := 0 TO calls.len - 1 DO
 			ce := calls.Get(i)(A.CallExpr);
-			IF (ce.callee IS A.Ident) & procNames.Has(ce.callee(A.Ident).name^) & ~helpers.Has(ce.callee(A.Ident).name^) THEN RETURN TRUE END
+			IF (ce.callee IS A.Ident) & procNames.Has(ce.callee(A.Ident).name^) & ~helpers.Has(ce.callee(A.Ident).name^) THEN RETURN TRUE END;
+			(* CP: функция импорта M.F(), метод x.F(), вызов результата — не помощник: ASSERT — проверка *)
+			IF cpDialect & (ce.callee IS A.Ident) & IsQualified(ce.callee(A.Ident).name) & ~IsSystem(ce.callee(A.Ident).name)
+				& ~helpers.Has(ce.callee(A.Ident).name^) THEN RETURN TRUE
+			END;
+			IF cpDialect & ~(ce.callee IS A.Ident)
+				& ~((ce.callee IS A.Field) & (ce.callee(A.Field).base IS A.Ident) & (ce.callee(A.Field).base(A.Ident).name^ = "SYSTEM")) THEN
+				RETURN TRUE
+			END
 		END;
 		RETURN FALSE
 	END CallsNonHelper;
@@ -571,6 +619,10 @@ MODULE ObvPure;
 				NewClause(c.info, pd.name, a.line, "check", text, C.S("mentions a local"))
 			ELSIF cpDialect & CallsNonHelper(a.cond, c.sigs, helpers) THEN
 				NewClause(c.info, pd.name, a.line, "check", text, C.S("calls a procedure that is not a specification helper"))
+			ELSIF cpDialect & Unresolvable(a.cond) THEN
+				(* имя импорта M.x или проверка типа (IS, охрана) — язык контрактов их не разрешает: ASSERT остаётся
+					ведущим (--safety: допущение в корне, проверка при встраивании), вызывающие без встраивания его не проверяют *)
+				NewClause(c.info, pd.name, a.line, "check", text, C.S("mentions an imported name, IS or a REAL literal"))
 			ELSE
 				a.tag := C.S("requires");
 				blocks.Add(A.NewAnnotation(C.Cat("requires: ", text^), a.line, a.col));
