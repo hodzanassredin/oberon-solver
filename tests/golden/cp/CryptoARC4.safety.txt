@@ -19,4 +19,4 @@
     UNKNOWN tests/cp_real/CryptoARC4.cp:78:7  INTEGER overflow in Cipher_Encrypt (line 71)
     FAIL    tests/cp_real/CryptoARC4.cp:78:7  array index out of bounds in Cipher_Encrypt (line 71)
   SKIPPED Cipher_InitKey: method calls are not supported (line 31)
-Total: 51 proved, 16 failed, 2 unknown
+Total: 53 proved, 16 failed, 2 unknown

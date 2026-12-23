@@ -184,6 +184,7 @@ MODULE ObvVc;
 		gBudgetMs*: INTEGER;
 		gDeadline*: LONGINT;
 		gGenDeadline: LONGINT;	(* построение условий — до 60% срока: остальное на решение *)
+		gInferDeadline: LONGINT;	(* вывод «result # NIL» (InferReturnFacts) — до 30% срока: CtlExcel9 — тысячи функций *)
 		gProcStart: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
@@ -235,8 +236,9 @@ MODULE ObvVc;
 	BEGIN
 		gBudgetMs := budgetS * 1000;
 		IF deadlineS > 0 THEN
-			gDeadline := Services.Ticks() + LONG(deadlineS) * 1000; gGenDeadline := Services.Ticks() + LONG(deadlineS) * 600
-		ELSE gDeadline := 0; gGenDeadline := 0
+			gDeadline := Services.Ticks() + LONG(deadlineS) * 1000; gGenDeadline := Services.Ticks() + LONG(deadlineS) * 600;
+			gInferDeadline := Services.Ticks() + LONG(deadlineS) * 300
+		ELSE gDeadline := 0; gGenDeadline := 0; gInferDeadline := 0
 		END
 	END SetBudget;
 
@@ -1212,6 +1214,8 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) AssertInvariantsOfValue (val: Value; env: Map; asm: Names; line, col: INTEGER;
 		assume: BOOLEAN), NEW;
 	PROCEDURE^ (v: Verifier) AssumeInvariantsOfValue (val: Value; env: Map; asm: Names), NEW;
+	PROCEDURE^ (v: Verifier) HavocMemory (env: Map; IN suffix: ARRAY OF CHAR), NEW;
+	PROCEDURE^ (v: Verifier) AddMemory (out: Map), NEW;
 	PROCEDURE^ (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	PROCEDURE^ (v: Verifier) ExecBlock (stmts: A.List; st: State): A.List, NEW;
 	PROCEDURE^ (v: Verifier) HavocMethodCall (callee: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
@@ -2283,6 +2287,44 @@ MODULE ObvVc;
 		RETURN val
 	END EvalArg;
 
+	PROCEDURE (v: Verifier) EvalSysVarArg (arg: A.Expr; t: T.Type; env: Map; asm: Names): Value, NEW;
+	(* Sm.SysVarArg > 0: значение на входе — свежее типа формального (содержимое по адресу неизвестно); выражения
+		внутри (обозначение d в SYSTEM.VAL(T, d), адрес и тег THISRECORD) вычисляются ради их проверок *)
+		VAR inner: A.Expr; c: A.CallExpr; i: INTEGER; x: Value;
+	BEGIN
+		IF Sm.SysVarArg(arg, inner) = 2 THEN x := v.Eval(inner, env, asm, Cx(TRUE))
+		ELSIF arg IS A.CallExpr THEN
+			c := arg(A.CallExpr);
+			FOR i := 0 TO c.args.len - 1 DO
+				IF ~((c.callee(A.Field).name^ = "VAL") & (i = 0)) THEN x := v.Eval(c.args.Get(i)(A.Expr), env, asm, Cx(TRUE)) END;
+				IF ~Ok() THEN RETURN Dummy() END
+			END
+		END;
+		IF ~Ok() THEN RETURN Dummy() END;
+		RETURN v.Fresh(t, v.Hint("sysarg", "_pre")^, NIL, NIL)
+	END EvalSysVarArg;
+
+	PROCEDURE (v: Verifier) HavocSysVarArg (st: State; arg: A.Expr; IN suffix: ARRAY OF CHAR): BOOLEAN, NEW;
+	(* после вызова: Sm.SysVarArg 1 — ничего, 2 — хавок всего корня d (или кучи), 3 — хавок кучи и памяти;
+		FALSE — arg обычное обозначение (запись — v.Write) *)
+		VAR k: INTEGER; inner: A.Expr; root: A.Ident; x: ANYPTR;
+	BEGIN
+		IF Sm.RootIdent(arg) # NIL THEN RETURN FALSE END;
+		k := Sm.SysVarArg(arg, inner);
+		IF k = 2 THEN
+			IF Sm.OnHeap(v.m, v.p, inner) THEN v.HavocHeap(st.env, Cat(v.p.name^, suffix, "", "", "")^, FALSE)
+			ELSE
+				root := Sm.RootIdent(inner); x := st.env.Get(root.name^);
+				IF (x # NIL) & (x IS Value) THEN st.env.Put(root.name^, v.Havoc(x(Value), v.Hint(root.name^, suffix)^)) END
+			END
+		ELSIF k = 3 THEN
+			v.HavocHeap(st.env, Cat(v.p.name^, suffix, "", "", "")^, FALSE);
+			x := st.env.Get(memoryVar);
+			IF (x # NIL) & (x IS Value) THEN st.env.Put(memoryVar, v.Havoc(x(Value), v.Hint("memory", suffix)^)) END
+		END;
+		RETURN k > 0
+	END HavocSysVarArg;
+
 	PROCEDURE (v: Verifier) ExecIndirectCall (calleeE: A.Expr; pt: T.Proc; args: A.List; env: Map; asm: Names;
 		line, col: INTEGER): Value, NEW;
 	(* exec_indirect_call: вызов через процедурную переменную — контракт её типа *)
@@ -2302,15 +2344,21 @@ MODULE ObvVc;
 		vals := A.NewList();
 		FOR i := 0 TO pt.params.len - 1 DO
 			f := pt.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
-			val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+			IF f.byVar & (Sm.RootIdent(arg) = NIL) & (Sm.SysVarArg(arg, e) > 0) THEN val := v.EvalSysVarArg(arg, f.type, env, asm)
+			ELSE
+				val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+				IF ~Ok() THEN RETURN Dummy() END;
+				IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN Dummy() END;
+				IF f.byVar & (Sm.RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN Dummy() END
+			END;
 			IF ~Ok() THEN RETURN Dummy() END;
-			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN Dummy() END;
-			IF f.byVar & (Sm.RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN Dummy() END;
 			vals.Add(val)
 		END;
 		fargs := A.NewList();
 		FOR i := 0 TO pt.params.len - 1 DO
-			IF pt.params.Get(i)(T.Param).byVar THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm)) ELSE fargs.Add(args.Get(i)) END
+			IF pt.params.Get(i)(T.Param).byVar & (Sm.RootIdent(args.Get(i)(A.Expr)) # NIL) THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm))
+			ELSE fargs.Add(args.Get(i))
+			END
 		END;
 		IF ~Ok() THEN RETURN Dummy() END;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), env, asm, line, col, TRUE) END;
@@ -2347,6 +2395,7 @@ MODULE ObvVc;
 		END;
 		v.HavocHeap(env, Cat(v.p.name^, "_post_ind", "", "", "")^, FALSE);
 		IF memory & env.Has(memoryVar) THEN env.Put(memoryVar, v.Havoc(Get(env, memoryVar), v.Hint("memory", "_post_ind")^)) END;
+		IF cpDialect THEN v.HavocMemory(env, "_post_ind") END;
 		FOR i := 0 TO names.len - 1 DO
 			IF env.Has(names.Get(i)^) THEN v.AddPointerFacts(Get(env, names.Get(i)^), env, FALSE, asm) END
 		END;
@@ -2358,7 +2407,7 @@ MODULE ObvVc;
 				lenOv := NIL; IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
 				fresh := v.Fresh(val.type, v.Hint(f.name^, "_post_ind")^, NIL, lenOv);
 				v.AddPointerFacts(fresh, env, FALSE, asm);
-				v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE);
+				IF ~v.HavocSysVarArg(st, fargs.Get(i)(A.Expr), "_post_ind") THEN v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE) END;
 				postEnv.Put(f.name^, fresh)
 			END;
 			IF ~Ok() THEN RETURN Dummy() END
@@ -3762,8 +3811,15 @@ MODULE ObvVc;
 	(* --- изменяемые переменные -------------------------------------------- *)
 
 	PROCEDURE (v: Verifier) WriteName (target: A.Expr; out: Map), NEW;
-		VAR root: A.Ident; hk: Names; i: INTEGER;
+		VAR root: A.Ident; hk: Names; i: INTEGER; inner: A.Expr;
 	BEGIN
+		IF Sm.RootIdent(target) = NIL THEN	(* Sm.SysVarArg: NIL, SYSTEM.VAL(T, d), THISRECORD *)
+			CASE Sm.SysVarArg(target, inner) OF
+			| 2: target := inner
+			| 3: hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END; out.Put(memoryVar, NIL); RETURN
+			ELSE RETURN
+			END
+		END;
 		IF Sm.OnHeap(v.m, v.p, target) THEN
 			hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END;
 			RETURN
@@ -3803,6 +3859,7 @@ MODULE ObvVc;
 		C.InclKeys(out, v.m.importedVars);
 		v.AddHeap(out);
 		IF mem THEN out.Put(memoryVar, NIL) END;
+		IF cpDialect THEN v.AddMemory(out) END;
 		FOR i := 0 TO MIN(pt.params.len, args.len) - 1 DO
 			IF pt.params.Get(i)(T.Param).byVar THEN v.WriteName(args.Get(i)(A.Expr), out) END
 		END;
@@ -3816,7 +3873,7 @@ MODULE ObvVc;
 			C.InclKeys(out, v.m.importedVars); v.AddHeap(out);
 			IF cpDialect & (callee.opaque OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
-				C.InclKeys(out, v.m.globals)	(* обратный вызов модуля, ср. HavocImportedState *)
+				C.InclKeys(out, v.m.globals); v.AddMemory(out)	(* обратный вызов модуля и память, ср. HavocImportedState *)
 			END;
 			IF callee.opaque THEN
 				FOR i := 0 TO args.len - 1 DO
@@ -3840,7 +3897,7 @@ MODULE ObvVc;
 			IF ~((e.callee IS A.Ident) & mv.v.m.procs.Has(e.callee(A.Ident).name^)) THEN
 				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN
 				ELSIF cpDialect & (e.callee IS A.Field) THEN	(* метод без привязки: MethodInExpr *)
-					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddHeap(mv.out);
+					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddHeap(mv.out); mv.v.AddMemory(mv.out);
 					IF Sm.RootIdent(e.callee(A.Field).base) # NIL THEN mv.v.WriteName(e.callee(A.Field).base, mv.out) END;
 					FOR i := 0 TO e.args.len - 1 DO
 						IF Sm.RootIdent(e.args.Get(i)(A.Expr)) # NIL THEN mv.v.WriteName(e.args.Get(i)(A.Expr), mv.out) END
@@ -3854,7 +3911,7 @@ MODULE ObvVc;
 				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.AddHeap(mv.out) END;
 				IF callee.isImported & cpDialect & (callee.opaque OR (callee.contract # NIL)
 					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
-					C.InclKeys(mv.out, mv.v.m.globals)
+					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out)
 				END;
 				C.InclKeys(mv.out, callee.modified);
 				IF callee.writesMemory THEN mv.out.Put(memoryVar, NIL) END;
@@ -3889,7 +3946,7 @@ MODULE ObvVc;
 					callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
 					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out) END
 				ELSIF cpDialect & (s.callee IS A.Field) THEN	(* метод без привязки: HavocMethodCall *)
-					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals); v.AddHeap(out);
+					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals); v.AddHeap(out); v.AddMemory(out);
 					IF Sm.RootIdent(s.callee(A.Field).base) # NIL THEN v.WriteName(s.callee(A.Field).base, out) END;
 					FOR j := 0 TO s.args.len - 1 DO
 						IF Sm.RootIdent(s.args.Get(j)(A.Expr)) # NIL THEN v.WriteName(s.args.Get(j)(A.Expr), out) END
@@ -4240,6 +4297,30 @@ MODULE ObvVc;
 		RETURN NIL
 	END RootIdent;
 
+	PROCEDURE (v: Verifier) HavocMemory (env: Map; IN suffix: ARRAY OF CHAR), NEW;
+	(* чужой код мог писать по любому адресу: память SYSTEM (GET/PUT) и переменные, чей адрес брался SYSTEM.ADR
+		(буфер внешнего read: ADR 0012 п. 39) *)
+		VAR x: ANYPTR; i: INTEGER; k: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+	BEGIN
+		x := env.Get(memoryVar);
+		IF (x # NIL) & (x IS Value) THEN env.Put(memoryVar, v.Havoc(x(Value), v.Hint("memory", suffix)^)) END;
+		IF v.m.adrTaken # NIL THEN
+			FOR i := 0 TO v.m.adrTaken.Slots() - 1 DO
+				IF v.m.adrTaken.At(i, k, v2, x2) THEN
+					x := env.Get(k^);
+					IF (x # NIL) & (x IS Value) & ~(x IS HeapVal) & ~(x IS MemVal) THEN env.Put(k^, v.Havoc(x(Value), v.Hint(k^, suffix)^)) END
+				END
+			END
+		END
+	END HavocMemory;
+
+	PROCEDURE (v: Verifier) AddMemory (out: Map), NEW;
+	(* рамка цикла: то, что забывает HavocMemory *)
+	BEGIN
+		out.Put(memoryVar, NIL);
+		IF v.m.adrTaken # NIL THEN C.InclKeys(out, v.m.adrTaken) END
+	END AddMemory;
+
 	PROCEDURE (v: Verifier) HavocImportedState (env: Map; callee: C.ProcInfo), NEW;
 	(* _havoc_imported_state *)
 		VAR n: Names; i: INTEGER; x: ANYPTR;
@@ -4257,7 +4338,8 @@ MODULE ObvVc;
 				x := env.Get(n.Get(i)^);
 				IF (x # NIL) & (x IS Value) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 			END;
-			v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE)
+			v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE);
+			v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^)	(* буфер через SYSTEM.ADR (п. 39) *)
 		ELSE v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE)
 		END
 	END HavocImportedState;
@@ -4280,7 +4362,8 @@ MODULE ObvVc;
 					val := v.Eval(arg, env, asm, Cx(TRUE));
 					IF ~Ok() THEN RETURN NIL END;
 					root := RootIdent(arg);
-					IF (root # NIL) & env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
+					IF (root = NIL) & v.HavocSysVarArg(st, arg, Cat("_post_", callee.name^, "", "", "")^) THEN
+					ELSIF (root # NIL) & env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
 						fresh := v.Havoc(val, Cat(v.p.name^, "_post_", callee.name^, "", "")^);
 						v.Write(st, arg, fresh, TRUE);
 						IF ~Ok() THEN RETURN NIL END
@@ -4295,15 +4378,19 @@ MODULE ObvVc;
 		vals := A.NewList();
 		FOR i := 0 TO callee.params.len - 1 DO
 			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
-			val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+			IF f.byVar & (RootIdent(arg) = NIL) & (Sm.SysVarArg(arg, req) > 0) THEN val := v.EvalSysVarArg(arg, f.type, env, asm)
+			ELSE
+				val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
+				IF ~Ok() THEN RETURN NIL END;
+				IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN NIL END;
+				IF f.byVar & (RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN NIL END
+			END;
 			IF ~Ok() THEN RETURN NIL END;
-			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN NIL END;
-			IF f.byVar & (RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN NIL END;
 			vals.Add(val)
 		END;
 		fargs := A.NewList();
 		FOR i := 0 TO callee.params.len - 1 DO
-			IF callee.params.Get(i)(T.Param).byVar THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm))
+			IF callee.params.Get(i)(T.Param).byVar & (RootIdent(args.Get(i)(A.Expr)) # NIL) THEN fargs.Add(v.Freeze(args.Get(i)(A.Expr), env, asm))
 			ELSE fargs.Add(args.Get(i))
 			END
 		END;
@@ -4331,7 +4418,9 @@ MODULE ObvVc;
 				lenOv := NIL; IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
 				fresh := v.Fresh(val.type, v.Hint(f.name^, Cat("_post_", callee.name^, "", "", "")^)^, NIL, lenOv);
 				v.AddPointerFacts(fresh, env, FALSE, asm);
-				v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE);
+				IF ~v.HavocSysVarArg(st, fargs.Get(i)(A.Expr), Cat("_post_", callee.name^, "", "", "")^) THEN
+					v.Write(st, fargs.Get(i)(A.Expr), fresh, TRUE)
+				END;
 				IF ~Ok() THEN RETURN NIL END;
 				postEnv.Put(f.name^, fresh)
 			END
@@ -4392,7 +4481,7 @@ MODULE ObvVc;
 			x := st.env.Get(n.Get(i)^);
 			IF (x # NIL) & (x IS Value) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
-		v.HavocHeap(st.env, hint^, FALSE);
+		v.HavocHeap(st.env, hint^, FALSE); v.HavocMemory(st.env, "_post_method");
 		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^))
 	END HavocMethodCall;
 
@@ -6232,6 +6321,7 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO m.procOrder.len - 1 DO
 			x := m.procs.Get(m.procOrder.Get(i)^);
+			IF (gInferDeadline > 0) & (Services.Ticks() > gInferDeadline) THEN x := NIL END;	(* срок: остальные без факта (честно) *)
 			IF x # NIL THEN
 				p := x(C.ProcInfo);
 				IF (p.parent = NIL) & (p.ret # NIL) & (p.ret IS T.Pointer) & (StatementCount(p.body) <= returnFactMaxSize) THEN

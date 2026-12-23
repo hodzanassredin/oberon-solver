@@ -1,0 +1,15 @@
+module CpUnionStub
+pure clause P 11 check: (u.y = 0) (mentions local(s) u)
+import L stub
+type L.Rec = RECORD CpSysLib.Rec a: INTEGER; b: INTEGER; END
+type L.U = RECORD CpSysLib.U END
+proc P [exported] [entry]
+  local u: CpSysLib.U
+  modifies: 
+  assert 11:3 check
+proc L.Read [imported]
+  param VAR r: CpSysLib.Rec
+  result: INTEGER
+proc L.Time [imported]
+  param VAR t: INTEGER
+  result: INTEGER

@@ -1,0 +1,206 @@
+{
+ "file": "examples/cp/MethodBind.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "A_Set",
+   "status": "proved",
+   "line": 13,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "A_Set",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "C_Set",
+   "status": "proved",
+   "line": 18,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "C_Set",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Base_Get",
+   "status": "proved",
+   "line": 23,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "SetA",
+   "status": "proved",
+   "line": 31,
+   "col": 4,
+   "label": "precondition #1 of A_Set"
+  },
+  {
+   "proc": "SetA",
+   "status": "proved",
+   "line": 31,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetA",
+   "status": "proved",
+   "line": 31,
+   "col": 13,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetA",
+   "status": "proved",
+   "line": 31,
+   "col": 4,
+   "label": "precondition #1 of A_Set"
+  },
+  {
+   "proc": "SetA",
+   "status": "proved",
+   "line": 31,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetA",
+   "status": "failed",
+   "line": 31,
+   "col": 13,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetB",
+   "status": "proved",
+   "line": 37,
+   "col": 4,
+   "label": "precondition #1 of A_Set"
+  },
+  {
+   "proc": "SetB",
+   "status": "proved",
+   "line": 37,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetB",
+   "status": "proved",
+   "line": 37,
+   "col": 13,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetB",
+   "status": "proved",
+   "line": 37,
+   "col": 4,
+   "label": "precondition #1 of A_Set"
+  },
+  {
+   "proc": "SetB",
+   "status": "proved",
+   "line": 37,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetB",
+   "status": "failed",
+   "line": 37,
+   "col": 13,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 42,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 6,
+   "label": "precondition #1 of C_Set"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 18,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 6,
+   "label": "precondition #1 of C_Set"
+  },
+  {
+   "proc": "SetF",
+   "status": "proved",
+   "line": 43,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "failed",
+   "line": 43,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetF",
+   "status": "failed",
+   "line": 43,
+   "col": 18,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

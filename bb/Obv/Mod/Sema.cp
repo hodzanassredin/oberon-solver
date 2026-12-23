@@ -65,7 +65,8 @@ MODULE ObvSema;
 			moduleInvariants*, globalInvariants*: A.List;
 			objectInvariants*: A.List;
 			privateFields*: A.List;
-			ghostOwners*: A.List
+			ghostOwners*: A.List;
+			adrTaken*: Map	(** --dialect cp: переменные (не куча), чей адрес берётся SYSTEM.ADR — их может писать чужой код (п. 39) *)
 		END;
 
 		IsProc = POINTER TO RECORD (ObvScopes.IsProc) names: Map END;
@@ -73,6 +74,7 @@ MODULE ObvSema;
 			m: ModuleInfo; proc: C.ProcInfo; out: Map
 		END;
 		GhostUse = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
+		AdrVis = POINTER TO RECORD (ObvScopes.Visitor) m: ModuleInfo; proc: C.ProcInfo; out: Map END;
 
 	(* --- общее --------------------------------------------------------- *)
 
@@ -123,6 +125,30 @@ MODULE ObvSema;
 		IF e IS A.Ident THEN RETURN e(A.Ident) END;
 		RETURN NIL
 	END RootIdent;
+
+	PROCEDURE SysVarArg* (e: A.Expr; OUT inner: A.Expr): INTEGER;
+	(** --dialect cp: фактический VAR-параметр импортной процедуры или вызова через процедурную переменную, что не
+		обозначение (ADR 0012 п. 35): 1 — NIL (флаг [nil]: писать некуда), 2 — SYSTEM.VAL(T, d) с обозначением d (пишет
+		d — хавок всего корня d), 3 — SYSTEM.THISRECORD(…) или SYSTEM.VAL от не-обозначения (пишет память по адресу —
+		хавок кучи и памяти); 0 — иное (ошибка). *)
+		VAR c: A.CallExpr; n: Str;
+	BEGIN
+		inner := NIL;
+		IF ~C.cpDialect THEN RETURN 0 END;
+		IF e IS A.NilLit THEN RETURN 1 END;
+		IF ~(e IS A.CallExpr) THEN RETURN 0 END;
+		c := e(A.CallExpr);
+		IF ~((c.callee IS A.Field) & (c.callee(A.Field).base IS A.Ident) & (c.callee(A.Field).base(A.Ident).name^ = "SYSTEM")) THEN
+			RETURN 0
+		END;
+		n := c.callee(A.Field).name;
+		IF n^ = "THISRECORD" THEN RETURN 3 END;
+		IF (n^ = "VAL") & (c.args.len = 2) THEN
+			IF RootIdent(c.args.Get(1)(A.Expr)) # NIL THEN inner := c.args.Get(1)(A.Expr); RETURN 2 END;
+			RETURN 3
+		END;
+		RETURN 0
+	END SysVarArg;
 
 	(* --- слой аннотаций, призрачные поля -------------------------------- *)
 
@@ -875,6 +901,23 @@ MODULE ObvSema;
 		T.FailB(C.Msg("undefined procedure ", name, ""), line, col); RETURN NIL
 	END ResolveProcName;
 
+	PROCEDURE (v: AdrVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	(* SYSTEM.ADR(d), d — обозначение не в куче: корень d *)
+		VAR c: A.CallExpr; d: A.Expr; root: A.Ident; heap: BOOLEAN; saved: ObvErrors.Error;
+	BEGIN
+		IF ~(e IS A.CallExpr) THEN RETURN END;
+		c := e(A.CallExpr);
+		IF (c.callee IS A.Field) & (c.callee(A.Field).base IS A.Ident) & (c.callee(A.Field).base(A.Ident).name^ = "SYSTEM")
+			& (c.callee(A.Field).name^ = "ADR") & (c.args.len >= 1) THEN
+			d := c.args.Get(0)(A.Expr); root := RootIdent(d);
+			IF root # NIL THEN
+				heap := FALSE;
+				IF v.proc # NIL THEN saved := T.err; heap := OnHeap(v.m, v.proc, d); T.SetErr(saved) END;
+				IF ~heap THEN v.out.Put(root.name^, NIL) END
+			END
+		END
+	END Visit;
+
 	PROCEDURE (v: Escapes) Visit- (e: A.Expr; isCallee: BOOLEAN);
 		VAR x: ANYPTR;
 	BEGIN
@@ -897,7 +940,9 @@ MODULE ObvSema;
 	END AddNew;
 
 	PROCEDURE ComputeEffects* (m: ModuleInfo);
-		VAR own: A.Names; direct, edges, varGlobal, modified: Map; directMemory, directHeap, importedNames, escaping: Map;
+		CONST callback = "$callback";	(* узел «чужой код зовёт обратно любую процедуру верхнего уровня»: одно ребро
+			вместо рёбер ко всем процедурам (CtlExcel9 — 7176 методов: n² рёбер, анализ не заканчивался) *)
+		VAR own, nodes: A.Names; adr: AdrVis; sysImp: BOOLEAN; direct, edges, varGlobal, modified: Map; directMemory, directHeap, importedNames, escaping: Map;
 			i, j: INTEGER; pname: Str; p: C.ProcInfo; esc: Escapes; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
 			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur: Map; ks: A.Names;
 
@@ -920,6 +965,16 @@ MODULE ObvSema;
 		BEGIN
 			RETURN m.globals.Has(name) OR m.procs.Get(pn^)(C.ProcInfo).outer.Has(name)
 		END Shared;
+
+		PROCEDURE InclAdr (dst: Map);
+		(* глобальные под SYSTEM.ADR: адрес мог уйти чужому коду *)
+			VAR q: INTEGER; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+		BEGIN
+			IF m.adrTaken = NIL THEN RETURN END;
+			FOR q := 0 TO m.adrTaken.Slots() - 1 DO
+				IF m.adrTaken.At(q, k2, v2, x2) & m.globals.Has(k2^) THEN dst.Put(k2^, NIL) END
+			END
+		END InclAdr;
 
 		PROCEDURE ProcOf (pn: Str): C.ProcInfo;
 		BEGIN
@@ -953,18 +1008,27 @@ MODULE ObvSema;
 			IF heap THEN C.Incl(directHeap, pn) END
 		END NoteWrite;
 
+		PROCEDURE NoteSysVarArg (pn: Str; actual: A.Expr): BOOLEAN;
+		(* SysVarArg: NIL — ничего, VAL(T, d) — запись d, THISRECORD — память и куча *)
+			VAR inner: A.Expr;
+		BEGIN
+			CASE SysVarArg(actual, inner) OF
+			| 0: RETURN FALSE
+			| 1:
+			| 2: NoteWrite(pn, inner)
+			| 3: C.Incl(directMemory, pn); C.Incl(directHeap, pn)
+			END;
+			RETURN TRUE
+		END NoteSysVarArg;
+
 		PROCEDURE NoteMethod (pn: Str; args: A.List);
 		(* --dialect cp: вызов метода без статической привязки — любая процедура модуля (переопределение),
 			импортные переменные, куча и все аргументы-переменные (VAR неизвестен) *)
 			VAR q: INTEGER; actual: A.Expr; saved: ObvErrors.Error; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
 		BEGIN
-			FOR q := 0 TO m.procs.Slots() - 1 DO
-				IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
-					SetAt(edges, pn).Put(k2^, NIL)
-				END
-			END;
-			C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn);
-			InclWritable(SetAt(direct, pn));	(* экспорт * пишут и другие модули *)
+			SetAt(edges, pn).Put(callback, NIL);	(* все процедуры верхнего уровня — через узел callback *)
+			C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); IF sysImp THEN C.Incl(directMemory, pn) END;
+			InclWritable(SetAt(direct, pn)); InclAdr(SetAt(direct, pn));	(* экспорт * пишут и другие модули *)
 			FOR q := 0 TO args.len - 1 DO
 				actual := args.Get(q)(A.Expr);
 				IF RootIdent(actual) # NIL THEN saved := T.err; NoteWrite(pn, actual); T.SetErr(saved) END
@@ -979,12 +1043,9 @@ MODULE ObvSema;
 			IF ~C.cpDialect OR ~callee.opaque & (callee.contract # NIL)
 				& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)) THEN RETURN
 			END;
-			FOR q := 0 TO m.procs.Slots() - 1 DO
-				IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
-					SetAt(edges, pn).Put(k2^, NIL)
-				END
-			END;
-			InclWritable(SetAt(direct, pn))	(* экспорт *; прочие свои глобальные — через рёбра выше *)
+			SetAt(edges, pn).Put(callback, NIL);	(* все процедуры верхнего уровня — через узел callback *)
+			InclWritable(SetAt(direct, pn));	(* экспорт *; прочие свои глобальные — через рёбра выше *)
+			IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn))	(* память SYSTEM, переменные под SYSTEM.ADR (ADR 0012 п. 39) *)
 		END NoteCallback;
 
 		PROCEDURE NoteIndirect (pn: Str; pt: T.Proc; args: A.List; line, col: INTEGER);
@@ -999,19 +1060,18 @@ MODULE ObvSema;
 			END;
 			C.InclKeys(SetAt(direct, pn), importedNames);
 			C.Incl(directHeap, pn);
-			IF C.cpDialect THEN	(* как ObvVc.ExecIndirectCall: процедура другого модуля, обратные вызовы, экспорт * *)
-				InclWritable(SetAt(direct, pn));
-				FOR q := 0 TO m.procs.Slots() - 1 DO
-					IF m.procs.At(q, k2, v2, x2) & (v2 IS C.ProcInfo) & ~v2(C.ProcInfo).isImported & (ProcOf(C.S(k2^)).parent = NIL) THEN
-						SetAt(edges, pn).Put(k2^, NIL)
-					END
-				END
+			IF C.cpDialect THEN	(* как ObvVc.ExecIndirectCall: процедура другого модуля, обратные вызовы, экспорт *, память *)
+				InclWritable(SetAt(direct, pn)); IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn));
+				SetAt(edges, pn).Put(callback, NIL)	(* все процедуры верхнего уровня — через узел callback *)
 			END;
 			FOR q := 0 TO args.len - 1 DO
 				formal := pt.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
 				IF formal.byVar THEN
-					IF RootIdent(actual) = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;
-					NoteWrite(pn, actual); IF ~Ok() THEN RETURN END
+					IF RootIdent(actual) = NIL THEN
+						IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
+						IF ~Ok() THEN RETURN END
+					ELSE NoteWrite(pn, actual); IF ~Ok() THEN RETURN END
+					END
 				END
 			END
 		END NoteIndirect;
@@ -1039,7 +1099,10 @@ MODULE ObvSema;
 			END;
 			FOR q := 0 TO args.len - 1 DO
 				formal := callee.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
-				IF formal.byVar THEN
+				IF formal.byVar & (RootIdent(actual) = NIL) & callee.isImported THEN
+					IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
+					IF ~Ok() THEN RETURN END
+				ELSIF formal.byVar THEN
 					root := RootIdent(actual);
 					IF root = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;
 					heap := OnHeap(m, ProcOf(pn), actual); IF ~Ok() THEN RETURN END;
@@ -1174,11 +1237,11 @@ MODULE ObvSema;
 			res := C.NewSet(); C.InclKeys(res, seed);
 			REPEAT
 				ch := FALSE;
-				FOR q := 0 TO own.len - 1 DO
-					IF ~res.Has(own.Get(q)^) THEN
-						es := C.Keys(SetAt(edges, own.Get(q)));
+				FOR q := 0 TO nodes.len - 1 DO
+					IF ~res.Has(nodes.Get(q)^) THEN
+						es := C.Keys(SetAt(edges, nodes.Get(q)));
 						FOR r := 0 TO es.len - 1 DO
-							IF res.Has(es.Get(r)^) & ~res.Has(own.Get(q)^) THEN C.Incl(res, own.Get(q)); ch := TRUE END
+							IF res.Has(es.Get(r)^) & ~res.Has(nodes.Get(q)^) THEN C.Incl(res, nodes.Get(q)); ch := TRUE END
 						END
 					END
 				END
@@ -1195,6 +1258,11 @@ MODULE ObvSema;
 		FOR i := 0 TO own.len - 1 DO
 			direct.Put(own.Get(i)^, C.NewSet()); edges.Put(own.Get(i)^, C.NewSet()); varGlobal.Put(own.Get(i)^, C.NewSet())
 		END;
+		nodes := A.NewNames(); FOR i := 0 TO own.len - 1 DO nodes.Add(own.Get(i)) END; nodes.Add(C.S(callback));
+		direct.Put(callback, C.NewSet()); edges.Put(callback, C.NewSet()); varGlobal.Put(callback, C.NewSet());
+		FOR i := 0 TO own.len - 1 DO
+			IF ProcOf(own.Get(i)).parent = NIL THEN SetAt(edges, C.S(callback)).Put(own.Get(i)^, NIL) END
+		END;
 		directMemory := C.NewSet(); directHeap := C.NewSet();
 		importedNames := C.NewSet(); C.InclKeys(importedNames, m.importedVars);
 		escaping := C.NewSet();
@@ -1203,6 +1271,13 @@ MODULE ObvSema;
 			esc.proc := ProcOf(own.Get(i)); ObvScopes.VisitStmtExprs(esc.proc.body, esc)
 		END;
 		esc.proc := NIL; ObvScopes.VisitStmtExprs(m.moduleBody.body, esc);
+		sysImp := m.imports.Index("SYSTEM") >= 0;	(* память SYSTEM есть только у модуля с IMPORT SYSTEM *)
+		NEW(adr); adr.m := m; adr.out := C.NewSet();
+		IF C.cpDialect THEN
+			FOR i := 0 TO own.len - 1 DO adr.proc := ProcOf(own.Get(i)); ObvScopes.VisitStmtExprs(adr.proc.body, adr) END;
+			adr.proc := NIL; ObvScopes.VisitStmtExprs(m.moduleBody.body, adr)
+		END;
+		m.adrTaken := adr.out;
 		FOR i := 0 TO escaping.Slots() - 1 DO
 			IF escaping.At(i, key, v, x) THEN m.procs.Get(key^)(C.ProcInfo).escapes := TRUE END
 		END;
@@ -1211,18 +1286,20 @@ MODULE ObvSema;
 		END;
 		FOR i := 0 TO own.len - 1 DO
 			cur := SetAt(edges, own.Get(i)); eset := C.NewSet();
-			FOR j := 0 TO cur.Slots() - 1 DO IF cur.At(j, key, v, x) & m.procs.Has(key^) THEN eset.Put(key^, NIL) END END;
+			FOR j := 0 TO cur.Slots() - 1 DO
+				IF cur.At(j, key, v, x) & (m.procs.Has(key^) OR (key^ = callback)) THEN eset.Put(key^, NIL) END
+			END;
 			edges.Put(own.Get(i)^, eset)
 		END;
 		modified := ObvMap.New();
-		FOR i := 0 TO own.len - 1 DO
-			mset := C.NewSet(); C.InclKeys(mset, SetAt(direct, own.Get(i))); C.InclKeys(mset, SetAt(varGlobal, own.Get(i)));
-			modified.Put(own.Get(i)^, mset)
+		FOR i := 0 TO nodes.len - 1 DO
+			mset := C.NewSet(); C.InclKeys(mset, SetAt(direct, nodes.Get(i))); C.InclKeys(mset, SetAt(varGlobal, nodes.Get(i)));
+			modified.Put(nodes.Get(i)^, mset)
 		END;
 		REPEAT
 			changed := FALSE;
-			FOR i := 0 TO own.len - 1 DO
-				pname := own.Get(i); ks := C.Keys(SetAt(edges, pname));
+			FOR i := 0 TO nodes.len - 1 DO
+				pname := nodes.Get(i); ks := C.Keys(SetAt(edges, pname));
 				FOR j := 0 TO ks.len - 1 DO
 					cur := SetAt(modified, ks.Get(j)); mset := SetAt(modified, pname);
 					IF AddNew(mset, cur) THEN changed := TRUE END
@@ -1366,9 +1443,13 @@ MODULE ObvSema;
 			C.constTypes := baseTypes; cv := C.ConstEval(cd.expr, merged); C.constTypes := NIL; IF ~Ok() THEN RETURN NIL END;
 			localConsts.Put(cd.name^, cv)
 		END;
-		merged := ObvScopes.CopyMap(baseConsts);
-		FOR i := 0 TO localConsts.Slots() - 1 DO IF localConsts.At(i, key, v, x) THEN merged.Put(key^, v) END END;
-		localTypes := ObvScopes.CopyMap(baseTypes);
+		(* без своих констант и типов — общие карты объемлющей области (копия на каждую процедуру — n²: CtlExcel9) *)
+		IF pd.consts.len = 0 THEN merged := baseConsts
+		ELSE
+			merged := ObvScopes.CopyMap(baseConsts);
+			FOR i := 0 TO localConsts.Slots() - 1 DO IF localConsts.At(i, key, v, x) THEN merged.Put(key^, v) END END
+		END;
+		IF pd.types.len = 0 THEN localTypes := baseTypes ELSE localTypes := ObvScopes.CopyMap(baseTypes) END;
 		FOR i := 0 TO pd.types.len - 1 DO
 			td := pd.types.Get(i)(A.TypeDecl);
 			IF localNames.Has(td.name^) OR C.Reserved(td.name^) THEN
@@ -1669,12 +1750,17 @@ MODULE ObvSema;
 					END
 				END;
 				IF ~Ok() THEN RETURN END;
-				allowedGlobals := C.NewSet(); C.InclKeys(allowedGlobals, globals); C.InclKeys(allowedGlobals, p.outer);
-				C.InclKeys(allowedGlobals, importedVars);
-				locals := C.NewSet(); C.InclKeys(locals, p.locals);
-				IF pd.renameMap # NIL THEN rename := pd.renameMap(Map) ELSE rename := NIL END;
-				p.contract := C.BuildContract(p.name, pd.annotations, p.params, allowedGlobals, p.consts, locals, p.ret # NIL,
-					TypeNames(p.types), system, spec, rename);
+				IF pd.annotations.len = 0 THEN	(* контракт пуст; множества имён на каждую процедуру — n² (CtlExcel9) *)
+					p.contract := C.BuildContract(p.name, pd.annotations, p.params, C.NewSet(), p.consts, C.NewSet(), p.ret # NIL,
+						C.NewSet(), system, spec, NIL)
+				ELSE
+					allowedGlobals := C.NewSet(); C.InclKeys(allowedGlobals, globals); C.InclKeys(allowedGlobals, p.outer);
+					C.InclKeys(allowedGlobals, importedVars);
+					locals := C.NewSet(); C.InclKeys(locals, p.locals);
+					IF pd.renameMap # NIL THEN rename := pd.renameMap(Map) ELSE rename := NIL END;
+					p.contract := C.BuildContract(p.name, pd.annotations, p.params, allowedGlobals, p.consts, locals, p.ret # NIL,
+						TypeNames(p.types), system, spec, rename)
+				END;
 				IF ~Ok() THEN RETURN END
 			END
 		END;

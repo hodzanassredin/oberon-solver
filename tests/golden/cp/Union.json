@@ -1,0 +1,14 @@
+{
+ "file": "examples/cp/Union.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 7,
+   "col": 22
+  }
+ ]
+}

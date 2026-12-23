@@ -15,6 +15,7 @@ MODULE ObvScopes;
 			parent*: Str	(** NIL: процедура верхнего уровня *)
 		END;
 		IsProc* = POINTER TO ABSTRACT RECORD END;
+		Taken = POINTER TO RECORD m: ObvMap.Map; up: Taken END;	(* занятые имена: слои цепочки объемлющих *)
 
 	VAR counter: INTEGER;
 
@@ -142,7 +143,21 @@ MODULE ObvScopes;
 
 	(* --- подъём вложенных процедур ------------------------------------- *)
 
-	PROCEDURE Fresh (IN name: ARRAY OF CHAR; taken: ObvMap.Map): Str;
+	PROCEDURE (t: Taken) Has (IN name: ARRAY OF CHAR): BOOLEAN, NEW;
+		VAR q: Taken;
+	BEGIN
+		q := t;
+		WHILE q # NIL DO IF q.m.Has(name) THEN RETURN TRUE END; q := q.up END;
+		RETURN FALSE
+	END Has;
+
+	PROCEDURE NewTaken (up: Taken; m: ObvMap.Map): Taken;
+		VAR t: Taken;
+	BEGIN
+		NEW(t); t.up := up; t.m := m; RETURN t
+	END NewTaken;
+
+	PROCEDURE Fresh (IN name: ARRAY OF CHAR; taken: Taken): Str;
 		VAR b: ObvStr.Builder; c: Str;
 	BEGIN
 		REPEAT
@@ -152,8 +167,8 @@ MODULE ObvScopes;
 		RETURN c
 	END Fresh;
 
-	PROCEDURE Lift (pd: A.ProcDecl; internal: Str; outerMap, taken: ObvMap.Map; parent: Str; out: A.List);
-		VAR localMap, chainTaken, ownMap, rm: ObvMap.Map; own: A.Names; i: INTEGER; name, new: Str;
+	PROCEDURE Lift (pd: A.ProcDecl; internal: Str; outerMap: ObvMap.Map; taken: Taken; parent: Str; out: A.List);
+		VAR localMap, ownMap, rm: ObvMap.Map; chainTaken: Taken; own: A.Names; i: INTEGER; name, new: Str;
 			nested: A.List; n: A.ProcDecl; b: ObvStr.Builder; lf: Lifted;
 			key: ObvMap.Key; v: ANYPTR; x: LONGINT;
 			prm: A.Param; cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl;
@@ -164,13 +179,13 @@ MODULE ObvScopes;
 		FOR i := 0 TO pd.consts.len - 1 DO own.Add(pd.consts.Get(i)(A.ConstDecl).name) END;
 		FOR i := 0 TO pd.types.len - 1 DO own.Add(pd.types.Get(i)(A.TypeDecl).name) END;
 		FOR i := 0 TO pd.vars.len - 1 DO own.Add(pd.vars.Get(i)(A.VarDecl).name) END;
-		chainTaken := CopyMap(taken);
+		chainTaken := NewTaken(taken, ObvMap.New());	(* слой поверх объемлющих: копия имён модуля на каждую процедуру — n² (CtlExcel9) *)
 		ownMap := ObvMap.New();
 		FOR i := 0 TO own.len - 1 DO
 			name := own.Get(i);
 			IF ~ownMap.Has(name^) THEN
 				IF chainTaken.Has(name^) THEN new := Fresh(name^, chainTaken) ELSE new := name END;
-				ownMap.Put(name^, T.Box(new)); chainTaken.Put(new^, NIL)
+				ownMap.Put(name^, T.Box(new)); chainTaken.m.Put(new^, NIL)
 			END
 		END;
 		FOR i := 0 TO ownMap.Slots() - 1 DO
@@ -215,7 +230,7 @@ MODULE ObvScopes;
 		out := A.NewList(); counter := 0;
 		FOR i := 0 TO procs.len - 1 DO
 			pd := procs.Get(i)(A.ProcDecl);
-			Lift(pd, pd.name, ObvMap.New(), moduleNames, NIL, out)
+			Lift(pd, pd.name, ObvMap.New(), NewTaken(NIL, moduleNames), NIL, out)
 		END;
 		RETURN out
 	END LiftProcedures;

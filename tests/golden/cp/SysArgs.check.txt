@@ -1,0 +1,1 @@
+examples/cp/SysArgs.cp:12:30: error: unknown type 'L.Rec'

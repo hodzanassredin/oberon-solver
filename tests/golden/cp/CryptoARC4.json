@@ -277,6 +277,13 @@
    "line": 78,
    "col": 7,
    "label": "precondition #1 of Cipher_Encrypt"
+  },
+  {
+   "proc": "NewCipher",
+   "status": "proved",
+   "line": 85,
+   "col": 11,
+   "label": "precondition #1 of Cipher_Init"
   }
  ],
  "errors": []

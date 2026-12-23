@@ -1,0 +1,9 @@
+DEFINITION CpSysLib;
+  (* Заглушка для examples/cp/SysArgs.cp (ADR 0012 п. 35): процедуры «внешней библиотеки» с VAR-параметрами
+     без контракта — фактический параметр NIL, SYSTEM.VAL(T, x), SYSTEM.THISRECORD(…). *)
+  TYPE
+    Rec = RECORD a, b: INTEGER END;
+    U = RECORD [ union ] x, y: INTEGER END;  (* как WinApi: поля перекрываются — в заглушке запись без полей *)
+  PROCEDURE Read (VAR r: Rec): INTEGER;
+  PROCEDURE Time (VAR t: INTEGER): INTEGER;
+END CpSysLib.

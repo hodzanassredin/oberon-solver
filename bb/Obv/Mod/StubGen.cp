@@ -7,8 +7,9 @@ MODULE ObvStubGen;
 
 	ROOT — дерево BlackBox (только чтение). Модуль ищется по правилу BlackBox: первое слово имени —
 	подсистема (TextModels -> Text/Mod/Models.cp), имя из одного слова — System; варианты Mod64, затем Mod
-	(ModActive/Mod64Active — если в Mod нет). Заглушка — только экспорт: CONST, TYPE (поля записей без
-	метки экспорта выброшены), VAR, заголовки процедур (методы — псевдопроцедуры T_M(приёмник; …),
+	(ModActive/Mod64Active — если в Mod нет). Заглушка: CONST (все, и TRUE/FALSE модуля), TYPE (все — на закрытые
+	ссылаются экспортные заголовки; поля записей без метки экспорта выброшены; флаг [union] остаётся — ADR 0012
+	п. 34), экспортные VAR, заголовки процедур (методы — псевдопроцедуры T_M(приёмник; …),
 	без [code] и опережающих объявлений). Контрактов нет. Существующий файл перезаписывается, только если
 	он сам сгенерирован (содержит "cp_stubgen.py"). Сообщения (как stderr Python) — в RESULT. *)
 
@@ -196,6 +197,11 @@ MODULE ObvStubGen;
 			s := toks.a[i];
 			IF Is(s, "RECORD") THEN
 				Add(out, s); INC(i);
+				IF (i < toks.n) & Is(toks.a[i], "[") THEN	(* флаг записи [untagged], [union], ["{GUID}"] *)
+					WHILE ~bad & ~Is(At(toks, i), "]") & ~bad DO Add(out, toks.a[i]); INC(i) END;
+					IF bad THEN RETURN out END;
+					Add(out, toks.a[i]); INC(i)
+				END;
 				IF (i < toks.n) & Is(toks.a[i], "(") THEN
 					WHILE ~bad & ~Is(At(toks, i), ")") & ~bad DO Add(out, toks.a[i]); INC(i) END;
 					IF bad THEN RETURN out END;
@@ -240,7 +246,8 @@ MODULE ObvStubGen;
 	BEGIN
 		out := NewToks(); i := 0;
 		WHILE i < toks.n DO
-			IF Is(toks.a[i], "[") & (i + 2 < toks.n) & Is(toks.a[i + 2], "]") & ~IsDigit(toks.a[i + 1][0]) THEN INC(i, 3)
+			IF Is(toks.a[i], "[") & (i + 2 < toks.n) & Is(toks.a[i + 2], "]") & ~IsDigit(toks.a[i + 1][0])
+				& ~Is(toks.a[i + 1], "union") THEN INC(i, 3)	(* [union] остаётся: перекрытие полей, запись без полей (ObvO7Parse) *)
 			ELSE Add(out, toks.a[i]); INC(i)
 			END
 		END;
@@ -356,17 +363,15 @@ MODULE ObvStubGen;
 				x := Next(p);
 				IF Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-") THEN s := Next(p) END;
 				body := UntilSemicolon(p);
-				IF ~(Is(x, "TRUE") OR Is(x, "FALSE") OR Is(x, "NIL")) THEN	(* и закрытые: на них ссылаются экспортные типы *)
-					b := ObvStr.NewBuilder(); b.AddStr(x); b.Char(" "); Join(body, 0, body.n, " ", b); b.Char(";"); Add(consts, b.Done())
-				END
+				(* и закрытые: на них ссылаются экспортные типы; TRUE/FALSE тоже (WinApi.TRUE = 1) *)
+				b := ObvStr.NewBuilder(); b.AddStr(x); b.Char(" "); Join(body, 0, body.n, " ", b); b.Char(";"); Add(consts, b.Done())
 			ELSIF section = 2 THEN
 				x := Next(p); exported := Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-");
 				IF exported THEN s := Next(p) END;
 				body := UntilSemicolon(p);
-				IF exported THEN
-					h := NoFlags(FilterType(body)); IF bad THEN RETURN END;
-					b := ObvStr.NewBuilder(); b.AddStr(x); b.Char(" "); Join(h, 0, h.n, " ", b); b.Char(";"); Add(types, b.Done())
-				END
+				(* и закрытые: на них ссылаются экспортные типы и заголовки (WString в GLib.g_utf16_to_utf8) *)
+				h := NoFlags(FilterType(body)); IF bad THEN RETURN END;
+				b := ObvStr.NewBuilder(); b.AddStr(x); b.Char(" "); Join(h, 0, h.n, " ", b); b.Char(";"); Add(types, b.Done())
 			ELSE
 				names := NewToks();
 				WHILE ~bad & ~Is(Peek(p, 0), ":") DO

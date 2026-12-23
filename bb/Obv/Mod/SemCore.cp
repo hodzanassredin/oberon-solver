@@ -634,7 +634,7 @@ MODULE ObvSemCore;
 			len := ConstInt(le, consts, "array length"); constTypes := saved; IF ~T.Ok() THEN RETURN NIL END;
 			IF len < 0 THEN T.FailS("array length must be non-negative", le.line, le.col); RETURN NIL END
 		END;
-		elem := ResolveTypeExpr(t.elem, types, consts, allowOpen, owner, pending); IF ~T.Ok() THEN RETURN NIL END;
+		elem := ResolveTypeExpr(t.elem, types, consts, allowOpen & open, owner, pending); IF ~T.Ok() THEN RETURN NIL END;
 		IF (elem IS T.Array) & elem(T.Array).open THEN
 			T.FailS("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", t.elem.line, t.elem.col);
 			RETURN NIL
@@ -727,6 +727,9 @@ MODULE ObvSemCore;
 					b := ObvStr.NewBuilder(); b.Add("type "); b.AddStr(n); b.Add(" is not supported: ");
 					b.AddStr(found(T.Unsupported).reason); T.FailB(b, t.line, t.col); RETURN NIL
 				END;
+				IF ~allowOpen & (found IS T.Array) & found(T.Array).open THEN	(* CP: Bytes = ARRAY OF BYTE (п. 37) *)
+					T.FailS("open arrays are only allowed as formal parameter types", t.line, t.col); RETURN NIL
+				END;
 				RETURN found(T.Type)
 			END;
 			IF n^ = "INTEGER" THEN RETURN T.intT
@@ -782,7 +785,8 @@ MODULE ObvSemCore;
 			END;
 			IF selfDecl # NIL THEN types.Put(selfDecl^, ptr); selfDecl := NIL END;
 			IF owner^ # "" THEN n := Cat(owner^, "^") ELSE n := S("") END;
-			IF cpDialect & (t.target IS A.ArrayType) THEN
+			IF cpDialect & ((t.target IS A.ArrayType)
+				OR (t.target IS A.NamedType) & (types.Get(t.target(A.NamedType).name^) # NIL) & (types.Get(t.target(A.NamedType).name^) IS T.Array)) THEN
 				res := ArrayPointer(ptr, t, types, consts, n, pending);
 				IF ~T.Ok() & cpDialect & lenientFields THEN T.Reset(); RETURN Opaque(ptr, n, t.line, t.col) END;
 				RETURN res
@@ -838,7 +842,9 @@ MODULE ObvSemCore;
 			IF cpDialect & (td.type IS A.PointerType) & (td.type(A.PointerType).target IS A.RecordType) THEN
 				selfDecl := td.name	(* CP: T = POINTER TO RECORD next: T END — имя видно в своей записи *)
 			END;
-			t := ResolveTypeExpr(td.type, types, consts, FALSE, Cat(prefix, td.name^), pending); selfDecl := NIL;
+			(* CP: именованный открытый массив (Bytes = ARRAY OF BYTE, String = ARRAY [untagged] OF CHAR) — только для
+				параметров и POINTER TO (п. 37); переменная или поле такого типа — ошибка (проверка у имени типа) *)
+			t := ResolveTypeExpr(td.type, types, consts, cpDialect, Cat(prefix, td.name^), pending); selfDecl := NIL;
 			IF T.Ok() THEN types.Put(td.name^, t)
 			ELSIF onError = NIL THEN placeholders := NIL; RETURN
 			ELSE

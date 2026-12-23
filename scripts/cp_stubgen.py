@@ -8,8 +8,9 @@
 
 ROOT — дерево BlackBox (только чтение). Модуль ищется по правилу BlackBox: первое слово имени —
 подсистема (TextModels -> Text/Mod/Models.cp), имя из одного слова — System; варианты Mod64, затем Mod
-(ModActive/Mod64Active — если в Mod нет). Заглушка — только экспорт: CONST, TYPE (поля записей без
-метки экспорта выброшены), VAR, заголовки процедур (без методов, [code] и опережающих объявлений).
+(ModActive/Mod64Active — если в Mod нет). Заглушка: CONST (все, и TRUE/FALSE модуля), TYPE (все — на закрытые
+ссылаются экспортные заголовки; поля записей без метки экспорта выброшены; флаг [union] остаётся — ADR 0012
+п. 34), экспортные VAR, заголовки процедур (без методов, [code] и опережающих объявлений).
 Контрактов нет: вызов такой процедуры — без предусловий, с хавоком (ObvVc.HavocImportedState в CP).
 Скрипт — инструмент разработчика; гейт читает только готовые .def (без Python).
 """
@@ -97,6 +98,10 @@ def filter_type(toks):
         s = toks[i]
         if s == "RECORD":
             out.append(s); i += 1
+            if i < len(toks) and toks[i] == "[":  # флаг записи [untagged], [union], ["{GUID}"]
+                while toks[i] != "]":
+                    out.append(toks[i]); i += 1
+                out.append(toks[i]); i += 1
             if i < len(toks) and toks[i] == "(":
                 while toks[i] != ")":
                     out.append(toks[i]); i += 1
@@ -132,7 +137,8 @@ def noflags(toks):
     """системные флаги [ccall], [nil], [untagged], ["имя"] выбрасываются"""
     out, i = [], 0
     while i < len(toks):
-        if toks[i] == "[" and i + 2 < len(toks) and toks[i + 2] == "]" and not re.match(r"^[0-9]", toks[i + 1]):
+        if toks[i] == "[" and i + 2 < len(toks) and toks[i + 2] == "]" and not re.match(r"^[0-9]", toks[i + 1]) \
+                and toks[i + 1] != "union":  # [union] остаётся: перекрытие полей, запись без полей (ObvO7Parse)
             i += 3; continue
         out.append(toks[i]); i += 1
     return out
@@ -229,15 +235,14 @@ def gen(path):
             if p.peek() in ("*", "-"):
                 p.next()
             body = until_semicolon(p)
-            if n not in ("TRUE", "FALSE", "NIL"):	# и закрытые: на них ссылаются экспортные типы
-                consts.append(n + " " + " ".join(body) + ";")
+            consts.append(n + " " + " ".join(body) + ";")	# и закрытые: на них ссылаются экспортные типы; TRUE/FALSE тоже (WinApi.TRUE = 1)
         elif section == "TYPE":
             n = p.next(); exp = p.peek() in ("*", "-")
             if exp:
                 p.next()
             body = until_semicolon(p)
-            if exp:
-                types.append(n + " " + " ".join(noflags(filter_type(body))) + ";")
+            # и закрытые: на них ссылаются экспортные типы и заголовки (WString в GLib.g_utf16_to_utf8)
+            types.append(n + " " + " ".join(noflags(filter_type(body))) + ";")
         else:
             names = []
             while p.peek() != ":":

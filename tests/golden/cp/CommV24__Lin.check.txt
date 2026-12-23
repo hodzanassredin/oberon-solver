@@ -591,7 +591,7 @@ proc Hook_Open [exported] [entry]
   local flags: SET
   requires: (hook$2 # NIL)
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 66:13 precondition
   assert 77:3 check
   assert 79:25 check
@@ -615,7 +615,7 @@ proc Hook_Close [exported] [entry]
   requires: (hook$3 # NIL)
   requires: (c # NIL)
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 150:13 precondition
   assert 153:3 precondition
 proc Connection_FINALIZE [exported] [entry]
@@ -623,7 +623,7 @@ proc Connection_FINALIZE [exported] [entry]
   local res: INTEGER
   requires: (c # NIL)
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 160:13 precondition
 proc Hook_SendByte [exported] [entry]
   param hook$4: Hook
@@ -634,7 +634,7 @@ proc Hook_SendByte [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 169:13 precondition
   assert 172:3 precondition
   assert 172:24 precondition
@@ -652,7 +652,7 @@ proc Hook_SendBytes [exported] [entry]
   requires: (LEN(x) >= (beg + len))
   requires: (len > 0)
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 178:13 precondition
   assert 181:3 precondition
   assert 181:24 precondition
@@ -669,7 +669,7 @@ proc Hook_Available [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 189:13 precondition
   assert 193:3 precondition
   assert 193:24 precondition
@@ -682,7 +682,7 @@ proc Hook_ReceiveByte [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 203:13 precondition
   assert 206:3 precondition
   assert 206:24 precondition
@@ -700,7 +700,7 @@ proc Hook_ReceiveBytes [exported] [entry]
   requires: (LEN(x) >= (beg + len))
   requires: (len > 0)
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 211:13 precondition
   assert 214:3 precondition
   assert 214:24 precondition
@@ -730,7 +730,7 @@ proc Hook_SetDTR [exported] [entry]
   requires: (c(Connection).hnd # (-(1)))
   requires: (~((inDTR IN c(Connection).opts)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 227:13 precondition
   assert 231:3 precondition
   assert 231:24 precondition
@@ -748,7 +748,7 @@ proc Hook_SetRTS [exported] [entry]
   requires: (c(Connection).hnd # (-(1)))
   requires: (~((inRTS IN c(Connection).opts)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 244:13 precondition
   assert 248:3 precondition
   assert 248:24 precondition
@@ -764,7 +764,7 @@ proc Hook_SetBreak [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 261:13 precondition
   assert 264:3 precondition
   assert 264:24 precondition
@@ -779,7 +779,7 @@ proc Hook_CTSState [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 273:13 precondition
   assert 277:3 precondition
   assert 277:24 precondition
@@ -794,7 +794,7 @@ proc Hook_DSRState [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 283:13 precondition
   assert 287:3 precondition
   assert 287:24 precondition
@@ -810,7 +810,7 @@ proc Hook_CDState [exported] [entry]
   requires: (c # NIL)
   requires: (c(Connection).hnd # (-(1)))
   modifies: CommV24.isLastSendDone
-  writes: heap
+  writes: memory heap
   assert 293:13 precondition
   assert 297:3 precondition
   assert 297:24 precondition

@@ -1,0 +1,17 @@
+  Val
+    UNKNOWN examples/cp/SysArgs.cp:25:3  ASSERT may fail
+  ValLoop
+    UNKNOWN examples/cp/SysArgs.cp:33:3  ASSERT may fail
+  Index
+    FAIL    examples/cp/SysArgs.cp:39:34  array index out of bounds
+  This
+    UNKNOWN examples/cp/SysArgs.cp:49:3  ASSERT may fail
+    UNKNOWN examples/cp/SysArgs.cp:50:3  ASSERT may fail
+  Mem
+    UNKNOWN examples/cp/SysArgs.cp:61:3  ASSERT may fail
+  Buf
+    UNKNOWN examples/cp/SysArgs.cp:71:3  ASSERT may fail
+    UNKNOWN examples/cp/SysArgs.cp:74:3  ASSERT may fail
+  Ind
+    FAIL    examples/cp/SysArgs.cp:83:3  ASSERT may fail
+Total: 9 proved, 2 failed, 7 unknown

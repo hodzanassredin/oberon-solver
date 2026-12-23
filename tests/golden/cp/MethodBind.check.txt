@@ -1,0 +1,57 @@
+module CpMethodBind
+pure clause A_Set 13 requires: (a # NIL)
+pure clause C_Set 18 requires: (c # NIL)
+pure clause Base_Get 23 requires: (b # NIL)
+type A = POINTER A TO A^
+type B = POINTER B TO B^
+type C = POINTER C TO C^
+type F = POINTER F TO F^
+type Base = POINTER Base TO Base^
+proc A_Set
+  param a: A
+  param x: INTEGER
+  requires: (a # NIL)
+  modifies: 
+  writes: heap
+  assert 13:13 precondition
+proc C_Set
+  param c: C
+  param x: INTEGER
+  param y: INTEGER
+  requires: (c # NIL)
+  modifies: 
+  writes: heap
+  assert 18:13 precondition
+proc Base_Get
+  param b: Base
+  result: INTEGER
+  requires: (b # NIL)
+  modifies: 
+  assert 23:13 precondition
+proc SetA [exported] [entry]
+  param a: A
+  local cpRet: BOOLEAN
+  modifies: 
+  writes: heap
+  assert 31:13 check
+proc SetB [exported] [entry]
+  param b: B
+  local cpRet: BOOLEAN
+  modifies: 
+  writes: heap
+  assert 37:13 check
+proc SetF [exported] [entry]
+  param f: F
+  local cpRet: BOOLEAN
+  modifies: 
+  writes: heap
+  assert 43:18 check
+proc GetOpen [exported] [entry]
+  param b: Base
+  result: INTEGER
+  local x: INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  modifies: 
+  writes: heap
+  assert 50:17 check

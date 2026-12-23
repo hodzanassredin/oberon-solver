@@ -1,0 +1,9 @@
+{
+ "file": "tests/cp_real/UnionStub.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [],
+ "errors": []
+}

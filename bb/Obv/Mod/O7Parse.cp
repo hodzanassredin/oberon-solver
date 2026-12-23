@@ -158,6 +158,21 @@ MODULE ObvO7Parse;
 		RETURN p.Advance()
 	END ExpectIdent;
 
+	PROCEDURE (p: Parser) ExpectName (): Token, NEW;
+	(* имя после "M." и имя константы заглушки: TRUE/FALSE/NIL тоже (WinApi.TRUE = 1 — константа модуля, ADR 0012 п. 34) *)
+		VAR t: Token;
+	BEGIN
+		t := p.Peek(0);
+		IF (t.kind = S.true) OR (t.kind = S.false) OR (t.kind = S.nil) THEN
+			t := p.Advance();
+			IF t.kind = S.true THEN t.s := ObvStr.New("TRUE") ELSIF t.kind = S.false THEN t.s := ObvStr.New("FALSE")
+			ELSE t.s := ObvStr.New("NIL")
+			END;
+			RETURN t
+		END;
+		RETURN p.ExpectIdent()
+	END ExpectName;
+
 	PROCEDURE KindStr (k: INTEGER): Str;
 		VAR s: ARRAY 16 OF CHAR;
 	BEGIN
@@ -328,7 +343,7 @@ MODULE ObvO7Parse;
 
 	PROCEDURE (p: Parser) Type (): A.TypeExpr, NEW;
 		VAR t, n: Token; named: A.NamedType; pt: A.ProcType; at: A.ArrayType; rt: A.RecordType; ptr: A.PointerType;
-			fd: A.FieldDecl; names: A.List; ft: A.TypeExpr; i: INTEGER; b: ObvStr.Builder;
+			fd: A.FieldDecl; names: A.List; ft: A.TypeExpr; i: INTEGER; b: ObvStr.Builder; union: BOOLEAN;
 	BEGIN
 		t := p.Peek(0);
 		IF cpDialect & p.At(S.ident) & (p.Peek(1).kind = S.record)
@@ -370,8 +385,16 @@ MODULE ObvO7Parse;
 			RETURN at
 		ELSIF p.At(S.record) THEN
 			p.Skip; NEW(rt); A.SetPos(rt, t.line, t.col); rt.fields := A.NewList(); rt.base := NIL;
+			union := FALSE;
 			IF cpDialect & p.At(S.lbrak) THEN	(* RECORD [untagged], [align8], ["{GUID}"] *)
-				WHILE p.Ok() & ~p.At(S.rbrak) DO p.Skip END; p.Need(S.rbrak)
+				WHILE p.Ok() & ~p.At(S.rbrak) DO
+					IF p.AtIdent("union") THEN union := TRUE END;
+					p.Skip
+				END;
+				p.Need(S.rbrak)
+			END;
+			IF union & ~p.isDef THEN	(* поля перекрываются в памяти: модель отдельных полей была бы нечестной *)
+				p.Error("RECORD [union] is not supported (overlapping fields)"); RETURN rt
 			END;
 			IF p.Accept(S.lparen) THEN rt.base := p.Qualident().s; p.Need(S.rparen) END;
 			WHILE p.Ok() & ~p.At(S.end) DO
@@ -394,6 +417,7 @@ MODULE ObvO7Parse;
 				END
 			END;
 			p.Need(S.end);
+			IF union THEN rt.fields := A.NewList() END;	(* заглушка: [union] — запись без полей (п. 34) *)
 			RETURN rt
 		ELSIF p.At(S.pointer) THEN
 			p.Skip;
@@ -510,7 +534,7 @@ MODULE ObvO7Parse;
 		LOOP
 			IF ~p.Ok() THEN EXIT END;
 			IF p.At(S.period) THEN
-				t := p.Advance(); n := p.ExpectIdent();
+				t := p.Advance(); n := p.ExpectName();
 				NEW(f); f.base := e; f.name := n.s; A.SetPos(f, t.line, t.col); e := f
 			ELSIF p.At(S.lbrak) THEN
 				t := p.Advance();
@@ -1019,8 +1043,8 @@ MODULE ObvO7Parse;
 		VAR n: Token; c: A.ConstDecl;
 	BEGIN
 		p.Need(S.const);
-		WHILE p.Ok() & p.At(S.ident) DO
-			n := p.ExpectIdent(); NEW(c); c.name := n.s; A.SetPos(c, n.line, n.col);
+		WHILE p.Ok() & (p.At(S.ident) OR p.isDef & (p.At(S.true) OR p.At(S.false) OR p.At(S.nil))) DO
+			n := p.ExpectName(); NEW(c); c.name := n.s; A.SetPos(c, n.line, n.col);
 			c.exported := p.Accept(S.times);
 			p.Need(S.eql); c.expr := p.Expression(); p.Need(S.semicolon);
 			out.Add(c)

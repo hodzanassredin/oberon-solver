@@ -1,0 +1,9 @@
+DEFINITION COM;
+  (* Заглушка встроенного модуля COM компилятора BlackBox (Dev/Mod/CPT.cp, «initialization of module COM»;
+     исходника нет). GUID — ARRAY 16 OF BYTE, RESULT — INTEGER, IUnknown — указатель на абстрактную запись
+     без полей (интерфейс). ID/QUERY — встроенные функции компилятора: не выражены, их вызов — ошибка семантики. *)
+  TYPE
+    RESULT = INTEGER;
+    GUID = ARRAY 16 OF BYTE;
+    IUnknown = POINTER TO ABSTRACT RECORD END;
+END COM.

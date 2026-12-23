@@ -1,0 +1,14 @@
+{
+ "file": "examples/cp/SysArgs.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 12,
+   "col": 30
+  }
+ ]
+}

@@ -18,7 +18,7 @@ MODULE ObvCpLower;
 	(ObvRolesCP) отвергли бы его позицию. Преобразование сохраняет семантику
 	исполнения CP; новые локальные — в списке vars процедуры. *)
 
-	IMPORT ObvStr, A := ObvAst;
+	IMPORT ObvStr, ObvMap, A := ObvAst;
 
 	TYPE
 		Str = ObvStr.Str;
@@ -30,8 +30,11 @@ MODULE ObvCpLower;
 		END;
 		Methods = POINTER TO RECORD
 			names, types, kinds, aliases: A.Names;
-			self, selfType: Str	(* приёмник-указатель обрабатываемого метода и его тип, иначе NIL *)
+			byKey: ObvMap.Map;	(* "R.M" (R — запись типа приёмника, RecName) -> индекс в names *)
+			m: A.Module;
+			scope: Scope	(* объявления обрабатываемой процедуры и объемлющих (статический тип получателя) *)
 		END;
+		Scope = POINTER TO RECORD pd: A.ProcDecl; up: Scope END;
 
 	(* --- построители ------------------------------------------------------ *)
 
@@ -95,6 +98,12 @@ MODULE ObvCpLower;
 		NEW(t); t.name := ObvStr.New(name); A.SetPos(t, line, col);
 		RETURN t
 	END NamedT;
+
+	PROCEDURE NameT (n: Str): A.NamedType;
+		VAR t: A.NamedType;
+	BEGIN
+		NEW(t); t.name := n; RETURN t
+	END NameT;
 
 	PROCEDURE (c: Ctx) Local (IN prefix: ARRAY OF CHAR; t: A.TypeExpr; line, col: INTEGER): Str, NEW;
 		VAR b: ObvStr.Builder; v: A.VarDecl; name: Str;
@@ -507,30 +516,146 @@ MODULE ObvCpLower;
 
 	(* --- методы: статическая привязка по имени ---------------------------- *)
 
+	PROCEDURE FindType (l: A.List; IN name: ARRAY OF CHAR): A.TypeExpr;
+		VAR i: INTEGER; td: A.TypeDecl;
+	BEGIN
+		IF l = NIL THEN RETURN NIL END;
+		FOR i := 0 TO l.len - 1 DO
+			td := l.Get(i)(A.TypeDecl); IF td.name^ = name THEN RETURN td.type END
+		END;
+		RETURN NIL
+	END FindType;
+
+	PROCEDURE (ms: Methods) TypeDef (IN name: ARRAY OF CHAR): A.TypeExpr, NEW;
+	(* объявление типа name в видимой области (своя процедура, объемлющие, модуль); импортный (M.T) — NIL *)
+		VAR sc: Scope; t: A.TypeExpr;
+	BEGIN
+		sc := ms.scope;
+		WHILE sc # NIL DO t := FindType(sc.pd.types, name); IF t # NIL THEN RETURN t END; sc := sc.up END;
+		RETURN FindType(ms.m.types, name)
+	END TypeDef;
+
+	PROCEDURE (ms: Methods) RecName (t: A.TypeExpr; depth: INTEGER): Str, NEW;
+	(* имя записи (или указателя на безымянную запись), к которой приводится тип t; иначе NIL *)
+		VAR d: A.TypeExpr; n: Str;
+	BEGIN
+		IF (t = NIL) OR (depth > 16) THEN RETURN NIL END;
+		IF t IS A.PointerType THEN t := t(A.PointerType).target END;
+		IF ~(t IS A.NamedType) THEN RETURN NIL END;
+		n := t(A.NamedType).name; d := ms.TypeDef(n^);
+		IF d = NIL THEN RETURN NIL END;
+		IF d IS A.RecordType THEN RETURN n END;
+		IF (d IS A.PointerType) & (d(A.PointerType).target IS A.RecordType) THEN RETURN n END;
+		RETURN ms.RecName(d, depth + 1)
+	END RecName;
+
+	PROCEDURE (ms: Methods) RecordOf (n: Str): A.RecordType, NEW;
+		VAR d: A.TypeExpr;
+	BEGIN
+		d := ms.TypeDef(n^);
+		IF (d # NIL) & (d IS A.PointerType) THEN d := d(A.PointerType).target END;
+		IF (d # NIL) & (d IS A.RecordType) THEN RETURN d(A.RecordType) END;
+		RETURN NIL
+	END RecordOf;
+
+	PROCEDURE (ms: Methods) Expand (t: A.TypeExpr; depth: INTEGER): A.TypeExpr, NEW;
+	(* имя типа — его определение (для индекса и указателя) *)
+		VAR d: A.TypeExpr;
+	BEGIN
+		WHILE (t # NIL) & (t IS A.NamedType) & (depth < 16) DO
+			d := ms.TypeDef(t(A.NamedType).name^); IF d = NIL THEN RETURN t END; t := d; INC(depth)
+		END;
+		RETURN t
+	END Expand;
+
+	PROCEDURE (ms: Methods) VarType (IN name: ARRAY OF CHAR): A.TypeExpr, NEW;
+		VAR sc: Scope; i: INTEGER; prm: A.Param; vd: A.VarDecl;
+	BEGIN
+		sc := ms.scope;
+		WHILE sc # NIL DO
+			FOR i := 0 TO sc.pd.params.len - 1 DO
+				prm := sc.pd.params.Get(i)(A.Param); IF prm.name^ = name THEN RETURN prm.type END
+			END;
+			IF sc.pd.vars # NIL THEN
+				FOR i := 0 TO sc.pd.vars.len - 1 DO
+					vd := sc.pd.vars.Get(i)(A.VarDecl); IF vd.name^ = name THEN RETURN vd.type END
+				END
+			END;
+			sc := sc.up
+		END;
+		FOR i := 0 TO ms.m.vars.len - 1 DO
+			vd := ms.m.vars.Get(i)(A.VarDecl); IF vd.name^ = name THEN RETURN vd.type END
+		END;
+		RETURN NIL
+	END VarType;
+
+	PROCEDURE (ms: Methods) FieldType (rn: Str; IN f: ARRAY OF CHAR): A.TypeExpr, NEW;
+	(* поле f записи rn или её предков этого модуля *)
+		VAR r: A.RecordType; i, k: INTEGER; fd: A.FieldDecl;
+	BEGIN
+		k := 0;
+		WHILE (rn # NIL) & (k < 32) DO
+			r := ms.RecordOf(rn); IF r = NIL THEN RETURN NIL END;
+			FOR i := 0 TO r.fields.len - 1 DO
+				fd := r.fields.Get(i)(A.FieldDecl); IF fd.name^ = f THEN RETURN fd.type END
+			END;
+			IF r.base = NIL THEN RETURN NIL END;
+			rn := ms.RecName(NameT(r.base), 0); INC(k)
+		END;
+		RETURN NIL
+	END FieldType;
+
+	PROCEDURE (ms: Methods) TypeOf (e: A.Expr; depth: INTEGER): A.TypeExpr, NEW;
+	(* статический тип обозначения (выражение типа), если его можно узнать синтаксически; иначе NIL *)
+		VAR t: A.TypeExpr; nt: A.NamedType;
+	BEGIN
+		IF depth > 32 THEN RETURN NIL END;
+		WITH e: A.Ident DO RETURN ms.VarType(e.name^)
+		| e: A.Field DO
+			IF (e.base IS A.Ident) & (ms.aliases.Index(e.base(A.Ident).name^) >= 0) THEN RETURN NIL END;
+			RETURN ms.FieldType(ms.RecName(ms.TypeOf(e.base, depth + 1), 0), e.name^)
+		| e: A.Deref DO RETURN ms.TypeOf(e.base, depth + 1)
+		| e: A.TypeGuard DO NEW(nt); nt.name := e.typeName; RETURN nt
+		| e: A.Index DO
+			t := ms.Expand(ms.TypeOf(e.base, depth + 1), 0);
+			IF (t # NIL) & (t IS A.PointerType) THEN t := ms.Expand(t(A.PointerType).target, 0) END;
+			IF (t # NIL) & (t IS A.ArrayType) THEN
+				IF t(A.ArrayType).lengths.len > 1 THEN RETURN NIL END;	(* a[i] многомерного: не разбираем *)
+				RETURN t(A.ArrayType).elem
+			END;
+			RETURN NIL
+		ELSE RETURN NIL
+		END
+	END TypeOf;
+
 	PROCEDURE (ms: Methods) Target (callee: A.Expr; OUT base: A.Expr): Str, NEW;
-	(* x.M, M — метод ровно одного типа T этого модуля: имя T_M, base = x; иначе NIL *)
-		VAR i, k, n: INTEGER; f: A.Field; b: ObvStr.Builder;
+	(* x.M — привязка по статическому типу получателя (ADR 0012 п. 36): S — запись этого модуля, к которой
+		приводится тип x; от S вверх по базам этого модуля — первый тип T, где объявлен M; если M там "new"
+		(NEW, не EXTENSIBLE/ABSTRACT/EMPTY) или "final" (переопределение без EXTENSIBLE), его никто ниже T не
+		переопределяет — вызов x.M любого динамического типа — T_M. Тип x неизвестен (импортный, выражение)
+		или M открыт — NIL (вызов не привязывается). *)
+		VAR k, n: INTEGER; f: A.Field; b: ObvStr.Builder; rn: Str; r: A.RecordType; x: LONGINT;
 	BEGIN
 		base := NIL;
 		IF ~(callee IS A.Field) THEN RETURN NIL END;
 		f := callee(A.Field);
 		IF (f.base IS A.Ident) & ((ms.aliases.Index(f.base(A.Ident).name^) >= 0) OR (f.base(A.Ident).name^ = "SYSTEM")) THEN RETURN NIL END;
-		n := 0; k := -1;
-		FOR i := 0 TO ms.names.len - 1 DO
-			IF ms.names.Get(i)^ = f.name^ THEN INC(n); k := i END
+		rn := ms.RecName(ms.TypeOf(f.base, 0), 0);
+		n := 0;
+		WHILE (rn # NIL) & (n < 32) DO
+			b := ObvStr.NewBuilder(); b.AddStr(rn); b.Char("."); b.AddStr(f.name);
+			IF ms.byKey.GetInt(b.Done()^, x) THEN k := SHORT(x) ELSE k := -1 END;
+			IF k >= 0 THEN
+				IF ms.kinds.Get(k)^ = "open" THEN RETURN NIL END;
+				b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(k)); b.Char("_"); b.AddStr(f.name);
+				base := f.base;
+				RETURN b.Done()
+			END;
+			r := ms.RecordOf(rn); IF (r = NIL) OR (r.base = NIL) THEN RETURN NIL END;
+			rn := ms.RecName(NameT(r.base), 0);	(* база импортная (M.T) — NIL *)
+			INC(n)
 		END;
-		IF n # 1 THEN RETURN NIL END;
-		(* kinds[k]: "new" — NEW и не открыт: привязка для любого получателя; "final" — переопределение без
-			EXTENSIBLE: в T и расширениях T — только T_M, привязка для приёмника самого метода T (SELF.M);
-			"open" — EXTENSIBLE/ABSTRACT/EMPTY: не привязывается *)
-		IF ms.kinds.Get(k)^ = "open" THEN RETURN NIL END;
-		IF (ms.kinds.Get(k)^ = "final")
-			& ~((ms.self # NIL) & (f.base IS A.Ident) & (f.base(A.Ident).name^ = ms.self^) & (ms.selfType^ = ms.types.Get(k)^)) THEN
-			RETURN NIL
-		END;
-		b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(k)); b.Char("_"); b.AddStr(f.name);
-		base := f.base;
-		RETURN b.Done()
+		RETURN NIL
 	END Target;
 
 	PROCEDURE^ (ms: Methods) List (l: A.List), NEW;
@@ -603,33 +728,30 @@ MODULE ObvCpLower;
 	END List;
 
 	PROCEDURE (ms: Methods) Proc (pd: A.ProcDecl), NEW;
-		VAR i: INTEGER; prm: A.Param; b: ObvStr.Builder;
+		VAR i: INTEGER; sc: Scope;
 	BEGIN
-		ms.self := NIL; ms.selfType := NIL;
-		IF pd.params.len > 0 THEN	(* метод T_M с приёмником-указателем первым параметром? *)
-			prm := pd.params.Get(0)(A.Param);
-			FOR i := 0 TO ms.names.len - 1 DO
-				b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(i)); b.Char("_"); b.AddStr(ms.names.Get(i));
-				IF ~prm.byVar & (prm.type IS A.NamedType) & (prm.type(A.NamedType).name^ = ms.types.Get(i)^) & (b.Done()^ = pd.name^) THEN
-					ms.self := prm.name; ms.selfType := ms.types.Get(i)
-				END
-			END
-		END;
+		NEW(sc); sc.pd := pd; sc.up := ms.scope; ms.scope := sc;
 		ms.List(pd.body);
-		ms.self := NIL; ms.selfType := NIL;
-		FOR i := 0 TO pd.nested.len - 1 DO ms.Proc(pd.nested.Get(i)(A.ProcDecl)) END
+		FOR i := 0 TO pd.nested.len - 1 DO ms.Proc(pd.nested.Get(i)(A.ProcDecl)) END;
+		ms.scope := sc.up
 	END Proc;
 
 	PROCEDURE ResolveMethods* (m: A.Module; names, types, kinds: A.Names);
-	(** Вызовы x.M(...) метода M, объявленного ровно у одного типа T модуля, — T_M(x, ...): статическая
-		привязка (ADR 0012), если она точна: M — NEW и не EXTENSIBLE/ABSTRACT/EMPTY (kinds[i] = "new"), или
-		M — закрытое переопределение (kinds[i] = "final") и x — приёмник метода типа T. Остальные вызовы
-		методов не меняются (процедура с ними пропускается). *)
-		VAR ms: Methods; i: INTEGER;
+	(** Вызовы x.M(...) — T_M(x, ...), если привязка точна (ADR 0012 п. 36, см. Target): статический тип x — запись
+		этого модуля, ближайший её предок (или она сама) с методом M объявляет его "new" или "final". Остальные
+		вызовы методов не меняются (в режиме безопасности — хавок, в контрактном — процедура пропускается). *)
+		VAR ms: Methods; i: INTEGER; rn: Str; b: ObvStr.Builder;
 	BEGIN
 		IF names.len = 0 THEN RETURN END;
-		NEW(ms); ms.names := names; ms.types := types; ms.kinds := kinds; ms.aliases := m.importAliases;
+		NEW(ms); ms.names := names; ms.types := types; ms.kinds := kinds; ms.aliases := m.importAliases; ms.m := m; ms.scope := NIL;
 		IF ms.aliases = NIL THEN ms.aliases := A.NewNames() END;
+		ms.byKey := ObvMap.New();
+		FOR i := 0 TO names.len - 1 DO
+			rn := ms.RecName(NameT(types.Get(i)), 0);
+			IF rn # NIL THEN
+				b := ObvStr.NewBuilder(); b.AddStr(rn); b.Char("."); b.AddStr(names.Get(i)); ms.byKey.PutInt(b.Done()^, i)
+			END
+		END;
 		FOR i := 0 TO m.procs.len - 1 DO ms.Proc(m.procs.Get(i)(A.ProcDecl)) END;
 		ms.List(m.body)
 	END ResolveMethods;
