@@ -1228,7 +1228,17 @@ MODULE ObvSemCore;
 				RETURN
 			END;
 			T.FailS("user-defined function calls in specifications are not supported in this prototype (only declared specification helpers are allowed)", e.line, e.col)
-		| e: A.BinOp DO CheckRec(c, e.left, inOld, bound); CheckRec(c, e.right, inOld, bound)
+		| e: A.BinOp DO
+			IF e.op^ = "IS" THEN	(* справа — имя типа: разрешённое (A.TypeRef, контракт заглушки) или тип модуля *)
+				CheckRec(c, e.left, inOld, bound);
+				IF ~T.Ok() OR (e.right IS A.TypeRef) THEN RETURN END;
+				IF ~(e.right IS A.Ident) OR ~c.typeNames.Has(e.right(A.Ident).name^) OR (c.typeNames.Get(e.right(A.Ident).name^) # NIL) THEN
+					b := ObvStr.NewBuilder(); b.Add("IS in "); b.AddStr(c.where);
+					b.Add(" needs a pointer parameter and a known pointer type name"); T.FailB(b, e.line, e.col)
+				END;
+				RETURN
+			END;
+			CheckRec(c, e.left, inOld, bound); CheckRec(c, e.right, inOld, bound)
 		| e: A.UnOp DO CheckRec(c, e.operand, inOld, bound)
 		ELSE
 			b := ObvStr.NewBuilder(); b.Add("unsupported expression in "); b.AddStr(c.where); T.FailB(b, e.line, e.col)
@@ -1508,6 +1518,51 @@ MODULE ObvSemCore;
 		RETURN e
 	END FoldQual;
 
+	PROCEDURE FoldIs* (e: A.Expr; typeNames: Map; params: A.List): A.Expr;
+	(** имя типа справа от IS (выражение аннотации разобрано без псевдонимов импорта: M.T — A.Field над A.Ident M)
+		становится A.Ident "M.T"/"T", если оно есть в typeNames. Значения typeNames — типы (ObvTypes.Type, заглушка):
+		тогда A.TypeRef с разрешённым типом, и только для «параметр-указатель IS тип-указатель на запись» — иначе имя
+		остаётся A.Field/A.Ident и CheckContractExpr отвергает предложение *)
+		VAR i, k: INTEGER; se: A.SetElem; q: Str; x: ANYPTR; ok: BOOLEAN; prm: T.Param;
+	BEGIN
+		IF (e = NIL) OR (typeNames = NIL) THEN RETURN e END;
+		WITH e: A.BinOp DO
+			IF e.op^ = "IS" THEN
+				q := NIL;
+				IF (e.right IS A.Field) & (e.right(A.Field).base IS A.Ident) THEN
+					q := Cat3(e.right(A.Field).base(A.Ident).name^, ".", e.right(A.Field).name^)
+				ELSIF (e.right IS A.Ident) & ~(e.right IS A.TypeRef) THEN q := e.right(A.Ident).name
+				END;
+				IF (q # NIL) & typeNames.Has(q^) THEN
+					x := typeNames.Get(q^);
+					IF x = NIL THEN e.right := A.NewIdent(q, e.right.line, e.right.col)
+					ELSIF (x IS T.Pointer) & (x(T.Pointer).target # NIL) & (x(T.Pointer).arr = NIL) & (e.left IS A.Ident) THEN
+						ok := FALSE;
+						FOR k := 0 TO params.len - 1 DO
+							prm := params.Get(k)(T.Param);
+							IF (prm.name^ = e.left(A.Ident).name^) & (prm.type # NIL) & (prm.type IS T.Pointer)
+								& (prm.type(T.Pointer).target # NIL) & (prm.type(T.Pointer).arr = NIL) THEN ok := TRUE
+							END
+						END;
+						IF ok THEN e.right := A.NewTypeRef(q, x, e.right.line, e.right.col) END
+					END
+				END
+			ELSE e.left := FoldIs(e.left, typeNames, params); e.right := FoldIs(e.right, typeNames, params)
+			END
+		| e: A.UnOp DO e.operand := FoldIs(e.operand, typeNames, params)
+		| e: A.OldExpr DO e.inner := FoldIs(e.inner, typeNames, params)
+		(* в кванторе не сворачивается: связанная переменная может заслонить параметр *)
+		| e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO e.args.Set(i, FoldIs(e.args.Get(i)(A.Expr), typeNames, params)) END
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); se.first := FoldIs(se.first, typeNames, params); se.last := FoldIs(se.last, typeNames, params)
+			END
+		ELSE
+		END;
+		RETURN e
+	END FoldIs;
+
 	PROCEDURE BuildContract* (procName: Str; blocks, params: A.List; globalNames, consts, localNames: Map; hasResult: BOOLEAN;
 		typeNames: Map; system: BOOLEAN; spec: Map; rename: Map): A.Contract;
 	(** build_contract *)
@@ -1542,7 +1597,7 @@ MODULE ObvSemCore;
 					allowed := NewSet();
 					FOR k := 0 TO params.len - 1 DO Incl(allowed, params.Get(k)(T.Param).name) END;
 					InclKeys(allowed, globalNames); InclKeys(allowed, localNames);
-					e := FoldQual(e, consts, allowed);
+					e := FoldQual(e, consts, allowed); e := FoldIs(e, typeNames, params);
 					allowed := NewSet();
 					FOR k := 0 TO params.len - 1 DO Incl(allowed, params.Get(k)(T.Param).name) END;
 					InclKeys(allowed, globalNames); InclKeys(allowed, consts);

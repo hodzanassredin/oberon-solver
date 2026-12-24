@@ -10,5 +10,6 @@ DEFINITION ContractQual;
     (* ContractQual.cp:16 *)
     (*@ ensures: result > B.lim *)
   PROCEDURE Kind ( p : ANYPTR );
-    (* ContractQual.cp:23: ASSERT code 21 not carried: mentions state other than parameters/constants *)
+    (* ContractQual.cp:23: ASSERT code 21 *)
+    (*@ requires: p IS B . T *)
 END ContractQual.

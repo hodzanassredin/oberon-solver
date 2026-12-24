@@ -1,5 +1,6 @@
 MODULE ContractTypedUse;
-(* Клиент ContractTyped: Typed есть в заглушке; первое предложение опущено (заметка), второе (x > B.lim) нарушено. *)
+(* Клиент ContractTyped: Typed есть в заглушке; первое предложение опущено (заметка), второе (p IS B.T) не доказуемо
+	без проверки типа, третье (x > B.lim) нарушено. *)
 
 	IMPORT T := ContractTyped;
 

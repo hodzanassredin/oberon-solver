@@ -1,0 +1,67 @@
+{
+ "file": "examples/cp/srcroot/ContractIsUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 9,
+   "col": 11,
+   "label": "precondition #1 of C.Own"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 10,
+   "col": 11,
+   "label": "precondition #1 of C.NotOwn"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 11,
+   "col": 11,
+   "label": "precondition #1 of C.Imp"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "precondition #1 of C.NotImp"
+  },
+  {
+   "proc": "Guarded",
+   "status": "proved",
+   "line": 17,
+   "col": 20,
+   "label": "precondition #1 of C.Imp"
+  },
+  {
+   "proc": "Guarded",
+   "status": "proved",
+   "line": 17,
+   "col": 34,
+   "label": "precondition #1 of C.NotImp"
+  },
+  {
+   "proc": "Guarded",
+   "status": "proved",
+   "line": 18,
+   "col": 23,
+   "label": "precondition #1 of C.Own"
+  },
+  {
+   "proc": "Guarded",
+   "status": "proved",
+   "line": 18,
+   "col": 23,
+   "label": "precondition #1 of C.Own"
+  }
+ ],
+ "errors": []
+}
+0

@@ -1018,7 +1018,8 @@ MODULE ObvCpLower;
 		WITH e: A.Ident DO
 			i := params.Index(e.name^);
 			IF i >= 0 THEN RETURN args.Get(i)(A.Expr) END;
-			NEW(id); id^ := e^; RETURN id
+			IF e IS A.TypeRef THEN RETURN A.NewTypeRef(e.name, e(A.TypeRef).type, e.line, e.col) END;
+			id := A.NewIdent(e.name, e.line, e.col); RETURN id
 		| e: A.Field DO NEW(f); f^ := e^; f.base := CopyE(e.base, params, args); RETURN f
 		| e: A.Index DO NEW(ix); ix^ := e^; ix.base := CopyE(e.base, params, args); ix.index := CopyE(e.index, params, args); RETURN ix
 		| e: A.Deref DO NEW(d); d^ := e^; d.base := CopyE(e.base, params, args); RETURN d

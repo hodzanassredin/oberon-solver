@@ -3,7 +3,9 @@ DEFINITION ContractTyped;
   IMPORT B := ContractBase;
   PROCEDURE Typed ( p : ANYPTR ; x : INTEGER );
     (* ContractTyped.cp:10 *)
+    (*@ requires: x IS B.T *)
+    (* ContractTyped.cp:11 *)
     (*@ requires: p IS B.T *)
-    (* ContractTyped.cp:12: ASSERT code 22 *)
+    (* ContractTyped.cp:13: ASSERT code 22 *)
     (*@ requires: x > B . lim *)
 END ContractTyped.

@@ -188,6 +188,20 @@ grep -q 'stub ContractTyped: Typed clause 1 (warning: requires not usable' "$T/c
 [ $rc -eq 0 ] || bad "cp: verify --allow-skipped: exit $rc != 0"
 "$OBV" verify examples/cp/SkipProc.cp --safety --keep-going --allow-skipped >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] || bad "cp: verify --safety --keep-going --allow-skipped: exit $rc != 0"
+# проверки типа в перенесённых предложениях (p IS Leaf своего типа, p IS B.T импорта): загрузчик разрешает имя типа в
+# контексте заглушки (A.TypeRef), клиент без импорта ContractBase проверяется против них
+"$OBV" stubgen "$SR" "$T/cp/srcstubs" ContractIs 2>>"$T/cp/stubgen.err"
+cmp -s "$G/cp/srcroot/ContractIs.def" "$T/cp/srcstubs/ContractIs.def" || bad "cp: stubgen with IS ($SR/ContractIs.cp) differs"
+for stem in ContractIsUse ContractIsBad; do
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.src.safety.txt"
+	cmp -s "$G/cp/srcroot/$stem.safety.txt" "$T/cp/$stem.src.safety.txt" || bad "cp: verify --src-root --safety $SR/$stem.cp differs"
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" >"$T/cp/$stem.src.json" 2>/dev/null; echo "$?" >>"$T/cp/$stem.src.json"
+	cmp -s "$G/cp/srcroot/$stem.json" "$T/cp/$stem.src.json" || bad "cp: verify --src-root $SR/$stem.cp differs"
+done
+grep -q '^Total: 7 proved, 0 failed' "$T/cp/ContractIsUse.src.safety.txt" || bad "cp: IS preconditions of stub not proved"
+[ "$(grep -c '^    FAIL .*precondition of callee' "$T/cp/ContractIsBad.src.safety.txt")" = 4 ] || bad "cp: IS preconditions of stub not checked"
+grep -q '^    FAIL .*ContractTypedUse.cp:9:3  precondition of callee' "$T/cp/ContractTypedUse.src.safety.txt" || bad "cp: imported IS in stub requires not checked"
 # пилот распределителя ядра BlackBox (ADR 0012 п. 57, docs/findings/kernel_allocator_pilot.md): срез Kernel.NewBlock до
 # и после исправления «sliver» со слоем требований; до — ASSERT 22 FAIL (tsize = 262096), после — PASS. Бюджет запросов
 # детерминированный: тело GetOldFreeBlock (нужны инварианты кучи) — SKIPPED, вызовы его — по контракту

@@ -1459,6 +1459,7 @@ MODULE ObvVc;
 		VAR b: Builder; x: ANYPTR; name: Str; i: INTEGER; o: T.Record;
 	BEGIN
 		b := ObvStr.NewBuilder(); b.Int(TypeId(r));
+		IF TypeId(r) = 0 THEN b.Char("|"); b.AddStr(r.name) END;	(* тип вне раскладки (IS из контракта заглушки): свой массив *)
 		x := v.extArr.Get(b.Done()^);
 		IF x # NIL THEN RETURN x(T.Name).s END;
 		name := v.b.Declare(Cat("ext_", r.name^, "", "", "")^, "(Array Int Bool)");
@@ -1482,8 +1483,16 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) TypeTestTerm (ptr: Str; r: T.Record; env: Map): Str, NEW;
 		VAR tag: Str; b: Builder;
+		x: ANYPTR;
 	BEGIN
 		tag := v.TagTerm(env);
+		IF ~layout.hasHeap & (env.Get(tagVar) = NIL) THEN
+			(* куча без записей (IS только из контракта вызываемой): динамический тип объекта по адресу — неизвестная, но
+				неизменная в процедуре функция (кучи нет — объекты не создаются) *)
+			x := v.extArr.Get("|notag");
+			IF x = NIL THEN x := T.Box(v.b.Declare("notag", "(Array Int Int)")); v.extArr.Put("|notag", x) END;
+			tag := x(T.Name).s
+		END;
 		b := ObvStr.NewBuilder(); b.Add("(and (not (= "); b.AddStr(ptr); b.Add(" 0)) (select "); b.AddStr(v.ExtArray(r));
 		b.Add(" (select "); b.AddStr(tag); b.Char(" "); b.AddStr(ptr); b.Add(")))");
 		RETURN b.Done()
@@ -3968,7 +3977,10 @@ MODULE ObvVc;
 				left := v.Eval(e.left, env, asm, c);
 				IF ~Ok() THEN RETURN Dummy() END;
 				IF ~(e.right IS A.Ident) THEN Fail("IS needs a type name", e.line, e.col); RETURN Dummy() END;
-				tt := v.LookupType(e.right(A.Ident).name^);
+				IF (e.right IS A.TypeRef) & (e.right(A.TypeRef).type # NIL) THEN	(* контракт заглушки: тип её модуля *)
+					tt := e.right(A.TypeRef).type(T.Type)
+				ELSE tt := v.LookupType(e.right(A.Ident).name^)
+				END;
 				IF (left IS RecVal) OR ((tt # NIL) & (tt IS T.Record)) THEN
 					dyn := v.RecordDynType(left, tt, e.line, e.col);
 					IF ~Ok() THEN RETURN Dummy() END;

@@ -37,7 +37,9 @@ MODULE ObvAst;
 		SetLit* = POINTER TO RECORD (Expr) elements*: List END;	(** of SetElem *)
 		Deref* = POINTER TO RECORD (Expr) base*: Expr END;
 		TypeGuard* = POINTER TO RECORD (Expr) base*: Expr; typeName*: Str END;
-		Ident* = POINTER TO RECORD (Expr) name*: Str END;
+		Ident* = POINTER TO EXTENSIBLE RECORD (Expr) name*: Str END;
+		TypeRef* = POINTER TO RECORD (Ident) type*: ANYPTR END;	(** имя типа справа от IS в контракте заглушки: тип разрешён
+			в контексте модуля заглушки (ObvTypes.Type), вызывающий модуль может его не импортировать *)
 		Field* = POINTER TO RECORD (Expr) base*: Expr; name*: Str END;
 		Index* = POINTER TO RECORD (Expr) base*, index*: Expr END;
 		CallExpr* = POINTER TO RECORD (Expr) callee*: Expr; args*: List END;
@@ -235,6 +237,13 @@ MODULE ObvAst;
 	BEGIN
 		n.line := line; n.col := col
 	END SetPos;
+
+	PROCEDURE NewTypeRef* (name: Str; type: ANYPTR; line, col: INTEGER): TypeRef;
+		VAR x: TypeRef;
+	BEGIN
+		NEW(x); x.name := name; x.type := type; x.line := line; x.col := col;
+		RETURN x
+	END NewTypeRef;
 
 	PROCEDURE NewIdent* (name: Str; line, col: INTEGER): Ident;
 		VAR x: Ident;

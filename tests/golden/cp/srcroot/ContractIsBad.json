@@ -1,0 +1,39 @@
+{
+ "file": "examples/cp/srcroot/ContractIsBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Unknown",
+   "status": "failed",
+   "line": 9,
+   "col": 3,
+   "label": "precondition #1 of C.Own"
+  },
+  {
+   "proc": "Unknown",
+   "status": "failed",
+   "line": 10,
+   "col": 3,
+   "label": "precondition #1 of C.Imp"
+  },
+  {
+   "proc": "Known",
+   "status": "failed",
+   "line": 16,
+   "col": 11,
+   "label": "precondition #1 of C.NotOwn"
+  },
+  {
+   "proc": "NegUnknown",
+   "status": "failed",
+   "line": 21,
+   "col": 3,
+   "label": "precondition #1 of C.NotImp"
+  }
+ ],
+ "errors": []
+}
+1

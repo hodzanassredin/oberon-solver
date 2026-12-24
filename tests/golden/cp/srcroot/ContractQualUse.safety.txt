@@ -1,1 +1,1 @@
-Total: 2 proved, 0 failed, 0 unknown
+Total: 3 proved, 0 failed, 0 unknown

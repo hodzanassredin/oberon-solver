@@ -1,0 +1,20 @@
+DEFINITION ContractIs;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb ContractIs.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  IMPORT B := ContractBase;
+  TYPE
+    Node = POINTER TO NodeDesc;
+    NodeDesc = EXTENSIBLE RECORD END;
+    Leaf = POINTER TO RECORD ( NodeDesc ) END;
+  PROCEDURE Own ( n : Node );
+    (* ContractIs.cp:15: ASSERT code 20 *)
+    (*@ requires: n IS Leaf *)
+  PROCEDURE NotOwn ( n : Node );
+    (* ContractIs.cp:20: ASSERT code 21 *)
+    (*@ requires: ~ ( n IS Leaf ) *)
+  PROCEDURE Imp ( p : ANYPTR );
+    (* ContractIs.cp:25: ASSERT code 22 *)
+    (*@ requires: p IS B . T *)
+  PROCEDURE NotImp ( p : ANYPTR );
+    (* ContractIs.cp:29 *)
+    (*@ requires: ~(p IS B.T) *)
+END ContractIs.

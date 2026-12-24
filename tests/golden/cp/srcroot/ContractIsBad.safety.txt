@@ -1,0 +1,8 @@
+  Unknown
+    FAIL    examples/cp/srcroot/ContractIsBad.cp:9:3  precondition of callee
+    FAIL    examples/cp/srcroot/ContractIsBad.cp:10:3  precondition of callee
+  Known
+    FAIL    examples/cp/srcroot/ContractIsBad.cp:16:11  precondition of callee
+  NegUnknown
+    FAIL    examples/cp/srcroot/ContractIsBad.cp:21:3  precondition of callee
+Total: 0 proved, 4 failed, 0 unknown
