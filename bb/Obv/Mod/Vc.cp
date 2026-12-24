@@ -1582,23 +1582,28 @@ MODULE ObvVc;
 		RETURN pre[i] = 0X
 	END RawKey;
 
-	PROCEDURE (v: Verifier) ForgetOtherRaw (env: Map; decl: T.Record), NEW;
-	(* SYSTEM.VAL: объект другой «сырой» записи может лежать по перекрывающимся адресам — запись в поле decl
-		делает активные карты остальных сырых записей неизвестными (свежие константы) *)
-		VAR i, j: INTEGER; r: T.Record; key: Str; hm: HeapVal;
+	PROCEDURE RawAny (IN key: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
 	BEGIN
-		FOR i := 0 TO layout.raw.len - 1 DO
-			r := layout.raw.Get(i)(T.Record);
-			IF r # decl THEN
-				FOR j := 0 TO layout.keyList.len - 1 DO
-					key := layout.keyList.Get(j);
-					IF RawKey(r, key^) & env.Has(key^) THEN
-						hm := HeapMap(env, key); env.Put(key^, NewHeap(v.b.Declare("rawheap", hm.sort^), hm.sort))
-					END
-				END
+		FOR i := 0 TO layout.raw.len - 1 DO IF RawKey(layout.raw.Get(i)(T.Record), key) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END RawAny;
+
+	PROCEDURE (v: Verifier) ForgetAliases (env: Map; decl: T.Record), NEW;
+	(* SYSTEM.VAL(P, a) (layout.raw не пуст): объект сырой записи по произвольному адресу может перекрывать объекты
+		других записей. После записи в поле записи decl: decl сырая — забываются карты всех остальных записей; decl
+		обычная — карты сырых записей. Забыть — свежая константа-карта. Объекты ОДНОЙ записи по разным адресам считаются
+		непересекающимися (допущение «типизированной памяти», ADR 0012 п. 57): карты decl не забываются. *)
+		VAR j: INTEGER; key: Str; hm: HeapVal; raw: BOOLEAN;
+	BEGIN
+		raw := Contains(layout.raw, decl);
+		FOR j := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(j);
+			IF env.Has(key^) & (key^ # tagVar) & ~RawKey(decl, key^) & (raw OR RawAny(key^)) THEN
+				hm := HeapMap(env, key); env.Put(key^, NewHeap(v.b.Declare("rawheap", hm.sort^), hm.sort))
 			END
 		END
-	END ForgetOtherRaw;
+	END ForgetAliases;
 
 	PROCEDURE (v: Verifier) HeapStorePath (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str; val: Value), NEW;
 		VAR fl: A.List; i: INTEGER; f: T.Field; key: Str; hm: HeapVal; b: Builder;
@@ -1621,13 +1626,16 @@ MODULE ObvVc;
 			END;
 			RETURN
 		END;
-		IF Inactive(decl, path^) THEN RETURN END;	(* карту не читают *)
+		IF Inactive(decl, path^) THEN	(* карту не читают *)
+			IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl) END;
+			RETURN
+		END;
 		key := KeyOf(decl, path^);
 		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN END;
+		IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl) END;
 		hm := HeapMap(env, key);
 		b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.AddStr(TermOf(val)); b.Char(")");
-		env.Put(key^, NewHeap(b.Done(), hm.sort));
-		IF Contains(layout.raw, decl) THEN v.ForgetOtherRaw(env, decl) END
+		env.Put(key^, NewHeap(b.Done(), hm.sort))
 	END HeapStorePath;
 
 	PROCEDURE (v: Verifier) HeapStoreField (env: Map; r: T.Record; name: Str; addr: Str; val: Value; line, col: INTEGER), NEW;
@@ -3309,8 +3317,12 @@ MODULE ObvVc;
 			(* SYSTEM.VAL(P, a), P = POINTER TO RECORD: объект типа P по адресу a (поля — карты кучи P; см. RawStore) *)
 			RETURN NewScalar(val(Scalar).term, target)
 		END;
-		IF cpDialect & T.IsPrimKind(target, T.int) & (val IS Scalar) & (val.type IS T.Pointer) THEN
-			RETURN NewScalar(val(Scalar).term, target)	(* SYSTEM.VAL(LONGINT, p): адрес = терм указателя *)
+		IF cpDialect & (target = T.longT) & (val IS Scalar) & (val.type IS T.Pointer) THEN
+			(* SYSTEM.VAL(LONGINT, p): адрес = терм указателя; адрес пользовательского пространства amd64 < 2^47 *)
+			name := v.b.Declare("ptraddr", "Int");
+			b := ObvStr.NewBuilder(); b.Add("(and (= "); b.AddStr(name); b.Char(" "); b.AddStr(val(Scalar).term);
+			b.Add(") (< "); b.AddStr(name); b.Add(" 140737488355328))"); v.AddFact(name, b.Done());
+			RETURN NewScalar(name, target)
 		END;
 		Fail("unsupported SYSTEM.VAL conversion", line, col); RETURN Dummy()
 	END ConvertSystemValue;
@@ -4151,7 +4163,7 @@ MODULE ObvVc;
 			END
 		END;
 		IF Sm.OnHeap(v.m, v.p, target) THEN
-			IF cpDialect & (v.m.ghostOwners.len = 0) & (layout.raw.len < 2) & v.HeapTargetKeys(target, out) THEN RETURN END;
+			IF cpDialect & (v.m.ghostOwners.len = 0) & (layout.raw.len = 0) & v.HeapTargetKeys(target, out) THEN RETURN END;
 			hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END;
 			RETURN
 		END;

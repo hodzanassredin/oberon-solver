@@ -348,7 +348,18 @@ MODULE ObvSafety;
 			END
 		END;
 		FOR i := 0 TO elems.len - 1 DO scalars.Add(elems.Get(i)) END;
-		all := GetValues(solver, rep.builder, pinned, o.goal, scalars);
+		all := NIL;
+		IF (rep.tagEntry # NIL) & (rep.tagEntry^ # "0") THEN
+			(* куча входов не восстанавливается (ниже): сначала — входы-указатели NIL, если так контрпример есть *)
+			ptrs := A.NewNames();
+			FOR i := 0 TO rep.inputs.len - 1 DO PointerTerms(rep.inputs.Get(i)(V.Input).value, ptrs) END;
+			IF ptrs.len > 0 THEN
+				bounded := A.NewNames(); FOR i := 0 TO pinned.len - 1 DO bounded.Add(pinned.Get(i)) END;
+				FOR i := 0 TO ptrs.len - 1 DO bounded.Add(S.App("=", ptrs.Get(i), New("0"))) END;
+				all := GetValues(solver, rep.builder, bounded, o.goal, scalars)
+			END
+		END;
+		IF all = NIL THEN all := GetValues(solver, rep.builder, pinned, o.goal, scalars) END;
 		IF all = NIL THEN RETURN NIL END;
 		NEW(cex); cex.inputs := rep.inputs; cex.values := A.NewList(); cex.exact := o.status = S.failed;
 		ptrs := A.NewNames();

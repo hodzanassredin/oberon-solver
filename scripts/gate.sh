@@ -129,7 +129,7 @@ done
 # режим безопасности на CP (ADR 0012): вердикты без входов контрпримеров (они зависят от z3)
 # LoopInv — вывод инвариантов цикла (ADR 0012 п. 7): хорошие процедуры доказаны целиком, Bad* не доказаны
 # CasStore — POINTER TO ARRAY, методы (ADR 0012 п. 11–12); CasHashRound — срез CasHash (раунд SHA-256, начало Of): скорость int2bv и ложная тревога MIN(LONGINT)
-for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp examples/cp/UnblockLast.cp tests/cp_real/ComUnblock.cp examples/cp/LoopInv.cp examples/cp/StrCopy.cp; do
+for f in examples/cp/Dialect.cp examples/cp/Narrow.cp examples/cp/Hooks.cp tests/cp_real/CryptoBase64.cp tests/cp_real/CryptoARC4.cp tests/cp_real/CasStore.cp tests/cp_real/CommV24__Lin.cp examples/cp/AnyPtr.cp tests/cp_real/slice/CasHashRound.cp examples/cp/SysArgs.cp examples/cp/MethodBind.cp examples/cp/SysOwn.cp examples/cp/OpenOpen.cp examples/cp/Unblock.cp examples/cp/UnblockLast.cp tests/cp_real/ComUnblock.cp examples/cp/LoopInv.cp examples/cp/StrCopy.cp examples/cp/SysValRec.cp; do
 	stem="$(basename "$f" .cp)"
 	"$OBV" verify "$f" --stubs tests/cp_real/stubs --safety --keep-going 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.safety.txt"
 	cmp -s "$G/cp/$stem.safety.txt" "$T/cp/$stem.safety.txt" || bad "cp: bin/obv verify --safety $f differs"
@@ -141,12 +141,23 @@ cmp -s "$G/cp/Merge.safety.txt" "$T/cp/Merge.safety.txt" || bad "cp: stub merge 
 # слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
 # ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
 for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \
-	tests/cp_real/CasStore.cp:tests/cp_real/ann/CasStore.ann; do
+	tests/cp_real/CasStore.cp:tests/cp_real/ann/CasStore.ann examples/cp/CallsContract.cp:examples/cp/CallsContract.ann; do
 	f="${pair%%:*}"; a="${pair#*:}"; stem="$(basename "$f" .cp)"
 	"$OBV" verify "$f" --stubs tests/cp_real/stubs --annotations "$a" --safety --keep-going 2>&1 \
 		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.ann.safety.txt"
 	cmp -s "$G/cp/$stem.ann.safety.txt" "$T/cp/$stem.ann.safety.txt" || bad "cp: bin/obv verify --safety --annotations $a differs"
 done
+# пилот распределителя ядра BlackBox (ADR 0012 п. 57, docs/findings/kernel_allocator_pilot.md): срез Kernel.NewBlock до
+# и после исправления «sliver» со слоем требований; до — ASSERT 22 FAIL (tsize = 262096), после — PASS. Бюджет запросов
+# детерминированный: тело GetOldFreeBlock (нужны инварианты кучи) — SKIPPED, вызовы его — по контракту
+for f in tests/cp_real/kernel/KernelAlloc.cp tests/cp_real/kernel/KernelAllocFix.cp; do
+	stem="$(basename "$f" .cp)"
+	"$OBV" verify "$f" --stubs tests/cp_real/kernel/stubs --annotations tests/cp_real/kernel/KernelAlloc.ann --safety --keep-going \
+		--query-budget 40 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.ann.safety.txt"
+	cmp -s "$G/cp/$stem.ann.safety.txt" "$T/cp/$stem.ann.safety.txt" || bad "cp: kernel allocator pilot $f differs"
+done
+grep -q '^    FAIL .*KernelAlloc.cp:275:4  ASSERT may fail' "$T/cp/KernelAlloc.ann.safety.txt" || bad "cp: kernel pilot: NewBlock ASSERT 22 not FAIL before the fix"
+grep -q 'KernelAllocFix.cp:277:4 ' "$T/cp/KernelAllocFix.ann.safety.txt" && bad "cp: kernel pilot: NewBlock ASSERT 22 not proved after the fix"
 # GATE_SLOW=1 (ADR 0012 п. 54): весь CasHash в режиме безопасности со слоем tests/cp_real/ann/CasHash.ann — долго
 # (минуты); бюджеты детерминированные (запросы и мера работы), срок по часам — страховка: строка «Budget:» эталона
 # (запросы, 0 срабатываний страховок) подтверждает, что итог не зависит от загрузки машины
