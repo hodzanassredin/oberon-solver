@@ -721,17 +721,37 @@ MODULE ObvSmt;
 		RETURN k
 	END ArgEnd;
 
+	PROCEDURE IsBinderAt (t: Str; i: INTEGER): BOOLEAN;
+	(* t[i] = "(" открывает (forall|exists|let|lambda ...) *)
+		VAR j, k: INTEGER; w: ARRAY 8 OF CHAR;
+	BEGIN
+		j := i + 1; k := 0;
+		WHILE (k < 7) & (t[j] >= "a") & (t[j] <= "z") DO w[k] := t[j]; INC(k); INC(j) END;
+		w[k] := 0X;
+		RETURN ((w = "forall") OR (w = "exists") OR (w = "let") OR (w = "lambda")) & ~IsWord(t[j])
+	END IsBinderAt;
+
 	PROCEDURE LinDivMod (t: Str; names: ObvMap.Map; defs: A.Names; decls: Builder): Str;
 	(* ADR 0012 п. 55: (div x c), (mod x c) с литералом c > 0 -> dq__N, dr__N с определением
 		x = c * dq__N + dr__N, 0 <= dr__N < c — то же значение (деление z3 при c > 0 — с остатком 0..c-1), без
 		аксиом div/mod: на вложенных div/mod с 2^32 (обёртка INTEGER) лин. решатель z3 4.8 почти не тратит :rlimit и
-		висит (ErrLog.Hex ядра, VLog, QuicCrypto). Только без кванторов (свободные переменные x — константы запроса). *)
+		висит (ErrLog.Hex ядра, VLog, QuicCrypto).
+		Тела связывателей (forall/exists/let/lambda) копируются без изменений (docs/qi_profile.md):
+		вынос идёт только вне них, поэтому каждая свободная переменная x в выносимом (div x c) — константа запроса
+		(связанной переменной вне её связывателя нет), и замена корректна и для запросов с кванторами.
+		Обоснование: при литерале c > 0 SMT-LIB задаёт (div x c) = q, (mod x c) = r как единственные целые с
+		x = c*q + r, 0 <= r < c (евклидово деление; при c > 0 совпадает с полом — семантика DIV/MOD Оберона).
+		Единственность: из c*q + r = c*q' + r' и 0 <= r, r' < c следует |c*(q - q')| < c, т.е. q = q', r = r'.
+		Значит, добавленное определение dq/dr однозначно задаёт их значениями div/mod, и запрос с заменой
+		равновыполним исходному (модели взаимно переводятся). Один ключ "c|x" — одна пара dq/dr. *)
 		VAR i, j, k, a0, a1, b0, b1, n: INTEGER; o, nb: Builder; arg, key, c: Str; x: LONGINT; isDiv, lit: BOOLEAN;
 	BEGIN
 		n := ObvStr.Len(t^);
 		o := ObvStr.NewBuilder(); i := 0; j := 0;
 		WHILE i < n DO
-			IF (t[i] = "(") & (i + 4 < n) & (t[i + 4] = " ")
+			IF (t[i] = "(") & IsBinderAt(t, i) THEN
+				i := ArgEnd(t, i, n)	(* тело связывателя — как есть *)
+			ELSIF (t[i] = "(") & (i + 4 < n) & (t[i + 4] = " ")
 				& (((t[i + 1] = "d") & (t[i + 2] = "i") & (t[i + 3] = "v")) OR ((t[i + 1] = "m") & (t[i + 2] = "o") & (t[i + 3] = "d"))) THEN
 				isDiv := t[i + 1] = "d";
 				a0 := i + 5; WHILE (a0 < n) & ObvStr.IsSpace(t[a0]) DO INC(a0) END;
@@ -786,8 +806,8 @@ MODULE ObvSmt;
 		IF bvWidth > 0 THEN
 			FOR i := 0 TO comb.len - 1 DO comb.Set(i, BvTerm(comb.Get(i)^)) END;
 			goal := BvTerm(goal^)
-		ELSIF liftInt2bv & ~HasBinder(all^) THEN
-			IF ~liftOff THEN
+		ELSIF liftInt2bv THEN
+			IF ~liftOff & ~HasBinder(all^) THEN
 				names := ObvMap.New(); defs := A.NewNames();
 				FOR i := 0 TO comb.len - 1 DO comb.Set(i, LiftInt2bv(comb.Get(i), names, defs, s)) END;
 				goal := LiftInt2bv(goal, names, defs, s);
