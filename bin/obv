@@ -12,6 +12,7 @@
 #        [--budget S] [--deadline S] [--query-budget N] [--module-query-budget M]]   # S секунд на процедуру / на модуль (страховка по часам), N/M запросов z3 на процедуру/модуль
 #                                                  # на процедуру (детерминированно): остаток — SKIPPED или unknown
 #       [--wall-timeouts]                          # сроки z3 по :timeout (без :rlimit, ADR 0012 п. 53)
+#       [--dump-hangs DIR] [--dump-queries DIR]    # отладка: запросы со страховкой часов z3 (DIR/hangN.smt2), все запросы с ответом (DIR/qN.smt2)
 #       [--bitvec[=W]] [--certify [--certify-out DIR]] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
 #                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
@@ -141,6 +142,10 @@ case "$cmd" in
 				--unroll|--budget|--deadline|--query-budget|--module-query-budget|--work-budget|--module-work-budget)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					flags="$flags $1 $2"; shift 2;;
+				--dump-hangs|--dump-queries)
+					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
+					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
+					flags="$flags $1 $p"; shift 2;;
 				--stubs|--annotations)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

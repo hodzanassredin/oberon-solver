@@ -63,7 +63,10 @@ MODULE ObvVc;
 
 		Layout = POINTER TO RECORD	(* HeapLayout *)
 			records: A.List;	(* все записи по имени: type_ids = индекс + 1 *)
-			keyList: Names;	(* ключи карт в порядке вставки *)
+			keyList: Names;	(* активные ключи карт в порядке вставки (без lazy — все) *)
+			allKeys: Names;	(* все ключи в порядке вставки *)
+			active: Map;	(* lazy: ключ -> NIL, карта нужна (её читали) *)
+			lazy: BOOLEAN;	(* --dialect cp: карта входит в окружение, только когда её прочли (ADR 0012 п. 55) *)
 			leaf, sort: Map;	(* ключ -> T.Type, T.Name *)
 			keys: Map;	(* "tid|path" -> T.Name(ключ) *)
 			imported: Map;
@@ -181,6 +184,7 @@ MODULE ObvVc;
 		unsupported: Str;
 		sysTemps: INTEGER;	(* счётчик $sysargN, SysTemps *)
 		layout: Layout;
+		layoutGrew: BOOLEAN;	(* lazy: процедура прочла неактивную карту — повтор с ней *)
 		procIds, procSigs: Map;	(* _proc_value_ids, _proc_value_sigs *)
 		irrelevant: Map;	(* object_invariant_irrelevant *)
 		gSafety, gAssumeTerm, gHoudini: BOOLEAN;	(* параметры VerifySafety для NewVerifier *)
@@ -1082,6 +1086,19 @@ MODULE ObvVc;
 		RETURN 0
 	END TypeId;
 
+	PROCEDURE Activate (key: Str);
+	(* ADR 0012 п. 55: карта становится активной во всём модуле; текущая процедура повторяется с ней *)
+		VAR i: INTEGER;
+	BEGIN
+		layout.active.Put(key^, NIL); layout.keyList := A.NewNames();
+		FOR i := 0 TO layout.allKeys.len - 1 DO
+			IF layout.active.Has(layout.allKeys.Get(i)^) THEN layout.keyList.Add(layout.allKeys.Get(i)) END
+		END;
+		(* попытка доигрывается вхолостую (запросы z3 — unknown без решателя, HeapMap даёт пустышку), чтобы за один
+			повтор собрать все новые карты процедуры, а не по одной на попытку *)
+		layoutGrew := TRUE; S.dryRun := TRUE
+	END Activate;
+
 	PROCEDURE KeyOf (r: T.Record; IN path: ARRAY OF CHAR): Str;
 	(* layout.keys.get((id(r), path)) *)
 		VAR b: Builder; x: ANYPTR;
@@ -1090,8 +1107,19 @@ MODULE ObvVc;
 		b := ObvStr.NewBuilder(); b.Int(TypeId(r)); b.Char("|"); b.Add(path);
 		x := layout.keys.Get(b.Done()^);
 		IF x = NIL THEN RETURN NIL END;
+		IF layout.lazy & ~layout.active.Has(x(T.Name).s^) THEN Activate(x(T.Name).s) END;
 		RETURN x(T.Name).s
 	END KeyOf;
+
+	PROCEDURE Inactive (r: T.Record; IN path: ARRAY OF CHAR): BOOLEAN;
+	(* lazy: карта r.path есть, но её ещё никто не читал — запись в неё можно пропустить (её не прочтут: иначе повтор) *)
+		VAR b: Builder; x: ANYPTR;
+	BEGIN
+		IF (r = NIL) OR ~layout.lazy THEN RETURN FALSE END;
+		b := ObvStr.NewBuilder(); b.Int(TypeId(r)); b.Char("|"); b.Add(path);
+		x := layout.keys.Get(b.Done()^);
+		RETURN (x # NIL) & ~layout.active.Has(x(T.Name).s^)
+	END Inactive;
 
 	PROCEDURE DeclaringRecord (r: T.Record; IN name: ARRAY OF CHAR): T.Record;
 		VAR i: INTEGER;
@@ -1206,6 +1234,7 @@ MODULE ObvVc;
 		NEW(l); l.records := recs.Copy(); SortByName(l.records);
 		l.keyList := A.NewNames(); l.leaf := ObvMap.New(); l.sort := ObvMap.New(); l.keys := ObvMap.New();
 		l.imported := ObvMap.New(); l.hasHeap := heap.len > 0;
+		l.allKeys := A.NewNames(); l.active := ObvMap.New(); l.lazy := cpDialect;
 		layout := l;
 		hs := heap.Copy(); SortByName(hs);
 		FOR i := 0 TO hs.len - 1 DO
@@ -1216,7 +1245,7 @@ MODULE ObvVc;
 				FOR k := 0 TO lp.len - 1 DO
 					b := ObvStr.NewBuilder(); b.Add(heapPrefix); b.AddStr(r.name); b.Char("#"); b.Int(TypeId(r)); b.Char(".");
 					b.AddStr(lp.Get(k)); key := b.Done();
-					l.keyList.Add(key); l.leaf.Put(key^, lt.Get(k));
+					l.allKeys.Add(key); IF ~l.lazy THEN l.keyList.Add(key) END; l.leaf.Put(key^, lt.Get(k));
 					l.sort.Put(key^, T.Box(Cat("(Array Int ", Sort(lt.Get(k)(T.Type))^, ")", "", "")));
 					b := ObvStr.NewBuilder(); b.Int(TypeId(r)); b.Char("|"); b.AddStr(lp.Get(k));
 					l.keys.Put(b.Done()^, T.Box(key));
@@ -1404,6 +1433,9 @@ MODULE ObvVc;
 		VAR x: ANYPTR;
 	BEGIN
 		x := env.Get(key^);
+		IF (x = NIL) & layoutGrew THEN	(* холостая попытка (Activate): карта появится в повторе *)
+			x := NewHeap(key, SortOfKey(key^)); env.Put(key^, x)
+		END;
 		IF (x = NIL) OR ~(x IS HeapVal) THEN
 			Fail(Cat("internal: heap field map ", key^, " missing", "", "")^, 0, 0); RETURN NewHeap(New("false"), New("Int"))
 		END;
@@ -1518,6 +1550,7 @@ MODULE ObvVc;
 			END;
 			RETURN
 		END;
+		IF Inactive(decl, path^) THEN RETURN END;	(* карту не читают *)
 		key := KeyOf(decl, path^);
 		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN END;
 		hm := HeapMap(env, key);
@@ -1622,6 +1655,7 @@ MODULE ObvVc;
 			END;
 			RETURN
 		END;
+		IF Inactive(decl, path^) THEN RETURN END;	(* карту не читают *)
 		key := KeyOf(decl, path^);
 		IF key = NIL THEN RETURN END;
 		hm := HeapMap(env, key);
@@ -3989,8 +4023,10 @@ MODULE ObvVc;
 		lp := A.NewNames(); lt := A.NewList(); Leaves(name, f.type, lp, lt);
 		IF lp.len = 0 THEN RETURN FALSE END;
 		FOR k := 0 TO lp.len - 1 DO
-			key := KeyOf(decl, lp.Get(k)^); IF key = NIL THEN RETURN FALSE END;
-			out.Put(key^, NIL)
+			IF ~Inactive(decl, lp.Get(k)^) THEN	(* неактивную карту не читают: в рамке не нужна *)
+				key := KeyOf(decl, lp.Get(k)^); IF key = NIL THEN RETURN FALSE END;
+				out.Put(key^, NIL)
+			END
 		END;
 		RETURN TRUE
 	END FieldKeys;
@@ -6719,6 +6755,16 @@ MODULE ObvVc;
 		NEW(d); d.b := r.builder; RETURN d
 	END ReportDecls;
 
+	PROCEDURE RunVerifier (VAR v: Verifier; m: Sm.ModuleInfo; p: C.ProcInfo; overflow: BOOLEAN; dyn: Map);
+	(* одна попытка; layoutGrew — прочтена неактивная карта кучи (ADR 0012 п. 55): ошибка снята, нужен повтор *)
+		VAR uns: Str;
+	BEGIN
+		uns := unsupported; layoutGrew := FALSE; S.dryRun := FALSE;
+		v := NewVerifier(m, p, overflow, dyn);
+		v.Verify;
+		IF layoutGrew THEN T.SetErr(NIL); unsupported := uns; S.dryRun := FALSE END
+	END RunVerifier;
+
 	PROCEDURE VerifyOne (m: Sm.ModuleInfo; p: C.ProcInfo; name: Str; dyn: Map; body, overflow: BOOLEAN; res: Result);
 		VAR v: Verifier; b: Builder;
 	BEGIN
@@ -6732,8 +6778,7 @@ MODULE ObvVc;
 			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": time budget exhausted (--deadline)"); res.skipped.Add(b.Done());
 			RETURN
 		END;
-		v := NewVerifier(m, p, overflow, dyn);
-		v.Verify;
+		REPEAT RunVerifier(v, m, p, overflow, dyn) UNTIL ~layoutGrew;
 		IF Ok() THEN res.reports.Add(NewReport(name, body, v))
 		ELSIF gKeepGoing & (unsupported = NIL) THEN
 			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": "); b.AddStr(T.err.msg);
@@ -7032,8 +7077,7 @@ MODULE ObvVc;
 						trial.ensures.Add(cand); trial.summaryEnsures.Add(cand);
 						p.contract := trial;
 						hou := gHoudini; gHoudini := FALSE;
-						v := NewVerifier(m, p, FALSE, NIL);
-						v.Verify;
+						REPEAT RunVerifier(v, m, p, FALSE, NIL) UNTIL ~layoutGrew;
 						gHoudini := hou;
 						ok := Ok();
 						IF ok THEN

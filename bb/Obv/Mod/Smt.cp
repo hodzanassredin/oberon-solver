@@ -9,12 +9,19 @@ MODULE ObvSmt;
 	инвариантов (лёгкий запрос, наземные экземпляры, закреплённая модель,
 	конечная вселенная) и поиск контрпримера Reach глубины 6. *)
 
-	IMPORT ObvStr, ObvMap, ObvBuf, ObvProc, A := ObvAst, X := ObvSexp, Services;
+	IMPORT ObvStr, ObvMap, ObvBuf, ObvProc, ObvJsonIo, A := ObvAst, X := ObvSexp, Services;
 
 	CONST
 		proved* = 0; failed* = 1; unknown* = 2;
 		sentinel = "@@oberon-verifier-end@@";
 		fallbackFactor* = 30;
+		(* ADR 0012 п. 55: при :rlimit запрос ограничен и числом выделений памяти z3 (memory_max_alloc_count — счётчик
+			процесса, unsigned int; только --dialect cp): T * rlimitPerMs * allocPerRlimit, не больше allocCap без запаса
+			(процесс z3 перезапускается, когда предел не помещается под allocCap). Решённые запросы тратят
+			20..520 выделений на единицу rlimit; целочисленный решатель z3 4.8 (сечения Гомори с длинными числами)
+			— до 20000 и почти не двигает rlimit (MLKEM, Ants, AosPipes висели вне :rlimit). Превышение — z3
+			выходит с «Maximal allocation counts … exceeded»: unknown, детерминированно. *)
+		allocPerRlimit = 500; allocCap = 4200000000;
 		maxQueryChars* = 4000000;	(** trackWork: запрос длиннее — unknown без z3 *)
 		capZ3* = 0; capDeadline* = 1; capHoudini* = 2;	(** rlimitPerMs > 0: страховочный :timeout — во столько раз дольше срока *)
 
@@ -46,7 +53,8 @@ MODULE ObvSmt;
 			timeoutMs*: INTEGER;
 			output-: Str;	(** QueryResult.output последней проверки (модель при failed) *)
 			reason-: Str;	(** причина особого вердикта: "finite-universe model", "bounded reachability (depth 6)" или NIL *)
-			timedOut: BOOLEAN	(* последний Exchange: срок чтения по часам (а не конец вывода z3) *)
+			timedOut: BOOLEAN;	(* последний Exchange: срок чтения по часам (а не конец вывода z3) *)
+			allocs: LONGINT	(* :num-allocs процесса z3 после последнего запроса (счёт с начала процесса) *)
 		END;
 
 		Universe = POINTER TO RECORD	(* упорядоченный dict: текст терма -> терм *)
@@ -60,6 +68,13 @@ MODULE ObvSmt;
 		rlimitPerMs*: INTEGER;	(** ADR 0012 п. 53: > 0 — срок запроса T мс задаётся счётчиком ресурсов z3 (:rlimit T * rlimitPerMs,
 			не зависит от загрузки машины), а :timeout — лишь страховка (T * fallbackFactor); 0 — только :timeout T *)
 		wallCaps-: INTEGER;
+		hangDir*: ARRAY 256 OF CHAR;	(** --dump-hangs DIR: запрос, на котором сработали часы z3, — DIR/hangN.smt2 *)
+		hangN: INTEGER;
+		crashes-: INTEGER;	(** сбои z3 с повтором запроса *)
+		allocStops-: INTEGER;	(** запросы, остановленные пределом выделений памяти z3 *)
+		dryRun*: BOOLEAN;	(** ObvVc: холостая попытка процедуры (ADR 0012 п. 55) — RunText отвечает unknown без z3 и без счёта *)
+		queryDir*: ARRAY 256 OF CHAR;	(** --dump-queries DIR: каждый запрос — DIR/qN.smt2 с ответом и rlimit (отладка детерминизма) *)
+		queryN: INTEGER;
 		capKinds-: ARRAY 3 OF INTEGER;	(** по видам: capZ3 — :timeout z3 / срок процесса, capDeadline — --budget/--deadline и
 			его доли, capHoudini — срок Houdini процедуры *)	(** срабатывания страховок по часам (:timeout z3, срок процесса, --budget/--deadline, сроки Houdini):
 			> 0 — итог зависит от загрузки машины (ADR 0012 п. 54) *)
@@ -655,6 +670,68 @@ MODULE ObvSmt;
 		RETURN o.Done()
 	END LiftInt2bv;
 
+	PROCEDURE ArgEnd (t: Str; k, n: INTEGER): INTEGER;
+	(* конец терма, начатого в t[k] (атом или список) *)
+		VAR d: INTEGER;
+	BEGIN
+		IF t[k] = "(" THEN
+			d := 0;
+			REPEAT
+				IF t[k] = "(" THEN INC(d) ELSIF t[k] = ")" THEN DEC(d) END;
+				INC(k)
+			UNTIL (d = 0) OR (k >= n)
+		ELSE
+			WHILE (k < n) & ~ObvStr.IsSpace(t[k]) & (t[k] # "(") & (t[k] # ")") DO INC(k) END
+		END;
+		RETURN k
+	END ArgEnd;
+
+	PROCEDURE LinDivMod (t: Str; names: ObvMap.Map; defs: A.Names; decls: Builder): Str;
+	(* ADR 0012 п. 55: (div x c), (mod x c) с литералом c > 0 -> dq__N, dr__N с определением
+		x = c * dq__N + dr__N, 0 <= dr__N < c — то же значение (деление z3 при c > 0 — с остатком 0..c-1), без
+		аксиом div/mod: на вложенных div/mod с 2^32 (обёртка INTEGER) лин. решатель z3 4.8 почти не тратит :rlimit и
+		висит (ErrLog.Hex ядра, VLog, QuicCrypto). Только без кванторов (свободные переменные x — константы запроса). *)
+		VAR i, j, k, a0, a1, b0, b1, n: INTEGER; o, nb: Builder; arg, key, c: Str; x: LONGINT; isDiv, lit: BOOLEAN;
+	BEGIN
+		n := ObvStr.Len(t^);
+		o := ObvStr.NewBuilder(); i := 0; j := 0;
+		WHILE i < n DO
+			IF (t[i] = "(") & (i + 4 < n) & (t[i + 4] = " ")
+				& (((t[i + 1] = "d") & (t[i + 2] = "i") & (t[i + 3] = "v")) OR ((t[i + 1] = "m") & (t[i + 2] = "o") & (t[i + 3] = "d"))) THEN
+				isDiv := t[i + 1] = "d";
+				a0 := i + 5; WHILE (a0 < n) & ObvStr.IsSpace(t[a0]) DO INC(a0) END;
+				a1 := ArgEnd(t, a0, n);
+				b0 := a1; WHILE (b0 < n) & ObvStr.IsSpace(t[b0]) DO INC(b0) END;
+				b1 := ArgEnd(t, b0, n);
+				lit := (b1 > b0) & ((b1 - b0 > 1) OR (t[b0] # "0"));
+				FOR k := b0 TO b1 - 1 DO IF (t[k] < "0") OR (t[k] > "9") THEN lit := FALSE END END;
+				k := b1; WHILE (k < n) & ObvStr.IsSpace(t[k]) DO INC(k) END;
+				IF lit & (a1 > a0) & (k < n) & (t[k] = ")") THEN
+					o.AddStr(ObvStr.Sub(t^, j, i - j));
+					arg := LinDivMod(ObvStr.Sub(t^, a0, a1 - a0), names, defs, decls);
+					c := ObvStr.Sub(t^, b0, b1 - b0);
+					nb := ObvStr.NewBuilder(); nb.AddStr(c); nb.Char("|"); nb.AddStr(arg); key := nb.Done();
+					IF ~names.GetInt(key^, x) THEN
+						x := names.Count(); names.PutInt(key^, x);
+						decls.Add("(declare-const dq__"); decls.Int(x); decls.Add(" Int)"); decls.Char(0AX);
+						decls.Add("(declare-const dr__"); decls.Int(x); decls.Add(" Int)"); decls.Char(0AX);
+						nb := ObvStr.NewBuilder();
+						nb.Add("(and (= "); nb.AddStr(arg); nb.Add(" (+ (* "); nb.AddStr(c); nb.Add(" dq__"); nb.Int(x); nb.Add(") dr__");
+						nb.Int(x); nb.Add(")) (<= 0 dr__"); nb.Int(x); nb.Add(") (< dr__"); nb.Int(x); nb.Char(" "); nb.AddStr(c); nb.Add("))");
+						defs.Add(nb.Done())
+					END;
+					IF isDiv THEN o.Add("dq__") ELSE o.Add("dr__") END; o.Int(x);
+					i := k + 1; j := i
+				ELSE INC(i)
+				END
+			ELSE INC(i)
+			END
+		END;
+		IF j = 0 THEN RETURN t END;
+		o.AddStr(ObvStr.Sub(t^, j, n - j));
+		RETURN o.Done()
+	END LinDivMod;
+
 	PROCEDURE (b: SmtBuilder) Query* (assumptions: A.Names; goal: Str; timeoutMs: INTEGER): Str, NEW;
 	(** build_query(assumptions, goal, timeout) *)
 		VAR comb, defs: A.Names; i: INTEGER; s: Builder; all: Str; reach: BOOLEAN; names: ObvMap.Map;
@@ -674,10 +751,17 @@ MODULE ObvSmt;
 		IF bvWidth > 0 THEN
 			FOR i := 0 TO comb.len - 1 DO comb.Set(i, BvTerm(comb.Get(i)^)) END;
 			goal := BvTerm(goal^)
-		ELSIF liftInt2bv & ~liftOff & ~HasBinder(all^) THEN
+		ELSIF liftInt2bv & ~HasBinder(all^) THEN
+			IF ~liftOff THEN
+				names := ObvMap.New(); defs := A.NewNames();
+				FOR i := 0 TO comb.len - 1 DO comb.Set(i, LiftInt2bv(comb.Get(i), names, defs, s)) END;
+				goal := LiftInt2bv(goal, names, defs, s);
+				FOR i := 0 TO comb.len - 1 DO defs.Add(comb.Get(i)) END;
+				comb := defs
+			END;
 			names := ObvMap.New(); defs := A.NewNames();
-			FOR i := 0 TO comb.len - 1 DO comb.Set(i, LiftInt2bv(comb.Get(i), names, defs, s)) END;
-			goal := LiftInt2bv(goal, names, defs, s);
+			FOR i := 0 TO comb.len - 1 DO comb.Set(i, LinDivMod(comb.Get(i), names, defs, s)) END;
+			goal := LinDivMod(goal, names, defs, s);
 			FOR i := 0 TO comb.len - 1 DO defs.Add(comb.Get(i)) END;
 			comb := defs
 		END;
@@ -1427,6 +1511,7 @@ MODULE ObvSmt;
 	BEGIN
 		s.timedOut := FALSE;
 		IF s.p = NIL THEN
+			s.allocs := 0;
 			s.p := ObvProc.New(s.path); s.p.AddArg("-in");
 			IF ~s.p.Start() THEN s.p := NIL; RETURN FALSE END
 		END;
@@ -1479,27 +1564,78 @@ MODULE ObvSmt;
 		INC(zwork, x)
 	END AddRlimit;
 
+	PROCEDURE DumpHang (script: Str);
+		VAR b, q: Builder; path: Str; bytes: ObvBuf.Buffer; ok: BOOLEAN;
+	BEGIN
+		IF hangDir = "" THEN RETURN END;
+		INC(hangN); b := ObvStr.NewBuilder(); b.Add(hangDir); b.Add("/hang"); b.Int(hangN); b.Add(".smt2"); path := b.Done();
+		q := ObvStr.NewBuilder(); q.AddStr(script); bytes := ObvBuf.New(); q.Encode(bytes);
+		ok := ObvJsonIo.WriteFile(path^, bytes.data^, bytes.len)
+	END DumpHang;
+
+	PROCEDURE DumpQuery (script, text: Str; w0: LONGINT);
+		VAR b, q: Builder; path: Str; bytes: ObvBuf.Buffer; ok: BOOLEAN; first: ARRAY 64 OF CHAR;
+	BEGIN
+		IF queryDir = "" THEN RETURN END;
+		INC(queryN); b := ObvStr.NewBuilder(); b.Add(queryDir); b.Add("/q"); b.Int(queryN); b.Add(".smt2"); path := b.Done();
+		FirstLine(text, first);
+		q := ObvStr.NewBuilder(); q.AddStr(script); q.Char(0AX); q.Add("; status "); q.Add(first); q.Add(" work ");
+		q.Int(zwork - w0); q.Char(0AX); bytes := ObvBuf.New(); q.Encode(bytes);
+		ok := ObvJsonIo.WriteFile(path^, bytes.data^, bytes.len)
+	END DumpQuery;
+
+	PROCEDURE (s: Solver) ReadAllocs, NEW;
+	(* s.allocs := :num-allocs из (get-info :all-statistics); сбой — процесс закрыт (следующий запрос — с нуля) *)
+		VAR out: ObvBuf.Buffer; t: Str; i: INTEGER; x: LONGINT;
+	BEGIN
+		out := ObvBuf.New();
+		IF ~s.Exchange(ObvStr.New("(get-info :all-statistics)"), out) THEN s.Close; RETURN END;
+		i := out.Find(":num-allocs", 0);
+		IF i < 0 THEN s.Close; RETURN END;
+		t := ObvStr.Decode(out, FALSE); INC(i, 11); x := 0;
+		WHILE (t[i] # 0X) & ((t[i] < "0") OR (t[i] > "9")) DO INC(i) END;
+		WHILE (t[i] >= "0") & (t[i] <= "9") DO x := x * 10 + ORD(t[i]) - ORD("0"); INC(i) END;
+		s.allocs := x
+	END ReadAllocs;
+
 	PROCEDURE (s: Solver) RunText* (script: Str; OUT text: Str): INTEGER, NEW;
 	(* SolverBackend._run в сеансе: (reset), скрипт; сбой или срок — "unknown" *)
-		VAR q: Builder; out: ObvBuf.Buffer; t0: LONGINT; st: INTEGER;
+		VAR q: Builder; out: ObvBuf.Buffer; t0, w0, budget: LONGINT; st: INTEGER; all: Str; ok: BOOLEAN;
 	BEGIN
-		INC(queries);
+		IF dryRun THEN text := ObvStr.New("unknown"); RETURN unknown END;
+		INC(queries); w0 := zwork;
 		IF trackWork & (ObvStr.Len(script^) > maxQueryChars) THEN
 			(* ADR 0012 п. 54: разбор такого запроса z3 :rlimit не ограничивает (WinFiles64: 7 МБ — 30 с и больше) —
 				при детерминированных бюджетах он не посылается: unknown *)
 			INC(bigQueries); text := ObvStr.New("unknown"); RETURN unknown
 		END;
-		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX); q.AddStr(script);
-		out := ObvBuf.New(); t0 := Services.Ticks();
-		IF ~s.Exchange(q.Done(), out) THEN
+		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX);
+		IF liftInt2bv & (rlimitPerMs > 0) & (s.timeoutMs > 0) THEN	(* только --dialect cp *)
+			budget := MIN(LONG(s.timeoutMs) * rlimitPerMs * allocPerRlimit, allocCap - 100000000);
+			IF (s.p # NIL) & (s.allocs + budget > allocCap) THEN s.Close END;	(* счётчик выделений — с нуля в новом процессе *)
+			IF s.p = NIL THEN s.allocs := 0 END;
+			q.Add("(set-option :memory_max_alloc_count "); q.Int(s.allocs + budget); q.Char(")"); q.Char(0AX)
+		END;
+		q.AddStr(script);
+		out := ObvBuf.New(); t0 := Services.Ticks(); all := q.Done();
+		ok := s.Exchange(all, out);
+		IF ~ok & liftInt2bv & (rlimitPerMs > 0) & (out.Find("Maximal allocation counts", 0) >= 0) THEN
+			INC(allocStops); s.timedOut := FALSE	(* предел выделений: unknown, полный срок в мере работы *)
+		ELSIF ~ok & ~s.timedOut THEN
+			(* сбой z3 (процесс кончился раньше ответа) — один повтор в новом процессе: падение z3 не должно
+				менять итог (ADR 0012 п. 55: расхождение VSim на один запрос) *)
+			INC(crashes); out := ObvBuf.New(); ok := s.Exchange(all, out)
+		END;
+		IF ~ok THEN
 			text := ObvStr.New("unknown");
-			IF s.timedOut THEN INC(wallCaps); INC(capKinds[capZ3]) END;	(* сбой z3 (конец вывода) — не часы *)
+			IF s.timedOut THEN INC(wallCaps); INC(capKinds[capZ3]); DumpHang(script) END;	(* сбой z3 (конец вывода) — не часы *)
 			IF trackWork & s.timedOut & (rlimitPerMs > 0) THEN INC(zwork, Fallback(s.timeoutMs) * rlimitPerMs)
 			ELSIF trackWork THEN INC(zwork, LONG(s.timeoutMs) * MAX(rlimitPerMs, 1))
 			END;
 			RETURN unknown
 		END;
 		text := ObvStr.Decode(out, FALSE); st := StatusOf(text);
+		IF liftInt2bv & (rlimitPerMs > 0) & (s.timeoutMs > 0) THEN s.ReadAllocs END;
 		IF trackWork THEN
 			(* unknown — всегда полный бюджет запроса: при срабатывании :timeout потраченный rlimit зависит от часов *)
 			IF (st = unknown) & (rlimitPerMs > 0) & (s.timeoutMs > 0) THEN INC(zwork, LONG(s.timeoutMs) * rlimitPerMs)
@@ -1509,11 +1645,12 @@ MODULE ObvSmt;
 		(* rlimit: unknown не раньше 90% страховочного :timeout — сработали часы, а не счётчик ресурсов *)
 		IF (st = unknown) & (rlimitPerMs > 0) & (s.timeoutMs > 0)
 			& (Services.Ticks() - t0 >= Fallback(s.timeoutMs) * 9 DIV 10) THEN
-			INC(wallCaps); INC(capKinds[capZ3]);
+			INC(wallCaps); INC(capKinds[capZ3]); DumpHang(script);
 			(* зависание z3 вне :rlimit: работа — весь страховочный срок, чтобы бюджеты процедуры и модуля
 				остановили следующие такие запросы (VLog, VMembers: десятки зависаний по 120 с) *)
 			IF trackWork THEN INC(zwork, (Fallback(s.timeoutMs) - s.timeoutMs) * rlimitPerMs) END
 		END;
+		DumpQuery(script, text, w0);
 		RETURN st
 	END RunText;
 

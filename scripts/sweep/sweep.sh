@@ -10,7 +10,7 @@ JOBS="${JOBS:-10}"; TMO="${TMO:-2400}"; TMO2="${TMO2:-3600}"
 # операции ObvMap/ObvAst, :rlimit z3 — в секундах «ненагруженной машины»). --deadline по часам — лишь страховка
 # (строка «Budget: … N emergency caps» вывода; цель — 0 у всех модулей), TMO — внешний тайм-аут. SWEEP_BUDGET=0 — без них
 budget() { [ "${SWEEP_BUDGET:-1}" = 0 ] && return
-	echo "--query-budget ${SWEEP_QUERIES:-2000} --work-budget ${SWEEP_WORK:-40} --module-work-budget ${SWEEP_MWORK:-120} --deadline $(( $1 * 90 / 100 ))"; }
+	echo "--query-budget ${SWEEP_QUERIES:-4000} --work-budget ${SWEEP_WORK:-60} --module-work-budget ${SWEEP_MWORK:-360} --deadline $(( $1 * 90 / 100 ))"; }
 mkdir -p "$SWEEP_OUT/out"
 stages="${*:-snapshot list stubs check verify rerun report}"
 for st in $stages; do

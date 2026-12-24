@@ -757,6 +757,8 @@ MODULE ObvCli;
 			ELSIF tok = "--module-query-budget" THEN Token(par, i, tok); IF ~Nat(tok, mqbudget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--work-budget" THEN Token(par, i, tok); IF ~Nat(tok, wbudget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--module-work-budget" THEN Token(par, i, tok); IF ~Nat(tok, mwbudget) THEN ObvRun.SetStatus(2); RETURN END
+			ELSIF tok = "--dump-queries" THEN Token(par, i, tok); ObvSmt.queryDir := tok$
+			ELSIF tok = "--dump-hangs" THEN Token(par, i, tok); ObvSmt.hangDir := tok$	(* отладка: запросы со страховкой часов z3 *)
 			ELSIF tok = "--wall-timeouts" THEN wall := TRUE	(* сроки z3 по часам, как до ADR 0012 п. 53 *)
 			ELSIF tok = "--certify" THEN certify := TRUE
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
