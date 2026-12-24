@@ -86,7 +86,8 @@ MODULE ObvRoles;
 	BEGIN
 		IF Prefix(tag, "loop invariant") THEN RETURN loopInvariant
 		ELSIF Prefix(tag, "check") THEN RETURN check
-		ELSIF (tag = "unpack") OR (tag = "pack") THEN RETURN check	(* Formal.Unpack/Pack (ObvFormal, 13.5): призрачный, разбирает ObvVc *)
+		ELSIF (tag = "unpack") OR (tag = "pack") THEN RETURN check
+		ELSIF Prefix(tag, "ownership:") THEN RETURN check	(* владение (ObvFormal, 13.10): призрачный, разбирает ObvVc *)	(* Formal.Unpack/Pack (ObvFormal, 13.5): призрачный, разбирает ObvVc *)
 		ELSIF Prefix(tag, "requires") THEN RETURN precondition
 		ELSE ASSERT(Prefix(tag, "ensures"), 20); RETURN postcondition
 		END

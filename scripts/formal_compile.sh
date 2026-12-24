@@ -37,12 +37,15 @@ setup() {	# $1 = FALSE | TRUE
 	# завершаемость взаимной рекурсии (formal-module.md, раздел 14)
 	cp "$E/MutualRec.cp" "$WORK/Formal/Mod/MutualRec.cp"; cp "$E/MutualRecBad.cp" "$WORK/Formal/Mod/MutualRecBad.cp"
 	cp "$E/srcroot/FormalSortCmp.cp" "$WORK/Formal/Mod/SortCmp.cp"; cp "$E/srcroot/FormalSortCmpUse.cp" "$WORK/Formal/Mod/SortCmpUse.cp"
+	# владение в духе Rust (formal-module.md, раздел 15)
+	cp "$E/Bag.cp" "$WORK/Formal/Mod/Bag.cp"; cp "$E/BagBad.cp" "$WORK/Formal/Mod/BagBad.cp"; cp "$E/BagRun.cp" "$WORK/Formal/Mod/BagRun.cp"
 }
-MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalPackRec FormalPackRecBad FormalMutualRec FormalMutualRecBad FormalSortCmp FormalSortCmpUse FormalRun"
+MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalPackRec FormalPackRecBad FormalMutualRec FormalMutualRecBad FormalSortCmp FormalSortCmpUse FormalBag FormalBagBad FormalBagRun FormalRun"
 
 echo "== check = FALSE"
 setup FALSE; compile "$MODS"
 bb "FormalRun.Do" | grep -v '^$' | sed 's/^/  run: /'
+bb "FormalBagRun.Do" | grep -v '^$' | sed 's/^/  run: /'
 
 echo "== dead code: FormalSortPerm vs copy without IF Formal.check blocks and without IMPORT Formal"
 # блок без вложенных END: IF Formal.check THEN ... END[;] (perl: многострочно, нежадно)
@@ -59,5 +62,12 @@ echo "== check = TRUE (run-time contracts)"
 setup TRUE; compile "$MODS"
 out="$(bb "FormalRun.Do")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run: /'
 printf '%s\n' "$out" | grep -q 'TRAP' && rc=1
+out="$(bb "FormalBagRun.Do")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run: /'
+printf '%s\n' "$out" | grep -q 'TRAP' && rc=1
+# двойная передача: трап 120 из побочной таблицы Formal.Give
+out="$(bb "FormalBagRun.DoubleGive")"
+if printf '%s\n' "$out" | grep -q 'TRAP' && printf '%s\n' "$out" | grep -q '120'; then echo "  double give: trap 120 (ownership side table)"
+else printf '%s\n' "$out" | head -20; echo "  double give: no trap 120"; rc=1
+fi
 setup FALSE; compile "$MODS" >/dev/null
 exit $rc

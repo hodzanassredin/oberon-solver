@@ -1,0 +1,284 @@
+{
+ "file": "examples/formal/Bag.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 20,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 20,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 20,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 20,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 19,
+   "col": 6,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Show",
+   "status": "proved",
+   "line": 26,
+   "col": 36,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 33,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Add",
+   "status": "proved",
+   "line": 37,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Bag_Add",
+   "status": "proved",
+   "line": 40,
+   "col": 4,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "Bag_Add",
+   "status": "proved",
+   "line": 40,
+   "col": 4,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "Bag_Add",
+   "status": "proved",
+   "line": 39,
+   "col": 6,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 48,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 48,
+   "col": 32,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 49,
+   "col": 4,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 49,
+   "col": 4,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 51,
+   "col": 4,
+   "label": "precondition #1 of Bag_Add"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 51,
+   "col": 4,
+   "label": "precondition #2 of Bag_Add"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 51,
+   "col": 4,
+   "label": "precondition #1 of Bag_Add"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 51,
+   "col": 4,
+   "label": "precondition #2 of Bag_Add"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 12,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 12,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 12,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 12,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 62,
+   "col": 54,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 63,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 63,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 63,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 62,
+   "col": 54,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 62,
+   "col": 54,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 61,
+   "col": 3,
+   "label": "loop variant decreases"
+  }
+ ],
+ "errors": []
+}
+0

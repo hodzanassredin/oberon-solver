@@ -1,0 +1,235 @@
+{
+ "file": "tests/formal_own/Loops.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Box_Set",
+   "status": "proved",
+   "line": 11,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Box_Set",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Box_Set",
+   "status": "proved",
+   "line": 14,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Box_Set",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 21,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 23,
+   "col": 4,
+   "label": "precondition #1 of Box_Set"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 23,
+   "col": 4,
+   "label": "precondition #2 of Box_Set"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 26,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 27,
+   "col": 13,
+   "label": "precondition #1 of Box_Set"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 27,
+   "col": 13,
+   "label": "precondition #2 of Box_Set"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 26,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 37,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Bad",
+   "status": "failed",
+   "line": 38,
+   "col": 13,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 38,
+   "col": 5,
+   "label": "precondition #1 of Box_Set"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 38,
+   "col": 5,
+   "label": "precondition #2 of Box_Set"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 37,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "loop variant decreases"
+  }
+ ],
+ "errors": []
+}
+1

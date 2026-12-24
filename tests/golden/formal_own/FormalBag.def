@@ -1,0 +1,30 @@
+DEFINITION FormalBag;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb FormalBag.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (* Formal ownership policy: linear: Item *)
+  (* Formal ownership policy: owner: Bag.items *)
+  (* Formal ownership: Bag_Add.x is taken (moved to the callee) *)
+  (* Formal ownership: Bag_Put.x is taken (moved to the callee) *)
+  CONST
+    cap = 16;
+  TYPE
+    Item = POINTER TO RECORD val* : INTEGER ; END;
+    Bag = POINTER TO RECORD END;
+  PROCEDURE Bag_Put ( b : Bag ; x : Item );
+    (* FormalBag.cp:19: Formal.Requires (Bag_Put) *)
+    (*@ requires: ((b.n >= 0) & (b.n < cap)) *)
+    (* FormalBag.cp:19: Formal.Ensures (Bag_Put) *)
+    (*@ ensures: (b.n = (old(b.n) + 1)) *)
+  PROCEDURE Show ( x : Item );
+  PROCEDURE New ( v : INTEGER ) : Item;
+  PROCEDURE Bag_Add ( b : Bag ; x : Item );
+    (* FormalBag.cp:39: Formal.Requires (Bag_Add) *)
+    (*@ requires: ((b.n >= 0) & (b.n < cap)) *)
+    (* FormalBag.cp:39: Formal.Ensures (Bag_Add) *)
+    (*@ ensures: (b.n = (old(b.n) + 1)) *)
+  PROCEDURE Fill ( b : Bag );
+    (* FormalBag.cp:47: Formal.Requires *)
+    (*@ requires: (((b # NIL) & (b.n >= 0)) & ((b.n + 2) < cap)) *)
+  PROCEDURE Sum ( b : Bag ) : INTEGER;
+    (* FormalBag.cp:59: Formal.Requires *)
+    (*@ requires: (((b # NIL) & (b.n >= 0)) & (b.n <= cap)) *)
+END FormalBag.

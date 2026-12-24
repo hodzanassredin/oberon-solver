@@ -15,6 +15,8 @@ MODULE Formal;
 	проверки во время выполнения ставьте блок с Ensures в конец тела (перед RETURN);
 	верификатору место не важно — постусловие проверяется на всех выходах. *)
 
+	IMPORT SYSTEM;
+
 	CONST
 		check* = FALSE;	(** TRUE — проверять контракты во время выполнения *)
 
@@ -22,8 +24,13 @@ MODULE Formal;
 		GInt* = INTEGER;	(** призрачные (ghost) переменные: только в IF Formal.check *)
 		GBool* = BOOLEAN;
 
+		Given = POINTER TO RECORD	(* владение (раздел 15): объект, отданный через Give *)
+			obj: ANYPTR; next: Given
+		END;
+
 	VAR
 		opaque: BOOLEAN;	(* в текущем выражении был result или old *)
+		given: ARRAY 64 OF Given;	(* побочная таблица отданных объектов: хэш по адресу (только при check = TRUE) *)
 
 	PROCEDURE Done (): BOOLEAN;
 		VAR r: BOOLEAN;
@@ -140,6 +147,56 @@ MODULE Formal;
 	PROCEDURE Lean* (IN tactics: ARRAY OF CHAR);
 	(** Доказательство леммы на Lean 4 (тактики; несколько вызовов склеиваются). *)
 	END Lean;
+
+	(** Владение в духе Rust (formal-module.md, раздел 15). Политика модуля — первым блоком IF Formal.check в BEGIN:
+		Linear("T"), Owner("R", "field") (имена строками: тип не передаётся аргументом). Give/Unique — в контракте
+		процедуры: она забирает параметр. Во время выполнения (check = TRUE) — побочная таблица отданных объектов:
+		Give отданного объекта — трап 120, Unique отданного — трап 121; Fresh — объект снова у владельца (после NEW
+		или получения из контейнера). Проверки каждого разыменования нет: нужен компилятор. *)
+
+	PROCEDURE Linear* (IN type: ARRAY OF CHAR);
+	END Linear;
+
+	PROCEDURE Owner* (IN type, field: ARRAY OF CHAR);
+	END Owner;
+
+	PROCEDURE Slot (p: ANYPTR): INTEGER;
+	BEGIN
+		RETURN SHORT(ABS(SYSTEM.VAL(LONGINT, p) DIV 16 MOD 64))
+	END Slot;
+
+	PROCEDURE IsGiven (p: ANYPTR): BOOLEAN;
+		VAR g: Given;
+	BEGIN
+		IF p = NIL THEN RETURN FALSE END;
+		g := given[Slot(p)]; WHILE (g # NIL) & (g.obj # p) DO g := g.next END;
+		RETURN g # NIL
+	END IsGiven;
+
+	PROCEDURE Give* (p: ANYPTR);
+	(** Процедура забирает p: вызывающий больше его не трогает. Повторная передача — трап 120. *)
+		VAR g: Given; k: INTEGER;
+	BEGIN
+		IF p = NIL THEN RETURN END;
+		ASSERT(~IsGiven(p), 120);
+		k := Slot(p); NEW(g); g.obj := p; g.next := given[k]; given[k] := g
+	END Give;
+
+	PROCEDURE Unique* (p: ANYPTR): BOOLEAN;
+	(** p — единственная владеющая ссылка (не отдана); отданный объект — трап 121. *)
+	BEGIN
+		ASSERT(~IsGiven(p), 121); RETURN TRUE
+	END Unique;
+
+	PROCEDURE Fresh* (p: ANYPTR);
+	(** p снова у владельца (новый объект, извлечение из контейнера): снять отметку Give. *)
+		VAR g, prev: Given; k: INTEGER;
+	BEGIN
+		IF p = NIL THEN RETURN END;
+		k := Slot(p); g := given[k]; prev := NIL;
+		WHILE (g # NIL) & (g.obj # p) DO prev := g; g := g.next END;
+		IF g # NIL THEN IF prev = NIL THEN given[k] := g.next ELSE prev.next := g.next END END
+	END Fresh;
 
 BEGIN
 	opaque := FALSE

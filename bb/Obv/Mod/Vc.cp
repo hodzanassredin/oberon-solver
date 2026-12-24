@@ -6154,6 +6154,13 @@ MODULE ObvVc;
 				END;
 				RETURN One(st)
 			END;
+			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 10) & (ObvStr.Sub(s.tag^, 0, 10)^ = "ownership:") THEN
+				(* владение (ObvFormal, TASK.md 13.10): призрачная проверка права, метка — сама проверка *)
+				c := Cx(TRUE); c.allowSpec := TRUE;
+				term := RequireBool(v.Eval(s.cond, st.env, st.asm, c), s.cond);
+				IF Ok() THEN v.AddObligation(s.line, s.col, st.asm, term, s.tag) END;
+				RETURN One(st)
+			END;
 			ObvRoles.AssertRole(s, role, err);
 			(* --safety: каждый ASSERT — проверка времени выполнения, и помеченный как инвариант цикла *)
 			IF (err # NIL) & ~v.safety THEN IF T.Ok() THEN T.SetErr(err) END; RETURN One(st) END;

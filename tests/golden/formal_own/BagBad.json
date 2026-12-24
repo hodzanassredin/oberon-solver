@@ -1,0 +1,263 @@
+{
+ "file": "examples/formal/BagBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 14,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 17,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bag_Put",
+   "status": "proved",
+   "line": 16,
+   "col": 6,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "UseAfterGive",
+   "status": "proved",
+   "line": 25,
+   "col": 12,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "UseAfterGive",
+   "status": "proved",
+   "line": 25,
+   "col": 12,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "UseAfterGive",
+   "status": "failed",
+   "line": 25,
+   "col": 21,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "UseAfterGive",
+   "status": "proved",
+   "line": 25,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DoubleGive",
+   "status": "proved",
+   "line": 33,
+   "col": 12,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "DoubleGive",
+   "status": "proved",
+   "line": 33,
+   "col": 12,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "DoubleGive",
+   "status": "failed",
+   "line": 33,
+   "col": 27,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "DoubleGive",
+   "status": "proved",
+   "line": 33,
+   "col": 22,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "DoubleGive",
+   "status": "proved",
+   "line": 33,
+   "col": 22,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "AliasGive",
+   "status": "failed",
+   "line": 41,
+   "col": 25,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "AliasGive",
+   "status": "proved",
+   "line": 41,
+   "col": 20,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "AliasGive",
+   "status": "proved",
+   "line": 41,
+   "col": 20,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "AliasGive",
+   "status": "proved",
+   "line": 41,
+   "col": 20,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "AliasGive",
+   "status": "proved",
+   "line": 41,
+   "col": 20,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "Keep",
+   "status": "failed",
+   "line": 47,
+   "col": 3,
+   "label": "ownership: a linear reference is stored outside an owner (global variable or non-owner field)"
+  },
+  {
+   "proc": "Dup",
+   "status": "proved",
+   "line": 54,
+   "col": 17,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Dup",
+   "status": "proved",
+   "line": 54,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Dup",
+   "status": "proved",
+   "line": 54,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Dup",
+   "status": "failed",
+   "line": 54,
+   "col": 10,
+   "label": "ownership: a borrowed reference (not owned) is stored into Bag.items: two owning references (alias)"
+  },
+  {
+   "proc": "MaybeGive",
+   "status": "proved",
+   "line": 63,
+   "col": 14,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "MaybeGive",
+   "status": "proved",
+   "line": 63,
+   "col": 14,
+   "label": "precondition #2 of Bag_Put"
+  },
+  {
+   "proc": "MaybeGive",
+   "status": "failed",
+   "line": 64,
+   "col": 3,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "MaybeGive",
+   "status": "proved",
+   "line": 64,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "MaybeGive",
+   "status": "proved",
+   "line": 64,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Steal",
+   "status": "proved",
+   "line": 72,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Steal",
+   "status": "failed",
+   "line": 72,
+   "col": 26,
+   "label": "ownership: x is borrowed and cannot be given away"
+  },
+  {
+   "proc": "Steal",
+   "status": "proved",
+   "line": 72,
+   "col": 21,
+   "label": "precondition #1 of Bag_Put"
+  },
+  {
+   "proc": "Steal",
+   "status": "proved",
+   "line": 72,
+   "col": 21,
+   "label": "precondition #2 of Bag_Put"
+  }
+ ],
+ "errors": []
+}
+1

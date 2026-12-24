@@ -851,6 +851,22 @@ MODULE ObvStubGen;
 		RETURN FALSE
 	END HasCarried;
 
+	PROCEDURE OwnershipPolicy (o: ObvStr.Builder);
+	(* политика владения модуля (Formal.Linear/Owner в BEGIN, TASK.md 13.10) и выведенные передачи параметров —
+		комментарием: клиенты пока не проверяются по ней (formal-module.md, раздел 15) *)
+		VAR i: INTEGER; r: F.Carried;
+	BEGIN
+		IF fcar = NIL THEN RETURN END;
+		FOR i := 0 TO fcar.len - 1 DO
+			r := fcar.Get(i)(F.Carried);
+			IF Is(r.kw, "linear") OR Is(r.kw, "owner") THEN
+				o.Add("  (* Formal ownership policy: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
+			ELSIF Is(r.kw, "takes") THEN
+				o.Add("  (* Formal ownership: "); o.AddStr(r.params.Get(0)); Line(o, " is taken (moved to the callee) *)")
+			END
+		END
+	END OwnershipPolicy;
+
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
 		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr: BOOLEAN;
@@ -1045,6 +1061,7 @@ MODULE ObvStubGen;
 			Line(o, ";")
 		END;
 		IF cb.len > 0 THEN o.AddStr(ObvStr.Sub(cb.Done()^, 1, cb.len - 1)); o.Char(0AX) END;
+		OwnershipPolicy(o);
 		IF consts.n > 0 THEN Line(o, "  CONST"); FOR i := 0 TO consts.n - 1 DO o.Add("    "); o.AddStr(consts.a[i]); o.Char(0AX) END END;
 		IF types.n > 0 THEN Line(o, "  TYPE"); FOR i := 0 TO types.n - 1 DO o.Add("    "); o.AddStr(types.a[i]); o.Char(0AX) END END;
 		IF vars.n > 0 THEN Line(o, "  VAR"); FOR i := 0 TO vars.n - 1 DO o.Add("    "); o.AddStr(vars.a[i]); o.Char(0AX) END END;

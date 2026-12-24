@@ -58,6 +58,11 @@ MODULE ObvFormal;
 		carried*: A.List;	(** of Carried: контракты и функции спецификаций модуля (сбрасывается Reset) *)
 		specs: A.Names;	(* процедуры-контракты (Formal.Contract) *)
 		typeSpecs*: A.Names;	(** процедуры-контракты процедурных типов (X_Contract, X — тип): для ObvStubGen *)
+		linTypes*: A.Names;	(** владение (13.10): линейные типы политики модуля (Formal.Linear) *)
+		ownT*, ownF*: A.Names;	(** Formal.Owner(R, "f"): тип-владелец и поле (параллельные списки) *)
+		gives: A.Names;	(* явные Formal.Give(x) / Formal.Requires(Formal.Unique(x)): "P.x" *)
+		takes*: A.Names;	(** выведенные и явные передачи: "P.x" — процедура P забирает параметр x (для ObvStubGen) *)
+		ownMod: A.Module;	(* модуль текущего анализа владения *)
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -77,7 +82,8 @@ MODULE ObvFormal;
 	BEGIN
 		alias := NIL; err := NIL; errLine := 0; errCol := 0;
 		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList();
-		specs := A.NewNames(); typeSpecs := A.NewNames()
+		specs := A.NewNames(); typeSpecs := A.NewNames();
+		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames()
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -658,6 +664,19 @@ MODULE ObvFormal;
 
 	PROCEDURE^ Body (c: Ctx; l: A.List; top: BOOLEAN; loop: A.Stmt): A.List;
 
+	PROCEDURE IsParam (pr: A.ProcDecl; n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO pr.params.len - 1 DO IF pr.params.Get(i)(A.Param).name^ = n^ THEN RETURN TRUE END END;
+		RETURN FALSE
+	END IsParam;
+
+	PROCEDURE Dot (a, b: Str): Str;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.AddStr(a); s.Char("."); s.AddStr(b); RETURN s.Done()
+	END Dot;
+
 	PROCEDURE Block (c: Ctx; blk: ANYPTR; top, leading: BOOLEAN; loop: A.Stmt; out: A.List);
 	(* содержимое блока: контракты — в процедуру/цикл, призрачный код — в out *)
 		VAR body: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; e: A.Expr; la: A.LoopAnnotation;
@@ -668,7 +687,18 @@ MODULE ObvFormal;
 			IF err # NIL THEN RETURN END;
 			x := body.Get(j); line := x(A.Node).line; col := x(A.Node).col;
 			IF CallOf(x, callee, args) THEN
-				IF IsF(callee, "Requires") & (args.len = 1) THEN
+				IF (IsF(callee, "Give") & (args.len = 1)) OR (IsF(callee, "Requires") & (args.len = 1)
+					& (Arg(args, 0) IS A.CallExpr) & IsF(Arg(args, 0)(A.CallExpr).callee, "Unique")) THEN
+					(* владение (13.10): процедура забирает параметр x — контракт для анализа владения (OwnProc) *)
+					IF IsF(callee, "Requires") THEN args := Arg(args, 0)(A.CallExpr).args END;
+					IF (args.len # 1) OR ~(Arg(args, 0) IS A.Ident) OR ~IsParam(c.pr, Arg(args, 0)(A.Ident).name) THEN
+						Fail("Formal.Give/Formal.Unique expect a value parameter of the procedure", line, col); RETURN
+					END;
+					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
+					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
+				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") THEN
+					Fail("Formal.Linear/Formal.Owner are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+				ELSIF IsF(callee, "Requires") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Requires is allowed only at the top level of a procedure body", line, col); RETURN END;
 					ContractClause(c, "requires", Arg(args, 0), FALSE, line)
 				ELSIF IsF(callee, "Ensures") & (args.len = 1) THEN
@@ -1012,6 +1042,560 @@ MODULE ObvFormal;
 		END
 	END Proc;
 
+	(* --- владение в духе Rust (TASK.md 13.10, formal-module.md раздел 15) ----------------------------------
+		Политика модуля — первый блок IF Formal.check в BEGIN: Formal.Linear("T") (T — указательный тип: у объекта
+		одна владеющая ссылка), Formal.Owner("R", "f") (R владеет тем, что в поле f, в т. ч. массиве указателей).
+		Кодирование (OwnProc): у каждой локальной и параметра-значения x линейного типа — призрачные BOOLEAN
+		x__live (ссылка жива: не перемещена и не отдана) и x__mov (ссылка владеющая: её можно переместить; FALSE —
+		заём из поля владельца). Перемещение — x__live := FALSE; использование — призрачный ASSERT(x__live) с меткой
+		"ownership: ..." (ObvVc: обязательство с этой меткой); недопустимое хранение (вне владельца, алиас в поле
+		владельца) — ASSERT(FALSE) с меткой: FAIL, если точка достижима. Путевую чувствительность даёт VC. Вывод
+		«забирает / одалживает» (Takes) — неподвижная точка по процедурам модуля. *)
+
+	PROCEDURE FindVar (l: A.List; n: Str): A.VarDecl;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO IF l.Get(i)(A.VarDecl).name^ = n^ THEN RETURN l.Get(i)(A.VarDecl) END END;
+		RETURN NIL
+	END FindVar;
+
+	PROCEDURE FindPar (pr: A.ProcDecl; n: Str): A.Param;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO pr.params.len - 1 DO IF pr.params.Get(i)(A.Param).name^ = n^ THEN RETURN pr.params.Get(i)(A.Param) END END;
+		RETURN NIL
+	END FindPar;
+
+	PROCEDURE TName (t: A.TypeExpr): Str;
+	BEGIN
+		IF (t # NIL) & (t IS A.NamedType) THEN RETURN t(A.NamedType).name END;
+		RETURN NIL
+	END TName;
+
+	PROCEDURE DeclType (pr: A.ProcDecl; n: Str; OUT kind: INTEGER): Str;
+	(* тип имени n: kind 1 — локальная, 2 — параметр-значение, 3 — VAR/IN-параметр, 4 — глобальная, 0 — нет *)
+		VAR v: A.VarDecl; p: A.Param;
+	BEGIN
+		kind := 0;
+		IF pr # NIL THEN
+			p := FindPar(pr, n);
+			IF p # NIL THEN IF p.byVar OR p.inMode THEN kind := 3 ELSE kind := 2 END; RETURN TName(p.type) END;
+			v := FindVar(pr.vars, n); IF v # NIL THEN kind := 1; RETURN TName(v.type) END
+		END;
+		v := FindVar(ownMod.vars, n); IF v # NIL THEN kind := 4; RETURN TName(v.type) END;
+		RETURN NIL
+	END DeclType;
+
+	PROCEDURE IsLin (t: Str): BOOLEAN;
+	BEGIN
+		RETURN (t # NIL) & (linTypes.Index(t^) >= 0)
+	END IsLin;
+
+	PROCEDURE Tracked (pr: A.ProcDecl; n: Str): BOOLEAN;
+	(* локальная или параметр-значение линейного типа *)
+		VAR k: INTEGER; t: Str;
+	BEGIN
+		t := DeclType(pr, n, k); RETURN ((k = 1) OR (k = 2)) & IsLin(t)
+	END Tracked;
+
+	PROCEDURE OwnerField (pr: A.ProcDecl; e: A.Expr; OUT label: Str): BOOLEAN;
+	(* e — r.f или r.f[i] (r^.f ...), r — переменная типа-владельца R, f — его поле владения *)
+		VAR b: A.Expr; t: Str; k, i: INTEGER;
+	BEGIN
+		label := NIL; b := e;
+		WHILE b IS A.Index DO b := b(A.Index).base END;
+		IF ~(b IS A.Field) THEN RETURN FALSE END;
+		t := NIL; e := b(A.Field).base; IF e IS A.Deref THEN e := e(A.Deref).base END;
+		IF e IS A.Ident THEN t := DeclType(pr, e(A.Ident).name, k) END;
+		IF t = NIL THEN RETURN FALSE END;
+		FOR i := 0 TO ownT.len - 1 DO
+			IF (ownT.Get(i)^ = t^) & (ownF.Get(i)^ = b(A.Field).name^) THEN label := Dot(t, b(A.Field).name); RETURN TRUE END
+		END;
+		RETURN FALSE
+	END OwnerField;
+
+	PROCEDURE ProcOf (pr: A.ProcDecl; callee: A.Expr; OUT recv: A.Expr): A.ProcDecl;
+	(* процедура модуля для вызова: P(...) или b.M(...) (метод T_M, T — объявленный тип b) *)
+		VAR i, k: INTEGER; n, t: Str; s: ObvStr.Builder; b: A.Expr;
+	BEGIN
+		recv := NIL; n := NIL;
+		IF callee IS A.Ident THEN n := callee(A.Ident).name
+		ELSIF callee IS A.Field THEN
+			b := callee(A.Field).base; IF b IS A.Deref THEN b := b(A.Deref).base END;
+			IF b IS A.Ident THEN
+				t := DeclType(pr, b(A.Ident).name, k);
+				IF t # NIL THEN
+					s := ObvStr.NewBuilder(); s.AddStr(t); s.Char("_"); s.AddStr(callee(A.Field).name); n := s.Done(); recv := b
+				END
+			END
+		END;
+		IF n = NIL THEN RETURN NIL END;
+		FOR i := 0 TO ownMod.procs.len - 1 DO
+			IF ownMod.procs.Get(i)(A.ProcDecl).name^ = n^ THEN RETURN ownMod.procs.Get(i)(A.ProcDecl) END
+		END;
+		RETURN NIL
+	END ProcOf;
+
+	PROCEDURE Takes (callee: A.ProcDecl; i: INTEGER): BOOLEAN;
+	BEGIN
+		RETURN (callee # NIL) & (i < callee.params.len) & (takes.Index(Dot(callee.name, callee.params.Get(i)(A.Param).name)^) >= 0)
+	END Takes;
+
+	PROCEDURE ValKind (pr: A.ProcDecl; e: A.Expr): INTEGER;
+	(* 1 — отслеживаемая x, 2 — заём (поле владельца, глобальная линейного типа), 3 — вызов, 4 — NIL, 0 — иное *)
+		VAR k: INTEGER; t, lbl: Str; r: A.Expr; pd: A.ProcDecl;
+	BEGIN
+		IF e IS A.NilLit THEN RETURN 4
+		ELSIF e IS A.Ident THEN
+			IF Tracked(pr, e(A.Ident).name) THEN RETURN 1 END;
+			t := DeclType(pr, e(A.Ident).name, k); IF (k >= 3) & IsLin(t) THEN RETURN 2 END
+		ELSIF OwnerField(pr, e, lbl) THEN RETURN 2
+		ELSIF e IS A.CallExpr THEN
+			pd := ProcOf(pr, e(A.CallExpr).callee, r); IF (pd # NIL) & IsLin(TName(pd.returnType)) THEN RETURN 3 END
+		END;
+		RETURN 0
+	END ValKind;
+
+	(* вывод: параметр x процедуры pr забирается *)
+
+	PROCEDURE^ MovesL (pr: A.ProcDecl; l: A.List; x: Str): BOOLEAN;
+
+	PROCEDURE IsX (e: A.Expr; x: Str): BOOLEAN;
+	BEGIN
+		RETURN (e # NIL) & (e IS A.Ident) & (e(A.Ident).name^ = x^)
+	END IsX;
+
+	PROCEDURE MovesE (pr: A.ProcDecl; e: A.Expr; x: Str): BOOLEAN;
+		VAR i, off: INTEGER; pd: A.ProcDecl; r: A.Expr;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.CallExpr DO
+			pd := ProcOf(pr, e.callee, r); IF r # NIL THEN off := 1 ELSE off := 0 END;
+			FOR i := 0 TO e.args.len - 1 DO
+				IF IsX(e.args.Get(i)(A.Expr), x) & Takes(pd, i + off) THEN RETURN TRUE END;
+				IF MovesE(pr, e.args.Get(i)(A.Expr), x) THEN RETURN TRUE END
+			END
+		| e: A.BinOp DO RETURN MovesE(pr, e.left, x) OR MovesE(pr, e.right, x)
+		| e: A.UnOp DO RETURN MovesE(pr, e.operand, x)
+		ELSE
+		END;
+		RETURN FALSE
+	END MovesE;
+
+	PROCEDURE MovesS (pr: A.ProcDecl; s: ANYPTR; x: Str): BOOLEAN;
+		VAR i, k: INTEGER; lbl, t: Str; ce: A.CallExpr;
+	BEGIN
+		WITH s: A.Assign DO
+			IF IsX(s.value, x) THEN
+				IF OwnerField(pr, s.target, lbl) THEN RETURN TRUE END;
+				IF s.target IS A.Ident THEN
+					t := DeclType(pr, s.target(A.Ident).name, k);
+					IF ((k = 1) OR (k = 2) OR (k = 3)) & IsLin(t) & ~IsX(s.target, x) THEN RETURN TRUE END
+				END
+			END;
+			RETURN MovesE(pr, s.value, x)
+		| s: A.CallStmt DO NEW(ce); ce.callee := s.callee; ce.args := s.args; RETURN MovesE(pr, ce, x)
+		| s: A.Return DO RETURN IsX(s.value, x) OR MovesE(pr, s.value, x)
+		| s: A.If DO
+			FOR i := 0 TO s.branches.len - 1 DO IF MovesL(pr, s.branches.Get(i)(A.IfBranch).body, x) THEN RETURN TRUE END END;
+			RETURN MovesL(pr, s.elseBody, x)
+		| s: A.While DO RETURN MovesL(pr, s.body, x)
+		| s: A.Repeat DO RETURN MovesL(pr, s.body, x)
+		| s: A.For DO RETURN MovesL(pr, s.body, x)
+		| s: A.Case DO
+			FOR i := 0 TO s.branches.len - 1 DO IF MovesL(pr, s.branches.Get(i)(A.CaseBranch).body, x) THEN RETURN TRUE END END;
+			RETURN MovesL(pr, s.elseBody, x)
+		ELSE
+		END;
+		RETURN FALSE
+	END MovesS;
+
+	PROCEDURE MovesL (pr: A.ProcDecl; l: A.List; x: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO IF MovesS(pr, l.Get(i), x) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END MovesL;
+
+	PROCEDURE InferTakes (m: A.Module);
+		VAR i, k: INTEGER; pd: A.ProcDecl; prm: A.Param; changed: BOOLEAN; key: Str;
+	BEGIN
+		takes := A.NewNames();
+		FOR i := 0 TO gives.len - 1 DO takes.Add(gives.Get(i)) END;
+		REPEAT
+			changed := FALSE;
+			FOR i := 0 TO m.procs.len - 1 DO
+				pd := m.procs.Get(i)(A.ProcDecl);
+				FOR k := 0 TO pd.params.len - 1 DO
+					prm := pd.params.Get(k)(A.Param); key := Dot(pd.name, prm.name);
+					IF ~prm.byVar & ~prm.inMode & IsLin(TName(prm.type)) & (takes.Index(key^) < 0) & MovesL(pd, pd.body, prm.name) THEN
+						takes.Add(key); changed := TRUE
+					END
+				END
+			END
+		UNTIL ~changed
+	END InferTakes;
+
+	(* инструментирование *)
+
+	PROCEDURE Suf (x: Str; IN suf: ARRAY OF CHAR): Str;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.AddStr(x); s.Add(suf); RETURN s.Done()
+	END Suf;
+
+	PROCEDURE GId (x: Str; IN suf: ARRAY OF CHAR; line, col: INTEGER): A.Ident;
+	BEGIN
+		RETURN A.NewIdent(Suf(x, suf), line, col)
+	END GId;
+
+	PROCEDURE BoolL (v: BOOLEAN; line, col: INTEGER): A.BoolLit;
+		VAR b: A.BoolLit;
+	BEGIN
+		NEW(b); b.value := v; A.SetPos(b, line, col); RETURN b
+	END BoolL;
+
+	PROCEDURE GSet (x: Str; IN suf: ARRAY OF CHAR; v: A.Expr; out: A.List; line, col: INTEGER);
+		VAR a: A.Assign;
+	BEGIN
+		NEW(a); a.target := GId(x, suf, line, col); a.value := v; A.SetPos(a, line, col); out.Add(a)
+	END GSet;
+
+	PROCEDURE GChk (cond: A.Expr; IN what: ARRAY OF CHAR; x: Str; IN rest: ARRAY OF CHAR; out: A.List; line, col: INTEGER);
+	(* призрачная проверка с меткой "ownership: <what><x><rest>" *)
+		VAR a: A.Assert; s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.Add("ownership: "); s.Add(what); IF x # NIL THEN s.AddStr(x) END; s.Add(rest);
+		NEW(a); a.cond := cond; a.trap := NIL; a.ghost := TRUE; a.code := 0; a.tag := s.Done(); A.SetPos(a, line, col); out.Add(a)
+	END GChk;
+
+	PROCEDURE^ UsesE (pr: A.ProcDecl; e: A.Expr; seen: A.Names; out: A.List);
+
+	PROCEDURE UsesL (pr: A.ProcDecl; l: A.List; seen: A.Names; out: A.List);
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO UsesE(pr, l.Get(i)(A.Expr), seen, out) END
+	END UsesL;
+
+	PROCEDURE UsesE (pr: A.ProcDecl; e: A.Expr; seen: A.Names; out: A.List);
+	(* чтение отслеживаемой x — ASSERT(x__live) (один раз на оператор) *)
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.Ident DO
+			IF Tracked(pr, e.name) & (seen.Index(e.name^) < 0) THEN
+				seen.Add(e.name); GChk(GId(e.name, "__live", e.line, e.col), "", e.name, " used after it was moved or given away", out, e.line, e.col)
+			END
+		| e: A.Field DO UsesE(pr, e.base, seen, out)
+		| e: A.Index DO UsesE(pr, e.base, seen, out); UsesE(pr, e.index, seen, out)
+		| e: A.Deref DO UsesE(pr, e.base, seen, out)
+		| e: A.TypeGuard DO UsesE(pr, e.base, seen, out)
+		| e: A.CallExpr DO UsesE(pr, e.callee, seen, out); UsesL(pr, e.args, seen, out)
+		| e: A.BinOp DO UsesE(pr, e.left, seen, out); UsesE(pr, e.right, seen, out)
+		| e: A.UnOp DO UsesE(pr, e.operand, seen, out)
+		ELSE
+		END
+	END UsesE;
+
+	PROCEDURE^ GivesE (pr: A.ProcDecl; e: A.Expr; pre, post: A.List);
+
+	PROCEDURE GivesArgs (pr: A.ProcDecl; callee: A.Expr; args: A.List; pre, post: A.List; line, col: INTEGER);
+	(* аргументы вызова: в забираемый параметр — только владеющая живая ссылка; после вызова она мертва *)
+		VAR i, off, k: INTEGER; pd: A.ProcDecl; r, a: A.Expr; nm: Str;
+	BEGIN
+		pd := ProcOf(pr, callee, r); IF r # NIL THEN off := 1 ELSE off := 0 END;
+		IF pd # NIL THEN nm := pd.name ELSE nm := NIL END;
+		FOR i := 0 TO args.len - 1 DO
+			a := args.Get(i)(A.Expr);
+			IF Takes(pd, i + off) THEN
+				k := ValKind(pr, a);
+				IF k = 1 THEN
+					GChk(GId(a(A.Ident).name, "__mov", a.line, a.col), "", a(A.Ident).name, " is borrowed and cannot be given away", pre, a.line, a.col);
+					GSet(a(A.Ident).name, "__live", BoolL(FALSE, a.line, a.col), post, a.line, a.col)
+				ELSIF k = 2 THEN
+					GChk(BoolL(FALSE, a.line, a.col), "a borrowed reference (not owned) is given to ", nm, "", pre, a.line, a.col)
+				END
+			END;
+			GivesE(pr, a, pre, post)
+		END
+	END GivesArgs;
+
+	PROCEDURE GivesE (pr: A.ProcDecl; e: A.Expr; pre, post: A.List);
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.CallExpr DO GivesArgs(pr, e.callee, e.args, pre, post, e.line, e.col)
+		| e: A.BinOp DO GivesE(pr, e.left, pre, post); GivesE(pr, e.right, pre, post)
+		| e: A.UnOp DO GivesE(pr, e.operand, pre, post)
+		| e: A.Field DO GivesE(pr, e.base, pre, post)
+		| e: A.Index DO GivesE(pr, e.base, pre, post); GivesE(pr, e.index, pre, post)
+		ELSE
+		END
+	END GivesE;
+
+	PROCEDURE StoreOut (pr: A.ProcDecl; target, value: A.Expr; out: A.List);
+	(* присваивание target := value для линейного значения *)
+		VAR k, tk: INTEGER; lbl, t, x: Str; line, col: INTEGER; ifs: A.If; br: A.IfBranch;
+	BEGIN
+		line := target.line; col := target.col; k := ValKind(pr, value); x := NIL;
+		IF k = 1 THEN x := value(A.Ident).name END;
+		IF (target IS A.Ident) & Tracked(pr, target(A.Ident).name) THEN
+			t := target(A.Ident).name;
+			IF k = 1 THEN
+				IF x^ # t^ THEN	(* y := x: x владеющая — перемещение; заёмная — копия займа *)
+					GSet(t, "__mov", GId(x, "__mov", line, col), out, line, col);
+					NEW(ifs); ifs.branches := A.NewList(); ifs.elseBody := A.NewList(); A.SetPos(ifs, line, col);
+					NEW(br); br.cond := GId(x, "__mov", line, col); br.body := A.NewList(); ifs.branches.Add(br);
+					GSet(x, "__live", BoolL(FALSE, line, col), br.body, line, col); out.Add(ifs);
+					GSet(t, "__live", BoolL(TRUE, line, col), out, line, col)
+				END
+			ELSE
+				GSet(t, "__live", BoolL(TRUE, line, col), out, line, col);
+				GSet(t, "__mov", BoolL(k # 2, line, col), out, line, col)
+			END
+		ELSIF OwnerField(pr, target, lbl) OR ((target IS A.Ident) & (DeclType(pr, target(A.Ident).name, tk) # NIL) & (tk = 3)) THEN
+			IF lbl = NIL THEN lbl := target(A.Ident).name END;
+			IF k = 1 THEN
+				GChk(GId(x, "__mov", line, col), "", x, " is borrowed and cannot be moved into ", out, line, col);
+				out.Get(out.len - 1)(A.Assert).tag := Suf(out.Get(out.len - 1)(A.Assert).tag, lbl^);
+				GSet(x, "__live", BoolL(FALSE, line, col), out, line, col)
+			ELSIF k = 2 THEN
+				GChk(BoolL(FALSE, line, col), "a borrowed reference (not owned) is stored into ", lbl, ": two owning references (alias)", out, line, col)
+			END
+		ELSIF (k = 1) OR (k = 2) THEN
+			GChk(BoolL(FALSE, line, col), "a linear reference is stored outside an owner (global variable or non-owner field)", NIL, "", out, line, col)
+		END
+	END StoreOut;
+
+	PROCEDURE^ OwnList (pr: A.ProcDecl; l: A.List): A.List;
+
+	PROCEDURE FlagSets (pr: A.ProcDecl; l: A.List; names: A.Names);
+	(* призрачные флаги, которым в l присваивается не TRUE (для инварианта цикла) *)
+		VAR i, j: INTEGER; s: ANYPTR;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i);
+			WITH s: A.Assign DO
+				IF (s.target IS A.Ident) & ~((s.value IS A.BoolLit) & s.value(A.BoolLit).value) & (names.Index(s.target(A.Ident).name^) < 0) THEN
+					names.Add(s.target(A.Ident).name)
+				END
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO FlagSets(pr, s.branches.Get(j)(A.IfBranch).body, names) END;
+				FlagSets(pr, s.elseBody, names)
+			| s: A.While DO FlagSets(pr, s.body, names)
+			| s: A.Repeat DO FlagSets(pr, s.body, names)
+			| s: A.For DO FlagSets(pr, s.body, names)
+			| s: A.Case DO
+				FOR j := 0 TO s.branches.len - 1 DO FlagSets(pr, s.branches.Get(j)(A.CaseBranch).body, names) END;
+				FlagSets(pr, s.elseBody, names)
+			ELSE
+			END
+		END
+	END FlagSets;
+
+	PROCEDURE LoopFlags (pr: A.ProcDecl; s: A.Stmt; body: A.List; VAR la: A.LoopAnnotation; out: A.List);
+	(* флаг f, который тело цикла не сбрасывает: снимок f__0 := f перед циклом, инвариант f__0 -> f *)
+		VAR i: INTEGER; v: A.VarDecl; bad: A.Names; f: Str; inv: A.Expr; line, col: INTEGER;
+
+		PROCEDURE One (IN suf: ARRAY OF CHAR);
+		BEGIN
+			f := Suf(v.name, suf);
+			IF bad.Index(f^) < 0 THEN
+				GSet(f, "__0", A.NewIdent(f, line, col), out, line, col);
+				IF la = NIL THEN NEW(la); la.invariants := A.NewList(); la.variant := NIL; la.pureNoVariant := FALSE END;
+				inv := A.NewBinOp(ObvStr.New("OR"), A.NewUnOp(ObvStr.New("~"), GId(f, "__0", line, col), line, col), A.NewIdent(f, line, col), line, col);
+				la.invariants.Add(inv)
+			END
+		END One;
+
+	BEGIN
+		line := s.line; col := s.col; bad := A.NewNames(); FlagSets(pr, body, bad);
+		FOR i := 0 TO pr.vars.len - 1 DO
+			v := pr.vars.Get(i)(A.VarDecl);
+			IF (TName(v.type) # NIL) & (TName(v.type)^ = "BOOLEAN") & (ObvStr.Len(v.name^) > 6)
+				& (ObvStr.Sub(v.name^, ObvStr.Len(v.name^) - 6, 6)^ = "__live") THEN
+				v := FindVar(pr.vars, ObvStr.Sub(v.name^, 0, ObvStr.Len(v.name^) - 6));
+				IF v # NIL THEN One("__live"); One("__mov") END
+			END
+		END;
+		FOR i := 0 TO pr.params.len - 1 DO
+			IF Tracked(pr, pr.params.Get(i)(A.Param).name) THEN
+				NEW(v); v.name := pr.params.Get(i)(A.Param).name; One("__live"); One("__mov")
+			END
+		END
+	END LoopFlags;
+
+	PROCEDURE OwnStmt (pr: A.ProcDecl; s: ANYPTR; out: A.List);
+		VAR seen: A.Names; post: A.List; i, k: INTEGER; br: A.IfBranch; ce: A.CallExpr; line, col: INTEGER; snap: A.List;
+	BEGIN
+		seen := A.NewNames(); post := A.NewList(); line := s(A.Node).line; col := s(A.Node).col;
+		WITH s: A.Assign DO
+			UsesE(pr, s.value, seen, out);
+			IF ~(s.target IS A.Ident) THEN UsesE(pr, s.target, seen, out) END;
+			GivesE(pr, s.value, out, post);
+			StoreOut(pr, s.target, s.value, post);
+			out.Add(s); out.AddAll(post)
+		| s: A.CallStmt DO
+			IF (s.callee IS A.Ident) & (s.callee(A.Ident).name^ = "NEW") & (s.args.len >= 1) & (s.args.Get(0) IS A.Ident)
+				& Tracked(pr, s.args.Get(0)(A.Ident).name) THEN
+				out.Add(s);
+				GSet(s.args.Get(0)(A.Ident).name, "__live", BoolL(TRUE, line, col), out, line, col);
+				GSet(s.args.Get(0)(A.Ident).name, "__mov", BoolL(TRUE, line, col), out, line, col)
+			ELSE
+				NEW(ce); ce.callee := s.callee; ce.args := s.args; A.SetPos(ce, line, col);
+				UsesE(pr, ce, seen, out); GivesE(pr, ce, out, post); out.Add(s); out.AddAll(post)
+			END
+		| s: A.Return DO
+			UsesE(pr, s.value, seen, out); GivesE(pr, s.value, out, post);
+			IF s.value # NIL THEN
+				k := ValKind(pr, s.value);
+				IF k = 1 THEN
+					GChk(GId(s.value(A.Ident).name, "__mov", line, col), "", s.value(A.Ident).name, " is borrowed and cannot be returned", out, line, col)
+				ELSIF k = 2 THEN
+					GChk(BoolL(FALSE, line, col), "a borrowed reference (not owned) is returned", NIL, "", out, line, col)
+				END
+			END;
+			out.Add(s)
+		| s: A.If DO
+			FOR i := 0 TO s.branches.len - 1 DO
+				br := s.branches.Get(i)(A.IfBranch); UsesE(pr, br.cond, seen, out); GivesE(pr, br.cond, out, post);
+				br.body := OwnList(pr, br.body)
+			END;
+			s.elseBody := OwnList(pr, s.elseBody);
+			out.AddAll(post); out.Add(s)
+		| s: A.While DO
+			UsesE(pr, s.cond, seen, out); snap := A.NewList();
+			s.body := OwnList(pr, s.body);
+			UsesE(pr, s.cond, A.NewNames(), s.body);
+			GivesE(pr, s.cond, snap, post);
+			IF post.len > 0 THEN Fail("Formal: giving a linear reference in a loop condition is not supported", line, col); RETURN END;
+			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.AddAll(snap); out.Add(s)
+		| s: A.Repeat DO
+			s.body := OwnList(pr, s.body);
+			UsesE(pr, s.cond, seen, s.body); GivesE(pr, s.cond, s.body, post);
+			IF post.len > 0 THEN Fail("Formal: giving a linear reference in a loop condition is not supported", line, col); RETURN END;
+			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.Add(s)
+		| s: A.For DO
+			UsesE(pr, s.start, seen, out); UsesE(pr, s.end, seen, out);
+			s.body := OwnList(pr, s.body);
+			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.Add(s)
+		| s: A.Case DO
+			UsesE(pr, s.expr, seen, out);
+			FOR i := 0 TO s.branches.len - 1 DO
+				s.branches.Get(i)(A.CaseBranch).body := OwnList(pr, s.branches.Get(i)(A.CaseBranch).body)
+			END;
+			s.elseBody := OwnList(pr, s.elseBody); out.Add(s)
+		| s: A.Assert DO
+			IF ~s.ghost THEN UsesE(pr, s.cond, seen, out) END; out.Add(s)
+		ELSE out.Add(s)
+		END
+	END OwnStmt;
+
+	PROCEDURE OwnList (pr: A.ProcDecl; l: A.List): A.List;
+		VAR out: A.List; i: INTEGER;
+	BEGIN
+		out := A.NewList();
+		FOR i := 0 TO l.len - 1 DO IF err = NIL THEN OwnStmt(pr, l.Get(i), out) END END;
+		RETURN out
+	END OwnList;
+
+	PROCEDURE OwnProc (pr: A.ProcDecl);
+		VAR i, k: INTEGER; n: Str; tracked: A.Names; init, body: A.List; v: A.VarDecl; nt: A.NamedType; line, col: INTEGER;
+	BEGIN
+		tracked := A.NewNames();
+		FOR i := 0 TO pr.params.len - 1 DO n := pr.params.Get(i)(A.Param).name; IF Tracked(pr, n) THEN tracked.Add(n) END END;
+		FOR i := 0 TO pr.vars.len - 1 DO n := pr.vars.Get(i)(A.VarDecl).name; IF Tracked(pr, n) THEN tracked.Add(n) END END;
+		line := pr.line; col := pr.col;
+		FOR i := 0 TO tracked.len - 1 DO
+			FOR k := 0 TO 3 DO
+				NEW(v); A.SetPos(v, line, col); v.exported := FALSE; v.writable := FALSE;
+				CASE k OF 0: v.name := Suf(tracked.Get(i), "__live") | 1: v.name := Suf(tracked.Get(i), "__mov")
+				| 2: v.name := Suf(tracked.Get(i), "__live__0") | 3: v.name := Suf(tracked.Get(i), "__mov__0")
+				END;
+				NEW(nt); nt.name := ObvStr.New("BOOLEAN"); A.SetPos(nt, line, col); v.type := nt; pr.vars.Add(v)
+			END
+		END;
+		body := OwnList(pr, pr.body);
+		(* вход: все отслеживаемые живы и владеющие (параметр-значение: забираемый — передан, иначе заём вызывающего,
+			который вызываемая не может сохранить); после ведущих ASSERT (предусловия CP) *)
+		init := A.NewList(); i := 0;
+		WHILE (i < body.len) & (body.Get(i) IS A.Assert) & ~body.Get(i)(A.Assert).ghost DO init.Add(body.Get(i)); INC(i) END;
+		FOR k := 0 TO tracked.len - 1 DO
+			GSet(tracked.Get(k), "__live", BoolL(TRUE, line, col), init, line, col);
+			GSet(tracked.Get(k), "__mov", BoolL(TRUE, line, col), init, line, col)
+		END;
+		WHILE i < body.len DO init.Add(body.Get(i)); INC(i) END;
+		pr.body := init
+	END OwnProc;
+
+	PROCEDURE Policy (m: A.Module);
+	(* первый блок IF Formal.check в BEGIN модуля — политика владения; блок удаляется из тела *)
+		VAR body, rest: A.List; j, i: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; td: A.TypeDecl; t: A.TypeExpr; ok: BOOLEAN;
+			r: Carried; an: A.Annotation; s: ObvStr.Builder;
+
+		PROCEDURE Type (n: Str): A.TypeDecl;
+			VAR k: INTEGER;
+		BEGIN
+			FOR k := 0 TO m.types.len - 1 DO IF m.types.Get(k)(A.TypeDecl).name^ = n^ THEN RETURN m.types.Get(k)(A.TypeDecl) END END;
+			RETURN NIL
+		END Type;
+
+		PROCEDURE StrArg (k: INTEGER): Str;
+		BEGIN
+			IF Arg(args, k) IS A.StrLit THEN RETURN Arg(args, k)(A.StrLit).value
+			ELSIF Arg(args, k) IS A.CharLit THEN s := ObvStr.NewBuilder(); s.Char(CHR(Arg(args, k)(A.CharLit).value)); RETURN s.Done()
+			END;
+			RETURN NIL
+		END StrArg;
+
+	BEGIN
+		IF (m.body.len = 0) OR ~IsBlock(m.body.Get(0)) THEN RETURN END;
+		body := BlockBody(m.body.Get(0));
+		FOR j := 0 TO body.len - 1 DO
+			x := body.Get(j);
+			IF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2))
+				OR (StrArg(0) = NIL) OR (args.len = 2) & (StrArg(1) = NIL) THEN
+				Fail('Formal: the module policy block admits only Formal.Linear("T") and Formal.Owner("R", "field")', x(A.Node).line, x(A.Node).col);
+				RETURN
+			END;
+			td := Type(StrArg(0));
+			IF td = NIL THEN FailN("Formal: module policy: no type ", StrArg(0), " in this module", x(A.Node).line, x(A.Node).col); RETURN END;
+			IF IsF(callee, "Linear") THEN
+				IF ~(td.type IS A.PointerType) THEN
+					FailN("Formal.Linear: ", StrArg(0), " is not a pointer type", x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				linTypes.Add(StrArg(0)); r := Carry(ObvStr.New(""), "linear", x(A.Node).line);
+				s := ObvStr.NewBuilder(); s.Add("linear: "); s.AddStr(StrArg(0))
+			ELSE
+				t := td.type; IF t IS A.PointerType THEN t := t(A.PointerType).target END;
+				WHILE (t # NIL) & (t IS A.NamedType) & (Type(t(A.NamedType).name) # NIL) DO t := Type(t(A.NamedType).name).type END;
+				ok := FALSE;
+				IF (t # NIL) & (t IS A.RecordType) THEN
+					FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
+						IF t(A.RecordType).fields.Get(i)(A.FieldDecl).name^ = StrArg(1)^ THEN ok := TRUE END
+					END
+				END;
+				IF ~ok THEN FailN("Formal.Owner: no field ", StrArg(1), " in the record of the owner type", x(A.Node).line, x(A.Node).col); RETURN END;
+				ownT.Add(StrArg(0)); ownF.Add(StrArg(1)); r := Carry(ObvStr.New(""), "owner", x(A.Node).line);
+				s := ObvStr.NewBuilder(); s.Add("owner: "); s.AddStr(StrArg(0)); s.Char("."); s.AddStr(StrArg(1))
+			END;
+			an := A.NewAnnotation(s.Done(), x(A.Node).line, x(A.Node).col); r.ann.Add(an)
+		END;
+		rest := A.NewList(); FOR j := 1 TO m.body.len - 1 DO rest.Add(m.body.Get(j)) END;
+		m.body := rest
+	END Policy;
+
+	PROCEDURE Own (m: A.Module);
+		VAR i: INTEGER; pd: A.ProcDecl; r: Carried;
+	BEGIN
+		ownMod := m;
+		InferTakes(m);
+		FOR i := 0 TO takes.len - 1 DO r := Carry(ObvStr.New(""), "takes", 0); r.params.Add(takes.Get(i)) END;
+		IF linTypes.len = 0 THEN RETURN END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF ~pd.dynSpec & ~pd.headingOnly & (err = NIL) THEN OwnProc(pd) END
+		END
+	END Own;
+
 	PROCEDURE SameParams (a, b: A.List): BOOLEAN;
 	(* имена, способ передачи и (для именованных) типы совпадают *)
 		VAR i: INTEGER; x, y: A.Param;
@@ -1062,7 +1646,9 @@ MODULE ObvFormal;
 	(** конец модуля: процедуры-спецификации и леммы — аннотации первой оставшейся процедуры; импорт Formal снят *)
 		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names;
 	BEGIN
+		IF (alias = NIL) & (m.importAliases # NIL) & (m.importReals # NIL) THEN SetImports(m.importAliases, m.importReals) END;
 		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
+		Policy(m); IF err # NIL THEN RETURN END;
 		Specs(m); IF err # NIL THEN RETURN END;
 		FOR i := 0 TO removed.len - 1 DO
 			pd := NIL;
@@ -1074,6 +1660,7 @@ MODULE ObvFormal;
 			pd := m.procs.Get(i)(A.ProcDecl); IF removed.Index(pd.name^) < 0 THEN keep.Add(pd) END
 		END;
 		m.procs := keep;
+		IF (linTypes.len > 0) OR (gives.len > 0) THEN Own(m); IF err # NIL THEN RETURN END END;
 		IF blocks.len > 0 THEN
 			IF keep.len = 0 THEN Fail("Formal: a module with specification functions or lemmas needs at least one ordinary procedure", m.line, m.col); RETURN END;
 			k := 0; WHILE (k < keep.len - 1) & keep.Get(k)(A.ProcDecl).dynSpec DO INC(k) END;

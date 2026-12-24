@@ -489,6 +489,30 @@ grep -q ' PASS .*recursion\| PROVED .*recursion' "$T/rec-safety.txt" && bad "rec
 grep -q "recursive specification function 'Even' is not supported" "$T/rec-pure.err" || bad "recursion: mutual Formal.Pure not rejected"
 echo "done"
 
+# --- владение в духе Rust (TASK.md 13.10, formal-module.md раздел 15) ------------------------------------
+section "ownership"
+for f in examples/formal/Bag examples/formal/BagBad tests/formal_own/Loops; do
+	stem="$(basename "$f")"
+	"$OBV" verify "$f.cp" >"$T/own-$stem.json" 2>/dev/null; echo "$?" >>"$T/own-$stem.json"
+	cmp -s "$G/formal_own/$stem.json" "$T/own-$stem.json" || bad "ownership: verify $f.cp differs"
+done
+[ "$(tail -1 "$T/own-Bag.json")" = 0 ] || bad "ownership: Bag not fully proved"
+[ "$(tail -1 "$T/own-BagBad.json")" = 1 ] || bad "ownership: BagBad passes"
+for p in UseAfterGive DoubleGive AliasGive Keep Dup MaybeGive Steal; do
+	grep -A4 "\"proc\": \"$p\"" "$T/own-BagBad.json" | grep -q '"status": "failed"' || bad "ownership: BagBad.$p not FAIL"
+done
+[ "$(grep -c '"label": "ownership:' "$T/own-BagBad.json")" -ge 7 ] || bad "ownership: BagBad: fewer than 7 ownership obligations"
+grep -q '"label": "ownership: ' "$T/own-Bag.json" && grep -B4 '"label": "ownership: ' "$T/own-Bag.json" | grep -q '"status": "failed"' && bad "ownership: Bag has a failed ownership obligation"
+for f in PolicyBad PolicyPlace; do
+	"$OBV" verify "tests/formal_own/$f.cp" >/dev/null 2>"$T/own-$f.err"; rc=$?
+	[ $rc -eq 2 ] || bad "ownership: module policy error tests/formal_own/$f.cp: rc $rc != 2"
+done
+grep -q "is not a pointer type" "$T/own-PolicyBad.err" || bad "ownership: Formal.Linear of a record type not rejected"
+rm -rf "$T/own-root" "$T/own-stubs"; mkdir -p "$T/own-root" "$T/own-stubs"; cp examples/formal/Bag.cp "$T/own-root/FormalBag.cp"
+"$OBV" stubgen "$T/own-root" "$T/own-stubs" FormalBag 2>/dev/null
+cmp -s "$G/formal_own/FormalBag.def" "$T/own-stubs/FormalBag.def" || bad "ownership: stubgen does not carry the module policy (FormalBag.def differs)"
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null
