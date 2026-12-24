@@ -61,8 +61,20 @@ if [ -f "$AB/Crypto/Mod/TLSPush.cp" ]; then
 	sed -i 's/RETURN c\.l\.Handle()/RETURN -1/' "$WORK/Crypto/Mod/AosTCP.cp"
 	cp "$ROOT/tests/cp_real/confirm/ConfTLSPush.cp" "$WORK/Conf/Mod/TLSPush.cp"; PUSH="$PUSH ConfTLSPush"
 fi
+# охота 2026-12 (docs/findings/blackbox_bugs_hunt_2026-12.md): CryptoOsRandom.Fill и делегат Linux из active_bb
+# без правок; SqlDB.LongToString — дословная копия процедуры (DB.cp:245–256) вставляется в драйвер
+HUNT=""
+if [ -f "$AB/Crypto/Mod/OsRandom__Lin.cp" ]; then
+	mkdir -p "$WORK/Crypto/Mod" "$WORK/Crypto/Code" "$WORK/Crypto/Sym"
+	for m in MontAsm Arch AosCompat OsRandom__Lin; do cp "$AB/Crypto/Mod/$m.cp" "$WORK/Crypto/Mod/$m.cp"; done
+	# OsRandom — из коммита main-obx 88c079e2 (рабочее дерево active_bb может уже нести исправление)
+	git -C "$AB" show 88c079e2:Crypto/Mod/OsRandom.cp >"$WORK/Crypto/Mod/OsRandom.cp" 2>/dev/null || cp "$AB/Crypto/Mod/OsRandom.cp" "$WORK/Crypto/Mod/OsRandom.cp"
+	cp "$ROOT/tests/cp_real/confirm/ConfOsRnd.cp" "$WORK/Conf/Mod/OsRnd.cp"
+	HUNT=" CryptoMontAsm CryptoArch CryptoAosCompat CryptoOsRandom CryptoOsRandom__Lin ConfOsRnd"
+fi
+cp "$ROOT/tests/cp_real/confirm/ConfSqlLong.cp" "$WORK/Conf/Mod/SqlLong.cp"; HUNT="$HUNT ConfSqlLong"
 log="$ROOT/.work/cp-confirm-compile.log"
-( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt ConfHex ConfSliver%s%s%s\nKernel.Quit(0)\n' "$TCP" "$CRYPTO" "$PUSH" | ./blackboxInt ) >"$log" 2>&1
+( cd "$WORK" && printf 'DevCompiler.CompileThis CasChunk CasHash CasStore ConfCas ConfBase64 ConfStore ConfV24Lin ConfV24 ConfFiles ConfInt ConfHex ConfSliver%s%s%s%s\nKernel.Quit(0)\n' "$TCP" "$CRYPTO" "$PUSH" "$HUNT" | ./blackboxInt ) >"$log" 2>&1
 if grep -qiE ': error|errors? detected|not found' "$log"; then cat "$log" >&2; exit 1; fi
 run() {
 	out="$( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 )"
@@ -105,6 +117,9 @@ if [ -n "$PUSH" ]; then
 	run ConfTLSPush.Ok
 	run ConfTLSPush.Over
 fi
+run ConfSqlLong.Ok
+run ConfSqlLong.Min
+case "$HUNT" in *ConfOsRnd*) run ConfOsRnd.Ok; run ConfOsRnd.Hook; run ConfOsRnd.Wrap;; esac
 if [ -n "$TCP" ]; then
 	run ConfTCP.ReadOk
 	run ConfTCP.ReadWrap
