@@ -1,0 +1,17 @@
+DEFINITION FormalSortCmp;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb FormalSortCmp.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  CONST
+    N = 100;
+  TYPE
+    Vec = ARRAY N OF INTEGER;
+    (* FormalSortCmp.cp:19: Formal.Ensures (Greater_Contract) *)
+    (*@ ensures: (result = (x > y)) *)
+    Greater = PROCEDURE ( x , y : INTEGER ) : BOOLEAN;
+  PROCEDURE Sort ( VAR a : Vec ; n : INTEGER ; gt : Greater );
+    (* FormalSortCmp.cp:26: ASSERT code 20 *)
+    (*@ requires: gt # NIL *)
+    (* FormalSortCmp.cp:27: Formal.Requires *)
+    (*@ requires: ((0 <= n) & (n <= N)) *)
+    (* FormalSortCmp.cp:52: Formal.Ensures *)
+    (*@ ensures: (FORALL k: TRUE -> (((0 <= k) & (k < (n - 1))) -> (a[k] <= a[(k + 1)]))) *)
+END FormalSortCmp.

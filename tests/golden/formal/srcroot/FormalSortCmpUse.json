@@ -1,0 +1,109 @@
+{
+ "file": "examples/formal/srcroot/FormalSortCmpUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Gt",
+   "status": "proved",
+   "line": 10,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Lt",
+   "status": "proved",
+   "line": 16,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SortAsc",
+   "status": "proved",
+   "line": 29,
+   "col": 16,
+   "label": "postcondition #1 of FormalSortCmp.Greater follows from the contract of Gt"
+  },
+  {
+   "proc": "SortAsc",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "precondition #1 of S.Sort"
+  },
+  {
+   "proc": "SortAsc",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "precondition #2 of S.Sort"
+  },
+  {
+   "proc": "SortAsc",
+   "status": "proved",
+   "line": 30,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Pick",
+   "status": "proved",
+   "line": 36,
+   "col": 8,
+   "label": "postcondition #1 of FormalSortCmp.Greater follows from the contract of Gt"
+  },
+  {
+   "proc": "Pick",
+   "status": "proved",
+   "line": 37,
+   "col": 6,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "SortDesc",
+   "status": "failed",
+   "line": 43,
+   "col": 16,
+   "label": "postcondition #1 of FormalSortCmp.Greater follows from the contract of Lt"
+  },
+  {
+   "proc": "SortDesc",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "precondition #1 of S.Sort"
+  },
+  {
+   "proc": "SortDesc",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "precondition #2 of S.Sort"
+  },
+  {
+   "proc": "SortRaw",
+   "status": "failed",
+   "line": 49,
+   "col": 16,
+   "label": "postcondition #1 of FormalSortCmp.Greater follows from the contract of Raw"
+  },
+  {
+   "proc": "SortRaw",
+   "status": "proved",
+   "line": 49,
+   "col": 3,
+   "label": "precondition #1 of S.Sort"
+  },
+  {
+   "proc": "SortRaw",
+   "status": "proved",
+   "line": 49,
+   "col": 3,
+   "label": "precondition #2 of S.Sort"
+  }
+ ],
+ "errors": []
+}
+1

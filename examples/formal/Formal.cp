@@ -104,6 +104,11 @@ MODULE Formal;
 	(** Лемма: Requires — гипотезы, Ensures — заключение; вызов леммы в блоке даёт её экземпляр. *)
 	END Lemma;
 
+	PROCEDURE Contract*;
+	(** Процедура-контракт X_Contract: её Requires/Ensures — контракт процедурного типа X или
+		динамически связанного метода X = T_M (ABSTRACT/EMPTY/EXTENSIBLE). Сама не вызывается. *)
+	END Contract;
+
 	PROCEDURE Lean* (IN tactics: ARRAY OF CHAR);
 	(** Доказательство леммы на Lean 4 (тактики; несколько вызовов склеиваются). *)
 	END Lean;

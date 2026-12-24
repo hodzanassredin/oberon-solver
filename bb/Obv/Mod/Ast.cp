@@ -103,7 +103,10 @@ MODULE ObvAst;
 			headingOnly*: BOOLEAN;
 			isCode*: BOOLEAN;	(** CP: PROCEDURE [code] P … байты; — тела нет, вызов — как импортной без контракта *)
 			sourceName*: Str;	(** M3, scopes.py: имя в источнике у поднятой процедуры *)
-			renameMap*: ANYPTR	(** M3: ObvMap имя -> внутреннее имя (rename_map) *)
+			renameMap*: ANYPTR;	(** M3: ObvMap имя -> внутреннее имя (rename_map) *)
+			dynSpec*: BOOLEAN;	(** CP: T_M_Contract — спецификация динамически связанного метода T.M (тела нет; ObvCpLower.LinkContracts) *)
+			autoSpec*: BOOLEAN;	(** dynSpec, скопированная из контракта самого открытого метода T_M *)
+			refines*: Str	(** CP: переопределение — имя спецификации T_M_Contract, которую оно должно уточнять *)
 		END;
 
 		Module* = POINTER TO RECORD (Node)

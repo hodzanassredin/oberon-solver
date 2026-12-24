@@ -105,7 +105,7 @@ MODULE ObvSafety;
 		ELSIF kind = "set_range" THEN t := "set element out of 0..31"
 		ELSIF kind = "module_invariant" THEN t := "module invariant not re-established"
 		ELSIF kind = "array_copy" THEN t := "destination array too short for assignment"
-		ELSIF kind = "proc_refinement" THEN t := "procedure does not refine the contract of its procedure type"
+		ELSIF kind = "proc_refinement" THEN t := "procedure does not refine the contract of its procedure type or of the method it overrides"
 		ELSIF (kind = "narrowing") & (Find(label^, " in ") >= 0) THEN RETURN ObvStr.Sub(label^, 0, Find(label^, " in "))
 		ELSE RETURN label
 		END;

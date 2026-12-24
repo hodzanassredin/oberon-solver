@@ -34,14 +34,16 @@ MODULE ObvFormal;
 			snapNames: A.Names; snapVals: A.List;	(* снимки верхнего уровня: имя -> выражение *)
 			used: A.Names;	(* универсальные переменные текущего предложения *)
 			body: A.List;	(* тело процедуры (до разбора блоков) *)
-			post, contract: BOOLEAN	(* текущее предложение — ensures (result, old); requires/ensures (снимки -> old) *)
+			post, contract: BOOLEAN;	(* текущее предложение — ensures (result, old); requires/ensures (снимки -> old) *)
+			spec: BOOLEAN	(* процедура-контракт (Formal.Contract) *)
 		END;
 		Carried* = POINTER TO RECORD	(** для ObvStubGen: контракт или функция спецификаций, полученные из блоков *)
 			proc*: Str;	(** процедура (контракт) или функция спецификаций *)
 			kw*: Str;	(** "requires" | "ensures" | "pure" *)
 			ann*: A.List;	(** of A.Annotation: текст (для "pure" — function/definition/measure) *)
 			exprs*: A.List;	(** of A.Expr: выражения для разбора имён (для "pure" — определение и мера) *)
-			params*: A.Names;	(** "pure": параметры *)
+			params*: A.Names;	(** "pure" и предложения процедуры-контракта (Formal.Contract): параметры *)
+			modes*: A.Names;	(** процедура-контракт: "VAR" | "IN" | "" по параметрам *)
 			line*: INTEGER
 		END;
 
@@ -53,6 +55,8 @@ MODULE ObvFormal;
 		lemmas: A.List;	(* of Lemma *)
 		fresh: INTEGER;
 		carried*: A.List;	(** of Carried: контракты и функции спецификаций модуля (сбрасывается Reset) *)
+		specs: A.Names;	(* процедуры-контракты (Formal.Contract) *)
+		typeSpecs*: A.Names;	(** процедуры-контракты процедурных типов (X_Contract, X — тип): для ObvStubGen *)
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -71,7 +75,8 @@ MODULE ObvFormal;
 	(** начало модуля *)
 	BEGIN
 		alias := NIL; err := NIL; errLine := 0; errCol := 0;
-		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList()
+		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList();
+		specs := A.NewNames(); typeSpecs := A.NewNames()
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -423,7 +428,7 @@ MODULE ObvFormal;
 	PROCEDURE Carry (proc: Str; IN kw: ARRAY OF CHAR; line: INTEGER): Carried;
 		VAR r: Carried;
 	BEGIN
-		NEW(r); r.proc := proc; r.kw := ObvStr.New(kw); r.ann := A.NewList(); r.exprs := A.NewList(); r.params := A.NewNames();
+		NEW(r); r.proc := proc; r.kw := ObvStr.New(kw); r.ann := A.NewList(); r.exprs := A.NewList(); r.params := A.NewNames(); r.modes := A.NewNames();
 		r.line := line; carried.Add(r); RETURN r
 	END Carry;
 
@@ -667,6 +672,7 @@ MODULE ObvFormal;
 					la := LoopAnn(loop);
 					IF la.variant # NIL THEN Fail("Formal: a loop has more than one Formal.Decreases", line, col); RETURN END;
 					la.variant := Clause(c, Arg(args, 0), FALSE, FALSE); la.variantLine := line; la.variantCol := col
+				ELSIF IsF(callee, "Contract") & (args.len = 0) & c.spec & top & leading THEN	(* метка процедуры-контракта *)
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
 				ELSE
@@ -928,12 +934,21 @@ MODULE ObvFormal;
 
 	PROCEDURE Proc* (pr: A.ProcDecl; VAR body: A.List; top: BOOLEAN);
 	(** до ObvCpLower: блоки Formal в теле процедуры; top — процедура уровня модуля *)
-		VAR c: Ctx; i: INTEGER;
+		VAR c: Ctx; i, k: INTEGER; r: Carried; prm: A.Param;
 	BEGIN
 		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
 		FixDecls(pr.params); FixDecls(pr.vars);
 		NEW(c); c.pr := pr; c.univ := A.NewNames(); c.ghosts := A.NewNames(); c.snapNames := A.NewNames();
 		c.snapVals := A.NewList(); c.used := A.NewNames(); c.body := body;
+		IF Marker(body, "Contract") THEN
+			IF ~top THEN Fail("Formal.Contract: a contract procedure must be declared at module level", pr.line, pr.col); RETURN END;
+			k := ObvStr.Len(pr.name^);
+			IF (k <= 9) OR (ObvStr.Sub(pr.name^, k - 9, 9)^ # "_Contract") THEN
+				Fail("Formal.Contract: the name of a contract procedure is X_Contract, where X is a procedure type or a method T_M", pr.line, pr.col);
+				RETURN
+			END;
+			c.spec := TRUE; specs.Add(pr.name)
+		END;
 		IF Marker(body, "Pure") OR Marker(body, "Lemma") THEN
 			IF ~top THEN Fail("Formal: specification functions and lemmas must be declared at module level", pr.line, pr.col); RETURN END;
 			IF Marker(body, "Lemma") THEN CollectGhosts(c, body) END;
@@ -946,14 +961,75 @@ MODULE ObvFormal;
 		FOR i := 0 TO c.snapNames.len - 1 DO	(* снимок, который переприсваивается, — не снимок *)
 			IF AssignCount(body, c.snapNames.Get(i)) # 1 THEN c.snapNames.Set(i, ObvStr.New(" ")) END
 		END;
-		body := Body(c, body, TRUE, NIL)
+		body := Body(c, body, TRUE, NIL);
+		IF top THEN	(* предложения процедуры (и процедуры-контракта): параметры для ObvStubGen.SpecClauses *)
+			FOR i := 0 TO carried.len - 1 DO
+				r := carried.Get(i)(Carried);
+				IF r.proc^ = pr.name^ THEN
+					r.modes := A.NewNames();
+					FOR k := 0 TO pr.params.len - 1 DO
+						prm := pr.params.Get(k)(A.Param); r.params.Add(prm.name);
+						IF prm.byVar THEN r.modes.Add(ObvStr.New("VAR")) ELSIF prm.inMode THEN r.modes.Add(ObvStr.New("IN"))
+						ELSE r.modes.Add(ObvStr.New(""))
+						END
+					END
+				END
+			END
+		END
 	END Proc;
+
+	PROCEDURE SameParams (a, b: A.List): BOOLEAN;
+	(* имена, способ передачи и (для именованных) типы совпадают *)
+		VAR i: INTEGER; x, y: A.Param;
+	BEGIN
+		IF a.len # b.len THEN RETURN FALSE END;
+		FOR i := 0 TO a.len - 1 DO
+			x := a.Get(i)(A.Param); y := b.Get(i)(A.Param);
+			IF (x.name^ # y.name^) OR (x.byVar # y.byVar) OR (x.inMode # y.inMode) THEN RETURN FALSE END;
+			IF (x.type IS A.NamedType) & (y.type IS A.NamedType) & (x.type(A.NamedType).name^ # y.type(A.NamedType).name^) THEN RETURN FALSE END
+		END;
+		RETURN TRUE
+	END SameParams;
+
+	PROCEDURE SameType (a, b: A.TypeExpr): BOOLEAN;
+	BEGIN
+		IF (a = NIL) OR (b = NIL) THEN RETURN (a = NIL) & (b = NIL) END;
+		RETURN ~(a IS A.NamedType) OR ~(b IS A.NamedType) OR (a(A.NamedType).name^ = b(A.NamedType).name^)
+	END SameType;
+
+	PROCEDURE Specs (m: A.Module);
+	(* процедуры-контракты X_Contract: X — процедурный тип модуля: requires/ensures — аннотации типа (как (*@ *) перед
+		типом), процедура удаляется; иначе — спецификация метода X = T_M (ObvCpLower.LinkContracts): тела нет *)
+		VAR i, k: INTEGER; pd: A.ProcDecl; td: A.TypeDecl; target: Str; pt: A.ProcType;
+	BEGIN
+		FOR i := 0 TO specs.len - 1 DO
+			pd := NIL;
+			FOR k := 0 TO m.procs.len - 1 DO IF m.procs.Get(k)(A.ProcDecl).name^ = specs.Get(i)^ THEN pd := m.procs.Get(k)(A.ProcDecl) END END;
+			IF pd = NIL THEN RETURN END;	(* уровень модуля проверен в Proc *)
+			target := ObvStr.Sub(pd.name^, 0, ObvStr.Len(pd.name^) - 9);
+			td := NIL;
+			FOR k := 0 TO m.types.len - 1 DO IF m.types.Get(k)(A.TypeDecl).name^ = target^ THEN td := m.types.Get(k)(A.TypeDecl) END END;
+			IF td # NIL THEN
+				IF ~(td.type IS A.ProcType) THEN FailN("Formal.Contract: type ", target, " is not a procedure type", pd.line, pd.col); RETURN END;
+				pt := td.type(A.ProcType);
+				IF ~SameParams(pt.params, pd.params) OR ~SameType(pt.returnType, pd.returnType) THEN
+					FailN("Formal.Contract: the signature of the contract procedure differs from procedure type ", target,
+						" (parameter names, modes and types must be the same)", pd.line, pd.col);
+					RETURN
+				END;
+				td.annotations.AddAll(pd.annotations); removed.Add(pd.name); typeSpecs.Add(pd.name)
+			ELSE
+				pd.dynSpec := TRUE; pd.body := A.NewList(); pd.vars := A.NewList()
+			END
+		END
+	END Specs;
 
 	PROCEDURE Finish* (m: A.Module);
 	(** конец модуля: процедуры-спецификации и леммы — аннотации первой оставшейся процедуры; импорт Formal снят *)
 		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names;
 	BEGIN
 		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
+		Specs(m); IF err # NIL THEN RETURN END;
 		FOR i := 0 TO removed.len - 1 DO
 			pd := NIL;
 			FOR k := 0 TO m.procs.len - 1 DO IF m.procs.Get(k)(A.ProcDecl).name^ = removed.Get(i)^ THEN pd := m.procs.Get(k)(A.ProcDecl) END END;
@@ -966,7 +1042,8 @@ MODULE ObvFormal;
 		m.procs := keep;
 		IF blocks.len > 0 THEN
 			IF keep.len = 0 THEN Fail("Formal: a module with specification functions or lemmas needs at least one ordinary procedure", m.line, m.col); RETURN END;
-			pd := keep.Get(0)(A.ProcDecl);
+			k := 0; WHILE (k < keep.len - 1) & keep.Get(k)(A.ProcDecl).dynSpec DO INC(k) END;
+			pd := keep.Get(k)(A.ProcDecl);
 			FOR i := 0 TO blocks.len - 1 DO pd.annotations.Add(blocks.Get(i)) END
 		END;
 		imps := A.NewNames();

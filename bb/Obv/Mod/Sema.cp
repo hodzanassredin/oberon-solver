@@ -1282,7 +1282,8 @@ MODULE ObvSema;
 				b := C.Msg("procedure ", callee.name, " expects "); b.Int(callee.params.len); b.Add(" argument(s), got ");
 				b.Int(args.len); T.FailB(b, line, col); RETURN
 			END;
-			IF callee.isImported THEN C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); NoteCallback(pn, callee)
+			IF callee.dynSpec THEN NoteMethod(pn, args)	(* вызов метода по спецификации: рамка непривязанного метода *)
+			ELSIF callee.isImported THEN C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); NoteCallback(pn, callee)
 			ELSE C.Incl(SetAt(edges, pn), callee.name)
 			END;
 			FOR q := 0 TO args.len - 1 DO
@@ -1699,6 +1700,8 @@ MODULE ObvSema;
 		IF pd.sourceName # NIL THEN p.sourceName := pd.sourceName ELSE p.sourceName := pd.name END;
 		p.exported := pd.exported & (parent = NIL);
 		IF pd.isCode THEN p.isImported := TRUE END;	(* CP [code]: тела нет — вызов как у импортной без контракта (хавок) *)
+		IF pd.dynSpec THEN p.isImported := TRUE; p.dynSpec := TRUE END;	(* CP: T_M_Contract — контракт без тела *)
+		p.refines := pd.refines;
 		RETURN p
 	END FirstPass;
 
@@ -2075,7 +2078,7 @@ MODULE ObvSema;
 		info.procOrder := A.NewNames();
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
-			IF ~info.invariantProcs.Has(pd.name^) & procs.Has(pd.name^) THEN info.procOrder.Add(pd.name) END
+			IF ~info.invariantProcs.Has(pd.name^) & procs.Has(pd.name^) & ~pd.dynSpec THEN info.procOrder.Add(pd.name) END
 		END;
 		info.ghostOwners := ResolveGhostOwners(ghostSpecs, types); IF ~Ok() THEN RETURN END;
 		ComputeEffects(info)

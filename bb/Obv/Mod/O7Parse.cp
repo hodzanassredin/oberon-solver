@@ -1431,6 +1431,10 @@ MODULE ObvO7Parse;
 		IF cpDialect & p.Ok() THEN
 			ObvFormal.Finish(m); IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
 		END;
+		IF cpDialect & p.Ok() THEN
+			ObvCpLower.LinkContracts(m, p.methNames, p.methTypes, p.methKinds, msg, line, col);
+			IF msg # NIL THEN p.FailS(msg^, line, col) END
+		END;
 		IF cpDialect & p.Ok() THEN ObvCpLower.LowerCom(m); ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
 		RETURN m
 	END Module;

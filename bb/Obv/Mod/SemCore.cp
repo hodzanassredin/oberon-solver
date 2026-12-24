@@ -41,7 +41,10 @@ MODULE ObvSemCore;
 			isModuleBody*, isImported*, opaque*, exported*, escapes*: BOOLEAN;
 			modified*: Map;	(** множество имён *)
 			writesMemory*, writesHeap*: BOOLEAN;
-			outer*: Map	(** VarInfo *)
+			outer*: Map;	(** VarInfo *)
+			dynSpec*: BOOLEAN;	(** CP: спецификация динамически связанного метода (T_M_Contract): тела нет, вызов — по
+				контракту с рамкой непривязанного метода (вся куча, свои и импортные глобальные) *)
+			refines*: Str	(** CP: переопределение метода — имя спецификации, которую оно уточняет (NIL — нет) *)
 		END;
 
 		SpecFunction* = POINTER TO RECORD

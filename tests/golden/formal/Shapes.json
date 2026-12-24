@@ -1,0 +1,207 @@
+{
+ "file": "examples/formal/Shapes.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Shape_Sides",
+   "status": "proved",
+   "line": 24,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Shape_Sides",
+   "status": "proved",
+   "line": 27,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Square_Area",
+   "status": "proved",
+   "line": 31,
+   "col": 2,
+   "label": "precondition #1 of Square_Area follows from the contract of Shape_Area_Contract"
+  },
+  {
+   "proc": "Square_Area",
+   "status": "proved",
+   "line": 31,
+   "col": 2,
+   "label": "postcondition #1 of Shape_Area_Contract follows from the contract of Square_Area"
+  },
+  {
+   "proc": "Square_Area",
+   "status": "proved",
+   "line": 31,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Square_Area",
+   "status": "proved",
+   "line": 34,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Square_Area",
+   "status": "proved",
+   "line": 34,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Square_Area",
+   "status": "proved",
+   "line": 33,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Square_Sides",
+   "status": "proved",
+   "line": 37,
+   "col": 2,
+   "label": "precondition #1 of Square_Sides follows from the contract of Shape_Sides_Contract"
+  },
+  {
+   "proc": "Square_Sides",
+   "status": "proved",
+   "line": 37,
+   "col": 2,
+   "label": "postcondition #1 of Shape_Sides_Contract follows from the contract of Square_Sides"
+  },
+  {
+   "proc": "Square_Sides",
+   "status": "proved",
+   "line": 37,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Square_Sides",
+   "status": "proved",
+   "line": 39,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Rect_Area",
+   "status": "proved",
+   "line": 43,
+   "col": 2,
+   "label": "precondition #1 of Rect_Area follows from the contract of Shape_Area_Contract"
+  },
+  {
+   "proc": "Rect_Area",
+   "status": "failed",
+   "line": 43,
+   "col": 2,
+   "label": "postcondition #1 of Shape_Area_Contract follows from the contract of Rect_Area"
+  },
+  {
+   "proc": "Rect_Area",
+   "status": "proved",
+   "line": 43,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Rect_Area",
+   "status": "proved",
+   "line": 47,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Rect_Area",
+   "status": "proved",
+   "line": 47,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Rect_Area",
+   "status": "proved",
+   "line": 46,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 53,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 54,
+   "col": 9,
+   "label": "precondition #1 of Shape_Area_Contract"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "precondition #1 of Shape_Area_Contract"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 55,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 55,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 55,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 55,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Corners",
+   "status": "proved",
+   "line": 63,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Corners",
+   "status": "proved",
+   "line": 64,
+   "col": 9,
+   "label": "precondition #1 of Shape_Sides_Contract"
+  },
+  {
+   "proc": "Corners",
+   "status": "proved",
+   "line": 65,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+1

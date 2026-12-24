@@ -349,6 +349,31 @@ for stem in FormalLib FormalUse FormalUseBad; do
 	cmp -s "$G/formal/srcroot/$stem.json" "$T/formal-$stem.src.json" || bad "formal: verify --src-root $FSR/$stem.cp differs"
 done
 grep -q '"label": "precondition #1 of L.Get"' "$T/formal-FormalUseBad.src.json" || bad "formal: --src-root: violated Formal.Requires of FormalLib.Get not FAIL"
+# контракты процедурных типов и методов (formal-module.md, раздел 11): процедура-контракт X_Contract (Formal.Contract).
+# FormalSortCmp: сортировка с процедурой сравнения типа Greater; stubgen переносит контракт типа в заглушку;
+# FormalSortCmpUse: Gt уточняет контракт типа, Lt и Raw — FAIL в точке передачи. Shapes: Shape.Area (ABSTRACT) —
+# Square уточняет спецификацию, Rect — FAIL; Shape.Sides (EXTENSIBLE) — собственный контракт как спецификация
+"$OBV" stubgen "$FSR" "$T/formal-srcstubs" FormalSortCmp 2>>"$T/formal-stubgen.err"
+cmp -s "$G/formal/srcroot/FormalSortCmp.def" "$T/formal-srcstubs/FormalSortCmp.def" || bad "formal: stubgen of procedure-type contract ($FSR/FormalSortCmp.cp) differs"
+for stem in FormalSortCmp FormalSortCmpUse; do
+	"$OBV" verify "$FSR/$stem.cp" --src-root "$FSR" >"$T/formal-$stem.src.json" 2>/dev/null; echo "$?" >>"$T/formal-$stem.src.json"
+	cmp -s "$G/formal/srcroot/$stem.json" "$T/formal-$stem.src.json" || bad "formal: verify --src-root $FSR/$stem.cp differs"
+done
+"$OBV" verify examples/formal/Shapes.cp >"$T/formal-Shapes.json" 2>/dev/null; echo "$?" >>"$T/formal-Shapes.json"
+cmp -s "$G/formal/Shapes.json" "$T/formal-Shapes.json" || bad "formal: verify examples/formal/Shapes.cp differs"
+fstatus() { grep -B4 "\"label\": \"$2\"" "$1" | grep -o '"status": "[a-z]*"' | head -1; }
+[ "$(fstatus "$T/formal-FormalSortCmp.src.json" "postcondition #1")" = '"status": "proved"' ] || bad "formal: FormalSortCmp.Sort not proved"
+[ "$(tail -1 "$T/formal-FormalSortCmp.src.json")" = 0 ] || bad "formal: FormalSortCmp not fully proved"
+for f in Lt Raw; do
+	[ "$(fstatus "$T/formal-FormalSortCmpUse.src.json" "postcondition #1 of FormalSortCmp.Greater follows from the contract of $f")" = '"status": "failed"' ] \
+		|| bad "formal: passing $f as FormalSortCmp.Greater not FAIL"
+done
+[ "$(fstatus "$T/formal-FormalSortCmpUse.src.json" "postcondition #1 of FormalSortCmp.Greater follows from the contract of Gt")" = '"status": "proved"' ] \
+	|| bad "formal: passing Gt as FormalSortCmp.Greater not PROVED"
+[ "$(fstatus "$T/formal-Shapes.json" "postcondition #1 of Shape_Area_Contract follows from the contract of Rect_Area")" = '"status": "failed"' ] \
+	|| bad "formal: Shapes: Rect.Area violating Shape.Area not FAIL"
+[ "$(fstatus "$T/formal-Shapes.json" "postcondition #1 of Shape_Area_Contract follows from the contract of Square_Area")" = '"status": "proved"' ] \
+	|| bad "formal: Shapes: Square.Area not PROVED"
 # компилятор BlackBox принимает модули; IF Formal.check при check = FALSE кода не даёт; check = TRUE — без трапа
 "$ROOT/scripts/formal_compile.sh" >"$T/formal-compile.log" 2>&1 || { cat "$T/formal-compile.log"; bad "formal: scripts/formal_compile.sh"; }
 grep -E 'same code size|contracts checked' "$T/formal-compile.log" | sed 's/^ *//'

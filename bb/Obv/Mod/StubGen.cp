@@ -38,6 +38,7 @@ MODULE ObvStubGen;
 		ferr: Str;	(* ошибка разбора (тогда контракты Formal не переносятся) *)
 		fmod: Str;	(* имя модуля: префикс функций спецификаций в заглушке *)
 		fal: Str;	(* псевдоним импорта Formal *)
+		ftypes: A.Names;	(* процедуры-контракты процедурных типов (F.typeSpecs) *)
 		pureOk, pureDone: Toks;	(* функции Formal.Pure, которые можно перенести; уже выписанные в заглушку *)
 		variants: ARRAY 5, 16 OF CHAR;	(* порядок вариантов каталога (--order=); пустая строка — конец *)
 
@@ -608,7 +609,7 @@ MODULE ObvStubGen;
 		IF err # NIL THEN
 			b := ObvStr.NewBuilder(); b.Add("Formal contracts not carried: cannot parse the module ("); b.AddStr(err.msg);
 			b.Add(", line "); b.Int(err.line); b.Char(")"); ferr := b.Done()
-		ELSE fcar := F.carried
+		ELSE fcar := F.carried; ftypes := F.typeSpecs
 		END
 	END FormalParse;
 
@@ -800,6 +801,47 @@ MODULE ObvStubGen;
 		END
 	END FormalContracts;
 
+	PROCEDURE SpecClauses (spec: Str; aliases, cnames, tnames: Toks; rel: Str; o: ObvStr.Builder);
+	(* предложения процедуры-контракта spec (Formal.Contract): контракт процедурного типа или метода в заглушке;
+		политика FOk, имена — параметры процедуры-контракта *)
+		VAR i, k: INTEGER; r: F.Carried; used, names, modes: Toks; b: ObvStr.Builder; post: BOOLEAN;
+	BEGIN
+		IF fcar = NIL THEN RETURN END;
+		FOR i := 0 TO fcar.len - 1 DO
+			r := fcar.Get(i)(F.Carried);
+			IF (r.proc^ = spec^) & ~Is(r.kw, "pure") THEN
+				post := Is(r.kw, "ensures"); used := NewToks(); names := NewToks(); modes := NewToks();
+				FOR k := 0 TO r.params.len - 1 DO Add(names, r.params.Get(k)) END;
+				FOR k := 0 TO r.modes.len - 1 DO Add(modes, r.modes.Get(k)) END;
+				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;
+				b.Add(" ("); b.AddStr(spec); b.Char(")");
+				IF FOk(r.exprs.Get(0)(A.Expr), post, TRUE, A.NewNames(), names, modes, aliases, cnames, tnames, pureOk, used, NIL, 0, 0) THEN
+					FOR k := 0 TO used.n - 1 DO EmitPure(used.a[k], rel, o) END;
+					Note(o, rel, r.line, b.Done()^);
+					o.Char(0AX); o.Add("    (*@ "); o.AddStr(Renamed(r.ann.Get(0)(A.Annotation).content)); o.Add(" *)");
+					INC(ncontracts)
+				ELSE
+					b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried");
+					Note(o, rel, r.line, b.Done()^)
+				END
+			END
+		END
+	END SpecClauses;
+
+	PROCEDURE SpecName (t, m: Str; contract: BOOLEAN): Str;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.AddStr(t); b.Char("_"); b.AddStr(m); IF contract THEN b.Add("_Contract") END; RETURN b.Done()
+	END SpecName;
+
+	PROCEDURE HasCarried (n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF fcar = NIL THEN RETURN FALSE END;
+		FOR i := 0 TO fcar.len - 1 DO IF fcar.Get(i)(F.Carried).proc^ = n^ THEN RETURN TRUE END END;
+		RETURN FALSE
+	END HasCarried;
+
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
 		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr: BOOLEAN;
@@ -832,7 +874,7 @@ MODULE ObvStubGen;
 				END
 			END
 		END;
-		fcar := NIL; ferr := NIL; fmod := name; falias := -1;
+		fcar := NIL; ferr := NIL; fmod := name; falias := -1; ftypes := NIL;
 		FOR i := 0 TO nimp - 1 DO IF Is(imports[i].a[imports[i].n - 1], "Formal") THEN falias := i END END;
 		IF falias >= 0 THEN	(* Tokenize выше уже прочитал аннотации; разбор не трогает лексемы p.t *)
 			fal := imports[falias].a[0]; FormalParse(text, n); PureTable
@@ -916,6 +958,11 @@ MODULE ObvStubGen;
 						FOR i := 1 TO hdr.n - 1 DO Add(h, hdr.a[i]) END
 					ELSE AddS(h, "("); AddAll(h, inner); AddS(h, ")"); AddAll(h, hdr)
 					END;
+					(* контракт метода (Formal): спецификация T_M_Contract или собственный контракт метода — для чтения;
+						вызовы методов импортных типов клиент по нему пока не проверяет (docs/discussion/formal-module.md, раздел 11) *)
+					IF HasCarried(SpecName(tname, pname, TRUE)) THEN SpecClauses(SpecName(tname, pname, TRUE), aliases, cnames, tnames, rel, cb)
+					ELSIF ~nobody & (fcar # NIL) THEN SpecClauses(SpecName(tname, pname, FALSE), aliases, cnames, tnames, rel, cb)
+					END;
 					b := ObvStr.NewBuilder(); b.Add("PROCEDURE "); b.AddStr(tname); b.Char("_"); b.AddStr(pname); b.Char(" ");
 					Join(h, 0, h.n, " ", b); b.Char(";"); b.AddStr(cb.Done()); Add(procs, b.Done())
 				END
@@ -931,7 +978,12 @@ MODULE ObvStubGen;
 				FOR k := 0 TO anns.n - 1 DO	(* (*@ ... *) после TYPE перед именем — к типу *)
 					IF (annUsed[k] = 0) & (annIdx[k] > typeKw) & (annIdx[k] <= p.i) THEN CarryAnn(k, rel, cb, "    ") END
 				END;
-				x := Next(p); Add(tnames, x); exported := Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-");
+				x := Next(p);
+				IF ftypes # NIL THEN	(* контракт процедурного типа x — процедура-контракт x_Contract (Formal.Contract) *)
+					b := ObvStr.NewBuilder(); b.AddStr(x); b.Add("_Contract");
+					IF ftypes.Index(b.Done()^) >= 0 THEN SpecClauses(b.Done(), aliases, cnames, tnames, rel, cb) END
+				END;
+				Add(tnames, x); exported := Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-");
 				IF exported THEN s := Next(p) END;
 				body := UntilSemicolon(p);
 				(* и закрытые: на них ссылаются экспортные типы и заголовки (WString в GLib.g_utf16_to_utf8) *)

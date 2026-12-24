@@ -4442,9 +4442,9 @@ MODULE ObvVc;
 	BEGIN
 		IF callee.isImported THEN
 			C.InclKeys(out, v.m.importedVars); ImportFrame(callee, out);
-			IF cpDialect & (callee.opaque OR (callee.contract # NIL)
+			IF cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
-				C.InclKeys(out, v.m.globals); v.AddMemory(out)	(* обратный вызов модуля и память, ср. HavocImportedState *)
+				C.InclKeys(out, v.m.globals); v.AddMemory(out); IF callee.dynSpec THEN v.AddHeap(out) END	(* обратный вызов модуля и память, ср. HavocImportedState *)
 			END;
 			IF callee.opaque THEN
 				FOR i := 0 TO args.len - 1 DO
@@ -4528,9 +4528,9 @@ MODULE ObvVc;
 			IF x # NIL THEN
 				callee := x(C.ProcInfo);
 				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); ImportFrame(callee, mv.out) END;
-				IF callee.isImported & cpDialect & (callee.opaque OR (callee.contract # NIL)
+				IF callee.isImported & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
-					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out)
+					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out); IF callee.dynSpec THEN mv.v.AddHeap(mv.out) END
 				END;
 				C.InclKeys(mv.out, callee.modified);
 				IF callee.writesMemory THEN mv.out.Put(memoryVar, NIL) END;
@@ -4998,7 +4998,7 @@ MODULE ObvVc;
 			x := env.Get(n.Get(i)^);
 			IF x # NIL THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
-		IF cpDialect & (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
+		IF cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 			(* CP: импортный код без контракта может звать обратно этот модуль (методы, крючки, процедурные
 				переменные) — хавок своих глобальных переменных и всей кучи. Заглушка с контрактом заявляет и рамку. *)
 			n := C.Keys(v.m.globals);
@@ -5063,6 +5063,10 @@ MODULE ObvVc;
 			END
 		END;
 		IF ~Ok() THEN RETURN NIL END;
+		IF callee.dynSpec THEN	(* метод по спецификации: тело — любое переопределение, может войти в модуль снова *)
+			v.CheckModuleInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^);
+			v.CheckGlobalInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^)
+		END;
 		preEnv := ObvScopes.CopyMap(v.GlobalsWithMemory(env));
 		FOR i := 0 TO callee.params.len - 1 DO preEnv.Put(callee.params.Get(i)(T.Param).name^, vals.Get(i)) END;
 		FOR i := 0 TO callee.contract.requires.len - 1 DO
@@ -5108,6 +5112,7 @@ MODULE ObvVc;
 				asm.Add(RequireBool(v.Eval(req, full, asm, SpecCx(preEnv, res, callee.consts)), req))
 			END
 		END;
+		IF callee.dynSpec THEN v.AssumeModuleInvariant(st); v.AssumeGlobalInvariant(st) END;
 		RETURN res
 	END ExecImportedCall;
 
@@ -7075,12 +7080,83 @@ MODULE ObvVc;
 		RETURN env
 	END InitialEnv;
 
+	PROCEDURE (v: Verifier) EmitOverride (env0: Map; asm0: Names), NEW;
+	(* CP: переопределение U_M метода со спецификацией S = T_M_Contract (p.refines, ObvCpLower.LinkContracts) —
+		поведенческая подтипизация по контрактам (Liskov–Wing, Kassios–Müller): S.pre => U_M.pre и
+		old(S.pre) & U_M.post => S.post. Состояние входа — начальное состояние проверки U_M (приёмник уже типа U);
+		после — хавок рамки U_M (её глобальные, куча, VAR-параметры). *)
+		VAR x: ANYPTR; spec, p: C.ProcInfo; asm: Names; pre, specPre, post, postC, specPost: Map; i: INTEGER; prm: T.Param;
+			vals: A.List; val, res: Value; e: A.Expr; term, tag, lenOv: Str; b: Builder; g: Names;
+	BEGIN
+		p := v.p; x := v.m.procs.Get(p.refines^);
+		IF (x = NIL) OR ~(x IS C.ProcInfo) THEN RETURN END;
+		spec := x(C.ProcInfo);
+		IF spec.params.len # p.params.len THEN
+			Fail(Cat("an overriding method must have the parameters of ", spec.name^, "", "", "")^, p.line, p.col); RETURN
+		END;
+		tag := Cat(p.name^, "_ovr", "", "", "");
+		asm := CopyNames(asm0);
+		pre := v.ContractEnv(env0); specPre := ObvScopes.CopyMap(pre); vals := A.NewList();
+		FOR i := 0 TO p.params.len - 1 DO vals.Add(pre.Get(p.params.Get(i)(T.Param).name^)) END;
+		FOR i := 0 TO spec.params.len - 1 DO
+			IF vals.Get(i) # NIL THEN specPre.Put(spec.params.Get(i)(T.Param).name^, vals.Get(i)) END
+		END;
+		FOR i := 0 TO spec.contract.requires.len - 1 DO
+			e := spec.contract.requires.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, specPre, asm, SpecCx(NIL, NIL, NIL)), e))
+		END;
+		IF ~Ok() THEN RETURN END;
+		FOR i := 0 TO p.contract.requires.len - 1 DO
+			e := p.contract.requires.Get(i)(A.Expr);
+			term := RequireBool(v.Eval(e, pre, asm, SpecCx(NIL, NIL, NIL)), e);
+			b := ObvStr.NewBuilder(); b.Add("precondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(p.name);
+			b.Add(" follows from the contract of "); b.AddStr(spec.name);
+			v.AddObligation(p.line, p.col, asm, term, b.Done());
+			asm.Add(term)
+		END;
+		IF ~Ok() OR (spec.contract.ensures.len = 0) THEN RETURN END;
+		post := ObvScopes.CopyMap(env0);
+		g := C.Keys(p.modified);
+		FOR i := 0 TO g.len - 1 DO
+			IF post.Has(g.Get(i)^) THEN post.Put(g.Get(i)^, v.Havoc(Get(post, g.Get(i)^), Cat(tag^, "_", g.Get(i)^, "", "")^)) END
+		END;
+		IF p.writesHeap THEN v.HavocHeap(post, tag^, FALSE) END;
+		IF (p.writesMemory OR cpDialect) & post.Has(memoryVar) THEN post.Put(memoryVar, v.Havoc(Get(post, memoryVar), v.Hint("memory", "_ovr")^)) END;
+		FOR i := 0 TO p.params.len - 1 DO
+			prm := p.params.Get(i)(T.Param);
+			IF prm.byVar & post.Has(prm.name^) THEN
+				val := Get(post, prm.name^); lenOv := NIL; IF val IS ArrVal THEN lenOv := val(ArrVal).length END;
+				val := v.Fresh(val.type, Cat(tag^, "_", prm.name^, "", "")^, NIL, lenOv); v.AddPointerFacts(val, post, FALSE, asm);
+				post.Put(prm.name^, val)
+			END
+		END;
+		res := NIL;
+		IF p.ret # NIL THEN res := v.Fresh(p.ret, Cat(tag^, "_result", "", "", "")^, NIL, NIL); v.AddPointerFacts(res, post, FALSE, asm) END;
+		postC := v.ContractEnv(post);
+		FOR i := 0 TO p.contract.ensures.len - 1 DO
+			e := p.contract.ensures.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, postC, asm, SpecCx(pre, res, NIL)), e))
+		END;
+		IF ~Ok() THEN RETURN END;
+		specPost := ObvScopes.CopyMap(postC);
+		FOR i := 0 TO spec.params.len - 1 DO
+			x := postC.Get(p.params.Get(i)(T.Param).name^);
+			IF x # NIL THEN specPost.Put(spec.params.Get(i)(T.Param).name^, x) END
+		END;
+		FOR i := 0 TO spec.contract.ensures.len - 1 DO
+			e := spec.contract.ensures.Get(i)(A.Expr);
+			term := RequireBool(v.Eval(e, specPost, asm, SpecCx(specPre, res, NIL)), e);
+			b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(spec.name);
+			b.Add(" follows from the contract of "); b.AddStr(p.name);
+			v.AddObligation(p.line, p.col, asm, term, b.Done())
+		END
+	END EmitOverride;
+
 	PROCEDURE (v: Verifier) Verify, NEW;
 		VAR asm: Names; env: Map; st: State; pre: Map; i: INTEGER; req: A.Expr; n: Names; x: ANYPTR; prm: T.Param;
 			states: A.List; s: State;
 	BEGIN
 		asm := A.NewNames(); env := v.InitialEnv(asm);
 		IF ~Ok() THEN RETURN END;
+		IF v.p.refines # NIL THEN v.EmitOverride(ObvScopes.CopyMap(env), CopyNames(asm)); IF ~Ok() THEN RETURN END END;
 		st := NewState(env, CopyNames(asm));
 		v.oldEnv := v.ContractEnv(st.env); pre := v.ContractEnv(st.env);
 		FOR i := 0 TO v.p.contract.requires.len - 1 DO

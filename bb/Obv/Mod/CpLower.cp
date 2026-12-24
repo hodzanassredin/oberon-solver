@@ -31,6 +31,7 @@ MODULE ObvCpLower;
 		Methods = POINTER TO RECORD
 			names, types, kinds, aliases: A.Names;
 			byKey: ObvMap.Map;	(* "R.M" (R — запись типа приёмника, RecName) -> индекс в names *)
+			specs: ObvMap.Map;	(* "T_M_Contract" -> A.ProcDecl (dynSpec): спецификации методов *)
 			m: A.Module;
 			scope: Scope	(* объявления обрабатываемой процедуры и объемлющих (статический тип получателя) *)
 		END;
@@ -628,6 +629,8 @@ MODULE ObvCpLower;
 		END
 	END TypeOf;
 
+	PROCEDURE^ (ms: Methods) SpecFrom (rn, mname: Str; fromBase: BOOLEAN): Str, NEW;
+
 	PROCEDURE (ms: Methods) Target (callee: A.Expr; OUT base: A.Expr): Str, NEW;
 	(* x.M — привязка по статическому типу получателя (ADR 0012 п. 36): S — запись этого модуля, к которой
 		приводится тип x; от S вверх по базам этого модуля — первый тип T, где объявлен M; если M там "new"
@@ -646,7 +649,11 @@ MODULE ObvCpLower;
 			b := ObvStr.NewBuilder(); b.AddStr(rn); b.Char("."); b.AddStr(f.name);
 			IF ms.byKey.GetInt(b.Done()^, x) THEN k := SHORT(x) ELSE k := -1 END;
 			IF k >= 0 THEN
-				IF ms.kinds.Get(k)^ = "open" THEN RETURN NIL END;
+				IF ms.kinds.Get(k)^ = "open" THEN	(* динамическая привязка: вызов по спецификации T_M_Contract, если есть *)
+					b := ObvStr.NewBuilder(); b.AddStr(ms.SpecFrom(rn, f.name, FALSE));
+					IF b.len = 0 THEN RETURN NIL END;
+					base := f.base; RETURN b.Done()
+				END;
 				b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(k)); b.Char("_"); b.AddStr(f.name);
 				base := f.base;
 				RETURN b.Done()
@@ -657,6 +664,34 @@ MODULE ObvCpLower;
 		END;
 		RETURN NIL
 	END Target;
+
+	PROCEDURE SpecName (t, m: Str): Str;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.AddStr(t); b.Char("_"); b.AddStr(m); b.Add("_Contract"); RETURN b.Done()
+	END SpecName;
+
+	PROCEDURE (ms: Methods) SpecFrom (rn, mname: Str; fromBase: BOOLEAN): Str, NEW;
+	(* ближайшая спецификация T_M_Contract метода mname: от записи rn (fromBase — от её базы) вверх по базам этого модуля *)
+		VAR n, k: INTEGER; b: ObvStr.Builder; x: LONGINT; r: A.RecordType; sn: Str;
+	BEGIN
+		n := 0;
+		IF fromBase & (rn # NIL) THEN
+			r := ms.RecordOf(rn); IF (r = NIL) OR (r.base = NIL) THEN RETURN NIL END;
+			rn := ms.RecName(NameT(r.base), 0)
+		END;
+		WHILE (rn # NIL) & (n < 32) DO
+			b := ObvStr.NewBuilder(); b.AddStr(rn); b.Char("."); b.AddStr(mname);
+			IF ms.byKey.GetInt(b.Done()^, x) THEN
+				k := SHORT(x); sn := SpecName(ms.types.Get(k), mname);
+				IF ms.specs.Has(sn^) THEN RETURN sn END
+			END;
+			r := ms.RecordOf(rn); IF (r = NIL) OR (r.base = NIL) THEN RETURN NIL END;
+			rn := ms.RecName(NameT(r.base), 0);
+			INC(n)
+		END;
+		RETURN NIL
+	END SpecFrom;
 
 	PROCEDURE^ (ms: Methods) List (l: A.List), NEW;
 
@@ -736,22 +771,115 @@ MODULE ObvCpLower;
 		ms.scope := sc.up
 	END Proc;
 
-	PROCEDURE ResolveMethods* (m: A.Module; names, types, kinds: A.Names);
-	(** Вызовы x.M(...) — T_M(x, ...), если привязка точна (ADR 0012 п. 36, см. Target): статический тип x — запись
-		этого модуля, ближайший её предок (или она сама) с методом M объявляет его "new" или "final". Остальные
-		вызовы методов не меняются (в режиме безопасности — хавок, в контрактном — процедура пропускается). *)
-		VAR ms: Methods; i: INTEGER; rn: Str; b: ObvStr.Builder;
+	PROCEDURE NewMethods (m: A.Module; names, types, kinds: A.Names): Methods;
+		VAR ms: Methods; i: INTEGER; rn: Str; b: ObvStr.Builder; pd: A.ProcDecl;
 	BEGIN
-		IF names.len = 0 THEN RETURN END;
 		NEW(ms); ms.names := names; ms.types := types; ms.kinds := kinds; ms.aliases := m.importAliases; ms.m := m; ms.scope := NIL;
 		IF ms.aliases = NIL THEN ms.aliases := A.NewNames() END;
-		ms.byKey := ObvMap.New();
+		ms.byKey := ObvMap.New(); ms.specs := ObvMap.New();
 		FOR i := 0 TO names.len - 1 DO
 			rn := ms.RecName(NameT(types.Get(i)), 0);
 			IF rn # NIL THEN
 				b := ObvStr.NewBuilder(); b.AddStr(rn); b.Char("."); b.AddStr(names.Get(i)); ms.byKey.PutInt(b.Done()^, i)
 			END
 		END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); IF pd.dynSpec THEN ms.specs.Put(pd.name^, pd) END
+		END;
+		RETURN ms
+	END NewMethods;
+
+	PROCEDURE FindProc (m: A.Module; IN name: ARRAY OF CHAR): A.ProcDecl;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO m.procs.len - 1 DO IF m.procs.Get(i)(A.ProcDecl).name^ = name THEN RETURN m.procs.Get(i)(A.ProcDecl) END END;
+		RETURN NIL
+	END FindProc;
+
+	PROCEDURE IsClause (an: A.Annotation): BOOLEAN;
+		VAR s: Str;
+	BEGIN
+		s := an.content;
+		RETURN (ObvStr.Len(s^) > 9) & (ObvStr.Sub(s^, 0, 9)^ = "requires:") OR (ObvStr.Len(s^) > 8) & (ObvStr.Sub(s^, 0, 8)^ = "ensures:")
+	END IsClause;
+
+	PROCEDURE RecvNotNil (pd: A.ProcDecl);
+	(* приёмник-указатель спецификации не NIL (как ASSERT(r # NIL, 20) в начале тела метода, ObvO7Parse) — первое предложение *)
+		VAR prm: A.Param; l: A.List; b: ObvStr.Builder;
+	BEGIN
+		IF pd.params.len = 0 THEN RETURN END;
+		prm := pd.params.Get(0)(A.Param); IF prm.byVar THEN RETURN END;
+		b := ObvStr.NewBuilder(); b.Add("requires: "); b.AddStr(prm.name); b.Add(" # NIL");
+		l := A.NewList(); l.Add(A.NewAnnotation(b.Done(), pd.line, pd.col)); l.AddAll(pd.annotations); pd.annotations := l
+	END RecvNotNil;
+
+	PROCEDURE LinkContracts* (m: A.Module; names, types, kinds: A.Names; OUT msg: Str; OUT line, col: INTEGER);
+	(** Контракты динамически связанных методов (docs/discussion/formal-module.md, раздел 11). Спецификация метода T.M —
+		процедура T_M_Contract (dynSpec): из Formal.Contract (ObvFormal) или копия requires/ensures самого открытого
+		(EMPTY/EXTENSIBLE) метода T_M, если явной нет. Вызов x.M с открытой привязкой — вызов спецификации ближайшего
+		предка (ResolveMethods). Каждое переопределение U_M получает refines — ближайшую спецификацию выше U (или
+		явную U_M_Contract): ObvVc доказывает поведенческую подтипизацию. *)
+		VAR ms: Methods; i, k: INTEGER; pd, cp: A.ProcDecl; tm, sn, rn, t: Str; b: ObvStr.Builder; l: A.List; found: BOOLEAN;
+	BEGIN
+		msg := NIL; line := 0; col := 0;
+		ms := NewMethods(m, names, types, kinds);
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF pd.dynSpec THEN
+				t := ObvStr.Sub(pd.name^, 0, ObvStr.Len(pd.name^) - 9); found := FALSE;
+				FOR k := 0 TO names.len - 1 DO
+					b := ObvStr.NewBuilder(); b.AddStr(types.Get(k)); b.Char("_"); b.AddStr(names.Get(k));
+					IF (b.Done()^ = t^) & (kinds.Get(k)^ = "open") THEN found := TRUE END
+				END;
+				IF ~found THEN
+					b := ObvStr.NewBuilder(); b.Add("Formal.Contract: "); b.AddStr(t);
+					b.Add(" is neither a procedure type nor an ABSTRACT/EMPTY/EXTENSIBLE method T_M of this module");
+					msg := b.Done(); line := pd.line; col := pd.col; RETURN
+				END;
+				RecvNotNil(pd)
+			END
+		END;
+		FOR k := 0 TO names.len - 1 DO	(* открытый метод с контрактом в теле и без явной спецификации *)
+			IF kinds.Get(k)^ = "open" THEN
+				sn := SpecName(types.Get(k), names.Get(k));
+				b := ObvStr.NewBuilder(); b.AddStr(types.Get(k)); b.Char("_"); b.AddStr(names.Get(k)); tm := b.Done();
+				pd := FindProc(m, tm^);
+				IF ~ms.specs.Has(sn^) & (pd # NIL) THEN
+					l := A.NewList();
+					FOR i := 0 TO pd.annotations.len - 1 DO
+						IF IsClause(pd.annotations.Get(i)(A.Annotation)) THEN l.Add(pd.annotations.Get(i)) END
+					END;
+					IF l.len > 0 THEN
+						NEW(cp); A.SetPos(cp, pd.line, pd.col); cp.name := sn; cp.params := pd.params; cp.returnType := pd.returnType;
+						cp.consts := A.NewList(); cp.types := A.NewList(); cp.vars := A.NewList(); cp.body := A.NewList();
+						cp.nested := A.NewList(); cp.annotations := l; cp.dynSpec := TRUE; cp.autoSpec := TRUE;
+						RecvNotNil(cp); m.procs.Add(cp); ms.specs.Put(sn^, cp)
+					END
+				END
+			END
+		END;
+		FOR k := 0 TO names.len - 1 DO	(* переопределения *)
+			b := ObvStr.NewBuilder(); b.AddStr(types.Get(k)); b.Char("_"); b.AddStr(names.Get(k)); tm := b.Done();
+			pd := FindProc(m, tm^);
+			IF (pd # NIL) & ~pd.dynSpec THEN
+				sn := SpecName(types.Get(k), names.Get(k));
+				IF ms.specs.Has(sn^) & ~ms.specs.Get(sn^)(A.ProcDecl).autoSpec THEN pd.refines := sn
+				ELSE
+					rn := ms.RecName(NameT(types.Get(k)), 0);
+					IF rn # NIL THEN pd.refines := ms.SpecFrom(rn, names.Get(k), TRUE) END
+				END
+			END
+		END
+	END LinkContracts;
+
+	PROCEDURE ResolveMethods* (m: A.Module; names, types, kinds: A.Names);
+	(** Вызовы x.M(...) — T_M(x, ...), если привязка точна (ADR 0012 п. 36, см. Target): статический тип x — запись
+		этого модуля, ближайший её предок (или она сама) с методом M объявляет его "new" или "final". Остальные
+		вызовы методов не меняются (в режиме безопасности — хавок, в контрактном — процедура пропускается). *)
+		VAR ms: Methods; i: INTEGER;
+	BEGIN
+		IF names.len = 0 THEN RETURN END;
+		ms := NewMethods(m, names, types, kinds);
 		FOR i := 0 TO m.procs.len - 1 DO ms.Proc(m.procs.Get(i)(A.ProcDecl)) END;
 		ms.List(m.body)
 	END ResolveMethods;

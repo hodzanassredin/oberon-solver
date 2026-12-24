@@ -30,8 +30,11 @@ setup() {	# $1 = FALSE | TRUE
 	cp "$E/srcroot/FormalLib.cp" "$WORK/Formal/Mod/Lib.cp"; cp "$E/srcroot/FormalUse.cp" "$WORK/Formal/Mod/Use.cp"
 	cp "$E/srcroot/FormalUseBad.cp" "$WORK/Formal/Mod/UseBad.cp"
 	cp "$E/Adler32Long.cp" "$WORK/Formal/Mod/Adler32Long.cp"; cp "$E/Adler32LongBad.cp" "$WORK/Formal/Mod/Adler32LongBad.cp"
+	# контракты процедурных типов и методов (formal-module.md, раздел 11)
+	cp "$E/Shapes.cp" "$WORK/Formal/Mod/Shapes.cp"
+	cp "$E/srcroot/FormalSortCmp.cp" "$WORK/Formal/Mod/SortCmp.cp"; cp "$E/srcroot/FormalSortCmpUse.cp" "$WORK/Formal/Mod/SortCmpUse.cp"
 }
-MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalRun"
+MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalSortCmp FormalSortCmpUse FormalRun"
 
 echo "== check = FALSE"
 setup FALSE; compile "$MODS"

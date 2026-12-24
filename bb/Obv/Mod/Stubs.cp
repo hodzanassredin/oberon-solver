@@ -212,7 +212,7 @@ MODULE ObvStubs;
 			constants, types, typeNames: Map; i, j, k: INTEGER; alias, real: Str; sub: StubModule;
 			key: ObvMap.Key; v: ANYPTR; x: LONGINT; drop: Drop; before: A.List; known: BOOLEAN;
 			cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl; prm: A.Param; cv: C.ConstValue;
-			t, pt, rt: T.Type; params: A.List; contract: A.Contract; pi: C.ProcInfo; saved: ObvErrors.Error;
+			t, pt, rt: T.Type; params: A.List; contract: A.Contract; pi: C.ProcInfo; saved: ObvErrors.Error; ptp: T.Proc;
 	BEGIN
 		NEW(stub); stub.name := name; stub.path := path;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
@@ -278,10 +278,24 @@ MODULE ObvStubs;
 		typeNames := C.NewSet();
 		known := FALSE;	(* функции спецификаций (ObvStubGen переносит функции Formal.Pure, на которые ссылаются контракты) *)
 		FOR i := 0 TO m.procs.len - 1 DO IF m.procs.Get(i)(A.ProcDecl).annotations.len > 0 THEN known := TRUE END END;
+		FOR i := 0 TO m.types.len - 1 DO IF m.types.Get(i)(A.TypeDecl).annotations.len > 0 THEN known := TRUE END END;
 		IF known & (specHook # NIL) THEN
 			stub.specs := specHook(m, types, constants); IF ~T.Ok() THEN RETURN stub END;
 			FOR i := 0 TO stub.specs.Slots() - 1 DO
 				IF stub.specs.At(i, key, v, x) THEN v(C.SpecFunction).imported := TRUE END
+			END
+		END;
+		FOR i := 0 TO m.types.len - 1 DO	(* контракт процедурного типа: (*@ requires/ensures *) перед типом (ObvStubGen, Formal.Contract) *)
+			td := m.types.Get(i)(A.TypeDecl);
+			IF (td.annotations.len > 0) & types.Has(td.name^) & (types.Get(td.name^) IS T.Proc) THEN
+				ptp := types.Get(td.name^)(T.Proc);
+				IF ptp.contract = NIL THEN
+					ptp.consts := constants;
+					IF ptp.name^ = "PROCEDURE" THEN ptp.name := C.Cat3(name^, ".", td.name^) END;	(* имя в сообщениях о подтипизации *)
+					ptp.contract := C.BuildContract(C.Cat3(name^, ".", td.name^), td.annotations, ptp.params, C.NewSet(), constants,
+						C.NewSet(), ptp.ret # NIL, typeNames, FALSE, stub.specs, NIL);
+					IF ~T.Ok() THEN DropErr(stub, td.name); ptp.contract := NIL END
+				END
 			END
 		END;
 		FOR i := 0 TO m.procs.len - 1 DO
