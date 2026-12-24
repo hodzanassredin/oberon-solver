@@ -460,3 +460,8 @@ sema	formal__sortperm_bad	examples/formal/SortPermBad.cp	--dialect=cp
 sema	formal__ghost_bad	examples/formal/GhostBad.cp	--dialect=cp
 verdict	formal__adler32long	examples/formal/Adler32Long.cp	--dialect=cp --check-overflow
 verdict	formal__adler32long_bad	examples/formal/Adler32LongBad.cp	--dialect=cp --check-overflow
+# Frames (modifies / Formal.Modifies): declared frame checked against the computed frame; stub frames in scripts/gate.sh, section "frames"
+verdict	frames__modifies	tests/frames/modifies.obn	
+verdict	frames__modifies_bad	tests/frames/modifies_bad.obn	
+verdict	frames__formal_frame	tests/frames/FormalFrame.cp	--dialect=cp
+verdict	frames__formal_disjoint	tests/frames/FormalDisjoint.cp	--dialect=cp

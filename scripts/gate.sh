@@ -396,6 +396,19 @@ done
 "$ROOT/scripts/formal_compile.sh" >"$T/formal-compile.log" 2>&1 || { cat "$T/formal-compile.log"; bad "formal: scripts/formal_compile.sh"; }
 grep -E 'same code size|contracts checked' "$T/formal-compile.log" | sed 's/^ *//'
 
+# --- рамки (modifies, Formal.Modifies) -------------------------------------------
+section "frames"
+# заглушка с modifies: вызов хавочит только заявленное (FrUse — рукописная заглушка; FrSrc — stubgen переносит
+# (*@ modifies *) из исходника, клиент FrSrcUse через --src-root); без рамки — как раньше
+"$OBV" verify tests/frames/FrUse.cp --dialect=cp --stubs tests/frames/stubs >"$T/frames-FrUse.json" 2>/dev/null; echo "$?" >>"$T/frames-FrUse.json"
+cmp -s "$G/frames/FrUse.json" "$T/frames-FrUse.json" || bad "frames: verify tests/frames/FrUse.cp with stub frames differs"
+rm -rf "$T/frames-stubs"; mkdir -p "$T/frames-stubs"
+"$OBV" stubgen tests/frames/src "$T/frames-stubs" FrSrc 2>"$T/frames-stubgen.err"
+cmp -s "$G/frames/FrSrc.def" "$T/frames-stubs/FrSrc.def" || bad "frames: stubgen does not carry modifies (tests/frames/src/FrSrc.cp)"
+"$OBV" verify tests/frames/src/FrSrcUse.cp --src-root tests/frames/src >"$T/frames-FrSrcUse.json" 2>/dev/null; echo "$?" >>"$T/frames-FrSrcUse.json"
+cmp -s "$G/frames/FrSrcUse.json" "$T/frames-FrSrcUse.json" || bad "frames: verify --src-root tests/frames/src/FrSrcUse.cp differs"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

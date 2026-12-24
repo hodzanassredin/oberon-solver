@@ -8,217 +8,217 @@
   {
    "proc": "Clamp",
    "status": "proved",
-   "line": 35,
+   "line": 36,
    "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Clamp",
    "status": "proved",
-   "line": 35,
+   "line": 36,
    "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Clamp",
    "status": "proved",
-   "line": 35,
+   "line": 36,
    "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Div",
    "status": "proved",
-   "line": 42,
+   "line": 43,
    "col": 12,
    "label": "positive divisor"
   },
   {
    "proc": "Div",
    "status": "proved",
-   "line": 41,
+   "line": 42,
    "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Get",
    "status": "proved",
-   "line": 48,
+   "line": 49,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "Get",
    "status": "proved",
-   "line": 47,
+   "line": 48,
    "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 55,
+   "line": 56,
    "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 66,
+   "line": 67,
    "col": 26,
    "label": "loop invariant entry"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 67,
+   "line": 68,
    "col": 17,
    "label": "loop invariant entry"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 68,
+   "line": 69,
    "col": 5,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 70,
+   "line": 71,
    "col": 5,
    "label": "array bounds"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 66,
+   "line": 67,
    "col": 26,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 67,
+   "line": 68,
    "col": 17,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 68,
+   "line": 69,
    "col": 5,
    "label": "loop variant decreases"
   },
   {
    "proc": "Fill",
    "status": "proved",
-   "line": 72,
+   "line": 73,
    "col": 2,
    "label": "postcondition #1"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 80,
+   "line": 81,
    "col": 9,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 80,
+   "line": 81,
    "col": 23,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 80,
+   "line": 81,
    "col": 15,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 80,
+   "line": 81,
    "col": 29,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 82,
+   "line": 83,
    "col": 21,
    "label": "postcondition #1"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 83,
+   "line": 84,
    "col": 2,
    "label": "postcondition #2"
   },
   {
    "proc": "Total",
    "status": "proved",
-   "line": 94,
+   "line": 95,
    "col": 52,
    "label": "loop invariant entry"
   },
   {
    "proc": "Total",
    "status": "proved",
-   "line": 94,
+   "line": 95,
    "col": 75,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Total",
    "status": "proved",
-   "line": 95,
+   "line": 96,
    "col": 22,
    "label": "array bounds"
   },
   {
    "proc": "Total",
    "status": "proved",
-   "line": 94,
+   "line": 95,
    "col": 52,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Total",
    "status": "proved",
-   "line": 94,
+   "line": 95,
    "col": 75,
    "label": "loop variant decreases"
   },
   {
    "proc": "Total",
    "status": "proved",
-   "line": 97,
+   "line": 98,
    "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Bump",
    "status": "proved",
-   "line": 106,
+   "line": 107,
    "col": 8,
    "label": "postcondition #1"
   },
   {
    "proc": "Sum",
    "status": "proved",
-   "line": 23,
+   "line": 24,
    "col": 72,
    "label": "definition measure non-negative"
   },
   {
    "proc": "Sum",
    "status": "proved",
-   "line": 23,
+   "line": 24,
    "col": 72,
    "label": "definition measure decreases"
   }

@@ -1,5 +1,6 @@
   BadCrossType
-    FAIL    examples/cp/SysValRec.cp:29:43  ASSERT may fail
+    FAIL    examples/cp/SysValRec.cp:31:43  ASSERT may fail
   AssumedDisjoint
-    FAIL    examples/cp/SysValRec.cp:35:47  INTEGER overflow
-Total: 14 proved, 2 failed, 0 unknown
+    FAIL    examples/cp/SysValRec.cp:37:47  INTEGER overflow
+    FAIL    examples/cp/SysValRec.cp:38:55  ASSERT may fail
+Total: 18 proved, 3 failed, 0 unknown

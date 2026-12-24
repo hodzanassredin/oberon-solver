@@ -11,6 +11,7 @@ MODULE FormalLib;
 	TYPE Vec* = ARRAY 10 OF INTEGER;
 
 	VAR calls: INTEGER;	(* закрытое состояние: контракт о нём в заглушку не переносится *)
+		hits-, misses-: INTEGER;	(* рамка Hit (Formal.Modifies) — только hits *)
 
 	(* функция спецификаций: индекс в пределах *)
 	PROCEDURE InRange (i, n: INTEGER): BOOLEAN;
@@ -105,5 +106,13 @@ MODULE FormalLib;
 		INC(calls);
 		IF F.check THEN F.Ensures(calls <= max) END
 	END Bump;
+
+	(* рамка: Formal.Modifies проверяется против вычисленной рамки тела и переносится в заглушку — клиент
+		хавочит только hits, а не все свои глобальные и кучу, как у импортной без контракта *)
+	PROCEDURE Hit*;
+	BEGIN
+		IF F.check THEN F.Modifies("hits") END;
+		INC(hits)
+	END Hit;
 
 END FormalLib.

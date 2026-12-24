@@ -4,47 +4,52 @@ DEFINITION FormalLib;
     max = 100;
   TYPE
     Vec = ARRAY 10 OF INTEGER;
+  VAR
+    hits, misses: INTEGER;
   PROCEDURE Clamp ( x : INTEGER ) : INTEGER;
-    (* FormalLib.cp:35: Formal.Ensures *)
+    (* FormalLib.cp:36: Formal.Ensures *)
     (*@ ensures: ((0 <= result) & (result <= max)) *)
   PROCEDURE Div ( a , b : INTEGER ) : INTEGER;
-    (* FormalLib.cp:41: Formal.Requires *)
+    (* FormalLib.cp:42: Formal.Requires *)
     (*@ requires: (b > 0) *)
-    (* FormalLib.cp:41: Formal.Ensures *)
+    (* FormalLib.cp:42: Formal.Ensures *)
     (*@ ensures: (result = (a DIV b)) *)
   PROCEDURE Get ( IN a : ARRAY OF INTEGER ; i : INTEGER ) : INTEGER;
-    (* FormalLib.cp:16: Formal.Pure InRange *)
+    (* FormalLib.cp:17: Formal.Pure InRange *)
     (*@ function: FormalLib_InRange(i: INTEGER; n: INTEGER): BOOLEAN *)
     (*@ definition: FormalLib_InRange(i, n) = ((0 <= i) & (i < n)) *)
-    (* FormalLib.cp:47: Formal.Requires *)
+    (* FormalLib.cp:48: Formal.Requires *)
     (*@ requires: FormalLib_InRange(i, LEN(a)) *)
-    (* FormalLib.cp:47: Formal.Ensures *)
+    (* FormalLib.cp:48: Formal.Ensures *)
     (*@ ensures: (result = a[i]) *)
   PROCEDURE Inc ( VAR x : INTEGER );
-    (* FormalLib.cp:53: Formal.Requires *)
+    (* FormalLib.cp:54: Formal.Requires *)
     (*@ requires: (x < max) *)
-    (* FormalLib.cp:55: Formal.Ensures *)
+    (* FormalLib.cp:56: Formal.Ensures *)
     (*@ ensures: (x = (old(x) + 1)) *)
   PROCEDURE Fill ( VAR a : ARRAY OF INTEGER ; x : INTEGER );
-    (* FormalLib.cp:72: Formal.Ensures *)
+    (* FormalLib.cp:73: Formal.Ensures *)
     (*@ ensures: (FORALL k: TRUE -> (FormalLib_InRange(k, LEN(a)) -> (a[k] = x))) *)
   PROCEDURE Swap ( VAR a : Vec ; i , j : INTEGER );
-    (* FormalLib.cp:79: Formal.Requires *)
+    (* FormalLib.cp:80: Formal.Requires *)
     (*@ requires: (FormalLib_InRange(i, LEN(a)) & FormalLib_InRange(j, LEN(a))) *)
-    (* FormalLib.cp:82: Formal.Ensures *)
-    (*@ ensures: ((a[i] = old(a[j])) & (a[j] = old(a[i]))) *)
     (* FormalLib.cp:83: Formal.Ensures *)
+    (*@ ensures: ((a[i] = old(a[j])) & (a[j] = old(a[i]))) *)
+    (* FormalLib.cp:84: Formal.Ensures *)
     (*@ ensures: (FORALL k: TRUE -> (((FormalLib_InRange(k, LEN(a)) & (k # i)) & (k # j)) -> (a[k] = old(a[k])))) *)
   PROCEDURE Total ( IN a : ARRAY OF INTEGER ; n : INTEGER ) : INTEGER;
-    (* FormalLib.cp:91: Formal.Requires *)
+    (* FormalLib.cp:92: Formal.Requires *)
     (*@ requires: ((0 <= n) & (n <= LEN(a))) *)
-    (* FormalLib.cp:23: Formal.Pure Sum *)
+    (* FormalLib.cp:24: Formal.Pure Sum *)
     (*@ function: FormalLib_Sum(a: ARRAY OF INTEGER; i: INTEGER; n: INTEGER): INTEGER *)
     (*@ definition: FormalLib_Sum(a, i, n) = ITE((((i < 0) OR (i >= n)) OR (n > LEN(a))), 0, (a[i] + FormalLib_Sum(a, (i + 1), n))) *)
     (*@ measure: FormalLib_Sum(a, i, n) = (n - i) *)
-    (* FormalLib.cp:97: Formal.Ensures *)
+    (* FormalLib.cp:98: Formal.Ensures *)
     (*@ ensures: (result = FormalLib_Sum(a, 0, n)) *)
   PROCEDURE Bump ;
-    (* FormalLib.cp:104: Formal.Requires not carried: mentions state other than parameters/constants or a specification function that is not carried *)
-    (* FormalLib.cp:106: Formal.Ensures not carried: mentions state other than parameters/constants or a specification function that is not carried *)
+    (* FormalLib.cp:105: Formal.Requires not carried: mentions state other than parameters/constants or a specification function that is not carried *)
+    (* FormalLib.cp:107: Formal.Ensures not carried: mentions state other than parameters/constants or a specification function that is not carried *)
+  PROCEDURE Hit ;
+    (* FormalLib.cp:114: Formal.Modifies *)
+    (*@ modifies: hits *)
 END FormalLib.

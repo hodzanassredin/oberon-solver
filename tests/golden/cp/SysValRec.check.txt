@@ -1,5 +1,6 @@
 module SysValRec
-pure clause GoodRound 22 check: (q = p) (mentions local(s) q)
+pure clause GoodRound 24 check: (q = p) (mentions local(s) q)
+pure clause GoodDisjointArith 44 requires: ((x >= 0) & (x < 1000000))
 import SYSTEM system
 type A = POINTER A TO A^
 type B = POINTER B TO B^
@@ -8,24 +9,33 @@ proc GoodSame
   local p: A
   modifies: 
   writes: heap
-  assert 15:39 check
-  assert 15:60 check
+  assert 17:39 check
+  assert 17:60 check
 proc GoodRound
   param p: A
   local q: A
   modifies: 
-  assert 22:3 check
+  assert 24:3 check
 proc BadCrossType
   param x: LONGINT
   local p: A
   local q: B
   modifies: 
   writes: heap
-  assert 29:43 check
+  assert 31:43 check
 proc AssumedDisjoint
   param x: LONGINT
   local p: A
   local q: A
   modifies: 
   writes: heap
-  assert 36:55 check
+  assert 38:55 check
+proc GoodDisjointArith
+  param x: LONGINT
+  local p: A
+  local q: A
+  requires: ((x >= 0) & (x < 1000000))
+  modifies: 
+  writes: heap
+  assert 44:3 precondition
+  assert 46:55 check

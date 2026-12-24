@@ -44,7 +44,9 @@ MODULE ObvSemCore;
 			outer*: Map;	(** VarInfo *)
 			dynSpec*: BOOLEAN;	(** CP: спецификация динамически связанного метода (T_M_Contract): тела нет, вызов — по
 				контракту с рамкой непривязанного метода (вся куча, свои и импортные глобальные) *)
-			refines*: Str	(** CP: переопределение метода — имя спецификации, которую оно уточняет (NIL — нет) *)
+			refines*: Str;	(** CP: переопределение метода — имя спецификации, которую оно уточняет (NIL — нет) *)
+			frame*: Map;	(** заявленная рамка (modifies): имена глобалов (импортные — M.x), "$heap", "$memory"; NIL — не заявлена *)
+			callsUnknown*: BOOLEAN;	(** транзитивно зовёт чужой код (процедурная переменная, метод, импорт без рамки и контракта) *)
 		END;
 
 		SpecFunction* = POINTER TO RECORD
@@ -1182,6 +1184,11 @@ MODULE ObvSemCore;
 				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
 				RETURN
 			END;
+			IF (name # NIL) & (name^ = "DISJOINT") & ~c.spec.Has(name^) THEN	(* DISJOINT(p, q): объекты по адресам не пересекаются (Formal.Disjoint) *)
+				IF e.args.len # 2 THEN T.FailS("DISJOINT expects two pointers", e.line, e.col); RETURN END;
+				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); CheckRec(c, e.args.Get(1)(A.Expr), inOld, bound);
+				RETURN
+			END;
 			IF (name # NIL) & ((name^ = "Reach") OR (name^ = "ListLen")) & ~c.spec.Has(name^) THEN
 				IF (e.args.len # 3) OR ~(e.args.Get(2) IS A.Ident) THEN
 					b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(" expects (x, y, field): two pointers and a pointer field name");
@@ -1444,6 +1451,29 @@ MODULE ObvSemCore;
 
 	(* --- контракты ----------------------------------------------------- *)
 
+	PROCEDURE ModifiesItems (cl: RawClause; col: INTEGER; rename: Map; out: A.List);
+	(* modifies: a, p^.f, HEAP — элементы через запятую верхнего уровня (скобки учитываются) *)
+		VAR i, start, depth, n: INTEGER; s, piece: Str; e: A.Expr; err: ObvErrors.Error;
+	BEGIN
+		s := cl.text; n := ObvStr.Len(s^); i := 0; start := 0; depth := 0;
+		WHILE i <= n DO
+			IF (i = n) OR (s[i] = ",") & (depth = 0) THEN
+				piece := StripStr(s^, start, i);
+				IF piece^ # "" THEN
+					ObvO7Parse.ParseSpecExpression(piece, cl.line, e, err);
+					IF err # NIL THEN ParseErr(err); RETURN END;
+					IF (rename # NIL) & (rename.Count() > 0) THEN ObvScopes.RenameExpr(e, rename) END;
+					out.Add(e)
+				ELSIF i < n THEN T.FailS("modifies clause: empty item", cl.line, col); RETURN
+				END;
+				start := i + 1
+			ELSIF (s[i] = "(") OR (s[i] = "[") THEN INC(depth)
+			ELSIF (s[i] = ")") OR (s[i] = "]") THEN DEC(depth)
+			END;
+			INC(i)
+		END
+	END ModifiesItems;
+
 	PROCEDURE BuildContract* (procName: Str; blocks, params: A.List; globalNames, consts, localNames: Map; hasResult: BOOLEAN;
 		typeNames: Map; system: BOOLEAN; spec: Map; rename: Map): A.Contract;
 	(** build_contract *)
@@ -1459,6 +1489,9 @@ MODULE ObvSemCore;
 				IF cl.keyword^ = "calls" THEN
 					IF cl.text^ # "contract" THEN T.FailS("calls clause: only 'calls: contract' is supported", cl.line, blk.col); RETURN c END;
 					c.modular := TRUE
+				ELSIF cl.keyword^ = "modifies" THEN	(* рамка: список обозначений через запятую; пусто — ничего *)
+					IF c.modifies = NIL THEN c.modifies := A.NewList() END;
+					ModifiesItems(cl, blk.col, rename, c.modifies); IF ~T.Ok() THEN RETURN c END
 				ELSIF (cl.keyword^ # "function") & (cl.keyword^ # "definition") & (cl.keyword^ # "measure")
 					& (cl.keyword^ # "lemma") & (cl.keyword^ # "lean") THEN
 					IF (cl.keyword^ # "requires") & (cl.keyword^ # "ensures") THEN

@@ -1131,7 +1131,7 @@ MODULE ObvSema;
 			вместо рёбер ко всем процедурам (CtlExcel9 — 7176 методов: n² рёбер, анализ не заканчивался) *)
 		VAR own, nodes: A.Names; adr: AdrVis; sysImp: BOOLEAN; direct, edges, varGlobal, modified: Map; directMemory, directHeap, importedNames, escaping: Map;
 			i, j: INTEGER; pname: Str; p: C.ProcInfo; esc: Escapes; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
-			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur: Map; ks: A.Names;
+			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur, unk: Map; ks: A.Names;
 
 		PROCEDURE SetAt (mm: Map; n: Str): Map;
 		BEGIN
@@ -1265,7 +1265,7 @@ MODULE ObvSema;
 
 		PROCEDURE NoteCall (pn: Str; callee: C.ProcInfo; args: A.List; line, col: INTEGER);
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
-				gn: Str; tg: A.TypeGuard;
+				gn: Str; tg: A.TypeGuard; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
 		BEGIN
 			IF callee.opaque THEN
 				FOR q := 0 TO args.len - 1 DO
@@ -1283,7 +1283,15 @@ MODULE ObvSema;
 				b.Int(args.len); T.FailB(b, line, col); RETURN
 			END;
 			IF callee.dynSpec THEN NoteMethod(pn, args)	(* вызов метода по спецификации: рамка непривязанного метода *)
-			ELSIF callee.isImported THEN C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); NoteCallback(pn, callee)
+			ELSIF callee.isImported THEN
+				IF callee.frame # NIL THEN	(* заглушка с modifies: только заявленное, без обратных вызовов *)
+					FOR q := 0 TO importedNames.Slots() - 1 DO
+						IF importedNames.At(q, k2, v2, x2) & callee.frame.Has(k2^) THEN SetAt(direct, pn).Put(k2^, NIL) END
+					END;
+					IF callee.frame.Has("$heap") THEN C.Incl(directHeap, pn) END;
+					IF callee.frame.Has("$memory") & sysImp THEN C.Incl(directMemory, pn) END
+				ELSE C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); NoteCallback(pn, callee)
+				END
 			ELSE C.Incl(SetAt(edges, pn), callee.name)
 			END;
 			FOR q := 0 TO args.len - 1 DO
@@ -1525,10 +1533,14 @@ MODULE ObvSema;
 			END
 		UNTIL ~changed;
 		memW := Closure(directMemory); heapW := Closure(directHeap);
+		unk := C.NewSet();	(* процедуры с ребром к узлу callback и их вызывающие — рамка modifies такого не выражает *)
+		FOR i := 0 TO own.len - 1 DO IF SetAt(edges, own.Get(i)).Has(callback) THEN C.Incl(unk, own.Get(i)) END END;
+		unk := Closure(unk);
 		FOR i := 0 TO own.len - 1 DO
 			p := ProcOf(own.Get(i));
 			p.modified := SetAt(modified, own.Get(i));
-			p.writesMemory := memW.Has(own.Get(i)^); p.writesHeap := heapW.Has(own.Get(i)^)
+			p.writesMemory := memW.Has(own.Get(i)^); p.writesHeap := heapW.Has(own.Get(i)^);
+			p.callsUnknown := unk.Has(own.Get(i)^)
 		END
 	END ComputeEffects;
 
@@ -1553,10 +1565,78 @@ MODULE ObvSema;
 		RETURN alias
 	END Real;
 
+	PROCEDURE StubFrame (alias: Str; vars: Map; params: A.List; items: A.List): Map;
+	(* modifies: заглушки -> рамка в именах клиента: переменная заглушки v -> alias.v (через указатель — и куча),
+		обозначение через ^ / селектор чужой переменной / параметр -> "$heap", HEAP, MEMORY; голое имя закрытой
+		переменной модуля — не видно клиенту, опускается *)
+		VAR fr: Map; i, k: INTEGER; e, r: A.Expr; deref, sel, isPar: BOOLEAN; name: Str; x: ANYPTR;
+	BEGIN
+		IF items = NIL THEN RETURN NIL END;
+		fr := C.NewSet();
+		FOR i := 0 TO items.len - 1 DO
+			e := items.Get(i)(A.Expr); r := e; deref := FALSE; sel := FALSE;
+			LOOP
+				IF r IS A.Field THEN sel := TRUE; r := r(A.Field).base
+				ELSIF r IS A.Index THEN sel := TRUE; r := r(A.Index).base
+				ELSIF r IS A.TypeGuard THEN r := r(A.TypeGuard).base
+				ELSIF r IS A.Deref THEN deref := TRUE; r := r(A.Deref).base
+				ELSE EXIT
+				END
+			END;
+			IF r IS A.Ident THEN
+				name := r(A.Ident).name; x := vars.Get(name^);
+				isPar := FALSE; FOR k := 0 TO params.len - 1 DO IF params.Get(k)(T.Param).name^ = name^ THEN isPar := TRUE END END;
+				IF ~sel & ~deref & (name^ = "HEAP") & (x = NIL) THEN fr.Put("$heap", NIL)
+				ELSIF ~sel & ~deref & (name^ = "MEMORY") & (x = NIL) THEN fr.Put("$memory", NIL)
+				ELSIF isPar THEN
+					IF sel OR deref THEN fr.Put("$heap", NIL) END	(* VAR-параметр сам по себе — всегда в рамке *)
+				ELSIF x # NIL THEN
+					IF deref OR sel & (x(C.VarInfo).type IS T.Pointer) THEN fr.Put("$heap", NIL)
+					ELSE fr.Put(C.Cat3(alias^, ".", name^)^, NIL)
+					END
+				ELSIF sel OR deref THEN fr.Put("$heap", NIL)
+				END
+			ELSE fr.Put("$heap", NIL)
+			END
+		END;
+		RETURN fr
+	END StubFrame;
+
+	PROCEDURE OwnFrame (m: ModuleInfo; p: C.ProcInfo): Map;
+	(* modifies: своей процедуры -> рамка: глобал (весь), импортная переменная M.x, обозначение в куче -> "$heap",
+		HEAP, MEMORY; VAR-параметр — всегда в рамке (допускается и опускается); прочее — ошибка *)
+		VAR fr: Map; i, k: INTEGER; e: A.Expr; root: A.Ident; name: Str; heap, byVar, isPar: BOOLEAN; b: Builder;
+	BEGIN
+		IF p.contract.modifies = NIL THEN RETURN NIL END;
+		fr := C.NewSet();
+		FOR i := 0 TO p.contract.modifies.len - 1 DO
+			e := p.contract.modifies.Get(i)(A.Expr);
+			IF (e IS A.Ident) & (e(A.Ident).name^ = "HEAP") & (VariableType(m, p, e(A.Ident).name) = NIL) THEN fr.Put("$heap", NIL)
+			ELSIF (e IS A.Ident) & (e(A.Ident).name^ = "MEMORY") & (VariableType(m, p, e(A.Ident).name) = NIL) THEN fr.Put("$memory", NIL)
+			ELSE
+				root := RootIdent(e);
+				IF root = NIL THEN T.FailB(C.Msg("modifies clause of ", p.name, ": not a variable designator"), e.line, e.col); RETURN fr END;
+				name := root.name; isPar := FALSE; byVar := FALSE;
+				FOR k := 0 TO p.params.len - 1 DO
+					IF p.params.Get(k)(T.Param).name^ = name^ THEN isPar := TRUE; byVar := p.params.Get(k)(T.Param).byVar END
+				END;
+				heap := OnHeap(m, p, e); IF ~Ok() THEN RETURN fr END;
+				IF heap THEN fr.Put("$heap", NIL)
+				ELSIF isPar & byVar THEN (* VAR-параметр: всегда в рамке *)
+				ELSIF ~isPar & ~p.locals.Has(name^) & (m.globals.Has(name^) OR m.importedVars.Has(name^)) THEN fr.Put(name^, NIL)
+				ELSE
+					b := C.Msg("modifies clause of ", p.name, ": "); b.AddStr(name); b.Add(" is not a module variable");
+					T.FailB(b, e.line, e.col); RETURN fr
+				END
+			END
+		END;
+		RETURN fr
+	END OwnFrame;
+
 	PROCEDURE ImportStubs (m: A.Module; loader: ObvStubs.Loader; constants, types, importedVars, importedProcs,
 		opaque: Map; notes: A.List);
 		VAR i, j, k: INTEGER; alias, real, qn: Str; stub: ObvStubs.StubModule; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
-			vi: C.VarInfo; sp, pi: C.ProcInfo; layer: A.List; blk: A.Annotation; extra, nc: A.Contract; b: Builder;
+			vi: C.VarInfo; sp, pi: C.ProcInfo; layer, frameItems: A.List; blk: A.Annotation; extra, nc: A.Contract; b: Builder;
 	BEGIN
 		FOR i := 0 TO m.imports.len - 1 DO
 			alias := m.imports.Get(i); real := Real(m, alias);
@@ -1596,6 +1676,12 @@ MODULE ObvSema;
 							pi := C.NewProcInfo(qn, sp.line, sp.col);
 							pi.params := sp.params; pi.ret := sp.ret; pi.consts := sp.consts; pi.types := sp.types;
 							pi.contract := nc; pi.isImported := TRUE; pi.sourceName := qn;
+							frameItems := sp.contract.modifies;
+							IF (layer.len > 0) & (extra.modifies # NIL) THEN
+								IF frameItems = NIL THEN frameItems := A.NewList() ELSE frameItems := frameItems.Copy() END;
+								frameItems.AddAll(extra.modifies)
+							END;
+							pi.frame := StubFrame(alias, stub.vars, sp.params, frameItems);
 							importedProcs.Put(qn^, pi)
 						END
 					END;
@@ -2081,6 +2167,11 @@ MODULE ObvSema;
 			IF ~info.invariantProcs.Has(pd.name^) & procs.Has(pd.name^) & ~pd.dynSpec THEN info.procOrder.Add(pd.name) END
 		END;
 		info.ghostOwners := ResolveGhostOwners(ghostSpecs, types); IF ~Ok() THEN RETURN END;
+		FOR i := 0 TO procs.Slots() - 1 DO	(* modifies: своих процедур *)
+			IF procs.At(i, key, v, x) & ~v(C.ProcInfo).isImported & (v(C.ProcInfo).contract # NIL) THEN
+				v(C.ProcInfo).frame := OwnFrame(info, v(C.ProcInfo)); IF ~Ok() THEN RETURN END
+			END
+		END;
 		ComputeEffects(info)
 	END AnalyzeImpl;
 

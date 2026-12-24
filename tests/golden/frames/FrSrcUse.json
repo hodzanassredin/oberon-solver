@@ -1,0 +1,46 @@
+{
+ "file": "tests/frames/src/FrSrcUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "KeepsOwn",
+   "status": "proved",
+   "line": 10,
+   "col": 18,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "KeepsMisses",
+   "status": "proved",
+   "line": 16,
+   "col": 25,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "HeapOnly",
+   "status": "proved",
+   "line": 22,
+   "col": 38,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "HitsChange",
+   "status": "unknown",
+   "line": 28,
+   "col": 23,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "NoFrame",
+   "status": "unknown",
+   "line": 33,
+   "col": 20,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1

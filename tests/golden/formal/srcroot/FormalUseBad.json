@@ -18,6 +18,13 @@
    "line": 11,
    "col": 8,
    "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "FrameBad",
+   "status": "unknown",
+   "line": 18,
+   "col": 3,
+   "label": "ASSERT"
   }
  ],
  "errors": []

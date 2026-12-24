@@ -1,0 +1,24 @@
+{
+ "file": "tests/frames/FormalFrame.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bad",
+   "status": "failed",
+   "line": 34,
+   "col": 2,
+   "label": "modifies clause covers other"
+  }
+ ],
+ "errors": []
+}

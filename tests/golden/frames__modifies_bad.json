@@ -1,0 +1,12 @@
+{
+ "file": "tests/frames/modifies_bad.obn",
+ "flags": [],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 4,
+   "col": 1
+  }
+ ]
+}

@@ -2,7 +2,12 @@
     FAIL    tests/cp_real/kernel/KernelAllocFix.cp:74:23  INTEGER overflow
     FAIL    tests/cp_real/kernel/KernelAllocFix.cp:74:30  NIL dereference
     FAIL    tests/cp_real/kernel/KernelAllocFix.cp:74:31  array index out of bounds
+  AllocateCluster
+    UNKNOWN tests/cp_real/kernel/KernelAllocFix.cp:16:30  postcondition #1
   MakeFreeMulticluster
+    UNKNOWN tests/cp_real/kernel/KernelAllocFix.cp:28:37  postcondition #1
     UNKNOWN tests/cp_real/kernel/KernelAllocFix.cp:233:5  loop termination
+    UNKNOWN tests/cp_real/kernel/KernelAllocFix.cp:238:24  INTEGER overflow
+    UNKNOWN tests/cp_real/kernel/KernelAllocFix.cp:238:42  INTEGER overflow
   SKIPPED GetOldFreeBlock: query budget exhausted (--query-budget) (line 152)
-Total: 77 proved, 3 failed, 1 unknown
+Total: 73 proved, 3 failed, 5 unknown

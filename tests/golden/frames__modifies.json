@@ -1,0 +1,43 @@
+{
+ "file": "tests/frames/modifies.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SetV",
+   "status": "proved",
+   "line": 21,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "MissingB",
+   "status": "failed",
+   "line": 27,
+   "col": 1,
+   "label": "modifies clause covers b"
+  },
+  {
+   "proc": "MissingTransitive",
+   "status": "failed",
+   "line": 31,
+   "col": 1,
+   "label": "modifies clause covers a"
+  },
+  {
+   "proc": "MissingHeap",
+   "status": "failed",
+   "line": 35,
+   "col": 1,
+   "label": "modifies clause covers p"
+  },
+  {
+   "proc": "MissingHeap",
+   "status": "failed",
+   "line": 35,
+   "col": 1,
+   "label": "modifies clause covers HEAP"
+  }
+ ],
+ "errors": []
+}

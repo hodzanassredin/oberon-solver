@@ -149,6 +149,7 @@ MODULE ObvVc;
 			helpersUsed: Map;	(* множество имён помощников *)
 			specStack: Names;	(* _spec_call_stack *)
 			extArr: Map;	(* tid -> T.Name *)
+			rawSizes: Map;	(* T.Record.name#id -> T.Name: константа «размер раскладки» сырой записи (DISJOINT, рамка записи в сырую) *)
 			heapEntry: Map;	(* ключ -> T.Name *)
 			tagEntry, heapTop: Str;
 			allocCount: INTEGER;
@@ -191,6 +192,7 @@ MODULE ObvVc;
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
 		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
 		GUse = POINTER TO RECORD path: A.List; direct: BOOLEAN END;	(* D1: обращение вызываемой к глобалу: Index/Field от корня; direct — индексы в области вызываемой *)
+		HUse = POINTER TO RECORD kind: INTEGER; rec: T.Record; name: Str; ptype: T.Type; base: A.Expr; direct: BOOLEAN; proc: C.ProcInfo END;	(* D1, куча: доступ вызываемой (HAccess) *)
 		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
 		RawVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; out: A.List END;
 
@@ -1625,6 +1627,86 @@ MODULE ObvVc;
 		END
 	END ForgetAliases;
 
+	PROCEDURE LeafBound (t: T.Type): LONGINT;
+	(* верхняя граница размера раскладки в байтах: каждый лист (основной тип, указатель) с выравниванием — не больше
+		8 байт (64-битный BlackBox); -1 — границы нет (открытый массив, длина не известна) *)
+		VAR fl: A.List; i: INTEGER; n, k: LONGINT;
+	BEGIN
+		IF t IS T.Array THEN
+			IF t(T.Array).open OR (t(T.Array).length < 0) THEN RETURN -1 END;
+			k := LeafBound(t(T.Array).elem); IF k < 0 THEN RETURN -1 END;
+			RETURN t(T.Array).length * k
+		ELSIF t IS T.Record THEN
+			fl := Fields(t(T.Record)); n := 0;
+			FOR i := 0 TO fl.len - 1 DO k := LeafBound(fl.Get(i)(T.Field).type); IF k < 0 THEN RETURN -1 END; INC(n, k) END;
+			RETURN n
+		END;
+		RETURN 8
+	END LeafBound;
+
+	PROCEDURE (v: Verifier) RawSize (r: T.Record): Str, NEW;
+	(* размер раскладки записи r — неизвестная константа 0 < s <= 8 * листья (LeafBound) *)
+		VAR b: Builder; key, name, fact: Str; x: ANYPTR; u: LONGINT;
+	BEGIN
+		IF v.rawSizes = NIL THEN v.rawSizes := ObvMap.New() END;
+		b := ObvStr.NewBuilder(); b.AddStr(r.name); b.Char("#"); b.Int(TypeId(r)); key := b.Done();
+		x := v.rawSizes.Get(key^); IF x # NIL THEN RETURN x(T.Name).s END;
+		name := v.b.Declare("rawsize", "Int"); u := LeafBound(r);
+		b := ObvStr.NewBuilder(); b.Add("(and (< 0 "); b.AddStr(name); b.Char(")");
+		IF u > 0 THEN b.Add(" (<= "); b.AddStr(name); b.Char(" "); b.Int(u); b.Char(")") END;
+		b.Char(")"); fact := b.Done(); v.AddFact(name, fact);
+		v.rawSizes.Put(key^, T.Box(name)); v.rawSizes.Put(name^, T.Box(fact));
+		RETURN name
+	END RawSize;
+
+	PROCEDURE DisjTerm (a, c, s: Str): Str;
+	(* объекты размера s по адресам a и c не пересекаются *)
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		b.Add("(or (<= (+ "); b.AddStr(a); b.Char(" "); b.AddStr(s); b.Add(") "); b.AddStr(c); b.Add(") (<= (+ "); b.AddStr(c);
+		b.Char(" "); b.AddStr(s); b.Add(") "); b.AddStr(a); b.Add("))");
+		RETURN b.Done()
+	END DisjTerm;
+
+	PROCEDURE (v: Verifier) RawFrame (env: Map; decl: T.Record; addr: Str), NEW;
+	(* запись в поле объекта сырой записи decl по адресу addr: объекты decl по другим адресам, пересекающиеся с ним,
+		могли измениться — каждая карта decl заменяется свежей, совпадающей со старой только в addr (другие поля того же
+		объекта — другие смещения) и по адресам объектов, не пересекающихся с addr (DISJOINT). Без этого — допущение
+		«типизированной памяти» (объекты одной записи по разным адресам не пересекаются), которого больше нет. *)
+		VAR j: INTEGER; key, fresh, s: Str; hm: HeapVal; b: Builder;
+	BEGIN
+		s := v.RawSize(decl);
+		FOR j := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(j);
+			IF env.Has(key^) & (key^ # tagVar) & RawKey(decl, key^) THEN
+				hm := HeapMap(env, key); fresh := v.b.Declare("rawframe", hm.sort^);
+				b := ObvStr.NewBuilder(); b.Add("(forall ((rb Int)) (! (=> (or (= rb "); b.AddStr(addr); b.Add(") ");
+				b.AddStr(DisjTerm(New("rb"), addr, s)); b.Add(") (= (select "); b.AddStr(fresh); b.Add(" rb) (select ");
+				b.AddStr(hm.term); b.Add(" rb))) :pattern ((select "); b.AddStr(fresh); b.Add(" rb))))");
+				v.AddFact(fresh, b.Done());
+				v.AddFact(fresh, v.rawSizes.Get(s^)(T.Name).s);	(* граница размера — вместе с рамкой (факты не транзитивны) *)
+				env.Put(key^, NewHeap(fresh, hm.sort))
+			END
+		END
+	END RawFrame;
+
+	PROCEDURE (v: Verifier) EvalDisjoint (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* DISJOINT(p, q) (Formal.Disjoint): объекты записи T (тип p) по адресам p и q не пересекаются:
+		p + SIZE(T) <= q или q + SIZE(T) <= p (SIZE — константа RawSize). В requires — обязательство вызывающего. *)
+		VAR pv, qv: Value; r: T.Record;
+	BEGIN
+		IF e.args.len # 2 THEN Fail("DISJOINT expects two pointers", e.line, e.col); RETURN Dummy() END;
+		pv := v.Eval(e.args.Get(0)(A.Expr), env, asm, c); IF ~Ok() THEN RETURN Dummy() END;
+		qv := v.Eval(e.args.Get(1)(A.Expr), env, asm, c); IF ~Ok() THEN RETURN Dummy() END;
+		IF ~(pv IS Scalar) OR ~(pv.type IS T.Pointer) OR (pv.type(T.Pointer).target = NIL) OR (pv.type(T.Pointer).arr # NIL)
+			OR ~(qv IS Scalar) OR ~(qv.type IS T.Pointer) OR (qv.type(T.Pointer).target # pv.type(T.Pointer).target) THEN
+			Fail("DISJOINT expects two pointers to the same record type", e.line, e.col); RETURN Dummy()
+		END;
+		r := pv.type(T.Pointer).target;
+		RETURN NewScalar(DisjTerm(pv(Scalar).term, qv(Scalar).term, v.RawSize(r)), T.boolT)
+	END EvalDisjoint;
+
 	PROCEDURE (v: Verifier) HeapStorePath (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str; val: Value), NEW;
 		VAR fl: A.List; i: INTEGER; f: T.Field; key: Str; hm: HeapVal; b: Builder;
 	BEGIN
@@ -1648,11 +1730,13 @@ MODULE ObvVc;
 		END;
 		IF Inactive(decl, path^) THEN	(* карту не читают *)
 			IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl) END;
+			IF Contains(layout.raw, decl) THEN v.RawFrame(env, decl, addr) END;
 			RETURN
 		END;
 		key := KeyOf(decl, path^);
 		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN END;
 		IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl) END;
+		IF Contains(layout.raw, decl) THEN v.RawFrame(env, decl, addr) END;
 		hm := HeapMap(env, key);
 		b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.AddStr(TermOf(val)); b.Char(")");
 		env.Put(key^, NewHeap(b.Done(), hm.sort))
@@ -3789,6 +3873,9 @@ MODULE ObvVc;
 				OR (e.callee IS A.TypeGuard)) & v.IsGuardCall(e, env) THEN
 				RETURN v.EvalTypeGuard(e.callee, e.args.Get(0)(A.Ident).name^, e.line, e.col, env, asm, c)
 			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "DISJOINT") & ~v.m.procs.Has("DISJOINT") THEN
+				RETURN v.EvalDisjoint(e, env, asm, c)
+			END;
 			IF (e.callee IS A.Ident) & ((e.callee(A.Ident).name^ = "Reach") OR (e.callee(A.Ident).name^ = "ListLen"))
 				& ~v.m.procs.Has(e.callee(A.Ident).name^) THEN
 				RETURN v.EvalReach(e, env, asm, c)
@@ -4405,6 +4492,23 @@ MODULE ObvVc;
 		END
 	END ImportFrame;
 
+	PROCEDURE (v: Verifier) FrameEffects (callee: C.ProcInfo; out: Map), NEW;
+	(* рамка цикла от импортной с заявленной рамкой (modifies в заглушке): её переменные, карты импортных типов
+		("$heap"), память *)
+		VAR n: Names; i, j: INTEGER; key: Str;
+	BEGIN
+		n := C.Keys(callee.frame);
+		FOR i := 0 TO n.len - 1 DO
+			IF n.Get(i)^ = "$heap" THEN
+				FOR j := 0 TO layout.keyList.len - 1 DO
+					key := layout.keyList.Get(j); IF layout.imported.Has(key^) THEN out.Put(key^, NIL) END
+				END
+			ELSIF n.Get(i)^ = memoryVar THEN v.AddMemory(out)
+			ELSE out.Put(n.Get(i)^, NIL)
+			END
+		END
+	END FrameEffects;
+
 	PROCEDURE SystemName (callee: A.Expr): Str;
 	(* system_callee_name *)
 	BEGIN
@@ -4441,8 +4545,10 @@ MODULE ObvVc;
 		VAR i: INTEGER;
 	BEGIN
 		IF callee.isImported THEN
-			C.InclKeys(out, v.m.importedVars); ImportFrame(callee, out);
-			IF cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
+			IF (callee.frame # NIL) & ~callee.dynSpec THEN v.FrameEffects(callee, out)
+			ELSE C.InclKeys(out, v.m.importedVars); ImportFrame(callee, out)
+			END;
+			IF ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 				C.InclKeys(out, v.m.globals); v.AddMemory(out); IF callee.dynSpec THEN v.AddHeap(out) END	(* обратный вызов модуля и память, ср. HavocImportedState *)
 			END;
@@ -4615,6 +4721,177 @@ MODULE ObvVc;
 		END
 	END StaticIdx;
 
+	PROCEDURE ParamByVar (q: C.ProcInfo; IN name: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO q.params.len - 1 DO
+			IF q.params.Get(i)(T.Param).name^ = name THEN RETURN q.params.Get(i)(T.Param).byVar END
+		END;
+		RETURN FALSE
+	END ParamByVar;
+
+	PROCEDURE (v: Verifier) HAccess (q: C.ProcInfo; x: A.Expr; OUT kind: INTEGER; OUT rec: T.Record; OUT name: Str;
+		OUT ptype: T.Type; OUT base: A.Expr): BOOLEAN, NEW;
+	(* x — доступ к объекту в куче: поле p.f / p^.f (kind 1: запись rec, где объявлено поле name) или элемент
+		p[i] / p^[i] массива по указателю (kind 2: тип указателя ptype); base — обозначение указателя *)
+		VAR bt: T.Type; saved: ObvErrors.Error; b: A.Expr;
+	BEGIN
+		kind := 0; rec := NIL; name := NIL; ptype := NIL; base := NIL;
+		IF x IS A.Field THEN b := x(A.Field).base ELSIF x IS A.Index THEN b := x(A.Index).base ELSE RETURN FALSE END;
+		IF b IS A.Deref THEN b := b(A.Deref).base END;
+		saved := T.err; bt := Sm.DesignatorType(v.m, q, b); T.SetErr(saved);
+		IF (bt = NIL) OR ~(bt IS T.Pointer) THEN RETURN FALSE END;
+		IF (x IS A.Field) & (bt(T.Pointer).target # NIL) & (bt(T.Pointer).arr = NIL) THEN
+			rec := DeclaringRecord(bt(T.Pointer).target, x(A.Field).name^); IF rec = NIL THEN RETURN FALSE END;
+			kind := 1; name := x(A.Field).name; base := b; RETURN TRUE
+		ELSIF (x IS A.Index) & (bt(T.Pointer).arr # NIL) THEN kind := 2; ptype := bt; base := b; RETURN TRUE
+		END;
+		RETURN FALSE
+	END HAccess;
+
+	PROCEDURE (v: Verifier) HUseExpr (q: C.ProcInfo; e: A.Expr; direct: BOOLEAN; out, calls: A.List), NEW;
+	(* D1 для кучи: доступы выражения e вызываемой q к объектам в куче (каждый узел-доступ цепочки) *)
+		VAR x: A.Expr; i: INTEGER; u: HUse; se: A.SetElem;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		IF (e IS A.Field) OR (e IS A.Index) OR (e IS A.TypeGuard) OR (e IS A.Deref) OR (e IS A.Ident) THEN
+			x := e;
+			LOOP
+				IF (x IS A.Field) OR (x IS A.Index) THEN
+					NEW(u);
+					IF v.HAccess(q, x, u.kind, u.rec, u.name, u.ptype, u.base) THEN u.direct := direct; u.proc := q; out.Add(u) END;
+					IF x IS A.Index THEN v.HUseExpr(q, x(A.Index).index, direct, out, calls); x := x(A.Index).base
+					ELSE x := x(A.Field).base
+					END
+				ELSIF x IS A.TypeGuard THEN x := x(A.TypeGuard).base
+				ELSIF x IS A.Deref THEN x := x(A.Deref).base
+				ELSE EXIT
+				END
+			END;
+			IF ~(x IS A.Ident) THEN v.HUseExpr(q, x, direct, out, calls) END
+		ELSE
+			WITH e: A.CallExpr DO
+				calls.Add(e.callee); v.HUseExpr(q, e.callee, direct, out, calls);
+				FOR i := 0 TO e.args.len - 1 DO v.HUseExpr(q, e.args.Get(i)(A.Expr), direct, out, calls) END
+			| e: A.BinOp DO v.HUseExpr(q, e.left, direct, out, calls); v.HUseExpr(q, e.right, direct, out, calls)
+			| e: A.UnOp DO v.HUseExpr(q, e.operand, direct, out, calls)
+			| e: A.OldExpr DO v.HUseExpr(q, e.inner, direct, out, calls)
+			| e: A.QuantExpr DO v.HUseExpr(q, e.domain, direct, out, calls); v.HUseExpr(q, e.body, direct, out, calls)
+			| e: A.SetLit DO
+				FOR i := 0 TO e.elements.len - 1 DO
+					se := e.elements.Get(i)(A.SetElem); v.HUseExpr(q, se.first, direct, out, calls); v.HUseExpr(q, se.last, direct, out, calls)
+				END
+			ELSE
+			END
+		END
+	END HUseExpr;
+
+	PROCEDURE (v: Verifier) HeapUses (callee: C.ProcInfo): A.List, NEW;
+	(* доступы вызываемой (транзитивно по своим процедурам) к куче; из других процедур — direct = FALSE *)
+		VAR out, calls, work, sts: A.List; seen: Map; k, i, j: INTEGER; q: C.ProcInfo; x: ANYPTR; c: A.Expr; s: A.Stmt;
+			direct: BOOLEAN; ann: A.LoopAnnotation;
+	BEGIN
+		out := A.NewList(); work := A.NewList(); seen := C.NewSet(); work.Add(callee); seen.Put(callee.name^, NIL);
+		k := 0;
+		WHILE k < work.len DO
+			q := work.Get(k)(C.ProcInfo); direct := k = 0;
+			IF ~q.isImported & ~q.isModuleBody THEN
+				calls := A.NewList();
+				IF q.body # NIL THEN
+					sts := ObvScopes.AllStmts(q.body);
+					FOR i := 0 TO sts.len - 1 DO
+						s := sts.Get(i)(A.Stmt); ann := NIL;
+						WITH s: A.Assign DO v.HUseExpr(q, s.target, direct, out, calls); v.HUseExpr(q, s.value, direct, out, calls)
+						| s: A.CallStmt DO
+							calls.Add(s.callee); v.HUseExpr(q, s.callee, direct, out, calls);
+							FOR j := 0 TO s.args.len - 1 DO v.HUseExpr(q, s.args.Get(j)(A.Expr), direct, out, calls) END
+						| s: A.Assert DO v.HUseExpr(q, s.cond, direct, out, calls)
+						| s: A.If DO FOR j := 0 TO s.branches.len - 1 DO v.HUseExpr(q, s.branches.Get(j)(A.IfBranch).cond, direct, out, calls) END
+						| s: A.While DO v.HUseExpr(q, s.cond, direct, out, calls); ann := s.loopAnnotation
+						| s: A.Repeat DO v.HUseExpr(q, s.cond, direct, out, calls); ann := s.loopAnnotation
+						| s: A.Case DO v.HUseExpr(q, s.expr, direct, out, calls)
+						| s: A.For DO
+							v.HUseExpr(q, s.start, direct, out, calls); v.HUseExpr(q, s.end, direct, out, calls);
+							v.HUseExpr(q, s.step, direct, out, calls); ann := s.loopAnnotation
+						| s: A.Return DO v.HUseExpr(q, s.value, direct, out, calls)
+						ELSE
+						END;
+						IF ann # NIL THEN
+							FOR j := 0 TO ann.invariants.len - 1 DO v.HUseExpr(q, ann.invariants.Get(j)(A.Expr), direct, out, calls) END;
+							v.HUseExpr(q, ann.variant, direct, out, calls)
+						END
+					END
+				END;
+				IF q.contract # NIL THEN
+					FOR i := 0 TO q.contract.requires.len - 1 DO v.HUseExpr(q, q.contract.requires.Get(i)(A.Expr), direct, out, calls) END;
+					FOR i := 0 TO q.contract.ensures.len - 1 DO v.HUseExpr(q, q.contract.ensures.Get(i)(A.Expr), direct, out, calls) END
+				END;
+				FOR i := 0 TO calls.len - 1 DO
+					c := calls.Get(i)(A.Expr);
+					IF c IS A.Ident THEN
+						x := v.m.procs.Get(c(A.Ident).name^);
+						IF (x # NIL) & (x IS C.ProcInfo) & ~seen.Has(c(A.Ident).name^) THEN seen.Put(c(A.Ident).name^, NIL); work.Add(x) END
+					END
+				END
+			END;
+			INC(k)
+		END;
+		RETURN out
+	END HeapUses;
+
+	PROCEDURE (v: Verifier) VarHeapObligation (callee: C.ProcInfo; arg: A.Expr; vals: A.List; env: Map; asm: Names;
+		line, col: INTEGER), NEW;
+	(* D1 для кучи: VAR-аргумент p^.f / p[i] и доступы вызываемой к тому же полю той же записи (тому же массиву по
+		указателю того же типа) — обязательство «адреса различны»; адрес доступа вызываемой известен, если это её
+		неизменяемый параметр-значение, иначе false (FAIL). Вызываемая, которая пишет кучу через чужой код, — false. *)
+		VAR x, ab: A.Expr; akind, k, n: INTEGER; arec: T.Record; aname, at, ut: Str; aptype: T.Type; uses: A.List; u: HUse;
+			val: Value; conj: Names; penv: Map; found: BOOLEAN; b: Builder; same: BOOLEAN;
+	BEGIN
+		x := arg; found := FALSE;
+		WHILE ~found & ((x IS A.Field) OR (x IS A.Index) OR (x IS A.TypeGuard)) DO
+			IF ((x IS A.Field) OR (x IS A.Index)) & v.HAccess(v.p, x, akind, arec, aname, aptype, ab) THEN found := TRUE
+			ELSIF x IS A.Field THEN x := x(A.Field).base
+			ELSIF x IS A.Index THEN x := x(A.Index).base
+			ELSE x := x(A.TypeGuard).base
+			END
+		END;
+		conj := A.NewNames(); at := NIL;
+		IF found THEN
+			val := v.Eval(ab, env, asm, Cx(FALSE)); IF ~Ok() THEN RETURN END;
+			IF val IS Scalar THEN at := val(Scalar).term END
+		END;
+		IF callee.writesHeap & callee.callsUnknown THEN conj.Add(New("false"))
+		ELSE
+			uses := v.HeapUses(callee);
+			penv := ObvMap.New();
+			FOR k := 0 TO callee.params.len - 1 DO penv.Put(callee.params.Get(k)(T.Param).name^, vals.Get(k)) END;
+			FOR n := 0 TO uses.len - 1 DO
+				u := uses.Get(n)(HUse);
+				IF ~found OR (at = NIL) THEN same := TRUE
+				ELSE same := (u.kind = akind) & ((akind = 1) & (u.rec = arec) & (u.name^ = aname^) OR (akind = 2) & (u.ptype = aptype))
+				END;
+				IF same THEN
+					ut := NIL;
+					IF found & (at # NIL) & u.direct & (u.base IS A.Ident) & IsParam(callee, u.base(A.Ident).name^)
+						& ~ParamByVar(callee, u.base(A.Ident).name^) & ~ParamWritten(callee, u.base(A.Ident).name^) THEN
+						val := penv.Get(u.base(A.Ident).name^)(Value);
+						IF val IS Scalar THEN ut := val(Scalar).term END
+					END;
+					IF ut # NIL THEN conj.Add(Cat("(not (= ", at^, " ", ut^, "))")) ELSE conj.Add(New("false")) END
+				END
+			END
+		END;
+		IF conj.len > 0 THEN
+			b := ObvStr.NewBuilder(); b.Add("VAR argument distinct from heap locations used by callee "); b.AddStr(callee.name);
+			IF conj.len = 1 THEN v.AddObligation(line, col, asm, conj.Get(0), b.Done())
+			ELSE
+				aname := ObvStr.New("(and");
+				FOR k := 0 TO conj.len - 1 DO aname := Cat(aname^, " ", conj.Get(k)^, "", "") END;
+				v.AddObligation(line, col, asm, Cat(aname^, ")", "", "", ""), b.Done())
+			END
+		END
+	END VarHeapObligation;
+
 	PROCEDURE (v: Verifier) VarGlobalObligations (callee: C.ProcInfo; args, roots, vals: A.List; env: Map; asm: Names;
 		line, col: INTEGER), NEW;
 	(* D1: VAR-аргумент, обозначающий (часть) глобала g, которым пользуется вызываемая, — обязательство
@@ -4635,6 +4912,7 @@ MODULE ObvVc;
 		FOR i := 0 TO roots.len - 1 DO
 			IF (roots.Get(i) # NIL) & Ok() THEN
 				r := roots.Get(i)(T.Name).s;
+				IF r^ = "$heap" THEN v.VarHeapObligation(callee, args.Get(i)(A.Expr), vals, env, asm, line, col) END;
 				IF (r^ # "$heap") & v.m.globals.Has(r^) & ~v.p.locals.Has(r^) & ~IsParam(v.p, r^) THEN
 					uses := v.GlobalUses(callee, r^);
 					IF uses.len > 0 THEN
@@ -4708,8 +4986,10 @@ MODULE ObvVc;
 			x := mv.v.m.procs.Get(e.callee(A.Ident).name^);
 			IF x # NIL THEN
 				callee := x(C.ProcInfo);
-				IF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); ImportFrame(callee, mv.out) END;
-				IF callee.isImported & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
+				IF callee.isImported & (callee.frame # NIL) & ~callee.dynSpec THEN mv.v.FrameEffects(callee, mv.out)
+				ELSIF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); ImportFrame(callee, mv.out)
+				END;
+				IF callee.isImported & ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out); IF callee.dynSpec THEN mv.v.AddHeap(mv.out) END
 				END;
@@ -5174,6 +5454,16 @@ MODULE ObvVc;
 	(* _havoc_imported_state *)
 		VAR n: Names; i: INTEGER; x: ANYPTR;
 	BEGIN
+		IF (callee.frame # NIL) & ~callee.dynSpec THEN	(* заглушка с modifies: только заявленное (рамку проверил модуль-источник) *)
+			n := C.SortedKeys(callee.frame);
+			FOR i := 0 TO n.len - 1 DO
+				x := env.Get(n.Get(i)^);
+				IF (x # NIL) & (x IS Value) & v.m.importedVars.Has(n.Get(i)^) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+			END;
+			IF callee.frame.Has("$heap") THEN v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE) END;
+			IF callee.frame.Has(memoryVar) THEN v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^) END;
+			RETURN
+		END;
 		n := C.Keys(v.m.importedVars);
 		FOR i := 0 TO n.len - 1 DO
 			x := env.Get(n.Get(i)^);
@@ -7325,12 +7615,32 @@ MODULE ObvVc;
 		END
 	END EmitOverride;
 
+	PROCEDURE (v: Verifier) CheckFrame, NEW;
+	(* modifies: заявленная рамка должна покрывать вычисленную (ObvSema.ComputeEffects: глобалы, куча, память);
+		вызов чужого кода (обратный вызов может менять что угодно у клиента) рамкой не выражается. Иначе — FAIL. *)
+		VAR n: Names; i: INTEGER; fr: Map;
+		PROCEDURE Miss (IN what: ARRAY OF CHAR);
+		BEGIN
+			v.AddObligation(v.p.line, v.p.col, A.NewNames(), New("false"), Cat("modifies clause covers ", what, "", "", ""))
+		END Miss;
+	BEGIN
+		fr := v.p.frame; IF (fr = NIL) OR v.p.isModuleBody THEN RETURN END;
+		n := C.SortedKeys(v.p.modified);
+		FOR i := 0 TO n.len - 1 DO
+			IF (v.m.globals.Has(n.Get(i)^) OR v.m.importedVars.Has(n.Get(i)^)) & ~fr.Has(n.Get(i)^) THEN Miss(n.Get(i)^) END
+		END;
+		IF v.p.writesHeap & ~fr.Has("$heap") THEN Miss("HEAP") END;
+		IF v.p.writesMemory & ~fr.Has(memoryVar) THEN Miss("MEMORY") END;
+		IF v.p.callsUnknown THEN Miss("calls of unknown code (procedure variable, method, imported procedure without contract)") END
+	END CheckFrame;
+
 	PROCEDURE (v: Verifier) Verify, NEW;
 		VAR asm: Names; env: Map; st: State; pre: Map; i: INTEGER; req: A.Expr; n: Names; x: ANYPTR; prm: T.Param;
 			states: A.List; s: State;
 	BEGIN
 		asm := A.NewNames(); env := v.InitialEnv(asm);
 		IF ~Ok() THEN RETURN END;
+		v.CheckFrame;
 		IF v.p.refines # NIL THEN v.EmitOverride(ObvScopes.CopyMap(env), CopyNames(asm)); IF ~Ok() THEN RETURN END END;
 		st := NewState(env, CopyNames(asm));
 		v.oldEnv := v.ContractEnv(st.env); pre := v.ContractEnv(st.env);

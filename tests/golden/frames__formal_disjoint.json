@@ -1,0 +1,52 @@
+{
+ "file": "tests/frames/FormalDisjoint.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Keep",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Keep",
+   "status": "proved",
+   "line": 11,
+   "col": 6,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "KeepBad",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "KeepBad",
+   "status": "failed",
+   "line": 17,
+   "col": 6,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CallOk",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "precondition #1 of Keep"
+  },
+  {
+   "proc": "CallBad",
+   "status": "failed",
+   "line": 30,
+   "col": 3,
+   "label": "precondition #1 of Keep"
+  }
+ ],
+ "errors": []
+}

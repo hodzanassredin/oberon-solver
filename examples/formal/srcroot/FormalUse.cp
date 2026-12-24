@@ -4,6 +4,8 @@ MODULE FormalUse;
 
 	IMPORT L := FormalLib;
 
+	VAR g: INTEGER;
+
 	PROCEDURE Use*;
 		VAR c, q, x, t: INTEGER; v: L.Vec;
 	BEGIN
@@ -18,5 +20,12 @@ MODULE FormalUse;
 		t := L.Total(v, 2);
 		ASSERT(t = 14)	(* ensures Total: Sum (рекурсивная Pure) *)
 	END Use;
+
+	PROCEDURE Frame*;
+		VAR m: INTEGER;
+	BEGIN
+		g := 1; m := L.misses; L.Hit;
+		ASSERT((g = 1) & (L.misses = m))	(* рамка Hit из заглушки: только hits *)
+	END Frame;
 
 END FormalUse.

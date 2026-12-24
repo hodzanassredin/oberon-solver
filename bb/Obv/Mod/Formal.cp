@@ -39,7 +39,7 @@ MODULE ObvFormal;
 		END;
 		Carried* = POINTER TO RECORD	(** для ObvStubGen: контракт или функция спецификаций, полученные из блоков *)
 			proc*: Str;	(** процедура (контракт) или функция спецификаций *)
-			kw*: Str;	(** "requires" | "ensures" | "pure" *)
+			kw*: Str;	(** "requires" | "ensures" | "modifies" | "pure" *)
 			ann*: A.List;	(** of A.Annotation: текст (для "pure" — function/definition/measure) *)
 			exprs*: A.List;	(** of A.Expr: выражения для разбора имён (для "pure" — определение и мера) *)
 			params*: A.Names;	(** "pure" и предложения процедуры-контракта (Formal.Contract): параметры *)
@@ -389,6 +389,9 @@ MODULE ObvFormal;
 		| e: A.CallExpr DO
 			IF IsF(e.callee, "Implies") & (e.args.len = 2) THEN
 				RETURN A.NewBinOp(ObvStr.New("->"), Conv(c, Arg(e.args, 0)), Conv(c, Arg(e.args, 1)), e.line, e.col)
+			ELSIF IsF(e.callee, "Disjoint") & (e.args.len = 2) THEN
+				NEW(ce); ce^ := e^; ce.callee := A.NewIdent(ObvStr.New("DISJOINT"), e.callee.line, e.callee.col); ce.args := ConvList(c, e.args);
+				RETURN ce
 			ELSIF (IsF(e.callee, "ResultInt") OR IsF(e.callee, "ResultBool")) & (e.args.len = 0) THEN
 				IF ~c.post THEN Fail("Formal: ResultInt/ResultBool are allowed only in Formal.Ensures", e.line, e.col) END;
 				NEW(r); A.SetPos(r, e.line, e.col); RETURN r
@@ -440,6 +443,17 @@ MODULE ObvFormal;
 		c.pr.annotations.Add(an);
 		r := Carry(c.pr.name, kw, line); r.ann.Add(an); r.exprs.Add(x)
 	END ContractClause;
+
+	PROCEDURE ModifiesClause (c: Ctx; callee: A.Expr; args: A.List; line, col: INTEGER);
+	(* Formal.Modifies("g, p^.f") -> (*@ modifies: g, p^.f *); "" — пустая рамка *)
+		VAR b: ObvStr.Builder; an: A.Annotation; r: Carried;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("modifies: ");
+		IF Arg(args, 0) IS A.StrLit THEN b.AddStr(Arg(args, 0)(A.StrLit).value) ELSE b.Char(CHR(Arg(args, 0)(A.CharLit).value)) END;
+		an := A.NewAnnotation(b.Done(), line, col);
+		c.pr.annotations.Add(an);
+		r := Carry(c.pr.name, "modifies", line); r.ann.Add(an)
+	END ModifiesClause;
 
 	(* --- подстановка (экземпляр леммы) --------------------------------------- *)
 
@@ -659,6 +673,12 @@ MODULE ObvFormal;
 				ELSIF IsF(callee, "Ensures") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Ensures is allowed only at the top level of a procedure body", line, col); RETURN END;
 					ContractClause(c, "ensures", Arg(args, 0), TRUE, line)
+				ELSIF IsF(callee, "Modifies") & (args.len = 1) THEN
+					IF ~(Arg(args, 0) IS A.StrLit) & ~(Arg(args, 0) IS A.CharLit) THEN
+						Fail('Formal.Modifies expects a string literal ("g, p^.f, HEAP")', line, col); RETURN
+					END;
+					IF ~top THEN Fail("Formal.Modifies is allowed only at the top level of a procedure body", line, col); RETURN END;
+					ModifiesClause(c, callee, args, line, col)
 				ELSIF IsF(callee, "Invariant") & (args.len = 1) THEN
 					IF (loop = NIL) OR ~leading THEN
 						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT body", line, col); RETURN

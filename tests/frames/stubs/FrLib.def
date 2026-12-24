@@ -1,0 +1,8 @@
+DEFINITION FrLib;
+  VAR count-: INTEGER; total-: INTEGER;
+  PROCEDURE Bump;
+    (*@ modifies: count *)
+  PROCEDURE Pure (x: INTEGER): INTEGER;
+    (*@ modifies: *)
+  PROCEDURE Opaque;
+END FrLib.

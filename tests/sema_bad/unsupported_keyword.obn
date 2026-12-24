@@ -1,6 +1,6 @@
 MODULE M;
 PROCEDURE P(a: INTEGER);
-(*@ modifies: a *)
+(*@ reads: a *)
 BEGIN
 END P;
 END M.

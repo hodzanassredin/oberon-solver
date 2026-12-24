@@ -343,7 +343,7 @@ MODULE ObvStubGen;
 
 	PROCEDURE Builtin (s: Str): BOOLEAN;
 	BEGIN
-		RETURN Is(s, "LEN") OR Is(s, "ABS") OR Is(s, "ODD") OR Is(s, "ORD") OR Is(s, "CHR") OR Is(s, "MIN")
+		RETURN Is(s, "LEN") OR Is(s, "DISJOINT") OR Is(s, "ABS") OR Is(s, "ODD") OR Is(s, "ORD") OR Is(s, "CHR") OR Is(s, "MIN")
 			OR Is(s, "MAX") OR Is(s, "ENTIER") OR Is(s, "SHORT") OR Is(s, "LONG") OR Is(s, "ASH") OR Is(s, "CAP")
 			OR Is(s, "BITS") OR Is(s, "SIZE") OR Is(s, "OR") OR Is(s, "DIV") OR Is(s, "MOD") OR Is(s, "IN") OR Is(s, "IS")
 			OR Is(s, "NIL") OR Is(s, "TRUE") OR Is(s, "FALSE") OR Is(s, "INF")
@@ -785,7 +785,13 @@ MODULE ObvStubGen;
 		IF fcar = NIL THEN RETURN END;
 		FOR i := 0 TO fcar.len - 1 DO
 			r := fcar.Get(i)(F.Carried);
-			IF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN
+			IF (r.proc^ = pname^) & Is(r.kw, "modifies") THEN
+				(* рамка: переносится как есть (её проверяет верификатор модуля-источника; клиент берёт из неё переменные
+					заглушки, кучу и память, закрытые переменные опускает — ObvSema.StubFrame) *)
+				Note(o, rel, r.line, ": Formal.Modifies");
+				o.Char(0AX); o.Add("    (*@ "); o.AddStr(r.ann.Get(0)(A.Annotation).content); o.Add(" *)");
+				INC(ncontracts)
+			ELSIF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN
 				post := Is(r.kw, "ensures"); used := NewToks();
 				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;
 				IF FOk(r.exprs.Get(0)(A.Expr), post, TRUE, A.NewNames(), names, modes, aliases, cnames, tnames, pureOk, used, t, bf, bt) THEN
