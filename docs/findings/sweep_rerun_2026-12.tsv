@@ -1,0 +1,22 @@
+# module	proc	line	col	obligation	module_state
+./Actor/ModActive/FileJournal.cp	Journal_Read	190	20	INTEGER overflow	unchanged
+./Actor/ModActive/Journal.cp	Mem_Read	256	20	INTEGER overflow	unchanged
+./Kv/ModActive/Db.cp	Fail	410	20	NIL dereference in Finish (line 384)	unchanged
+./Kv/ModActive/Db.cp	Tx_Abort	404	4	NIL dereference in Finish (line 384)	unchanged
+./Obx_dev/Mod64/CityMap.cp	Window	66	44	INTEGER overflow	unchanged
+./Obx_dev/Mod64/CityMap.cp	Window	67	38	INTEGER overflow	unchanged
+./Obx_dev/Mod64/CityMap.cp	Window	66	19	INTEGER overflow	unchanged
+./Web_dev/Mod/Deflate.cp	Fill	266	34	array index out of bounds	unchanged
+./Web_dev/Mod/Deflate.cp	Fill	266	31	NIL dereference	unchanged
+./Web_dev/Mod/Deflate.cp	Fill	270	43	NIL dereference	unchanged
+./Web_dev/Mod/Deflate.cp	Fill	270	46	array index out of bounds	unchanged
+./Actor_dev/Mod/VSim.cp	Node_Receive	56	4	INTEGER overflow	modified
+./Actor_dev/Mod/VSim.cp	Node_Receive	58	4	INTEGER overflow	modified
+./Actor_dev/Mod/VSim.cp	Node_Receive	59	27	INTEGER overflow	modified
+./Crypto/Mod/LMS.cp	Derive	238	23	NIL dereference	modified
+./Crypto/Mod/LMS.cp	MsgQ	337	23	NIL dereference	modified
+./Raft/ModActive/VStore.cp	Loader_Visit	131	4	INTEGER overflow in Grow (line 121)	modified
+./Raft/ModActive/VStore.cp	Loader_Visit	132	9	array index out of bounds	modified
+./Raft/ModActive/VStore.cp	Loader_Visit	131	4	NIL dereference in Grow (line 120)	modified
+./Web_dev/Mod/Compress.cp	FillText	51	42	NIL dereference	modified
+./Web_dev/Mod/Compress.cp	FillText	51	46	array index out of bounds	modified
