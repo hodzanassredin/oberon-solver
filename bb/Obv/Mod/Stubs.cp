@@ -15,7 +15,8 @@ MODULE ObvStubs;
 			constants*, types*, vars*, procs*: Map;	(** ConstValue, T.Type, VarInfo, ProcInfo *)
 			records*: A.List;	(** T.Record, объявленные здесь *)
 			dropped*: Map;	(** имя -> T.Name (сообщение) *)
-			notes*: A.List	(** T.Name *)
+			notes*: A.List;	(** T.Name *)
+			specs*: Map	(** C.SpecFunction: функции спецификаций заглушки (function:/definition:/measure:), imported *)
 		END;
 
 		Loader* = POINTER TO RECORD
@@ -25,6 +26,9 @@ MODULE ObvStubs;
 		END;
 
 		Drop = POINTER TO RECORD (C.ErrHandler) stub: StubModule END;
+
+	VAR
+		specHook*: PROCEDURE (m: A.Module; types, constants: Map): Map;	(** ObvSema: функции спецификаций заглушки *)
 
 	PROCEDURE NewLoader* (dirs: A.Names): Loader;
 		VAR l: Loader;
@@ -212,7 +216,7 @@ MODULE ObvStubs;
 	BEGIN
 		NEW(stub); stub.name := name; stub.path := path;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
-		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList();
+		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList(); stub.specs := ObvMap.New();
 		public := m.isDefinition;
 		constants := ObvMap.New(); types := ObvMap.New();
 		FOR i := 0 TO m.importAliases.len - 1 DO
@@ -272,6 +276,14 @@ MODULE ObvStubs;
 			END
 		END;
 		typeNames := C.NewSet();
+		known := FALSE;	(* функции спецификаций (ObvStubGen переносит функции Formal.Pure, на которые ссылаются контракты) *)
+		FOR i := 0 TO m.procs.len - 1 DO IF m.procs.Get(i)(A.ProcDecl).annotations.len > 0 THEN known := TRUE END END;
+		IF known & (specHook # NIL) THEN
+			stub.specs := specHook(m, types, constants); IF ~T.Ok() THEN RETURN stub END;
+			FOR i := 0 TO stub.specs.Slots() - 1 DO
+				IF stub.specs.At(i, key, v, x) THEN v(C.SpecFunction).imported := TRUE END
+			END
+		END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
 			IF public OR pd.exported THEN
@@ -292,7 +304,7 @@ MODULE ObvStubs;
 				contract := NIL;
 				IF T.Ok() THEN
 					contract := C.BuildContract(C.Cat3(name^, ".", pd.name^), pd.annotations, params, C.NewSet(), constants,
-						C.NewSet(), rt # NIL, typeNames, FALSE, NIL, NIL)
+						C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL)
 				END;
 				IF T.Ok() THEN
 					pi := C.NewProcInfo(pd.name, pd.line, pd.col);

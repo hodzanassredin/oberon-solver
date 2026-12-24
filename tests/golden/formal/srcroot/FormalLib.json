@@ -1,0 +1,228 @@
+{
+ "file": "examples/formal/srcroot/FormalLib.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Clamp",
+   "status": "proved",
+   "line": 35,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Clamp",
+   "status": "proved",
+   "line": 35,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Clamp",
+   "status": "proved",
+   "line": 35,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Div",
+   "status": "proved",
+   "line": 42,
+   "col": 12,
+   "label": "positive divisor"
+  },
+  {
+   "proc": "Div",
+   "status": "proved",
+   "line": 41,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 48,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 47,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 55,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 66,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 67,
+   "col": 17,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 66,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 67,
+   "col": 17,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 68,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 72,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 80,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 80,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 80,
+   "col": 15,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 80,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 82,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 83,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 94,
+   "col": 52,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 94,
+   "col": 75,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 95,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 94,
+   "col": 52,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 94,
+   "col": 75,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Total",
+   "status": "proved",
+   "line": 97,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 106,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 23,
+   "col": 72,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 23,
+   "col": 72,
+   "label": "definition measure decreases"
+  }
+ ],
+ "errors": []
+}
+0

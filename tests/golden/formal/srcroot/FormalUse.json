@@ -1,0 +1,74 @@
+{
+ "file": "examples/formal/srcroot/FormalUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 11,
+   "col": 8,
+   "label": "precondition #1 of L.Div"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 12,
+   "col": 11,
+   "label": "precondition #1 of L.Inc"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 13,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 15,
+   "col": 10,
+   "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 16,
+   "col": 14,
+   "label": "precondition #1 of L.Swap"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 18,
+   "col": 8,
+   "label": "precondition #1 of L.Total"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+0

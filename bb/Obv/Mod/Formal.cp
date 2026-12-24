@@ -33,7 +33,16 @@ MODULE ObvFormal;
 			ghosts: A.Names;	(* цели присваиваний в блоках *)
 			snapNames: A.Names; snapVals: A.List;	(* снимки верхнего уровня: имя -> выражение *)
 			used: A.Names;	(* универсальные переменные текущего предложения *)
+			body: A.List;	(* тело процедуры (до разбора блоков) *)
 			post, contract: BOOLEAN	(* текущее предложение — ensures (result, old); requires/ensures (снимки -> old) *)
+		END;
+		Carried* = POINTER TO RECORD	(** для ObvStubGen: контракт или функция спецификаций, полученные из блоков *)
+			proc*: Str;	(** процедура (контракт) или функция спецификаций *)
+			kw*: Str;	(** "requires" | "ensures" | "pure" *)
+			ann*: A.List;	(** of A.Annotation: текст (для "pure" — function/definition/measure) *)
+			exprs*: A.List;	(** of A.Expr: выражения для разбора имён (для "pure" — определение и мера) *)
+			params*: A.Names;	(** "pure": параметры *)
+			line*: INTEGER
 		END;
 
 	VAR
@@ -43,6 +52,7 @@ MODULE ObvFormal;
 		blocks: A.List;	(* аннотации function/definition/measure/lemma/lean *)
 		lemmas: A.List;	(* of Lemma *)
 		fresh: INTEGER;
+		carried*: A.List;	(** of Carried: контракты и функции спецификаций модуля (сбрасывается Reset) *)
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -61,7 +71,7 @@ MODULE ObvFormal;
 	(** начало модуля *)
 	BEGIN
 		alias := NIL; err := NIL; errLine := 0; errCol := 0;
-		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0
+		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList()
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -233,6 +243,98 @@ MODULE ObvFormal;
 
 	PROCEDURE^ Conv (c: Ctx; e: A.Expr): A.Expr;
 
+	PROCEDURE ArgTouch (e: A.Expr; n: Str): BOOLEAN;
+	(* в e есть вызов с фактическим параметром — именем n (возможно, VAR) *)
+		VAR i: INTEGER; x: A.Expr;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO
+				x := e.args.Get(i)(A.Expr);
+				IF (x IS A.Ident) & (x(A.Ident).name^ = n^) OR ArgTouch(x, n) THEN RETURN TRUE END
+			END;
+			RETURN ArgTouch(e.callee, n)
+		| e: A.Field DO RETURN ArgTouch(e.base, n)
+		| e: A.Index DO RETURN ArgTouch(e.base, n) OR ArgTouch(e.index, n)
+		| e: A.Deref DO RETURN ArgTouch(e.base, n)
+		| e: A.TypeGuard DO RETURN ArgTouch(e.base, n)
+		| e: A.BinOp DO RETURN ArgTouch(e.left, n) OR ArgTouch(e.right, n)
+		| e: A.UnOp DO RETURN ArgTouch(e.operand, n)
+		ELSE RETURN FALSE
+		END
+	END ArgTouch;
+
+	PROCEDURE Root (e: A.Expr): A.Expr;
+	BEGIN
+		LOOP
+			IF e IS A.Field THEN e := e(A.Field).base
+			ELSIF e IS A.Index THEN e := e(A.Index).base
+			ELSIF e IS A.Deref THEN e := e(A.Deref).base
+			ELSIF e IS A.TypeGuard THEN e := e(A.TypeGuard).base
+			ELSE RETURN e
+			END
+		END
+	END Root;
+
+	PROCEDURE Touched (l: A.List; n: Str): BOOLEAN;
+	(* оператор из l может изменить переменную n: присваивание, фактический параметр вызова, переменная FOR *)
+		VAR i, j: INTEGER; s: ANYPTR; r: A.Expr;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i);
+			IF IsBlock(s) THEN	(* блок Formal: призрачные локальные и вызовы Formal/лемм (параметры лемм — не VAR) *)
+			ELSE
+			WITH s: A.Assign DO
+				r := Root(s.target);
+				IF (r IS A.Ident) & (r(A.Ident).name^ = n^) OR ArgTouch(s.target, n) OR ArgTouch(s.value, n) THEN RETURN TRUE END
+			| s: A.CallStmt DO
+				FOR j := 0 TO s.args.len - 1 DO
+					r := s.args.Get(j)(A.Expr);
+					IF (Root(r) IS A.Ident) & (Root(r)(A.Ident).name^ = n^) OR ArgTouch(r, n) THEN RETURN TRUE END
+				END
+			| s: A.Assert DO IF ArgTouch(s.cond, n) THEN RETURN TRUE END
+			| s: A.Return DO IF ArgTouch(s.value, n) THEN RETURN TRUE END
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					IF ArgTouch(s.branches.Get(j)(A.IfBranch).cond, n) OR Touched(s.branches.Get(j)(A.IfBranch).body, n) THEN RETURN TRUE END
+				END;
+				IF Touched(s.elseBody, n) THEN RETURN TRUE END
+			| s: A.While DO IF ArgTouch(s.cond, n) OR Touched(s.body, n) THEN RETURN TRUE END
+			| s: A.Repeat DO IF ArgTouch(s.cond, n) OR Touched(s.body, n) THEN RETURN TRUE END
+			| s: A.For DO
+				IF (s.var.name^ = n^) OR ArgTouch(s.start, n) OR ArgTouch(s.end, n) OR Touched(s.body, n) THEN RETURN TRUE END
+			| s: A.Loop DO IF Touched(s.body, n) THEN RETURN TRUE END
+			| s: A.Case DO
+				IF ArgTouch(s.expr, n) OR Touched(s.elseBody, n) THEN RETURN TRUE END;
+				FOR j := 0 TO s.branches.len - 1 DO IF Touched(s.branches.Get(j)(A.CaseBranch).body, n) THEN RETURN TRUE END END
+			| s: A.With DO
+				IF Touched(s.elseBody, n) THEN RETURN TRUE END;
+				FOR j := 0 TO s.branches.len - 1 DO IF Touched(s.branches.Get(j)(A.WithBranch).body, n) THEN RETURN TRUE END END
+			ELSE
+			END
+			END
+		END;
+		RETURN FALSE
+	END Touched;
+
+	PROCEDURE IdxOk (c: Ctx; e: A.Expr): BOOLEAN;
+	(* индекс элемента снимка в постусловии одинаков до и после: универсальные переменные, литералы,
+		неизменяемые параметры-значения (тогда old(a)[i] = old(a[i])) *)
+		VAR i: INTEGER; prm: A.Param;
+	BEGIN
+		WITH e: A.Ident DO
+			IF (c.univ.Index(e.name^) >= 0) OR (c.used.Index(e.name^) >= 0) THEN RETURN TRUE END;
+			FOR i := 0 TO c.pr.params.len - 1 DO
+				prm := c.pr.params.Get(i)(A.Param);
+				IF prm.name^ = e.name^ THEN RETURN (~prm.byVar OR prm.inMode) & ~Touched(c.body, e.name) END
+			END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN IdxOk(c, e.left) & IdxOk(c, e.right)
+		| e: A.UnOp DO RETURN IdxOk(c, e.operand)
+		ELSE RETURN (e IS A.IntLit) OR (e IS A.CharLit)
+		END
+	END IdxOk;
+
 	PROCEDURE ConvList (c: Ctx; l: A.List): A.List;
 		VAR r: A.List; i: INTEGER;
 	BEGIN
@@ -258,8 +360,22 @@ MODULE ObvFormal;
 				NEW(o); o.inner := Conv(c, c.snapVals.Get(k)(A.Expr)); A.SetPos(o, e.line, e.col); RETURN o
 			END;
 			RETURN e
-		| e: A.Field DO NEW(f); f^ := e^; f.base := Conv(c, e.base); RETURN f
-		| e: A.Index DO NEW(ix); ix^ := e^; ix.base := Conv(c, e.base); ix.index := Conv(c, e.index); RETURN ix
+		| e: A.Field DO
+			NEW(f); f^ := e^; f.base := Conv(c, e.base);
+			IF f.base IS A.OldExpr THEN	(* old(r).f — не выражение спецификаций; old(r.f) *)
+				o := f.base(A.OldExpr); f.base := o.inner; o.inner := f; RETURN o
+			END;
+			RETURN f
+		| e: A.Index DO
+			NEW(ix); ix^ := e^; ix.base := Conv(c, e.base); ix.index := Conv(c, e.index);
+			IF ix.base IS A.OldExpr THEN	(* old(a)[i] — не выражение спецификаций; old(a[i]), если i тот же до и после *)
+				IF (c.body = NIL) OR ~IdxOk(c, ix.index) THEN
+					Fail("Formal: an element of an array snapshot in a contract must be indexed by Formal.AnyInt variables, literals or unchanged value parameters", e.line, e.col);
+					RETURN ix
+				END;
+				o := ix.base(A.OldExpr); ix.base := o.inner; o.inner := ix; RETURN o
+			END;
+			RETURN ix
 		| e: A.Deref DO NEW(d); d^ := e^; d.base := Conv(c, e.base); RETURN d
 		| e: A.TypeGuard DO NEW(g); g^ := e^; g.base := Conv(c, e.base); RETURN g
 		| e: A.BinOp DO RETURN A.NewBinOp(e.op, Conv(c, e.left), Conv(c, e.right), e.line, e.col)
@@ -303,6 +419,22 @@ MODULE ObvFormal;
 		b := ObvStr.NewBuilder(); b.Add(kw); b.Add(": "); Text(e, b);
 		RETURN A.NewAnnotation(b.Done(), e.line, e.col)
 	END ClauseText;
+
+	PROCEDURE Carry (proc: Str; IN kw: ARRAY OF CHAR; line: INTEGER): Carried;
+		VAR r: Carried;
+	BEGIN
+		NEW(r); r.proc := proc; r.kw := ObvStr.New(kw); r.ann := A.NewList(); r.exprs := A.NewList(); r.params := A.NewNames();
+		r.line := line; carried.Add(r); RETURN r
+	END Carry;
+
+	PROCEDURE ContractClause (c: Ctx; IN kw: ARRAY OF CHAR; e: A.Expr; post: BOOLEAN; line: INTEGER);
+	(* requires/ensures процедуры c.pr: аннотация и запись для ObvStubGen *)
+		VAR r: Carried; x: A.Expr; an: A.Annotation;
+	BEGIN
+		x := Clause(c, e, post, TRUE); an := ClauseText(kw, x);
+		c.pr.annotations.Add(an);
+		r := Carry(c.pr.name, kw, line); r.ann.Add(an); r.exprs.Add(x)
+	END ContractClause;
 
 	(* --- подстановка (экземпляр леммы) --------------------------------------- *)
 
@@ -518,10 +650,10 @@ MODULE ObvFormal;
 			IF CallOf(x, callee, args) THEN
 				IF IsF(callee, "Requires") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Requires is allowed only at the top level of a procedure body", line, col); RETURN END;
-					c.pr.annotations.Add(ClauseText("requires", Clause(c, Arg(args, 0), FALSE, TRUE)))
+					ContractClause(c, "requires", Arg(args, 0), FALSE, line)
 				ELSIF IsF(callee, "Ensures") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Ensures is allowed only at the top level of a procedure body", line, col); RETURN END;
-					c.pr.annotations.Add(ClauseText("ensures", Clause(c, Arg(args, 0), TRUE, TRUE)))
+					ContractClause(c, "ensures", Arg(args, 0), TRUE, line)
 				ELSIF IsF(callee, "Invariant") & (args.len = 1) THEN
 					IF (loop = NIL) OR ~leading THEN
 						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT body", line, col); RETURN
@@ -722,6 +854,7 @@ MODULE ObvFormal;
 
 	PROCEDURE PureProc (c: Ctx; pr: A.ProcDecl; body: A.List);
 		VAR b: ObvStr.Builder; blk: A.List; j: INTEGER; callee: A.Expr; args: A.List; meas, def: A.Expr; line: INTEGER;
+			r: Carried;
 	BEGIN
 		line := pr.line;
 		IF pr.returnType = NIL THEN Fail("Formal.Pure: a specification function must return INTEGER or BOOLEAN", pr.line, pr.col); RETURN END;
@@ -734,13 +867,15 @@ MODULE ObvFormal;
 			END
 		END;
 		def := PureExpr(c, Rest(body, 1, NIL), pr.line, pr.col); IF err # NIL THEN RETURN END;
+		r := Carry(pr.name, "pure", line); r.exprs.Add(def); IF meas # NIL THEN r.exprs.Add(meas) END;
+		FOR j := 0 TO pr.params.len - 1 DO r.params.Add(pr.params.Get(j)(A.Param).name) END;
 		b := ObvStr.NewBuilder(); b.Add("function: "); Signature(pr, b, TRUE); b.Add(": "); TypeText(pr.returnType, b);
-		blocks.Add(A.NewAnnotation(b.Done(), line, 1));
+		blocks.Add(A.NewAnnotation(b.Done(), line, 1)); r.ann.Add(blocks.Get(blocks.len - 1));
 		b := ObvStr.NewBuilder(); b.Add("definition: "); Signature(pr, b, FALSE); b.Add(" = "); Text(def, b);
-		blocks.Add(A.NewAnnotation(b.Done(), line, 1));
+		blocks.Add(A.NewAnnotation(b.Done(), line, 1)); r.ann.Add(blocks.Get(blocks.len - 1));
 		IF meas # NIL THEN
 			b := ObvStr.NewBuilder(); b.Add("measure: "); Signature(pr, b, FALSE); b.Add(" = "); Text(meas, b);
-			blocks.Add(A.NewAnnotation(b.Done(), line, 1))
+			blocks.Add(A.NewAnnotation(b.Done(), line, 1)); r.ann.Add(blocks.Get(blocks.len - 1))
 		END;
 		removed.Add(pr.name)
 	END PureProc;
@@ -798,7 +933,7 @@ MODULE ObvFormal;
 		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
 		FixDecls(pr.params); FixDecls(pr.vars);
 		NEW(c); c.pr := pr; c.univ := A.NewNames(); c.ghosts := A.NewNames(); c.snapNames := A.NewNames();
-		c.snapVals := A.NewList(); c.used := A.NewNames();
+		c.snapVals := A.NewList(); c.used := A.NewNames(); c.body := body;
 		IF Marker(body, "Pure") OR Marker(body, "Lemma") THEN
 			IF ~top THEN Fail("Formal: specification functions and lemmas must be declared at module level", pr.line, pr.col); RETURN END;
 			IF Marker(body, "Lemma") THEN CollectGhosts(c, body) END;

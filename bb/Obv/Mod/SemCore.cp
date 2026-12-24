@@ -56,7 +56,8 @@ MODULE ObvSemCore;
 			derivedLoop*: ANYPTR;
 			derivedText*: Str;
 			measure*: A.Expr;	(** measure: — мера завершения рекурсивного определения (10.2), NIL — нет *)
-			recursive*: BOOLEAN	(** определение вызывает само себя (define-fun-rec, проверка меры) *)
+			recursive*: BOOLEAN;	(** определение вызывает само себя (define-fun-rec, проверка меры) *)
+			imported*: BOOLEAN	(** из заглушки импортируемого модуля (ObvStubs): меру проверяет сам модуль, здесь — на веру *)
 		END;
 
 		RawClause* = POINTER TO RECORD keyword*, text*: Str; line*: INTEGER END;

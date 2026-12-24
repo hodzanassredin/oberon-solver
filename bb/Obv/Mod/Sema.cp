@@ -899,6 +899,12 @@ MODULE ObvSema;
 		RETURN functions
 	END CollectSpecFunctions;
 
+	PROCEDURE StubSpecs (m: A.Module; types, constants: Map): Map;
+	(* ObvStubs.specHook: функции спецификаций заглушки (ObvStubGen переносит туда функции Formal.Pure) *)
+	BEGIN
+		RETURN CollectSpecFunctions(m, C.NewSet(), types, constants, ObvMap.New())
+	END StubSpecs;
+
 	PROCEDURE CollectLemmas (m: A.Module; moduleNames, types, constants, spec, procs: Map): A.List;
 	(* lemma: Name(params): формула и lean: Name: тактики (10.1) *)
 		VAR out: A.List; scripts: Map; i, j, k, c: INTEGER; pd: A.ProcDecl; cls, params: A.List; cl: C.RawClause; name: Str;
@@ -1981,6 +1987,21 @@ MODULE ObvSema;
 			END
 		END;
 		spec := CollectSpecFunctions(m, moduleNames, types, constants, helperStubs); IF ~Ok() THEN RETURN END;
+		FOR i := 0 TO loader.cache.Slots() - 1 DO	(* функции спецификаций заглушек: в контрактах импортных процедур *)
+			IF loader.cache.At(i, key, v, x) & (v # NIL) THEN
+				stub := v(ObvStubs.StubModule);
+				FOR j := 0 TO stub.specs.Slots() - 1 DO
+					IF stub.specs.At(j, key, v, x) THEN
+						fn := v(C.SpecFunction);
+						IF spec.Has(key^) OR moduleNames.Has(key^) OR procs.Has(key^) OR importedProcs.Has(key^) THEN
+							b := C.Msg("specification function ", fn.name, " of stub "); b.AddStr(stub.name);
+							b.Add(" collides with an identifier of this module"); T.FailB(b, m.line, m.col); RETURN
+						END;
+						spec.Put(key^, fn)
+					END
+				END
+			END
+		END;
 		lemmas := CollectLemmas(m, moduleNames, types, constants, spec, procs); IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl); v := procs.Get(pd.name^);
@@ -2067,5 +2088,8 @@ MODULE ObvSema;
 		AnalyzeImpl(mod, filename, loader, info);
 		IF ~Ok() THEN info := NIL END
 	END Analyze;
+
+BEGIN
+	ObvStubs.specHook := StubSpecs
 
 END ObvSema.

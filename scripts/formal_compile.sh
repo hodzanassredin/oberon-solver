@@ -26,8 +26,11 @@ setup() {	# $1 = FALSE | TRUE
 	cp "$E/SortPerm.cp" "$WORK/Formal/Mod/SortPerm.cp"; cp "$E/SortPermBad.cp" "$WORK/Formal/Mod/SortPermBad.cp"
 	cp "$E/Constructs.cp" "$WORK/Formal/Mod/Constructs.cp"; cp "$E/GhostBad.cp" "$WORK/Formal/Mod/GhostBad.cp"
 	cp "$E/Run.cp" "$WORK/Formal/Mod/Run.cp"
+	# межмодульный пример (TASK.md п. 12): FormalLib -> Formal/Mod/Lib.cp и т. д.
+	cp "$E/srcroot/FormalLib.cp" "$WORK/Formal/Mod/Lib.cp"; cp "$E/srcroot/FormalUse.cp" "$WORK/Formal/Mod/Use.cp"
+	cp "$E/srcroot/FormalUseBad.cp" "$WORK/Formal/Mod/UseBad.cp"
 }
-MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalRun"
+MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalRun"
 
 echo "== check = FALSE"
 setup FALSE; compile "$MODS"

@@ -337,6 +337,18 @@ if [ -n "$LEANBIN" ]; then
 else
 	echo "SKIP formal verdicts: lean is not installed"
 fi
+# контракты Formal через границу модуля (TASK.md п. 12): stubgen переводит блоки IF Formal.check модуля FormalLib в
+# аннотации заглушки вместе с функциями Formal.Pure (InRange, рекурсивная Sum) под именами FormalLib_*; контракт о
+# закрытом состоянии (Bump) не переносится; FormalUse доказан по заглушке, FormalUseBad — FAIL в точках вызова
+FSR=examples/formal/srcroot
+rm -rf "$T/formal-srcstubs"; mkdir -p "$T/formal-srcstubs"
+"$OBV" stubgen "$FSR" "$T/formal-srcstubs" FormalLib 2>"$T/formal-stubgen.err"
+cmp -s "$G/formal/srcroot/FormalLib.def" "$T/formal-srcstubs/FormalLib.def" || bad "formal: stubgen with Formal contracts ($FSR/FormalLib.cp) differs"
+for stem in FormalLib FormalUse FormalUseBad; do
+	"$OBV" verify "$FSR/$stem.cp" --src-root "$FSR" >"$T/formal-$stem.src.json" 2>/dev/null; echo "$?" >>"$T/formal-$stem.src.json"
+	cmp -s "$G/formal/srcroot/$stem.json" "$T/formal-$stem.src.json" || bad "formal: verify --src-root $FSR/$stem.cp differs"
+done
+grep -q '"label": "precondition #1 of L.Get"' "$T/formal-FormalUseBad.src.json" || bad "formal: --src-root: violated Formal.Requires of FormalLib.Get not FAIL"
 # компилятор BlackBox принимает модули; IF Formal.check при check = FALSE кода не даёт; check = TRUE — без трапа
 "$ROOT/scripts/formal_compile.sh" >"$T/formal-compile.log" 2>&1 || { cat "$T/formal-compile.log"; bad "formal: scripts/formal_compile.sh"; }
 grep -E 'same code size|contracts checked' "$T/formal-compile.log" | sed 's/^ *//'

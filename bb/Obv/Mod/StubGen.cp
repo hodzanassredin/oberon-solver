@@ -14,7 +14,7 @@ MODULE ObvStubGen;
 	он сам сгенерирован (содержит "cp_stubgen.py"). Сообщения (как stderr Python) — в RESULT.
 	Контракты из исходника — ADR 0012 п. 58 (ниже, «контракты из исходника»): тогда вывод расходится с cp_stubgen.py. *)
 
-	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun, ObvO7Parse;
+	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun, ObvO7Parse, ObvErrors, A := ObvAst, F := ObvFormal;
 
 	CONST marker = "cp_stubgen.py";
 
@@ -33,6 +33,12 @@ MODULE ObvStubGen;
 		lnPos, lnCur: INTEGER;
 		annUsed: POINTER TO ARRAY OF INTEGER;	(* 0 — свободна, 1 — отнесена/отброшена *)
 		ncontracts: INTEGER;	(* перенесено контрактов в текущую заглушку *)
+		(* контракты Formal (IF Formal.check THEN ... END) текущего модуля: ObvFormal при разборе исходника *)
+		fcar: A.List;	(* of F.Carried; NIL — модуль не импортирует Formal или разбор не удался *)
+		ferr: Str;	(* ошибка разбора (тогда контракты Formal не переносятся) *)
+		fmod: Str;	(* имя модуля: префикс функций спецификаций в заглушке *)
+		fal: Str;	(* псевдоним импорта Formal *)
+		pureOk, pureDone: Toks;	(* функции Formal.Pure, которые можно перенести; уже выписанные в заглушку *)
 		variants: ARRAY 5, 16 OF CHAR;	(* порядок вариантов каталога (--order=); пустая строка — конец *)
 
 	(* --- списки лексем --------------------------------------------------- *)
@@ -582,12 +588,224 @@ MODULE ObvStubGen;
 		FOR i := posts.n - 1 TO 0 BY -1 DO o.AddStr(posts.a[i]) END
 	END ProcContracts;
 
+	(* --- контракты Formal (docs/discussion/formal-module.md) ---------------
+		Модуль, импортирующий Formal, разбирается ObvO7Parse (CP): ObvFormal превращает блоки IF Formal.check в
+		requires/ensures экспортных процедур и в функции спецификаций (Formal.Pure). Предложение переносится в
+		заглушку как (*@ requires/ensures: ... *) по той же политике, что ASSERT: только параметры (requires — не OUT;
+		ensures — параметр-значение не меняется в теле), константы, типы, стандартные функции, константы/типы
+		импортированных модулей, переменные кванторов, result, old и функции Formal.Pure, которые сами переносимы
+		(определение и мера — только параметры, стандартные функции и такие же функции; без констант: в модуле
+		клиента их имена другие). Функции выписываются в заглушку как function:/definition:/measure: с префиксом
+		«Модуль_» (клиент собирает их в свою таблицу функций спецификаций, ObvStubs.specHook; совпадение имени — ошибка). *)
+
+	PROCEDURE FormalParse (IN text: ARRAY OF CHAR; n: INTEGER);
+		VAR m: A.Module; err: ObvErrors.Error; saved: BOOLEAN; b: ObvStr.Builder;
+	BEGIN
+		fcar := NIL; ferr := NIL;
+		saved := ObvO7Parse.cpDialect; ObvO7Parse.cpDialect := TRUE;
+		ObvO7Parse.ParseModule(ObvStr.Sub(text, 0, n), m, err);
+		ObvO7Parse.cpDialect := saved;
+		IF err # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("Formal contracts not carried: cannot parse the module ("); b.AddStr(err.msg);
+			b.Add(", line "); b.Int(err.line); b.Char(")"); ferr := b.Done()
+		ELSE fcar := F.carried
+		END
+	END FormalParse;
+
+	PROCEDURE FModified (t: Toks; name: Str; from, to: INTEGER): BOOLEAN;
+	(* Modified без блоков IF Formal.check THEN ... END: в них только вызовы Formal, экземпляры лемм (параметры лемм —
+		не VAR) и присваивания призрачным локальным (ObvFormal проверяет), параметр они не меняют *)
+		VAR i, j: INTEGER;
+	BEGIN
+		i := from;
+		WHILE i < to DO
+			IF Is(t.a[i], "IF") & (i + 4 < to) & (t.a[i + 1]^ = fal^) & Is(t.a[i + 2], ".") & Is(t.a[i + 3], "check")
+				& Is(t.a[i + 4], "THEN") THEN
+				j := i + 5; WHILE (j < to) & ~Is(t.a[j], "END") DO INC(j) END;
+				i := j
+			ELSE
+				IF (t.a[i]^ = name^) & (i > 0) & ~Is(t.a[i - 1], ".") THEN	(* как Modified *)
+					IF StmtStart(t.a[i - 1]) THEN RETURN TRUE END;
+					IF (Is(t.a[i - 1], "(") OR Is(t.a[i - 1], ",")) & (i + 1 < to) & (Is(t.a[i + 1], ")") OR Is(t.a[i + 1], ",")) THEN
+						RETURN TRUE
+					END
+				END;
+				INC(i)
+			END
+		END;
+		RETURN FALSE
+	END FModified;
+
+	PROCEDURE^ FOk (e: A.Expr; post, consts: BOOLEAN; bound: A.Names; names, modes, aliases, cnames, tnames, pures, used, t: Toks;
+		bf, bt: INTEGER): BOOLEAN;
+
+	PROCEDURE FOkList (l: A.List; post, consts: BOOLEAN; bound: A.Names; names, modes, aliases, cnames, tnames, pures, used, t: Toks;
+		bf, bt: INTEGER): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			IF ~FOk(l.Get(i)(A.Expr), post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt) THEN RETURN FALSE END
+		END;
+		RETURN TRUE
+	END FOkList;
+
+	PROCEDURE FOk (e: A.Expr; post, consts: BOOLEAN; bound: A.Names; names, modes, aliases, cnames, tnames, pures, used, t: Toks;
+		bf, bt: INTEGER): BOOLEAN;
+	(* выражение контракта (или определения функции, consts = FALSE) говорит только о разрешённом; used — вызванные Pure *)
+		VAR k, i, dot: INTEGER; n: Str; nb: A.Names; se: A.SetElem;
+	BEGIN
+		IF e = NIL THEN RETURN TRUE END;
+		WITH e: A.Ident DO
+			n := e.name;
+			IF bound.Index(n^) >= 0 THEN RETURN TRUE END;
+			dot := -1; i := 0; WHILE n[i] # 0X DO IF n[i] = "." THEN dot := i END; INC(i) END;
+			IF dot >= 0 THEN
+				RETURN consts & (Index(aliases, ObvStr.Sub(n^, 0, dot)) >= 0) & (ObvStr.Sub(n^, 0, dot)^ # "SYSTEM")
+			END;
+			k := Index(names, n);
+			IF k >= 0 THEN
+				IF ~post & Is(modes.a[k], "OUT") THEN RETURN FALSE END;
+				IF post & Is(modes.a[k], "") & (t # NIL) & FModified(t, n, bf, bt) THEN RETURN FALSE END;
+				RETURN TRUE
+			END;
+			RETURN Builtin(n) & ~Is(n, "INF") OR consts & ((Index(cnames, n) >= 0) OR (Index(tnames, n) >= 0))
+		| e: A.CallExpr DO
+			IF ~(e.callee IS A.Ident) THEN RETURN FALSE END;
+			n := e.callee(A.Ident).name;
+			IF Index(pures, n) >= 0 THEN IF Index(used, n) < 0 THEN Add(used, n) END
+			ELSIF Is(n, "LEN") & (e.args.len >= 1) & (e.args.Get(0) IS A.Ident) & (Index(names, e.args.Get(0)(A.Ident).name) >= 0) THEN
+				RETURN (e.args.len = 1) OR FOk(e.args.Get(1)(A.Expr), post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+			ELSIF ~(Is(n, "ITE") OR Builtin(n) & ~Is(n, "SIZE")) OR (Index(names, n) >= 0) OR (bound.Index(n^) >= 0) THEN RETURN FALSE
+			END;
+			RETURN FOkList(e.args, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.Field DO RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.Index DO
+			RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+				& FOk(e.index, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.Deref DO RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.TypeGuard DO RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.BinOp DO
+			RETURN FOk(e.left, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+				& FOk(e.right, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.UnOp DO RETURN FOk(e.operand, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.OldExpr DO RETURN FOk(e.inner, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.ResultExpr DO RETURN post
+		| e: A.QuantExpr DO
+			nb := A.NewNames(); FOR i := 0 TO bound.len - 1 DO nb.Add(bound.Get(i)) END;
+			FOR i := 0 TO e.vars.len - 1 DO nb.Add(e.vars.Get(i)) END;
+			RETURN FOk(e.domain, post, consts, nb, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+				& FOk(e.body, post, consts, nb, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem);
+				IF ~FOk(se.first, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+					OR ~FOk(se.last, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt) THEN RETURN FALSE
+				END
+			END;
+			RETURN TRUE
+		ELSE RETURN (e IS A.IntLit) OR (e IS A.BoolLit) OR (e IS A.CharLit) OR (e IS A.RealLit) OR (e IS A.NilLit)
+		END
+	END FOk;
+
+	PROCEDURE FindPure (n: Str): F.Carried;
+		VAR i: INTEGER; r: F.Carried;
+	BEGIN
+		FOR i := 0 TO fcar.len - 1 DO
+			r := fcar.Get(i)(F.Carried); IF Is(r.kw, "pure") & (r.proc^ = n^) THEN RETURN r END
+		END;
+		RETURN NIL
+	END FindPure;
+
+	PROCEDURE PureUses (r: F.Carried; pures, used: Toks): BOOLEAN;
+	(* определение и мера функции r — только её параметры, стандартные функции и функции из pures *)
+		VAR i: INTEGER; bound: A.Names; none: Toks;
+	BEGIN
+		bound := A.NewNames(); FOR i := 0 TO r.params.len - 1 DO bound.Add(r.params.Get(i)) END;
+		none := NewToks();
+		RETURN FOkList(r.exprs, FALSE, FALSE, bound, none, none, none, none, none, pures, used, NIL, 0, 0)
+	END PureUses;
+
+	PROCEDURE PureTable;
+	(* pureOk: функции Pure, переносимые транзитивно (наибольшая неподвижная точка) *)
+		VAR i: INTEGER; r: F.Carried; changed: BOOLEAN; next, used: Toks;
+	BEGIN
+		pureOk := NewToks(); pureDone := NewToks();
+		IF fcar = NIL THEN RETURN END;
+		FOR i := 0 TO fcar.len - 1 DO r := fcar.Get(i)(F.Carried); IF Is(r.kw, "pure") THEN Add(pureOk, r.proc) END END;
+		REPEAT
+			changed := FALSE; next := NewToks();
+			FOR i := 0 TO pureOk.n - 1 DO
+				used := NewToks();
+				IF PureUses(FindPure(pureOk.a[i]), pureOk, used) THEN Add(next, pureOk.a[i]) ELSE changed := TRUE END
+			END;
+			pureOk := next
+		UNTIL ~changed
+	END PureTable;
+
+	PROCEDURE Renamed (s: Str): Str;
+	(* имена функций Pure (не после ".") -> Модуль_имя *)
+		VAR b: ObvStr.Builder; i, j: INTEGER; w: Str;
+	BEGIN
+		b := ObvStr.NewBuilder(); i := 0;
+		WHILE s[i] # 0X DO
+			IF IsAlpha(s[i]) THEN
+				j := i; WHILE IsAlpha(s[j]) OR IsDigit(s[j]) DO INC(j) END;
+				w := ObvStr.Sub(s^, i, j - i);
+				IF (Index(pureOk, w) >= 0) & ~((i > 0) & (s[i - 1] = ".")) THEN b.AddStr(fmod); b.Char("_") END;
+				b.AddStr(w); i := j
+			ELSE b.Char(s[i]); INC(i)
+			END
+		END;
+		RETURN b.Done()
+	END Renamed;
+
+	PROCEDURE EmitPure (n: Str; rel: Str; o: ObvStr.Builder);
+	(* функция n и те, что она вызывает (раньше неё), — в заглушку, один раз *)
+		VAR r: F.Carried; used: Toks; i: INTEGER; b: ObvStr.Builder;
+	BEGIN
+		IF Index(pureDone, n) >= 0 THEN RETURN END;
+		Add(pureDone, n);
+		r := FindPure(n); used := NewToks();
+		IF PureUses(r, pureOk, used) THEN END;
+		FOR i := 0 TO used.n - 1 DO EmitPure(used.a[i], rel, o) END;
+		b := ObvStr.NewBuilder(); b.Add(": Formal.Pure "); b.AddStr(n);
+		Note(o, rel, r.line, b.Done()^);
+		FOR i := 0 TO r.ann.len - 1 DO
+			o.Char(0AX); o.Add("    (*@ "); o.AddStr(Renamed(r.ann.Get(i)(A.Annotation).content)); o.Add(" *)")
+		END;
+		INC(ncontracts)
+	END EmitPure;
+
+	PROCEDURE FormalContracts (t: Toks; pname: Str; bf, bt: INTEGER; names, modes, aliases, cnames, tnames: Toks; rel: Str;
+		o: ObvStr.Builder);
+	(* контракты Formal экспортной процедуры pname *)
+		VAR i, k: INTEGER; r: F.Carried; used: Toks; b: ObvStr.Builder; post: BOOLEAN;
+	BEGIN
+		IF fcar = NIL THEN RETURN END;
+		FOR i := 0 TO fcar.len - 1 DO
+			r := fcar.Get(i)(F.Carried);
+			IF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN
+				post := Is(r.kw, "ensures"); used := NewToks();
+				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;
+				IF FOk(r.exprs.Get(0)(A.Expr), post, TRUE, A.NewNames(), names, modes, aliases, cnames, tnames, pureOk, used, t, bf, bt) THEN
+					FOR k := 0 TO used.n - 1 DO EmitPure(used.a[k], rel, o) END;
+					Note(o, rel, r.line, b.Done()^);
+					o.Char(0AX); o.Add("    (*@ "); o.AddStr(Renamed(r.ann.Get(0)(A.Annotation).content)); o.Add(" *)");
+					INC(ncontracts)
+				ELSE
+					b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried");
+					Note(o, rel, r.line, b.Done()^)
+				END
+			END
+		END
+	END FormalContracts;
+
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
 		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr: BOOLEAN;
 			imports: POINTER TO ARRAY OF Toks; nimp, i, depth, section: INTEGER; cur, imp, flags, recv, hdr, h, inner, body, names: Toks;
 			consts, types, vars, procs: Toks; b, o: ObvStr.Builder;
-			aliases, cnames, tnames, pnames, pmodes: Toks; pstart, hdrEnd, bodyEnd, typeKw, k: INTEGER; cb: ObvStr.Builder;
+			aliases, cnames, tnames, pnames, pmodes: Toks; pstart, hdrEnd, bodyEnd, typeKw, k, falias: INTEGER; cb: ObvStr.Builder;
 	BEGIN
 		bad := FALSE; name := empty; res := NIL;
 		NEW(p); p.t := Tokenize(text, n); p.i := 0;
@@ -613,6 +831,11 @@ MODULE ObvStubGen;
 				ELSE Add(cur, imp.a[i])
 				END
 			END
+		END;
+		fcar := NIL; ferr := NIL; fmod := name; falias := -1;
+		FOR i := 0 TO nimp - 1 DO IF Is(imports[i].a[imports[i].n - 1], "Formal") THEN falias := i END END;
+		IF falias >= 0 THEN	(* Tokenize выше уже прочитал аннотации; разбор не трогает лексемы p.t *)
+			fal := imports[falias].a[0]; FormalParse(text, n); PureTable
 		END;
 		section := 0;	(* 0 — None, 1 CONST, 2 TYPE, 3 VAR *)
 		WHILE ~bad & ~(Is(Peek(p, 0), "") OR Is(Peek(p, 0), "BEGIN") OR Is(Peek(p, 0), "CLOSE"))
@@ -666,7 +889,10 @@ MODULE ObvStubGen;
 				IF fwd OR abstract OR emptyAttr THEN	(* разбор исходника их отбрасывает (вместе с аннотациями перед ними) *)
 					ProcContracts(p.t, pstart, hdrEnd + 1, hdrEnd, FALSE, FALSE, pnames, pmodes, aliases, cnames, tnames, rel, cb)
 				ELSE
-					ProcContracts(p.t, pstart, hdrEnd, bodyEnd, ~nobody, exported, pnames, pmodes, aliases, cnames, tnames, rel, cb)
+					ProcContracts(p.t, pstart, hdrEnd, bodyEnd, ~nobody, exported, pnames, pmodes, aliases, cnames, tnames, rel, cb);
+					IF exported & ~method & ~nobody THEN
+						FormalContracts(p.t, pname, hdrEnd, bodyEnd, pnames, pmodes, aliases, cnames, tnames, rel, cb)
+					END
 				END;
 				FOR k := 0 TO anns.n - 1 DO	(* аннотации тела (циклы, проверки) — не контракты *)
 					IF (annUsed[k] = 0) & (annIdx[k] < p.i) & ~AnnModule(k) THEN annUsed[k] := 1 END
@@ -734,7 +960,7 @@ MODULE ObvStubGen;
 			END
 		END;
 		IF bad THEN RETURN END;
-		FOR i := 0 TO nimp - 1 DO Add(deps, imports[i].a[imports[i].n - 1]) END;
+		FOR i := 0 TO nimp - 1 DO IF i # falias THEN Add(deps, imports[i].a[imports[i].n - 1]) END END;
 		cb := ObvStr.NewBuilder();
 		FOR k := 0 TO anns.n - 1 DO	(* модульные аннотации — в начало заглушки *)
 			IF (annUsed[k] = 0) & AnnModule(k) THEN CarryAnn(k, rel, cb, "  ") END
@@ -746,11 +972,14 @@ MODULE ObvStubGen;
 		ELSE	(* ObvStubGen: контракты из исходника; вызывающий принимает их на веру — модуль должен быть проверен сам *)
 			Line(o, "; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)")
 		END;
-		IF nimp > 0 THEN
-			o.Add("  IMPORT ");
+		IF ferr # NIL THEN o.Add("  (* "); o.AddStr(ferr); Line(o, " *)") END;
+		IF (nimp > 1) OR (nimp = 1) & (falias < 0) THEN	(* Formal — только в контрактах, они уже переведены *)
+			o.Add("  IMPORT "); k := 0;
 			FOR i := 0 TO nimp - 1 DO
-				IF i > 0 THEN o.Add(", ") END;
-				Join(imports[i], 0, imports[i].n, " ", o)
+				IF i # falias THEN
+					IF k > 0 THEN o.Add(", ") END;
+					Join(imports[i], 0, imports[i].n, " ", o); INC(k)
+				END
 			END;
 			Line(o, ";")
 		END;

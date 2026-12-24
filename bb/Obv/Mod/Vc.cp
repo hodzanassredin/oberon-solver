@@ -7390,7 +7390,7 @@ MODULE ObvVc;
 	BEGIN
 		names := C.NewSet(); C.InclKeys(names, m.helperProcs);
 		FOR i := 0 TO m.specFunctions.Slots() - 1 DO
-			IF m.specFunctions.At(i, k, x, n) & x(C.SpecFunction).recursive THEN names.Put(k^, NIL) END
+			IF m.specFunctions.At(i, k, x, n) & x(C.SpecFunction).recursive & ~x(C.SpecFunction).imported THEN names.Put(k^, NIL) END
 		END;
 		IF m.lemmas # NIL THEN FOR i := 0 TO m.lemmas.len - 1 DO names.Put(m.lemmas.Get(i)(Sm.Lemma).name^, NIL) END END;
 		RETURN names
@@ -7560,7 +7560,7 @@ MODULE ObvVc;
 		sorted := C.SortedKeys(m.specFunctions);
 		FOR i := 0 TO sorted.len - 1 DO
 			fn := m.specFunctions.Get(sorted.Get(i)^)(C.SpecFunction);
-			IF fn.recursive & Ok() THEN MeasureReport(m, fn, overflow, res) END
+			IF fn.recursive & ~fn.imported & Ok() THEN MeasureReport(m, fn, overflow, res) END
 		END
 	END RecursiveReports;
 
