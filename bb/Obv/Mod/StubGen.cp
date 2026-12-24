@@ -439,6 +439,8 @@ MODULE ObvStubGen;
 		i := cf;
 		WHILE i < ct DO
 			s := t.a[i];
+			(* не выражается в заглушке: проверка типа (имена типов в контрактах заглушки не разрешаются) и вызов метода *)
+			IF Is(s, "IS") OR Is(s, "(") & (i >= cf + 2) & Letter(t.a[i - 1]) & Is(t.a[i - 2], ".") THEN RETURN FALSE END;
 			IF Letter(s) & ~((i > cf) & Is(t.a[i - 1], ".")) THEN
 				k := Index(names, s);
 				IF k >= 0 THEN
@@ -686,6 +688,7 @@ MODULE ObvStubGen;
 		| e: A.Deref DO RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
 		| e: A.TypeGuard DO RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
 		| e: A.BinOp DO
+			IF e.op^ = "IS" THEN RETURN FALSE END;	(* имена типов в контрактах заглушки не разрешаются *)
 			RETURN FOk(e.left, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
 				& FOk(e.right, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
 		| e: A.UnOp DO RETURN FOk(e.operand, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)

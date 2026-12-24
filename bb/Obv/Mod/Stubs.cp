@@ -207,6 +207,52 @@ MODULE ObvStubs;
 		RETURN TRUE
 	END ParseStub;
 
+	PROCEDURE IsRequires (IN s: ARRAY OF CHAR): BOOLEAN;
+	(* блок аннотации содержит предложение requires *)
+		VAR i, j: INTEGER; w: ARRAY 9 OF CHAR;
+	BEGIN
+		w := "requires"; i := 0;
+		WHILE s[i] # 0X DO
+			j := 0; WHILE (j < 8) & (s[i + j] = w[j]) DO INC(j) END;
+			IF j = 8 THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END IsRequires;
+
+	PROCEDURE ClauseWise (stub: StubModule; name: Str; pd: A.ProcDecl; params: A.List; constants: Map; hasResult: BOOLEAN;
+		typeNames: Map): A.Contract;
+	(* контракт процедуры заглушки не строится целиком: по одному блоку (*@ *) (ObvStubGen пишет по предложению на блок);
+		непригодный блок опускается, процедура остаётся. Опущенное ensures безопасно (клиент знает меньше), опущенное
+		requires ослабляет проверку клиентов (предупреждение); оба — в stub.dropped (заметка клиента) *)
+		VAR c, one: A.Contract; i: INTEGER; blk: A.Annotation; single: A.List; e: ObvErrors.Error; b: ObvStr.Builder;
+	BEGIN
+		c := C.NewContract();
+		FOR i := 0 TO pd.annotations.len - 1 DO
+			blk := pd.annotations.Get(i)(A.Annotation);
+			single := A.NewList(); single.Add(blk);
+			one := C.BuildContract(C.Cat3(name^, ".", pd.name^), single, params, C.NewSet(), constants,
+				C.NewSet(), hasResult, typeNames, FALSE, stub.specs, NIL);
+			IF T.Ok() THEN
+				c.requires.AddAll(one.requires); c.ensures.AddAll(one.ensures); c.summaryEnsures.AddAll(one.summaryEnsures);
+				c.modular := c.modular OR one.modular;
+				IF one.modifies # NIL THEN
+					IF c.modifies = NIL THEN c.modifies := A.NewList() END;
+					c.modifies.AddAll(one.modifies)
+				END
+			ELSE
+				e := T.err; T.Reset();
+				b := ObvStr.NewBuilder(); b.AddStr(pd.name); b.Add(" clause "); b.Int(i + 1);
+				IF IsRequires(blk.content^) THEN
+					b.Add(" (warning: requires not usable, callers are not checked against it)")
+				ELSE b.Add(" (not usable, omitted: sound for callers)")
+				END;
+				stub.dropped.Put(b.Done()^, T.Box(e.msg))
+			END
+		END;
+		RETURN c
+	END ClauseWise;
+
 	PROCEDURE (l: Loader) LoadImpl (name, path: Str; m: A.Module): StubModule, NEW;
 		VAR b: ObvStr.Builder; stub: StubModule; public: BOOLEAN;
 			constants, types, typeNames: Map; i, j, k: INTEGER; alias, real: Str; sub: StubModule;
@@ -318,7 +364,8 @@ MODULE ObvStubs;
 				contract := NIL;
 				IF T.Ok() THEN
 					contract := C.BuildContract(C.Cat3(name^, ".", pd.name^), pd.annotations, params, C.NewSet(), constants,
-						C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL)
+						C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL);
+					IF ~T.Ok() THEN T.Reset(); contract := ClauseWise(stub, name, pd, params, constants, rt # NIL, typeNames) END
 				END;
 				IF T.Ok() THEN
 					pi := C.NewProcInfo(pd.name, pd.line, pd.col);

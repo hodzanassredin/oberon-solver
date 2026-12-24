@@ -1,0 +1,4 @@
+  Use
+    FAIL    examples/cp/srcroot/ContractTypedUse.cp:9:3  precondition of callee
+  note: stub ContractTyped: Typed clause 1 (warning: requires not usable, callers are not checked against it) dropped (unknown identifier 'B' in requires of ContractTyped.Typed)
+Total: 1 proved, 1 failed, 0 unknown

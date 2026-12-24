@@ -163,6 +163,23 @@ for stem in ContractUse ContractUseBad; do
 	cmp -s "$G/cp/srcroot/$stem.json" "$T/cp/$stem.src.json" || bad "cp: verify --src-root $SR/$stem.cp differs"
 done
 grep -q '^    FAIL .*ContractUseBad.cp:10:8  precondition of callee' "$T/cp/ContractUseBad.src.safety.txt" || bad "cp: --src-root: violated precondition of ContractLib.Div not FAIL"
+# регрессия 64a2ec7: перенесённые предложения с константой другого модуля (B.lim) — процедура не пропадает из заглушки,
+# предложение сводится к константе импорта; непринимаемое загрузчиком предложение (IS B.T) опускается одно, с заметкой
+"$OBV" stubgen "$SR" "$T/cp/srcstubs" ContractQual ContractTyped 2>>"$T/cp/stubgen.err"
+for stem in ContractQual ContractTyped; do
+	cmp -s "$G/cp/srcroot/$stem.def" "$T/cp/srcstubs/$stem.def" || bad "cp: stubgen with qualified constants ($SR/$stem.cp) differs"
+done
+for stem in ContractQual ContractQualUse ContractQualBad ContractTypedUse; do
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.src.safety.txt"
+	cmp -s "$G/cp/srcroot/$stem.safety.txt" "$T/cp/$stem.src.safety.txt" || bad "cp: verify --src-root --safety $SR/$stem.cp differs"
+done
+for stem in ContractQualUse ContractQualBad; do
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" >"$T/cp/$stem.src.json" 2>/dev/null; echo "$?" >>"$T/cp/$stem.src.json"
+	cmp -s "$G/cp/srcroot/$stem.json" "$T/cp/$stem.src.json" || bad "cp: verify --src-root $SR/$stem.cp differs"
+done
+grep -q '^    FAIL .*ContractQualBad.cp:9:8  precondition of callee' "$T/cp/ContractQualBad.src.safety.txt" || bad "cp: qualified constant in carried requires not checked"
+grep -q 'stub ContractTyped: Typed clause 1 (warning: requires not usable' "$T/cp/ContractTypedUse.src.safety.txt" || bad "cp: dropped stub requires without warning"
 # пилот распределителя ядра BlackBox (ADR 0012 п. 57, docs/findings/kernel_allocator_pilot.md): срез Kernel.NewBlock до
 # и после исправления «sliver» со слоем требований; до — ASSERT 22 FAIL (tsize = 262096), после — PASS. Бюджет запросов
 # детерминированный: тело GetOldFreeBlock (нужны инварианты кучи) — SKIPPED, вызовы его — по контракту

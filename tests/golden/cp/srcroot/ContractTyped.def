@@ -1,0 +1,9 @@
+DEFINITION ContractTyped;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb ContractTyped.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  IMPORT B := ContractBase;
+  PROCEDURE Typed ( p : ANYPTR ; x : INTEGER );
+    (* ContractTyped.cp:10 *)
+    (*@ requires: p IS B.T *)
+    (* ContractTyped.cp:12: ASSERT code 22 *)
+    (*@ requires: x > B . lim *)
+END ContractTyped.

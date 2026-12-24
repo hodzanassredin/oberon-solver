@@ -1474,6 +1474,40 @@ MODULE ObvSemCore;
 		END
 	END ModifiesItems;
 
+	PROCEDURE FoldQual* (e: A.Expr; consts, vars: Map): A.Expr;
+	(** выражение аннотации разобрано без псевдонимов импорта: M.x (A.Field над A.Ident M) — квалифицированная константа
+		импорта, если "M.x" есть в consts, а M не переменная (vars: параметры, глобальные, локальные, переменные кванторов);
+		такое обозначение заменяется одним A.Ident "M.x", как его строит разбор модуля (O7Parse.Qualident) *)
+		VAR i: INTEGER; se: A.SetElem; inner: Map; q: Str;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Field DO
+			IF (e.base IS A.Ident) & ~vars.Has(e.base(A.Ident).name^) THEN
+				q := Cat3(e.base(A.Ident).name^, ".", e.name^);
+				IF consts.Has(q^) THEN RETURN A.NewIdent(q, e.base.line, e.base.col) END
+			END;
+			e.base := FoldQual(e.base, consts, vars)
+		| e: A.Deref DO e.base := FoldQual(e.base, consts, vars)
+		| e: A.TypeGuard DO e.base := FoldQual(e.base, consts, vars)
+		| e: A.Index DO e.base := FoldQual(e.base, consts, vars); e.index := FoldQual(e.index, consts, vars)
+		| e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO e.args.Set(i, FoldQual(e.args.Get(i)(A.Expr), consts, vars)) END
+		| e: A.BinOp DO e.left := FoldQual(e.left, consts, vars); e.right := FoldQual(e.right, consts, vars)
+		| e: A.UnOp DO e.operand := FoldQual(e.operand, consts, vars)
+		| e: A.OldExpr DO e.inner := FoldQual(e.inner, consts, vars)
+		| e: A.QuantExpr DO
+			inner := ObvScopes.CopyMap(vars);
+			FOR i := 0 TO e.vars.len - 1 DO Incl(inner, e.vars.Get(i)) END;
+			e.domain := FoldQual(e.domain, consts, inner); e.body := FoldQual(e.body, consts, inner)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); se.first := FoldQual(se.first, consts, vars); se.last := FoldQual(se.last, consts, vars)
+			END
+		ELSE
+		END;
+		RETURN e
+	END FoldQual;
+
 	PROCEDURE BuildContract* (procName: Str; blocks, params: A.List; globalNames, consts, localNames: Map; hasResult: BOOLEAN;
 		typeNames: Map; system: BOOLEAN; spec: Map; rename: Map): A.Contract;
 	(** build_contract *)
@@ -1505,6 +1539,10 @@ MODULE ObvSemCore;
 					ObvO7Parse.ParseSpecExpression(cl.text, cl.line, e, err);
 					IF err # NIL THEN ParseErr(err); RETURN c END;
 					IF (rename # NIL) & (rename.Count() > 0) THEN ObvScopes.RenameExpr(e, rename) END;
+					allowed := NewSet();
+					FOR k := 0 TO params.len - 1 DO Incl(allowed, params.Get(k)(T.Param).name) END;
+					InclKeys(allowed, globalNames); InclKeys(allowed, localNames);
+					e := FoldQual(e, consts, allowed);
 					allowed := NewSet();
 					FOR k := 0 TO params.len - 1 DO Incl(allowed, params.Get(k)(T.Param).name) END;
 					InclKeys(allowed, globalNames); InclKeys(allowed, consts);
