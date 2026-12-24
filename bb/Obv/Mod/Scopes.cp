@@ -134,7 +134,7 @@ MODULE ObvScopes;
 				RenameStmts(s.elseBody, m)
 			| s: A.For DO
 				RenameExpr(s.var, m); RenameExpr(s.start, m); RenameExpr(s.end, m); RenameExpr(s.step, m);
-				RenameStmts(s.body, m)
+				RenameStmts(s.body, m); Ann(s.loopAnnotation)
 			| s: A.Return DO RenameExpr(s.value, m)
 			ELSE
 			END

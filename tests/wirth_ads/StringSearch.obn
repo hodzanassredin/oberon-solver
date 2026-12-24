@@ -1,11 +1,7 @@
 MODULE StringSearch;
 (* N. Wirth, Algorithms and Data Structures, Oberon version, sect. 1.9,
    pp. 39-46 (ADenS191_Straight, ADenS192_KMP, ADenS193_BM).
-   CHANGES needed for the verifier's Oberon-07 parser:
-   - the Dijkstra loop  WHILE g1 DO s1 ELSIF g2 DO s2 END  (Appendix C,
-     Oberon-07 report) is not accepted by obv; it is rewritten as the
-     equivalent  WHILE g1 OR g2 DO IF g1 THEN s1 ELSE s2 END END
-     (guards are side-effect free, so the semantics is identical);
+   CHANGES:
    - KMP: the debugging ASSERT(d[j] = D(j)) refers to an unspecified
      function D and is omitted;
    - the book's globals s, p, N, M of the straight search are parameters.
@@ -40,12 +36,10 @@ PROCEDURE Straight2*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER): INTEGER;
 VAR i, j: INTEGER;
 BEGIN
   i := 0; j := 0;
-  WHILE ((i <= N-M) & (j < M) & (s[i+j] = p[j])) OR ((i <= N-M) & (j < M)) DO
-    IF (i <= N-M) & (j < M) & (s[i+j] = p[j]) THEN
-      INC( j )
-    ELSE
-      INC( i ); j := 0
-    END
+  WHILE (i <= N-M) & (j < M) & (s[i+j] = p[j]) DO
+    INC( j )
+  ELSIF (i <= N-M) & (j < M) DO
+    INC( i ); j := 0
   END
   RETURN i
 END Straight2;
@@ -60,22 +54,18 @@ BEGIN
   d[0] := -1;
   IF p[0] # p[1] THEN d[1] := 0 ELSE d[1] := -1 END;
   j := 1; k := 0;
-  WHILE ((j < M-1) & (k >= 0) & (p[j] # p[k])) OR (j < M-1) DO
-    IF (j < M-1) & (k >= 0) & (p[j] # p[k]) THEN
-      k := d[k]
-    ELSE (* (k < 0) OR (p[j] = p[k]) *)
-      INC( j ); INC( k );
-      IF p[j] # p[k] THEN d[j] := k ELSE d[j] := d[k] END
-    END
+  WHILE (j < M-1) & (k >= 0) & (p[j] # p[k]) DO
+    k := d[k]
+  ELSIF j < M-1 DO (* (k < 0) OR (p[j] = p[k]) *)
+    INC( j ); INC( k );
+    IF p[j] # p[k] THEN d[j] := k ELSE d[j] := d[k] END
   END;
   (*search proper*)
   i := 0; j := 0;
-  WHILE ((j < M) & (i < N) & (j >= 0) & (s[i] # p[j])) OR ((j < M) & (i < N)) DO
-    IF (j < M) & (i < N) & (j >= 0) & (s[i] # p[j]) THEN
-      j := d[j]
-    ELSE
-      INC(i); INC(j)
-    END
+  WHILE (j < M) & (i < N) & (j >= 0) & (s[i] # p[j]) DO
+    j := d[j]
+  ELSIF (j < M) & (i < N) DO
+    INC(i); INC(j)
   END;
   IF j = M THEN r := i-M ELSE r := -1 END
 END KMP;
@@ -89,12 +79,10 @@ BEGIN
   FOR i := 0 TO 127 DO d[i] := M END;
   FOR j := 0 TO M-2 DO d[ORD(p[j])] := M-j-1 END;
   i := M; j := M; k := i;
-  WHILE ((j > 0) & (i <= N) & (s[k-1] = p[j-1])) OR ((j > 0) & (i <= N)) DO
-    IF (j > 0) & (i <= N) & (s[k-1] = p[j-1]) THEN
-      DEC(k); DEC(j)
-    ELSE
-      i := i + d[ORD(s[i-1])]; j := M; k := i
-    END
+  WHILE (j > 0) & (i <= N) & (s[k-1] = p[j-1]) DO
+    DEC(k); DEC(j)
+  ELSIF (j > 0) & (i <= N) DO
+    i := i + d[ORD(s[i-1])]; j := M; k := i
   END;
   IF j <= 0 THEN r := k ELSE r := -1 END
 END BM;

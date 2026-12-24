@@ -3,8 +3,8 @@ MODULE StraightSpec;
    (Wirth, AD, sect. 1.9.1, p. 41).  Invariant from the book: Q(i) & P(i, j),
      P(i, j) = Ak: 0 <= k < j : s[i+k] = p[k]
      Q(i)    = Ak: 0 <= k < i : ~R(k),  R(k) = P(k, M)
-   ~R(k) is written as "Eh: 0 <= h < M : s[k+h] # p[h]".  The Dijkstra loop is
-   rewritten as WHILE g1 OR g2 DO IF g1 ... (see StringSearch.obn). *)
+   ~R(k) is written as "Eh: 0 <= h < M : s[k+h] # p[h]".  The Dijkstra loop
+   is kept as in the book; the loop-head annotation follows the first DO. *)
 
 PROCEDURE Straight2*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER): INTEGER;
 (*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))
@@ -15,17 +15,15 @@ PROCEDURE Straight2*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER): INTEGER;
 VAR i, j: INTEGER;
 BEGIN
   i := 0; j := 0;
-  WHILE ((i <= N-M) & (j < M) & (s[i+j] = p[j])) OR ((i <= N-M) & (j < M)) DO
+  WHILE (i <= N-M) & (j < M) & (s[i+j] = p[j]) DO
   (*@ decreases: (N - M + 1 - i) * (M + 1) + M - j
       invariant: (0 <= i) & (i <= N - M + 1) & (0 <= j) & (j <= M)
       invariant: (i = N - M + 1) -> (j = 0)
       invariant: FORALL k: (0 <= k) & (k < i) -> (EXISTS h: (0 <= h) & (h < M) -> (s[k+h] # p[h]))
       invariant: FORALL k: (0 <= k) & (k < j) -> (s[i+k] = p[k]) *)
-    IF (i <= N-M) & (j < M) & (s[i+j] = p[j]) THEN
-      INC( j )
-    ELSE
-      INC( i ); j := 0
-    END
+    INC( j )
+  ELSIF (i <= N-M) & (j < M) DO
+    INC( i ); j := 0
   END
   RETURN i
 END Straight2;

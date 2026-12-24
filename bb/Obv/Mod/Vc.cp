@@ -170,10 +170,15 @@ MODULE ObvVc;
 			namedOn: BOOLEAN;	(* spec_named_enabled *)
 			specDefs: A.List;
 			lemmaLimit: INTEGER;	(* 10.1: сколько первых лемм модуля предполагать (-1 — все, 0 — ни одной) *)
-			lemmaTerms: Names	(* формулы лемм в этом построителе, NIL — ещё не вычислены *)
+			lemmaTerms: Names;	(* формулы лемм в этом построителе, NIL — ещё не вычислены *)
+			lemArrs: A.List;	(* 10.10: массивы (ArrVal), встреченные при вычислении, — для экземпляров лемм с одним параметром-массивом *)
+			lemNoNote: BOOLEAN;
+			forHead: A.Expr;	(* 10.9: факт головы следующего ExecWhile (инвариант последнего шага FOR), предполагается без обязательства *)	(* при вычислении формул лемм массивы не запоминаются (там связанные переменные) *)
+			lemArrKeys, lemInst: Map	(* термы массивов в lemArrs; "лемма|терм" -> экземпляр *)
 		END;
 
 		BDecls = POINTER TO RECORD (SF.Decls) b: S.SmtBuilder END;
+		StrBox = POINTER TO RECORD s: Str END;
 		RecCall = POINTER TO RECORD call: A.CallExpr; conds: A.List; pos: Names END;	(* 10.2: conds — A.Expr, pos — "+"/"-" *)
 
 		Ctx = POINTER TO RECORD
@@ -2892,6 +2897,41 @@ MODULE ObvVc;
 		RETURN NewScalar(bl.Done(), a.type)
 	END EvalIte;
 
+	PROCEDURE (v: Verifier) EvalCount (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* COUNT(a, v, lo, hi) спецификаций (10.11): (cnt_arr A v lo hi), аксиомы — Smt.CountPreamble;
+		PERM(a, b, lo, hi) = FORALL x: COUNT(a, x, lo, hi) = COUNT(b, x, lo, hi) (одинаковые мультимножества отрезков) *)
+		VAR a, bv: Value; t1, t2, t3: Str; bl: Builder; perm: BOOLEAN;
+	BEGIN
+		perm := e.callee(A.Ident).name^ = "PERM";
+		IF gBitvec THEN Fail("COUNT/PERM are not supported with --bitvec", e.line, e.col); RETURN Dummy() END;
+		IF v.safety THEN Unsup("COUNT/PERM in --safety mode", e.line); RETURN Dummy() END;
+		a := v.Eval(e.args.Get(0)(A.Expr), env, asm, c);
+		IF perm THEN
+			bv := v.Eval(e.args.Get(1)(A.Expr), env, asm, c);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF ~(bv IS ArrVal) OR (bv(ArrVal).cols # NIL) OR ~(bv.type IS T.Array) OR ~T.IsPrimKind(bv.type(T.Array).elem, T.int) THEN
+				Fail("PERM expects two arrays of INTEGER as its first arguments", e.line, e.col); RETURN Dummy()
+			END;
+			t1 := NIL
+		ELSE t1 := RequireInt(v.Eval(e.args.Get(1)(A.Expr), env, asm, c), e.args.Get(1)(A.Expr))
+		END;
+		t2 := RequireInt(v.Eval(e.args.Get(2)(A.Expr), env, asm, c), e.args.Get(2)(A.Expr));
+		t3 := RequireInt(v.Eval(e.args.Get(3)(A.Expr), env, asm, c), e.args.Get(3)(A.Expr));
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF ~(a IS ArrVal) OR (a(ArrVal).cols # NIL) OR ~(a.type IS T.Array) OR ~T.IsPrimKind(a.type(T.Array).elem, T.int) THEN
+			Fail("COUNT expects an array of INTEGER as its first argument", e.line, e.col); RETURN Dummy()
+		END;
+		bl := ObvStr.NewBuilder();
+		IF perm THEN
+			bl.Add("(forall ((perm_x Int)) (= (cnt_arr "); bl.AddStr(a(ArrVal).term); bl.Add(" perm_x "); bl.AddStr(t2); bl.Char(" "); bl.AddStr(t3);
+			bl.Add(") (cnt_arr "); bl.AddStr(bv(ArrVal).term); bl.Add(" perm_x "); bl.AddStr(t2); bl.Char(" "); bl.AddStr(t3); bl.Add(")))");
+			RETURN NewScalar(bl.Done(), T.boolT)
+		END;
+		bl.Add("(cnt_arr "); bl.AddStr(a(ArrVal).term); bl.Char(" "); bl.AddStr(t1); bl.Char(" ");
+		bl.AddStr(t2); bl.Char(" "); bl.AddStr(t3); bl.Char(")");
+		RETURN NewScalar(bl.Done(), T.intT)
+	END EvalCount;
+
 	PROCEDURE (v: Verifier) EvalRecSpec (fn: C.SpecFunction; vals: A.List; e: A.CallExpr): Value, NEW;
 	(* 10.2: рекурсивная спецификационная функция — define-fun-rec sf_F; её мера проверяется отдельным отчётом F
 		(MeasureReport), а обязательства, опирающиеся на F, зависят от него (ApplyHelperDependencies) *)
@@ -2964,7 +3004,7 @@ MODULE ObvVc;
 		END;
 		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
 		scratch := A.NewNames();
-		body := RequireBool(v.Eval(lm.body, env, scratch, c), lm.body);
+		v.lemNoNote := TRUE; body := RequireBool(v.Eval(lm.body, env, scratch, c), lm.body); v.lemNoNote := FALSE;
 		IF ~Ok() THEN RETURN New("true") END;
 		IF scratch.len > 0 THEN Fail("lemma is too complex to state as one formula (needs auxiliary facts)", lm.line, 1); RETURN New("true") END;
 		IF guards.len > 0 THEN body := Cat("(=> ", S.And(guards)^, " ", body^, ")") END;
@@ -2974,9 +3014,29 @@ MODULE ObvVc;
 		RETURN b.Done()
 	END LemmaTerm;
 
+	PROCEDURE (v: Verifier) LemmaInstance (lm: Sm.Lemma; arr: ArrVal): Str, NEW;
+	(* 10.10: экземпляр леммы с единственным параметром-массивом на массиве arr: (=> (<= 0 len) тело[arr]); NIL — не подходит.
+		Квантор леммы над массивом и его длиной не даёт Z3 шаблона (длина не входит ни в один терм), поэтому
+		экземпляры на массивах процедуры добавляются явно; лемма верна для всех массивов, экземпляр — её следствие. *)
+		VAR env: Map; prm: T.Param; scratch: Names; c: Ctx; body, key: Str; x: ANYPTR; bx: StrBox;
+	BEGIN
+		key := Cat(lm.name^, "|", arr.term^, "", "");
+		x := v.lemInst.Get(key^); IF x # NIL THEN RETURN x(StrBox).s END;
+		prm := lm.params.Get(0)(T.Param);
+		IF ~(prm.type IS T.Array) OR ~(arr.type IS T.Array) OR (Sort(prm.type)^ # Sort(arr.type)^) THEN RETURN NIL END;
+		env := ObvMap.New(); env.Put(prm.name^, arr);
+		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
+		scratch := A.NewNames();
+		v.lemNoNote := TRUE; body := RequireBool(v.Eval(lm.body, env, scratch, c), lm.body); v.lemNoNote := FALSE;
+		IF ~Ok() OR (scratch.len > 0) THEN RETURN NIL END;
+		body := Cat("(=> (<= 0 ", arr.length^, ") ", body^, ")");
+		NEW(bx); bx.s := body; v.lemInst.Put(key^, bx);
+		RETURN body
+	END LemmaInstance;
+
 	PROCEDURE (v: Verifier) AddLemmaFacts (asm: Names), NEW;
 	(* 10.1: доказанные (или ещё нет — тогда зависимость снимет вердикт) леммы модуля — предположения *)
-		VAR n, i: INTEGER; lm: Sm.Lemma;
+		VAR n, i, j, na: INTEGER; lm: Sm.Lemma; inst: Str;
 	BEGIN
 		IF v.safety OR (v.m.lemmas = NIL) OR (v.m.lemmas.len = 0) OR (v.lemmaLimit = 0) THEN RETURN END;
 		n := v.m.lemmas.len; IF (v.lemmaLimit > 0) & (v.lemmaLimit < n) THEN n := v.lemmaLimit END;
@@ -2987,6 +3047,16 @@ MODULE ObvVc;
 		FOR i := 0 TO n - 1 DO
 			lm := v.m.lemmas.Get(i)(Sm.Lemma);
 			asm.Add(v.lemmaTerms.Get(i)); v.helpersUsed.Put(lm.name^, NIL)
+		END;
+		na := v.lemArrs.len;
+		FOR i := 0 TO n - 1 DO
+			lm := v.m.lemmas.Get(i)(Sm.Lemma);
+			IF lm.params.len = 1 THEN
+				FOR j := 0 TO na - 1 DO
+					inst := v.LemmaInstance(lm, v.lemArrs.Get(j)(ArrVal));
+					IF inst # NIL THEN asm.Add(inst) END
+				END
+			END
 		END
 	END AddLemmaFacts;
 
@@ -3644,7 +3714,13 @@ MODULE ObvVc;
 		| e: A.SetLit DO RETURN v.EvalSetLit(e, env, asm, c)
 		| e: A.Ident DO
 			name := e.name;
-			x := env.Get(name^); IF x # NIL THEN RETURN x(Value) END;
+			x := env.Get(name^);
+			IF x # NIL THEN
+				IF (x IS ArrVal) & ~v.lemNoNote & (v.m.lemmas # NIL) & (v.m.lemmas.len > 0) & (x(ArrVal).cols = NIL) & ~v.lemArrKeys.Has(x(ArrVal).term^) THEN
+					v.lemArrKeys.Put(x(ArrVal).term^, NIL); v.lemArrs.Add(x)
+				END;
+				RETURN x(Value)
+			END;
 			x := consts.Get(name^);
 			IF x # NIL THEN
 				cv := x(C.ConstValue);
@@ -3753,6 +3829,7 @@ MODULE ObvVc;
 				RETURN v.Builtin(e, args, asm, c.emit)
 			END;
 			IF (name^ = "ITE") & c.spec & ~v.m.specFunctions.Has(name^) & (e.args.len = 3) THEN RETURN v.EvalIte(e, env, asm, c) END;
+			IF ((name^ = "COUNT") OR (name^ = "PERM")) & c.spec & ~v.m.specFunctions.Has(name^) & ~v.m.procs.Has(name^) & (e.args.len = 4) THEN RETURN v.EvalCount(e, env, asm, c) END;
 			IF v.m.specFunctions.Has(name^) & (c.allowSpec OR v.m.helperProcs.Has(name^)) THEN
 				RETURN v.EvalSpecFunction(e, env, asm, c)
 			END;
@@ -4613,10 +4690,10 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecWhile (s: A.While; st: State): A.List, NEW;
 		VAR lc: ObvRoles.LoopContract; err: ObvErrors.Error; i, j: INTEGER; inv: A.Assert; old: Map; term, cond, vh, vf: Str;
 			head, exit, body, fin: State; mod: Map; names: Names; name: Str; x: ANYPTR; finals, res: A.List;
-			vl, vc: INTEGER; sc: Ctx; b: Builder;
+			vl, vc: INTEGER; sc: Ctx; b: Builder; forHead: A.Expr;
 	BEGIN
 		IF v.safety THEN RETURN v.ExecWhileSafety(s, st, FALSE) END;
-		res := A.NewList();
+		res := A.NewList(); forHead := v.forHead; v.forHead := NIL;
 		ObvRoles.GetLoopContract(s.body, s.loopAnnotation, s.line, s.col, lc, err);
 		IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN res END;
 		IF (lc.variant = NIL) & (s.loopAnnotation # NIL) & s.loopAnnotation.pureNoVariant THEN
@@ -4651,6 +4728,7 @@ MODULE ObvVc;
 			old := NIL; IF inv.ghost THEN old := v.oldEnv END;
 			head.asm.Add(RequireBool(v.Eval(inv.cond, head.env, head.asm, SpecCx(old, NIL, NIL)), inv.cond))
 		END;
+		IF forHead # NIL THEN head.asm.Add(RequireBool(v.Eval(forHead, head.env, head.asm, SpecCx(NIL, NIL, NIL)), forHead)) END;
 		vh := NIL; vl := s.line; vc := s.col;
 		IF lc.variant # NIL THEN
 			IF lc.variantLine > 0 THEN vl := lc.variantLine; vc := lc.variantCol END;
@@ -4693,7 +4771,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) ExecFor (s: A.For; st: State): A.List, NEW;
 		VAR ctrl: Str; cur: Value; mod: Map; startT, endT: Str; step: LONGINT; cv: C.ConstValue; b: Builder;
-			sname, ename: Str; cond: A.BinOp; inv: A.Assert; inc: A.Assign; lit: A.IntLit; w: A.While; exits: A.List;
+			sname, ename: Str; cond: A.BinOp; inv, last: A.Assert; inc: A.Assign; lit, lit2: A.IntLit; w: A.While; exits: A.List;
 			i: INTEGER; out: State; op1, op2: ARRAY 4 OF CHAR;
 	BEGIN
 		exits := A.NewList();
@@ -4726,20 +4804,34 @@ MODULE ObvVc;
 		NEW(lit); lit.value := step; A.SetPos(lit, s.line, s.col);
 		NEW(inc); inc.target := NewIdent(ctrl^, s.var.line, s.var.col);
 		inc.value := A.NewBinOp(ObvStr.New("+"), NewIdent(ctrl^, s.var.line, s.var.col), lit, s.line, s.col); A.SetPos(inc, s.line, s.col);
+		(* инвариант последнего шага (TASK.md 10.9): v = start OR v - step <= end (для шага < 0: >=).
+			Отчёт Oberon-07 (9.8) определяет FOR как v := beg; WHILE v <= end DO S; v := v + inc END,
+			поэтому значение v после цикла определено: на выходе v > end и (v = start или v - step <= end),
+			при шаге 1 и start <= end + 1 это v = end + 1. *)
+		NEW(lit2); lit2.value := step; A.SetPos(lit2, s.line, s.col);
+		NEW(last); last.cond := A.NewBinOp(ObvStr.New("OR"),
+			A.NewBinOp(ObvStr.New("="), NewIdent(ctrl^, s.var.line, s.var.col), NewIdent(sname^, s.line, s.col), s.line, s.col),
+			A.NewBinOp(ObvStr.New(op1), A.NewBinOp(ObvStr.New("-"), NewIdent(ctrl^, s.var.line, s.var.col), lit2, s.line, s.col),
+				NewIdent(ename^, s.line, s.col), s.line, s.col), s.line, s.col);
+		last.trap := NIL; last.tag := ObvStr.New("loop invariant"); last.ghost := FALSE; A.SetPos(last, s.line, s.col);
 		IF v.safety THEN
-			(* инвариант диапазона — единственный инвариант абстракции; тело (с его ASSERT) — код *)
+			(* инвариант диапазона — единственный инвариант абстракции; тело (с его ASSERT) — код;
+				переменная цикла после выхода хавочится (как раньше) *)
 			NEW(w); w.cond := cond; w.body := A.NewList(); w.body.AddAll(s.body); w.body.Add(inc);
 			NEW(w.loopAnnotation); w.loopAnnotation.invariants := A.NewList(); w.loopAnnotation.invariants.Add(inv.cond);
 			w.loopAnnotation.variant := NIL; A.SetPos(w, s.line, s.col);
-			exits := v.ExecWhileSafety(w, st, TRUE)
+			exits := v.ExecWhileSafety(w, st, TRUE);
+			FOR i := 0 TO exits.len - 1 DO
+				out := exits.Get(i)(State);
+				IF out.env.Has(ctrl^) THEN out.env.Put(ctrl^, v.Fresh(T.intT, v.Hint(ctrl^, "_for_post")^, NIL, NIL)) END
+			END
 		ELSE
+			(* инвариант последнего шага верен по построению (тело не меняет v, шаг — после v <= end):
+				предполагается в голове без обязательства; v после цикла не хавочится *)
 			NEW(w); w.cond := cond; w.body := A.NewList(); w.body.Add(inv); w.body.AddAll(s.body); w.body.Add(inc);
-			w.loopAnnotation := NIL; A.SetPos(w, s.line, s.col);
+			w.loopAnnotation := s.loopAnnotation; A.SetPos(w, s.line, s.col);
+			IF ~gBitvec THEN v.forHead := last.cond END;	(* --bitvec: v - step может переполниться *)
 			exits := v.ExecWhile(w, st)
-		END;
-		FOR i := 0 TO exits.len - 1 DO
-			out := exits.Get(i)(State);
-			IF out.env.Has(ctrl^) THEN out.env.Put(ctrl^, v.Fresh(T.intT, v.Hint(ctrl^, "_for_post")^, NIL, NIL)) END
 		END;
 		RETURN exits
 	END ExecFor;
@@ -6815,6 +6907,7 @@ MODULE ObvVc;
 		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
 		v.obligations := A.NewList(); v.pureTerm := ObvMap.New(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
 		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames();
+		v.lemArrs := A.NewList(); v.lemArrKeys := ObvMap.New(); v.lemInst := ObvMap.New();
 		IF v.dyn = NIL THEN v.dyn := ObvMap.New() END;
 		v.extArr := ObvMap.New(); v.heapEntry := ObvMap.New(); v.tagEntry := New("0"); v.heapTop := New("0");
 		v.allocCount := 0; v.objinv := NIL; v.refT := A.NewList(); v.refS := A.NewList();
@@ -7361,6 +7454,7 @@ MODULE ObvVc;
 			| s: A.CallStmt DO hv.Call(s.callee)
 			| s: A.While DO VisitAnn(s.loopAnnotation, hv)
 			| s: A.Repeat DO VisitAnn(s.loopAnnotation, hv)
+			| s: A.For DO VisitAnn(s.loopAnnotation, hv)
 			ELSE
 			END
 		END;

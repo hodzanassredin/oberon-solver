@@ -1,0 +1,83 @@
+MODULE PermSpec;
+(* Permutation postconditions for the simple sorts of Sorts.obn (Wirth, AD,
+   sect. 2.2, pp. 53-57), TASK.md 10.11.
+
+   COUNT(a, v, lo, hi) is the number of k in [lo, hi) with a[k] = v;
+   PERM(a, b, lo, hi) means FORALL v: COUNT(a, v, lo, hi) = COUNT(b, v, lo, hi),
+   i.e. a[lo..hi) and b[lo..hi) hold the same multiset.  The verifier knows two
+   facts about COUNT: an empty range counts 0, and a write a[i] := w changes the
+   count of [lo, hi) only when lo <= i < hi (see TCB.md).  The sorts below keep
+   PERM(a, old a, 0, n); sortedness is proved separately in SortsSpec.obn.
+   Bad is a broken twin: it overwrites an element, the permutation
+   postcondition is not proved. *)
+
+CONST NMAX = 1000;
+TYPE Item = INTEGER;
+VAR a: ARRAY NMAX OF Item; n: INTEGER;
+
+PROCEDURE Swap*(i, j: INTEGER);
+(*@ requires: (0 <= n) & (n <= LEN(a)) & (0 <= i) & (i < n) & (0 <= j) & (j < n)
+    ensures: PERM(a, old a, 0, n) *)
+  VAR x: Item;
+BEGIN
+  x := a[i]; a[i] := a[j]; a[j] := x
+END Swap;
+
+PROCEDURE StraightInsertion*;
+(*@ requires: (0 <= n) & (n <= LEN(a))
+    ensures: PERM(a, old a, 0, n) *)
+  VAR i, j: INTEGER; x: Item;
+BEGIN
+  FOR i := 1 TO n-1 DO
+  (*@ invariant: PERM(a, old a, 0, n) *)
+    x := a[i]; j := i;
+    WHILE (j > 0) & (x < a[j-1]) DO
+    (*@ decreases: j
+        invariant: (0 <= j) & (j <= i)
+        invariant: FORALL v: TRUE -> (COUNT(a, v, 0, n) + ITE(x = v, 1, 0) - ITE(a[j] = v, 1, 0) = COUNT(old a, v, 0, n)) *)
+       a[j] := a[j-1]; DEC(j)
+    END;
+    a[j] := x
+  END
+END StraightInsertion;
+
+PROCEDURE StraightSelection*;
+(*@ requires: (0 <= n) & (n <= LEN(a))
+    ensures: PERM(a, old a, 0, n) *)
+  VAR i, j, k: INTEGER; x: Item;
+BEGIN
+  FOR i := 0 TO n-2 DO
+  (*@ invariant: PERM(a, old a, 0, n) *)
+    k := i; x := a[i];
+    FOR j := i+1 TO n-1 DO
+    (*@ invariant: (i <= k) & (k < j) & (x = a[k]) *)
+       IF a[j] < x THEN k := j; x := a[k] END
+    END;
+    a[k] := a[i]; a[i] := x
+  END
+END StraightSelection;
+
+PROCEDURE BubbleSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a))
+    ensures: PERM(a, old a, 0, n) *)
+  VAR i, j: INTEGER; x: Item;
+BEGIN
+  FOR i := 1 TO n-1 DO
+  (*@ invariant: PERM(a, old a, 0, n) *)
+    FOR j := n-1 TO i BY -1 DO
+    (*@ invariant: PERM(a, old a, 0, n) *)
+      IF a[j-1] > a[j] THEN
+         x := a[j-1]; a[j-1] := a[j]; a[j] := x
+      END
+    END
+  END
+END BubbleSort;
+
+PROCEDURE Bad*;
+(*@ requires: (1 < n) & (n <= LEN(a))
+    ensures: PERM(a, old a, 0, n) *)
+BEGIN
+  a[0] := a[1]
+END Bad;
+
+END PermSpec.

@@ -4,10 +4,16 @@ MODULE SearchSpec;
      linear:      (Ak: 0 <= k < i : a[k] # x)
      binary:      (Ak: 0 <= k < L : a[k] < x) & (Ak: R < k < N : a[k] > x)
      binary fast: (Ak: 0 <= k < L : a[k] < x) & (Ak: R <= k < N : a[k] >= x)
-   Sortedness "Ak: 1 <= k < N : a[k-1] <= a[k]" (p. 36) is stated pairwise
-   (Ai,j: i <= j : a[i] <= a[j]): the adjacent form needs induction, which
-   z3 does not do (unknown).  Plus the index ranges (the book's "0 <= i < N" for linear search is
+   Sortedness is stated as in the book, "Ak: 1 <= k < N : a[k-1] <= a[k]"
+   (p. 36).  The search invariants need the pairwise form
+   (Ai,j: i <= j : a[i] <= a[j]); going from adjacent to pairwise needs
+   induction, which z3 does not do, so it is the module lemma AdjSorted,
+   proved by the Lean 4 kernel (TASK.md 10.1, 10.10; without lean the
+   binary searches stay unknown).  Plus the index ranges (the book's "0 <= i < N" for linear search is
    off by one: after the last step i = N, so we use 0 <= i <= N). *)
+
+(*@ lemma: AdjSorted(a: ARRAY OF INTEGER): (FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])) -> (FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j]))
+    lean: AdjSorted: intro a a_len _ h p q hpq; obtain ⟨⟨hp, hle⟩, hq⟩ := hpq; have key : ∀ d : Nat, ∀ r : Int, r = p + d → r < a_len → a p ≤ a r := (by intro d; induction d with | zero => (intro r hr _; subst hr; simp) | succ d ih => (intro r hr hlt; have h1 := ih (r - 1) (by omega) (by omega); have h2 := h r ⟨by omega, hlt⟩; omega)); exact key (q - p).toNat q (by omega) hq *)
 
 PROCEDURE Linear*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
 (*@ ensures: (0 <= result) & (result <= LEN(a))
@@ -40,7 +46,7 @@ BEGIN N := LEN(a) - 1;
 END Sentinel;
 
 PROCEDURE Binary*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
-(*@ requires: FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j])
+(*@ requires: FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])
     requires: LEN(a) < 1000000
     ensures: ((0 <= result) & (result < LEN(a)) & (a[result] = x)) OR
              (FORALL k: (0 <= k) & (k < LEN(a)) -> (a[k] # x)) *)
@@ -66,7 +72,7 @@ BEGIN N := LEN(a);
 END Binary;
 
 PROCEDURE BinaryFast*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
-(*@ requires: FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j])
+(*@ requires: FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])
     requires: LEN(a) < 1000000
     ensures: (0 <= result) & (result <= LEN(a))
     ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] < x)

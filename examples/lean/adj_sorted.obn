@@ -1,0 +1,20 @@
+MODULE AdjSorted;
+
+(* Sortedness written as adjacent pairs (Wirth, AD, p. 36) implies the
+   pairwise form; the step needs induction, so it is a module lemma proved
+   by the Lean 4 kernel (TASK.md 10.10).  A lemma with one array parameter
+   is also instantiated on every array of the procedure, because Z3 finds
+   no trigger for a quantifier over an array and its length. *)
+
+(*@ lemma: AdjSorted(a: ARRAY OF INTEGER): (FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])) -> (FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j]))
+    lean: AdjSorted: intro a a_len _ h p q hpq; obtain ⟨⟨hp, hle⟩, hq⟩ := hpq; have key : ∀ d : Nat, ∀ r : Int, r = p + d → r < a_len → a p ≤ a r := (by intro d; induction d with | zero => (intro r hr _; subst hr; simp) | succ d ih => (intro r hr hlt; have h1 := ih (r - 1) (by omega) (by omega); have h2 := h r ⟨by omega, hlt⟩; omega)); exact key (q - p).toNat q (by omega) hq *)
+
+(* The first element is not greater than the last one. *)
+PROCEDURE First*(VAR a: ARRAY OF INTEGER): INTEGER;
+(*@ requires: (LEN(a) > 0) & (FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k]))
+    ensures: result <= a[LEN(a)-1] *)
+BEGIN
+  RETURN a[0]
+END First;
+
+END AdjSorted.

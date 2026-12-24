@@ -233,6 +233,7 @@ MODULE ObvPrinter;
 			p.b.Add(" TO "); p.Expr(s.end);
 			IF s.step # NIL THEN p.b.Add(" BY "); p.Expr(s.step) END;
 			p.b.Add(" DO"); p.Ln;
+			p.LoopAnnotation(s.loopAnnotation, in2);
 			p.Stmts(s.body, in2);
 			p.b.Add(indent); p.b.Add("END;"); p.Ln
 		| s: A.Repeat DO

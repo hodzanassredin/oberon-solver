@@ -95,7 +95,7 @@
 (declare-const v_Sum_i_loop Int)
 (declare-const v_Sum_n Int)
 (declare-const v_Sum_s_loop Int)
-(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (<= v_Sum_i_loop v_Sum_n)))
+(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (<= v_Sum_i_loop v_Sum_n)))
 (assert (not (>= (+ v_Sum_i_loop 1) 1)))
 (check-sat)
 ;; Sum 47:5 loop invariant preservation
@@ -104,7 +104,7 @@
 (declare-const v_Sum_i_loop Int)
 (declare-const v_Sum_n Int)
 (declare-const v_Sum_s_loop Int)
-(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (<= v_Sum_i_loop v_Sum_n)))
+(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (<= v_Sum_i_loop v_Sum_n)))
 (assert (not (and (>= (+ v_Sum_i_loop 1) 1) (<= (+ v_Sum_i_loop 1) (+ v_Sum_n 1)))))
 (check-sat)
 ;; Sum 48:5 loop invariant preservation
@@ -113,7 +113,7 @@
 (declare-const v_Sum_i_loop Int)
 (declare-const v_Sum_n Int)
 (declare-const v_Sum_s_loop Int)
-(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (<= v_Sum_i_loop v_Sum_n)))
+(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (<= v_Sum_i_loop v_Sum_n)))
 (assert (not (= (+ v_Sum_s_loop v_Sum_i_loop) (div (* (- (+ v_Sum_i_loop 1) 1) (+ v_Sum_i_loop 1)) 2))))
 (check-sat)
 ;; Sum 42:3 postcondition #1
@@ -122,7 +122,7 @@
 (declare-const v_Sum_i_loop Int)
 (declare-const v_Sum_n Int)
 (declare-const v_Sum_s_loop Int)
-(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (not (<= v_Sum_i_loop v_Sum_n))))
+(assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (not (<= v_Sum_i_loop v_Sum_n))))
 (assert (not (= v_Sum_s_loop (div (* v_Sum_n (+ v_Sum_n 1)) 2))))
 (check-sat)
 ;; CountUp 59:5 loop invariant entry
@@ -191,7 +191,7 @@
 (declare-const v_Down_i_loop Int)
 (declare-const v_Down_n Int)
 (declare-const v_Down_s_loop Int)
-(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (>= v_Down_i_loop 1)))
+(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (>= v_Down_i_loop 1)))
 (assert (not (<= (+ v_Down_i_loop (- 1)) v_Down_n)))
 (check-sat)
 ;; Down 71:5 loop invariant preservation
@@ -200,7 +200,7 @@
 (declare-const v_Down_i_loop Int)
 (declare-const v_Down_n Int)
 (declare-const v_Down_s_loop Int)
-(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (>= v_Down_i_loop 1)))
+(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (>= v_Down_i_loop 1)))
 (assert (not (and (>= (+ v_Down_i_loop (- 1)) 0) (<= (+ v_Down_i_loop (- 1)) v_Down_n))))
 (check-sat)
 ;; Down 72:5 loop invariant preservation
@@ -209,7 +209,7 @@
 (declare-const v_Down_i_loop Int)
 (declare-const v_Down_n Int)
 (declare-const v_Down_s_loop Int)
-(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (>= v_Down_i_loop 1)))
+(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (>= v_Down_i_loop 1)))
 (assert (not (= (+ v_Down_s_loop v_Down_i_loop) (div (- (* v_Down_n (+ v_Down_n 1)) (* (+ v_Down_i_loop (- 1)) (+ (+ v_Down_i_loop (- 1)) 1))) 2))))
 (check-sat)
 ;; Down 66:3 postcondition #1
@@ -218,6 +218,6 @@
 (declare-const v_Down_i_loop Int)
 (declare-const v_Down_n Int)
 (declare-const v_Down_s_loop Int)
-(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (not (>= v_Down_i_loop 1))))
+(assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (not (>= v_Down_i_loop 1))))
 (assert (not (= v_Down_s_loop (div (* v_Down_n (+ v_Down_n 1)) 2))))
 (check-sat)

@@ -597,6 +597,34 @@ MODULE ObvSmt;
 		b.Char(0AX);
 	END ReachPreamble;
 
+	PROCEDURE UsesCount* (IN t: ARRAY OF CHAR): BOOLEAN;
+	(** "cnt_arr" в тексте *)
+		VAR i: INTEGER;
+	BEGIN
+		i := 0;
+		WHILE (i < LEN(t) - 7) & (t[i] # 0X) DO
+			IF (t[i] = "c") & (t[i+1] = "n") & (t[i+2] = "t") & (t[i+3] = "_") & (t[i+4] = "a") & (t[i+5] = "r") & (t[i+6] = "r") THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END UsesCount;
+
+	PROCEDURE CountPreamble (s: Builder; IN all: ARRAY OF CHAR);
+	(* COUNT(a, v, lo, hi) спецификаций (TASK.md 10.11): число k из [lo, hi) с a[k] = v.
+		cnt_arr неинтерпретирована; две аксиомы — истинные свойства этой функции (TCB.md):
+		пустой отрезок даёт 0; запись в a[i] меняет счёт только при lo <= i < hi (лемма
+		о точечной записи, индукцией по hi - lo). Шаблоны — только по самим применениям. *)
+	BEGIN
+		IF ~UsesCount(all) THEN RETURN END;
+		s.Add("(declare-fun cnt_arr ((Array Int Int) Int Int Int) Int)"); s.Char(0AX);
+		s.Add("(assert (forall ((a (Array Int Int)) (v Int) (lo Int) (hi Int)) (! (=> (<= hi lo) (= (cnt_arr a v lo hi) 0)) :pattern ((cnt_arr a v lo hi)))))");
+		s.Char(0AX);
+		s.Add("(assert (forall ((a (Array Int Int)) (i Int) (w Int) (v Int) (lo Int) (hi Int)) (! (= (cnt_arr (store a i w) v lo hi) ");
+		s.Add("(+ (cnt_arr a v lo hi) (ite (and (<= lo i) (< i hi)) (- (ite (= w v) 1 0) (ite (= (select a i) v) 1 0)) 0))) ");
+		s.Add(":pattern ((cnt_arr (store a i w) v lo hi)))))");
+		s.Char(0AX)
+	END CountPreamble;
+
 	PROCEDURE FunDefs (s: Builder; funs: A.List);
 		VAR i, j: INTEGER; f: FunDef;
 	BEGIN
@@ -742,7 +770,7 @@ MODULE ObvSmt;
 			FOR i := 0 TO b.reachFacts.len - 1 DO comb.Add(b.reachFacts.Get(i)) END;
 			all := AllText(comb, goal)
 		END;
-		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs); CountPreamble(s, all^);
 		IF reach THEN
 			IF bvWidth > 0 THEN BvFail(ObvStr.New("reachability predicates are not supported with --bitvec")) END;
 			ReachPreamble(s)
@@ -832,7 +860,7 @@ MODULE ObvSmt;
 				END
 			END
 		END;
-		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs); CountPreamble(s, all^);
 		FOR i := 0 TO funs.len - 1 DO
 			f := funs.Get(i)(FunDef);
 			s.Add("(declare-fun "); s.AddStr(f.name); s.Add(" (");
@@ -1369,7 +1397,7 @@ MODULE ObvSmt;
 		FOR i := 0 TO b.reachFacts.len - 1 DO comb.Add(b.reachFacts.Get(i)) END;
 		IF ~BoundedReachFormulas(comb, goal, k, na, ng) THEN RETURN NIL END;
 		all := AllText(na, ng);
-		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs);
+		s := ObvStr.NewBuilder(); Header(s, b.UsedNames(all^), b, timeoutMs); CountPreamble(s, all^);
 		BoundedPreamble(s, k);
 		FunDefs(s, b.UsedFunctions(all^));
 		Tail(s, na, ng);

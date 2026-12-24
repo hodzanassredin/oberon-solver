@@ -519,7 +519,9 @@ MODULE ObvSema;
 			sts := ObvScopes.AllStmts(pd.body);
 			FOR j := 0 TO sts.len - 1 DO
 				s := sts.Get(j); ann := NIL;
-				IF s IS A.While THEN ann := s(A.While).loopAnnotation ELSIF s IS A.Repeat THEN ann := s(A.Repeat).loopAnnotation END;
+				IF s IS A.While THEN ann := s(A.While).loopAnnotation ELSIF s IS A.Repeat THEN ann := s(A.Repeat).loopAnnotation
+					ELSIF s IS A.For THEN ann := s(A.For).loopAnnotation
+					END;
 				IF ann # NIL THEN
 					out.AddAll(ann.invariants);
 					IF ann.variant # NIL THEN out.Add(ann.variant) END

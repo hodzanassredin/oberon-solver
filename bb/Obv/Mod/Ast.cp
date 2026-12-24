@@ -84,7 +84,7 @@ MODULE ObvAst;
 		CaseLabel* = POINTER TO RECORD start*, end*: Expr END;
 		CaseBranch* = POINTER TO RECORD (Node) labels*, body*: List END;
 		Case* = POINTER TO RECORD (Stmt) expr*: Expr; branches*, elseBody*: List; hasElse*: BOOLEAN END;
-		For* = POINTER TO RECORD (Stmt) var*: Ident; start*, end*, step*: Expr; body*: List END;
+		For* = POINTER TO RECORD (Stmt) var*: Ident; start*, end*, step*: Expr; body*: List; loopAnnotation*: LoopAnnotation END;
 		Repeat* = POINTER TO RECORD (Stmt) body*: List; cond*: Expr; loopAnnotation*: LoopAnnotation END;
 		Return* = POINTER TO RECORD (Stmt) value*: Expr END;
 		(* Component Pascal (--dialect cp): разбор даёт эти узлы, ObvCpLower сводит их к Oberon-07 *)

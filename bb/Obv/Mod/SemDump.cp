@@ -143,7 +143,7 @@ MODULE ObvSemDump;
 				ann := NIL;
 				IF s IS A.While THEN kind := "WHILE"; body := s(A.While).body; ann := s(A.While).loopAnnotation
 				ELSIF s IS A.Repeat THEN kind := "REPEAT"; body := s(A.Repeat).body; ann := s(A.Repeat).loopAnnotation
-				ELSE kind := "FOR"; body := s(A.For).body
+				ELSE kind := "FOR"; body := s(A.For).body; ann := s(A.For).loopAnnotation
 				END;
 				lead := ObvRoles.LeadingInvariants(body);
 				n := lead.len; IF ann # NIL THEN INC(n, ann.invariants.len) END;

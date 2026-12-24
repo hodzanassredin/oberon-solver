@@ -3,9 +3,9 @@ MODULE SortsSpec;
    sect. 2.2, pp. 53-58).  The book gives no formal invariants for these
    sorts; the invariants below are the standard ones implied by the text
    ("the destination sequence a0 ... ai-1 is already ordered").
-   Postcondition: sortedness only.  Permutation (multiset preservation) is
-   not expressible in obv (no multiset/count specification functions over
-   arrays with old), see docs/findings/wirth_ads_audit.md. *)
+   The FOR loops are kept as in the book, with loop-head invariants
+   (TASK.md 10.9).  Postcondition here: sortedness; the permutation
+   postcondition PERM(a, old a, 0, n) is proved in PermSpec.obn. *)
 
 CONST NMAX = 1000;
 TYPE Item = INTEGER;
@@ -16,14 +16,8 @@ PROCEDURE StraightInsertion*;
     ensures: FORALL p, q: (0 <= p) & (p <= q) & (q < n) -> (a[p] <= a[q]) *)
   VAR i, j: INTEGER; x: Item;
 BEGIN
-  (* SPEC CHANGE: outer FOR rewritten as WHILE: a FOR loop has no head
-     annotation, and a quantified ASSERT is not Oberon-07 (OBNC rejects
-     FORALL), so a quantified FOR invariant cannot be written. *)
-  i := 1;
-  WHILE i <= n-1 DO
-  (*@ decreases: n - i
-      invariant: 1 <= i
-      invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i) & (q < n) -> (a[p] <= a[q]) *)
+  FOR i := 1 TO n-1 DO
+  (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i) & (q < n) -> (a[p] <= a[q]) *)
     x := a[i]; j := i;
     WHILE (j > 0) & (x < a[j-1]) DO
     (*@ decreases: j
@@ -34,64 +28,44 @@ BEGIN
         invariant: FORALL q: (j < q) & (q <= i) -> (x < a[q]) *)
        a[j] := a[j-1]; DEC(j)
     END;
-    a[j] := x;
-    INC(i)
+    a[j] := x
   END
 END StraightInsertion;
 
 PROCEDURE StraightSelection*;
-(* SPEC CHANGE: both FOR loops rewritten as equivalent WHILE loops, because
-   obv havocs the FOR control variable at exit, so an invariant that
-   mentions it is lost after the loop (README, FOR). *)
 (*@ requires: (0 <= n) & (n <= LEN(a))
     ensures: FORALL p, q: (0 <= p) & (p <= q) & (q < n) -> (a[p] <= a[q]) *)
   VAR i, j, k: INTEGER; x: Item;
 BEGIN
-  i := 0;
-  WHILE i <= n-2 DO
-  (*@ decreases: n - i
-      invariant: 0 <= i
-      invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i) -> (a[p] <= a[q])
+  FOR i := 0 TO n-2 DO
+  (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i) -> (a[p] <= a[q])
       invariant: FORALL p, q: (0 <= p) & (p < i) & (i <= q) & (q < n) -> (a[p] <= a[q]) *)
     k := i; x := a[i];
-    j := i+1;
-    WHILE j <= n-1 DO
-    (*@ decreases: n - j
-        invariant: (i < j) & (j <= n) & (i <= k) & (k < j) & (x = a[k])
+    FOR j := i+1 TO n-1 DO
+    (*@ invariant: (i <= k) & (k < j) & (x = a[k])
         invariant: FORALL q: (i <= q) & (q < j) -> (x <= a[q]) *)
-       IF a[j] < x THEN k := j; x := a[k] END;
-       INC(j)
+       IF a[j] < x THEN k := j; x := a[k] END
     END;
-    a[k] := a[i]; a[i] := x;
-    INC(i)
+    a[k] := a[i]; a[i] := x
   END
 END StraightSelection;
 
 PROCEDURE BubbleSort*;
-(* SPEC CHANGE: FOR loops rewritten as WHILE loops (see StraightSelection). *)
 (*@ requires: (0 <= n) & (n <= LEN(a))
     ensures: FORALL p, q: (0 <= p) & (p <= q) & (q < n) -> (a[p] <= a[q]) *)
   VAR i, j: INTEGER; x: Item;
 BEGIN
-  i := 1;
-  WHILE i <= n-1 DO
-  (*@ decreases: n - i
-      invariant: 1 <= i
-      invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i-1) -> (a[p] <= a[q])
+  FOR i := 1 TO n-1 DO
+  (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i-1) -> (a[p] <= a[q])
       invariant: FORALL p, q: (0 <= p) & (p < i-1) & (i-1 <= q) & (q < n) -> (a[p] <= a[q]) *)
-    j := n-1;
-    WHILE j >= i DO
-    (*@ decreases: j
-        invariant: (i - 1 <= j) & (j <= n - 1)
-        invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i-1) -> (a[p] <= a[q])
+    FOR j := n-1 TO i BY -1 DO
+    (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i-1) -> (a[p] <= a[q])
         invariant: FORALL p, q: (0 <= p) & (p < i-1) & (i-1 <= q) & (q < n) -> (a[p] <= a[q])
         invariant: FORALL q: (j <= q) & (q < n) -> (a[j] <= a[q]) *)
       IF a[j-1] > a[j] THEN
          x := a[j-1]; a[j-1] := a[j]; a[j] := x
-      END;
-      DEC(j)
-    END;
-    INC(i)
+      END
+    END
   END
 END BubbleSort;
 

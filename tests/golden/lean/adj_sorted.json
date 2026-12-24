@@ -1,0 +1,30 @@
+{
+ "file": "examples/lean/adj_sorted.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "First",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "First",
+   "status": "proved",
+   "line": 15,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AdjSorted",
+   "status": "proved",
+   "line": 9,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  }
+ ],
+ "errors": []
+}

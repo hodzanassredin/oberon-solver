@@ -1,0 +1,30 @@
+MODULE StraightSpec;
+(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))
+    ensures: (0 <= result) & (result <= N - M + 1)
+    ensures: FORALL k: (0 <= k) & (k < result) & (k <= N - M) ->
+               (EXISTS h: (0 <= h) & (h < M) -> (s[k+h] # p[h]))
+    ensures: (result <= N - M) -> (FORALL h: (0 <= h) & (h < M) -> (s[result+h] = p[h])) *)
+PROCEDURE Straight2*(VAR p: ARRAY OF CHAR; VAR s: ARRAY OF CHAR; M: INTEGER; N: INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  j: INTEGER;
+BEGIN
+  i := 0;
+  j := 0;
+  WHILE ((((i <= (N - M)) & (j < M)) & (s[(i + j)] = p[j])) OR ((i <= (N - M)) & (j < M))) DO
+    (*@ decreases: ((((((N - M) + 1) - i) * (M + 1)) + M) - j)
+        invariant: ((((0 <= i) & (i <= ((N - M) + 1))) & (0 <= j)) & (j <= M))
+        invariant: (~((i = ((N - M) + 1))) OR ((j = 0)))
+        invariant: (FORALL k: ((0 <= k) & (k < i)) -> (EXISTS h: ((0 <= h) & (h < M)) -> (s[(k + h)] # p[h])))
+        invariant: (FORALL k: ((0 <= k) & (k < j)) -> (s[(i + k)] = p[k])) *)
+    IF (((i <= (N - M)) & (j < M)) & (s[(i + j)] = p[j])) THEN
+      INC(j);
+    ELSIF ((i <= (N - M)) & (j < M)) THEN
+      INC(i);
+      j := 0;
+    END;
+  END;
+  RETURN i
+END Straight2;
+BEGIN
+END StraightSpec.

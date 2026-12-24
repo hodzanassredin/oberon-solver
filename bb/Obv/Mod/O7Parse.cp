@@ -10,7 +10,7 @@ MODULE ObvO7Parse;
 
 	CONST
 		(* наборы терминаторов parse_stmt_list *)
-		tEnd = 0; tEndReturn = 1; tIf = 2; tCase = 3; tUntil = 4;
+		tEnd = 0; tEndReturn = 1; tIf = 2; tCase = 3; tUntil = 4; tWhile = 5;
 
 	VAR
 		cpDialect*: BOOLEAN;	(** --dialect cp (M8, ADR 0011): ASSERT(c, n) и режимы IN/OUT формальных параметров *)
@@ -847,6 +847,7 @@ MODULE ObvO7Parse;
 		| tIf: RETURN (k = S.elsif) OR (k = S.else) OR (k = S.end)
 		| tCase: RETURN (k = S.bar) OR (k = S.else) OR (k = S.end)
 		| tUntil: RETURN k = S.until
+		| tWhile: RETURN (k = S.elsif) OR (k = S.end)
 		END
 	END IsTerm;
 
@@ -868,6 +869,7 @@ MODULE ObvO7Parse;
 					| tIf: b.Add("['ELSE', 'ELSIF', 'END']")
 					| tCase: b.Add("['ELSE', 'END', '|']")
 					| tUntil: b.Add("['UNTIL']")
+					| tWhile: b.Add("['ELSIF', 'END']")
 					END;
 					p.ErrorB(b)
 				END
@@ -890,12 +892,42 @@ MODULE ObvO7Parse;
 	END If;
 
 	PROCEDURE (p: Parser) While (): A.Stmt, NEW;
-		VAR s: A.While; t: Token;
+	(* Oberon-07: WHILE g1 DO s1 ELSIF g2 DO s2 ... END (цикл Дейкстры) сводится к
+		WHILE g1 OR g2 ... DO IF g1 THEN s1 ELSIF g2 THEN s2 ... END END.
+		Охраны разбираются повторно из тех же лексем (свежие узлы); охраны Oberon-07 —
+		выражения, их повторное вычисление равносильно (вызовы функций в охранах
+		проверяет Sema так же, как в любом WHILE). *)
+		VAR s: A.While; t: Token; ifs: A.If; br: A.IfBranch; starts: POINTER TO ARRAY OF INTEGER;
+			n, i, save: INTEGER; nst: POINTER TO ARRAY OF INTEGER; cond: A.Expr;
 	BEGIN
 		t := p.Expect(S.while); NEW(s); A.SetPos(s, t.line, t.col);
+		NEW(starts, 4); n := 0;
+		starts[0] := p.i; n := 1;
 		s.cond := p.Expression(); p.Need(S.do);
 		s.loopAnnotation := p.LoopAnnotation();
-		s.body := p.StmtList(tEnd); p.Need(S.end);
+		s.body := p.StmtList(tWhile);
+		IF p.Ok() & p.At(S.elsif) THEN
+			NEW(ifs); A.SetPos(ifs, t.line, t.col); ifs.branches := A.NewList(); ifs.elseBody := A.NewList();
+			NEW(br); br.body := s.body; ifs.branches.Add(br);
+			WHILE p.Ok() & p.Accept(S.elsif) DO
+				IF n = LEN(starts^) THEN
+					NEW(nst, 2 * n); FOR i := 0 TO n - 1 DO nst[i] := starts[i] END; starts := nst
+				END;
+				starts[n] := p.i; INC(n);
+				NEW(br); cond := p.Expression(); p.Need(S.do); br.body := p.StmtList(tWhile); ifs.branches.Add(br);
+				s.cond := A.NewBinOp(KindStr(S.or), s.cond, cond, t.line, t.col)
+			END;
+			p.Need(S.end);
+			IF p.Ok() THEN
+				save := p.i;
+				FOR i := 0 TO n - 1 DO
+					p.i := starts[i]; ifs.branches.Get(i)(A.IfBranch).cond := p.Expression()
+				END;
+				p.i := save
+			END;
+			s.body := A.NewList(); s.body.Add(ifs)
+		ELSE p.Need(S.end)
+		END;
 		RETURN s
 	END While;
 
@@ -946,10 +978,12 @@ MODULE ObvO7Parse;
 		s.step := NIL;
 		IF p.Accept(S.by) THEN s.step := p.Expression() END;
 		p.Need(S.do);
-		IF p.At(S.annotation) THEN
-			v := p.Peek(0); b := ObvStr.NewBuilder();
+		v := p.Peek(0);
+		s.loopAnnotation := p.LoopAnnotation();	(* только invariant: — инварианты головы FOR (TASK.md 10.9) *)
+		IF p.Ok() & (s.loopAnnotation # NIL) & (s.loopAnnotation.variant # NIL) THEN
+			b := ObvStr.NewBuilder();
 			b.Add("FOR loops terminate by construction and get their range invariant ");
-			b.Add("automatically; write invariants as leading ASSERTs, no loop-head annotation");
+			b.Add("automatically; a FOR loop-head annotation may contain only 'invariant:' clauses");
 			p.Fail(b, v.line, v.col)
 		END;
 		s.body := p.StmtList(tEnd); p.Need(S.end);

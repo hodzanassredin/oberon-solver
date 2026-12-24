@@ -1173,6 +1173,11 @@ MODULE ObvSemCore;
 				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
 				RETURN
 			END;
+			IF (name # NIL) & ((name^ = "COUNT") OR (name^ = "PERM")) & ~c.spec.Has(name^) THEN	(* COUNT(a, v, lo, hi), PERM(a, b, lo, hi) (10.11) *)
+				IF e.args.len # 4 THEN T.FailB(Msg("", name, " expects four arguments"), e.line, e.col); RETURN END;
+				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
+				RETURN
+			END;
 			IF (name # NIL) & ((name^ = "Reach") OR (name^ = "ListLen")) & ~c.spec.Has(name^) THEN
 				IF (e.args.len # 3) OR ~(e.args.Get(2) IS A.Ident) THEN
 					b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(" expects (x, y, field): two pointers and a pointer field name");
@@ -1313,6 +1318,36 @@ MODULE ObvSemCore;
 				arg := e.args.Get(0)(A.Expr);
 				at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
 				IF ~(at IS T.Array) THEN T.FailS("LEN expects an array argument", arg.line, arg.col); RETURN NIL END;
+				RETURN T.intT
+			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "PERM") & ~spec.Has("PERM") THEN
+				IF e.args.len # 4 THEN T.FailS("PERM expects four arguments (array, array, lo, hi)", e.line, e.col); RETURN NIL END;
+				FOR i := 0 TO 1 DO
+					arg := e.args.Get(i)(A.Expr);
+					at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+					IF ~(at IS T.Array) OR ~Is(at(T.Array).elem, T.int) THEN
+						T.FailS("PERM expects two arrays of INTEGER as its first arguments", arg.line, arg.col); RETURN NIL
+					END
+				END;
+				FOR i := 2 TO 3 DO
+					arg := e.args.Get(i)(A.Expr);
+					at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+					IF ~Is(at, T.int) THEN T.FailS("PERM: lo and hi must be INTEGER", arg.line, arg.col); RETURN NIL END
+				END;
+				RETURN T.boolT
+			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "COUNT") & ~spec.Has("COUNT") THEN
+				IF e.args.len # 4 THEN T.FailS("COUNT expects four arguments (array, value, lo, hi)", e.line, e.col); RETURN NIL END;
+				arg := e.args.Get(0)(A.Expr);
+				at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				IF ~(at IS T.Array) OR ~Is(at(T.Array).elem, T.int) THEN
+					T.FailS("COUNT expects an array of INTEGER as its first argument", arg.line, arg.col); RETURN NIL
+				END;
+				FOR i := 1 TO 3 DO
+					arg := e.args.Get(i)(A.Expr);
+					at := InferSpecType(arg, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+					IF ~Is(at, T.int) THEN T.FailS("COUNT: value, lo and hi must be INTEGER", arg.line, arg.col); RETURN NIL END
+				END;
 				RETURN T.intT
 			END;
 			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & ~spec.Has("ITE") THEN
