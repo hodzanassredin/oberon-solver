@@ -15,6 +15,8 @@
 #                                                  # на процедуру (детерминированно): остаток — SKIPPED или unknown
 #       [--wall-timeouts]                          # сроки z3 по :timeout (без :rlimit, ADR 0012 п. 53)
 #       [--dump-hangs DIR] [--dump-queries DIR]    # отладка: запросы со страховкой часов z3 (DIR/hangN.smt2), все запросы с ответом (DIR/qN.smt2)
+#       [--qi-trace DIR [--qi-match S]]            # кванторы (TASK.md 13.7, docs/qi_profile.md): запросы обязательств Mod.Proc.L<строка> с S —
+#                                                  # отдельный прогон z3 trace/smt.qi.profile/-st в DIR; сводка — scripts/qi_profile.sh
 #       [--bitvec[=W]] [--certify [--certify-out DIR]] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
 #       [--no-lean] [--lean-cache F] [--lean-timeout-ms N]   # леммы (lemma:) — ядро Lean 4 (TASK.md 10.1, ADR 0013)
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
@@ -163,7 +165,10 @@ case "$cmd" in
 				--unroll|--budget|--deadline|--query-budget|--module-query-budget|--work-budget|--module-work-budget)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					flags="$flags $1 $2"; shift 2;;
-				--dump-hangs|--dump-queries)
+				--qi-match)
+					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
+					flags="$flags $1 $2"; shift 2;;
+				--dump-hangs|--dump-queries|--qi-trace)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
 					flags="$flags $1 $p"; shift 2;;

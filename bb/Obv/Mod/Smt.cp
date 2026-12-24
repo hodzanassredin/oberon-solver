@@ -84,6 +84,13 @@ MODULE ObvSmt;
 		bigQueries-: INTEGER;	(** запросов, не посланных из-за maxQueryChars *)
 		queries-: LONGINT;	(** число запросов к решателю (RunText) с запуска: детерминированный бюджет, ObvVc.QueryOver *)
 		bvError*: Str;	(** первая ошибка перевода в битовые векторы (ValueError Python) или NIL *)
+		qidModule*: ARRAY 128 OF CHAR;	(** TASK.md 13.7: модуль для имён :qid (ObvCli) *)
+		qidCtx-: ARRAY 256 OF CHAR;	(** контекст имён :qid — Mod.Proc.L<строка> обязательства; "" — aux *)
+		qiTraceDir*: ARRAY 256 OF CHAR;	(** --qi-trace DIR: запрос обязательства — DIR/<ctx>_N.smt2 и отдельный прогон z3
+			с trace=true (DIR/..log для Axiom Profiler), smt.qi.profile=true (DIR/..qi) и -st (DIR/..out); вердикт не меняется *)
+		qiMatch*: ARRAY 256 OF CHAR;	(** --qi-match S: трассировать только запросы, чей контекст :qid содержит S *)
+		qiTraceN: INTEGER;
+		qN: INTEGER; axN: ARRAY 4 OF INTEGER;	(* Qids: номер квантора в запросе; счётчики аксиом преамбул *)
 
 	(* --- термы ---------------------------------------------------------- *)
 
@@ -1626,6 +1633,211 @@ MODULE ObvSmt;
 		s.allocs := x
 	END ReadAllocs;
 
+	(* --- :qid на кванторах (TASK.md 13.7) ------------------------------------ *)
+
+	PROCEDURE SetQidContext* (IN proc: ARRAY OF CHAR; line: INTEGER);
+	(** контекст имён :qid: qidModule.proc.L<line>; proc = "" — сброс (имена aux/...) *)
+		VAR b: Builder; t: Str; i: INTEGER;
+	BEGIN
+		IF proc = "" THEN qidCtx := ""; RETURN END;
+		b := ObvStr.NewBuilder();
+		IF qidModule # "" THEN b.Add(qidModule); b.Char(".") END;
+		b.Add(proc); IF line > 0 THEN b.Add(".L"); b.Int(line) END;
+		t := b.Done(); i := 0;
+		WHILE (t[i] # 0X) & (i < LEN(qidCtx) - 1) DO
+			IF IsWord(t[i]) OR (t[i] = ".") THEN qidCtx[i] := t[i] ELSE qidCtx[i] := "_" END;
+			INC(i)
+		END;
+		qidCtx[i] := 0X
+	END SetQidContext;
+
+	PROCEDURE QSkipWs (IN t: ARRAY OF CHAR; i: INTEGER): INTEGER;
+	BEGIN
+		WHILE (t[i] # 0X) & ObvStr.IsSpace(t[i]) DO INC(i) END;
+		RETURN i
+	END QSkipWs;
+
+	PROCEDURE QExprEnd (IN t: ARRAY OF CHAR; i: INTEGER): INTEGER;
+	(* t[i] — начало выражения SMT-LIB; результат — позиция сразу за ним *)
+		VAR d: INTEGER; q: CHAR;
+	BEGIN
+		IF t[i] = "(" THEN
+			d := 0;
+			REPEAT
+				IF t[i] = "(" THEN INC(d) ELSIF t[i] = ")" THEN DEC(d)
+				ELSIF (t[i] = "|") OR (t[i] = '"') THEN q := t[i]; INC(i); WHILE (t[i] # 0X) & (t[i] # q) DO INC(i) END
+				END;
+				IF t[i] # 0X THEN INC(i) END
+			UNTIL (d = 0) OR (t[i] = 0X)
+		ELSE
+			WHILE (t[i] # 0X) & ~ObvStr.IsSpace(t[i]) & (t[i] # "(") & (t[i] # ")") DO INC(i) END
+		END;
+		RETURN i
+	END QExprEnd;
+
+	PROCEDURE QAt (IN t: ARRAY OF CHAR; i: INTEGER; IN w: ARRAY OF CHAR): BOOLEAN;
+		VAR k: INTEGER;
+	BEGIN
+		k := 0; WHILE (w[k] # 0X) & (t[i + k] = w[k]) DO INC(k) END;
+		RETURN w[k] = 0X
+	END QAt;
+
+	PROCEDURE IsQuant (IN t: ARRAY OF CHAR; i: INTEGER): BOOLEAN;
+	BEGIN
+		RETURN (t[i] = "(") & (QAt(t, i + 1, "forall") OR QAt(t, i + 1, "exists")) & ObvStr.IsSpace(t[i + 7])
+	END IsQuant;
+
+	PROCEDURE Copy (IN t: ARRAY OF CHAR; from, to: INTEGER; out: Builder);
+	BEGIN
+		WHILE from < to DO out.Char(t[from]); INC(from) END
+	END Copy;
+
+	PROCEDURE Word (IN t: ARRAY OF CHAR; i: INTEGER; OUT w: ARRAY OF CHAR);
+	(* символ SMT-LIB с позиции i (не длиннее w) *)
+		VAR k: INTEGER;
+	BEGIN
+		k := 0;
+		WHILE (t[i] # 0X) & ~ObvStr.IsSpace(t[i]) & (t[i] # "(") & (t[i] # ")") & (k < LEN(w) - 1) DO
+			w[k] := t[i]; INC(k); INC(i)
+		END;
+		w[k] := 0X
+	END Word;
+
+	PROCEDURE QidName (IN var, head: ARRAY OF CHAR; objinv: BOOLEAN; n: INTEGER; out: Builder);
+	(* ax.<f>/<k> — аксиомы преамбул (cnt_arr, reach_ll, llen_ll, closed_ll), иначе <ctx>/<вид>/<n>:
+		objinv — инвариант объекта, spec — квантор спецификации (q_N), lemma.<L>, perm — перестановка,
+		frame — аксиома рамки (rb), иначе имя связанной переменной; .<f> — голова первого шаблона *)
+		VAR h, k: INTEGER;
+	BEGIN
+		h := -1;
+		IF (var = "m") OR (var = "a") THEN
+			IF head = "cnt_arr" THEN h := 0 ELSIF head = "reach_ll" THEN h := 1
+			ELSIF head = "llen_ll" THEN h := 2 ELSIF head = "closed_ll" THEN h := 3
+			END
+		END;
+		IF h >= 0 THEN INC(axN[h]); out.Add("ax."); out.Add(head); out.Char("/"); out.Int(axN[h]); RETURN END;
+		IF qidCtx # "" THEN out.Add(qidCtx) ELSE out.Add("aux") END;
+		out.Char("/");
+		IF objinv THEN out.Add("objinv")
+		ELSIF QAt(var, 0, "q_") THEN out.Add("spec")
+		ELSIF QAt(var, 0, "lm_") THEN
+			out.Add("lemma."); k := 3; WHILE (var[k] # 0X) & (var[k] # "_") DO out.Char(var[k]); INC(k) END
+		ELSIF QAt(var, 0, "perm_") THEN out.Add("perm")
+		ELSIF var = "rb" THEN out.Add("frame")
+		ELSE
+			k := 0; WHILE (var[k] # 0X) & (var[k] # "_") & ((var[k] < "0") OR (var[k] > "9")) DO out.Char(var[k]); INC(k) END;
+			IF k = 0 THEN out.Add("q") END
+		END;
+		IF (head # "") & ~objinv THEN out.Char("."); out.Add(head) END;
+		out.Char("/"); out.Int(n)
+	END QidName;
+
+	PROCEDURE^ QRewrite (IN t: ARRAY OF CHAR; from, to: INTEGER; out: Builder);
+
+	PROCEDURE Quant (IN t: ARRAY OF CHAR; i: INTEGER; out: Builder): INTEGER;
+	(* квантор с t[i] = "(": печать с :qid; результат — позиция за ним *)
+		VAR bs, be, b0, b1, cl, e0, e1, a, qa, qv, n: INTEGER; var, head, old: ARRAY 64 OF CHAR;
+	BEGIN
+		bs := QSkipWs(t, i + 7); be := QExprEnd(t, bs);
+		var := ""; IF t[bs] = "(" THEN a := QSkipWs(t, bs + 1); IF t[a] = "(" THEN Word(t, a + 1, var) END END;
+		b0 := QSkipWs(t, be); b1 := QExprEnd(t, b0); cl := QSkipWs(t, b1);
+		IF (t[cl] # ")") OR (b1 = b0) THEN Copy(t, i, i + 1, out); RETURN i + 1 END;	(* не квантор: как есть *)
+		INC(qN); n := qN;
+		Copy(t, i, b0, out);
+		IF (t[b0] = "(") & (t[b0 + 1] = "!") & ObvStr.IsSpace(t[b0 + 2]) THEN
+			e0 := QSkipWs(t, b0 + 2); e1 := QExprEnd(t, e0);
+			Copy(t, b0, e0, out); QRewrite(t, e0, e1, out);
+			(* атрибуты e1 .. b1-1: голова первого :pattern и :qid *)
+			head := ""; qa := -1; a := e1;
+			WHILE a < b1 - 1 DO
+				IF QAt(t, a, ":pattern") & (head = "") THEN
+					e0 := QSkipWs(t, a + 8);
+					IF t[e0] = "(" THEN e0 := QSkipWs(t, e0 + 1); IF t[e0] = "(" THEN Word(t, e0 + 1, head) END END
+				ELSIF QAt(t, a, ":qid") & ObvStr.IsSpace(t[a + 4]) THEN qa := a
+				END;
+				IF (t[a] = "(") OR (t[a] = "|") OR (t[a] = '"') THEN a := QExprEnd(t, a) ELSE INC(a) END
+			END;
+			IF qa < 0 THEN
+				Copy(t, e1, b1 - 1, out); out.Add(" :qid "); QidName(var, head, FALSE, n, out); out.Char(")")
+			ELSE
+				qv := QSkipWs(t, qa + 4); Word(t, qv, old);
+				IF old = "objinv" THEN
+					Copy(t, e1, qv, out); QidName(var, head, TRUE, n, out); Copy(t, QExprEnd(t, qv), b1, out)
+				ELSE Copy(t, e1, b1, out)
+				END
+			END
+		ELSE
+			out.Add("(! "); QRewrite(t, b0, b1, out); out.Add(" :qid "); QidName(var, "", FALSE, n, out); out.Char(")")
+		END;
+		Copy(t, b1, cl + 1, out);
+		RETURN cl + 1
+	END Quant;
+
+	PROCEDURE QRewrite (IN t: ARRAY OF CHAR; from, to: INTEGER; out: Builder);
+		VAR i, j: INTEGER; q: CHAR;
+	BEGIN
+		i := from;
+		WHILE i < to DO
+			IF IsQuant(t, i) THEN i := Quant(t, i, out)
+			ELSIF (t[i] = "|") OR (t[i] = '"') THEN
+				q := t[i]; j := i + 1; WHILE (j < to) & (t[j] # q) DO INC(j) END;
+				IF j < to THEN INC(j) END;
+				Copy(t, i, j, out); i := j
+			ELSIF t[i] = ";" THEN	(* комментарий до конца строки *)
+				j := i; WHILE (j < to) & (t[j] # 0AX) DO INC(j) END;
+				Copy(t, i, j, out); i := j
+			ELSE out.Char(t[i]); INC(i)
+			END
+		END
+	END QRewrite;
+
+	PROCEDURE Qids* (script: Str): Str;
+	(** TASK.md 13.7: каждому квантору — :qid (стабильное имя: вид, Mod.Proc.L<строка>, номер в запросе);
+		шаблоны и прочие атрибуты сохраняются; заданный :qid остаётся (objinv — с контекстом). Смысл запроса
+		не меняется: :qid — только имя для статистики z3 (smt.qi.profile) и журнала trace (Axiom Profiler) *)
+		VAR out: Builder; k: INTEGER;
+	BEGIN
+		IF script = NIL THEN RETURN script END;
+		qN := 0; FOR k := 0 TO LEN(axN) - 1 DO axN[k] := 0 END;
+		out := ObvStr.NewBuilder(); QRewrite(script^, 0, ObvStr.Len(script^), out);
+		RETURN out.Done()
+	END Qids;
+
+	PROCEDURE Contains0 (IN t, sub: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF sub = "" THEN RETURN TRUE END;
+		i := 0; WHILE t[i] # 0X DO IF QAt(t, i, sub) THEN RETURN TRUE END; INC(i) END;
+		RETURN FALSE
+	END Contains0;
+
+	PROCEDURE WriteText (IN path: ARRAY OF CHAR; t: Str);
+		VAR q: Builder; bytes: ObvBuf.Buffer; ok: BOOLEAN;
+	BEGIN
+		q := ObvStr.NewBuilder(); q.AddStr(t); bytes := ObvBuf.New(); q.Encode(bytes);
+		ok := ObvJsonIo.WriteFile(path, bytes.data^, bytes.len)
+	END WriteText;
+
+	PROCEDURE (s: Solver) QiTrace (script: Str), NEW;
+	(* --qi-trace: отдельный процесс z3 trace=true smt.qi.profile=true -st на копии запроса; сеанс и вердикт не трогает *)
+		VAR b: Builder; base, smt2: Str; p: ObvProc.Process; out: ObvBuf.Buffer; r, ms: INTEGER; arg: Builder;
+	BEGIN
+		IF (qiTraceDir = "") OR ~Contains0(qidCtx, qiMatch) THEN RETURN END;
+		INC(qiTraceN); b := ObvStr.NewBuilder(); b.Add(qiTraceDir); b.Char("/");
+		IF qidCtx # "" THEN b.Add(qidCtx) ELSE b.Add("aux") END; b.Char("_"); b.Int(qiTraceN); base := b.Done();
+		smt2 := BCat(base, ObvStr.New(".smt2"));
+		b := ObvStr.NewBuilder(); b.AddStr(script); b.Add("(get-info :reason-unknown)"); b.Char(0AX); WriteText(smt2^, b.Done());
+		p := ObvProc.New(s.path); p.AddArg("trace=true");
+		arg := ObvStr.NewBuilder(); arg.Add("trace_file_name="); arg.AddStr(base); arg.Add(".log"); p.AddArg(arg.Done()^);
+		p.AddArg("smt.qi.profile=true"); p.AddArg("-st"); p.AddArg(smt2^);
+		p.SetStderrFile(BCat(base, ObvStr.New(".qi"))^);
+		IF ~p.Start() THEN RETURN END;
+		ms := SHORT(Fallback(MAX(s.timeoutMs, 1000))) + 10000;
+		out := ObvBuf.New(); r := p.Communicate("", 0, ms, out);
+		IF r # ObvProc.ok THEN p.Kill END;
+		WriteText(BCat(base, ObvStr.New(".out"))^, ObvStr.Decode(out, FALSE))
+	END QiTrace;
+
 	PROCEDURE (s: Solver) RunText* (script: Str; OUT text: Str): INTEGER, NEW;
 	(* SolverBackend._run в сеансе: (reset), скрипт; сбой или срок — "unknown" *)
 		VAR q: Builder; out: ObvBuf.Buffer; t0, w0, budget: LONGINT; st: INTEGER; all: Str; ok: BOOLEAN;
@@ -1637,6 +1849,7 @@ MODULE ObvSmt;
 				при детерминированных бюджетах он не посылается: unknown *)
 			INC(bigQueries); text := ObvStr.New("unknown"); RETURN unknown
 		END;
+		script := Qids(script); s.QiTrace(script);
 		q := ObvStr.NewBuilder(); q.Add("(reset)"); q.Char(0AX);
 		IF liftInt2bv & (rlimitPerMs > 0) & (s.timeoutMs > 0) THEN	(* только --dialect cp *)
 			budget := MIN(LONG(s.timeoutMs) * rlimitPerMs * allocPerRlimit, allocCap - 100000000);

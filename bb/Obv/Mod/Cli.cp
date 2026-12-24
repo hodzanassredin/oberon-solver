@@ -402,7 +402,7 @@ MODULE ObvCli;
 	BEGIN
 		start := ObvVc.Now(); q0 := ObvSmt.queries; w0 := ObvVc.Work();
 		FOR j := 0 TO rep.obligations.len - 1 DO
-			o := rep.obligations.Get(j)(ObvVc.Obligation);
+			o := rep.obligations.Get(j)(ObvVc.Obligation); ObvSmt.SetQidContext(o.proc^, o.line);
 			IF o.forced # NIL THEN o.SetStatus(ObvSmt.unknown)
 			ELSIF ObvVc.QueryOver(q0) THEN	(* --query-budget: остаток процедуры — unknown (детерминированно) *)
 				o.SetResult(ObvSmt.unknown, FALSE, ObvStr.New("query budget exhausted (--query-budget)"))
@@ -447,7 +447,8 @@ MODULE ObvCli;
 				END;
 				o.SetResult(st, cand, reason)
 			END
-		END
+		END;
+		ObvSmt.SetQidContext("", 0)
 	END SolveReport;
 
 	PROCEDURE VariantStatus (reps: ObvAst.List; line, col: INTEGER): INTEGER;
@@ -556,6 +557,16 @@ MODULE ObvCli;
 		END
 	END VerifyPure;
 
+	PROCEDURE QidModule (IN name: ARRAY OF CHAR);
+	(* TASK.md 13.7: модуль для имён :qid — имя файла без каталога и расширения *)
+		VAR i, k, n: INTEGER;
+	BEGIN
+		i := 0; k := 0; WHILE name[i] # 0X DO IF name[i] = "/" THEN k := i + 1 END; INC(i) END;
+		n := 0;
+		WHILE (name[k] # 0X) & (name[k] # ".") & (n < LEN(ObvSmt.qidModule) - 1) DO ObvSmt.qidModule[n] := name[k]; INC(n); INC(k) END;
+		ObvSmt.qidModule[n] := 0X
+	END QidModule;
+
 	PROCEDURE SafetySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; stubs, layers: ObvAst.Names; unroll: INTEGER;
 		confirm, assumeTerm, keepGoing, showProved: BOOLEAN; out: ObvStr.Builder): INTEGER;
 	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
@@ -563,6 +574,7 @@ MODULE ObvCli;
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, p, f, u: INTEGER;
 			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List;
 	BEGIN
+		QidModule(name);
 		ObvTypes.Reset();
 		ObvO7Parse.ParseModule(src, m, err);
 		IF (err = NIL) & ObvO7Parse.cpDialect THEN ObvCpLower.StripCodes(m) END;
@@ -607,6 +619,7 @@ MODULE ObvCli;
 			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
 			reps: ObvAst.List; nb: ObvStr.Builder;
 	BEGIN
+		QidModule(name);
 		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
 		IF pure THEN
 			ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); NewEngine(solver, z3);
@@ -637,7 +650,7 @@ MODULE ObvCli;
 					o := rep.obligations.Get(j)(ObvVc.Obligation);
 					out.Add(";; "); out.AddStr(o.proc); out.Char(" "); out.Int(o.line); out.Char(":"); out.Int(o.col);
 					out.Char(" "); out.AddStr(o.label); out.Char(0AX);
-					out.AddStr(rep.builder.Query(o.asm, o.goal, 0))
+					ObvSmt.SetQidContext(o.proc^, o.line); out.AddStr(ObvSmt.Qids(rep.builder.Query(o.asm, o.goal, 0)))
 				END
 			END;
 			RETURN 0
@@ -791,6 +804,8 @@ MODULE ObvCli;
 			ELSIF tok = "--work-budget" THEN Token(par, i, tok); IF ~Nat(tok, wbudget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--module-work-budget" THEN Token(par, i, tok); IF ~Nat(tok, mwbudget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--dump-queries" THEN Token(par, i, tok); ObvSmt.queryDir := tok$
+			ELSIF tok = "--qi-trace" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; ObvSmt.qiTraceDir := tok$	(* TASK.md 13.7 *)
+			ELSIF tok = "--qi-match" THEN Token(par, i, tok); ObvSmt.qiMatch := tok$
 			ELSIF tok = "--dump-hangs" THEN Token(par, i, tok); ObvSmt.hangDir := tok$	(* отладка: запросы со страховкой часов z3 *)
 			ELSIF tok = "--wall-timeouts" THEN wall := TRUE	(* сроки z3 по часам, как до ADR 0012 п. 53 *)
 			ELSIF tok = "--certify" THEN certify := TRUE

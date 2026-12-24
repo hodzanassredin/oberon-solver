@@ -11,7 +11,7 @@
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
 (assert (and (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647)))
-(assert (not (forall ((q_1 Int)) (=> (and (<= 0 q_1) (< q_1 0)) (not (= (select v_Find_s q_1) 0))))))
+(assert (not (forall ((q_1 Int)) (! (=> (and (<= 0 q_1) (< q_1 0)) (not (= (select v_Find_s q_1) 0))) :qid first_zero.Find.L24/spec/1))))
 (check-sat)
 ;; Find 22:26 array bounds
 (set-logic ALL)
@@ -19,7 +19,7 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (< v_Find_i_loop v_Find_s_len)))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L22/spec/1)) (< v_Find_i_loop v_Find_s_len)))
 (assert (not (and (>= v_Find_i_loop 0) (< v_Find_i_loop v_Find_s_len))))
 (check-sat)
 ;; Find 23:5 loop variant non-negative
@@ -28,7 +28,7 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L23/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
 (assert (not (>= (- v_Find_s_len v_Find_i_loop) 0)))
 (check-sat)
 ;; Find 26:12 integer overflow
@@ -37,7 +37,7 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L26/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
 (assert (not (and (<= (- 2147483648) (+ v_Find_i_loop 1)) (<= (+ v_Find_i_loop 1) 2147483647))))
 (check-sat)
 ;; Find 25:5 loop invariant preservation
@@ -46,7 +46,7 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L25/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
 (assert (not (and (<= 0 (+ v_Find_i_loop 1)) (<= (+ v_Find_i_loop 1) v_Find_s_len))))
 (check-sat)
 ;; Find 24:1 loop invariant preservation
@@ -55,8 +55,8 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
-(assert (not (forall ((q_3 Int)) (=> (and (<= 0 q_3) (< q_3 (+ v_Find_i_loop 1))) (not (= (select v_Find_s q_3) 0))))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L24/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
+(assert (not (forall ((q_3 Int)) (! (=> (and (<= 0 q_3) (< q_3 (+ v_Find_i_loop 1))) (not (= (select v_Find_s q_3) 0))) :qid first_zero.Find.L24/spec/2))))
 (check-sat)
 ;; Find 23:5 loop variant decreases
 (set-logic ALL)
@@ -64,7 +64,7 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L23/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0)))))
 (assert (not (< (- v_Find_s_len (+ v_Find_i_loop 1)) (- v_Find_s_len v_Find_i_loop))))
 (check-sat)
 ;; Find 16:15 postcondition #1
@@ -73,7 +73,7 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (not (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0))))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L16/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (not (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0))))))
 (assert (not (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len))))
 (check-sat)
 ;; Find 17:1 postcondition #2
@@ -82,8 +82,8 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (not (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0))))))
-(assert (not (forall ((q_4 Int)) (=> (and (<= 0 q_4) (< q_4 v_Find_i_loop)) (not (= (select v_Find_s q_4) 0))))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L17/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (not (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0))))))
+(assert (not (forall ((q_4 Int)) (! (=> (and (<= 0 q_4) (< q_4 v_Find_i_loop)) (not (= (select v_Find_s q_4) 0))) :qid first_zero.Find.L17/spec/2))))
 (check-sat)
 ;; Find 18:19 postcondition #3
 (set-logic ALL)
@@ -91,6 +91,6 @@
 (declare-const v_Find_i_loop Int)
 (declare-const v_Find_s (Array Int Int))
 (declare-const v_Find_s_len Int)
-(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0)))) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (not (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0))))))
+(assert (and (and (<= (- 2147483648) v_Find_i_loop) (<= v_Find_i_loop 2147483647)) (>= v_Find_s_len 0) (<= v_Find_s_len 2147483647) (and (<= 0 v_Find_i_loop) (<= v_Find_i_loop v_Find_s_len)) (forall ((q_2 Int)) (! (=> (and (<= 0 q_2) (< q_2 v_Find_i_loop)) (not (= (select v_Find_s q_2) 0))) :qid first_zero.Find.L18/spec/1)) (=> (< v_Find_i_loop v_Find_s_len) (and (<= 0 (select v_Find_s v_Find_i_loop)) (<= (select v_Find_s v_Find_i_loop) 255))) (not (and (< v_Find_i_loop v_Find_s_len) (not (= (select v_Find_s v_Find_i_loop) 0))))))
 (assert (not (or (not (< v_Find_i_loop v_Find_s_len)) (= (select v_Find_s v_Find_i_loop) 0))))
 (check-sat)

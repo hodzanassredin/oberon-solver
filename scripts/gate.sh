@@ -335,7 +335,8 @@ cmp -s "$G/for_bound/ModifyBoundCp.txt" "$T/for_bound/ModifyBoundCp.txt" && echo
 # --- аксиомы COUNT (Smt.CountPreamble) доказаны в Lean: lean/CountAxioms.lean -------
 section "count axioms"
 "$OBV" verify tests/wirth_ads/PermSpec.obn --smt 2>/dev/null \
-	| grep -E '^\((declare-fun cnt_arr |assert \(forall \(\(a \(Array Int Int\)\).*cnt_arr)' | LC_ALL=C sort -u >"$T/count_preamble.smt2"
+	| grep -E '^\((declare-fun cnt_arr |assert \(forall \(\(a \(Array Int Int\)\).*cnt_arr)' \
+	| sed -E 's/ :qid ax\.cnt_arr\/[0-9]+\)/)/' | LC_ALL=C sort -u >"$T/count_preamble.smt2"	# :qid (TASK.md 13.7) — только имя
 if cmp -s lean/count_preamble.smt2 "$T/count_preamble.smt2"; then echo "preamble: ok"
 else diff lean/count_preamble.smt2 "$T/count_preamble.smt2" | head; bad "count axioms: emitted preamble != lean/count_preamble.smt2"; fi
 while IFS= read -r line; do

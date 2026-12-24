@@ -170,6 +170,6 @@
 (declare-const v_Copy_dst_len Int)
 (declare-const v_Copy_src (Array Int Int))
 (declare-const v_Copy_src_len Int)
-(assert (and (>= v_Copy_dst_len 0) (>= v_Copy_src_len 0) (<= v_Copy_src_len 16) (forall ((q_1 Int)) (= (select v_Copy_copy q_1) (ite (and (<= 0 q_1) (< q_1 v_Copy_src_len)) (select v_Copy_src q_1) (select v_Copy_a q_1))))))
+(assert (and (>= v_Copy_dst_len 0) (>= v_Copy_src_len 0) (<= v_Copy_src_len 16) (forall ((q_1 Int)) (! (= (select v_Copy_copy q_1) (ite (and (<= 0 q_1) (< q_1 v_Copy_src_len)) (select v_Copy_src q_1) (select v_Copy_a q_1))) :qid strings.Copy.L54/spec/1))))
 (assert (not (<= v_Copy_src_len 16)))
 (check-sat)
