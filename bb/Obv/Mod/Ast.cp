@@ -117,7 +117,8 @@ MODULE ObvAst;
 
 		Contract* = POINTER TO RECORD
 			requires*, ensures*, summaryEnsures*, inferredEnsures*: List;
-			helperEquivalence*: Expr
+			helperEquivalence*: Expr;
+			modular*: BOOLEAN	(** слой «calls: contract»: вызовы в --safety — по контракту, не встраиванием *)
 		END;
 
 	(* List *)

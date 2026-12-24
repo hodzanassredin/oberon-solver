@@ -1036,7 +1036,7 @@ MODULE ObvSemCore;
 
 	PROCEDURE ClauseHead (IN s: ARRAY OF CHAR; OUT kw: ARRAY OF CHAR; OUT rest: INTEGER): BOOLEAN;
 	(* _CLAUSE_RE на строке без краевых пробелов: kw — нормализованное слово, rest — начало хвоста *)
-		CONST words = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|reads|invariant|function|definition|axiom|lemma|";
+		CONST words = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|reads|invariant|calls|function|definition|axiom|lemma|";
 		VAR w: ARRAY 32 OF CHAR; i, k, n: INTEGER; ws: ARRAY 256 OF CHAR;
 	BEGIN
 		ws := words; k := 0;
@@ -1377,7 +1377,10 @@ MODULE ObvSemCore;
 			clauses := SplitAnnotation(blk); IF ~T.Ok() THEN RETURN c END;
 			FOR j := 0 TO clauses.len - 1 DO
 				cl := clauses.Get(j)(RawClause);
-				IF (cl.keyword^ # "function") & (cl.keyword^ # "definition") THEN
+				IF cl.keyword^ = "calls" THEN
+					IF cl.text^ # "contract" THEN T.FailS("calls clause: only 'calls: contract' is supported", cl.line, blk.col); RETURN c END;
+					c.modular := TRUE
+				ELSIF (cl.keyword^ # "function") & (cl.keyword^ # "definition") THEN
 					IF (cl.keyword^ # "requires") & (cl.keyword^ # "ensures") THEN
 						T.FailB(Msg("annotation keyword ", cl.keyword, " is not supported in the Phase-1 prototype"), cl.line, blk.col);
 						RETURN c

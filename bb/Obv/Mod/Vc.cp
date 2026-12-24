@@ -70,7 +70,9 @@ MODULE ObvVc;
 			leaf, sort: Map;	(* ключ -> T.Type, T.Name *)
 			keys: Map;	(* "tid|path" -> T.Name(ключ) *)
 			imported: Map;
-			hasHeap: BOOLEAN
+			hasHeap: BOOLEAN;
+			raw: A.List	(* записи P из SYSTEM.VAL(P, a) в теле процедур модуля (RawVis): запись в поле одной
+				из них забывает активные карты остальных (их объекты могут перекрываться в памяти) *)
 		END;
 
 		Frozen = POINTER TO RECORD (A.Expr) value: Value END;	(* FrozenExpr *)
@@ -179,6 +181,7 @@ MODULE ObvVc;
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
 		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
 		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
+		RawVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; out: A.List END;
 
 	VAR
 		unsupported: Str;
@@ -1209,6 +1212,39 @@ MODULE ObvVc;
 		END
 	END Leaves;
 
+	PROCEDURE (rv: RawVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	(* SYSTEM.VAL(P, a), P — имя типа POINTER TO RECORD (модуля или процедуры): запись P — «сырая» *)
+		VAR x: ANYPTR; t: T.Type; n: Str;
+	BEGIN
+		WITH e: A.CallExpr DO
+			IF (e.callee IS A.Field) & (e.callee(A.Field).base IS A.Ident) & (e.callee(A.Field).base(A.Ident).name^ = "SYSTEM")
+				& (e.callee(A.Field).name^ = "VAL") & (e.args.len = 2) & (e.args.Get(0) IS A.Ident) THEN
+				n := e.args.Get(0)(A.Ident).name; x := NIL;
+				IF rv.p # NIL THEN x := rv.p.types.Get(n^) END;
+				IF x = NIL THEN x := rv.m.types.Get(n^) END;
+				IF (x # NIL) & (x IS T.Pointer) THEN
+					t := x(T.Pointer).target;
+					IF (t # NIL) & (t IS T.Record) & ~Contains(rv.out, t) THEN rv.out.Add(t) END
+				END
+			END
+		ELSE
+		END
+	END Visit;
+
+	PROCEDURE RawRecords (m: Sm.ModuleInfo): A.List;
+		VAR rv: RawVis; i: INTEGER; kk: ObvMap.Key; x: ANYPTR; n: LONGINT;
+	BEGIN
+		NEW(rv); rv.m := m; rv.out := A.NewList();
+		IF cpDialect THEN
+			FOR i := 0 TO m.procs.Slots() - 1 DO
+				IF m.procs.At(i, kk, x, n) & ~x(C.ProcInfo).isImported & (x(C.ProcInfo).body # NIL) THEN
+					rv.p := x(C.ProcInfo); ObvScopes.VisitStmtExprs(x(C.ProcInfo).body, rv)
+				END
+			END
+		END;
+		RETURN rv.out
+	END RawRecords;
+
 	PROCEDURE BuildLayout (m: Sm.ModuleInfo): Layout;
 		VAR l: Layout; seenOn, seenOff, recs, heap, hs, lt: A.List; i, j, k: INTEGER; kk: ObvMap.Key; x: ANYPTR; n: LONGINT;
 			p: C.ProcInfo; r, base: T.Record; changed: BOOLEAN; f: T.Field; lp: Names; key: Str; b: Builder;
@@ -1241,7 +1277,7 @@ MODULE ObvVc;
 		END;
 		NEW(l); l.records := recs.Copy(); SortByName(l.records);
 		l.keyList := A.NewNames(); l.leaf := ObvMap.New(); l.sort := ObvMap.New(); l.keys := ObvMap.New();
-		l.imported := ObvMap.New(); l.hasHeap := heap.len > 0;
+		l.imported := ObvMap.New(); l.hasHeap := heap.len > 0; l.raw := RawRecords(m);
 		l.allKeys := A.NewNames(); l.active := ObvMap.New(); l.lazy := cpDialect;
 		layout := l;
 		hs := heap.Copy(); SortByName(hs);
@@ -1537,6 +1573,33 @@ MODULE ObvVc;
 		RETURN (val IS Scalar) & (val.type IS T.Pointer) & (val.type(T.Pointer).arr # NIL)
 	END ArrayPtr;
 
+	PROCEDURE RawKey (r: T.Record; IN key: ARRAY OF CHAR): BOOLEAN;
+	(* key — ключ карты поля записи r: "$heap:<имя>#<id>." *)
+		VAR b: Builder; pre: Str; i: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add(heapPrefix); b.AddStr(r.name); b.Char("#"); b.Int(TypeId(r)); b.Char("."); pre := b.Done();
+		i := 0; WHILE (pre[i] # 0X) & (key[i] = pre[i]) DO INC(i) END;
+		RETURN pre[i] = 0X
+	END RawKey;
+
+	PROCEDURE (v: Verifier) ForgetOtherRaw (env: Map; decl: T.Record), NEW;
+	(* SYSTEM.VAL: объект другой «сырой» записи может лежать по перекрывающимся адресам — запись в поле decl
+		делает активные карты остальных сырых записей неизвестными (свежие константы) *)
+		VAR i, j: INTEGER; r: T.Record; key: Str; hm: HeapVal;
+	BEGIN
+		FOR i := 0 TO layout.raw.len - 1 DO
+			r := layout.raw.Get(i)(T.Record);
+			IF r # decl THEN
+				FOR j := 0 TO layout.keyList.len - 1 DO
+					key := layout.keyList.Get(j);
+					IF RawKey(r, key^) & env.Has(key^) THEN
+						hm := HeapMap(env, key); env.Put(key^, NewHeap(v.b.Declare("rawheap", hm.sort^), hm.sort))
+					END
+				END
+			END
+		END
+	END ForgetOtherRaw;
+
 	PROCEDURE (v: Verifier) HeapStorePath (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str; val: Value), NEW;
 		VAR fl: A.List; i: INTEGER; f: T.Field; key: Str; hm: HeapVal; b: Builder;
 	BEGIN
@@ -1563,7 +1626,8 @@ MODULE ObvVc;
 		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN END;
 		hm := HeapMap(env, key);
 		b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.AddStr(TermOf(val)); b.Char(")");
-		env.Put(key^, NewHeap(b.Done(), hm.sort))
+		env.Put(key^, NewHeap(b.Done(), hm.sort));
+		IF Contains(layout.raw, decl) THEN v.ForgetOtherRaw(env, decl) END
 	END HeapStorePath;
 
 	PROCEDURE (v: Verifier) HeapStoreField (env: Map; r: T.Record; name: Str; addr: Str; val: Value; line, col: INTEGER), NEW;
@@ -3241,6 +3305,13 @@ MODULE ObvVc;
 			Fail("SYSTEM.VAL(BOOLEAN, ...) requires a BOOLEAN or INTEGER argument", line, col); RETURN Dummy()
 		END;
 		IF ValueMatches(target, val) THEN RETURN val END;
+		IF cpDialect & (target IS T.Pointer) & (target(T.Pointer).target IS T.Record) & ((Kind(val) = T.int) OR (val.type IS T.Pointer)) THEN
+			(* SYSTEM.VAL(P, a), P = POINTER TO RECORD: объект типа P по адресу a (поля — карты кучи P; см. RawStore) *)
+			RETURN NewScalar(val(Scalar).term, target)
+		END;
+		IF cpDialect & T.IsPrimKind(target, T.int) & (val IS Scalar) & (val.type IS T.Pointer) THEN
+			RETURN NewScalar(val(Scalar).term, target)	(* SYSTEM.VAL(LONGINT, p): адрес = терм указателя *)
+		END;
 		Fail("unsupported SYSTEM.VAL conversion", line, col); RETURN Dummy()
 	END ConvertSystemValue;
 
@@ -4080,7 +4151,7 @@ MODULE ObvVc;
 			END
 		END;
 		IF Sm.OnHeap(v.m, v.p, target) THEN
-			IF cpDialect & (v.m.ghostOwners.len = 0) & v.HeapTargetKeys(target, out) THEN RETURN END;
+			IF cpDialect & (v.m.ghostOwners.len = 0) & (layout.raw.len < 2) & v.HeapTargetKeys(target, out) THEN RETURN END;
 			hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END;
 			RETURN
 		END;
@@ -6284,7 +6355,7 @@ MODULE ObvVc;
 		FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN pre.Put(shared.Get(i)^, x) END END;
 		b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line); b.Add(" not inlined (");
 		b.Add(why); b.Char(")");
-		sel := v.b.NewAbstraction(b.Done()^); st.asm.Add(sel);
+		IF ~callee.contract.modular THEN sel := v.b.NewAbstraction(b.Done()^); st.asm.Add(sel) END;	(* «calls: contract»: вердикт относительно контракта, не «неизвестно» *)
 		names := C.SortedKeys(callee.modified);
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i); x := st.env.Get(name^);
@@ -6376,6 +6447,9 @@ MODULE ObvVc;
 			END
 		END;
 		wrapper := NewState(env, asm);
+		IF callee.contract.modular & (callee.parent = NIL) THEN	(* слой: «calls: contract» — вызов по контракту (тело проверяется отдельно) *)
+			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, "calls: contract")
+		END;
 		IF v.InStack(callee.name) OR (v.inlineStack.len >= maxInlineDepth) THEN
 			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, "recursion or depth limit")
 		END;
@@ -7063,7 +7137,7 @@ MODULE ObvVc;
 		VAR r: A.Contract;
 	BEGIN
 		r := C.NewContract(); r.requires := c.requires.Copy(); r.ensures := c.ensures.Copy();
-		r.summaryEnsures := c.summaryEnsures.Copy(); r.helperEquivalence := c.helperEquivalence;
+		r.summaryEnsures := c.summaryEnsures.Copy(); r.helperEquivalence := c.helperEquivalence; r.modular := c.modular;
 		IF c.inferredEnsures # NIL THEN r.inferredEnsures := c.inferredEnsures.Copy() ELSE r.inferredEnsures := A.NewList() END;
 		RETURN r
 	END CopyContract;
