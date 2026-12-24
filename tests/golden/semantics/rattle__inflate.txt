@@ -1,18 +1,7 @@
 module Inflate
 const MaxIn: INTEGER = 16777216
 const MaxBit: INTEGER = 1073741824
-proc Msb [exported] [entry] [helper]
-  param in: ARRAY OF CHAR
-  param p: INTEGER
-  param n: INTEGER
-  param acc: INTEGER
-  result: INTEGER
-  local q: INTEGER
-  local k: INTEGER
-  local a: INTEGER
-  modifies: 
-  loop WHILE 33:3 invariants 1 decreases k
-    assert 35:5 loop invariant
+const M: INTEGER = 65521
 proc DecodeLit [exported] [entry]
   param in: ARRAY OF CHAR
   param VAR pos: INTEGER
@@ -25,20 +14,20 @@ proc DecodeLit [exported] [entry]
   requires: (((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn))
   ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
   ensures: (ok -> (((len = (pos - old(pos))) & (7 <= len)) & (len <= 9)))
-  ensures: (ok -> (code = Msb(in, old(pos), len, 0)))
+  ensures: (ok -> (code = MsbR(in, old(pos), len, 0)))
   ensures: (ok -> ((0 <= sym) & (sym <= 287)))
   ensures: ((ok & (sym <= 143)) -> ((len = 8) & (code = (sym + 48))))
   ensures: (((ok & (144 <= sym)) & (sym <= 255)) -> ((len = 9) & (code = (sym + 256))))
   ensures: (((ok & (256 <= sym)) & (sym <= 279)) -> ((len = 7) & (code = (sym - 256))))
   ensures: ((ok & (280 <= sym)) -> ((len = 8) & (code = (sym - 88))))
   modifies: 
-  loop WHILE 61:3 invariants 6 decreases (9 - len)
-    assert 63:5 loop invariant
-    assert 64:5 loop invariant
-    assert 65:5 loop invariant
-    assert 70:5 loop invariant
-    assert 71:5 loop invariant
-    assert 72:5 loop invariant
+  loop WHILE 75:3 invariants 6 decreases (9 - len)
+    assert 80:5 loop invariant
+    assert 81:5 loop invariant
+    assert 82:5 loop invariant
+    ghost invariant ((len > 7) OR (MsbR(in, pos, (7 - len), code) = MsbR(in, p0, 7, 0)))
+    ghost invariant ((len > 8) OR (MsbR(in, pos, (8 - len), code) = MsbR(in, p0, 8, 0)))
+    ghost invariant (MsbR(in, pos, (9 - len), code) = MsbR(in, p0, 9, 0))
 proc GetBits [exported] [entry]
   param in: ARRAY OF CHAR
   param VAR pos: INTEGER
@@ -51,11 +40,13 @@ proc GetBits [exported] [entry]
   requires: (((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= n)) & (n <= 13))
   ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
   ensures: (ok -> (pos = (old(pos) + n)))
+  ensures: (ok -> (v = LsbR(in, old(pos), n)))
   ensures: ((0 <= v) & (v < 8192))
   modifies: 
-  loop WHILE 98:3 invariants 2 decreases (n - k)
-    assert 100:5 loop invariant
-    assert 101:5 loop invariant
+  loop WHILE 113:3 invariants 3 decreases (n - k)
+    assert 116:5 loop invariant
+    assert 117:5 loop invariant
+    ghost invariant ((v = LsbR(in, p0, k)) & (w = Pow2R(k)))
 proc LengthBase [exported] [entry]
   param s: INTEGER
   result: INTEGER
@@ -96,29 +87,152 @@ proc CopyBack [exported] [entry]
   ensures: (FORALL k: ((old(outLen) <= k) & (k < outLen)) -> (out[k] = out[(k - dist)]))
   ensures: (FORALL k: ((0 <= k) & (k < old(outLen))) -> (out[k] = old(out[k])))
   modifies: 
-  loop WHILE 173:3 invariants 3 decreases (len - i)
-    assert 177:5 loop invariant
+  loop WHILE 189:3 invariants 3 decreases (len - i)
+    assert 193:5 loop invariant
     ghost invariant (FORALL k: ((start <= k) & (k < outLen)) -> (out[k] = out[(k - dist)]))
     ghost invariant (FORALL k: ((0 <= k) & (k < start)) -> (out[k] = old(out[k])))
+proc Bits [exported] [entry]
+  param in: ARRAY OF CHAR
+  param VAR pos: INTEGER
+  param n: INTEGER
+  param VAR v: INTEGER
+  param VAR ok: BOOLEAN
+  requires: (((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= n)) & (n <= 13))
+  ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
+  ensures: (ok -> (pos = (old(pos) + n)))
+  ensures: ((0 <= v) & (v < 8192))
+  modifies: 
+proc NextSym [exported] [entry]
+  param in: ARRAY OF CHAR
+  param VAR pos: INTEGER
+  param VAR sym: INTEGER
+  param VAR ok: BOOLEAN
+  local code: INTEGER
+  local len: INTEGER
+  requires: (((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn))
+  ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
+  ensures: (ok -> ((((old(pos) + 7) <= pos) & (0 <= sym)) & (sym <= 287)))
+  modifies: 
+proc FixedBlock [exported] [entry]
+  param in: ARRAY OF CHAR
+  param VAR pos: INTEGER
+  param VAR out: ARRAY OF CHAR
+  param VAR outLen: INTEGER
+  param VAR ok: BOOLEAN
+  local sym: INTEGER
+  local live: INTEGER
+  local extra: INTEGER
+  local length: INTEGER
+  local d: INTEGER
+  local dist: INTEGER
+  requires: (((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= outLen)) & (outLen <= LEN(out)))
+  ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
+  ensures: ((old(outLen) <= outLen) & (outLen <= LEN(out)))
+  ensures: (ok -> (old(pos) < pos))
+  modifies: 
+  loop WHILE 233:3 invariants 4 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
+    assert 238:5 loop invariant
+    ghost invariant (old(pos) <= pos)
+    ghost invariant ((((live = 1) & (pos = old(pos))) OR (old(pos) < pos)) OR (~(ok)))
+    ghost invariant (old(outLen) <= outLen)
+proc StoredBlock [exported] [entry]
+  param in: ARRAY OF CHAR
+  param VAR pos: INTEGER
+  param VAR out: ARRAY OF CHAR
+  param VAR outLen: INTEGER
+  param VAR ok: BOOLEAN
+  local b: INTEGER
+  local n: INTEGER
+  local nn: INTEGER
+  local i: INTEGER
+  local start: INTEGER
+  requires: (((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= outLen)) & (outLen <= LEN(out)))
+  ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
+  ensures: ((old(outLen) <= outLen) & (outLen <= LEN(out)))
+  ensures: (ok -> ((((old(pos) + 7) DIV 8) + 4) <= LEN(in)))
+  ensures: (ok -> (outLen = ((old(outLen) + ORD(in[((old(pos) + 7) DIV 8)])) + (256 * ORD(in[(((old(pos) + 7) DIV 8) + 1)])))))
+  ensures: (ok -> ((ORD(in[(((old(pos) + 7) DIV 8) + 2)]) + (256 * ORD(in[(((old(pos) + 7) DIV 8) + 3)]))) = (65535 - (outLen - old(outLen)))))
+  ensures: (ok -> (pos = (8 * (((((old(pos) + 7) DIV 8) + 4) + outLen) - old(outLen)))))
+  ensures: (ok -> (FORALL k: ((old(outLen) <= k) & (k < outLen)) -> (out[k] = in[(((((old(pos) + 7) DIV 8) + 4) + k) - old(outLen))])))
+  ensures: (FORALL k: ((0 <= k) & (k < old(outLen))) -> (out[k] = old(out[k])))
+  modifies: 
+  loop WHILE 295:5 invariants 3 decreases (n - i)
+    assert 299:7 loop invariant
+    ghost invariant (FORALL k: ((start <= k) & (k < outLen)) -> (out[k] = in[(((b + 4) + k) - start)]))
+    ghost invariant (FORALL k: ((0 <= k) & (k < start)) -> (out[k] = old(out[k])))
+proc InflateRaw [exported] [entry]
+  param in: ARRAY OF CHAR
+  param VAR pos: INTEGER
+  param VAR out: ARRAY OF CHAR
+  param VAR outLen: INTEGER
+  param VAR ok: BOOLEAN
+  local hdr: INTEGER
+  local live: INTEGER
+  requires: (((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= outLen)) & (outLen <= LEN(out)))
+  ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
+  ensures: ((old(outLen) <= outLen) & (outLen <= LEN(out)))
+  modifies: 
+  loop WHILE 318:3 invariants 3 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
+    assert 322:5 loop invariant
+    ghost invariant (old(pos) <= pos)
+    ghost invariant (old(outLen) <= outLen)
 proc Inflate [exported] [entry]
   param in: ARRAY OF CHAR
   param VAR out: ARRAY OF CHAR
   param VAR outLen: INTEGER
   param VAR ok: BOOLEAN
   local pos: INTEGER
-  local sym: INTEGER
-  local code: INTEGER
-  local len: INTEGER
-  local live: INTEGER
-  local hdr: INTEGER
-  local extra: INTEGER
-  local length: INTEGER
-  local d: INTEGER
-  local dist: INTEGER
   requires: ((1 <= LEN(in)) & (LEN(in) <= MaxIn))
   ensures: ((0 <= outLen) & (outLen <= LEN(out)))
   modifies: 
-  loop WHILE 195:3 invariants 1 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
-    assert 197:5 loop invariant
-spec function Msb helper(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER; acc: INTEGER): INTEGER
-  derived: Msb(in, p, n, acc) = Msb$loop(in, acc, p, n); Msb$loop(in, a, q, k) = IF ((((((k > 0) & (0 <= q)) & (q < MaxBit)) & ((q DIV 8) < LEN(in))) & (0 <= a)) & (a < MaxBit)) THEN Msb$loop(in, ((a * 2) + ORD(ODD(ASR(ORD(in[(q DIV 8)]), (q MOD 8))))), (q + 1), (k - 1)) ELSE a
+proc ZlibHeaderOk [exported] [entry]
+  param in: ARRAY OF CHAR
+  result: BOOLEAN
+  local r: BOOLEAN
+  ensures: (result = (((((LEN(in) >= 2) & ((ORD(in[0]) MOD 16) = 8)) & ((ORD(in[0]) DIV 16) <= 7)) & (((ORD(in[1]) DIV 32) MOD 2) = 0)) & ((((ORD(in[0]) * 256) + ORD(in[1])) MOD 31) = 0)))
+  modifies: 
+proc Adler [exported] [entry]
+  param out: ARRAY OF CHAR
+  param n: INTEGER
+  param VAR a: INTEGER
+  param VAR b: INTEGER
+  local i: INTEGER
+  requires: ((0 <= n) & (n <= LEN(out)))
+  ensures: ((a = SA(out, n)) & (b = SB(out, n)))
+  ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
+  modifies: 
+  loop WHILE 369:3 invariants 2 decreases (n - i)
+    assert 372:5 loop invariant
+    ghost invariant ((a = SA(out, i)) & (b = SB(out, i)))
+proc Zlib [exported] [entry]
+  param in: ARRAY OF CHAR
+  param VAR out: ARRAY OF CHAR
+  param VAR outLen: INTEGER
+  param VAR ok: BOOLEAN
+  local pos: INTEGER
+  local p: INTEGER
+  local a: INTEGER
+  local b: INTEGER
+  requires: (LEN(in) <= MaxIn)
+  ensures: ((0 <= outLen) & (outLen <= LEN(out)))
+  ensures: (ok -> ZlibHeaderSpec(in))
+  modifies: 
+spec function BitR ghost(in: ARRAY OF CHAR; q: INTEGER): INTEGER
+  body: ORD(ODD(ASR(ORD(in[(q DIV 8)]), (q MOD 8))))
+spec function MsbR ghost(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER; acc: INTEGER): INTEGER
+  body: ITE((n <= 0), acc, MsbR(in, (p + 1), (n - 1), ((acc * 2) + BitR(in, p))))
+  measure: n [recursive]
+spec function LsbR ghost(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER): INTEGER
+  body: ITE((n <= 0), 0, (LsbR(in, p, (n - 1)) + ITE((BitR(in, ((p + n) - 1)) = 1), Pow2R((n - 1)), 0)))
+  measure: n [recursive]
+spec function Pow2R ghost(k: INTEGER): INTEGER
+  body: ITE((k <= 0), 1, (2 * Pow2R((k - 1))))
+  measure: k [recursive]
+spec function SA ghost(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+  body: ITE(((n <= 0) OR (n > LEN(s))), 1, ((SA(s, (n - 1)) + ORD(s[(n - 1)])) MOD M))
+  measure: n [recursive]
+spec function SB ghost(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+  body: ITE(((n <= 0) OR (n > LEN(s))), 0, ((SB(s, (n - 1)) + SA(s, n)) MOD M))
+  measure: n [recursive]
+spec function ZlibHeaderSpec ghost(in: ARRAY OF CHAR): BOOLEAN
+  body: (((((LEN(in) >= 2) & ((ORD(in[0]) MOD 16) = 8)) & ((ORD(in[0]) DIV 16) <= 7)) & (((ORD(in[1]) DIV 32) MOD 2) = 0)) & ((((ORD(in[0]) * 256) + ORD(in[1])) MOD 31) = 0))

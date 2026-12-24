@@ -2,7 +2,7 @@ MODULE InflateBad;
 
 (* BROKEN TWIN of inflate.obn: the distance of a match is not checked against the
    output written so far, so a back-reference may point before the start.
-   The verifier must reject it (tests/test_rattle.py). *)
+   The verifier must reject it. *)
 
 (* Inflate of one fixed-Huffman DEFLATE block (RFC 1951, 3.2.3, 3.2.5,
    3.2.6), after Rattle's examples/zlib/format/src/deflate.rt (symbols,
@@ -20,29 +20,43 @@ MODULE InflateBad;
      its code; CopyBack: the copied bytes); the whole-stream equality with
      Rattle's twin.symbols parser is not.
 
-   Msb is the specification twin of "the next n bits as a Huffman code"
-   (most significant bit first), written as an Oberon-07 fold. *)
+   MsbR ("the next n bits as a Huffman code", most significant bit first)
+   and LsbR (extra bits, least significant first) are recursive
+   specification functions (TASK.md 10.2, 10.3), no longer code twins. *)
 
 CONST
   MaxIn = 16777216;      (* input bytes; 8 * MaxIn bits fit an INTEGER *)
   MaxBit = 1073741824;   (* 2^30 *)
+  M = 65521;             (* Adler-32 modulus *)
 
-(* acc followed by the n bits from bit position p, first bit most
-   significant.  The guard keeps the fold inside the input and away from
-   overflow. *)
-PROCEDURE Msb*(in: ARRAY OF CHAR; p, n, acc: INTEGER): INTEGER;
-VAR q, k, a: INTEGER;
-BEGIN
-  q := p; k := n; a := acc;
-  WHILE (k > 0) & (0 <= q) & (q < MaxBit) & (q DIV 8 < LEN(in)) & (0 <= a) & (a < MaxBit) DO
-    (*@ decreases: k *)
-    ASSERT(TRUE);
-    a := a * 2 + ORD(ODD(ASR(ORD(in[q DIV 8]), q MOD 8)));
-    q := q + 1;
-    k := k - 1
-  END
-  RETURN a
-END Msb;
+(* The specification of the bit stream (TASK.md 10.3), recursive
+   specification functions (10.2) on mathematical integers:
+     BitR(in, q)          bit q of the stream: bit q MOD 8 of byte q DIV 8,
+                          least significant first (RFC 1951, 3.1.1)
+     MsbR(in, p, n, acc)  acc followed by the n bits from position p, first
+                          bit most significant (a Huffman code, 3.1.1)
+     LsbR(in, p, n)       the n bits from position p as a number, first bit
+                          least significant (extra bits, header fields) *)
+
+(*@ function: BitR(in: ARRAY OF CHAR; q: INTEGER): INTEGER
+    definition: BitR(in, q) = ORD(ODD(ASR(ORD(in[q DIV 8]), q MOD 8)))
+    function: MsbR(in: ARRAY OF CHAR; p, n, acc: INTEGER): INTEGER
+    definition: MsbR(in, p, n, acc) = ITE(n <= 0, acc, MsbR(in, p + 1, n - 1, acc * 2 + BitR(in, p)))
+    measure: MsbR(in, p, n, acc) = n
+    function: LsbR(in: ARRAY OF CHAR; p, n: INTEGER): INTEGER
+    definition: LsbR(in, p, n) = ITE(n <= 0, 0, LsbR(in, p, n - 1) + ITE(BitR(in, p + n - 1) = 1, Pow2R(n - 1), 0))
+    measure: LsbR(in, p, n) = n
+    function: Pow2R(k: INTEGER): INTEGER
+    definition: Pow2R(k) = ITE(k <= 0, 1, 2 * Pow2R(k - 1))
+    measure: Pow2R(k) = k
+    function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
+    measure: SA(s, n) = n
+    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
+    measure: SB(s, n) = n
+    function: ZlibHeaderSpec(in: ARRAY OF CHAR): BOOLEAN
+    definition: ZlibHeaderSpec(in) = (LEN(in) >= 2) & (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7) & (ORD(in[1]) DIV 32 MOD 2 = 0) & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0) *)
 
 (* One symbol of the fixed literal/length code (RFC 1951, 3.2.6):
      0 - 143   8 bits  00110000 - 10111111
@@ -53,7 +67,7 @@ PROCEDURE DecodeLit*(in: ARRAY OF CHAR; VAR pos, sym, code, len: INTEGER; VAR ok
 (*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn)
     ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
     ensures: ok -> (len = pos - old pos) & (7 <= len) & (len <= 9)
-    ensures: ok -> (code = Msb(in, old pos, len, 0))
+    ensures: ok -> (code = MsbR(in, old pos, len, 0))
     ensures: ok -> (0 <= sym) & (sym <= 287)
     ensures: ok & (sym <= 143) -> (len = 8) & (code = sym + 48)
     ensures: ok & (144 <= sym) & (sym <= 255) -> (len = 9) & (code = sym + 256)
@@ -63,7 +77,10 @@ VAR p0: INTEGER; found: BOOLEAN;
 BEGIN
   p0 := pos; len := 0; code := 0; found := FALSE; sym := 0;
   WHILE ~found & (len < 9) & (pos < 8 * LEN(in)) DO
-    (*@ decreases: 9 - len *)
+    (*@ decreases: 9 - len
+        invariant: (len > 7) OR (MsbR(in, pos, 7 - len, code) = MsbR(in, p0, 7, 0))
+        invariant: (len > 8) OR (MsbR(in, pos, 8 - len, code) = MsbR(in, p0, 8, 0))
+        invariant: MsbR(in, pos, 9 - len, code) = MsbR(in, p0, 9, 0) *)
     ASSERT((0 <= len) & (len <= 9) & (pos = p0 + len) & (pos <= 8 * LEN(in)));
     ASSERT((0 <= code) & (code < LSL(1, len)));
     ASSERT(~found OR (7 <= len) & (0 <= sym) & (sym <= 287)
@@ -71,9 +88,6 @@ BEGIN
       & ((sym < 144) OR (sym > 255) OR (len = 9) & (code = sym + 256))
       & ((sym < 256) OR (sym > 279) OR (len = 7) & (code = sym - 256))
       & ((sym < 280) OR (len = 8) & (code = sym - 88)));
-    ASSERT((len > 7) OR (Msb(in, pos, 7 - len, code) = Msb(in, p0, 7, 0)));
-    ASSERT((len > 8) OR (Msb(in, pos, 8 - len, code) = Msb(in, p0, 8, 0)));
-    ASSERT(Msb(in, pos, 9 - len, code) = Msb(in, p0, 9, 0));
     code := code * 2 + ORD(ODD(ASR(ORD(in[pos DIV 8]), pos MOD 8)));
     pos := pos + 1;
     len := len + 1;
@@ -95,12 +109,14 @@ PROCEDURE GetBits*(in: ARRAY OF CHAR; VAR pos: INTEGER; n: INTEGER; VAR v: INTEG
 (*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13)
     ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
     ensures: ok -> (pos = old pos + n)
+    ensures: ok -> (v = LsbR(in, old pos, n))
     ensures: (0 <= v) & (v < 8192) *)
 VAR k, w, p0: INTEGER;
 BEGIN
   k := 0; v := 0; w := 1; p0 := pos;
   WHILE (k < n) & (pos < 8 * LEN(in)) DO
-    (*@ decreases: n - k *)
+    (*@ decreases: n - k
+        invariant: (v = LsbR(in, p0, k)) & (w = Pow2R(k)) *)
     ASSERT((0 <= k) & (k <= n) & (pos <= 8 * LEN(in)) & (pos = p0 + k));
     ASSERT((w = LSL(1, k)) & (0 <= v) & (v < w));
     IF ODD(ASR(ORD(in[pos DIV 8]), pos MOD 8)) THEN v := v + w END;
@@ -185,21 +201,46 @@ BEGIN
   END
 END CopyBack;
 
-(* Inflate one final fixed-Huffman block: header bits BFINAL = 1,
-   BTYPE = 01, then symbols up to the end-of-block symbol 256. *)
-PROCEDURE Inflate*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (1 <= LEN(in)) & (LEN(in) <= MaxIn)
-    ensures: (0 <= outLen) & (outLen <= LEN(out)) *)
-VAR pos, sym, code, len, live, hdr, extra, length, d, dist: INTEGER;
+(* NextSym and Bits are DecodeLit and GetBits without the bit-level
+   results: the block loops need only the symbol and the range of a value,
+   and keeping MsbR/LsbR (recursive functions) out of their context lets Z3
+   find counterexamples there (inflate_bad.obn); otherwise it gives up
+   with UNKNOWN. *)
+PROCEDURE Bits*(in: ARRAY OF CHAR; VAR pos: INTEGER; n: INTEGER; VAR v: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13)
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: ok -> (pos = old pos + n)
+    ensures: (0 <= v) & (v < 8192) *)
 BEGIN
-  pos := 0; outLen := 0;
-  GetBits(in, pos, 3, hdr, ok);
-  ok := ok & (hdr = 3);
-  IF ok THEN live := 1 ELSE live := 0 END;
+  GetBits(in, pos, n, v, ok)
+END Bits;
+
+PROCEDURE NextSym*(in: ARRAY OF CHAR; VAR pos, sym: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn)
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: ok -> (old pos + 7 <= pos) & (0 <= sym) & (sym <= 287) *)
+VAR code, len: INTEGER;
+BEGIN
+  DecodeLit(in, pos, sym, code, len, ok)
+END NextSym;
+
+(* The symbols of one fixed-Huffman block (BTYPE = 01), up to the
+   end-of-block symbol 256. *)
+PROCEDURE FixedBlock*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out))
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: (old outLen <= outLen) & (outLen <= LEN(out))
+    ensures: ok -> (old pos < pos) *)
+VAR sym, live, extra, length, d, dist: INTEGER;
+BEGIN
+  ok := TRUE; live := 1;
   WHILE live = 1 DO
-    (*@ decreases: 2 * (8 * LEN(in) - pos) + live *)
+    (*@ decreases: 2 * (8 * LEN(in) - pos) + live
+        invariant: old pos <= pos
+        invariant: (live = 1) & (pos = old pos) OR (old pos < pos) OR ~ok
+        invariant: old outLen <= outLen *)
     ASSERT((0 <= pos) & (pos <= 8 * LEN(in)) & (0 <= outLen) & (outLen <= LEN(out)));
-    DecodeLit(in, pos, sym, code, len, ok);
+    NextSym(in, pos, sym, ok);
     IF ~ok THEN
       live := 0
     ELSIF sym < 256 THEN
@@ -213,22 +254,154 @@ BEGIN
     ELSIF sym > 285 THEN
       ok := FALSE; live := 0
     ELSE
-      GetBits(in, pos, LengthExtra(sym), extra, ok);
+      Bits(in, pos, LengthExtra(sym), extra, ok);
       length := LengthBase(sym) + extra;
-      IF ok THEN GetBits(in, pos, 5, d, ok) END;
+      IF ok THEN Bits(in, pos, 5, d, ok) END;
       (* The fixed distance code is five bits, most significant first. *)
       IF ok THEN
         d := d MOD 2 * 16 + d DIV 2 MOD 2 * 8 + d DIV 4 MOD 2 * 4 + d DIV 8 MOD 2 * 2 + d DIV 16 MOD 2;
         ok := d <= 29
       END;
       IF ok THEN
-        GetBits(in, pos, DistExtra(d), extra, ok);
+        Bits(in, pos, DistExtra(d), extra, ok);
         dist := DistBase(d) + extra;
         ok := ok & (length <= LEN(out) - outLen)
       END;
       IF ok THEN CopyBack(out, outLen, length, dist) ELSE live := 0 END
     END
   END
+END FixedBlock;
+
+(* A stored block (BTYPE = 00, RFC 1951 3.2.4): skip to a byte boundary,
+   LEN and NLEN (two bytes each, least significant first, NLEN = ~LEN),
+   then LEN bytes copied unchanged. *)
+PROCEDURE StoredBlock*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out))
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: (old outLen <= outLen) & (outLen <= LEN(out))
+    ensures: ok -> ((old pos + 7) DIV 8 + 4 <= LEN(in))
+    ensures: ok -> (outLen = old outLen + ORD(in[(old pos + 7) DIV 8]) + 256 * ORD(in[(old pos + 7) DIV 8 + 1]))
+    ensures: ok -> (ORD(in[(old pos + 7) DIV 8 + 2]) + 256 * ORD(in[(old pos + 7) DIV 8 + 3]) = 65535 - (outLen - old outLen))
+    ensures: ok -> (pos = 8 * ((old pos + 7) DIV 8 + 4 + outLen - old outLen))
+    ensures: ok -> (FORALL k: (old outLen <= k) & (k < outLen) -> (out[k] = in[(old pos + 7) DIV 8 + 4 + k - old outLen]))
+    ensures: FORALL k: (0 <= k) & (k < old outLen) -> (out[k] = old out[k]) *)
+VAR b, n, nn, i, start: INTEGER;
+BEGIN
+  b := (pos + 7) DIV 8; start := outLen;
+  ok := b + 4 <= LEN(in);
+  IF ok THEN
+    n := ORD(in[b]) + 256 * ORD(in[b + 1]);
+    nn := ORD(in[b + 2]) + 256 * ORD(in[b + 3]);
+    ok := (nn = 65535 - n) & (n <= LEN(in) - b - 4) & (n <= LEN(out) - outLen)
+  END;
+  IF ok THEN
+    i := 0;
+    WHILE i < n DO
+      (*@ decreases: n - i
+          invariant: FORALL k: (start <= k) & (k < outLen) -> (out[k] = in[b + 4 + k - start])
+          invariant: FORALL k: (0 <= k) & (k < start) -> (out[k] = old out[k]) *)
+      ASSERT((0 <= i) & (i <= n) & (outLen = start + i));
+      out[outLen] := in[b + 4 + i];
+      outLen := outLen + 1;
+      i := i + 1
+    END;
+    pos := 8 * (b + 4 + n)
+  END
+END StoredBlock;
+
+(* Raw DEFLATE from bit position pos (RFC 1951, 3.2.3): blocks until the
+   one with BFINAL = 1.  Stored and fixed blocks are decoded; a dynamic
+   block (BTYPE = 10) is a decoding failure here (not ported). *)
+PROCEDURE InflateRaw*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out))
+    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
+    ensures: (old outLen <= outLen) & (outLen <= LEN(out)) *)
+VAR hdr, live: INTEGER;
+BEGIN
+  ok := TRUE; live := 1;
+  WHILE live = 1 DO
+    (*@ decreases: 2 * (8 * LEN(in) - pos) + live
+        invariant: old pos <= pos
+        invariant: old outLen <= outLen *)
+    ASSERT((0 <= pos) & (pos <= 8 * LEN(in)) & (0 <= outLen) & (outLen <= LEN(out)));
+    Bits(in, pos, 3, hdr, ok);
+    IF ~ok OR (hdr DIV 2 = 2) OR (hdr DIV 2 = 3) THEN
+      ok := FALSE; live := 0
+    ELSE
+      IF hdr DIV 2 = 0 THEN StoredBlock(in, pos, out, outLen, ok)
+      ELSE FixedBlock(in, pos, out, outLen, ok)
+      END;
+      IF ~ok OR (hdr MOD 2 = 1) THEN live := 0 END
+    END
+  END
+END InflateRaw;
+
+(* Raw DEFLATE from the start of in. *)
+PROCEDURE Inflate*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: (1 <= LEN(in)) & (LEN(in) <= MaxIn)
+    ensures: (0 <= outLen) & (outLen <= LEN(out)) *)
+VAR pos: INTEGER;
+BEGIN
+  pos := 0; outLen := 0;
+  InflateRaw(in, pos, out, outLen, ok)
 END Inflate;
+
+(* The zlib header (RFC 1950, 2.2): CM = 8, CINFO <= 7, no preset
+   dictionary, CMF * 256 + FLG a multiple of 31. *)
+PROCEDURE ZlibHeaderOk*(in: ARRAY OF CHAR): BOOLEAN;
+(*@ ensures: result = (LEN(in) >= 2) & (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7)
+      & (ORD(in[1]) DIV 32 MOD 2 = 0) & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0) *)
+VAR r: BOOLEAN;
+BEGIN
+  r := LEN(in) >= 2;
+  IF r THEN
+    r := (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7) & (ORD(in[1]) DIV 32 MOD 2 = 0)
+      & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0)
+  END
+  RETURN r
+END ZlibHeaderOk;
+
+(* Adler-32 of out[0 .. n - 1] (examples/rattle/adler32.obn, same
+   specification SA, SB over the prefix). *)
+PROCEDURE Adler*(out: ARRAY OF CHAR; n: INTEGER; VAR a, b: INTEGER);
+(*@ requires: (0 <= n) & (n <= LEN(out))
+    ensures: (a = SA(out, n)) & (b = SB(out, n))
+    ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
+VAR i: INTEGER;
+BEGIN
+  a := 1; b := 0; i := 0;
+  WHILE i < n DO
+    (*@ decreases: n - i
+        invariant: (a = SA(out, i)) & (b = SB(out, i)) *)
+    ASSERT((0 <= i) & (i <= n) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
+    a := (a + ORD(out[i])) MOD M;
+    b := (b + a) MOD M;
+    i := i + 1
+  END
+END Adler;
+
+(* A zlib stream (RFC 1950): header, raw DEFLATE, then the Adler-32 of
+   the output, most significant byte first, at the next byte boundary. *)
+PROCEDURE Zlib*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
+(*@ requires: LEN(in) <= MaxIn
+    ensures: (0 <= outLen) & (outLen <= LEN(out))
+    ensures: ok -> ZlibHeaderSpec(in) *)
+VAR pos, p, a, b: INTEGER;
+BEGIN
+  outLen := 0;
+  ok := ZlibHeaderOk(in);
+  IF ok THEN
+    pos := 16;
+    InflateRaw(in, pos, out, outLen, ok);
+    IF ok THEN
+      p := (pos + 7) DIV 8;
+      ok := p + 4 <= LEN(in);
+      IF ok THEN
+        Adler(out, outLen, a, b);
+        ok := (ORD(in[p]) * 256 + ORD(in[p + 1]) = b) & (ORD(in[p + 2]) * 256 + ORD(in[p + 3]) = a)
+      END
+    END
+  END
+END Zlib;
 
 END InflateBad.
