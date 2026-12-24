@@ -413,6 +413,7 @@ certify	examples__ring_invariant	examples/ring_invariant.obn
 certify	examples__system_memory	examples/system_memory.obn	
 certify	pure__bounded_buffer	examples/pure/bounded_buffer.obn	--pure
 certify	rattle__first_zero	examples/rattle/first_zero.obn	--check-overflow
+certify	rattle__adler32	examples/rattle/adler32.obn	--check-overflow
 bbcase	stages__text_broken	tests/bb_cases/text_broken.obn	
 bbcase	stages__ring_broken	tests/bb_cases/ring_broken.obn	
 bbcase	stages__scope_reach	tests/bb_cases/scope_reach.obn	
@@ -433,6 +434,8 @@ sema	lean__count_lemma	examples/lean/count_lemma.obn
 smt	lean__count_lemma	examples/lean/count_lemma.obn	
 sema	lean__count_lemma_bad	examples/lean/count_lemma_bad.obn	
 sema	lean__count_lemma_sorry	examples/lean/count_lemma_sorry.obn	
+print	lean__code_unique	examples/lean/code_unique.obn	
+sema	lean__code_unique	examples/lean/code_unique.obn	
 verdict	refsem__case_nomatch	tests/refsem/case_nomatch.obn	
 verdict	refsem__char_chr	tests/refsem/char_chr.obn	
 verdict	refsem__divmod_neg	tests/refsem/divmod_neg.obn	
@@ -454,3 +457,5 @@ verdict	formal__constructs	examples/formal/Constructs.cp	--dialect=cp
 sema	formal__sortperm	examples/formal/SortPerm.cp	--dialect=cp
 sema	formal__sortperm_bad	examples/formal/SortPermBad.cp	--dialect=cp
 sema	formal__ghost_bad	examples/formal/GhostBad.cp	--dialect=cp
+verdict	formal__adler32long	examples/formal/Adler32Long.cp	--dialect=cp --check-overflow
+verdict	formal__adler32long_bad	examples/formal/Adler32LongBad.cp	--dialect=cp --check-overflow

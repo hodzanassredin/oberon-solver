@@ -3,10 +3,12 @@ MODULE Adler32;
 (* Adler-32 (RFC 1950, 2.2 and 9), ported from Rattle's
    examples/zlib/format/src/adler32.rt.
 
-   SumA and SumB are the specification twin: Rattle's
-   "foldl step (1, 0) bytes", written as an ordinary Oberon-07 fold.  The
-   fold starts from an arbitrary state (i0, a0, b0), so "finishing the fold
-   from here gives the answer" can be stated as a loop invariant.
+   SA and SB are the specification: Rattle's "foldl step (1, 0) bytes" as
+   recursive specification functions over the prefix s[0 .. n - 1]
+   (TASK.md 10.2, 10.5), on mathematical integers:
+
+     SA(s, 0) = 1      SA(s, n) = (SA(s, n - 1) + ORD(s[n - 1])) MOD M
+     SB(s, 0) = 0      SB(s, n) = (SB(s, n - 1) + SA(s, n)) MOD M
 
    Simplification: Rattle returns s2 * 65536 + s1 as an unsigned 32-bit
    word.  That value does not fit a signed 32-bit INTEGER, so Checksum
@@ -14,48 +16,24 @@ MODULE Adler32;
 
 CONST M = 65521;
 
-(* First sum after folding s[i0 .. LEN(s) - 1] into the state (a0, b0). *)
-PROCEDURE SumA*(s: ARRAY OF CHAR; i0, a0, b0: INTEGER): INTEGER;
-VAR i, a, b: INTEGER;
-BEGIN
-  i := i0; a := a0 MOD M; b := b0 MOD M;
-  WHILE (0 <= i) & (i < LEN(s)) DO
-    (*@ decreases: LEN(s) - i *)
-    ASSERT((0 <= a) & (a < M) & (0 <= b) & (b < M));
-    a := (a + ORD(s[i])) MOD M;
-    b := (b + a) MOD M;
-    i := i + 1
-  END
-  RETURN a
-END SumA;
-
-(* Second sum, same fold. *)
-PROCEDURE SumB*(s: ARRAY OF CHAR; i0, a0, b0: INTEGER): INTEGER;
-VAR i, a, b: INTEGER;
-BEGIN
-  i := i0; a := a0 MOD M; b := b0 MOD M;
-  WHILE (0 <= i) & (i < LEN(s)) DO
-    (*@ decreases: LEN(s) - i *)
-    ASSERT((0 <= a) & (a < M) & (0 <= b) & (b < M));
-    a := (a + ORD(s[i])) MOD M;
-    b := (b + a) MOD M;
-    i := i + 1
-  END
-  RETURN b
-END SumB;
+(*@ function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
+    measure: SA(s, n) = n
+    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
+    measure: SB(s, n) = n *)
 
 PROCEDURE Checksum*(s: ARRAY OF CHAR; VAR a, b: INTEGER);
-(*@ ensures: a = SumA(s, 0, 1, 0)
-    ensures: b = SumB(s, 0, 1, 0)
+(*@ ensures: a = SA(s, LEN(s))
+    ensures: b = SB(s, LEN(s))
     ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 VAR i: INTEGER;
 BEGIN
   a := 1; b := 0; i := 0;
   WHILE i < LEN(s) DO
-    (*@ decreases: LEN(s) - i *)
+    (*@ decreases: LEN(s) - i
+        invariant: (a = SA(s, i)) & (b = SB(s, i)) *)
     ASSERT((0 <= i) & (i <= LEN(s)) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
-    ASSERT(SumA(s, i, a, b) = SumA(s, 0, 1, 0));
-    ASSERT(SumB(s, i, a, b) = SumB(s, 0, 1, 0));
     a := (a + ORD(s[i])) MOD M;
     b := (b + a) MOD M;
     i := i + 1
@@ -66,29 +44,29 @@ END Checksum;
    the sums are reduced only once per block of Block bytes.  The proof
    shows that no sum leaves the signed 32-bit range inside a block and that
    the result is still the per-byte fold.  Block = 2048 keeps
-   b <= (M - 1) + Block * (M - 1 + 255 * Block) < 2^31. *)
+   b <= (M - 1) + Block * (M - 1 + 255 * Block) < 2^31.  Rattle's block of
+   4096 needs 64-bit sums: examples/formal/Adler32Long.cp (LONGINT); the
+   signed 32-bit twin with Block = 4096 is adler32_block_bad.obn. *)
 PROCEDURE ChecksumBlocked*(s: ARRAY OF CHAR; VAR a, b: INTEGER);
-(*@ ensures: a = SumA(s, 0, 1, 0)
-    ensures: b = SumB(s, 0, 1, 0)
+(*@ ensures: a = SA(s, LEN(s))
+    ensures: b = SB(s, LEN(s))
     ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 CONST Block = 2048;
 VAR i, start, stop: INTEGER;
 BEGIN
   a := 1; b := 0; i := 0;
   WHILE i < LEN(s) DO
-    (*@ decreases: LEN(s) - i *)
+    (*@ decreases: LEN(s) - i
+        invariant: (a = SA(s, i)) & (b = SB(s, i)) *)
     ASSERT((0 <= i) & (i <= LEN(s)) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
-    ASSERT(SumA(s, i, a, b) = SumA(s, 0, 1, 0));
-    ASSERT(SumB(s, i, a, b) = SumB(s, 0, 1, 0));
     start := i;
     IF LEN(s) - i < Block THEN stop := LEN(s) ELSE stop := i + Block END;
     WHILE i < stop DO
-      (*@ decreases: stop - i *)
+      (*@ decreases: stop - i
+          invariant: (a MOD M = SA(s, i)) & (b MOD M = SB(s, i)) *)
       ASSERT((start <= i) & (i <= stop) & (stop <= LEN(s)) & (stop - start <= Block));
       ASSERT((0 <= a) & (a <= M - 1 + 255 * (i - start)));
       ASSERT((0 <= b) & (b <= M - 1 + (i - start) * (M - 1 + 255 * Block)));
-      ASSERT(SumA(s, i, a, b) = SumA(s, 0, 1, 0));
-      ASSERT(SumB(s, i, a, b) = SumB(s, 0, 1, 0));
       a := a + ORD(s[i]);
       b := b + a;
       i := i + 1

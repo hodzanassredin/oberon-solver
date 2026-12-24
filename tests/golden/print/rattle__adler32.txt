@@ -1,44 +1,14 @@
 MODULE Adler32;
 CONST
   M = 65521;
-PROCEDURE SumA*(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER;
-VAR
-  i: INTEGER;
-  a: INTEGER;
-  b: INTEGER;
-BEGIN
-  i := i0;
-  a := (a0 MOD M);
-  b := (b0 MOD M);
-  WHILE ((0 <= i) & (i < LEN(s))) DO
-    (*@ decreases: (LEN(s) - i) *)
-    ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M)));
-    a := ((a + ORD(s[i])) MOD M);
-    b := ((b + a) MOD M);
-    i := (i + 1);
-  END;
-  RETURN a
-END SumA;
-PROCEDURE SumB*(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER;
-VAR
-  i: INTEGER;
-  a: INTEGER;
-  b: INTEGER;
-BEGIN
-  i := i0;
-  a := (a0 MOD M);
-  b := (b0 MOD M);
-  WHILE ((0 <= i) & (i < LEN(s))) DO
-    (*@ decreases: (LEN(s) - i) *)
-    ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M)));
-    a := ((a + ORD(s[i])) MOD M);
-    b := ((b + a) MOD M);
-    i := (i + 1);
-  END;
-  RETURN b
-END SumB;
-(*@ ensures: a = SumA(s, 0, 1, 0)
-    ensures: b = SumB(s, 0, 1, 0)
+(*@ function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
+    measure: SA(s, n) = n
+    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
+    measure: SB(s, n) = n *)
+(*@ ensures: a = SA(s, LEN(s))
+    ensures: b = SB(s, LEN(s))
     ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 PROCEDURE Checksum*(s: ARRAY OF CHAR; VAR a: INTEGER; VAR b: INTEGER);
 VAR
@@ -48,17 +18,16 @@ BEGIN
   b := 0;
   i := 0;
   WHILE (i < LEN(s)) DO
-    (*@ decreases: (LEN(s) - i) *)
+    (*@ decreases: (LEN(s) - i)
+        invariant: ((a = SA(s, i)) & (b = SB(s, i))) *)
     ASSERT(((((((0 <= i) & (i <= LEN(s))) & (0 <= a)) & (a < M)) & (0 <= b)) & (b < M)));
-    ASSERT((SumA(s, i, a, b) = SumA(s, 0, 1, 0)));
-    ASSERT((SumB(s, i, a, b) = SumB(s, 0, 1, 0)));
     a := ((a + ORD(s[i])) MOD M);
     b := ((b + a) MOD M);
     i := (i + 1);
   END;
 END Checksum;
-(*@ ensures: a = SumA(s, 0, 1, 0)
-    ensures: b = SumB(s, 0, 1, 0)
+(*@ ensures: a = SA(s, LEN(s))
+    ensures: b = SB(s, LEN(s))
     ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 PROCEDURE ChecksumBlocked*(s: ARRAY OF CHAR; VAR a: INTEGER; VAR b: INTEGER);
 CONST
@@ -72,10 +41,9 @@ BEGIN
   b := 0;
   i := 0;
   WHILE (i < LEN(s)) DO
-    (*@ decreases: (LEN(s) - i) *)
+    (*@ decreases: (LEN(s) - i)
+        invariant: ((a = SA(s, i)) & (b = SB(s, i))) *)
     ASSERT(((((((0 <= i) & (i <= LEN(s))) & (0 <= a)) & (a < M)) & (0 <= b)) & (b < M)));
-    ASSERT((SumA(s, i, a, b) = SumA(s, 0, 1, 0)));
-    ASSERT((SumB(s, i, a, b) = SumB(s, 0, 1, 0)));
     start := i;
     IF ((LEN(s) - i) < Block) THEN
       stop := LEN(s);
@@ -83,12 +51,11 @@ BEGIN
       stop := (i + Block);
     END;
     WHILE (i < stop) DO
-      (*@ decreases: (stop - i) *)
+      (*@ decreases: (stop - i)
+          invariant: (((a MOD M) = SA(s, i)) & ((b MOD M) = SB(s, i))) *)
       ASSERT(((((start <= i) & (i <= stop)) & (stop <= LEN(s))) & ((stop - start) <= Block)));
       ASSERT(((0 <= a) & (a <= ((M - 1) + (255 * (i - start))))));
       ASSERT(((0 <= b) & (b <= ((M - 1) + ((i - start) * ((M - 1) + (255 * Block)))))));
-      ASSERT((SumA(s, i, a, b) = SumA(s, 0, 1, 0)));
-      ASSERT((SumB(s, i, a, b) = SumB(s, 0, 1, 0)));
       a := (a + ORD(s[i]));
       b := (b + a);
       i := (i + 1);

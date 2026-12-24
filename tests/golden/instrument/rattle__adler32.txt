@@ -1,44 +1,36 @@
 MODULE Adler32;
 CONST
   M = 65521;
-PROCEDURE SumA*(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER;
+PROCEDURE rtSA(s: ARRAY OF CHAR; n: INTEGER): INTEGER;
 VAR
-  i: INTEGER;
-  a: INTEGER;
-  b: INTEGER;
+  rtResult1: INTEGER;
 BEGIN
-  i := i0;
-  a := (a0 MOD M);
-  b := (b0 MOD M);
-  WHILE ((0 <= i) & (i < LEN(s))) DO
-    (*@ decreases: (LEN(s) - i) *)
-    ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M)));
-    a := ((a + ORD(s[i])) MOD M);
-    b := ((b + a) MOD M);
-    i := (i + 1);
+  IF ((n <= 0) OR (n > LEN(s))) THEN
+    rtResult1 := 1;
+  ELSE
+    rtResult1 := ((rtSA(s, (n - 1)) + ORD(s[(n - 1)])) MOD M);
   END;
-  RETURN a
-END SumA;
-PROCEDURE SumB*(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER;
+  RETURN rtResult1
+END rtSA;
+PROCEDURE rtSB(s: ARRAY OF CHAR; n: INTEGER): INTEGER;
 VAR
-  i: INTEGER;
-  a: INTEGER;
-  b: INTEGER;
+  rtResult1: INTEGER;
 BEGIN
-  i := i0;
-  a := (a0 MOD M);
-  b := (b0 MOD M);
-  WHILE ((0 <= i) & (i < LEN(s))) DO
-    (*@ decreases: (LEN(s) - i) *)
-    ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M)));
-    a := ((a + ORD(s[i])) MOD M);
-    b := ((b + a) MOD M);
-    i := (i + 1);
+  IF ((n <= 0) OR (n > LEN(s))) THEN
+    rtResult1 := 0;
+  ELSE
+    rtResult1 := ((rtSB(s, (n - 1)) + rtSA(s, n)) MOD M);
   END;
-  RETURN b
-END SumB;
-(*@ ensures: a = SumA(s, 0, 1, 0)
-    ensures: b = SumB(s, 0, 1, 0)
+  RETURN rtResult1
+END rtSB;
+(*@ function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
+    measure: SA(s, n) = n
+    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
+    measure: SB(s, n) = n *)
+(*@ ensures: a = SA(s, LEN(s))
+    ensures: b = SB(s, LEN(s))
     ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 PROCEDURE Checksum*(s: ARRAY OF CHAR; VAR a: INTEGER; VAR b: INTEGER);
 VAR
@@ -49,18 +41,16 @@ BEGIN
   i := 0;
   WHILE (i < LEN(s)) DO
     ASSERT(((((((0 <= i) & (i <= LEN(s))) & (0 <= a)) & (a < M)) & (0 <= b)) & (b < M)));
-    ASSERT((SumA(s, i, a, b) = SumA(s, 0, 1, 0)));
-    ASSERT((SumB(s, i, a, b) = SumB(s, 0, 1, 0)));
     a := ((a + ORD(s[i])) MOD M);
     b := ((b + a) MOD M);
     i := (i + 1);
   END;
-  ASSERT((a = SumA(s, 0, 1, 0))) (*@ ensures #1 *);
-  ASSERT((b = SumB(s, 0, 1, 0))) (*@ ensures #2 *);
+  ASSERT((a = rtSA(s, LEN(s)))) (*@ ensures #1 *);
+  ASSERT((b = rtSB(s, LEN(s)))) (*@ ensures #2 *);
   ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))) (*@ ensures #3 *);
 END Checksum;
-(*@ ensures: a = SumA(s, 0, 1, 0)
-    ensures: b = SumB(s, 0, 1, 0)
+(*@ ensures: a = SA(s, LEN(s))
+    ensures: b = SB(s, LEN(s))
     ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 PROCEDURE ChecksumBlocked*(s: ARRAY OF CHAR; VAR a: INTEGER; VAR b: INTEGER);
 CONST
@@ -75,8 +65,6 @@ BEGIN
   i := 0;
   WHILE (i < LEN(s)) DO
     ASSERT(((((((0 <= i) & (i <= LEN(s))) & (0 <= a)) & (a < M)) & (0 <= b)) & (b < M)));
-    ASSERT((SumA(s, i, a, b) = SumA(s, 0, 1, 0)));
-    ASSERT((SumB(s, i, a, b) = SumB(s, 0, 1, 0)));
     start := i;
     IF ((LEN(s) - i) < Block) THEN
       stop := LEN(s);
@@ -87,8 +75,6 @@ BEGIN
       ASSERT(((((start <= i) & (i <= stop)) & (stop <= LEN(s))) & ((stop - start) <= Block)));
       ASSERT(((0 <= a) & (a <= ((M - 1) + (255 * (i - start))))));
       ASSERT(((0 <= b) & (b <= ((M - 1) + ((i - start) * ((M - 1) + (255 * Block)))))));
-      ASSERT((SumA(s, i, a, b) = SumA(s, 0, 1, 0)));
-      ASSERT((SumB(s, i, a, b) = SumB(s, 0, 1, 0)));
       a := (a + ORD(s[i]));
       b := (b + a);
       i := (i + 1);
@@ -96,8 +82,8 @@ BEGIN
     a := (a MOD M);
     b := (b MOD M);
   END;
-  ASSERT((a = SumA(s, 0, 1, 0))) (*@ ensures #1 *);
-  ASSERT((b = SumB(s, 0, 1, 0))) (*@ ensures #2 *);
+  ASSERT((a = rtSA(s, LEN(s)))) (*@ ensures #1 *);
+  ASSERT((b = rtSB(s, LEN(s)))) (*@ ensures #2 *);
   ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))) (*@ ensures #3 *);
 END ChecksumBlocked;
 BEGIN

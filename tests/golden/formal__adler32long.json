@@ -1,0 +1,340 @@
+{
+ "file": "examples/formal/Adler32Long.cp",
+ "flags": [
+  "--dialect=cp",
+  "--check-overflow"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 34,
+   "col": 82,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 35,
+   "col": 38,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 36,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 39,
+   "col": 14,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 39,
+   "col": 61,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 42,
+   "col": 69,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 43,
+   "col": 33,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 44,
+   "col": 33,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 45,
+   "col": 45,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 46,
+   "col": 6,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 48,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 48,
+   "col": 14,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 49,
+   "col": 14,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 50,
+   "col": 5,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 42,
+   "col": 69,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 43,
+   "col": 33,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 44,
+   "col": 33,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 45,
+   "col": 45,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 46,
+   "col": 6,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 42,
+   "col": 69,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 43,
+   "col": 33,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 44,
+   "col": 33,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 45,
+   "col": 45,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 46,
+   "col": 6,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 48,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 48,
+   "col": 14,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 49,
+   "col": 14,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 50,
+   "col": 5,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 42,
+   "col": 69,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 43,
+   "col": 33,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 44,
+   "col": 33,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 45,
+   "col": 45,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 46,
+   "col": 6,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 34,
+   "col": 82,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 35,
+   "col": 38,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 36,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 34,
+   "col": 82,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 35,
+   "col": 38,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 36,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 55,
+   "col": 8,
+   "label": "SHORT to INTEGER wraps"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "SHORT to INTEGER wraps"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 57,
+   "col": 22,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "ChecksumBlocked",
+   "status": "proved",
+   "line": 58,
+   "col": 36,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "SA",
+   "status": "proved",
+   "line": 15,
+   "col": 49,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "SA",
+   "status": "proved",
+   "line": 15,
+   "col": 49,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "SB",
+   "status": "proved",
+   "line": 22,
+   "col": 49,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "SB",
+   "status": "proved",
+   "line": 22,
+   "col": 49,
+   "label": "definition measure decreases"
+  }
+ ],
+ "errors": []
+}

@@ -1,42 +1,17 @@
 module Adler32
 const M: INTEGER = 65521
-proc SumA [exported] [entry] [helper]
-  param s: ARRAY OF CHAR
-  param i0: INTEGER
-  param a0: INTEGER
-  param b0: INTEGER
-  result: INTEGER
-  local i: INTEGER
-  local a: INTEGER
-  local b: INTEGER
-  modifies: 
-  loop WHILE 22:3 invariants 1 decreases (LEN(s) - i)
-    assert 24:5 loop invariant
-proc SumB [exported] [entry] [helper]
-  param s: ARRAY OF CHAR
-  param i0: INTEGER
-  param a0: INTEGER
-  param b0: INTEGER
-  result: INTEGER
-  local i: INTEGER
-  local a: INTEGER
-  local b: INTEGER
-  modifies: 
-  loop WHILE 37:3 invariants 1 decreases (LEN(s) - i)
-    assert 39:5 loop invariant
 proc Checksum [exported] [entry]
   param s: ARRAY OF CHAR
   param VAR a: INTEGER
   param VAR b: INTEGER
   local i: INTEGER
-  ensures: (a = SumA(s, 0, 1, 0))
-  ensures: (b = SumB(s, 0, 1, 0))
+  ensures: (a = SA(s, LEN(s)))
+  ensures: (b = SB(s, LEN(s)))
   ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
   modifies: 
-  loop WHILE 54:3 invariants 3 decreases (LEN(s) - i)
-    assert 56:5 loop invariant
-    assert 57:5 loop invariant
-    assert 58:5 loop invariant
+  loop WHILE 33:3 invariants 2 decreases (LEN(s) - i)
+    assert 36:5 loop invariant
+    ghost invariant ((a = SA(s, i)) & (b = SB(s, i)))
 proc ChecksumBlocked [exported] [entry]
   param s: ARRAY OF CHAR
   param VAR a: INTEGER
@@ -44,21 +19,21 @@ proc ChecksumBlocked [exported] [entry]
   local i: INTEGER
   local start: INTEGER
   local stop: INTEGER
-  ensures: (a = SumA(s, 0, 1, 0))
-  ensures: (b = SumB(s, 0, 1, 0))
+  ensures: (a = SA(s, LEN(s)))
+  ensures: (b = SB(s, LEN(s)))
   ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
   modifies: 
-  loop WHILE 78:3 invariants 3 decreases (LEN(s) - i)
-    assert 80:5 loop invariant
-    assert 81:5 loop invariant
-    assert 82:5 loop invariant
-    loop WHILE 85:5 invariants 5 decreases (stop - i)
-      assert 87:7 loop invariant
-      assert 88:7 loop invariant
-      assert 89:7 loop invariant
-      assert 90:7 loop invariant
-      assert 91:7 loop invariant
-spec function SumA helper(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER
-  derived: SumA(s, i0, a0, b0) = SumA$loop(s, (a0 MOD M), (b0 MOD M), i0); SumA$loop(s, a, b, i) = IF ((0 <= i) & (i < LEN(s))) THEN SumA$loop(s, ((a + ORD(s[i])) MOD M), ((b + ((a + ORD(s[i])) MOD M)) MOD M), (i + 1)) ELSE a
-spec function SumB helper(s: ARRAY OF CHAR; i0: INTEGER; a0: INTEGER; b0: INTEGER): INTEGER
-  derived: SumB(s, i0, a0, b0) = SumB$loop(s, (a0 MOD M), (b0 MOD M), i0); SumB$loop(s, a, b, i) = IF ((0 <= i) & (i < LEN(s))) THEN SumB$loop(s, ((a + ORD(s[i])) MOD M), ((b + ((a + ORD(s[i])) MOD M)) MOD M), (i + 1)) ELSE b
+  loop WHILE 58:3 invariants 2 decreases (LEN(s) - i)
+    assert 61:5 loop invariant
+    ghost invariant ((a = SA(s, i)) & (b = SB(s, i)))
+    loop WHILE 64:5 invariants 4 decreases (stop - i)
+      assert 67:7 loop invariant
+      assert 68:7 loop invariant
+      assert 69:7 loop invariant
+      ghost invariant (((a MOD M) = SA(s, i)) & ((b MOD M) = SB(s, i)))
+spec function SA ghost(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+  body: ITE(((n <= 0) OR (n > LEN(s))), 1, ((SA(s, (n - 1)) + ORD(s[(n - 1)])) MOD M))
+  measure: n [recursive]
+spec function SB ghost(s: ARRAY OF CHAR; n: INTEGER): INTEGER
+  body: ITE(((n <= 0) OR (n > LEN(s))), 0, ((SB(s, (n - 1)) + SA(s, n)) MOD M))
+  measure: n [recursive]
