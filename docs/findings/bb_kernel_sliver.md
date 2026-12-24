@@ -36,3 +36,14 @@ ConfSliver.Sliver   NEW(p, 262050) — TRAP 22 (precondition violated) в Kernel
 Верификатор обходит её для своих строк и буферов (`ObvStr.SafeLen`, `ObvBuf.Reserve`: длину, дающую `tsize = 262096`,
 увеличивает на 32 байта) — так проходит `Crypto_dev/Mod/TLS.cp` (в прогоне 7 падал в `ObvStr.Builder.Done` ←
 `ObvStr.Sub`). Прочие выделения такого размера (записи, списки) не защищены.
+
+## Исправлено в active_bb
+
+Правка в `NewBlock` перед ASSERT: `IF a = 16 THEN INC(tsize, 16); a := 0 END` (блок отдаётся целиком).
+
+- ветка `fixes`: `6d7da7ba` (`System/Mod64/Kernel.cp` + пример `DemoFixHeapSliver`), запись А14 в `FIXES.md` — `cf0b5dc4`;
+- ветка `main-obx`: `2c49a208` (`System/Mod64/Kernel.cp`, `System/Mod64Active/Kernel.cp`).
+
+Проверено прогоном (8 × `NEW(p, 262050)` в свежем процессе): до правки трап 22, после — `ok` (std и active).
+32-битные ядра не затронуты: заголовок свободного блока 16 байт, любой остаток > 0 вставляется.
+Обход в верификаторе (`ObvStr.SafeLen`, `ObvBuf.Reserve`) остаётся, пока используется мир BB64LIN261221.
