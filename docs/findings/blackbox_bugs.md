@@ -36,6 +36,62 @@
 
 Исправление: обработать `MIN(LONGINT)` отдельно (например, печатать последнюю цифру до смены знака).
 
+## Где в исходниках BlackBox
+
+Пути — от корня BlackBox: `<подсистема>/Mod/<файл>`. Номера строк — по снимку DIA261123 (ветка `fixes`
+active_bb, `.cp`). В официальном `bbcb/bbcp` (`blackbox20`) и в BB64LIN261221 те же модули лежат в `.odc`
+по тем же путям. «Запуском» — подтверждено драйвером на Linux; остальное — та же строка в копии для другой
+платформы (найдено поиском, не запускалось).
+
+### №5 — подсистема `Comm`, модуль `CommV24`, `SendBytes` и `ReceiveBytes`
+
+| Файл | Строки | Платформа |
+|---|---|---|
+| `Comm/Mod/V24__Lin.cp` | 182, 215 | Linux — запуском (`ConfV24`) |
+| `Comm/Mod/V24__Fbsd.cp` | 182, 215 | FreeBSD |
+| `Comm/Mod/V24__Nbsd.cp` | 182, 215 | NetBSD |
+| `Comm/Mod/V24__Obsd.cp` | 182, 215 | OpenBSD |
+| `Comm/Mod/V24__Win.cp` | 135, 179 | Windows |
+
+### №8 — подсистема `Comm`, модуль `CommTCP`, `Stream.WriteBytes` и `Stream.ReadBytes`
+
+| Файл | Строки | Платформа |
+|---|---|---|
+| `Comm/Mod/TCP__Lin.cp` | 377, 398 | Linux — запуском (`ConfTCP`) |
+| `Comm/Mod/TCP__Fbsd.cp` | 383, 402 | FreeBSD |
+| `Comm/Mod/TCP__Nbsd.cp` | 386, 405 | NetBSD |
+| `Comm/Mod/TCP__Obsd.cp` | 386, 405 | OpenBSD |
+| `Comm/Mod/TCP__Win.cp` | 295, 313 | Windows |
+
+### №6 — модули `Files`/`Files64` платформенных подсистем, `Reader.ReadBytes` и `Writer.WriteBytes`
+
+| Файл | Модуль | Строки | Платформа |
+|---|---|---|---|
+| `Lin/Mod64/Files.cp` | `LinFiles` (amd64) | 851, 938 | Linux — запуском (`ConfFiles`) |
+| `Lin/Mod/Files.cp` | `LinFiles` | 853, 938 | Linux |
+| `Lin/Mod/Files64.cp` | `LinFiles64` | 787, 872 | Linux |
+| `Fbsd/Mod/Files.cp` | `FbsdFiles` | 837, 922 | FreeBSD |
+| `Nbsd/Mod/Files.cp`, `Nbsd/Mod/Files64.cp` | `NbsdFiles`, `NbsdFiles64` | 835, 920; 758, 843 | NetBSD |
+| `Obsd/Mod/Files.cp`, `Obsd/Mod/Files64.cp` | `ObsdFiles`, `ObsdFiles64` | 834, 919; 758, 843 | OpenBSD |
+| `Win/Mod/Files.cp`, `Win/Mod/Files64.cp` | `WinFiles`, `WinFiles64` | 777, 862; 707, 792 | Windows |
+| `Ole/Mod/Data.cp`, `Ole/Mod/Storage.cp` | `OleData`, `OleStorage` | 403, 455; 209, 261 | Windows (та же проверка `beg + len <= LEN(x)`) |
+
+### №7 — `IF x < 0 THEN x := -x` при печати `LONGINT`
+
+| Файл | Модуль, процедура | Строка |
+|---|---|---|
+| `System/Mod64/Kernel.cp` | `Kernel.BInt`, `Kernel.LInt` (amd64) | 695, 896 |
+| `System/Mod/Kernel.cp` | `Kernel.ErrLog.Int` | 617 |
+| `Lin/Mod64/Kernel.cp`, `Lin/Mod/Kernel.cp` | `LinKernel` | 106; 103 |
+| `Fbsd/Mod/Kernel.cp`, `Nbsd/Mod/Kernel.cp`, `Obsd/Mod/Kernel.cp`, `Win/Mod/Kernel.cp` | платформенные ядра | 102, 101, 101, 117 |
+| `Lin/Mod/Gui.cp` | `LinGui.IntToString` | 61 — запуском (`ConfInt`, копия процедуры) |
+| `Fbsd/Mod/Gui.cp`, `Nbsd/Mod/Gui.cp`, `Obsd/Mod/Gui.cp` | `*Gui.IntToString` | 85 |
+| `Lin/Mod64/Files.cp`, `Lin/Mod64/Files64.cp` | `LinFiles.IntToString`, `LinFiles64.IntToString` | 182; 176 |
+| `Lin/Mod/Files.cp`, `Lin/Mod/Files64.cp` | то же | 185; 176 |
+| `Fbsd/Mod/Files.cp`, `Nbsd/Mod/Files.cp`, `Nbsd/Mod/Files64.cp`, `Obsd/Mod/Files.cp`, `Obsd/Mod/Files64.cp` | `*Files.IntToString` | 180, 180, 174, 180, 174 |
+| `Win/Mod/Files.cp`, `Win/Mod/Files64.cp` | `WinFiles.IntToString`, `WinFiles64.IntToString` | 197; 174 |
+| `Check/Mod/Log.cp` | `CheckLog.IntToString` | 31 |
+
 ## Как нашли
 
 Верификатор выдал FAIL «переполнение INTEGER» в проверке длины (№5, 8) и в `-x` (№7); подозрения
