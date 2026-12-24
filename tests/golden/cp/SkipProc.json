@@ -1,0 +1,32 @@
+{
+ "file": "examples/cp/SkipProc.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 4,
+ "obligations": [
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 9,
+   "col": 2,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Good",
+   "status": "proved",
+   "line": 9,
+   "col": 2,
+   "label": "ASSERT"
+  }
+ ],
+ "skipped": [
+  {
+   "proc": "Nested",
+   "status": "skipped",
+   "line": 13,
+   "reason": "open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported"
+  }
+ ],
+ "errors": []
+}

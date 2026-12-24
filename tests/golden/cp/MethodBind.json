@@ -202,5 +202,13 @@
    "label": "ASSERT"
   }
  ],
+ "skipped": [
+  {
+   "proc": "GetOpen",
+   "status": "skipped",
+   "line": 50,
+   "reason": "method calls and imported function calls are not supported in the Phase-1 prototype"
+  }
+ ],
  "errors": []
 }

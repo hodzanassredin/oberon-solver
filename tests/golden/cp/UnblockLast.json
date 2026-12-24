@@ -3,7 +3,7 @@
  "flags": [
   "--dialect=cp"
  ],
- "exit": 0,
+ "exit": 4,
  "obligations": [
   {
    "proc": "Plain",
@@ -11,6 +11,20 @@
    "line": 33,
    "col": 3,
    "label": "ASSERT (requires)"
+  }
+ ],
+ "skipped": [
+  {
+   "proc": "Self",
+   "status": "skipped",
+   "line": 20,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "Size",
+   "status": "skipped",
+   "line": 24,
+   "reason": "array length depends on SIZE of a record (CP layout is not modelled)"
   }
  ],
  "errors": []

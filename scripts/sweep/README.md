@@ -43,7 +43,7 @@ JOBS=10 scripts/sweep/sweep.sh check verify report
    `CONFIRMED`/`MANUAL` в начале файла), `doc.py` (пишет `docs/findings/active_bb_coverage.md`,
    `docs/findings/active_bb_fails.tsv` и `$SWEEP_OUT/docsec.md` — раздел для `active_bb.md`, вставляется руками).
 
-Строка `ver*.tsv`: путь, код выхода (`rc=124` — внешний тайм-аут), `Total: …`, число `SKIPPED`, секунды,
+Строка `ver*.tsv`: путь, код выхода (`rc=124` — внешний тайм-аут; `rc=4` — всё доказано, но есть `SKIPPED`; модуль с `Total:` считается проверенным при любом коде, `summary.txt` — строка `skipped`), `Total: …`, число `SKIPPED`, секунды,
 первая строка с `error`. Полный вывод модуля — `out/__<путь с _ вместо / и .>.txt`.
 
 Время (24 ядра, прогон 9): `JOBS=10` — первый проход ≈ 2 ч (самый долгий — `Obx/Actor16`, ≈ 18 мин), повтор

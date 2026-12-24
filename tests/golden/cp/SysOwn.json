@@ -104,5 +104,13 @@
    "label": "ASSERT"
   }
  ],
+ "skipped": [
+  {
+   "proc": "Ovf",
+   "status": "skipped",
+   "line": 76,
+   "reason": "SYSTEM.VAL(INTEGER, ...) requires an INTEGER or BOOLEAN argument"
+  }
+ ],
  "errors": []
 }

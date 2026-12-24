@@ -587,5 +587,19 @@
    "label": "NIL dereference"
   }
  ],
+ "skipped": [
+  {
+   "proc": "Mem_Find",
+   "status": "skipped",
+   "line": 110,
+   "reason": "must be INTEGER"
+  },
+  {
+   "proc": "Mem_FindRef",
+   "status": "skipped",
+   "line": 150,
+   "reason": "must be INTEGER"
+  }
+ ],
  "errors": []
 }

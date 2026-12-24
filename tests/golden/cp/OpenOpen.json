@@ -13,5 +13,31 @@
    "label": "array bounds"
   }
  ],
+ "skipped": [
+  {
+   "proc": "Len",
+   "status": "skipped",
+   "line": 11,
+   "reason": "open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported"
+  },
+  {
+   "proc": "Row",
+   "status": "skipped",
+   "line": 16,
+   "reason": "open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported"
+  },
+  {
+   "proc": "Heap",
+   "status": "skipped",
+   "line": 22,
+   "reason": "open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported"
+  },
+  {
+   "proc": "Make",
+   "status": "skipped",
+   "line": 29,
+   "reason": "NEW expects one argument"
+  }
+ ],
  "errors": []
 }

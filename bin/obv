@@ -10,7 +10,7 @@
 #   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--src-root DIR]... [--annotations F]... [--smt]
 #       --src-root DIR: заглушки импортов FILE генерируются из исходников DIR (ObvStubGen, с контрактами (*@ *) и ASSERT)
 #       в .work/srcstubs/ перед проверкой; ручные --stubs приоритетнее (слияние, ADR 0012 п. 40, п. 58)
-#       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
+#       [--allow-skipped] [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
 #        [--budget S] [--deadline S] [--query-budget N] [--module-query-budget M]]   # S секунд на процедуру / на модуль (страховка по часам), N/M запросов z3 на процедуру/модуль
 #                                                  # на процедуру (детерминированно): остаток — SKIPPED или unknown
 #       [--wall-timeouts]                          # сроки z3 по :timeout (без :rlimit, ADR 0012 п. 53)
@@ -30,6 +30,10 @@
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 # OBV_WORK=DIR — другой мир BlackBox вместо .work/bb (снимок для долгих прогонов, scripts/sweep).
 #
+# Код выхода verify: 0 — всё доказано; 1 — есть failed/unknown; 2 — ошибка (разбор, семантика, параметры);
+# 3 — модуль вне подмножества («unsupported:»); 4 — всё прочее доказано, но процедуры пропущены
+# (CP: ошибка/неподдержанная конструкция в процедуре; --safety --keep-going: и бюджеты) — JSON "skipped",
+# текст «SKIPPED»; --allow-skipped — пропуски не меняют 0. 1 и 2 старше 4.
 # Код выхода: run/z3 — ObvRun.status из маркера «obv: exit N»; нет маркера
 # (трап, неизвестная команда, ошибка загрузки) — 70. print: текст в stdout, код 0;
 # ошибка разбора — «FILE:L:C: error: ...» в stderr, код 1 (check — так же); файл не прочитан — 2. test — 0 только при
@@ -141,7 +145,7 @@ case "$cmd" in
 			case "$1" in
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
-				--check-overflow|--smt|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--show-proved|--reasons|--wall-timeouts|--no-lean) flags="$flags $1"; shift;;
+				--check-overflow|--smt|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean) flags="$flags $1"; shift;;
 				--lean-cache)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

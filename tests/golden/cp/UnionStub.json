@@ -3,7 +3,15 @@
  "flags": [
   "--dialect=cp"
  ],
- "exit": 0,
+ "exit": 4,
  "obligations": [],
+ "skipped": [
+  {
+   "proc": "P",
+   "status": "skipped",
+   "line": 10,
+   "reason": "record has no such field"
+  }
+ ],
  "errors": []
 }

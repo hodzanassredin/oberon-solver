@@ -1,0 +1,9 @@
+module SkipProc
+proc Good [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  modifies: 
+  assert 9:2 check
+proc Nested [exported] [entry]
+  param VAR a: ARRAY OF ARRAY OF INTEGER
+  modifies: 

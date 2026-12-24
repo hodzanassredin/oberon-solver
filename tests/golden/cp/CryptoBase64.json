@@ -636,5 +636,19 @@
    "label": "loop invariant preservation"
   }
  ],
+ "skipped": [
+  {
+   "proc": "EncodeStream",
+   "status": "skipped",
+   "line": 123,
+   "reason": "method calls are not supported"
+  },
+  {
+   "proc": "DecodeStream",
+   "status": "skipped",
+   "line": 163,
+   "reason": "method calls are not supported"
+  }
+ ],
  "errors": []
 }

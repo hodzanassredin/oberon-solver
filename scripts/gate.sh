@@ -180,6 +180,14 @@ for stem in ContractQualUse ContractQualBad; do
 done
 grep -q '^    FAIL .*ContractQualBad.cp:9:8  precondition of callee' "$T/cp/ContractQualBad.src.safety.txt" || bad "cp: qualified constant in carried requires not checked"
 grep -q 'stub ContractTyped: Typed clause 1 (warning: requires not usable' "$T/cp/ContractTypedUse.src.safety.txt" || bad "cp: dropped stub requires without warning"
+# пропущенные процедуры не теряются (код выхода 4, README «Коды выхода»): JSON "skipped" — эталон cp/SkipProc.json
+# выше; --safety --keep-going — SKIPPED и код 4; --allow-skipped — 0
+"$OBV" verify examples/cp/SkipProc.cp --safety --keep-going >"$T/cp/SkipProc.safety.out" 2>&1; rc=$?
+[ $rc -eq 4 ] && grep -q '^  SKIPPED Nested: open arrays of open arrays' "$T/cp/SkipProc.safety.out" || bad "cp: --safety --keep-going: skipped procedure not reported with exit 4 (rc $rc)"
+"$OBV" verify examples/cp/SkipProc.cp --allow-skipped >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] || bad "cp: verify --allow-skipped: exit $rc != 0"
+"$OBV" verify examples/cp/SkipProc.cp --safety --keep-going --allow-skipped >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] || bad "cp: verify --safety --keep-going --allow-skipped: exit $rc != 0"
 # пилот распределителя ядра BlackBox (ADR 0012 п. 57, docs/findings/kernel_allocator_pilot.md): срез Kernel.NewBlock до
 # и после исправления «sliver» со слоем требований; до — ASSERT 22 FAIL (tsize = 262096), после — PASS. Бюджет запросов
 # детерминированный: тело GetOldFreeBlock (нужны инварианты кучи) — SKIPPED, вызовы его — по контракту

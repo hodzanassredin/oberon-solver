@@ -185,6 +185,15 @@ statements of the procedure body`). Дальше работает конвейе
 `tests/cp_real/stubs`), находки на них — [docs/findings/active_bb.md](docs/findings/active_bb.md),
 подтверждение трапами в BlackBox — `scripts/cp_confirm.sh`.
 
+**Коды выхода `bin/obv verify`:** 0 — все обязательства доказаны; 1 — есть
+`failed`/`unknown`; 2 — ошибка (разбор, семантика, параметры); 3 — модуль вне
+подмножества (`unsupported: ...`); 4 — всё остальное доказано, но процедуры
+пропущены. Пропуск — процедура с ошибкой или неподдержанной конструкцией в CP
+(и в `--safety --keep-going`, где также исчерпанные бюджеты): в JSON — массив
+`"skipped"` из `{proc, status: "skipped", line, reason}` (без пропусков поля
+нет), в тексте — строки `SKIPPED` и счётчик. 1 и 2 старше 4; `--allow-skipped` —
+пропуски не меняют код 0 (пример `examples/cp/SkipProc.cp`).
+
 ### Чистый Oberon-07 без аннотаций: `--pure`
 
 `python3 -m oberon_verifier --pure FILE` — эксперимент «контракты только

@@ -286,5 +286,19 @@
    "label": "precondition #1 of Cipher_Init"
   }
  ],
+ "skipped": [
+  {
+   "proc": "Cipher_Init",
+   "status": "skipped",
+   "line": 16,
+   "reason": "method calls are not supported"
+  },
+  {
+   "proc": "Cipher_InitKey",
+   "status": "skipped",
+   "line": 31,
+   "reason": "method calls are not supported"
+  }
+ ],
  "errors": []
 }

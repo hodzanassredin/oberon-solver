@@ -124,6 +124,8 @@ with open(S + "/summary.txt", "w") as f:
     for k, v in sorted(cnt.items(), key=lambda kv: -kv[1]):
         f.write("%s\t%d\n" % (k, v))
     f.write("total\t%d %d %d\n" % tuple(tot))
+    # пропущенные процедуры (SKIPPED; код выхода 4, если в модуле больше ничего не упало)
+    f.write("skipped\t%d procedures in %d modules\n" % (sum(int(r[3]) for r in rows if r[3]), sum(1 for r in rows if r[3] not in ("", "0"))))
     f.write("gui\t%d\n" % sum(1 for r in rows if r[5]))
     f.write("gui_blocked\t%d\n" % sum(1 for r in rows if r[5] and r[1] == "заблокирован"))
 # ADR 0012 п. 54: строка «Budget: …, N emergency caps» — страховки по часам; > 0 — итог модуля зависит от загрузки

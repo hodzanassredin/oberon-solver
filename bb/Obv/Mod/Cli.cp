@@ -16,13 +16,17 @@ MODULE ObvCli;
 	запросов SMT-LIB (scripts/golden.py --smt) без решателя. --pure — перебор
 	кандидатов decreases по вердиктам z3 (pure.verify_pure, ADR 0008), --stubs —
 	каталоги заглушек импорта. Вне подмножества — статус 3 и строка
-	«unsupported: причина». *)
+	«unsupported: причина». Пропущенные процедуры (CP: ошибка или неподдержанная
+	конструкция в одной процедуре; --safety --keep-going: также бюджеты) — массив
+	"skipped" JSON / строки SKIPPED текста и статус 4, если иначе был бы 0
+	(--allow-skipped — 0); 1 и 2 старше 4. *)
 
 	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
 		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower, ObvLean;
 
 	CONST
+		exitSkipped* = 4;	(* всё доказано, но процедуры пропущены (без --allow-skipped) *)
 		rlimitPerMs = 2000;	(* единиц :rlimit z3 на мс срока запроса (ADR 0012 п. 53; z3 4.8.12 — около 1–2 млн в секунду) *)
 
 	VAR
@@ -36,6 +40,7 @@ MODULE ObvCli;
 		leanOn: BOOLEAN;	(* 10.1: леммы доказываются и Lean (нет --no-lean, lean найден) *)
 		leanCache: ObvStr.Str;	(* --lean-cache FILE, NIL — без кэша *)
 		leanTimeoutMs: INTEGER;	(* --lean-timeout-ms *)
+		allowSkipped: BOOLEAN;	(* --allow-skipped: пропущенные процедуры не меняют код выхода 0 *)
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; n: INTEGER;
@@ -567,6 +572,55 @@ MODULE ObvCli;
 		ObvSmt.qidModule[n] := 0X
 	END QidModule;
 
+	PROCEDURE SkippedExit (exit, skipped: INTEGER): INTEGER;
+	(* политика кода выхода: 1/2/3 сохраняются; 0 с пропусками — exitSkipped, если нет --allow-skipped *)
+	BEGIN
+		IF (exit = 0) & (skipped > 0) & ~allowSkipped THEN RETURN exitSkipped END;
+		RETURN exit
+	END SkippedExit;
+
+	PROCEDURE Sub (s: ObvStr.Str; from, to: INTEGER): ObvStr.Str;
+	(* s[from..to) *)
+		VAR b: ObvStr.Builder; i: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder(); FOR i := from TO to - 1 DO b.Char(s[i]) END; RETURN b.Done()
+	END Sub;
+
+	PROCEDURE SkippedJson (out: ObvStr.Builder; skipped: ObvAst.Names; info: ObvSema.ModuleInfo);
+	(* «имя: причина [(line N)]» (ObvVc.Result.skipped) -> {proc, status, line, reason}; без (line N) — строка
+		объявления процедуры (info.procs), иначе 0 *)
+		VAR i, k, n, line, e, d: INTEGER; s, nm: ObvStr.Str; x: ANYPTR;
+	BEGIN
+		out.Add(' "skipped": ['); out.Char(0AX);
+		FOR i := 0 TO skipped.len - 1 DO
+			s := skipped.Get(i); n := LEN(s^$);
+			k := 0; WHILE (k + 1 < n) & ~((s[k] = ":") & (s[k + 1] = " ")) DO INC(k) END;
+			IF k + 1 >= n THEN k := n END;
+			line := 0; e := n;
+			IF (n > 8) & (s[n - 1] = ")") THEN
+				d := n - 2; WHILE (d >= 0) & (s[d] >= "0") & (s[d] <= "9") DO DEC(d) END;
+				IF (d >= 6) & (d < n - 2) & (s[d] = " ") & (s[d - 1] = "e") & (s[d - 2] = "n") & (s[d - 3] = "i")
+					& (s[d - 4] = "l") & (s[d - 5] = "(") & (s[d - 6] = " ") THEN
+					FOR e := d + 1 TO n - 2 DO line := line * 10 + ORD(s[e]) - ORD("0") END;
+					e := d - 6
+				ELSE e := n
+				END
+			END;
+			nm := Sub(s, 0, k);
+			IF (line = 0) & (info # NIL) & info.procs.Has(nm^) THEN
+				x := info.procs.Get(nm^); IF (x # NIL) & (x IS ObvSemCore.ProcInfo) THEN line := x(ObvSemCore.ProcInfo).line END
+			END;
+			out.Add("  {"); out.Char(0AX);
+			out.Add('   "proc": '); JsonStr(out, nm); out.Char(","); out.Char(0AX);
+			out.Add('   "status": "skipped",'); out.Char(0AX);
+			out.Add('   "line": '); out.Int(line); out.Char(","); out.Char(0AX);
+			out.Add('   "reason": ');
+			IF k + 2 < e THEN JsonStr(out, Sub(s, k + 2, e)) ELSE JsonStr(out, ObvStr.New("")) END;
+			out.Char(0AX); out.Add("  }"); IF i < skipped.len - 1 THEN out.Char(",") END; out.Char(0AX)
+		END;
+		out.Add(" ],"); out.Char(0AX)
+	END SkippedJson;
+
 	PROCEDURE SafetySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; stubs, layers: ObvAst.Names; unroll: INTEGER;
 		confirm, assumeTerm, keepGoing, showProved: BOOLEAN; out: ObvStr.Builder): INTEGER;
 	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
@@ -608,7 +662,7 @@ MODULE ObvCli;
 		END;
 		out.Add("Total: "); out.Int(p); out.Add(" proved, "); out.Int(f); out.Add(" failed, "); out.Int(u); out.Add(" unknown"); out.Char(0AX);
 		IF (f > 0) OR (u > 0) THEN RETURN 1 END;
-		RETURN 0
+		RETURN SkippedExit(0, res.skipped.len)
 	END SafetySource;
 
 	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt, pure: BOOLEAN; stubs, layers: ObvAst.Names;
@@ -688,6 +742,7 @@ MODULE ObvCli;
 			END
 		ELSIF solver # NIL THEN solver.Close
 		END;
+		IF (err = NIL) & (res # NIL) THEN exit := SkippedExit(exit, res.skipped.len) END;
 		out.Int(exit); out.Char(","); out.Char(0AX);
 		IF n = 0 THEN out.Add(' "obligations": [],')
 		ELSE
@@ -720,6 +775,7 @@ MODULE ObvCli;
 			out.Add(" ],")
 		END;
 		out.Char(0AX);
+		IF (err = NIL) & (res # NIL) & (res.skipped.len > 0) THEN SkippedJson(out, res.skipped, info) END;
 		IF (err # NIL) & (err.line > 0) THEN
 			out.Add(' "errors": ['); out.Char(0AX); out.Add("  {"); out.Char(0AX);
 			out.Add('   "line": '); out.Int(err.line); out.Char(","); out.Char(0AX);
@@ -769,7 +825,7 @@ MODULE ObvCli;
 		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
 		ObvSmt.unfoldDepth := 4;	(* TASK.md 13.8: --unfold-depth *)
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
-		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
+		allowSkipped := FALSE; agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); leanCache := NIL; leanTimeoutMs := 120000;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; rare := ""; SetDialect(FALSE);
 		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
@@ -779,6 +835,7 @@ MODULE ObvCli;
 			ELSIF tok = "--no-confirm" THEN confirm := FALSE
 			ELSIF tok = "--assume-terminated-strings" THEN assumeTerm := TRUE
 			ELSIF tok = "--keep-going" THEN keepGoing := TRUE
+			ELSIF tok = "--allow-skipped" THEN allowSkipped := TRUE
 			ELSIF tok = "--show-proved" THEN showProved := TRUE
 			ELSIF tok = "--unroll" THEN
 				Token(par, i, tok); unroll := 0; k := 0;
