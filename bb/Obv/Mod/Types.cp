@@ -161,7 +161,7 @@ MODULE ObvTypes;
 		IF t = NIL THEN b.Add("<none>")
 		ELSIF t IS Array THEN
 			WITH t: Array DO
-				IF t.open THEN b.Add("ARRAY OF ") ELSE b.Add("ARRAY "); b.Int(t.length); b.Add(" OF ") END;
+				IF t.open THEN b.Add("ARRAY OF ") ELSIF t.length < 0 THEN b.Add("ARRAY ? OF ") ELSE b.Add("ARRAY "); b.Int(t.length); b.Add(" OF ") END;
 				Ref(t.elem, b)
 			END
 		ELSE b.AddStr(t.name)

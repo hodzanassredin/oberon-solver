@@ -1,7 +1,7 @@
 #!/bin/bash
 # chk.sh ./Sub/Mod/X.cp — первая ошибка `obv check` (или OK), строка TSV.
 # Заглушки по вариантам (sweep.sh stubs): gen (Mod64, Mod, Mod64Active, ModActive), genMod, genModActive,
-# genMod64Active (свой вариант первым). Модуль пробует сначала заглушки своего каталога варианта (Sub/Mod64Active/ —
+# genMod64Active, genModWin (свой вариант первым). Модуль пробует сначала заглушки своего каталога варианта (Sub/Mod64Active/ —
 # genMod64Active; не вариант — gen), затем остальные; первый набор без ошибки — выбор, иначе ошибка первого.
 # Выбор пишется в $SWEEP_OUT/sel/<ключ> (его читает ver.sh).
 . "$(dirname "$0")/common.sh"
@@ -14,6 +14,7 @@ case "$f" in
 	*/Mod64Active/*) order="genMod64Active gen genModActive genMod";;
 	*/ModActive/*) order="genModActive genMod64Active genMod gen";;
 	*/Mod/*) order="genMod gen genModActive genMod64Active";;
+	*/ModWin/*) order="genModWin gen genMod genMod64Active genModActive";;
 	*) order="gen genMod genMod64Active genModActive";;
 esac
 sel=""; first=""

@@ -1,0 +1,17 @@
+{
+ "file": "examples/cp/UnblockLast.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Plain",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  }
+ ],
+ "errors": []
+}

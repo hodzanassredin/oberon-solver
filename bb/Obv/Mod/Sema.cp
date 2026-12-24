@@ -153,6 +153,17 @@ MODULE ObvSema;
 		RETURN 0
 	END SysVarArg;
 
+	PROCEDURE NilVarOk* (callee: C.ProcInfo): BOOLEAN;
+	(** --dialect cp: NIL на месте VAR-параметра своей процедуры (флаг [nil]; без флага BlackBox не компилирует) —
+		только если тело вызываемой пусто и контракта нет: параметр не читается и не пишется, разыменовать NIL-адрес
+		нечем (Dev_devPtrInit.OutNil). Иначе — ошибка семантики, как прежде (доступы под охраной не моделируются) *)
+	BEGIN
+		RETURN C.cpDialect & (callee # NIL) & ~callee.isImported & ~callee.isModuleBody & ~callee.opaque
+			& ((callee.body = NIL) OR (callee.body.len = 0))
+			& ((callee.contract = NIL) OR ((callee.contract.requires = NIL) OR (callee.contract.requires.len = 0))
+				& ((callee.contract.ensures = NIL) OR (callee.contract.ensures.len = 0)))
+	END NilVarOk;
+
 	(* --- слой аннотаций, призрачные поля -------------------------------- *)
 
 	PROCEDURE FindDecl (decls: A.List; IN name: ARRAY OF CHAR): A.ProcDecl;
@@ -1112,7 +1123,8 @@ MODULE ObvSema;
 						args.Set(q, tg); actual := tg
 					END
 				END;
-				IF formal.byVar & (RootIdent(actual) = NIL) & (callee.isImported OR (SysVarArg(actual, inner) >= 2)) THEN
+				IF formal.byVar & (RootIdent(actual) = NIL) & (callee.isImported OR (SysVarArg(actual, inner) >= 2)
+					OR (SysVarArg(actual, inner) = 1) & NilVarOk(callee)) THEN
 					(* своя процедура: VAL(T, d)/THISRECORD — временная переменная, ObvVc.SysTemps (ADR 0012 п. 41) *)
 					IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
 					IF ~Ok() THEN RETURN END

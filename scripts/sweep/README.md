@@ -29,7 +29,7 @@ JOBS=10 scripts/sweep/sweep.sh check verify report
    так что пересборка верификатора (`bin/obv setup`, гейт) во время прогона его не меняет.
 2. `list` — `cps.txt`: все `.cp` дерева (без `*/.work/*`).
 3. `stubs` — `gen/`: заглушки всех модулей дерева, `bin/obv stubgen` (варианты Mod64, Mod, Mod64Active, ModActive);
-   `genMod/`, `genModActive/`, `genMod64Active/` — свой вариант первым (`--order=…`, ADR 0012 п. 40). Ручные
+   `genMod/`, `genModActive/`, `genMod64Active/`, `genModWin/` — свой вариант первым (`--order=…`, ADR 0012 п. 40). Ручные
    `tests/cp_real/stubs` при проверке приоритетнее, недостающие объявления берутся из сгенерированных (слияние).
 4. `check` — `check.tsv`: первая ошибка `bin/obv check` или `OK` (`chk.sh`): сначала набор заглушек каталога
    варианта модуля (`Sub/ModActive/X.cp` — `genModActive`, не вариант — `gen`), затем остальные; выбор — `sel/<ключ>`.

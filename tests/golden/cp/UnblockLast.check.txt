@@ -1,0 +1,33 @@
+module CpUnblockLast
+pure clause Self 21 check: (i.code = 1) (mentions local(s) i)
+pure clause Size 28 check: (LEN(storage) = 15) (mentions local(s) storage)
+pure clause Plain 33 requires: (x < 100)
+type P = POINTER P TO P^
+type Info = RECORD Info code: INTEGER; fill: PROCEDURE; END
+type Pair = RECORD Pair a: INTEGER; b: INTEGER; END
+proc Fill [escapes] [entry]
+  param VAR i: Info
+  result: INTEGER
+  modifies: 
+proc Self [exported] [entry]
+  local i: Info
+  local r: INTEGER
+  modifies: 
+  assert 21:3 check
+proc Size [exported] [entry]
+  local storage: ARRAY ? OF BYTE
+  modifies: 
+  assert 28:3 check
+proc Plain [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  requires: (x < 100)
+  modifies: 
+  assert 33:3 precondition
+proc OutNil
+  param VAR p: P
+  modifies: 
+proc Nil [exported] [entry]
+  local p: P
+  modifies: 
+  writes: heap

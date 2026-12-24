@@ -924,6 +924,14 @@ MODULE ObvVc;
 		END
 	END RejectInvariantElements;
 
+	PROCEDURE ArrLen (a: T.Array): Str;
+	(* длина массива фиксированной длины — литерал; длина < 0 (неизвестна: SIZE записи в длине, ObvSemCore.ResolveArray,
+		ADR 0012 п. 56) — «не поддержано»: значение такого массива не строится, процедура пропускается *)
+	BEGIN
+		IF a.length < 0 THEN Fail("array length depends on SIZE of a record (CP layout is not modelled)", 0, 0); RETURN S.Int(0) END;
+		RETURN S.Int(a.length)
+	END ArrLen;
+
 	PROCEDURE (v: Verifier) Fresh (t: T.Type; IN hint: ARRAY OF CHAR; asm: Names; lenOv: Str): Value, NEW;
 		VAR name, len: Str; a: T.Array; fl: A.List; i: INTEGER; f: T.Field; fields: Map; b: Builder;
 	BEGIN
@@ -939,7 +947,7 @@ MODULE ObvVc;
 			RETURN NewScalar(name, t)
 		ELSIF t IS T.Array THEN
 			a := t(T.Array);
-			IF IsRecordish(a) & ~a.open & (lenOv = NIL) THEN lenOv := S.Int(a.length) END;
+			IF IsRecordish(a) & ~a.open & (lenOv = NIL) THEN lenOv := ArrLen(a) END;
 			IF IsRecordish(a) & (lenOv # NIL) THEN
 				v.RejectInvariantElements(a);
 				fl := Fields(InnermostRecord(a)); fields := ObvMap.New();
@@ -951,7 +959,7 @@ MODULE ObvVc;
 				RETURN NewRecArr(fields, lenOv, a)
 			END;
 			IF lenOv # NIL THEN len := lenOv
-			ELSIF ~a.open THEN len := S.Int(a.length)
+			ELSIF ~a.open THEN len := ArrLen(a)
 			ELSE
 				b := ObvStr.NewBuilder(); b.Add(hint); b.Add("_len");
 				len := v.b.Declare(b.Done()^, "Int");
@@ -1031,13 +1039,13 @@ MODULE ObvVc;
 			END;
 			IF elem IS T.Record THEN RETURN NewRec(cols, elem, FALSE) END;
 			IF elem(T.Array).open THEN Fail("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", 0, 0) END;
-			RETURN NewRecArr(cols, S.Int(elem(T.Array).length), elem)
+			RETURN NewRecArr(cols, ArrLen(elem(T.Array)), elem)
 		END;
 		term := Cat("(select ", arr.term^, " ", idx^, ")");
 		elem := arr.type(T.Array).elem;
 		IF elem IS T.Array THEN
 			IF elem(T.Array).open THEN Fail("open arrays of open arrays (ARRAY OF ARRAY OF T) are not supported", 0, 0) END;
-			RETURN NewArr(term, S.Int(elem(T.Array).length), elem)
+			RETURN NewArr(term, ArrLen(elem(T.Array)), elem)
 		END;
 		IF ~spec & ~(elem IS T.Unsupported) THEN
 			IF elem IS T.Pointer THEN v.PointerFacts(term, elem(T.Pointer), env, FALSE, asm)
@@ -1472,12 +1480,12 @@ MODULE ObvVc;
 				f := fl.Get(i)(T.Field);
 				fields.Put(f.name^, v.HeapLoadPath(env, decl, Cat(path^, ".", f.name^, "", ""), ReplaceInnermost(t, f.type), addr, asm))
 			END;
-			RETURN NewRecArr(fields, S.Int(t(T.Array).length), t)
+			RETURN NewRecArr(fields, ArrLen(t(T.Array)), t)
 		END;
 		key := KeyOf(decl, path^);
 		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN Dummy() END;
 		term := Cat("(select ", HeapMap(env, key).term^, " ", addr^, ")");
-		IF t IS T.Array THEN RETURN NewArr(term, S.Int(t(T.Array).length), t) END;
+		IF t IS T.Array THEN RETURN NewArr(term, ArrLen(t(T.Array)), t) END;
 		IF t IS T.Pointer THEN
 			x := v.heapEntry.Get(key^);
 			IF x # NIL THEN
@@ -3169,6 +3177,7 @@ MODULE ObvVc;
 		IF t IS T.Prim THEN RETURN 1
 		ELSIF t IS T.Array THEN
 			IF t(T.Array).open THEN Fail("SYSTEM.SIZE of an open array is not a constant", line, col); RETURN 0 END;
+			IF t(T.Array).length < 0 THEN Fail("SYSTEM.SIZE: array length depends on SIZE of a record", line, col); RETURN 0 END;
 			RETURN t(T.Array).length * TypeSize(t(T.Array).elem, line, col)
 		ELSIF t IS T.Record THEN
 			fl := Fields(t(T.Record)); n := 0;
@@ -5137,7 +5146,7 @@ MODULE ObvVc;
 						IF ~Ok() THEN RETURN One(st) END;
 						v.AddObligation(s.line, s.col, st.asm, Cat("(>= ", term^, " 0)", "", ""), New("NEW length is non-negative"));
 						st.asm.Add(Cat("(>= ", term^, " 0)", "", ""))
-					ELSE term := S.Int(ap.arr.length)
+					ELSE term := ArrLen(ap.arr)
 					END;
 					lenTerm := term;
 					v.ExecNew(s.args.Get(0)(A.Expr), ap, st, term);
@@ -6475,7 +6484,8 @@ MODULE ObvVc;
 		out := A.NewList();
 		FOR i := 0 TO args.len - 1 DO
 			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
-			IF f.byVar & (RootIdent(arg) = NIL) & (Sm.SysVarArg(arg, inner) >= 2) THEN
+			IF f.byVar & (RootIdent(arg) = NIL) & ((Sm.SysVarArg(arg, inner) >= 2) OR (Sm.SysVarArg(arg, inner) = 1) & Sm.NilVarOk(callee)) THEN
+				(* NIL ([nil], пустое тело, Sm.NilVarOk): временная переменная, запись в неё отбрасывается *)
 				val := v.EvalSysVarArg(arg, f.type, env, asm);
 				IF ~Ok() THEN RETURN args END;
 				IF val IS RecVal THEN val := NewRec(val(RecVal).fields, val.type, TRUE) END;

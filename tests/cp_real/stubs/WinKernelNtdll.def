@@ -1,0 +1,11 @@
+DEFINITION WinKernelNtdll;
+  (* ручная заглушка: модуля WinKernelNtdll в active_bb нет (прежнее имя WinNtdll, Win/Docu/Kernel-x64.md; его
+     импортируют Check/Mod/LoaderPlugin.cp и Check/Mod/WinLoader64.cp). Объявления — как WinNtdll
+     (Win/Mod64/Ntdll.cp), без контрактов: вызов — хавок VAR-параметров, результат неизвестен *)
+  IMPORT S := SYSTEM;
+  PROCEDURE RtlCaptureContext ( context : S . ADDRESS );
+  PROCEDURE RtlAddFunctionTable ( table : S . ADDRESS ; count : INTEGER ; base : S . ADDRESS ) : BOOLEAN;
+  PROCEDURE RtlDeleteFunctionTable ( table : S . ADDRESS ) : BOOLEAN;
+  PROCEDURE RtlLookupFunctionEntry ( pc : S . ADDRESS ; VAR base : S . ADDRESS ; history : S . ADDRESS ) : S . ADDRESS;
+  PROCEDURE RtlVirtualUnwind ( flags : INTEGER ; base , pc , entry , context : S . ADDRESS ; VAR data , frame : S . ADDRESS ; pointers : S . ADDRESS ) : S . ADDRESS;
+END WinKernelNtdll.

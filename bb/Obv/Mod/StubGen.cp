@@ -25,7 +25,7 @@ MODULE ObvStubGen;
 	VAR
 		bad: BOOLEAN;	(* исключение Python (IndexError, AssertionError): модуль пропускается *)
 		empty: Str;
-		variants: ARRAY 4, 16 OF CHAR;
+		variants: ARRAY 5, 16 OF CHAR;	(* порядок вариантов каталога (--order=); пустая строка — конец *)
 
 	(* --- списки лексем --------------------------------------------------- *)
 
@@ -469,12 +469,14 @@ MODULE ObvStubGen;
 				IF sub.len < len THEN rest.AddStr(ObvStr.Sub(name, sub.len, len - sub.len)) END
 			ELSE sub.Add("System"); rest.Add(name)
 			END;
-			FOR v := 0 TO LEN(variants) - 1 DO
+			v := 0;
+			WHILE (v < LEN(variants)) & (variants[v] # "") DO
 				path := ObvStr.NewBuilder(); path.AddStr(sub.Done()); path.Char("/"); path.Add(variants[v]); path.Char("/");
 				path.AddStr(rest.Done()); path.Add(".cp");
 				rel := path.Done();
 				path := ObvStr.NewBuilder(); path.Add(root); path.Char("/"); path.AddStr(rel);
-				IF ReadText(path.Done()^, text) THEN RETURN TRUE END
+				IF ReadText(path.Done()^, text) THEN RETURN TRUE END;
+				INC(v)
 			END
 		END;
 		rel := NIL; text := NIL;
@@ -567,7 +569,8 @@ MODULE ObvStubGen;
 			END;
 			INC(i)
 		END;
-		IF v < LEN(variants) THEN variants[v][k] := 0X END
+		IF v < LEN(variants) THEN variants[v][k] := 0X; INC(v) END;
+		WHILE v < LEN(variants) DO variants[v] := ""; INC(v) END
 	END SetOrder;
 
 	PROCEDURE Run*;
@@ -600,5 +603,5 @@ MODULE ObvStubGen;
 
 BEGIN
 	empty := ObvStr.New("");
-	variants[0] := "Mod64"; variants[1] := "Mod"; variants[2] := "Mod64Active"; variants[3] := "ModActive"
+	variants[0] := "Mod64"; variants[1] := "Mod"; variants[2] := "Mod64Active"; variants[3] := "ModActive"; variants[4] := ""
 END ObvStubGen.

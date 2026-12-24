@@ -72,6 +72,8 @@ MODULE ObvSemCore;
 	VAR
 		lenientFields*: BOOLEAN;
 		selfDecl: Str;	(* ResolveTypeSection: имя объявляемого CP-типа POINTER TO RECORD *)
+		recDecl: Str; recSelf: T.Record;	(* ResolveTypeSection: имя объявляемой CP-записи и сама запись (ResolveRecord):
+			имя видно только в типе параметра процедурного типа её поля (EXCEPINFO.pfnDeferredFillIn) *)
 		placeholders: Map;	(* ResolveTypeSection, CP: заранее объявленные указатели (владелец -> T.Pointer), ссылки вперёд *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): типы CP — SET, CHAR, LONGINT, SHORTINT ... в SYSTEM.VAL спецификаций *)
 		constVars*: A.List;	(** --dialect cp: карты имя -> VarInfo (по порядку поиска), видимые LEN(x) в константах (ADR 0012 п. 45); NIL — нет *)
@@ -469,13 +471,13 @@ MODULE ObvSemCore;
 		ELSIF (name^ = "LEN") & (e.args.len = 1) THEN
 			t := ConstVarType(e.args.Get(0)(A.Expr));
 			IF t # NIL THEN
-				IF (t IS T.Array) & ~t(T.Array).open THEN RETURN IntConst(t(T.Array).length) END;
+				IF (t IS T.Array) & ~t(T.Array).open & (t(T.Array).length >= 0) THEN RETURN IntConst(t(T.Array).length) END;
 				T.FailS("LEN of this operand is not supported in a constant expression", e.line, e.col); RETURN NIL
 			END;
 			tn := ConstTypeName(e.args.Get(0)(A.Expr));
 			IF (tn # NIL) & ~consts.Has(tn^) THEN
 				t := NamedConstType(tn);
-				IF (t # NIL) & (t IS T.Array) & ~t(T.Array).open THEN RETURN IntConst(t(T.Array).length) END;
+				IF (t # NIL) & (t IS T.Array) & ~t(T.Array).open & (t(T.Array).length >= 0) THEN RETURN IntConst(t(T.Array).length) END;
 				T.FailS("LEN of this operand is not supported in a constant expression", e.line, e.col); RETURN NIL
 			END;
 			a := ConstEval(e.args.Get(0)(A.Expr), consts); IF ~T.Ok() THEN RETURN NIL END;
@@ -670,6 +672,20 @@ MODULE ObvSemCore;
 		b.Int(line); b.Char(":"); b.Int(col)
 	END PosStr;
 
+	PROCEDURE SizeInExpr (e: A.Expr): BOOLEAN;
+	(* в выражении есть вызов SIZE(…) *)
+		VAR i: INTEGER;
+	BEGIN
+		WITH e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "SIZE") THEN RETURN TRUE END;
+			FOR i := 0 TO e.args.len - 1 DO IF SizeInExpr(e.args.Get(i)(A.Expr)) THEN RETURN TRUE END END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN SizeInExpr(e.left) OR SizeInExpr(e.right)
+		| e: A.UnOp DO RETURN SizeInExpr(e.operand)
+		ELSE RETURN FALSE
+		END
+	END SizeInExpr;
+
 	PROCEDURE ResolveArray (t: A.ArrayType; types, consts: Map; allowOpen: BOOLEAN; owner: Str; pending: A.List): T.Type;
 		VAR inner, outer: A.ArrayType; i: INTEGER; x: ANYPTR; open: BOOLEAN; len: LONGINT; elem: T.Type; le: A.Expr; saved: Map;
 	BEGIN
@@ -687,8 +703,15 @@ MODULE ObvSemCore;
 		ELSE
 			le := x(A.Expr); open := FALSE;
 			saved := constTypes; constTypes := types;
-			len := ConstInt(le, consts, "array length"); constTypes := saved; IF ~T.Ok() THEN RETURN NIL END;
-			IF len < 0 THEN T.FailS("array length must be non-negative", le.line, le.col); RETURN NIL END
+			len := ConstInt(le, consts, "array length"); constTypes := saved;
+			IF ~T.Ok() & cpDialect & SizeInExpr(le) THEN
+				(* CP: SIZE записи в длине (ARRAY SIZE(A.CONTEXT)+15 OF BYTE): раскладка записей не моделируется — длина
+					неизвестна (-1). Тип принимается; значение такого массива ObvVc не строит (ArrLen): процедура, что
+					его касается, пропускается (ADR 0012 п. 56) *)
+				T.Reset(); len := -1
+			ELSIF ~T.Ok() THEN RETURN NIL
+			END;
+			IF (len < 0) & (len # -1) OR (len = -1) & ~cpDialect THEN T.FailS("array length must be non-negative", le.line, le.col); RETURN NIL END
 		END;
 		elem := ResolveTypeExpr(t.elem, types, consts, allowOpen & open, owner, pending); IF ~T.Ok() THEN RETURN NIL END;
 		(* CP: ARRAY OF ARRAY OF T — тип допустим (параметр, POINTER TO); значения такого типа ObvVc не строит
@@ -739,6 +762,7 @@ MODULE ObvSemCore;
 		ELSE b := ObvStr.NewBuilder(); b.Add("<anonymous record at "); PosStr(b, t.line, t.col); b.Char(">"); name := b.Done()
 		END;
 		r := T.NewRecord(name, baseT); seen := NewSet();
+		IF (recDecl # NIL) & (recSelf = NIL) THEN recSelf := r END;
 		FOR i := 0 TO t.fields.len - 1 DO
 			fd := t.fields.Get(i)(A.FieldDecl);
 			IF seen.Has(fd.name^) THEN T.FailB(Msg("duplicate record field ", fd.name, ""), fd.line, fd.col); RETURN NIL END;
@@ -812,7 +836,10 @@ MODULE ObvSemCore;
 				prm := t.params.Get(i)(A.Param);
 				IF seen.Has(prm.name^) THEN T.FailB(Msg("duplicate formal parameter ", prm.name, ""), prm.line, prm.col); RETURN NIL END;
 				Incl(seen, prm.name);
-				pt := ResolveTypeExpr(prm.type, types, consts, TRUE, Cat3(owner^, ".", prm.name^), pending);
+				IF (recSelf # NIL) & (prm.type IS A.NamedType) & (prm.type(A.NamedType).name^ = recDecl^) & ~types.Has(recDecl^) THEN
+					pt := recSelf	(* CP: запись в типе параметра процедурного типа своего поля (по ссылке, размер не нужен) *)
+				ELSE pt := ResolveTypeExpr(prm.type, types, consts, TRUE, Cat3(owner^, ".", prm.name^), pending)
+				END;
 				IF ~T.Ok() THEN RETURN NIL END;
 				IF pt IS T.Unsupported THEN
 					b := ObvStr.NewBuilder(); b.Add("unsupported parameter type: "); b.AddStr(pt(T.Unsupported).reason);
@@ -948,9 +975,10 @@ MODULE ObvSemCore;
 			IF cpDialect & (td.type IS A.PointerType) & (td.type(A.PointerType).target IS A.RecordType) THEN
 				selfDecl := td.name	(* CP: T = POINTER TO RECORD next: T END — имя видно в своей записи *)
 			END;
+			IF cpDialect & (td.type IS A.RecordType) THEN recDecl := td.name; recSelf := NIL END;
 			(* CP: именованный открытый массив (Bytes = ARRAY OF BYTE, String = ARRAY [untagged] OF CHAR) — только для
 				параметров и POINTER TO (п. 37); переменная или поле такого типа — ошибка (проверка у имени типа) *)
-			t := ResolveTypeExpr(td.type, types, consts, cpDialect, Cat(prefix, td.name^), pending); selfDecl := NIL;
+			t := ResolveTypeExpr(td.type, types, consts, cpDialect, Cat(prefix, td.name^), pending); selfDecl := NIL; recDecl := NIL; recSelf := NIL;
 			IF T.Ok() THEN types.Put(td.name^, t)
 			ELSIF onError = NIL THEN placeholders := NIL; RETURN
 			ELSE

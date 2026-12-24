@@ -1,0 +1,2 @@
+  SKIPPED Size: array length depends on SIZE of a record (CP layout is not modelled)
+Total: 2 proved, 0 failed, 0 unknown

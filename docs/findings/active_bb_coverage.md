@@ -188,7 +188,7 @@
 | Check/Mod/LoaderBroken.cp | проверен | 0 / 1 / 0 | 0 | 0s |  |
 | Check/Mod/LoaderDep.cp | проверен | 0 / 2 / 0 | 0 | 0s |  |
 | Check/Mod/LoaderLegacy.cp | проверен | 0 / 0 / 0 | 0 | 0s |  |
-| Check/Mod/LoaderPlugin.cp | заблокирован | процедура импорта `N.RtlLookupFunctionEntry` отброшена в заглушке (тип параметра) |  |  |  |
+| Check/Mod/LoaderPlugin.cp | проверен | 4 / 4 / 1 | 1 | 11s |  |
 | Check/Mod/LoaderState.cp | проверен | 0 / 0 / 0 | 0 | 0s |  |
 | Check/Mod/Log.cp | проверен | 46 / 13 / 103 | 0 | 98s |  |
 | Check/Mod/Loop.cp | проверен | 0 / 0 / 1 | 0 | 0s |  |
@@ -215,7 +215,7 @@
 | Check/Mod/TestHr.cp | проверен | 0 / 0 / 0 | 0 | 0s |  |
 | Check/Mod/TimedExecute.cp | проверен | 0 / 0 / 3 | 0 | 1s |  |
 | Check/Mod/Wheeler.cp | проверен | 350 / 2 / 4 | 0 | 10s | GUI |
-| Check/Mod/WinApi64.cp | заблокирован | тип импорта `A.IMAGE_OPTIONAL_HEADER64` не выражен в заглушке |  |  |  |
+| Check/Mod/WinApi64.cp | проверен | 0 / 1 / 0 | 3 | 38s |  |
 | Check/Mod/WinBitmapLayout64.cp | проверен | 0 / 0 / 0 | 0 | 7s |  |
 | Check/Mod/WinCFrames64.cp | проверен | 4 / 2 / 0 | 1 | 10s | GUI |
 | Check/Mod/WinCFramesLayout64.cp | проверен | 0 / 0 / 0 | 0 | 7s |  |
@@ -240,7 +240,7 @@
 | Check/Mod/WinKernel64.cp | проверен | 0 / 3 / 0 | 1 | 3s |  |
 | Check/Mod/WinKernel64Recovery.cp | проверен | 0 / 4 / 1 | 2 | 3s |  |
 | Check/Mod/WinKernel64Recursive.cp | проверен | 0 / 2 / 0 | 0 | 1s |  |
-| Check/Mod/WinLoader64.cp | заблокирован | процедура импорта `WinKernel.WkWrite` отброшена в заглушке (тип параметра) |  |  |  |
+| Check/Mod/WinLoader64.cp | проверен | 3 / 3 / 4 | 1 | 25s |  |
 | Check/Mod/WinMMLayout64.cp | проверен | 0 / 0 / 0 | 0 | 1s |  |
 | Check/Mod/WinMath64.cp | проверен | 0 / 1 / 0 | 1 | 1s |  |
 | Check/Mod/WinNetLayout64.cp | проверен | 0 / 0 / 0 | 0 | 2s |  |
@@ -428,7 +428,7 @@
 | Crypto_dev/Mod/XMSSData.cp | проверен | 0 / 0 / 0 | 0 | 0s |  |
 | Ctl/Mod/ADODB.cp | проверен | 0 / 0 / 0 | 82 | 10s |  |
 | Ctl/Mod/Access9.cp | проверен | 0 / 0 / 0 | 358 | 117s |  |
-| Ctl/Mod/C.cp | заблокирован | field WinOleAut.EXCEPINFO.pfnDeferredFillIn has an unsupported type: unknown type 'EXCEPINFO' |  |  |  |
+| Ctl/Mod/C.cp | проверен | 23 / 1 / 16 | 150 | 29s |  |
 | Ctl/Mod/DAO36.cp | проверен | 0 / 0 / 0 | 173 | 17s |  |
 | Ctl/Mod/Excel9.cp | проверен | 38 / 26 / 6 | 1321 | 223s |  |
 | Ctl/Mod/Graph9.cp | проверен | 0 / 0 / 0 | 253 | 42s |  |
@@ -520,7 +520,7 @@
 | Dev/Mod/SubTool.cp | проверен | 1 / 0 / 6 | 4 | 8s | GUI |
 | Dev/Mod64/Compiler.cp | проверен | 0 / 0 / 0 | 0 | 0s | GUI |
 | Dev/Mod64/HeapSpy.cp | проверен | 9 / 5 / 3 | 56 | 13s | GUI |
-| Dev/Mod64/Profiler__Win.cp | заблокирован | `SIZE` записи в константе: раскладка записей CP не моделируется — SIZE of this type is not supported in a constant expression |  |  |  |
+| Dev/Mod64/Profiler__Win.cp | проверен | 0 / 0 / 6 | 1 | 8s |  |
 | Dev_dev/Mod/CCallVar.cp | проверен | 6 / 17 / 0 | 0 | 0s |  |
 | Dev_dev/Mod/CFloat.cp | проверен | 0 / 0 / 0 | 8 | 0s |  |
 | Dev_dev/Mod/Odc.cp | проверен | 172 / 33 / 42 | 28 | 138s | GUI |
@@ -530,7 +530,7 @@
 | Dev_dev/Mod/ProfLin.cp | проверен | 22 / 5 / 20 | 9 | 18s |  |
 | Dev_dev/Mod/ProfLinBench.cp | проверен | 10 / 0 / 10 | 1 | 39s |  |
 | Dev_dev/Mod/ProfMap.cp | проверен | 5 / 0 / 3 | 0 | 12s |  |
-| Dev_dev/Mod/PtrInit.cp | заблокирован | a VAR argument must be a variable designator |  |  |  |
+| Dev_dev/Mod/PtrInit.cp | проверен | 92 / 0 / 2 | 0 | 3s |  |
 | Dev_dev/Mod/PushInt.cp | проверен | 0 / 1 / 1 | 4 | 1s |  |
 | Dev_dev/Mod/Select.cp | проверен | 0 / 0 / 0 | 0 | 1s |  |
 | Dev_dev/Mod64/CFloatWin.cp | проверен | 0 / 0 / 0 | 5 | 0s |  |
@@ -612,7 +612,7 @@
 | Gl3d/ModWin/Win.cp | проверен | 36 / 4 / 17 | 3 | 32s |  |
 | Gl3d_dev/Mod/Audio.cp | проверен | 3 / 1 / 0 | 18 | 0s |  |
 | Gl3d_dev/ModActive/Traffic.cp | проверен | 30 / 1 / 54 | 0 | 123s |  |
-| Gl3d_dev/ModWin/Win.cp | заблокирован | процедура импорта `Win.Scancode` отброшена в заглушке (тип параметра) |  |  |  |
+| Gl3d_dev/ModWin/Win.cp | проверен | 8 / 0 / 6 | 6 | 10s |  |
 | Iface/Mod/Ifaces.cp | проверен | 15 / 1 / 9 | 0 | 9s |  |
 | Json/Mod/Api.cp | проверен | 0 / 5 / 0 | 0 | 0s |  |
 | Json/Mod/Base.cp | проверен | 0 / 0 / 0 | 0 | 0s |  |
