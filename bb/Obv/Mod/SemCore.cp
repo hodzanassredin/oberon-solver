@@ -11,7 +11,7 @@ MODULE ObvSemCore;
 		builtinFunctions = " ABS ODD LSL ASR ROR ORD CHR LEN FLOOR FLT ";
 		builtinProcedures = " INC DEC INCL EXCL NEW PACK UNPK ";
 		cpFunctions = " LONG SHORT ASH MIN MAX ENTIER CAP BITS SIZE ";	(* --dialect cp, ADR 0012 *)
-		specReserved = " and or not div mod select store len true false forall exists let ";
+		specReserved = " and or not div mod select store len true false forall exists let ITE ";
 
 	TYPE
 		Str* = ObvStr.Str;
@@ -54,7 +54,9 @@ MODULE ObvSemCore;
 			explicit*: BOOLEAN;
 			derivedBody*: A.Expr;
 			derivedLoop*: ANYPTR;
-			derivedText*: Str
+			derivedText*: Str;
+			measure*: A.Expr;	(** measure: — мера завершения рекурсивного определения (10.2), NIL — нет *)
+			recursive*: BOOLEAN	(** определение вызывает само себя (define-fun-rec, проверка меры) *)
 		END;
 
 		RawClause* = POINTER TO RECORD keyword*, text*: Str; line*: INTEGER END;
@@ -1036,7 +1038,7 @@ MODULE ObvSemCore;
 
 	PROCEDURE ClauseHead (IN s: ARRAY OF CHAR; OUT kw: ARRAY OF CHAR; OUT rest: INTEGER): BOOLEAN;
 	(* _CLAUSE_RE на строке без краевых пробелов: kw — нормализованное слово, rest — начало хвоста *)
-		CONST words = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|reads|invariant|calls|function|definition|axiom|lemma|";
+		CONST words = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|reads|invariant|calls|function|definition|measure|axiom|lemma|lean|";
 		VAR w: ARRAY 32 OF CHAR; i, k, n: INTEGER; ws: ARRAY 256 OF CHAR;
 	BEGIN
 		ws := words; k := 0;
@@ -1163,6 +1165,11 @@ MODULE ObvSemCore;
 				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); RETURN
 			END;
 			IF (name # NIL) & ((name^ = "ORD") OR (name^ = "CHR") OR (name^ = "ABS") OR (name^ = "ODD")) THEN
+				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
+				RETURN
+			END;
+			IF (name # NIL) & (name^ = "ITE") & ~c.spec.Has(name^) THEN	(* ITE(c, a, b): условное выражение спецификаций (10.2) *)
+				IF e.args.len # 3 THEN T.FailS("ITE expects three arguments (condition, then, else)", e.line, e.col); RETURN END;
 				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
 				RETURN
 			END;
@@ -1308,6 +1315,17 @@ MODULE ObvSemCore;
 				IF ~(at IS T.Array) THEN T.FailS("LEN expects an array argument", arg.line, arg.col); RETURN NIL END;
 				RETURN T.intT
 			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & ~spec.Has("ITE") THEN
+				IF e.args.len # 3 THEN T.FailS("ITE expects three arguments (condition, then, else)", e.line, e.col); RETURN NIL END;
+				at := InferSpecType(e.args.Get(0)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				IF ~Is(at, T.bool) THEN T.FailS("ITE condition must be BOOLEAN", e.args.Get(0)(A.Expr).line, e.args.Get(0)(A.Expr).col); RETURN NIL END;
+				l := InferSpecType(e.args.Get(1)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				r := InferSpecType(e.args.Get(2)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				IF ~(Is(l, T.int) & Is(r, T.int) OR Is(l, T.bool) & Is(r, T.bool)) THEN
+					T.FailS("ITE branches must both be INTEGER or both BOOLEAN", e.line, e.col); RETURN NIL
+				END;
+				RETURN l
+			END;
 			IF (e.callee IS A.Ident) & spec.Has(e.callee(A.Ident).name^) THEN
 				fn := spec.Get(e.callee(A.Ident).name^)(SpecFunction);
 				IF e.args.len # fn.params.len THEN SpecCount(fn, e.args.len, e); RETURN NIL END;
@@ -1380,7 +1398,8 @@ MODULE ObvSemCore;
 				IF cl.keyword^ = "calls" THEN
 					IF cl.text^ # "contract" THEN T.FailS("calls clause: only 'calls: contract' is supported", cl.line, blk.col); RETURN c END;
 					c.modular := TRUE
-				ELSIF (cl.keyword^ # "function") & (cl.keyword^ # "definition") THEN
+				ELSIF (cl.keyword^ # "function") & (cl.keyword^ # "definition") & (cl.keyword^ # "measure")
+					& (cl.keyword^ # "lemma") & (cl.keyword^ # "lean") THEN
 					IF (cl.keyword^ # "requires") & (cl.keyword^ # "ensures") THEN
 						T.FailB(Msg("annotation keyword ", cl.keyword, " is not supported in the Phase-1 prototype"), cl.line, blk.col);
 						RETURN c

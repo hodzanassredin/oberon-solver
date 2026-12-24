@@ -1,54 +1,24 @@
 module Huffman
 const MaxSyms: INTEGER = 320
 const MaxBits: INTEGER = 15
-const MaxInt: INTEGER = 2147483647
-const CodeCap: INTEGER = 16777216
-proc CountFrom [exported] [entry] [helper]
-  param ls: ARRAY OF INTEGER
-  param n: INTEGER
-  param i0: INTEGER
-  param c0: INTEGER
-  result: INTEGER
-  local i: INTEGER
-  local c: INTEGER
-  modifies: 
-  loop WHILE 38:3 invariants 1 decreases (LEN(ls) - i)
-    assert 40:5 loop invariant
-proc BlCountSpec [exported] [entry] [helper]
-  param ls: ARRAY OF INTEGER
-  param b: INTEGER
-  result: INTEGER
-  local r: INTEGER
-  modifies: 
-proc NextFrom [exported] [entry] [helper]
-  param ls: ARRAY OF INTEGER
-  param len: INTEGER
-  param b0: INTEGER
-  param code0: INTEGER
-  result: INTEGER
-  local b: INTEGER
-  local code: INTEGER
-  modifies: 
-  loop WHILE 61:3 invariants 1 decreases (len - b)
-    assert 64:5 loop invariant
 proc Count [exported] [entry]
   param ls: ARRAY OF INTEGER
   param n: INTEGER
   result: INTEGER
   local i: INTEGER
   local c: INTEGER
-  ensures: (result = CountFrom(ls, n, 0, 0))
+  ensures: (result = CountR(ls, n, 0))
   ensures: ((0 <= result) & (result <= LEN(ls)))
   modifies: 
-  loop WHILE 78:3 invariants 2 decreases (LEN(ls) - i)
-    assert 80:5 loop invariant
-    assert 81:5 loop invariant
+  loop WHILE 49:3 invariants 2 decreases (LEN(ls) - i)
+    assert 52:5 loop invariant
+    ghost invariant ((c + CountR(ls, n, i)) = CountR(ls, n, 0))
 proc BlCount [exported] [entry]
   param ls: ARRAY OF INTEGER
   param b: INTEGER
   result: INTEGER
   local r: INTEGER
-  ensures: (result = BlCountSpec(ls, b))
+  ensures: (result = BlCountR(ls, b))
   ensures: ((0 <= result) & (result <= LEN(ls)))
   modifies: 
 proc NextCode [exported] [entry]
@@ -58,16 +28,17 @@ proc NextCode [exported] [entry]
   local b: INTEGER
   local code: INTEGER
   requires: (((LEN(ls) <= MaxSyms) & (0 <= len)) & (len <= MaxBits))
-  ensures: (result = NextFrom(ls, len, 0, 0))
+  ensures: (result = NextCodeR(ls, len))
   ensures: ((0 <= result) & (result <= (640 * 32767)))
   modifies: 
-  loop WHILE 106:3 invariants 2 decreases (len - b)
-    assert 108:5 loop invariant
-    assert 109:5 loop invariant
-spec function BlCountSpec helper(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
-  body: CountFrom(ls, b, (-(ORD((b = 0)))), 0)
-  derived: BlCountSpec(ls, b) = CountFrom(ls, b, (-(ORD((b = 0)))), 0)
-spec function CountFrom helper(ls: ARRAY OF INTEGER; n: INTEGER; i0: INTEGER; c0: INTEGER): INTEGER
-  derived: CountFrom(ls, n, i0, c0) = CountFrom$loop(ls, n, c0, i0); CountFrom$loop(ls, n, c, i) = IF (((0 <= i) & (i < LEN(ls))) & (c < MaxInt)) THEN CountFrom$loop(ls, n, (c + ORD((ls[i] = n))), (i + 1)) ELSE c
-spec function NextFrom helper(ls: ARRAY OF INTEGER; len: INTEGER; b0: INTEGER; code0: INTEGER): INTEGER
-  derived: NextFrom(ls, len, b0, code0) = NextFrom$loop(ls, len, code0, b0); NextFrom$loop(ls, len, code, b) = IF (((((b < len) & (0 <= code)) & (code < CodeCap)) & (0 <= BlCountSpec(ls, b))) & (BlCountSpec(ls, b) <= MaxSyms)) THEN NextFrom$loop(ls, len, ((code + BlCountSpec(ls, b)) * 2), (b + 1)) ELSE code
+  loop WHILE 77:3 invariants 2 decreases (len - b)
+    assert 80:5 loop invariant
+    ghost invariant (code = NextCodeR(ls, b))
+spec function CountR ghost(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): INTEGER
+  body: ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE((ls[i] = n), 1, 0) + CountR(ls, n, (i + 1))))
+  measure: (LEN(ls) - i) [recursive]
+spec function BlCountR ghost(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
+  body: ITE((b = 0), 0, CountR(ls, b, 0))
+spec function NextCodeR ghost(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
+  body: ITE((b <= 0), 0, ((NextCodeR(ls, (b - 1)) + BlCountR(ls, (b - 1))) * 2))
+  measure: b [recursive]

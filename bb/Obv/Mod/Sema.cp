@@ -44,8 +44,17 @@ MODULE ObvSema;
 
 		SigRec = POINTER TO RECORD name: Str; params: A.List; ret: A.TypeExpr; line: INTEGER END;
 		DefRec = POINTER TO RECORD args: A.Names; body: A.Expr; line: INTEGER END;
+		ScriptRec = POINTER TO RECORD s: Str END;
 
 		PrivateField* = POINTER TO RECORD record*: T.Record; name*: Str END;
+
+		Lemma* = POINTER TO RECORD	(** lemma: Name(params): формула (10.1) — доказывается Z3 или Lean, затем аксиома *)
+			name*: Str;
+			params*: A.List;	(** of T.Param *)
+			body*: A.Expr;
+			line*: INTEGER;
+			script*: Str	(** lean: Name: тактики; NIL — нет *)
+		END;
 
 		ModuleInfo* = POINTER TO RECORD
 			name*, filename*: Str;
@@ -66,7 +75,8 @@ MODULE ObvSema;
 			objectInvariants*: A.List;
 			privateFields*: A.List;
 			ghostOwners*: A.List;
-			adrTaken*: Map	(** --dialect cp: переменные (не куча), чей адрес берётся SYSTEM.ADR — их может писать чужой код (п. 39) *)
+			adrTaken*: Map;	(** --dialect cp: переменные (не куча), чей адрес берётся SYSTEM.ADR — их может писать чужой код (п. 39) *)
+			lemmas*: A.List	(** of Lemma в порядке объявления (10.1) *)
 		END;
 
 		IsProc = POINTER TO RECORD (ObvScopes.IsProc) names: Map END;
@@ -620,7 +630,7 @@ MODULE ObvSema;
 		IF st = 2 THEN RETURN END;
 		IF st = 1 THEN
 			fn := functions.Get(name^)(C.SpecFunction);
-			T.FailB(C.Msg("recursive specification function ", name, " is not supported"), fn.line, fn.col); RETURN
+			T.FailB(C.Msg("recursive specification function ", name, " is not supported (only direct recursion with 'measure:' is)"), fn.line, fn.col); RETURN
 		END;
 		state.PutInt(name^, 1);
 		d := C.SortedKeys(deps.Get(name^)(Map));
@@ -628,9 +638,43 @@ MODULE ObvSema;
 		state.PutInt(name^, 2)
 	END VisitSpec;
 
+	PROCEDURE CheckRecPositions (e: A.Expr; fn: C.SpecFunction; banned: BOOLEAN);
+	(* 10.2: рекурсивный вызов — не в условии (ITE, левая часть &, OR, ->) и не под квантором: условия пути
+		проверки меры не должны зависеть от самой функции *)
+		VAR i: INTEGER; op: Str;
+	BEGIN
+		IF (e = NIL) OR ~Ok() THEN RETURN END;
+		WITH e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = fn.name^) & banned THEN
+				T.FailB(C.Msg("recursive call of ", fn.name, " in a condition, an argument of itself or under a quantifier is not supported"), e.line, e.col);
+				RETURN
+			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = fn.name^) THEN	(* F(F(x)): мера аргумента опиралась бы на F *)
+				FOR i := 0 TO e.args.len - 1 DO CheckRecPositions(e.args.Get(i)(A.Expr), fn, TRUE) END
+			ELSIF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & (e.args.len = 3) THEN
+				CheckRecPositions(e.args.Get(0)(A.Expr), fn, TRUE);
+				CheckRecPositions(e.args.Get(1)(A.Expr), fn, banned); CheckRecPositions(e.args.Get(2)(A.Expr), fn, banned)
+			ELSE
+				FOR i := 0 TO e.args.len - 1 DO CheckRecPositions(e.args.Get(i)(A.Expr), fn, banned) END
+			END
+		| e: A.BinOp DO
+			op := e.op;
+			IF (op^ = "&") OR (op^ = "|") OR (op^ = "OR") OR (op^ = "->") THEN CheckRecPositions(e.left, fn, TRUE)
+			ELSE CheckRecPositions(e.left, fn, banned)
+			END;
+			CheckRecPositions(e.right, fn, banned)
+		| e: A.UnOp DO CheckRecPositions(e.operand, fn, banned)
+		| e: A.QuantExpr DO CheckRecPositions(e.domain, fn, TRUE); CheckRecPositions(e.body, fn, TRUE)
+		| e: A.Index DO CheckRecPositions(e.base, fn, banned); CheckRecPositions(e.index, fn, banned)
+		| e: A.Field DO CheckRecPositions(e.base, fn, banned)
+		| e: A.OldExpr DO CheckRecPositions(e.inner, fn, banned)
+		ELSE
+		END
+	END CheckRecPositions;
+
 	PROCEDURE CollectSpecFunctions (m: A.Module; moduleNames, types, constants, helperStubs: Map): Map;
 		VAR sigNames, defNames, helperDefNames: A.Names; sigs, defs, hdefs, functions, typeNames, specNames, env, deps,
-			state, allProcNames, imports, calls, dset: Map;
+			state, allProcNames, imports, calls, dset, meas: Map;
 			i, j, k: INTEGER; pd: A.ProcDecl; cls: A.List; cl: C.RawClause; blk: A.Annotation;
 			name: Str; params: A.List; ret: A.TypeExpr; args: A.Names; body: A.Expr; err: ObvErrors.Error;
 			sig: SigRec; def: DefRec; missing, extra: A.Names; b: Builder; fl, fc: INTEGER; prm: A.Param;
@@ -646,7 +690,7 @@ MODULE ObvSema;
 		END SameNames;
 
 	BEGIN
-		functions := ObvMap.New();
+		functions := ObvMap.New(); meas := ObvMap.New();
 		sigs := ObvMap.New(); defs := ObvMap.New(); hdefs := ObvMap.New();
 		allProcNames := C.NewSet();
 		FOR i := 0 TO m.procs.len - 1 DO C.Incl(allProcNames, m.procs.Get(i)(A.ProcDecl).name) END;
@@ -672,6 +716,11 @@ MODULE ObvSema;
 						END;
 						NEW(sig); sig.name := name; sig.params := params; sig.ret := ret; sig.line := cl.line;
 						sigs.Put(name^, sig)
+					ELSIF cl.keyword^ = "measure" THEN
+						ObvO7Parse.ParseSpecDefinition(cl.text, cl.line, name, args, body, err);
+						IF err # NIL THEN C.ParseErr(err); RETURN functions END;
+						IF meas.Has(name^) THEN T.FailB(C.Msg("duplicate measure for ", name, ""), cl.line, 1); RETURN functions END;
+						NEW(def); def.args := args; def.body := body; def.line := cl.line; meas.Put(name^, def)
 					ELSIF cl.keyword^ = "definition" THEN
 						ObvO7Parse.ParseSpecDefinition(cl.text, cl.line, name, args, body, err);
 						IF err # NIL THEN C.ParseErr(err); RETURN functions END;
@@ -805,10 +854,125 @@ MODULE ObvSema;
 				deps.Put(fn.name^, dset)
 			END
 		END;
+		FOR i := 0 TO meas.Slots() - 1 DO
+			IF meas.At(i, key, v, x) THEN
+				def := v(DefRec);
+				IF ~functions.Has(key^) OR (functions.Get(key^)(C.SpecFunction).kind^ # "ghost") THEN
+					T.FailB(C.Msg("measure for ", C.S(key^), ": not a specification function declared with 'function:'"), def.line, 1);
+					RETURN functions
+				END;
+				fn := functions.Get(key^)(C.SpecFunction);
+				pnames := A.NewNames(); FOR j := 0 TO fn.params.len - 1 DO pnames.Add(fn.params.Get(j)(T.Param).name) END;
+				IF ~SameNames(def.args, pnames) THEN
+					T.FailB(C.Msg("measure of ", fn.name, " must use the same parameter names and order as its signature"), def.line, 1);
+					RETURN functions
+				END;
+				dset := C.NewSet(); FOR j := 0 TO fn.params.len - 1 DO C.Incl(dset, fn.params.Get(j)(T.Param).name) END;
+				C.InclKeys(dset, constants);
+				C.CheckContractExpr(def.body, dset, C.NewSet(), FALSE, FALSE, C.Cat("measure of ", fn.name^), typeNames, FALSE, functions);
+				IF ~Ok() THEN RETURN functions END;
+				env := ObvMap.New();
+				FOR j := 0 TO constants.Slots() - 1 DO
+					IF constants.At(j, key, v, x) THEN env.Put(key^, v(C.ConstValue).type) END
+				END;
+				FOR j := 0 TO fn.params.len - 1 DO tp := fn.params.Get(j)(T.Param); env.Put(tp.name^, tp.type) END;
+				bt := C.InferSpecType(def.body, env, functions, C.Cat("measure of ", fn.name^)); IF ~Ok() THEN RETURN functions END;
+				IF ~T.IsPrimKind(bt, T.int) THEN T.FailB(C.Msg("measure of ", fn.name, " must be INTEGER"), def.line, 1); RETURN functions END;
+				calls := C.NewSet(); SpecExprCalls(def.body, calls);
+				IF calls.Has(fn.name^) THEN T.FailB(C.Msg("measure of ", fn.name, " must not call the function itself"), def.line, 1); RETURN functions END;
+				fn.measure := def.body
+			END
+		END;
+		FOR i := 0 TO functions.Slots() - 1 DO
+			IF functions.At(i, key, v, x) THEN
+				fn := v(C.SpecFunction); dset := deps.Get(fn.name^)(Map);
+				IF dset.Has(fn.name^) & (fn.measure # NIL) THEN
+					fn.recursive := TRUE; IF dset.Delete(fn.name^) THEN END;
+					CheckRecPositions(fn.body, fn, FALSE); IF ~Ok() THEN RETURN functions END
+				END
+			END
+		END;
 		state := ObvMap.New(); sorted := C.SortedKeys(functions);
 		FOR i := 0 TO sorted.len - 1 DO VisitSpec(sorted.Get(i), functions, deps, state) END;
 		RETURN functions
 	END CollectSpecFunctions;
+
+	PROCEDURE CollectLemmas (m: A.Module; moduleNames, types, constants, spec, procs: Map): A.List;
+	(* lemma: Name(params): формула и lean: Name: тактики (10.1) *)
+		VAR out: A.List; scripts: Map; i, j, k, c: INTEGER; pd: A.ProcDecl; cls, params: A.List; cl: C.RawClause; name: Str;
+			body: A.Expr; err: ObvErrors.Error; lm: Lemma; prm: A.Param; pt, bt: T.Type; ownerB: Builder; allowed, env, typeNames: Map;
+			key: ObvMap.Key; v: ANYPTR; x: LONGINT; t: Str; names: Map; sr: ScriptRec;
+
+		PROCEDURE Trim (IN z: ARRAY OF CHAR; from, to: INTEGER): Str;
+		BEGIN
+			WHILE (from < to) & (z[from] <= " ") DO INC(from) END;
+			WHILE (to > from) & (z[to - 1] <= " ") DO DEC(to) END;
+			RETURN ObvStr.Sub(z, from, to - from)
+		END Trim;
+
+	BEGIN
+		out := A.NewList(); scripts := ObvMap.New(); names := ObvMap.New(); typeNames := TypeNames(types);
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			FOR j := 0 TO pd.annotations.len - 1 DO
+				cls := Clauses(pd.annotations.Get(j)(A.Annotation)); IF ~Ok() THEN RETURN out END;
+				FOR k := 0 TO cls.len - 1 DO
+					cl := cls.Get(k)(C.RawClause);
+					IF cl.keyword^ = "lemma" THEN
+						ObvO7Parse.ParseSpecLemma(cl.text, cl.line, name, params, body, err);
+						IF err # NIL THEN C.ParseErr(err); RETURN out END;
+						IF names.Has(name^) THEN T.FailB(C.Msg("duplicate lemma ", name, ""), cl.line, 1); RETURN out END;
+						IF moduleNames.Has(name^) OR spec.Has(name^) OR procs.Has(name^) OR C.Reserved(name^) OR C.SpecReserved(name^) THEN
+							T.FailB(C.Msg("lemma ", name, " collides with a module identifier"), cl.line, 1); RETURN out
+						END;
+						names.Put(name^, NIL);
+						NEW(lm); lm.name := name; lm.body := body; lm.line := cl.line; lm.params := A.NewList(); lm.script := NIL;
+						allowed := C.NewSet(); C.InclKeys(allowed, constants);
+						env := ObvMap.New();
+						FOR c := 0 TO constants.Slots() - 1 DO
+							IF constants.At(c, key, v, x) THEN env.Put(key^, v(C.ConstValue).type) END
+						END;
+						FOR c := 0 TO params.len - 1 DO
+							prm := params.Get(c)(A.Param);
+							IF prm.byVar THEN T.FailB(C.Msg("lemma ", name, " may not have VAR parameters"), prm.line, prm.col); RETURN out END;
+							IF spec.Has(prm.name^) OR allowed.Has(prm.name^) & ~constants.Has(prm.name^) THEN
+								T.FailB(C.Msg("parameter ", prm.name, " of a lemma is declared twice or collides with a specification function"), prm.line, prm.col);
+								RETURN out
+							END;
+							ownerB := ObvStr.NewBuilder(); ownerB.Add("lemma."); ownerB.AddStr(name); ownerB.Char("."); ownerB.AddStr(prm.name);
+							pt := C.ResolveTypeExpr(prm.type, types, constants, TRUE, ownerB.Done(), NIL); IF ~Ok() THEN RETURN out END;
+							IF ~(T.IsPrimKind(pt, T.int) OR T.IsPrimKind(pt, T.bool)) & ~((pt IS T.Array) & (pt(T.Array).elem.kind = T.int)) THEN
+								T.FailS("lemma parameters must be INTEGER, BOOLEAN, or an array of INTEGER", prm.line, prm.col); RETURN out
+							END;
+							lm.params.Add(T.NewParam(prm.name, pt, FALSE, prm.line, prm.col));
+							C.Incl(allowed, prm.name); env.Put(prm.name^, pt)
+						END;
+						C.CheckContractExpr(body, allowed, C.NewSet(), FALSE, FALSE, C.Cat("lemma ", name^), typeNames, FALSE, spec);
+						IF ~Ok() THEN RETURN out END;
+						bt := C.InferSpecType(body, env, spec, C.Cat("lemma ", name^)); IF ~Ok() THEN RETURN out END;
+						IF ~T.IsPrimKind(bt, T.bool) THEN T.FailB(C.Msg("lemma ", name, " must be a BOOLEAN formula"), cl.line, 1); RETURN out END;
+						out.Add(lm)
+					ELSIF cl.keyword^ = "lean" THEN
+						t := cl.text; c := 0;
+						WHILE (t[c] # 0X) & (t[c] # ":") DO INC(c) END;
+						IF t[c] # ":" THEN T.FailS("lean clause must be 'lean: LemmaName: tactics'", cl.line, 1); RETURN out END;
+						name := Trim(t^, 0, c);
+						IF scripts.Has(name^) THEN T.FailB(C.Msg("duplicate lean proof for ", name, ""), cl.line, 1); RETURN out END;
+						NEW(sr); sr.s := Trim(t^, c + 1, ObvStr.Len(t^)); scripts.Put(name^, sr)
+					END
+				END
+			END
+		END;
+		FOR i := 0 TO scripts.Slots() - 1 DO
+			IF scripts.At(i, key, v, x) THEN
+				lm := NIL;
+				FOR c := 0 TO out.len - 1 DO IF out.Get(c)(Lemma).name^ = key^ THEN lm := out.Get(c)(Lemma) END END;
+				IF lm = NIL THEN T.FailB(C.Msg("lean proof for unknown lemma ", C.S(key^), ""), 1, 1); RETURN out END;
+				lm.script := v(ScriptRec).s
+			END
+		END;
+		RETURN out
+	END CollectLemmas;
 
 	PROCEDURE VisitHelper (name: Str; calls, procs, state: Map);
 		VAR st: LONGINT; p: C.ProcInfo; d: A.Names; i: INTEGER; x: ANYPTR;
@@ -1715,7 +1879,7 @@ MODULE ObvSema;
 	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
 		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
 			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
-			allowedGlobals, helperCalls, state, helperSet, locals: Map;
+			allowedGlobals, helperCalls, state, helperSet, locals: Map; lemmas: A.List;
 			i, j: INTEGER; blk: A.Annotation; cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl;
 			cv: C.ConstValue; vt: T.Type; lf: ObvScopes.Lifted; isp: IsProc; p, pinfo: C.ProcInfo; sorted: A.Names;
 			fn: C.SpecFunction; key: ObvMap.Key; v: ANYPTR; x: LONGINT; b: Builder; hi: ObvHelpers.HelperInfo;
@@ -1815,6 +1979,7 @@ MODULE ObvSema;
 			END
 		END;
 		spec := CollectSpecFunctions(m, moduleNames, types, constants, helperStubs); IF ~Ok() THEN RETURN END;
+		lemmas := CollectLemmas(m, moduleNames, types, constants, spec, procs); IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl); v := procs.Get(pd.name^);
 			IF v # NIL THEN
@@ -1873,7 +2038,7 @@ MODULE ObvSema;
 		info.name := m.name; info.filename := filename; info.constants := constants; info.types := types;
 		info.globals := globals; info.procs := procs; info.imports := m.imports;
 		info.typeInvariants := A.NewList(); info.invariantProcs := ObvMap.New();
-		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars;
+		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars; info.lemmas := lemmas;
 		info.opaqueImports := opaque; info.unsupported := ObvMap.New(); info.importedRecords := records;
 		info.stubNotes := notes; info.moduleInvariants := A.NewList(); info.globalInvariants := A.NewList();
 		info.objectInvariants := A.NewList();

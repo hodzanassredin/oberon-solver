@@ -50,12 +50,13 @@ Times are for the whole file: wall clock on this machine, Z3 4.8.12, default 10 
 | bounds (Rattle: raw-pointer reads) | yes | yes (index reads) | 1 | |
 | termination | yes (`#[total]`) | yes | 2 | |
 | `IsFirstZero`: in range, no 0 before, 0 at result if < len | yes | yes, the same three conjuncts (one with `FORALL`) | 3 post + 4 invariant | |
-| **Huffman count → bl_count → next_code** `huffman.obn` (total) | | | **41** | **0.6 s** |
-| `count` = `twin.count` | yes | yes | 2 post | |
-| `bl_count` = `twin.bl_count` | yes | yes | 2 post | |
-| `next_code` = `twin.next_code` under `Fits` | yes | yes (needs only `length ≤ 320`) | 2 post | |
-| no overflow | yes (usize, 64-bit: trivial) | yes, 32-bit: next_code(b) ≤ 640·(2^b − 1) | 12 | |
-| termination | yes | yes | 9 | |
+| **Huffman count → bl_count → next_code** `huffman.obn` (total) | | | **34** | **0.3 s** |
+| `count` = spec `count` (recursive `CountR`, TASK.md 10.2) | yes | yes | 2 post | |
+| `bl_count` = spec `bl_count` (`BlCountR`) | yes | yes | 2 post | |
+| `next_code` = spec `next_code` (recursive `NextCodeR`) under `Fits` | yes | yes (needs only `length ≤ 320`) | 2 post | |
+| the recursive specs terminate | yes (AnTT) | yes (`measure:` checked by Z3) | 4 | |
+| no overflow | yes (usize, 64-bit: trivial) | yes, 32-bit: next_code(b) ≤ 640·(2^b − 1) | 6 | |
+| termination | yes | yes | 5 | |
 | **Fixed-block inflate** `inflate.obn` (total) | | | **363** | **7.2 s** |
 | bounds (input bits, output buffer, back-reference) | yes | yes | 7 bounds + 51 call preconditions | |
 | no overflow, shift counts, `CHR` range, `CASE` exhaustive | yes | yes | 80 + 3 + 2 + 2 | |
@@ -82,25 +83,27 @@ Broken twins (`examples/rattle/*_bad.obn`):
    compiler, the C compiler, the runtime and Z3 4.8.12 are all trusted (see
    `TCB.md`). The SIMD block was not ported. Its contract (sums of a block, no
    modulus) is what `ChecksumBlocked`'s inner loop proves for scalar code.
-2. **The specification twins are code.** Rattle's specs are AnTT functions.
-   Here `SumA`/`SumB`, `CountFrom`/`BlCountSpec`/`NextFrom` and `Msb` are
-   ordinary Oberon-07 folds. The verifier derives their meaning from the code
-   and warns `checked only against itself`. Explicit recursive `definition:`s
-   are not supported, because annotation definitions must be non-recursive.
-   The folds are faithful transcriptions of the Rattle specs, with these
-   deviations, all documented in the sources:
+2. **Some specification twins are still code.** Rattle's specs are AnTT
+   functions. Since TASK.md 10.2 a specification may be a recursive
+   `definition:` with a checked `measure:` (and `ITE`); `huffman.obn` now uses
+   `CountR`/`BlCountR`/`NextCodeR` written like `specs/Huffman.antt`, on
+   mathematical integers, with no overflow guards and no "checked only against
+   itself" warning. Induction lemmas about such functions can be proved by the
+   Lean 4 kernel (`lemma:`/`lean:`, TASK.md 10.1, `examples/lean/count_lemma.obn`).
+   Still code: `SumA`/`SumB` (Adler-32: specification parameters cannot be
+   `ARRAY OF CHAR` and `ORD` is not a specification function yet) and `Msb` in
+   inflate. These are ordinary Oberon-07 folds; the verifier derives their
+   meaning from the code ("checked only against itself"). They are faithful
+   transcriptions of the Rattle specs, with these deviations, all documented
+   in the sources:
    * Each fold starts from an arbitrary state `(i0, acc0)`. This lets an
      invariant say "finishing the fold from here gives the answer".
    * The twins carry guards that keep their own code free of overflow:
      * Adler: `a0 MOD M` and `b0 MOD M` on entry;
-     * `CountFrom`: `c < MaxInt`;
-     * `NextFrom`: `code < 2^24` and the count in `0..320`;
      * `Msb`: the input range, and `acc < 2^30`.
 
      The implementations must prove every guard in order to unfold the fold,
      so the guards never cut a real run short.
-   * `bl_count(0) = 0` is encoded as "start the count at index −1". The twin
-     helper language has no `IF`.
 3. **Return types.** Rattle's `adler32` returns `s2·65536 + s1` as a `u32`.
    That value does not fit a signed 32-bit `INTEGER`, so `Checksum` returns
    the two sums.

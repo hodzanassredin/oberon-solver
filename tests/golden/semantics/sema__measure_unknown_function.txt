@@ -1,0 +1,1 @@
+2:1: error: measure for 'G': not a specification function declared with 'function:'

@@ -420,3 +420,15 @@ bbcase	lang__real_ops	tests/bb_cases/real_ops.obn
 bbcase	lang__strings	tests/bb_cases/strings.obn	
 bbcase	lang__system_val	tests/bb_cases/system_val.obn	
 bbcase	lang__stub_use	tests/bb_cases/stub_use.obn	--stubs tests/bb_cases/stubs
+# TASK.md 10.1-10.2: recursive definitions with measures, lemmas (Lean verdicts: scripts/gate.sh, section "lean")
+sema	sema__recursive_spec_in_condition	tests/sema_bad/recursive_spec_in_condition.obn	
+sema	sema__measure_unknown_function	tests/sema_bad/measure_unknown_function.obn	
+print	examples__rec_measure_bad	examples/rec_measure_bad.obn	
+sema	examples__rec_measure_bad	examples/rec_measure_bad.obn	
+smt	examples__rec_measure_bad	examples/rec_measure_bad.obn	
+verdict	examples__rec_measure_bad	examples/rec_measure_bad.obn	
+print	lean__count_lemma	examples/lean/count_lemma.obn	
+sema	lean__count_lemma	examples/lean/count_lemma.obn	
+smt	lean__count_lemma	examples/lean/count_lemma.obn	
+sema	lean__count_lemma_bad	examples/lean/count_lemma_bad.obn	
+sema	lean__count_lemma_sorry	examples/lean/count_lemma_sorry.obn	

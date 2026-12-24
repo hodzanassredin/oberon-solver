@@ -1,0 +1,36 @@
+{
+ "file": "examples/rec_measure_bad.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "UsesLoop",
+   "status": "unknown",
+   "line": 14,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Plain",
+   "status": "proved",
+   "line": 20,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Loop",
+   "status": "failed",
+   "line": 10,
+   "col": 11,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Loop",
+   "status": "failed",
+   "line": 10,
+   "col": 11,
+   "label": "definition measure decreases"
+  }
+ ],
+ "errors": []
+}

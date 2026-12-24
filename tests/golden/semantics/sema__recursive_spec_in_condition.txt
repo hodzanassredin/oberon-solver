@@ -1,0 +1,1 @@
+3:12: error: recursive call of 'F' in a condition, an argument of itself or under a quantifier is not supported
