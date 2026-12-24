@@ -1,0 +1,30 @@
+	(* --- вставка scripts/codegen_pilot_run.sh: кадр с одним локальным указателем (как DemoFixPtrInit) --- *)
+	PROCEDURE Int (x: INTEGER);
+		VAR s: ARRAY 16 OF CHAR;
+	BEGIN
+		Strings.IntToString(x, s); Console.WriteStr(s)
+	END Int;
+
+	PROCEDURE Demo*;
+		VAR n, k: INTEGER; ok: BOOLEAN;
+	BEGIN
+		(* base = -8, size = 8: один указатель по [FP - 8 .. FP) *)
+		ptrTab[0] := -8; n := 1; sp := 0; nz := 0;
+		AllocAndInitPtrs1(-8, 8, n);
+		ok := (nz = 1) & (zeroAt[0] = -8) & (sp = -8);
+		Console.WriteStr("  pointer at FP-8: zeroed slot [FP"); Int(zeroAt[0]); Console.WriteStr(", FP"); Int(zeroAt[0] + 8);
+		Console.WriteStr("), rsp = FP"); Int(sp); Console.WriteStr(" (expected FP-8)");
+		IF ok THEN Console.WriteStr(": ok") ELSE Console.WriteStr(": FAILED") END;
+		Console.WriteLn;
+		(* три указателя подряд: base = -32, size = 32 *)
+		ptrTab[0] := -8; ptrTab[1] := -16; ptrTab[2] := -24; n := 3; sp := 0; nz := 0;
+		AllocAndInitPtrs1(-32, 32, n);
+		ok := (nz = 3) & (sp = -32);
+		FOR k := 0 TO 2 DO ok := ok & (zeroAt[k] = ptrTab[k]) END;
+		Console.WriteStr("  pointers at FP-8, FP-16, FP-24: zeroed");
+		FOR k := 0 TO nz - 1 DO Console.WriteStr(" FP"); Int(zeroAt[k]) END;
+		Console.WriteStr(", rsp = FP"); Int(sp);
+		IF ok THEN Console.WriteStr(": ok") ELSE Console.WriteStr(": FAILED") END;
+		Console.WriteLn
+	END Demo;
+

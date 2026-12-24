@@ -174,6 +174,24 @@ for f in tests/cp_real/kernel/KernelAlloc.cp tests/cp_real/kernel/KernelAllocFix
 done
 grep -q '^    FAIL .*KernelAlloc.cp:275:4  ASSERT may fail' "$T/cp/KernelAlloc.ann.safety.txt" || bad "cp: kernel pilot: NewBlock ASSERT 22 not FAIL before the fix"
 grep -q 'KernelAllocFix.cp:277:4 ' "$T/cp/KernelAllocFix.ann.safety.txt" && bad "cp: kernel pilot: NewBlock ASSERT 22 not proved after the fix"
+# пилот «уровень 2» на кодогенераторе amd64 (docs/findings/codegen_amd64_pilot.md): срез DevCPLamd64.GenPush до и после
+# А9 с контрактами Formal; до — FAIL «не читать за конец значения», после — доказано; «прочитать целиком» после — UNKNOWN
+# (Real64 через mov r11d — 4 байта из 8, подтверждено прогоном). AllocAndInitPtrs1 (А1) — минуты: только GATE_SLOW
+for stem in Push PushFix; do
+	"$OBV" verify "tests/cp_real/codegen/$stem.cp" --dialect cp >"$T/cp/codegen-$stem.json" 2>/dev/null; echo "$?" >>"$T/cp/codegen-$stem.json"
+	cmp -s "$G/cp/codegen/$stem.json" "$T/cp/codegen-$stem.json" || bad "cp: codegen pilot tests/cp_real/codegen/$stem.cp differs"
+done
+if [ -n "${GATE_SLOW:-}" ]; then
+	for stem in PtrInit PtrInitFix; do
+		"$OBV" verify "tests/cp_real/codegen/$stem.cp" --dialect cp >"$T/cp/codegen-$stem.json" 2>/dev/null; echo "$?" >>"$T/cp/codegen-$stem.json"
+		cmp -s "$G/cp/codegen/$stem.json" "$T/cp/codegen-$stem.json" || bad "cp: codegen pilot tests/cp_real/codegen/$stem.cp differs"
+	done
+fi
+"$ROOT/scripts/codegen_pilot_run.sh" >"$T/codegen-run.log" 2>&1 || { cat "$T/codegen-run.log"; bad "cp: scripts/codegen_pilot_run.sh"; }
+grep -q 'zeroed slot \[FP-12, FP-4), rsp = FP-12 (expected FP-8): FAILED' "$T/codegen-run.log" \
+	&& grep -q 'zeroed slot \[FP-8, FP0), rsp = FP-8 (expected FP-8): ok' "$T/codegen-run.log" \
+	&& grep -q 'bytes FF 30; reads 8 of 4' "$T/codegen-run.log" && grep -q 'over-read 0, truncated 320' "$T/codegen-run.log" \
+	|| { cat "$T/codegen-run.log"; bad "cp: codegen pilot run: expected A1/A9 counterexamples"; }
 # GATE_SLOW=1 (ADR 0012 п. 54): весь CasHash в режиме безопасности со слоем tests/cp_real/ann/CasHash.ann — долго
 # (минуты); бюджеты детерминированные (запросы и мера работы), срок по часам — страховка: строка «Budget:» эталона
 # (запросы, 0 срабатываний страховок) подтверждает, что итог не зависит от загрузки машины

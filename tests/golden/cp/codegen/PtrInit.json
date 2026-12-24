@@ -1,0 +1,1110 @@
+{
+ "file": "tests/cp_real/codegen/PtrInit.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "MakeConst",
+   "status": "proved",
+   "line": 30,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "MakeReg",
+   "status": "proved",
+   "line": 36,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 51,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 47,
+   "col": 46,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 48,
+   "col": 18,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 49,
+   "col": 18,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 47,
+   "col": 46,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 48,
+   "col": 18,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "GenMove",
+   "status": "proved",
+   "line": 49,
+   "col": 18,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "GenPush",
+   "status": "proved",
+   "line": 64,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GenPush",
+   "status": "proved",
+   "line": 59,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "GenPush",
+   "status": "proved",
+   "line": 61,
+   "col": 23,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "GenPush",
+   "status": "proved",
+   "line": 62,
+   "col": 25,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "AdjustStack",
+   "status": "proved",
+   "line": 70,
+   "col": 5,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 93,
+   "col": 53,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 93,
+   "col": 72,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 95,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 95,
+   "col": 39,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 93,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 93,
+   "col": 72,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 93,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 93,
+   "col": 72,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 101,
+   "col": 61,
+   "label": "precondition #1 of GenMove"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 29,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 68,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "unknown",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 29,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 68,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "unknown",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "unknown",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 115,
+   "col": 23,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 115,
+   "col": 23,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 117,
+   "col": 6,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 118,
+   "col": 57,
+   "label": "precondition #1 of GenMove"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 122,
+   "col": 76,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 123,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 124,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 126,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 126,
+   "col": 30,
+   "label": "precondition #1 of GenMove"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 122,
+   "col": 76,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 123,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 124,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 101,
+   "col": 61,
+   "label": "precondition #1 of GenMove"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 29,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 68,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 29,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 112,
+   "col": 68,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 113,
+   "col": 7,
+   "label": "precondition #1 of GenPush"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 105,
+   "col": 62,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 106,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 107,
+   "col": 53,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "failed",
+   "line": 108,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 109,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 115,
+   "col": 23,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 115,
+   "col": 23,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 117,
+   "col": 6,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 118,
+   "col": 57,
+   "label": "precondition #1 of GenMove"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 122,
+   "col": 76,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 123,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 124,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 126,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 126,
+   "col": 30,
+   "label": "precondition #1 of GenMove"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 122,
+   "col": 76,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 123,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 124,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 130,
+   "col": 5,
+   "label": "precondition #1 of AdjustStack"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 87,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AllocAndInitPtrs1",
+   "status": "proved",
+   "line": 88,
+   "col": 5,
+   "label": "postcondition #2"
+  }
+ ],
+ "errors": []
+}
+1

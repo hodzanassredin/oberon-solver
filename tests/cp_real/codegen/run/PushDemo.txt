@@ -1,0 +1,47 @@
+	(* --- вставка scripts/codegen_pilot_run.sh: перебор входов GenPush, проверка свойства по выданным байтам --- *)
+	PROCEDURE Hex (x: INTEGER);
+		VAR d: ARRAY 17 OF CHAR;
+	BEGIN
+		d := "0123456789ABCDEF"; Console.WriteChar(d[x DIV 16 MOD 16]); Console.WriteChar(d[x MOD 16])
+	END Hex;
+
+	PROCEDURE Int (x: INTEGER);
+		VAR s: ARRAY 16 OF CHAR;
+	BEGIN
+		Strings.IntToString(x, s); Console.WriteStr(s)
+	END Int;
+
+	PROCEDURE Demo*;
+		VAR src: Item; m, f, r, sc, o, i, n, over, under, w: INTEGER; forms: ARRAY 8 OF INTEGER; offs: ARRAY 4 OF INTEGER;
+			shown: BOOLEAN;
+	BEGIN
+		Size[Int8] := 1; Size[Int16] := 2; Size[Int32] := 4; Size[Real32] := -4; Size[Real64] := -8; Size[Set] := 4;
+		Size[String8] := 0; Size[NilTyp] := 8; Size[NoTyp] := 0; Size[Pointer] := 8; Size[ProcTyp] := 8; Size[Comp] := 0;
+		Size[Char16] := 2; Size[String16] := 0; Size[Int64] := 8;
+		forms[0] := Int32; forms[1] := Real32; forms[2] := Set; forms[3] := Real64; forms[4] := NilTyp;
+		forms[5] := Pointer; forms[6] := ProcTyp; forms[7] := Int64;
+		offs[0] := 0; offs[1] := -4; offs[2] := 100; offs[3] := 1000;
+		n := 0; over := 0; under := 0; shown := FALSE;
+		FOR m := Ind TO Abs DO FOR f := 0 TO 7 DO FOR r := 0 TO 7 DO FOR sc := 0 TO 4 DO FOR o := 0 TO 3 DO
+			src.mode := m; src.form := forms[f]; src.reg := r; src.index := (r + 1) MOD 8; src.offset := offs[o];
+			IF sc = 0 THEN src.scale := 0 ELSIF sc = 1 THEN src.scale := 1 ELSIF sc = 2 THEN src.scale := 2
+			ELSIF sc = 3 THEN src.scale := 4 ELSE src.scale := 8 END;
+			src.obj := NIL; pc := 0;
+			GenPush(src); INC(n);
+			w := MemWidth(buf, 0);
+			IF (w > ABS(Size[src.form])) OR (w < ABS(Size[src.form])) THEN
+				IF w > ABS(Size[src.form]) THEN INC(over) ELSE INC(under) END;
+				IF ~shown OR (w < ABS(Size[src.form])) & (under = 1) THEN
+					shown := TRUE;
+					Console.WriteStr("  mode="); Int(m); Console.WriteStr(" form="); Int(src.form);
+					Console.WriteStr(" reg="); Int(r); Console.WriteStr(" scale="); Int(src.scale);
+					Console.WriteStr(" offset="); Int(src.offset); Console.WriteStr(": bytes");
+					FOR i := 0 TO pc - 1 DO Console.WriteChar(" "); Hex(buf[i]) END;
+					Console.WriteStr("; reads "); Int(w); Console.WriteStr(" of "); Int(ABS(Size[src.form])); Console.WriteLn
+				END
+			END
+		END END END END END;
+		Console.WriteStr("  inputs "); Int(n); Console.WriteStr(", over-read "); Int(over);
+		Console.WriteStr(", truncated "); Int(under); Console.WriteLn
+	END Demo;
+
