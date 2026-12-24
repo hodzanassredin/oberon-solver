@@ -25,6 +25,9 @@ MODULE ObvSmt;
 		maxQueryChars* = 4000000;	(** trackWork: запрос длиннее — unknown без z3 *)
 		capZ3* = 0; capDeadline* = 1; capHoudini* = 2;	(** rlimitPerMs > 0: страховочный :timeout — во столько раз дольше срока *)
 
+	CONST
+		CntBody = "(ite (<= hi lo) 0 (+ (cnt_arr a v lo (- hi 1)) (ite (= (select a (- hi 1)) v) 1 0)))";	(* lean/CountAxioms.lean: cnt_arr *)
+
 	TYPE
 		Str* = ObvStr.Str;
 		Builder = ObvStr.Builder;
@@ -65,6 +68,9 @@ MODULE ObvSmt;
 		bvWidth-: INTEGER;	(** --bitvec: ширина, 0 — выключено *)
 		liftInt2bv*: BOOLEAN;	(** --dialect cp (ADR 0012): Query выносит ((_ int2bv 32) x) в свежую константу-слово *)
 		liftOff: BOOLEAN;	(* CheckPlain: первая короткая попытка без выноса *)
+		cntRec: BOOLEAN;	(* CountPreamble: cnt_arr — define-fun-rec по определению (перепроверка 13.8), а не аксиомы *)
+		unfoldDepth*: INTEGER;	(** TASK.md 13.8, --unfold-depth K: глубина развёртки рекурсивных функций спецификаций в поиске
+			контрпримера при unknown (UnfoldedQuery + PinnedFullQuery); 0 — выключено *)
 		rlimitPerMs*: INTEGER;	(** ADR 0012 п. 53: > 0 — срок запроса T мс задаётся счётчиком ресурсов z3 (:rlimit T * rlimitPerMs,
 			не зависит от загрузки машины), а :timeout — лишь страховка (T * fallbackFactor); 0 — только :timeout T *)
 		wallCaps-: INTEGER;
@@ -623,6 +629,12 @@ MODULE ObvSmt;
 		о точечной записи, индукцией по hi - lo). Шаблоны — только по самим применениям. *)
 	BEGIN
 		IF ~UsesCount(all) THEN RETURN END;
+		IF cntRec THEN
+			(* TASK.md 13.8, перепроверка кандидата: вместо аксиом — само определение из lean/CountAxioms.lean
+				(cnt_step, A1): обе аксиомы — его теоремы, так что модель с ним удовлетворяет и аксиомам *)
+			s.Add("(define-fun-rec cnt_arr ((a (Array Int Int)) (v Int) (lo Int) (hi Int)) Int "); s.Add(CntBody); s.Char(")"); s.Char(0AX);
+			RETURN
+		END;
 		s.Add("(declare-fun cnt_arr ((Array Int Int) Int Int Int) Int)"); s.Char(0AX);
 		s.Add("(assert (forall ((a (Array Int Int)) (v Int) (lo Int) (hi Int)) (! (=> (<= hi lo) (= (cnt_arr a v lo hi) 0)) :pattern ((cnt_arr a v lo hi)))))");
 		s.Char(0AX);
@@ -1540,6 +1552,151 @@ MODULE ObvSmt;
 		RETURN script
 	END PinnedQuery;
 
+	(* --- TASK.md 13.8: контрпримеры при рекурсивных спецфункциях ------------------------------ *)
+
+	PROCEDURE LevelName (f: Str; lvl, k: INTEGER; s: Builder);
+	(* имя функции f на уровне развёртки lvl: f__uLVL, на верхнем уровне k — само f *)
+	BEGIN
+		s.AddStr(f); IF lvl < k THEN s.Add("__u"); s.Int(lvl) END
+	END LevelName;
+
+	PROCEDURE LevelBody (body, self: Str; names: ObvMap.Map; lvl, k: INTEGER): Str;
+	(* тело на уровне lvl: вызов самой себя -> уровень lvl - 1, других функций развёртки -> уровень lvl *)
+		VAR i, j, n: INTEGER; o: Builder; w: Str;
+	BEGIN
+		n := ObvStr.Len(body^); o := ObvStr.NewBuilder(); i := 0;
+		WHILE i < n DO
+			IF IsWord(body[i]) OR (body[i] = "$") THEN
+				j := i; WHILE (j < n) & (IsWord(body[j]) OR (body[j] = "$")) DO INC(j) END;
+				w := ObvStr.Sub(body^, i, j - i);
+				IF w^ = self^ THEN LevelName(w, lvl - 1, k, o)
+				ELSIF names.Has(w^) THEN LevelName(w, lvl, k, o)
+				ELSE o.AddStr(w)
+				END;
+				i := j
+			ELSE o.Char(body[i]); INC(i)
+			END
+		END;
+		RETURN o.Done()
+	END LevelBody;
+
+	PROCEDURE SelfRef (f: FunDef): BOOLEAN;
+		VAR w: ObvMap.Map;
+	BEGIN
+		w := ObvMap.New(); Words(f.body^, w); RETURN w.Has(f.name^)
+	END SelfRef;
+
+	PROCEDURE (b: SmtBuilder) UnfoldedQuery* (assumptions: A.Names; goal: Str; k, bound, timeoutMs: INTEGER): Str, NEW;
+	(** TASK.md 13.8: запрос, где функции спецификаций (define-fun-rec) заменены развёрткой глубины k:
+		уровень 0 — неинтерпретированные f__u0, уровень i — define-fun f__ui с телом, где вызов самой себя идёт на
+		уровень i - 1, а прочих функций — на уровень i; уровень k носит исходное имя. Это ослабление (f совпадает с
+		настоящей лишь при глубине рекурсии <= k), поэтому sat здесь — только кандидат: модель перепроверяется
+		точным запросом с закреплёнными константами (PinnedFullQuery). bound > 0 — ещё и целые константы запроса
+		в [-bound, bound] (лишь сужение: кандидат с малыми индексами и длинами, на котором точная перепроверка
+		вычисляет рекурсию быстро). NIL — нет рекурсивных функций, reach или --bitvec. *)
+		VAR comb, used: A.Names; all, srt: Str; funs, cl: A.List; f: FunDef; s, nb: Builder; i, j, lvl: INTEGER; names: ObvMap.Map; rec: BOOLEAN;
+	BEGIN
+		IF (bvWidth > 0) OR (k <= 0) THEN RETURN NIL END;
+		comb := Combined(assumptions); all := AllText(comb, goal);
+		IF UsesReach(all^) THEN RETURN NIL END;
+		funs := b.UsedFunctions(all^); rec := FALSE; names := ObvMap.New();
+		IF UsesCount(all^) THEN
+			(* COUNT (cnt_arr): развёртывается как рекурсивная функция по своему определению, без аксиом *)
+			NEW(f); f.name := ObvStr.New("cnt_arr"); f.fnames := A.NewNames(); f.fsorts := A.NewNames();
+			f.fnames.Add(ObvStr.New("a")); f.fsorts.Add(ObvStr.New("(Array Int Int)"));
+			f.fnames.Add(ObvStr.New("v")); f.fsorts.Add(ObvStr.New("Int"));
+			f.fnames.Add(ObvStr.New("lo")); f.fsorts.Add(ObvStr.New("Int"));
+			f.fnames.Add(ObvStr.New("hi")); f.fsorts.Add(ObvStr.New("Int"));
+			f.ret := ObvStr.New("Int"); f.body := ObvStr.New(CntBody);
+			cl := A.NewList(); cl.Add(f); FOR i := 0 TO funs.len - 1 DO cl.Add(funs.Get(i)) END; funs := cl
+		END;
+		FOR i := 0 TO funs.len - 1 DO
+			f := funs.Get(i)(FunDef); names.Put(f.name^, NIL); IF SelfRef(f) THEN rec := TRUE END
+		END;
+		IF ~rec THEN RETURN NIL END;
+		used := b.UsedNames(all^);
+		IF bound > 0 THEN
+			FOR i := 0 TO used.len - 1 DO
+				srt := b.DeclSort(used.Get(i)^);
+				IF (srt # NIL) & (srt^ = "Int") THEN
+					nb := ObvStr.NewBuilder(); nb.Add("(<= (- "); nb.Int(bound); nb.Add(") "); nb.AddStr(used.Get(i)); nb.Char(" "); nb.Int(bound);
+					nb.Char(")"); comb.Add(nb.Done())
+				END
+			END
+		END;
+		s := ObvStr.NewBuilder(); Header(s, used, b, timeoutMs);
+		FOR lvl := 0 TO k DO
+			FOR i := 0 TO funs.len - 1 DO
+				f := funs.Get(i)(FunDef);
+				IF lvl = 0 THEN s.Add("(declare-fun ") ELSE s.Add("(define-fun ") END;
+				LevelName(f.name, lvl, k, s); s.Add(" (");
+				FOR j := 0 TO f.fnames.len - 1 DO
+					IF j > 0 THEN s.Char(" ") END;
+					IF lvl = 0 THEN s.AddStr(f.fsorts.Get(j))
+					ELSE s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" "); s.AddStr(f.fsorts.Get(j)); s.Char(")")
+					END
+				END;
+				s.Add(") "); s.AddStr(f.ret);
+				IF lvl > 0 THEN s.Char(" "); s.AddStr(LevelBody(f.body, f.name, names, lvl, k)) END;
+				s.Char(")"); s.Char(0AX)
+			END
+		END;
+		Tail(s, comb, goal);
+		RETURN s.Done()
+	END UnfoldedQuery;
+
+	PROCEDURE IsLemmaFact (a: Str): BOOLEAN;
+	(* предположение — лемма (forall по параметрам lm_<Лемма>_...): факт о функциях спецификаций, не о программе *)
+	BEGIN
+		RETURN StartsWith(a^, "(forall ((lm_")
+	END IsLemmaFact;
+
+	PROCEDURE NoLemmas (assumptions: A.Names): A.Names;
+		VAR r: A.Names; i: INTEGER;
+	BEGIN
+		r := A.NewNames();
+		FOR i := 0 TO assumptions.len - 1 DO IF ~IsLemmaFact(assumptions.Get(i)) THEN r.Add(assumptions.Get(i)) END END;
+		RETURN r
+	END NoLemmas;
+
+	PROCEDURE GetValueCmd (names: A.Names): Str;
+		VAR sb: Builder; i: INTEGER;
+	BEGIN
+		sb := ObvStr.NewBuilder(); sb.Add("(get-value (");
+		FOR i := 0 TO names.len - 1 DO IF i > 0 THEN sb.Char(" ") END; sb.AddStr(names.Get(i)) END;
+		sb.Add("))"); sb.Char(0AX);
+		RETURN sb.Done()
+	END GetValueCmd;
+
+	PROCEDURE (b: SmtBuilder) PinnedFullQuery* (assumptions: A.Names; goal: Str; values: Str; timeoutMs: INTEGER): Str, NEW;
+	(** TASK.md 13.8: точный запрос (Query, настоящие define-fun-rec) плюс равенства объявленных констант (и
+		массивов) их значениям из ответа get-value values. Это лишь добавленные утверждения к запросу по тем же
+		предположениям, поэтому sat — модель этого запроса: настоящие рекурсивные определения z3 вычисляет на
+		закреплённых значениях. COUNT здесь — define-fun-rec по определению (cntRec), а не аксиомы. NIL — в ответе нет пар (имя значение) объявленных констант. *)
+		VAR l: A.List; top, p: X.Node; all: A.Names; i, k: INTEGER; sb: Builder; x: ANYPTR; r: Str;
+	BEGIN
+		l := X.Parse(values^); top := NIL;
+		FOR i := 0 TO l.len - 1 DO
+			p := l.Get(i)(X.Node); IF IsList(p) & (p.Len() > 0) & IsList(p.Kid(0)) THEN top := p END
+		END;
+		IF top = NIL THEN RETURN NIL END;
+		all := A.NewNames(); FOR i := 0 TO assumptions.len - 1 DO all.Add(assumptions.Get(i)) END;
+		k := 0;
+		FOR i := 0 TO top.Len() - 1 DO
+			p := top.Kid(i);
+			IF IsList(p) & (p.Len() = 2) & (p.Kid(0).atom # NIL) THEN
+				x := b.decls.Get(p.Kid(0).atom^);
+				IF x # NIL THEN
+					sb := ObvStr.NewBuilder(); sb.Add("(= "); sb.AddStr(p.Kid(0).atom); sb.Char(" ");
+					sb.AddStr(X.ToStr(p.Kid(1))); sb.Char(")"); all.Add(sb.Done()); INC(k)
+				END
+			END
+		END;
+		IF k = 0 THEN RETURN NIL END;
+		cntRec := TRUE; r := b.Query(all, goal, timeoutMs); cntRec := FALSE;
+		RETURN r
+	END PinnedFullQuery;
+
 	(* --- решатель ------------------------------------------------------- *)
 
 	PROCEDURE NoteWallCap* (kind: INTEGER);
@@ -1987,6 +2144,37 @@ MODULE ObvSmt;
 		RETURN ObvStr.New("unknown")
 	END ReasonUnknown;
 
+	PROCEDURE (s: Solver) UnfoldCex (b: SmtBuilder; assumptions: A.Names; goal: Str): BOOLEAN, NEW;
+	(* TASK.md 13.8: после unknown — кандидат из запроса с развёрткой глубины unfoldDepth (UnfoldedQuery), затем
+		перепроверка точным запросом с закреплёнными по кандидату константами (PinnedFullQuery). TRUE (FAIL) —
+		только если перепроверка sat. Оба запроса — без предположений-лемм (IsLemmaFact): лемма — утверждение о
+		функциях спецификаций, а не о программе, и без неё оставшиеся предположения — те же факты программы
+		(пути, инварианты, предусловия). Модель перепроверки удовлетворяет им и отрицанию цели при настоящих
+		define-fun-rec, то есть это настоящее состояние, нарушающее обязательство; верная лемма в нём выполнена
+		сама. Иначе ничего не меняется (вердикт остаётся unknown, s.reason — прежний). *)
+		VAR script, text, pinned, get: Str; st, try, bound: INTEGER; nb: Builder; asm: A.Names; found: BOOLEAN;
+	BEGIN
+		asm := NoLemmas(assumptions);
+		get := GetValueCmd(b.UsedNames(AllText(Combined(asm), goal)^));
+		try := 0; found := FALSE;
+		WHILE ~found & (try < 2) DO	(* кандидат с малыми целыми (2^17), затем без ограничения *)
+			IF try = 0 THEN bound := 131072 ELSE bound := 0 END;
+			script := b.UnfoldedQuery(asm, goal, unfoldDepth, bound, MinT(s.timeoutMs, 2000));
+			IF script = NIL THEN RETURN FALSE END;
+			st := s.RunText(Cat(script, get), text);
+			IF CleanSat(text) THEN
+				pinned := b.PinnedFullQuery(asm, goal, text, MinT(s.timeoutMs, 5000));
+				IF pinned # NIL THEN st := s.RunText(Cat(pinned, get), text); found := CleanSat(text) END
+			END;
+			INC(try)
+		END;
+		IF ~found THEN RETURN FALSE END;
+		s.output := text;
+		nb := ObvStr.NewBuilder(); nb.Add("bounded unfolding of recursive specification functions (depth "); nb.Int(unfoldDepth);
+		nb.Add("), confirmed by the exact query"); s.reason := nb.Done();
+		RETURN TRUE
+	END UnfoldCex;
+
 	PROCEDURE (s: Solver) CheckPlain (b: SmtBuilder; assumptions: A.Names; goal: Str): INTEGER, NEW;
 	(* SolverBackend._check_plain: развёртка помощников, полный запрос, модель при sat,
 		поиск контрпримера Reach глубины 6 при unknown *)
@@ -2040,6 +2228,7 @@ MODULE ObvSmt;
 			(* _unknown_result: причина из :reason-unknown *)
 			s.reason := ReasonUnknown(Cat(text, more))
 		END;
+		IF (st = unknown) & (unfoldDepth > 0) & s.UnfoldCex(b, assumptions, goal) THEN RETURN failed END;
 		s.output := text;
 		RETURN unknown
 	END CheckPlain;

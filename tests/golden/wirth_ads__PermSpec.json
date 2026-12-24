@@ -390,7 +390,7 @@
   },
   {
    "proc": "Bad",
-   "status": "unknown",
+   "status": "failed",
    "line": 78,
    "col": 1,
    "label": "postcondition #1"

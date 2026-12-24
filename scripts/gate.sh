@@ -467,6 +467,28 @@ grep -q ' PASS .*recursion\| PROVED .*recursion' "$T/rec-safety.txt" && bad "rec
 grep -q "recursive specification function 'Even' is not supported" "$T/rec-pure.err" || bad "recursion: mutual Formal.Pure not rejected"
 echo "done"
 
+# --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
+section "unfold-cex"
+"$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null
+"$OBV" verify examples/formal/SortPermBad.cp --unfold-depth 0 >"$T/uc-spb0.json" 2>/dev/null
+"$OBV" verify tests/wirth_ads/PermSpec.obn >"$T/uc-perm.json" 2>/dev/null
+"$OBV" verify tests/wirth_ads/PermSpec.obn --unfold-depth 0 >"$T/uc-perm0.json" 2>/dev/null
+"$OBV" verify examples/lean/count_lemma_bad.obn --no-lean >"$T/uc-clb.json" 2>/dev/null
+has() { tr -d '\n ' <"$1" | grep -q "{\"proc\":\"$2\",\"status\":\"$3\",\"line\":$4,\"col\":$5,\"label\":\"$6\"}"; }
+has "$T/uc-spb.json" Sort failed 78 41 loopinvariantpreservation || bad "unfold-cex: SortPermBad Sort Count invariant (L78) not FAIL"
+has "$T/uc-spb0.json" Sort unknown 78 41 loopinvariantpreservation || bad "unfold-cex: SortPermBad L78 with --unfold-depth 0 not UNKNOWN"
+has "$T/uc-perm.json" Bad failed 78 1 'postcondition#1' || bad "unfold-cex: PermSpec Bad (COUNT) not FAIL"
+has "$T/uc-perm0.json" Bad unknown 78 1 'postcondition#1' || bad "unfold-cex: PermSpec Bad with --unfold-depth 0 not UNKNOWN"
+[ "$(grep -c '"status": "failed"' "$T/uc-perm.json")" = 1 ] || bad "unfold-cex: PermSpec: FAIL other than Bad (a correct sort refuted)"
+# soundness: correct procedures whose obligations stay UNKNOWN without their lemma (no Lean) get no FAIL;
+# the false lemma CountRange (count_lemma_bad) is left out of the candidate search, AllEq is still not refuted
+"$OBV" verify examples/formal/SortPerm.cp --no-lean >"$T/uc-sp.json" 2>/dev/null
+"$OBV" verify examples/lean/count_lemma.obn --no-lean >"$T/uc-cl.json" 2>/dev/null
+grep -q '"status": "failed"' "$T/uc-sp.json" && bad "unfold-cex: SortPerm --no-lean: a correct obligation refuted"
+grep -q '"status": "failed"' "$T/uc-cl.json" && bad "unfold-cex: count_lemma --no-lean: a correct obligation refuted"
+tr -d '\n ' <"$T/uc-clb.json" | grep -q '"proc":"AllEq","status":"failed"' && bad "unfold-cex: count_lemma_bad: correct AllEq refuted"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

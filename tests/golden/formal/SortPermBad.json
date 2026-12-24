@@ -154,7 +154,7 @@
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "failed",
    "line": 78,
    "col": 41,
    "label": "loop invariant preservation"
@@ -336,7 +336,7 @@
   },
   {
    "proc": "SortWrongOrder",
-   "status": "unknown",
+   "status": "failed",
    "line": 116,
    "col": 23,
    "label": "loop invariant preservation"
@@ -371,7 +371,7 @@
   },
   {
    "proc": "SortWrongOrder",
-   "status": "unknown",
+   "status": "failed",
    "line": 108,
    "col": 22,
    "label": "loop invariant preservation"

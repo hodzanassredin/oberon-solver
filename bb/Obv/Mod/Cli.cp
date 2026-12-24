@@ -767,6 +767,7 @@ MODULE ObvCli;
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
 		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
+		ObvSmt.unfoldDepth := 4;	(* TASK.md 13.8: --unfold-depth *)
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); leanCache := NIL; leanTimeoutMs := 120000;
@@ -805,6 +806,7 @@ MODULE ObvCli;
 			ELSIF tok = "--module-work-budget" THEN Token(par, i, tok); IF ~Nat(tok, mwbudget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--dump-queries" THEN Token(par, i, tok); ObvSmt.queryDir := tok$
 			ELSIF tok = "--qi-trace" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; ObvSmt.qiTraceDir := tok$	(* TASK.md 13.7 *)
+			ELSIF tok = "--unfold-depth" THEN Token(par, i, tok); IF ~Nat(tok, k) THEN ObvRun.SetStatus(2); RETURN END; ObvSmt.unfoldDepth := k	(* TASK.md 13.8 *)
 			ELSIF tok = "--qi-match" THEN Token(par, i, tok); ObvSmt.qiMatch := tok$
 			ELSIF tok = "--dump-hangs" THEN Token(par, i, tok); ObvSmt.hangDir := tok$	(* отладка: запросы со страховкой часов z3 *)
 			ELSIF tok = "--wall-timeouts" THEN wall := TRUE	(* сроки z3 по часам, как до ADR 0012 п. 53 *)
