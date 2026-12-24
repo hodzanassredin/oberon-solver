@@ -1,0 +1,31 @@
+module SysValRec
+pure clause GoodRound 22 check: (q = p) (mentions local(s) q)
+import SYSTEM system
+type A = POINTER A TO A^
+type B = POINTER B TO B^
+proc GoodSame
+  param x: LONGINT
+  local p: A
+  modifies: 
+  writes: heap
+  assert 15:39 check
+  assert 15:60 check
+proc GoodRound
+  param p: A
+  local q: A
+  modifies: 
+  assert 22:3 check
+proc BadCrossType
+  param x: LONGINT
+  local p: A
+  local q: B
+  modifies: 
+  writes: heap
+  assert 29:43 check
+proc AssumedDisjoint
+  param x: LONGINT
+  local p: A
+  local q: A
+  modifies: 
+  writes: heap
+  assert 36:55 check

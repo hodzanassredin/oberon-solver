@@ -1,0 +1,20 @@
+module CallsContract
+pure clause Use 20 check: ((y MOD 16) = 0) (mentions local(s) y)
+pure clause Use 21 ensures: (g = x)
+var g: INTEGER
+proc Get
+  param x: INTEGER
+  param VAR y: INTEGER
+  modifies: g
+proc BadGet
+  param x: INTEGER
+  param VAR y: INTEGER
+  modifies: 
+proc Use
+  param x: INTEGER
+  local y: INTEGER
+  ensures: (g = x)
+  modifies: g
+  assert 19:14 check
+  assert 20:17 check
+  assert 21:3 postcondition

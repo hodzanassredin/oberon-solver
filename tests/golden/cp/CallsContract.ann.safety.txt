@@ -1,0 +1,5 @@
+  BadGet
+    FAIL    examples/cp/CallsContract.cp:6:10  postcondition #1
+  Use
+    FAIL    examples/cp/CallsContract.cp:21:3  ASSERT may fail
+Total: 3 proved, 2 failed, 0 unknown

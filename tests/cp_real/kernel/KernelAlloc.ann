@@ -1,0 +1,54 @@
+(* Слой требований распределителя кучи BlackBox (amd64) для среза tests/cp_real/kernel/KernelAlloc.cp
+   (и KernelAllocFix.cp — тот же срез после исправления 2c49a208). Код не тронут: контракты — здесь.
+   «calls: contract» — вызов в --safety идёт по контракту (предусловия проверяются в месте вызова,
+   постусловия принимаются), тело процедуры проверяется против контракта отдельно.
+
+   Размеры: tsize — полный размер блока (кратен 16, не меньше 32); в свободном блоке поле size хранит
+   tsize - 8 (тег 8 байт), поэтому у свободного блока size MOD 16 = 8. NewBlock делит блок b: остаток
+   a = b.size + 8 - tsize должен быть 0 (блок целиком) или >= 32 (остаток — новый свободный блок с
+   заголовком FreeDesc 24 байта, Insert: size > 0); остаток 16 — «осколок» (sliver), ASSERT 22. *)
+
+(* Платформа Linux (LinKernel.AllocateClusterMem): кластер MAX(size, clusterSize) байт, а если такой
+   mmap не удался — ровно size; адрес кластера выровнен на 16. *)
+(*@ procedure AllocateCluster
+      calls: contract
+      requires: (size >= 0) & (used >= 0) & (used <= 1125899906842624)
+      ensures: (c = NIL) OR (c.size = size) OR (size < 262144) & (c.size = 262144) *)
+
+(* Производитель «старых» блоков: блок из списков свободных, без осколка для tsize = size. *)
+(*@ procedure GetOldFreeBlock
+      calls: contract
+      requires: (size >= 32) & (size MOD 16 = 0)
+      ensures: (fb = NIL) OR (fb.size MOD 16 = 8) & (fb.size <= 2147483631) & ((fb.size + 8 = size) OR (fb.size + 8 - size >= 32)) *)
+
+(* Производитель «свежих» блоков: блок нового кластера AllocateCluster(tsize + 24) — точный размер. *)
+(*@ procedure MakeFreeMulticluster
+      calls: contract
+      requires: (tsize >= 32) & (tsize MOD 16 = 0) & (tsize <= 2147483600) & (used >= 0) & (used <= 1125899906842624)
+      ensures: (fb = NIL) OR (fb.size + 8 = tsize) OR (tsize + 24 < 262144) & (fb.size + 8 = 262112) *)
+
+(*@ procedure MakeFreeMonocluster
+      calls: contract
+      ensures: fb = NIL *)
+
+(*@ procedure Insert
+      calls: contract
+      requires: (blk # NIL) & (size >= 32) *)
+
+(* Номера бакетов: 0 .. N - 1 (FirstBucket: от 0 до N включительно — N значит «нет»). *)
+(*@ procedure MarkBucket
+      requires: (i >= 0) & (i < 32) *)
+(*@ procedure UnmarkBucket
+      requires: (i >= 0) & (i < 32) *)
+(*@ procedure FirstBucket
+      requires: (from >= 0) & (from <= 32) *)
+
+(* Счётчики байт кучи меньше адресного пространства (2^50): иначе INC(allocated, tsize), INC(used, sz) переполняют LONGINT. *)
+(*@ procedure NewBlock
+      requires: (used >= 0) & (used <= 1125899906842624) & (allocated >= 0) & (allocated <= 1125899906842624) & (allocCount >= 0) & (allocCount <= 1125899906842624) *)
+
+(*@ procedure Erase
+      calls: contract *)
+
+(*@ procedure IndexInsert
+      calls: contract *)

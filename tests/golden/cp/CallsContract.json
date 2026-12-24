@@ -1,0 +1,38 @@
+{
+ "file": "examples/cp/CallsContract.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Use",
+   "status": "failed",
+   "line": 19,
+   "col": 14,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Use",
+   "status": "failed",
+   "line": 20,
+   "col": 17,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Use",
+   "status": "failed",
+   "line": 21,
+   "col": 3,
+   "label": "ASSERT (ensures)"
+  },
+  {
+   "proc": "Use",
+   "status": "failed",
+   "line": 21,
+   "col": 4,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

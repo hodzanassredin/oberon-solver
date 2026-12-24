@@ -1,0 +1,115 @@
+{
+ "file": "examples/cp/SysValRec.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "GoodSame",
+   "status": "proved",
+   "line": 15,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSame",
+   "status": "proved",
+   "line": 15,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSame",
+   "status": "proved",
+   "line": 15,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSame",
+   "status": "proved",
+   "line": 15,
+   "col": 39,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "GoodSame",
+   "status": "proved",
+   "line": 15,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSame",
+   "status": "proved",
+   "line": 15,
+   "col": 60,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "GoodRound",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "BadCrossType",
+   "status": "proved",
+   "line": 29,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCrossType",
+   "status": "proved",
+   "line": 29,
+   "col": 33,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCrossType",
+   "status": "proved",
+   "line": 29,
+   "col": 50,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCrossType",
+   "status": "failed",
+   "line": 29,
+   "col": 43,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "AssumedDisjoint",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "AssumedDisjoint",
+   "status": "proved",
+   "line": 36,
+   "col": 45,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "AssumedDisjoint",
+   "status": "proved",
+   "line": 36,
+   "col": 62,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "AssumedDisjoint",
+   "status": "proved",
+   "line": 36,
+   "col": 55,
+   "label": "ASSERT (check)"
+  }
+ ],
+ "errors": []
+}

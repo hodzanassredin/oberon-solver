@@ -1,0 +1,21 @@
+DEFINITION LinLibc;
+  (* Заглушка для пилота распределителя (tests/cp_real/kernel): только то, что зовёт LinKernel.AllocateClusterMem.
+     Объявления — из tests/cp_real/stubs/LinLibc.def (active_bb Lin/Mod64/Libc.cp). Контракт mmap — POSIX:
+     либо MAP_FAILED, либо адрес начала отображения, выровненный на страницу (4096). Верхняя граница адреса —
+     допущение модели: S.ADDRESS верификатор моделирует 32-битным INTEGER (см. kernel_allocator_pilot.md). *)
+  IMPORT SYSTEM;
+  CONST
+    MAP_FAILED = - 1;
+    MAP_PRIVATE = { 1 };
+    MAP_ANON = { 5 };
+    PROT_READ = { 0 };
+    PROT_WRITE = { 1 };
+  TYPE
+    PtrVoid = SYSTEM . ADDRESS;
+    int = INTEGER;
+    size_t = LONGINT;
+    off_t = LONGINT;
+    intFlags = SET;
+  PROCEDURE mmap ( adr : PtrVoid ; len : size_t ; prot : intFlags ; flags : intFlags ; fd : int ; offset : off_t ) : PtrVoid;
+    (*@ ensures: (result = MAP_FAILED) OR (result > 0) & (result MOD 4096 = 0) & (result < 40000000H) *)
+END LinLibc.

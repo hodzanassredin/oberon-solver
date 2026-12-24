@@ -42,7 +42,7 @@ AB="${ACTIVE_BB:-$ROOT/../active_bb}"
 CRYPTO=""
 if [ -f "$AB/Crypto/Mod/SigState.cp" ]; then
 	mkdir -p "$WORK/Crypto/Mod" "$WORK/Crypto/Code" "$WORK/Crypto/Sym"
-	for m in MontAsm Arch AosCompat Cnsa Hashes AosRandom AosRealConversions AosStreams OsRandom AosBigNumbers AosBIT Utils SHA256 SigState; do
+	for m in MontAsm Arch AosCompat Cnsa Hashes AosRandom AosRealConversions AosStreams OsRandom AosBigNumbers AosBIT Utils SHA256 FileSync SigState; do
 		cp "$AB/Crypto/Mod/$m.cp" "$WORK/Crypto/Mod/$m.cp"; CRYPTO="$CRYPTO Crypto$m"
 	done
 	cp "$ROOT/tests/cp_real/confirm/ConfSigMem.cp" "$WORK/Conf/Mod/SigMem.cp"

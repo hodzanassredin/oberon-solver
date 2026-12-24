@@ -1,0 +1,10 @@
+  Erase
+    FAIL    tests/cp_real/kernel/KernelAlloc.cp:73:23  INTEGER overflow
+    FAIL    tests/cp_real/kernel/KernelAlloc.cp:73:30  NIL dereference
+    FAIL    tests/cp_real/kernel/KernelAlloc.cp:73:31  array index out of bounds
+  MakeFreeMulticluster
+    UNKNOWN tests/cp_real/kernel/KernelAlloc.cp:232:5  loop termination
+  NewBlock
+    FAIL    tests/cp_real/kernel/KernelAlloc.cp:275:4  ASSERT may fail
+  SKIPPED GetOldFreeBlock: query budget exhausted (--query-budget) (line 151)
+Total: 75 proved, 4 failed, 1 unknown

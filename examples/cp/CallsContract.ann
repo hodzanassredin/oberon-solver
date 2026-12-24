@@ -1,0 +1,6 @@
+(*@ procedure Get
+      calls: contract
+      ensures: y MOD 16 = 0 *)
+(*@ procedure BadGet
+      calls: contract
+      ensures: y MOD 16 = 0 *)
