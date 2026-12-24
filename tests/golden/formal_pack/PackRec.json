@@ -1,0 +1,172 @@
+{
+ "file": "examples/formal/PackRec.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Note",
+   "status": "proved",
+   "line": 21,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 27,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 27,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "precondition #1 of Set"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "SetG",
+   "status": "proved",
+   "line": 47,
+   "col": 24,
+   "label": "type invariant Range (Formal.Pack(g))"
+  },
+  {
+   "proc": "SetG",
+   "status": "proved",
+   "line": 43,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 58,
+   "col": 3,
+   "label": "type invariant Range (g is unpacked at call of Note)"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "type invariant Range (Formal.Pack(g))"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 52,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 67,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 70,
+   "col": 25,
+   "label": "type invariant Range (Formal.Pack(g))"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 70,
+   "col": 25,
+   "label": "type invariant Range (Formal.Pack(g))"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 67,
+   "col": 3,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 67,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 67,
+   "col": 3,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 67,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Widen",
+   "status": "proved",
+   "line": 63,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Lower",
+   "status": "proved",
+   "line": 78,
+   "col": 25,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Lower",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "type invariant Range"
+  },
+  {
+   "proc": "Lower",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "type invariant Range"
+  }
+ ],
+ "errors": []
+}
+0

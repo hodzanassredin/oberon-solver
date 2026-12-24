@@ -426,6 +426,26 @@ cmp -s "$G/frames/FrSrc.def" "$T/frames-stubs/FrSrc.def" || bad "frames: stubgen
 cmp -s "$G/frames/FrSrcUse.json" "$T/frames-FrSrcUse.json" || bad "frames: verify --src-root tests/frames/src/FrSrcUse.cp differs"
 echo "done"
 
+# --- инварианты записей: pack/unpack (TASK.md 13.5, formal-module.md раздел 13) -----------
+section "pack/unpack"
+for stem in PackRec PackRecBad; do
+	"$OBV" verify "examples/formal/$stem.cp" >"$T/pack-$stem.json" 2>/dev/null; echo "$?" >>"$T/pack-$stem.json"
+	cmp -s "$G/formal_pack/$stem.json" "$T/pack-$stem.json" || bad "pack: verify examples/formal/$stem.cp differs"
+done
+[ "$(tail -1 "$T/pack-PackRec.json")" = 0 ] || bad "pack: PackRec not fully proved"
+[ "$(grep -c '"status": "failed"' "$T/pack-PackRecBad.json")" -ge 5 ] || bad "pack: PackRecBad: fewer than 5 FAIL"
+for f in NoPack NoUnpack Nested NotInv; do
+	"$OBV" verify "tests/formal_pack/$f.cp" >"$T/pack-$f.json" 2>/dev/null; echo "$?" >>"$T/pack-$f.json"
+	cmp -s "$G/formal_pack/$f.json" "$T/pack-$f.json" || bad "pack: verify tests/formal_pack/$f.cp differs"
+	[ "$(tail -1 "$T/pack-$f.json")" = 1 ] || bad "pack: window violation in tests/formal_pack/$f.cp not FAIL"
+done
+for f in InvGlobal InvDeref InvHeap; do
+	"$OBV" verify "tests/formal_pack/$f.cp" >/dev/null 2>"$T/pack-$f.err"; rc=$?
+	[ $rc -eq 2 ] || bad "pack: inadmissible invariant tests/formal_pack/$f.cp: rc $rc != 2"
+	grep -q "a record invariant may read only its own record" "$T/pack-$f.err" || bad "pack: tests/formal_pack/$f.cp: no admissibility error"
+done
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

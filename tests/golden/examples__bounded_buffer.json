@@ -13,34 +13,6 @@
   {
    "proc": "Push [b: Bounded]",
    "status": "proved",
-   "line": 34,
-   "col": 9,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "Push [b: Bounded]",
-   "status": "proved",
-   "line": 34,
-   "col": 9,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "Push [b: Bounded]",
-   "status": "proved",
-   "line": 35,
-   "col": 4,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "Push [b: Bounded]",
-   "status": "proved",
-   "line": 35,
-   "col": 4,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "Push [b: Bounded]",
-   "status": "proved",
    "line": 31,
    "col": 7,
    "label": "postcondition #1"
@@ -76,20 +48,6 @@
   {
    "proc": "Push",
    "status": "proved",
-   "line": 34,
-   "col": 9,
-   "label": "type invariant Buffer"
-  },
-  {
-   "proc": "Push",
-   "status": "proved",
-   "line": 35,
-   "col": 4,
-   "label": "type invariant Buffer"
-  },
-  {
-   "proc": "Push",
-   "status": "proved",
    "line": 31,
    "col": 7,
    "label": "postcondition #1"
@@ -114,34 +72,6 @@
    "line": 43,
    "col": 9,
    "label": "array bounds"
-  },
-  {
-   "proc": "PushBounded",
-   "status": "proved",
-   "line": 43,
-   "col": 9,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "PushBounded",
-   "status": "proved",
-   "line": 43,
-   "col": 9,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "PushBounded",
-   "status": "proved",
-   "line": 44,
-   "col": 4,
-   "label": "type invariant Bounded"
-  },
-  {
-   "proc": "PushBounded",
-   "status": "proved",
-   "line": 44,
-   "col": 4,
-   "label": "type invariant Bounded"
   },
   {
    "proc": "PushBounded",

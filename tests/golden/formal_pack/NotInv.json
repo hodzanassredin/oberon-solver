@@ -1,0 +1,32 @@
+{
+ "file": "tests/formal_pack/NotInv.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Set",
+   "status": "failed",
+   "line": 8,
+   "col": 24,
+   "label": "Formal.Unpack(q): not a record variable whose type has a type invariant"
+  },
+  {
+   "proc": "Set",
+   "status": "failed",
+   "line": 10,
+   "col": 24,
+   "label": "Formal.Pack(q): not a record variable whose type has a type invariant"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 6,
+   "col": 2,
+   "label": "type invariant R"
+  }
+ ],
+ "errors": []
+}
+1

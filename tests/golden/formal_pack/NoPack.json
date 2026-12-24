@@ -1,0 +1,25 @@
+{
+ "file": "tests/formal_pack/NoPack.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Set",
+   "status": "failed",
+   "line": 8,
+   "col": 24,
+   "label": "Formal.Unpack(g) has no matching Formal.Pack(g) later in the same statement sequence"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 6,
+   "col": 2,
+   "label": "type invariant R"
+  }
+ ],
+ "errors": []
+}
+1

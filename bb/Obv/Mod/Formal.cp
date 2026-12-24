@@ -660,7 +660,7 @@ MODULE ObvFormal;
 	PROCEDURE Block (c: Ctx; blk: ANYPTR; top, leading: BOOLEAN; loop: A.Stmt; out: A.List);
 	(* содержимое блока: контракты — в процедуру/цикл, призрачный код — в out *)
 		VAR body: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; e: A.Expr; la: A.LoopAnnotation;
-			lm: Lemma; line, col: INTEGER;
+			lm: Lemma; line, col: INTEGER; pk: A.Assert;
 	BEGIN
 		body := BlockBody(blk);
 		FOR j := 0 TO body.len - 1 DO
@@ -692,6 +692,15 @@ MODULE ObvFormal;
 					la := LoopAnn(loop);
 					IF la.variant # NIL THEN Fail("Formal: a loop has more than one Formal.Decreases", line, col); RETURN END;
 					la.variant := Clause(c, Arg(args, 0), FALSE, FALSE); la.variantLine := line; la.variantCol := col
+				ELSIF (IsF(callee, "Unpack") OR IsF(callee, "Pack")) & (args.len = 1) THEN
+					(* окно распаковки записи с инвариантом (13.5): призрачный ASSERT с меткой unpack/pack, cond — обозначение
+						переменной (не условие); его разбирает ObvVc (ExecBlock/ExecStmt) *)
+					IF ~(Arg(args, 0) IS A.Ident) THEN
+						Fail("Formal.Unpack/Formal.Pack expect a variable name (a record variable with a type invariant)", line, col); RETURN
+					END;
+					NEW(pk); pk.cond := Arg(args, 0); pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, line, col);
+					IF IsF(callee, "Unpack") THEN pk.tag := ObvStr.New("unpack") ELSE pk.tag := ObvStr.New("pack") END;
+					out.Add(pk)
 				ELSIF IsF(callee, "Contract") & (args.len = 0) & c.spec & top & leading THEN	(* метка процедуры-контракта *)
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN

@@ -1791,11 +1791,74 @@ MODULE ObvSema;
 		RETURN p
 	END FirstPass;
 
+	PROCEDURE InvDesType (rec: T.Record; e: A.Expr; param: Str): T.Type;
+	(* тип обозначения от параметра инварианта (NIL — не обозначение от параметра или неизвестно) *)
+		VAR t: T.Type; f: T.Field;
+	BEGIN
+		IF (e IS A.Ident) & (e(A.Ident).name^ = param^) THEN RETURN rec
+		ELSIF e IS A.Field THEN
+			t := InvDesType(rec, e(A.Field).base, param);
+			IF (t # NIL) & (t IS T.Record) THEN
+				f := t(T.Record).FieldOf(e(A.Field).name^); IF ~T.Ok() THEN T.SetErr(NIL); RETURN NIL END;
+				IF f # NIL THEN RETURN f.type END
+			END
+		ELSIF e IS A.Index THEN
+			t := InvDesType(rec, e(A.Index).base, param);
+			IF (t # NIL) & (t IS T.Array) THEN RETURN t(T.Array).elem END
+		END;
+		RETURN NIL
+	END InvDesType;
+
+	PROCEDURE IsPtr (t: T.Type): BOOLEAN;
+	BEGIN
+		RETURN (t # NIL) & (t IS T.Pointer)
+	END IsPtr;
+
+	PROCEDURE InvForeign (rec: T.Record; e: A.Expr; globals: Map; param: Str; bound: Map): A.Expr;
+	(* первое чтение чужого в инварианте записи: переменная модуля (не параметр, не связанная квантором) или p^ *)
+		VAR i: INTEGER; r: A.Expr; inner: Map; se: A.SetElem;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Ident DO
+			IF (e.name^ # param^) & ~bound.Has(e.name^) & globals.Has(e.name^) THEN RETURN e END
+		| e: A.Deref DO RETURN e
+		| e: A.Field DO
+			IF IsPtr(InvDesType(rec, e.base, param)) THEN RETURN e END;
+			RETURN InvForeign(rec, e.base, globals, param, bound)
+		| e: A.Index DO
+			IF IsPtr(InvDesType(rec, e.base, param)) THEN RETURN e END;
+			r := InvForeign(rec, e.base, globals, param, bound); IF r = NIL THEN r := InvForeign(rec, e.index, globals, param, bound) END;
+			RETURN r
+		| e: A.TypeGuard DO RETURN InvForeign(rec, e.base, globals, param, bound)
+		| e: A.BinOp DO
+			r := InvForeign(rec, e.left, globals, param, bound); IF r = NIL THEN r := InvForeign(rec, e.right, globals, param, bound) END;
+			RETURN r
+		| e: A.UnOp DO RETURN InvForeign(rec, e.operand, globals, param, bound)
+		| e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO
+				r := InvForeign(rec, e.args.Get(i)(A.Expr), globals, param, bound); IF r # NIL THEN RETURN r END
+			END
+		| e: A.QuantExpr DO
+			inner := ObvScopes.CopyMap(bound);
+			FOR i := 0 TO e.vars.len - 1 DO C.Incl(inner, e.vars.Get(i)) END;
+			r := InvForeign(rec, e.domain, globals, param, inner); IF r = NIL THEN r := InvForeign(rec, e.body, globals, param, inner) END;
+			RETURN r
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem);
+				r := InvForeign(rec, se.first, globals, param, bound); IF r = NIL THEN r := InvForeign(rec, se.last, globals, param, bound) END;
+				IF r # NIL THEN RETURN r END
+			END
+		ELSE
+		END;
+		RETURN NIL
+	END InvForeign;
+
 	PROCEDURE TypeInvariants (m: A.Module; types, constants, globals, procs, spec: Map; system: BOOLEAN;
 		invs: A.List; invProcs: Map);
 		VAR i, j, k: INTEGER; td: A.TypeDecl; x: ANYPTR; pt: T.Proc; link, cl: C.RawClause; blk: A.Annotation;
 			cls: A.List; rec: T.Record; pname: Str; proc: C.ProcInfo; pd: A.ProcDecl; b: Builder; ok: BOOLEAN;
-			preds: A.List; err: ObvErrors.Error; allowed: Map; inv: InvariantInfo; param: T.Param; c: Str;
+			preds: A.List; err: ObvErrors.Error; allowed: Map; inv: InvariantInfo; param: T.Param; c: Str; e: A.Expr;
 	BEGIN
 		FOR i := 0 TO m.types.len - 1 DO
 			td := m.types.Get(i)(A.TypeDecl); x := types.Get(td.name^);
@@ -1876,7 +1939,21 @@ MODULE ObvSema;
 					param := proc.params.Get(0)(T.Param);
 					ObvRoles.TypeInvariantPredicates(proc.body, pname, preds, err);
 					IF err # NIL THEN T.SetErr(err); RETURN END;
-					allowed := C.NewSet(); C.Incl(allowed, param.name); C.InclKeys(allowed, globals); C.InclKeys(allowed, constants);
+					(* 13.5, допустимость (pack/unpack): инвариант читает только свою запись — ни переменных модуля,
+						ни объектов в куче через p^ (неявное p.f ловит ObvVc при вычислении) *)
+					FOR j := 0 TO preds.len - 1 DO
+						e := InvForeign(rec, preds.Get(j)(A.Expr), globals, param.name, C.NewSet());
+						IF e # NIL THEN
+							b := C.Msg("invariant of ", rec.name, " (procedure "); b.AddStr(pname);
+							IF e IS A.Ident THEN b.Add(") reads module variable "); b.AddStr(e(A.Ident).name)
+							ELSE b.Add(") dereferences a pointer")
+							END;
+							b.Add(": a record invariant may read only its own record and constants (pack/unpack methodology, ");
+							b.Add("formal-module.md section 13)");
+							T.FailB(b, e.line, e.col); RETURN
+						END
+					END;
+					allowed := C.NewSet(); C.Incl(allowed, param.name); C.InclKeys(allowed, constants);
 					FOR j := 0 TO preds.len - 1 DO
 						C.CheckContractExpr(preds.Get(j)(A.Expr), allowed, C.NewSet(), FALSE, FALSE, C.Cat("invariant of ", rec.name^),
 							NIL, FALSE, spec);

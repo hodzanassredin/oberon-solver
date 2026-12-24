@@ -148,6 +148,8 @@ MODULE ObvVc;
 			dyn: Map;	(* имя параметра -> T.Record *)
 			helpersUsed: Map;	(* множество имён помощников *)
 			specStack: Names;	(* _spec_call_stack *)
+			open: Map;	(* 13.5: переменные в явном окне Formal.Unpack .. Formal.Pack (лексически, ExecBlock) *)
+			tinv: Sm.InvariantInfo;	(* вычисляется инвариант типа: чтение кучи — отказ (допустимость) *)
 			extArr: Map;	(* tid -> T.Name *)
 			rawSizes: Map;	(* T.Record.name#id -> T.Name: константа «размер раскладки» сырой записи (DISJOINT, рамка записи в сырую) *)
 			heapEntry: Map;	(* ключ -> T.Name *)
@@ -1401,6 +1403,8 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) AssumeGlobalInvariant (st: State), NEW;
 	PROCEDURE^ (v: Verifier) Hint (IN name, suffix: ARRAY OF CHAR): Str, NEW;
 	PROCEDURE^ (v: Verifier) CheckAssignmentInvariants (st: State; target: A.Expr), NEW;
+	PROCEDURE^ (v: Verifier) AssertOpenAtCall (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
+	PROCEDURE^ (v: Verifier) Violation (st: State; s: ANYPTR; b: Builder), NEW;
 
 	PROCEDURE RequireBool (val: Value; e: A.Expr): Str;
 	BEGIN
@@ -1985,6 +1989,15 @@ MODULE ObvVc;
 			v.AddObligation(line, col, asm, Cat("(=> ", v.ObjectGuard(oi, c, st.env)^, " ", term^, ")"), b.Done())
 		END
 	END CheckObjectInvariants;
+
+	PROCEDURE (v: Verifier) TinvHeap (line, col: INTEGER), NEW;
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("type invariant of "); b.AddStr(v.tinv.record.name);
+		b.Add(" reads an object in the heap through a pointer: a record invariant may read only its own record ");
+		b.Add("(pack/unpack methodology: the record does not own heap objects; use an object invariant)");
+		T.FailB(b, line, col)
+	END TinvHeap;
 
 	PROCEDURE (v: Verifier) CheckObjinvField (r: T.Record; e: A.Field), NEW;
 		VAR decl: T.Record; i: INTEGER; pf: Sm.PrivateField; ok: BOOLEAN; b: Builder;
@@ -3792,6 +3805,7 @@ MODULE ObvVc;
 		| e: A.CharLit DO RETURN NewScalar(IntStr(e.value), T.charT)
 		| e: A.NilLit DO RETURN NewScalar(New("0"), T.nilT)
 		| e: A.Deref DO
+			IF v.tinv # NIL THEN v.TinvHeap(e.line, e.col); RETURN Dummy() END;
 			v.EvalPointerBase(e.base, env, asm, c, term, pt);
 			IF ~Ok() THEN RETURN Dummy() END;
 			IF pt.arr # NIL THEN RETURN v.ArrayOf(env, pt, term, asm) END;
@@ -3845,6 +3859,7 @@ MODULE ObvVc;
 				IF base.type(T.Pointer).target = NIL THEN Fail("field selection on NIL", e.line, e.col); RETURN Dummy() END;
 				IF c.emit THEN v.NilCheck(base(Scalar).term, e.base.line, e.base.col, asm, TRUE) END;
 				IF v.objinv # NIL THEN v.CheckObjinvField(base.type(T.Pointer).target, e); IF ~Ok() THEN RETURN Dummy() END END;
+				IF v.tinv # NIL THEN v.TinvHeap(e.line, e.col); RETURN Dummy() END;
 				RETURN v.HeapLoadField(env, base.type(T.Pointer).target, e.name, base(Scalar).term, asm, e.line, e.col)
 			END;
 			IF ~(base IS RecVal) THEN Fail("field selection on a non-record value", e.line, e.col); RETURN Dummy() END;
@@ -4017,21 +4032,23 @@ MODULE ObvVc;
 	END InvariantNodes;
 
 	PROCEDURE (v: Verifier) EvaluateInvariant (info: Sm.InvariantInfo; node: Value; env: Map; asm: Names): Names, NEW;
-		VAR ienv: Map; g: Names; i: INTEGER; x: ANYPTR; out: Names; pred: A.Expr;
+	(* 13.5: инвариант читает только свою запись (ObvSema отвергает глобальные и p^; здесь — неявное p.f) *)
+		VAR ienv: Map; i: INTEGER; out: Names; pred: A.Expr; saved: Sm.InvariantInfo;
 	BEGIN
-		ienv := ObvMap.New(); g := C.Keys(v.m.globals);
-		FOR i := 0 TO g.len - 1 DO x := env.Get(g.Get(i)^); IF x # NIL THEN ienv.Put(g.Get(i)^, x) END END;
+		ienv := ObvMap.New();
 		ienv.Put(info.paramName^, node);
-		out := A.NewNames();
+		out := A.NewNames(); saved := v.tinv; v.tinv := info;
 		FOR i := 0 TO info.predicates.len - 1 DO
 			pred := info.predicates.Get(i)(A.Expr);
 			out.Add(RequireBool(v.Eval(pred, ienv, asm, SpecCx(NIL, NIL, info.proc.consts)), pred))
 		END;
+		v.tinv := saved;
 		RETURN out
 	END EvaluateInvariant;
 
-	PROCEDURE (v: Verifier) AssertInvariantsOfNodes (nodes: A.List; env: Map; asm: Names; line, col: INTEGER;
-		assume: BOOLEAN), NEW;
+	PROCEDURE (v: Verifier) AssertNodesWhy (nodes: A.List; env: Map; asm: Names; line, col: INTEGER;
+		assume: BOOLEAN; IN why: ARRAY OF CHAR), NEW;
+	(* why — хвост метки (" (Formal.Pack(x))"); "" — прежняя метка "type invariant T" *)
 		VAR all, terms: Names; i, j: INTEGER; info: Sm.InvariantInfo; node: Value;
 	BEGIN
 		all := A.NewNames();
@@ -4040,12 +4057,18 @@ MODULE ObvVc;
 			IF info # NIL THEN
 				terms := v.EvaluateInvariant(info, node, env, asm);
 				FOR j := 0 TO terms.len - 1 DO
-					v.AddObligation(line, col, asm, terms.Get(j), Cat("type invariant ", info.record.name^, "", "", ""))
+					v.AddObligation(line, col, asm, terms.Get(j), Cat("type invariant ", info.record.name^, why, "", ""))
 				END;
 				AddAll(all, terms)
 			END
 		END;
 		IF assume THEN AddAll(asm, all) END
+	END AssertNodesWhy;
+
+	PROCEDURE (v: Verifier) AssertInvariantsOfNodes (nodes: A.List; env: Map; asm: Names; line, col: INTEGER;
+		assume: BOOLEAN), NEW;
+	BEGIN
+		v.AssertNodesWhy(nodes, env, asm, line, col, assume, "")
 	END AssertInvariantsOfNodes;
 
 	PROCEDURE (v: Verifier) AssertInvariantsOfValue (val: Value; env: Map; asm: Names; line, col: INTEGER;
@@ -4090,6 +4113,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	BEGIN
+		IF (what[0] = "c") & (what[1] = "a") THEN v.AssertOpenAtCall(st, line, col, what) END;	(* "call of", "call through" *)
 		v.CheckObjectInvariants(st, line, col, what);
 		v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what)
 	END CheckGlobalInvariant;
@@ -4394,10 +4418,137 @@ MODULE ObvVc;
 		END
 	END PrefixValues;
 
+	(* --- инварианты записей: pack/unpack (13.5, formal-module.md раздел 13) -------------
+		Запись с инвариантом <T>Inv «закрыта» (инвариант верен) или «открыта». Призрачное состояние — по переменным:
+		- локальные переменные и параметры процедуры открыты неявно на всё тело (распаковка на входе): присваивание
+			их полям инвариант не проверяет; VAR-параметры упаковываются на выходе (CheckExitInvariants), на границе
+			итерации цикла (ExecWhile) и при передаче в вызов (аргументы вызова проверяются);
+		- глобальные переменные закрыты: каждое присваивание — своё окно (проверка сразу), либо явное окно
+			Formal.Unpack(g) .. Formal.Pack(g) в одной последовательности операторов; вызов внутри окна требует
+			инварианта g (вызываемая предполагает инварианты глобальных);
+		- объекты в куче (p^, p.f) — прежняя проверка при каждом присваивании (без модели «закрыт» для кучи). *)
+
+	PROCEDURE PackKind (s: ANYPTR): INTEGER;
+	(* 1 — Formal.Unpack(x), 2 — Formal.Pack(x) (призрачный ASSERT от ObvFormal), 0 — другое *)
+	BEGIN
+		IF (s # NIL) & (s IS A.Assert) & s(A.Assert).ghost & (s(A.Assert).tag # NIL) & (s(A.Assert).cond IS A.Ident) THEN
+			IF s(A.Assert).tag^ = "unpack" THEN RETURN 1 ELSIF s(A.Assert).tag^ = "pack" THEN RETURN 2 END
+		END;
+		RETURN 0
+	END PackKind;
+
+	PROCEDURE (v: Verifier) ImplicitOpen (IN name: ARRAY OF CHAR): BOOLEAN, NEW;
+	BEGIN
+		RETURN v.p.locals.Has(name) OR IsParam(v.p, name)
+	END ImplicitOpen;
+
+	PROCEDURE (v: Verifier) HeapPath (e: A.Expr): BOOLEAN, NEW;
+	(* обозначение проходит через разыменование (явное p^ или неявное p.f, p[i]) *)
+		VAR base: A.Expr; t: T.Type;
+	BEGIN
+		LOOP
+			IF e IS A.Deref THEN RETURN TRUE
+			ELSIF e IS A.Field THEN base := e(A.Field).base
+			ELSIF e IS A.Index THEN base := e(A.Index).base
+			ELSIF e IS A.TypeGuard THEN base := e(A.TypeGuard).base
+			ELSE RETURN FALSE
+			END;
+			IF ~(e IS A.TypeGuard) THEN
+				t := Sm.DesignatorType(v.m, v.p, base);
+				IF ~T.Ok() THEN T.SetErr(NIL); RETURN TRUE END;
+				IF (t = NIL) OR (t IS T.Pointer) THEN RETURN TRUE END
+			END;
+			e := base
+		END
+	END HeapPath;
+
+	PROCEDURE (v: Verifier) OpenRoot (target: A.Expr): BOOLEAN, NEW;
+	(* цель присваивания лежит в открытой записи-переменной: инвариант не проверяется *)
+		VAR r: A.Ident;
+	BEGIN
+		r := Sm.RootIdent(target);
+		RETURN (r # NIL) & (v.open.Has(r.name^) OR v.ImplicitOpen(r.name^)) & ~v.HeapPath(target)
+	END OpenRoot;
+
+	PROCEDURE (v: Verifier) AssertOpenAtCall (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
+	(* вызов внутри явного окна глобальной g: вызываемая предполагает инвариант g — обязательство *)
+		VAR names: Names; i: INTEGER; name: Str; x: ANYPTR; b: Builder;
+	BEGIN
+		IF v.safety OR (v.open.Count() = 0) THEN RETURN END;
+		names := C.SortedKeys(v.open);
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i);
+			IF ~v.ImplicitOpen(name^) & v.m.globals.Has(name^) THEN
+				x := st.env.Get(name^);
+				IF (x # NIL) & (x IS Value) THEN
+					b := ObvStr.NewBuilder(); b.Add(" ("); b.AddStr(name); b.Add(" is unpacked at "); b.Add(what); b.Char(")");
+					v.AssertNodesWhy(v.InvariantNodes(x(Value)), st.env, st.asm, line, col, TRUE, b.Done()^)
+				END
+			END
+		END
+	END AssertOpenAtCall;
+
+	PROCEDURE (v: Verifier) ExecPack (s: A.Assert; st: State), NEW;
+	(* Formal.Unpack(x) / Formal.Pack(x): окно ведёт ExecBlock; здесь — проверка аргумента и обязательство Pack *)
+		VAR name: Str; x: ANYPTR; b: Builder;
+	BEGIN
+		IF v.safety THEN RETURN END;	(* --safety инвариантов типов не проверяет *)
+		name := s.cond(A.Ident).name; x := st.env.Get(name^);
+		IF (x = NIL) OR ~(x IS Value) OR (v.InvariantFor(x(Value).type) = NIL) THEN
+			b := ObvStr.NewBuilder(); b.Add("Formal."); IF PackKind(s) = 1 THEN b.Add("Unpack(") ELSE b.Add("Pack(") END;
+			b.AddStr(name); b.Add("): not a record variable whose type has a type invariant");
+			v.Violation(st, s, b); RETURN
+		END;
+		IF PackKind(s) = 2 THEN
+			b := ObvStr.NewBuilder(); b.Add(" (Formal.Pack("); b.AddStr(name); b.Add("))");
+			v.AssertNodesWhy(v.InvariantNodes(x(Value)), st.env, st.asm, s.line, s.col, TRUE, b.Done()^)
+		END
+	END ExecPack;
+
+	PROCEDURE (v: Verifier) Violation (st: State; s: ANYPTR; b: Builder), NEW;
+	(* нарушение методики окна — обязательство false (FAIL с понятной меткой), а не отказ: в CP отказ процедуры
+		тихо пропускает её (gKeepGoing) *)
+	BEGIN
+		v.AddObligation(s(A.Stmt).line, s(A.Stmt).col, st.asm, New("false"), b.Done())
+	END Violation;
+
+	PROCEDURE (v: Verifier) CheckWindows (stmts: A.List; st: State), NEW;
+	(* окна в одной последовательности: Unpack(x) .. Pack(x), без повторного Unpack и Pack без Unpack *)
+		VAR i, j, k: INTEGER; n: Str; open: Map; found: BOOLEAN; b: Builder;
+	BEGIN
+		IF v.safety THEN RETURN END;
+		open := ObvMap.New();
+		FOR i := 0 TO stmts.len - 1 DO
+			k := PackKind(stmts.Get(i));
+			IF k # 0 THEN
+				n := stmts.Get(i)(A.Assert).cond(A.Ident).name;
+				IF (k = 1) & (open.Has(n^) OR v.open.Has(n^)) THEN
+					b := ObvStr.NewBuilder(); b.Add("Formal.Unpack("); b.AddStr(n); b.Add("): already unpacked");
+					v.Violation(st, stmts.Get(i), b); open.Put(n^, NIL)
+				ELSIF k = 1 THEN
+					found := FALSE; j := i + 1;
+					WHILE ~found & (j < stmts.len) DO
+						found := (PackKind(stmts.Get(j)) = 2) & (stmts.Get(j)(A.Assert).cond(A.Ident).name^ = n^); INC(j)
+					END;
+					IF ~found THEN
+						b := ObvStr.NewBuilder(); b.Add("Formal.Unpack("); b.AddStr(n); b.Add(") has no matching Formal.Pack("); b.AddStr(n);
+						b.Add(") later in the same statement sequence"); v.Violation(st, stmts.Get(i), b)
+					END;
+					open.Put(n^, NIL)
+				ELSIF ~open.Has(n^) THEN
+					b := ObvStr.NewBuilder(); b.Add("Formal.Pack("); b.AddStr(n); b.Add(") without a preceding Formal.Unpack("); b.AddStr(n);
+					b.Add(") in the same statement sequence"); v.Violation(st, stmts.Get(i), b)
+				ELSE found := open.Delete(n^)
+				END
+			END
+		END
+	END CheckWindows;
+
 	PROCEDURE (v: Verifier) CheckAssignmentInvariants (st: State; target: A.Expr), NEW;
 		VAR vals, nodes, all: A.List; i, j: INTEGER;
 	BEGIN
 		IF ~Ok() THEN RETURN END;
+		IF v.OpenRoot(target) THEN RETURN END;
 		vals := A.NewList(); v.PrefixValues(target, st, vals); all := A.NewList();
 		FOR i := 0 TO vals.len - 1 DO
 			nodes := v.InvariantNodes(vals.Get(i)(Value));
@@ -5187,7 +5338,7 @@ MODULE ObvVc;
 		END;
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i); x := head.env.Get(name^);
-			IF (x # NIL) & (v.m.globals.Has(name^) OR IsParam(v.p, name^)) THEN v.AssumeInvariantsOfValue(x(Value), head.env, head.asm) END
+			IF (x # NIL) & (v.m.globals.Has(name^) OR IsParam(v.p, name^)) & ~v.open.Has(name^) THEN v.AssumeInvariantsOfValue(x(Value), head.env, head.asm) END
 		END;
 		FOR i := 0 TO lc.invariants.len - 1 DO
 			inv := lc.invariants.Get(i)(A.Assert);
@@ -5211,7 +5362,7 @@ MODULE ObvVc;
 			fin := finals.Get(j)(State);
 			FOR i := 0 TO names.len - 1 DO
 				name := names.Get(i); x := fin.env.Get(name^);
-				IF (x # NIL) & (v.m.globals.Has(name^) OR IsParam(v.p, name^)) THEN
+				IF (x # NIL) & (v.m.globals.Has(name^) OR IsParam(v.p, name^)) & ~v.open.Has(name^) THEN
 					v.AssertInvariantsOfValue(x(Value), fin.env, fin.asm, s.line, s.col, TRUE)
 				END
 			END;
@@ -5759,7 +5910,7 @@ MODULE ObvVc;
 				root := roots.Get(i)(T.Name).s; chain := chains.Get(i)(Names);
 				post := v.Eval(fargs.Get(i)(A.Expr), st.env, st.asm, Cx(FALSE));
 				v.AssumeInvariantsOfValue(post, st.env, st.asm);
-				IF (chain.len > 0) & ~v.m.globals.Has(root^) & st.env.Has(root^) THEN
+				IF (chain.len > 0) & ~v.m.globals.Has(root^) & st.env.Has(root^) & ~v.ImplicitOpen(root^) & ~v.open.Has(root^) THEN
 					v.AssertInvariantsOfValue(Get(st.env, root^), st.env, st.asm, line, col, TRUE)
 				END
 			END
@@ -5973,6 +6124,7 @@ MODULE ObvVc;
 			v.CheckAssignmentInvariants(st, s.target);
 			RETURN One(st)
 		| s: A.Assert DO
+			IF PackKind(s) # 0 THEN v.ExecPack(s, st); RETURN One(st) END;
 			IF s.ghost & (s.tag # NIL) & (s.tag^ = "check") THEN
 				(* экземпляр леммы (вызов леммы в IF Formal.check, ObvFormal): лемма — отдельное обязательство, от которого
 					зависят все обязательства модуля (AddLemmaFacts); экземпляр предполагается. --safety лемм не знает: пропуск *)
@@ -6104,15 +6256,21 @@ MODULE ObvVc;
 	END ExecStmt;
 
 	PROCEDURE (v: Verifier) ExecBlock (stmts: A.List; st: State): A.List, NEW;
-		VAR states, next: A.List; i, j: INTEGER;
+		VAR states, next: A.List; i, j, k: INTEGER; saved: Map; ok: BOOLEAN;
 	BEGIN
 		states := One(st);
+		v.CheckWindows(stmts, st); IF ~Ok() THEN RETURN states END;
+		saved := ObvScopes.CopyMap(v.open);
 		FOR i := 0 TO stmts.len - 1 DO
+			k := PackKind(stmts.Get(i));
+			IF k = 1 THEN v.open.Put(stmts.Get(i)(A.Assert).cond(A.Ident).name^, NIL) END;
 			next := A.NewList();
 			FOR j := 0 TO states.len - 1 DO next.AddAll(v.ExecStmt(stmts.Get(i)(A.Stmt), states.Get(j)(State))) END;
 			states := next;
-			IF (states.len = 0) OR ~Ok() THEN RETURN states END
+			IF k = 2 THEN ok := v.open.Delete(stmts.Get(i)(A.Assert).cond(A.Ident).name^) END;
+			IF (states.len = 0) OR ~Ok() THEN v.open := saved; RETURN states END
 		END;
+		v.open := saved;
 		RETURN states
 	END ExecBlock;
 
@@ -7425,7 +7583,7 @@ MODULE ObvVc;
 	BEGIN
 		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
 		v.obligations := A.NewList(); v.pureTerm := ObvMap.New(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
-		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames();
+		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames(); v.open := ObvMap.New(); v.tinv := NIL;
 		v.lemArrs := A.NewList(); v.lemArrKeys := ObvMap.New(); v.lemInst := ObvMap.New();
 		IF v.dyn = NIL THEN v.dyn := ObvMap.New() END;
 		v.extArr := ObvMap.New(); v.heapEntry := ObvMap.New(); v.tagEntry := New("0"); v.heapTop := New("0");

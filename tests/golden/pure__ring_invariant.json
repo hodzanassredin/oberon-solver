@@ -85,34 +85,6 @@
   {
    "proc": "Push",
    "status": "proved",
-   "line": 49,
-   "col": 9,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Push",
-   "status": "proved",
-   "line": 49,
-   "col": 9,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Push",
-   "status": "proved",
-   "line": 50,
-   "col": 4,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Push",
-   "status": "proved",
-   "line": 50,
-   "col": 4,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Push",
-   "status": "proved",
    "line": 51,
    "col": 3,
    "label": "type invariant Ring"
@@ -221,34 +193,6 @@
    "line": 67,
    "col": 14,
    "label": "array bounds"
-  },
-  {
-   "proc": "Pop",
-   "status": "proved",
-   "line": 68,
-   "col": 4,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Pop",
-   "status": "proved",
-   "line": 68,
-   "col": 4,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Pop",
-   "status": "proved",
-   "line": 69,
-   "col": 4,
-   "label": "type invariant Ring"
-  },
-  {
-   "proc": "Pop",
-   "status": "proved",
-   "line": 69,
-   "col": 4,
-   "label": "type invariant Ring"
   },
   {
    "proc": "Pop",

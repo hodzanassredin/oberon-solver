@@ -54,6 +54,16 @@ MODULE Formal;
 		не заявлена (прежнее поведение). Во время выполнения ничего не делает. *)
 	END Modifies;
 
+	(** Инварианты записей (pack/unpack): окно, в котором инвариант типа переменной x может не держаться.
+		Unpack и парный Pack — в одной последовательности операторов (как expose-блок Spec#); Pack доказывает
+		инвариант. Аргумент — имя переменной-записи с инвариантом <T>Inv. Во время выполнения ничего не делают. *)
+
+	PROCEDURE Unpack* (VAR x: ANYREC);
+	END Unpack;
+
+	PROCEDURE Pack* (VAR x: ANYREC);
+	END Pack;
+
 	(** Циклы: блок в начале тела WHILE/REPEAT. *)
 
 	PROCEDURE Invariant* (c: BOOLEAN);
