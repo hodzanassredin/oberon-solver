@@ -17,6 +17,7 @@ MODULE ObvCertify;
 
 		Certifier* = POINTER TO RECORD
 			cvc5, carcara, dir: Str;	(* carcara = NIL — не установлен *)
+			rare: Str;	(* файл правил RARE cvc5 для carcara (TASK.md 10.6), NIL — нет *)
 			timeoutMs: INTEGER;
 			seq: INTEGER;
 			counts-: ARRAY 6 OF INTEGER;
@@ -29,9 +30,17 @@ MODULE ObvCertify;
 	BEGIN
 		NEW(c); c.cvc5 := ObvStr.New(cvc5); c.dir := ObvStr.New(dir); c.timeoutMs := timeoutMs; c.seq := 0;
 		IF carcara = "" THEN c.carcara := NIL ELSE c.carcara := ObvStr.New(carcara) END;
+		c.rare := NIL;
 		FOR i := 0 TO 5 DO c.counts[i] := 0 END;
 		RETURN c
 	END New;
+
+	PROCEDURE (c: Certifier) SetRare* (IN path: ARRAY OF CHAR), NEW;
+	(** файл правил RARE (declare-rare-rule), из правил переписывания cvc5: второй прогон cvc5 с
+		--proof-granularity=dsl-rewrite, шаги rare_rewrite проверяет carcara (10.6) *)
+	BEGIN
+		IF path = "" THEN c.rare := NIL ELSE c.rare := ObvStr.New(path) END
+	END SetRare;
 
 	PROCEDURE (c: Certifier) HasCarcara* (): BOOLEAN, NEW;
 	BEGIN
@@ -119,11 +128,47 @@ MODULE ObvCertify;
 		RETURN FALSE
 	END Has;
 
+	PROCEDURE Index (IN t, sub: ARRAY OF CHAR): INTEGER;
+		VAR i, k: INTEGER;
+	BEGIN
+		i := 0;
+		WHILE t[i] # 0X DO
+			k := 0; WHILE (sub[k] # 0X) & (t[i + k] = sub[k]) DO INC(k) END;
+			IF sub[k] = 0X THEN RETURN i END;
+			INC(i)
+		END;
+		RETURN -1
+	END Index;
+
+	PROCEDURE Translate* (proof: Str): Str;
+	(** 10.6: шаги cvc5 со встроенными правилами переписывания, которых нет в файле RARE, — под имена правил
+		carcara, проверяющих тот же вывод (заключение шага не меняется, carcara проверяет его своим правилом):
+		rare_rewrite "evaluate" -> evaluate, rare_rewrite "arith-poly-norm" -> poly_simp,
+		hole "ARITH_POLY_NORM_REL" (с посылкой) -> poly_simp_rel. Остальное — как есть *)
+		VAR out: ObvStr.Builder; lines: A.Names; i, k, h: INTEGER; l: Str;
+	BEGIN
+		lines := Lines(proof); out := ObvStr.NewBuilder();
+		FOR i := 0 TO lines.len - 1 DO
+			l := lines.Get(i);
+			k := Index(l^, ' :rule rare_rewrite :args ("evaluate"))');
+			IF k >= 0 THEN l := ObvStr.New(ObvStr.Sub(l^, 0, k)^ + " :rule evaluate)") END;
+			k := Index(l^, ' :rule rare_rewrite :args ("arith-poly-norm"))');
+			IF k >= 0 THEN l := ObvStr.New(ObvStr.Sub(l^, 0, k)^ + " :rule poly_simp)") END;
+			h := Index(l^, " :rule hole"); k := Index(l^, ' :args ("ARITH_POLY_NORM_REL" ');
+			IF (h >= 0) & (k > h) THEN
+				l := ObvStr.New(ObvStr.Sub(l^, 0, h)^ + " :rule poly_simp_rel" + ObvStr.Sub(l^, h + 11, k - h - 11)^ + ")")
+			END;
+			out.AddStr(l); out.Char(0AX)
+		END;
+		RETURN out.Done()
+	END Translate;
+
 	PROCEDURE (c: Certifier) Carcara (IN proof, problem: ARRAY OF CHAR; extra: BOOLEAN): Str, NEW;
 	(* _carcara: "valid" / "holey" / "invalid (...)" или NIL — не проверено *)
 		VAR p: ObvProc.Process; out, err, last: Str; code: INTEGER; lines: A.Names; s: ObvStr.Builder;
 	BEGIN
 		p := ObvProc.New(c.carcara^); p.AddArg("check");
+		IF c.rare # NIL THEN p.AddArg("--rare-file"); p.AddArg(c.rare^) END;
 		IF extra THEN p.AddArg("--allow-int-real-subtyping"); p.AddArg("--expand-let-bindings") END;
 		p.AddArg(proof); p.AddArg(problem);
 		IF ~Run(p, ObvStr.New(c.dir^ + "/carcara.err")^, c.timeoutMs + 60000, out, err, code) THEN RETURN NIL END;
@@ -142,8 +187,8 @@ MODULE ObvCertify;
 		RETURN s.Done()
 	END Carcara;
 
-	PROCEDURE (c: Certifier) Query* (script: Str): INTEGER, NEW;
-	(** certify_query: статус сертификата запроса z3 *)
+	PROCEDURE (c: Certifier) Query1 (script: Str; dsl: BOOLEAN): INTEGER, NEW;
+	(* один прогон cvc5 + carcara; dsl — --proof-granularity=dsl-rewrite и Translate (10.6) *)
 		VAR base, problem, proofPath, out, err, first, verdict: Str; s: ObvStr.Builder; p: ObvProc.Process; code, i: INTEGER;
 			lines: A.Names; pb: ObvStr.Builder;
 	BEGIN
@@ -156,6 +201,7 @@ MODULE ObvCertify;
 		p := ObvProc.New(c.cvc5^);
 		p.AddArg("--dump-proofs"); p.AddArg("--proof-format-mode=alethe"); p.AddArg("--simplification=none");
 		p.AddArg("--dag-thresh=0");
+		IF dsl THEN p.AddArg("--proof-granularity=dsl-rewrite") END;
 		s := ObvStr.NewBuilder(); s.Add("--tlimit="); s.Int(MAX(1000, c.timeoutMs)); p.AddArg(s.Done()^);
 		p.AddArg(problem^);
 		IF ~Run(p, ObvStr.New(base^ + ".err")^, c.timeoutMs + 20000, out, err, code) THEN
@@ -174,7 +220,8 @@ MODULE ObvCertify;
 		pb := ObvStr.NewBuilder();
 		FOR i := 1 TO lines.len - 1 DO IF i > 1 THEN pb.Char(0AX) END; pb.AddStr(lines.Get(i)) END;
 		pb.Char(0AX);
-		IF ~WriteText(proofPath^, pb.Done()) THEN c.detail := ObvStr.New("cannot write proof") END;
+		IF dsl THEN proofPath := ObvStr.New(base^ + ".dsl.alethe") END;
+		IF ~WriteText(proofPath^, Translate(pb.Done())) THEN c.detail := ObvStr.New("cannot write proof") END;
 		IF c.carcara = NIL THEN c.detail := ObvStr.New("carcara not installed"); RETURN unchecked END;
 		verdict := c.Carcara(proofPath^, problem^, FALSE);
 		IF verdict = NIL THEN verdict := c.Carcara(proofPath^, problem^, TRUE) END;
@@ -184,6 +231,24 @@ MODULE ObvCertify;
 		IF verdict^ = "valid" THEN c.detail := ObvStr.New("carcara: valid"); RETURN checked END;
 		IF verdict^ = "holey" THEN c.detail := ObvStr.New("carcara: valid with holes"); RETURN holey END;
 		c.detail := ObvStr.New("carcara: " + verdict^); RETURN rejected
+	END Query1;
+
+	PROCEDURE (c: Certifier) Query* (script: Str): INTEGER, NEW;
+	(** certify_query: статус сертификата запроса z3. С файлом RARE (10.6) запрос, не получивший «valid»
+		обычным путём, перепроверяется с доказательством уровня dsl-rewrite (без дыр TRUST_THEORY_REWRITE,
+		переписывания — шаги RARE); берётся лучший статус: checked, holey, unchecked *)
+		VAR st, st2: INTEGER; d: Str;
+	BEGIN
+		st := c.Query1(script, FALSE);
+		IF (c.rare # NIL) & (c.carcara # NIL) & ((st = holey) OR (st = unchecked)) THEN
+			d := c.detail; DEC(c.seq);
+			st2 := c.Query1(script, TRUE);
+			IF (st2 = checked) OR (st2 = holey) & (st = unchecked) THEN
+				st := st2; c.detail := ObvStr.New(c.detail^ + " (dsl-rewrite, RARE)")
+			ELSE c.detail := d
+			END
+		END;
+		RETURN st
 	END Query;
 
 	PROCEDURE (c: Certifier) Obligation* (b: S.SmtBuilder; asm: A.Names; goal: Str; reason: Str; bitvec: BOOLEAN): INTEGER, NEW;

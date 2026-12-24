@@ -3,5 +3,5 @@
  "flags": [
   "--pure"
  ],
- "summary": "certify: 37 proved obligation(s); doubly confirmed (Z3 + cvc5): 36 [Alethe proof checked by carcara: 0 valid, 27 valid with trusted holes; cvc5-confirmed, unchecked: 9]; carcara rejected: 0; not confirmed by cvc5: 1; kernel-checked (not re-run): 0"
+ "summary": "certify: 37 proved obligation(s); doubly confirmed (Z3 + cvc5): 36 [Alethe proof checked by carcara: 21 valid, 15 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 1; kernel-checked (not re-run): 0"
 }

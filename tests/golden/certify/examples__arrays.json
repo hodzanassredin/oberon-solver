@@ -1,5 +1,5 @@
 {
  "file": "examples/arrays.obn",
  "flags": [],
- "summary": "certify: 6 proved obligation(s); doubly confirmed (Z3 + cvc5): 6 [Alethe proof checked by carcara: 0 valid, 6 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
+ "summary": "certify: 6 proved obligation(s); doubly confirmed (Z3 + cvc5): 6 [Alethe proof checked by carcara: 5 valid, 1 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
 }

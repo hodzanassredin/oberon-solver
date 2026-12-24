@@ -1,5 +1,5 @@
 {
  "file": "examples/binary_search_spec.obn",
  "flags": [],
- "summary": "certify: 22 proved obligation(s); doubly confirmed (Z3 + cvc5): 8 [Alethe proof checked by carcara: 0 valid, 4 valid with trusted holes; cvc5-confirmed, unchecked: 4]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 14"
+ "summary": "certify: 22 proved obligation(s); doubly confirmed (Z3 + cvc5): 8 [Alethe proof checked by carcara: 2 valid, 6 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 14"
 }

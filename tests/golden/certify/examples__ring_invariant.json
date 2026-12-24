@@ -1,5 +1,5 @@
 {
  "file": "examples/ring_invariant.obn",
  "flags": [],
- "summary": "certify: 38 proved obligation(s); doubly confirmed (Z3 + cvc5): 38 [Alethe proof checked by carcara: 0 valid, 36 valid with trusted holes; cvc5-confirmed, unchecked: 2]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
+ "summary": "certify: 38 proved obligation(s); doubly confirmed (Z3 + cvc5): 38 [Alethe proof checked by carcara: 28 valid, 10 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
 }

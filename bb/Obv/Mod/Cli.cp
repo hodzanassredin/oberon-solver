@@ -749,7 +749,7 @@ MODULE ObvCli;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
 			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
 			budget, deadline, qbudget, mqbudget, wbudget, mwbudget: INTEGER; wall: BOOLEAN;
-			certify: BOOLEAN; cvc5, carcara, certDir: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
+			certify: BOOLEAN; cvc5, carcara, certDir, rare: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
@@ -757,7 +757,7 @@ MODULE ObvCli;
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); leanCache := NIL; leanTimeoutMs := 120000;
-		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; SetDialect(FALSE);
+		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; rare := ""; SetDialect(FALSE);
 		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
 		Token(par, i, tok);
 		WHILE tok # "" DO
@@ -796,6 +796,7 @@ MODULE ObvCli;
 			ELSIF tok = "--certify" THEN certify := TRUE
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
 			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
+			ELSIF tok = "--rare-file" THEN Token(par, i, rare)
 			ELSIF tok = "--certify-dir" THEN Token(par, i, certDir)
 			ELSIF tok = "--bitvec" THEN bitvecFlag := tok$; bitvecWidth := 32
 			ELSIF (tok[0] = "-") & (tok[1] = "-") & (tok[2] = "b") & (tok[3] = "i") & (tok[4] = "t") & (tok[5] = "v") & (tok[6] = "e")
@@ -817,7 +818,7 @@ MODULE ObvCli;
 		IF safety & (pure OR (layers.len > 0) & pure) THEN ObvRun.SetStatus(2); RETURN END;
 		IF certify THEN
 			IF (cvc5 = "") OR (certDir = "") OR safety OR smt THEN ObvRun.SetStatus(2); RETURN END;
-			certifier := ObvCertify.New(cvc5, carcara, certDir, 10000)
+			certifier := ObvCertify.New(cvc5, carcara, certDir, 10000); certifier.SetRare(rare)
 		END;
 		IF (bitvecWidth > 0) & (safety OR overflow) THEN
 			IF safety THEN out.Add("error: --safety models 32-bit INTEGER itself and cannot be combined with --bitvec")

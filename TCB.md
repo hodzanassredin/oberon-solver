@@ -385,9 +385,22 @@ Dafny: Z3 остаётся доверенным.  Выигрыш текущег�
    Для `checked` доверие к Z3 заменено на carcara + построение запроса в
    Python; для `holey`/`unchecked` — на согласие двух независимых
    решателей (Z3 и cvc5).  Вердикты не меняются: `--certify` — дополнительная
-   информация.  Остаётся: файл правил RARE для carcara (проверка
-   `rare_rewrite`), устранение `hole`-шагов, сертификаты для
-   `define-fun-rec` (helper-функции).
+   информация.
+   **TASK.md 10.6:** запрос без `checked` перепроверяется доказательством
+   cvc5 уровня `--proof-granularity=dsl-rewrite` (нет дыр
+   `TRUST_THEORY_REWRITE`: переписывания — шаги `rare_rewrite`), carcara
+   получает `--rare-file certify/cvc5-1.3.1.rare` — правила переписывания
+   cvc5 1.3.1, переведённые `scripts/cvc5_rare.py`.  Этот файл — **доверенный
+   вход** проверки: неверное правило пропустило бы неверный шаг.  Кроме того,
+   `ObvCertify.Translate` переименовывает шаги со встроенными переписываниями
+   cvc5 в правила carcara, проверяющие то же заключение: `rare_rewrite
+   "evaluate"` → `evaluate`, `rare_rewrite "arith-poly-norm"` → `poly_simp`,
+   `hole "ARITH_POLY_NORM_REL"` → `poly_simp_rel` (заключение не меняется,
+   его проверяет carcara).  Это касается и обязательств с `define-fun-rec`
+   (рекурсивные определения 10.2): `examples/rattle/adler32.obn` — 34 из 59
+   `checked` (было 0), 25 `holey`, 0 `unchecked`.  Остаются дыры
+   `ARITH_REDUCTION` (`div`/`mod`), `ACI_NORM`, `ABSORB` и правила с
+   `mod_total`/`div_total` (нет в carcara) — такие обязательства `holey`.
 2. **Lean** для арифметики, индукции и кванторов — сделано для лемм модуля
    (`lemma:`/`lean:`, раздел выше). Структурное ядро осталось быстрым путём;
    пакеты `bin/obv prove` (FOL) в Lean пока не передаются.

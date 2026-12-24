@@ -200,6 +200,13 @@ case "$cmd" in
 			fi
 			flags="$flags --certify --cvc5 $cvc5 --certify-dir $certdir"
 			[ -z "$carcara" ] || flags="$flags --carcara $carcara"
+			# правила RARE cvc5 для carcara (TASK.md 10.6): $OBV_RARE, иначе certify/cvc5-<версия>.rare; OBV_RARE=none — выключить
+			rare="${OBV_RARE:-}"
+			if [ -z "$rare" ]; then
+				cv="$("$cvc5" --version 2>/dev/null | sed -n 's/^This is cvc5 version \([0-9.]*\).*/\1/p' | head -1)"
+				[ -n "$cv" ] && [ -f "$ROOT/certify/cvc5-$cv.rare" ] && rare="$ROOT/certify/cvc5-$cv.rare"
+			fi
+			[ -n "$rare" ] && [ "$rare" != none ] && [ -n "$carcara" ] && flags="$flags --rare-file $rare"
 		fi
 		flags="$flags${srcflags:-}"	# сгенерированные — после ручных --stubs
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-verify.XXXXXX")"

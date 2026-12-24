@@ -1,5 +1,5 @@
 {
  "file": "examples/loop.obn",
  "flags": [],
- "summary": "certify: 3 proved obligation(s); doubly confirmed (Z3 + cvc5): 3 [Alethe proof checked by carcara: 0 valid, 2 valid with trusted holes; cvc5-confirmed, unchecked: 1]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
+ "summary": "certify: 3 proved obligation(s); doubly confirmed (Z3 + cvc5): 3 [Alethe proof checked by carcara: 2 valid, 1 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
 }
