@@ -419,6 +419,13 @@ MODULE ObvInstrument;
 				END;
 				RETURN pv(C.ProcInfo).ret
 			END;
+			pv := inf.m.specFunctions.Get(name^);	(* спецфункция (исполняется процедурой rt<Имя>, 10.7) *)
+			IF pv # NIL THEN
+				FOR i := 0 TO e.args.len - 1 DO
+					t := inf.Infer(e.args.Get(i)(A.Expr)); IF ~Ok() THEN RETURN NIL END
+				END;
+				RETURN pv(C.SpecFunction).ret
+			END;
 			FailOp("cannot infer the type of function call ", name, "", e);
 			RETURN NIL
 		END;

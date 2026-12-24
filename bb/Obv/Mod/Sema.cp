@@ -777,8 +777,8 @@ MODULE ObvSema;
 				END;
 				ownerB := ObvStr.NewBuilder(); ownerB.Add("spec."); ownerB.AddStr(sig.name); ownerB.Char("."); ownerB.AddStr(prm.name);
 				pt := C.ResolveTypeExpr(prm.type, types, constants, TRUE, ownerB.Done(), NIL); IF ~Ok() THEN RETURN functions END;
-				IF ~(T.IsPrimKind(pt, T.int) OR T.IsPrimKind(pt, T.bool)) & ~((pt IS T.Array) & (pt(T.Array).elem.kind = T.int)) THEN
-					T.FailS("specification helper parameters must be INTEGER, BOOLEAN, or an array of INTEGER", prm.line, prm.col);
+				IF ~(T.IsPrimKind(pt, T.int) OR T.IsPrimKind(pt, T.bool)) & ~((pt IS T.Array) & ((pt(T.Array).elem.kind = T.int) OR (pt(T.Array).elem.kind = T.char))) THEN
+					T.FailS("specification helper parameters must be INTEGER, BOOLEAN, or an array of INTEGER or CHAR", prm.line, prm.col);
 					RETURN functions
 				END;
 				params.Add(T.NewParam(prm.name, pt, FALSE, prm.line, prm.col))
@@ -949,8 +949,8 @@ MODULE ObvSema;
 							END;
 							ownerB := ObvStr.NewBuilder(); ownerB.Add("lemma."); ownerB.AddStr(name); ownerB.Char("."); ownerB.AddStr(prm.name);
 							pt := C.ResolveTypeExpr(prm.type, types, constants, TRUE, ownerB.Done(), NIL); IF ~Ok() THEN RETURN out END;
-							IF ~(T.IsPrimKind(pt, T.int) OR T.IsPrimKind(pt, T.bool)) & ~((pt IS T.Array) & (pt(T.Array).elem.kind = T.int)) THEN
-								T.FailS("lemma parameters must be INTEGER, BOOLEAN, or an array of INTEGER", prm.line, prm.col); RETURN out
+							IF ~(T.IsPrimKind(pt, T.int) OR T.IsPrimKind(pt, T.bool)) & ~((pt IS T.Array) & ((pt(T.Array).elem.kind = T.int) OR (pt(T.Array).elem.kind = T.char))) THEN
+								T.FailS("lemma parameters must be INTEGER, BOOLEAN, or an array of INTEGER or CHAR", prm.line, prm.col); RETURN out
 							END;
 							lm.params.Add(T.NewParam(prm.name, pt, FALSE, prm.line, prm.col));
 							C.Incl(allowed, prm.name); env.Put(prm.name^, pt)

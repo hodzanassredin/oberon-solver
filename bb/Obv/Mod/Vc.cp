@@ -1961,6 +1961,11 @@ MODULE ObvVc;
 		2^8 (2^16), а в режиме безопасности/переполнения — находка «narrowing wraps» (тихий перенос, как overflow) *)
 		VAR term: Str; x: LONGINT;
 	BEGIN
+		IF cpDialect & (ty = T.longT) & (val # NIL) & (val IS Scalar) & T.IsPrimKind(val.type, T.int) & (val.type # T.longT) THEN
+			(* расширение до LONGINT: значение то же, тип места — LONGINT (иначе LONGINT-переменная после
+				la := 1 считалась бы INTEGER: 32-битные проверки переполнения, SHORT как к SHORTINT; TASK.md 10.5) *)
+			RETURN NewScalar(val(Scalar).term, T.longT)
+		END;
 		IF ~cpDialect OR ~((ty = T.byteT) OR (ty = T.shortT)) OR (val = NIL) OR ~(val IS Scalar)
 			OR ~T.IsPrimKind(val.type, T.int) OR (val.type = ty) OR (val.type = T.byteT) THEN RETURN val
 		END;
@@ -3063,7 +3068,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) EvalSpecFunction (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 	(* eval_spec_function: подстановка тела (явного или выведенного) или define-fun-rec *)
 		VAR fn: C.SpecFunction; x: ANYPTR; i: INTEGER; prm: T.Param; val, res: Value; vals: A.List; bodyEnv: Map;
-			arg: A.Expr; bc: Ctx;
+			arg: A.Expr; bc: Ctx; top: INTEGER;
 	BEGIN
 		x := v.m.specFunctions.Get(e.callee(A.Ident).name^);
 		IF x = NIL THEN Fail("undefined specification function", e.line, e.col); RETURN Dummy() END;
@@ -3085,10 +3090,10 @@ MODULE ObvVc;
 		END;
 		IF fn.body = NIL THEN RETURN v.EvalDerivedLoop(fn, bodyEnv, vals, e) END;
 		IF fn.recursive THEN RETURN v.EvalRecSpec(fn, vals, e) END;
-		v.specStack.Add(fn.name);
+		top := v.specStack.len; v.specStack.Add(fn.name);
 		bc := Cx(FALSE); bc.spec := TRUE; bc.allowSpec := TRUE; bc.consts := v.m.constants;
 		res := v.Eval(fn.body, bodyEnv, asm, bc);
-		v.specStack.Set(v.specStack.len - 1, New(""));	(* pop: имя не совпадёт ни с одной функцией *)
+		v.specStack.Set(top, New(""));	(* pop своей записи (не последней: вложенные вызовы тоже добавляют записи) *)
 		IF ~Ok() THEN RETURN Dummy() END;
 		IF ~ValueMatches(fn.ret, res) THEN Fail("specification function returned an unexpected type", e.line, e.col); RETURN Dummy() END;
 		IF v.namedOn THEN v.RecordNamed(fn, vals, res) END;

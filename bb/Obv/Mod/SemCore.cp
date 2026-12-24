@@ -1165,7 +1165,7 @@ MODULE ObvSemCore;
 				IF e.args.len # 1 THEN T.FailS("LEN expects exactly one argument", e.line, e.col); RETURN END;
 				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); RETURN
 			END;
-			IF (name # NIL) & ((name^ = "ORD") OR (name^ = "CHR") OR (name^ = "ABS") OR (name^ = "ODD")) THEN
+			IF (name # NIL) & ((name^ = "ORD") OR (name^ = "CHR") OR (name^ = "ABS") OR (name^ = "ODD") OR (name^ = "ASR")) THEN
 				FOR i := 0 TO e.args.len - 1 DO CheckRec(c, e.args.Get(i)(A.Expr), inOld, bound) END;
 				RETURN
 			END;
@@ -1351,6 +1351,28 @@ MODULE ObvSemCore;
 				END;
 				RETURN T.intT
 			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ORD") & ~spec.Has("ORD") THEN	(* ORD(CHAR) — код знака (10.5) *)
+				IF e.args.len # 1 THEN T.FailS("ORD expects exactly one argument", e.line, e.col); RETURN NIL END;
+				at := InferSpecType(e.args.Get(0)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				IF ~(Is(at, T.char) OR Is(at, T.bool)) THEN
+					T.FailS("ORD expects a CHAR or BOOLEAN argument", e.args.Get(0)(A.Expr).line, e.args.Get(0)(A.Expr).col); RETURN NIL
+				END;
+				RETURN T.intT
+			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ODD") & ~spec.Has("ODD") THEN	(* ODD(INTEGER) (10.3) *)
+				IF e.args.len # 1 THEN T.FailS("ODD expects exactly one argument", e.line, e.col); RETURN NIL END;
+				at := InferSpecType(e.args.Get(0)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+				IF ~Is(at, T.int) THEN T.FailS("ODD expects an INTEGER argument", e.line, e.col); RETURN NIL END;
+				RETURN T.boolT
+			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ASR") & ~spec.Has("ASR") THEN	(* ASR(x, n) (10.3) *)
+				IF e.args.len # 2 THEN T.FailS("ASR expects two arguments", e.line, e.col); RETURN NIL END;
+				FOR i := 0 TO 1 DO
+					at := InferSpecType(e.args.Get(i)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
+					IF ~Is(at, T.int) THEN T.FailS("ASR expects INTEGER arguments", e.line, e.col); RETURN NIL END
+				END;
+				RETURN T.intT
+			END;
 			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & ~spec.Has("ITE") THEN
 				IF e.args.len # 3 THEN T.FailS("ITE expects three arguments (condition, then, else)", e.line, e.col); RETURN NIL END;
 				at := InferSpecType(e.args.Get(0)(A.Expr), env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
@@ -1376,7 +1398,7 @@ MODULE ObvSemCore;
 				END;
 				RETURN fn.ret
 			END;
-			b := ObvStr.NewBuilder(); b.Add("only LEN and declared specification helpers may be called in "); b.AddStr(where);
+			b := ObvStr.NewBuilder(); b.Add("only LEN, ORD, ODD, ASR and declared specification helpers may be called in "); b.AddStr(where);
 			T.FailB(b, e.line, e.col); RETURN NIL
 		| e: A.BinOp DO
 			l := InferSpecType(e.left, env, spec, where); IF ~T.Ok() THEN RETURN NIL END;
