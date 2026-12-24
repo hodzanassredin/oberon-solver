@@ -1,0 +1,22 @@
+{
+ "file": "tests/refsem/for_maxint.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "F",
+   "status": "proved",
+   "line": 7,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "F",
+   "status": "proved",
+   "line": 7,
+   "col": 3,
+   "label": "loop invariant preservation"
+  }
+ ],
+ "errors": []
+}

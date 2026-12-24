@@ -433,3 +433,14 @@ sema	lean__count_lemma	examples/lean/count_lemma.obn
 smt	lean__count_lemma	examples/lean/count_lemma.obn	
 sema	lean__count_lemma_bad	examples/lean/count_lemma_bad.obn	
 sema	lean__count_lemma_sorry	examples/lean/count_lemma_sorry.obn	
+verdict	refsem__case_nomatch	tests/refsem/case_nomatch.obn	
+verdict	refsem__char_chr	tests/refsem/char_chr.obn	
+verdict	refsem__divmod_neg	tests/refsem/divmod_neg.obn	
+verdict	refsem__for_maxint	tests/refsem/for_maxint.obn	
+verdict	refsem__neg_min	tests/refsem/neg_min.obn	
+verdict	refsem__nil_guard	tests/refsem/nil_guard.obn	
+verdict	refsem__overflow_default	tests/refsem/overflow_default.obn	
+verdict	refsem__set_range	tests/refsem/set_range.obn	
+verdict	refsem__var_global_alias2	tests/refsem/var_global_alias2.obn	
+verdict	refsem__var_global_alias	tests/refsem/var_global_alias.obn	
+verdict	refsem__var_record_is	tests/refsem/var_record_is.obn	

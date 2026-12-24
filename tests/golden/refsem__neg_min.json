@@ -1,0 +1,7 @@
+{
+ "file": "tests/refsem/neg_min.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [],
+ "errors": []
+}

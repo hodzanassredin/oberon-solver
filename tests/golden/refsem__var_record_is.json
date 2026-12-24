@@ -1,0 +1,22 @@
+{
+ "file": "tests/refsem/var_record_is.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "P",
+   "status": "proved",
+   "line": 8,
+   "col": 20,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "P [r: Ext]",
+   "status": "failed",
+   "line": 8,
+   "col": 20,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}

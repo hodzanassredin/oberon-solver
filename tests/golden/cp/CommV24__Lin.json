@@ -129,7 +129,21 @@
    "status": "proved",
    "line": 164,
    "col": 23,
+   "label": "type guard"
+  },
+  {
+   "proc": "Connection_FINALIZE",
+   "status": "proved",
+   "line": 164,
+   "col": 23,
    "label": "NIL dereference"
+  },
+  {
+   "proc": "Connection_FINALIZE",
+   "status": "proved",
+   "line": 165,
+   "col": 5,
+   "label": "type guard"
   },
   {
    "proc": "Connection_FINALIZE",

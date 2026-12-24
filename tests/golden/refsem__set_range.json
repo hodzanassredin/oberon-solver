@@ -1,0 +1,15 @@
+{
+ "file": "tests/refsem/set_range.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "F",
+   "status": "failed",
+   "line": 6,
+   "col": 20,
+   "label": "set element range"
+  }
+ ],
+ "errors": []
+}

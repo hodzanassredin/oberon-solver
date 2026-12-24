@@ -1,0 +1,15 @@
+{
+ "file": "tests/refsem/case_nomatch.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "C",
+   "status": "failed",
+   "line": 5,
+   "col": 3,
+   "label": "CASE exhaustive"
+  }
+ ],
+ "errors": []
+}

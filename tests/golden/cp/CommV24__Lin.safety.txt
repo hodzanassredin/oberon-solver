@@ -50,4 +50,4 @@
     FAIL    tests/cp_real/CommV24__Lin.cp:297:32  type guard may fail
     UNKNOWN tests/cp_real/CommV24__Lin.cp:299:3  ASSERT may fail
   SKIPPED Hook_Open: must be INTEGER (line 90)
-Total: 54 proved, 19 failed, 17 unknown
+Total: 56 proved, 19 failed, 17 unknown

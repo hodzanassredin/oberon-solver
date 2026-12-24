@@ -185,6 +185,7 @@ MODULE ObvVc;
 
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
 		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
+		IdVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;	(* только идентификаторы (без имён полей) *)
 		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
 		RawVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; out: A.List END;
 
@@ -3324,6 +3325,8 @@ MODULE ObvVc;
 		st := val.type(T.Pointer).target;
 		IF c.emit & ~((st # NIL) & st.Extends(target(T.Pointer).target)) THEN
 			v.AddObligation(line, col, asm, v.TypeTestTerm(val(Scalar).term, target(T.Pointer).target, env), New("type guard"))
+		ELSIF c.emit THEN	(* статически верная охрана: p(T) при p = NIL — всё равно RunTimeError (Kutter O5.M.6) *)
+			v.AddObligation(line, col, asm, Cat("(not (= ", val(Scalar).term^, " 0))", "", ""), New("type guard"))
 		END;
 		RETURN NewScalar(val(Scalar).term, target)
 	END EvalTypeGuard;
@@ -4376,6 +4379,54 @@ MODULE ObvVc;
 		END
 	END CalleeEffects;
 
+	PROCEDURE (iv: IdVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	BEGIN
+		WITH e: A.Ident DO iv.names.Put(e.name^, NIL) ELSE END
+	END Visit;
+
+	PROCEDURE (v: Verifier) CalleeUsesGlobal (callee: C.ProcInfo; IN g: ARRAY OF CHAR; seen: Map): BOOLEAN, NEW;
+	(* Naumann 2001, правило вызова: может ли вызываемая (транзитивно) читать или писать глобал g.
+		Консервативно: любое упоминание идентификатора g в теле/контракте, не затенённое локалом или параметром. *)
+		VAR iv: IdVis; i: INTEGER; ks: Names; x: ANYPTR; q: C.ProcInfo;
+		PROCEDURE Exprs (l: A.List);
+			VAR j: INTEGER;
+		BEGIN
+			IF l # NIL THEN FOR j := 0 TO l.len - 1 DO ObvScopes.VisitExpr(l.Get(j)(A.Expr), iv, FALSE) END END
+		END Exprs;
+	BEGIN
+		IF seen.Has(callee.name^) THEN RETURN FALSE END;
+		seen.Put(callee.name^, NIL);
+		IF callee.isImported THEN RETURN FALSE END;
+		IF callee.modified.Has(g) THEN RETURN TRUE END;
+		NEW(iv); iv.names := C.NewSet();
+		IF callee.body # NIL THEN ObvScopes.VisitStmtExprs(callee.body, iv) END;
+		IF callee.contract # NIL THEN Exprs(callee.contract.requires); Exprs(callee.contract.ensures) END;
+		IF iv.names.Has(g) & ~callee.locals.Has(g) & ~IsParam(callee, g) THEN RETURN TRUE END;
+		ks := C.Keys(iv.names);
+		FOR i := 0 TO ks.len - 1 DO
+			x := v.m.procs.Get(ks.Get(i)^);
+			IF (x # NIL) & (x IS C.ProcInfo) THEN
+				q := x(C.ProcInfo);
+				IF ~q.isModuleBody & v.CalleeUsesGlobal(q, g, seen) THEN RETURN TRUE END
+			END
+		END;
+		RETURN FALSE
+	END CalleeUsesGlobal;
+
+	PROCEDURE (v: Verifier) VarGlobalAlias (callee: C.ProcInfo; roots: A.List; OUT k: INTEGER; OUT g: Str): BOOLEAN, NEW;
+	(* VAR-аргумент k обозначает (часть) глобала g, который вызываемая читает или пишет — алиасинг вне модели *)
+		VAR i: INTEGER; r: Str;
+	BEGIN
+		FOR i := 0 TO roots.len - 1 DO
+			IF roots.Get(i) # NIL THEN
+				r := roots.Get(i)(T.Name).s;
+				IF (r^ # "$heap") & v.m.globals.Has(r^) & ~v.p.locals.Has(r^) & ~IsParam(v.p, r^)
+						& v.CalleeUsesGlobal(callee, r^, C.NewSet()) THEN k := i; g := r; RETURN TRUE END
+			END
+		END;
+		k := -1; g := NIL; RETURN FALSE
+	END VarGlobalAlias;
+
 	PROCEDURE (mv: MVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
 		VAR x: ANYPTR; callee: C.ProcInfo; i: INTEGER;
 	BEGIN
@@ -5014,6 +5065,10 @@ MODULE ObvVc;
 					END
 				END
 			END
+		END;
+		IF v.VarGlobalAlias(callee, roots, j, root) THEN
+			Fail(Cat("VAR argument aliases global '", root^, "' used by callee '", callee.name^, "'")^,
+				args.Get(j)(A.Expr).line, args.Get(j)(A.Expr).col); RETURN
 		END;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), st.env, st.asm, line, col, TRUE) END;
 		preG := v.GlobalsWithMemory(st.env);
@@ -6586,6 +6641,10 @@ MODULE ObvVc;
 					END
 				END
 			END
+		END;
+		IF v.VarGlobalAlias(callee, roots, j, root) THEN
+			Fail(Cat("VAR argument aliases global '", root^, "' used by callee '", callee.name^, "'")^,
+				args.Get(j)(A.Expr).line, args.Get(j)(A.Expr).col); RETURN NIL
 		END;
 		wrapper := NewState(env, asm);
 		IF callee.contract.modular & (callee.parent = NIL) THEN	(* слой: «calls: contract» — вызов по контракту (тело проверяется отдельно) *)

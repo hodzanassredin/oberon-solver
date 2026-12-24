@@ -1,0 +1,15 @@
+{
+ "file": "tests/refsem/overflow_default.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "F",
+   "status": "proved",
+   "line": 5,
+   "col": 8,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}

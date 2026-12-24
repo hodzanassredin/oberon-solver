@@ -1,0 +1,12 @@
+{
+ "file": "tests/refsem/var_global_alias2.obn",
+ "flags": [],
+ "exit": 2,
+ "obligations": [],
+ "errors": [
+  {
+   "line": 12,
+   "col": 5
+  }
+ ]
+}
