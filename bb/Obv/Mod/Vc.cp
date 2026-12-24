@@ -4769,6 +4769,36 @@ MODULE ObvVc;
 		RETURN A.NewIdent(ObvStr.New(name), line, col)
 	END NewIdent;
 
+	PROCEDURE (v: Verifier) StableForEnd (e: A.Expr; mod: Map): BOOLEAN, NEW;
+	(* Oberon-07 (отчёт 9.8, ORP: метка цикла до выражения TO) вычисляет конец FOR на каждой итерации,
+		BlackBox CP (отчёт CP 9.8, DevCPP: temp := end) — один раз. Модель вычисляет один раз; для o7 это
+		верно, если тело не может изменить значение конца: имена конца не пишутся телом, вызовы — только
+		встроенные функции, обращения через индекс/поле/разыменование — только если тело не пишет кучу и память
+		(ключи "$..."). Консервативно. *)
+		VAR i: INTEGER; keys: Names; heap: BOOLEAN; k: Str;
+	BEGIN
+		keys := C.SortedKeys(mod); heap := FALSE;
+		FOR i := 0 TO keys.len - 1 DO k := keys.Get(i); IF k[0] = "$" THEN heap := TRUE END END;
+		WITH e: A.IntLit DO RETURN TRUE
+		| e: A.CharLit DO RETURN TRUE
+		| e: A.BoolLit DO RETURN TRUE
+		| e: A.Ident DO RETURN ~mod.Has(e.name^)
+		| e: A.BinOp DO RETURN v.StableForEnd(e.left, mod) & v.StableForEnd(e.right, mod)
+		| e: A.UnOp DO RETURN v.StableForEnd(e.operand, mod)
+		| e: A.Index DO RETURN ~heap & v.StableForEnd(e.base, mod) & v.StableForEnd(e.index, mod)
+		| e: A.Field DO RETURN ~heap & v.StableForEnd(e.base, mod)
+		| e: A.Deref DO RETURN ~heap & v.StableForEnd(e.base, mod)
+		| e: A.TypeGuard DO RETURN ~heap & v.StableForEnd(e.base, mod)
+		| e: A.CallExpr DO
+			IF ~(e.callee IS A.Ident) OR ~C.IsBuiltinFunction(e.callee(A.Ident).name^, v.m.procs) THEN RETURN FALSE END;
+			FOR i := 0 TO e.args.len - 1 DO
+				IF ~v.StableForEnd(e.args.Get(i)(A.Expr), mod) THEN RETURN FALSE END
+			END;
+			RETURN TRUE
+		ELSE RETURN FALSE
+		END
+	END StableForEnd;
+
 	PROCEDURE (v: Verifier) ExecFor (s: A.For; st: State): A.List, NEW;
 		VAR ctrl: Str; cur: Value; mod: Map; startT, endT: Str; step: LONGINT; cv: C.ConstValue; b: Builder;
 			sname, ename: Str; cond: A.BinOp; inv, last: A.Assert; inc: A.Assign; lit, lit2: A.IntLit; w: A.While; exits: A.List;
@@ -4780,6 +4810,10 @@ MODULE ObvVc;
 		IF Kind(cur) # T.int THEN Fail("FOR control variable must have type INTEGER", s.var.line, s.var.col); RETURN exits END;
 		mod := v.ModifiedVars(s.body);
 		IF mod.Has(ctrl^) THEN Fail("the FOR control variable must not be modified inside the loop body", s.var.line, s.var.col); RETURN exits END;
+		IF ~cpDialect & ~v.StableForEnd(s.end, mod) THEN
+			Fail("the FOR end bound may change in the loop body (Oberon-07 re-evaluates it on every iteration); use WHILE or a temporary", s.end.line, s.end.col);
+			RETURN exits
+		END;
 		startT := RequireInt(v.Eval(s.start, st.env, st.asm, Cx(TRUE)), s.start);
 		endT := RequireInt(v.Eval(s.end, st.env, st.asm, Cx(TRUE)), s.end);
 		IF ~Ok() THEN RETURN exits END;

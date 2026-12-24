@@ -1,0 +1,9 @@
+ "exit": 0,
+   "status": "proved",
+   "status": "proved",
+   "status": "proved",
+   "status": "proved",
+   "status": "proved",
+   "status": "proved",
+rc=0
+Total: 4 proved, 0 failed, 1 unknown

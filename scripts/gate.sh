@@ -285,6 +285,37 @@ else
 	echo "SKIP lean: lean is not installed (elan: ~/.elan/bin/lean)"
 fi
 
+# --- конец FOR (TASK.md 10.9): o7 (отчёт 9.8, ORP) вычисляет его на каждой итерации, CP (отчёт 9.8, DevCPP) — один раз;
+# модель — один раз, поэтому в o7 тело не должно менять конец (иначе отказ); в CP изменение допустимо
+section "for bound"
+mkdir -p "$T/for_bound"
+for stem in ModifyBound ModifyBoundElem StableBound; do
+	{ "$OBV" verify "tests/for_bound/$stem.obn" 2>&1 | grep -E 'error:|"status"|"exit"'; echo "rc=${PIPESTATUS[0]}"; } >"$T/for_bound/$stem.txt"
+	"$OBV" verify "tests/for_bound/$stem.obn" --safety 2>&1 | grep -E 'error:|^Total' >>"$T/for_bound/$stem.txt"
+	cmp -s "$G/for_bound/$stem.txt" "$T/for_bound/$stem.txt" && echo "ok $stem" || { diff "$G/for_bound/$stem.txt" "$T/for_bound/$stem.txt"; bad "for bound: $stem"; }
+done
+"$OBV" verify tests/for_bound/ModifyBoundCp.cp --safety --keep-going 2>&1 | grep -E 'error:|^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^Total' >"$T/for_bound/ModifyBoundCp.txt"
+cmp -s "$G/for_bound/ModifyBoundCp.txt" "$T/for_bound/ModifyBoundCp.txt" && echo "ok ModifyBoundCp" || { diff "$G/for_bound/ModifyBoundCp.txt" "$T/for_bound/ModifyBoundCp.txt"; bad "for bound: ModifyBoundCp"; }
+
+# --- аксиомы COUNT (Smt.CountPreamble) доказаны в Lean: lean/CountAxioms.lean -------
+section "count axioms"
+"$OBV" verify tests/wirth_ads/PermSpec.obn --smt 2>/dev/null \
+	| grep -E '^\((declare-fun cnt_arr |assert \(forall \(\(a \(Array Int Int\)\).*cnt_arr)' | LC_ALL=C sort -u >"$T/count_preamble.smt2"
+if cmp -s lean/count_preamble.smt2 "$T/count_preamble.smt2"; then echo "preamble: ok"
+else diff lean/count_preamble.smt2 "$T/count_preamble.smt2" | head; bad "count axioms: emitted preamble != lean/count_preamble.smt2"; fi
+while IFS= read -r line; do
+	grep -qxF -- "$line" lean/CountAxioms.lean || bad "count axioms: preamble line not quoted in lean/CountAxioms.lean"
+done <lean/count_preamble.smt2
+if [ -n "$LEANBIN" ]; then
+	"$LEANBIN" lean/CountAxioms.lean >"$T/count-lean.log" 2>&1; rc=$?
+	if [ $rc -eq 0 ] && ! grep -q 'sorryAx\|error' "$T/count-lean.log" \
+		&& [ "$(grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$T/count-lean.log")" -eq 2 ]; then
+		echo "lean: A1, A2 proved"
+	else cat "$T/count-lean.log"; bad "count axioms: lean check (rc $rc)"; fi
+else
+	echo "SKIP count axioms lean: lean is not installed"
+fi
+
 # --- Formal (пилот внутреннего DSL контрактов, docs/discussion/formal-module.md) -------
 section "formal"
 # сортировка вставками: упорядоченность и перестановка (лемма CountUpd — Lean); без lean — ничего не PROVED от леммы

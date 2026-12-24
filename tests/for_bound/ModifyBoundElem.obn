@@ -1,0 +1,13 @@
+MODULE ModifyBoundElem;
+(* The FOR end bound reads an array element that the body writes. *)
+
+VAR a: ARRAY 10 OF INTEGER;
+
+PROCEDURE P*;
+(*@ requires: (0 <= a[0]) & (a[0] < 10) *)
+  VAR i: INTEGER;
+BEGIN
+  FOR i := 1 TO a[0] DO a[0] := a[0] - 1 END
+END P;
+
+END ModifyBoundElem.

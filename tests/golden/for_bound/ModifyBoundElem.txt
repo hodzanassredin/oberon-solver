@@ -1,0 +1,4 @@
+tests/for_bound/ModifyBoundElem.obn:10:18: error: the FOR end bound may change in the loop body (Oberon-07 re-evaluates it on every iteration); use WHILE or a temporary
+ "exit": 2,
+rc=2
+10:18: error: the FOR end bound may change in the loop body (Oberon-07 re-evaluates it on every iteration); use WHILE or a temporary
