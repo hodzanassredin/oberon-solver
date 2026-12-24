@@ -41,7 +41,7 @@ ConfSliver.Sliver   NEW(p, 262050) — TRAP 22 (precondition violated) в Kernel
 
 Правка в `NewBlock` перед ASSERT: `IF a = 16 THEN INC(tsize, 16); a := 0 END` (блок отдаётся целиком).
 
-- ветка `fixes`: `6d7da7ba` (`System/Mod64/Kernel.cp` + пример `DemoFixHeapSliver`), запись А14 в `FIXES.md` — `cf0b5dc4`;
+- ветка `fixes`: `cf0d5b32` (`System/Mod64/Kernel.cp` + пример `DemoFixHeapSliver`), запись А14 в `FIXES.md` — `b6199da6`;
 - ветка `main-obx`: `2c49a208` (`System/Mod64/Kernel.cp`, `System/Mod64Active/Kernel.cp`).
 
 Проверено прогоном (8 × `NEW(p, 262050)` в свежем процессе): до правки трап 22, после — `ok` (std и active).
