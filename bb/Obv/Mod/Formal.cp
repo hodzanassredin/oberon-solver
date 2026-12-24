@@ -5,6 +5,7 @@ MODULE ObvFormal;
 	блоки превращаются в контракты существующего конвейера:
 		- Formal.Requires(c) / Formal.Ensures(c) на верхнем уровне тела — (*@ requires/ensures: c *);
 		- Formal.Invariant(c) / Formal.Decreases(v) в ведущих блоках тела WHILE/REPEAT — аннотация головы цикла;
+		- Formal.Decreases(v) на верхнем уровне тела — (*@ decreases: v *), мера рекурсии процедуры (TASK.md 13.9);
 		- Formal.Implies(a, b) — a -> b; Formal.ResultInt()/ResultBool() — result; Formal.OldInt(e)/OldBool(e) — old(e);
 		- Formal.AnyInt() — новая переменная под квантором всеобщности над всем предложением; x := Formal.AnyInt()
 		  в блоке связывает призрачную локальную x: каждое предложение, где она встречается, — FORALL x;
@@ -684,9 +685,13 @@ MODULE ObvFormal;
 						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT body", line, col); RETURN
 					END;
 					la := LoopAnn(loop); e := Clause(c, Arg(args, 0), FALSE, FALSE); la.invariants.Add(e)
+				ELSIF IsF(callee, "Decreases") & (args.len = 1) & top & (loop = NIL) THEN
+					(* мера рекурсии процедуры (TASK.md 13.9): (*@ decreases: e *); несколько — лексикографический кортеж.
+						В заглушки не переносится: цикл вызовов не выходит за модуль (импорт ацикличен) *)
+					c.pr.annotations.Add(ClauseText("decreases", Clause(c, Arg(args, 0), FALSE, TRUE)))
 				ELSIF IsF(callee, "Decreases") & (args.len = 1) THEN
 					IF (loop = NIL) OR ~leading THEN
-						Fail("Formal.Decreases is allowed only at the beginning of a WHILE/REPEAT body or in a Formal.Pure procedure", line, col);
+						Fail("Formal.Decreases is allowed only at the top level of a procedure body, at the beginning of a WHILE/REPEAT body or in a Formal.Pure procedure", line, col);
 						RETURN
 					END;
 					la := LoopAnn(loop);

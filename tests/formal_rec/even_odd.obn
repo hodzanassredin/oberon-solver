@@ -1,0 +1,22 @@
+MODULE EvenOdd;
+(* o7: мера рекурсии процедуры — (*@ decreases: e *) рядом с requires (TASK.md 13.9) *)
+
+PROCEDURE IsEven*(n: INTEGER): BOOLEAN;
+(*@ requires: n >= 0
+    decreases: 2 * n + 1 *)
+VAR r: BOOLEAN;
+BEGIN
+  IF n = 0 THEN r := TRUE ELSE r := IsOdd(n - 1) END
+  RETURN r
+END IsEven;
+
+PROCEDURE IsOdd*(n: INTEGER): BOOLEAN;
+(*@ requires: n >= 0
+    decreases: 2 * n + 2 *)
+VAR r: BOOLEAN;
+BEGIN
+  r := ~IsEven(n)
+  RETURN r
+END IsOdd;
+
+END EvenOdd.

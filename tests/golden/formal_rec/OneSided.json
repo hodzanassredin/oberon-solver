@@ -1,0 +1,25 @@
+{
+ "file": "tests/formal_rec/OneSided.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "A",
+   "status": "failed",
+   "line": 8,
+   "col": 17,
+   "label": "recursion measure missing (call of B): procedures on a cycle of the call graph need decreases measures with the same number of components"
+  },
+  {
+   "proc": "B",
+   "status": "failed",
+   "line": 12,
+   "col": 17,
+   "label": "recursion measure missing (call of A): procedures on a cycle of the call graph need decreases measures with the same number of components"
+  }
+ ],
+ "errors": []
+}
+1

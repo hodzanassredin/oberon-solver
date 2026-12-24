@@ -230,7 +230,7 @@ MODULE ObvSemCore;
 		VAR c: A.Contract;
 	BEGIN
 		NEW(c); c.requires := A.NewList(); c.ensures := A.NewList(); c.summaryEnsures := A.NewList();
-		c.inferredEnsures := A.NewList();
+		c.inferredEnsures := A.NewList(); c.decreases := A.NewList();
 		RETURN c
 	END NewContract;
 
@@ -1528,7 +1528,7 @@ MODULE ObvSemCore;
 					ModifiesItems(cl, blk.col, rename, c.modifies); IF ~T.Ok() THEN RETURN c END
 				ELSIF (cl.keyword^ # "function") & (cl.keyword^ # "definition") & (cl.keyword^ # "measure")
 					& (cl.keyword^ # "lemma") & (cl.keyword^ # "lean") THEN
-					IF (cl.keyword^ # "requires") & (cl.keyword^ # "ensures") THEN
+					IF (cl.keyword^ # "requires") & (cl.keyword^ # "ensures") & (cl.keyword^ # "decreases") THEN
 						T.FailB(Msg("annotation keyword ", cl.keyword, " is not supported in the Phase-1 prototype"), cl.line, blk.col);
 						RETURN c
 					END;
@@ -1551,6 +1551,11 @@ MODULE ObvSemCore;
 						CheckContractExpr(e, allowed, localNames, FALSE, FALSE, where, typeNames, system, spec);
 						IF ~T.Ok() THEN RETURN c END;
 						c.requires.Add(e)
+					ELSIF cl.keyword^ = "decreases" THEN	(* мера рекурсии (13.9): как requires — без result и old *)
+						CheckContractExpr(e, allowed, localNames, FALSE, FALSE, where, typeNames, system, spec);
+						IF ~T.Ok() THEN RETURN c END;
+						IF c.decreases = NIL THEN c.decreases := A.NewList() END;
+						c.decreases.Add(e)
 					ELSE
 						CheckContractExpr(e, allowed, localNames, TRUE, hasResult, where, typeNames, system, spec);
 						IF ~T.Ok() THEN RETURN c END;

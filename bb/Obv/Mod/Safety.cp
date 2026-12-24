@@ -100,6 +100,8 @@ MODULE ObvSafety;
 		ELSIF kind = "precondition" THEN t := "precondition of callee"
 		ELSIF kind = "termination" THEN t := "loop termination"
 		ELSIF kind = "loop_variant" THEN t := "loop variant (decreases)"
+		ELSIF kind = "recursion_termination" THEN t := "recursion termination"
+		ELSIF kind = "recursion_variant" THEN t := "recursion measure (decreases)"
 		ELSIF kind = "nil" THEN t := "NIL dereference"
 		ELSIF kind = "type_guard" THEN t := "type guard may fail"
 		ELSIF kind = "set_range" THEN t := "set element out of 0..31"

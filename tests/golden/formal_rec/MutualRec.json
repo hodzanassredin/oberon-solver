@@ -1,0 +1,249 @@
+{
+ "file": "examples/formal/MutualRec.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "IsEven",
+   "status": "proved",
+   "line": 20,
+   "col": 41,
+   "label": "recursion measure non-negative (call of IsOdd)"
+  },
+  {
+   "proc": "IsEven",
+   "status": "proved",
+   "line": 20,
+   "col": 41,
+   "label": "recursion measure decreases (call of IsOdd)"
+  },
+  {
+   "proc": "IsEven",
+   "status": "proved",
+   "line": 20,
+   "col": 41,
+   "label": "precondition #1 of IsOdd"
+  },
+  {
+   "proc": "IsOdd",
+   "status": "proved",
+   "line": 26,
+   "col": 42,
+   "label": "recursion measure non-negative (call of IsEven)"
+  },
+  {
+   "proc": "IsOdd",
+   "status": "proved",
+   "line": 26,
+   "col": 42,
+   "label": "recursion measure decreases (call of IsEven)"
+  },
+  {
+   "proc": "IsOdd",
+   "status": "proved",
+   "line": 26,
+   "col": 42,
+   "label": "precondition #1 of IsEven"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 42,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 43,
+   "col": 9,
+   "label": "recursion measure non-negative (call of Expr)"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 43,
+   "col": 9,
+   "label": "recursion measure decreases (call of Expr)"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 43,
+   "col": 9,
+   "label": "precondition #1 of Expr"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 44,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 39,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 39,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 39,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Factor",
+   "status": "proved",
+   "line": 39,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 58,
+   "col": 8,
+   "label": "recursion measure non-negative (call of Factor)"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 58,
+   "col": 8,
+   "label": "recursion measure decreases (call of Factor)"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 58,
+   "col": 8,
+   "label": "precondition #1 of Factor"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 59,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 59,
+   "col": 41,
+   "label": "recursion measure non-negative (call of Term)"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 59,
+   "col": 41,
+   "label": "recursion measure decreases (call of Term)"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 59,
+   "col": 41,
+   "label": "precondition #1 of Term"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 55,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Term",
+   "status": "proved",
+   "line": 55,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 70,
+   "col": 8,
+   "label": "recursion measure non-negative (call of Term)"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 70,
+   "col": 8,
+   "label": "recursion measure decreases (call of Term)"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 70,
+   "col": 8,
+   "label": "precondition #1 of Term"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 71,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 71,
+   "col": 41,
+   "label": "recursion measure non-negative (call of Expr)"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 71,
+   "col": 41,
+   "label": "recursion measure decreases (call of Expr)"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 71,
+   "col": 41,
+   "label": "precondition #1 of Expr"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 67,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Expr",
+   "status": "proved",
+   "line": 67,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Parse",
+   "status": "proved",
+   "line": 76,
+   "col": 10,
+   "label": "precondition #1 of Expr"
+  }
+ ],
+ "errors": []
+}
+0

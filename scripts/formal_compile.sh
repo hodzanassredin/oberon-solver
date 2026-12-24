@@ -34,9 +34,11 @@ setup() {	# $1 = FALSE | TRUE
 	cp "$E/Shapes.cp" "$WORK/Formal/Mod/Shapes.cp"
 	# инварианты записей pack/unpack (formal-module.md, раздел 13)
 	cp "$E/PackRec.cp" "$WORK/Formal/Mod/PackRec.cp"; cp "$E/PackRecBad.cp" "$WORK/Formal/Mod/PackRecBad.cp"
+	# завершаемость взаимной рекурсии (formal-module.md, раздел 14)
+	cp "$E/MutualRec.cp" "$WORK/Formal/Mod/MutualRec.cp"; cp "$E/MutualRecBad.cp" "$WORK/Formal/Mod/MutualRecBad.cp"
 	cp "$E/srcroot/FormalSortCmp.cp" "$WORK/Formal/Mod/SortCmp.cp"; cp "$E/srcroot/FormalSortCmpUse.cp" "$WORK/Formal/Mod/SortCmpUse.cp"
 }
-MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalPackRec FormalPackRecBad FormalSortCmp FormalSortCmpUse FormalRun"
+MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalPackRec FormalPackRecBad FormalMutualRec FormalMutualRecBad FormalSortCmp FormalSortCmpUse FormalRun"
 
 echo "== check = FALSE"
 setup FALSE; compile "$MODS"

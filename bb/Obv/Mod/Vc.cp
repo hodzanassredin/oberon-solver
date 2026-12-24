@@ -209,6 +209,7 @@ MODULE ObvVc;
 		gUnroll: INTEGER;
 		gSolver: S.Solver;
 		gKeepGoing: BOOLEAN;
+		gReach: Map; gReachMod: Sm.ModuleInfo;	(* 13.9: имя процедуры -> множество процедур модуля, достижимых по прямым вызовам *)
 		gMeasures: Map;	(* 10.2: имя define-fun-rec sf_F -> терм меры над его параметрами (для Lean) *)
 		(* --budget / --deadline (--safety): бюджет времени процедуры, мс (0 — нет), и срок модуля (Services.Ticks,
 			0 — нет). Исчерпан — процедура SKIPPED (построение условий) или оставшиеся обязательства unknown (решение,
@@ -735,6 +736,8 @@ MODULE ObvVc;
 		ELSIF (label = "source array fits into destination") OR (label = "string fits into array") THEN k := "array_copy"
 		ELSIF label = "CASE exhaustive" THEN k := "case_exhaustive"
 		ELSIF label = "loop termination" THEN k := "termination"
+		ELSIF label = "recursion termination" THEN k := "recursion_termination"
+		ELSIF Prefix(label, "recursion measure") THEN k := "recursion_variant"
 		ELSIF label = "loop invariant entry" THEN k := "loop_entry"
 		ELSIF label = "loop invariant preservation" THEN k := "loop_preservation"
 		ELSIF Prefix(label, "inferred loop invariant entry") THEN k := "candidate_entry"
@@ -2813,6 +2816,8 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) ExecCall (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 	PROCEDURE^ (v: Verifier) InlineCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 
+	PROCEDURE^ (v: Verifier) RecursionTermination (callee: C.ProcInfo; vals: A.List; env: Map; asm: Names; line, col: INTEGER), NEW;
+
 	PROCEDURE (v: Verifier) UserCall (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR callee: C.ProcInfo; x: ANYPTR; i: INTEGER; f: T.Param; vals: A.List; val, res: Value; formalEnv: Map;
 			req: A.Expr; term: Str; b: Builder; sc: Ctx; p: C.ProcInfo;
@@ -2851,6 +2856,7 @@ MODULE ObvVc;
 			IF ~FormalAccepts(f, val) THEN Fail("argument type", e.args.Get(i)(A.Expr).line, e.args.Get(i)(A.Expr).col); RETURN Dummy() END;
 			vals.Add(val)
 		END;
+		v.RecursionTermination(callee, vals, env, asm, e.line, e.col); IF ~Ok() THEN RETURN Dummy() END;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), env, asm, e.line, e.col, TRUE) END;
 		formalEnv := v.GlobalsWithMemory(env);
 		FOR i := 0 TO callee.params.len - 1 DO formalEnv.Put(callee.params.Get(i)(T.Param).name^, vals.Get(i)) END;
@@ -5825,6 +5831,7 @@ MODULE ObvVc;
 			END
 		END;
 		v.VarGlobalObligations(callee, args, roots, vals, st.env, st.asm, line, col); IF ~Ok() THEN RETURN END;
+		v.RecursionTermination(callee, vals, st.env, st.asm, line, col); IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), st.env, st.asm, line, col, TRUE) END;
 		preG := v.GlobalsWithMemory(st.env);
 		IF EntryPoint(callee) THEN v.CheckModuleInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^) END;
@@ -7295,6 +7302,111 @@ MODULE ObvVc;
 		RETURN val.type
 	END ValueType;
 
+	(* --- завершаемость рекурсии процедур (TASK.md 13.9) --------------------------------- *)
+
+	PROCEDURE Reachable (m: Sm.ModuleInfo; from: C.ProcInfo): Map;
+	(* процедуры модуля, достижимые из from по одному и более прямым вызовам (граф вызовов по телам: вызовы по
+		имени, в операторах и выражениях); вызовы через процедурные переменные и методы — не рёбра *)
+		VAR set: Map; work, calls, dummy: A.List; k, i: INTEGER; q: C.ProcInfo; c: A.Expr; x: ANYPTR;
+	BEGIN
+		IF (gReach = NIL) OR (gReachMod # m) THEN gReach := ObvMap.New(); gReachMod := m END;
+		x := gReach.Get(from.name^); IF x # NIL THEN RETURN x(Map) END;
+		set := C.NewSet(); work := A.NewList(); work.Add(from); k := 0;
+		WHILE k < work.len DO
+			q := work.Get(k)(C.ProcInfo);
+			IF ~q.isImported & ~q.isModuleBody & (q.body # NIL) THEN
+				calls := A.NewList(); dummy := A.NewList();
+				GUseStmts(q.body, "", TRUE, dummy, calls);
+				FOR i := 0 TO calls.len - 1 DO
+					c := calls.Get(i)(A.Expr);
+					IF c IS A.Ident THEN
+						x := m.procs.Get(c(A.Ident).name^);
+						IF (x # NIL) & (x IS C.ProcInfo) & ~set.Has(c(A.Ident).name^) THEN
+							set.Put(c(A.Ident).name^, NIL); work.Add(x)
+						END
+					END
+				END
+			END;
+			INC(k)
+		END;
+		gReach.Put(from.name^, set);
+		RETURN set
+	END Reachable;
+
+	PROCEDURE SameScc (m: Sm.ModuleInfo; caller, callee: C.ProcInfo): BOOLEAN;
+	(* прямой вызов caller -> callee лежит на цикле графа вызовов: callee = caller или callee достигает caller *)
+	BEGIN
+		IF caller.isModuleBody OR callee.isModuleBody OR callee.isImported THEN RETURN FALSE END;
+		RETURN (caller.name^ = callee.name^) OR Reachable(m, callee).Has(caller.name^)
+	END SameScc;
+
+	PROCEDURE Measures (c: A.Contract): INTEGER;
+	BEGIN
+		IF (c = NIL) OR (c.decreases = NIL) THEN RETURN 0 END;
+		RETURN c.decreases.len
+	END Measures;
+
+	PROCEDURE (v: Verifier) RecursionTermination (callee: C.ProcInfo; vals: A.List; env: Map; asm: Names; line, col: INTEGER), NEW;
+	(* вызов внутри компоненты сильной связности графа вызовов: мера вызываемой на аргументах (кортеж
+		decreases) неотрицательна и лексикографически меньше меры вызывающей на входе. Проверяется только в теле
+		корневой процедуры: каждая процедура — корень своей проверки, каждое ребро цикла — у своей вызывающей.
+		Меры нет ни у одной — частичная корректность (как цикл без decreases в режиме контрактов); --safety —
+		обязательство «recursion termination» UNKNOWN. Мера только у одной стороны или разной длины — FAIL. *)
+		VAR caller: C.ProcInfo; n, i: INTEGER; cenv: Map; keys, nn, oo, lex, nonneg, alt: Names; f: T.Param; e: A.Expr;
+			saved: C.ProcInfo; b: Builder; t: Str;
+	BEGIN
+		caller := v.p;
+		IF ~Ok() OR ~SameScc(v.m, caller, callee) THEN RETURN END;
+		n := Measures(caller.contract);
+		IF (n = 0) & (Measures(callee.contract) = 0) THEN
+			IF v.safety & ((v.callSites.len = 0) OR (v.p.parent # NIL)) THEN	(* у встроенной вызываемой — при её собственной проверке *)
+				b := ObvStr.NewBuilder(); b.Add("recursive call of "); b.AddStr(callee.name);
+				b.Add(" (a cycle of the call graph) and no (*@ decreases: V *) / Formal.Decreases on the procedure: termination is not checked");
+				v.AddUnknownObligation(line, col, b.Done(), New("recursion termination"))
+			END;
+			RETURN
+		END;
+		IF n # Measures(callee.contract) THEN	(* FAIL, а не ошибка: в CP ошибка лишь пропустила бы процедуру *)
+			b := ObvStr.NewBuilder(); b.Add("recursion measure missing (call of "); b.AddStr(callee.name);
+			b.Add("): procedures on a cycle of the call graph need decreases measures with the same number of components");
+			v.AddObligation(line, col, A.NewNames(), New("false"), b.Done()); RETURN
+		END;
+		IF (v.p # v.root) OR (v.callSites.len > 0) THEN
+			IF v.safety & (v.p.parent # NIL) THEN	(* --safety: вложенная процедура проверяется только встроенной — меру не с чем сравнить *)
+				v.AddUnknownObligation(line, col, New("recursive call inside an inlined procedure: the decreases measure is checked only in contract mode"),
+					New("recursion termination"))
+			END;
+			RETURN
+		END;
+		cenv := ObvMap.New(); keys := C.Keys(v.m.globals);
+		FOR i := 0 TO keys.len - 1 DO IF env.Has(keys.Get(i)^) THEN cenv.Put(keys.Get(i)^, env.Get(keys.Get(i)^)) END END;
+		FOR i := 0 TO callee.params.len - 1 DO f := callee.params.Get(i)(T.Param); cenv.Put(f.name^, vals.Get(i)) END;
+		nn := A.NewNames(); oo := A.NewNames();
+		saved := v.p; v.p := callee;
+		FOR i := 0 TO n - 1 DO
+			e := callee.contract.decreases.Get(i)(A.Expr);
+			nn.Add(RequireInt(v.Eval(e, cenv, asm, SpecCx(NIL, NIL, callee.consts)), e))
+		END;
+		v.p := saved;
+		IF ~Ok() THEN RETURN END;
+		FOR i := 0 TO n - 1 DO
+			e := caller.contract.decreases.Get(i)(A.Expr);
+			oo.Add(RequireInt(v.Eval(e, v.oldEnv, asm, SpecCx(NIL, NIL, NIL)), e))
+		END;
+		IF ~Ok() THEN RETURN END;
+		nonneg := A.NewNames();
+		FOR i := 0 TO n - 1 DO nonneg.Add(Cat("(>= ", nn.Get(i)^, " 0)", "", "")) END;
+		v.AddObligation(line, col, asm, S.And(nonneg), Cat("recursion measure non-negative (call of ", callee.name^, ")", "", ""));
+		(* лексикографически: n1 < o1 OR n1 = o1 & (n2 < o2 OR ...) *)
+		t := S.App("<", nn.Get(n - 1), oo.Get(n - 1));
+		FOR i := n - 2 TO 0 BY -1 DO
+			alt := A.NewNames(); alt.Add(S.App("<", nn.Get(i), oo.Get(i)));
+			lex := A.NewNames(); lex.Add(S.App("=", nn.Get(i), oo.Get(i))); lex.Add(t);
+			alt.Add(S.And(lex)); t := S.Or(alt)
+		END;
+		v.AddObligation(line, col, asm, t, Cat("recursion measure decreases (call of ", callee.name^, ")", "", ""))
+	END RecursionTermination;
+
 	PROCEDURE (v: Verifier) AbstractCall (callee: C.ProcInfo; fargs, vals: A.List; st: State; line, col: INTEGER;
 		IN why: ARRAY OF CHAR): Value, NEW;
 	(** abstract_call: вызов не встроен — хавок всего, что он может изменить, под селектором абстракции *)
@@ -7415,6 +7527,7 @@ MODULE ObvVc;
 			END
 		END;
 		v.VarGlobalObligations(callee, args, roots, vals, env, asm, line, col); IF ~Ok() THEN RETURN NIL END;
+		v.RecursionTermination(callee, vals, env, asm, line, col); IF ~Ok() THEN RETURN NIL END;
 		wrapper := NewState(env, asm);
 		IF callee.contract.modular & (callee.parent = NIL) THEN	(* слой: «calls: contract» — вызов по контракту (тело проверяется отдельно) *)
 			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, "calls: contract")
@@ -8318,6 +8431,7 @@ MODULE ObvVc;
 	BEGIN
 		r := C.NewContract(); r.requires := c.requires.Copy(); r.ensures := c.ensures.Copy();
 		r.summaryEnsures := c.summaryEnsures.Copy(); r.helperEquivalence := c.helperEquivalence; r.modular := c.modular;
+		r.modifies := c.modifies; r.decreases := c.decreases;
 		IF c.inferredEnsures # NIL THEN r.inferredEnsures := c.inferredEnsures.Copy() ELSE r.inferredEnsures := A.NewList() END;
 		RETURN r
 	END CopyContract;

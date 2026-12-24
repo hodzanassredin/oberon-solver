@@ -2136,6 +2136,14 @@
   },
   {
    "proc": "Match",
+   "status": "unknown",
+   "line": 301,
+   "col": 10,
+   "label": "recursion termination in Match.M (line 291)",
+   "confirm": null
+  },
+  {
+   "proc": "Match",
    "status": "proved",
    "line": 301,
    "col": 10,
@@ -2239,6 +2247,6 @@
    "confirm": null
   }
  ],
- "total": "Total: 213 proved, 14 failed, 52 unknown",
+ "total": "Total: 213 proved, 14 failed, 53 unknown",
  "skipped": []
 }

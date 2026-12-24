@@ -1,0 +1,10 @@
+{
+ "file": "tests/formal_rec/NoMeasure.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [],
+ "errors": []
+}
+0

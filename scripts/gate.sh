@@ -447,6 +447,26 @@ for f in InvGlobal InvDeref InvHeap; do
 done
 echo "done"
 
+# --- завершаемость взаимной рекурсии процедур (TASK.md 13.9, formal-module.md раздел 14) ---------
+section "recursion"
+for f in examples/formal/MutualRec examples/formal/MutualRecBad tests/formal_rec/OneSided tests/formal_rec/Arity tests/formal_rec/NoMeasure; do
+	stem="$(basename "$f")"
+	"$OBV" verify "$f.cp" >"$T/rec-$stem.json" 2>/dev/null; echo "$?" >>"$T/rec-$stem.json"
+	cmp -s "$G/formal_rec/$stem.json" "$T/rec-$stem.json" || bad "recursion: verify $f.cp differs"
+done
+"$OBV" verify tests/formal_rec/even_odd.obn >"$T/rec-even_odd.json" 2>/dev/null; echo "$?" >>"$T/rec-even_odd.json"
+cmp -s "$G/formal_rec/even_odd.json" "$T/rec-even_odd.json" || bad "recursion: verify tests/formal_rec/even_odd.obn differs"
+for stem in MutualRec NoMeasure even_odd; do [ "$(tail -1 "$T/rec-$stem.json")" = 0 ] || bad "recursion: $stem not fully proved"; done
+for stem in MutualRecBad OneSided Arity; do [ "$(tail -1 "$T/rec-$stem.json")" = 1 ] || bad "recursion: $stem not FAIL"; done
+[ "$(grep -c '"status": "failed"' "$T/rec-MutualRecBad.json")" -ge 3 ] || bad "recursion: MutualRecBad: fewer than 3 FAIL"
+"$OBV" verify tests/formal_rec/NoMeasure.cp --safety >"$T/rec-safety.txt" 2>&1
+[ "$(grep -c 'UNKNOWN .*recursion termination$' "$T/rec-safety.txt")" = 2 ] || bad "recursion: NoMeasure --safety: recursion is not UNKNOWN"
+grep -q ' PASS .*recursion\| PROVED .*recursion' "$T/rec-safety.txt" && bad "recursion: NoMeasure --safety: recursion PROVED"
+"$OBV" verify tests/formal_rec/PureMutual.cp >/dev/null 2>"$T/rec-pure.err"; rc=$?
+[ $rc -eq 2 ] || bad "recursion: mutual Formal.Pure: rc $rc != 2"
+grep -q "recursive specification function 'Even' is not supported" "$T/rec-pure.err" || bad "recursion: mutual Formal.Pure not rejected"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }
