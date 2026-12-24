@@ -1,0 +1,844 @@
+MODULE ObvFormal;
+(** Внутренний DSL контрактов (--dialect cp, docs/discussion/formal-module.md): контракты — обычные вызовы
+	модуля Formal (examples/formal/Formal.cp) внутри IF Formal.check THEN ... END. Компилятор BlackBox
+	проверяет их типы; при Formal.check = FALSE код не порождается. Здесь (при разборе, до ObvCpLower)
+	блоки превращаются в контракты существующего конвейера:
+		- Formal.Requires(c) / Formal.Ensures(c) на верхнем уровне тела — (*@ requires/ensures: c *);
+		- Formal.Invariant(c) / Formal.Decreases(v) в ведущих блоках тела WHILE/REPEAT — аннотация головы цикла;
+		- Formal.Implies(a, b) — a -> b; Formal.ResultInt()/ResultBool() — result; Formal.OldInt(e)/OldBool(e) — old(e);
+		- Formal.AnyInt() — новая переменная под квантором всеобщности над всем предложением; x := Formal.AnyInt()
+		  в блоке связывает призрачную локальную x: каждое предложение, где она встречается, — FORALL x;
+		- присваивание в блоке — призрачный код (остаётся кодом для верификатора); цель — локальная, которую код
+		  вне блоков не читает и не пишет; ведущие присваивания верхнего уровня x := e — снимки: в requires/ensures
+		  x заменяется на old(e);
+		- процедура с Formal.Pure в ведущем блоке — рекурсивная функция спецификаций (function/definition/measure:
+		  тело — IF/ELSIF/ELSE и RETURN, мера — Formal.Decreases); из модуля удаляется;
+		- процедура с Formal.Lemma — лемма (lemma: (R1) & ... -> (E1) & ...; lean: из Formal.Lean); удаляется;
+		  вызов леммы в блоке — экземпляр леммы с фактическими параметрами, призрачный ASSERT (tag "check",
+		  ghost): верификатор предполагает его (ObvVc), сама лемма — отдельное обязательство.
+	Псевдоним импорта — любой (IMPORT F := Formal). *)
+
+	IMPORT ObvStr, A := ObvAst;
+
+	TYPE
+		Str = ObvStr.Str;
+		Lemma = POINTER TO RECORD
+			name: Str;
+			params: A.Names;
+			req, ens: A.Expr	(* гипотезы (NIL — нет) и заключение *)
+		END;
+		Ctx = POINTER TO RECORD	(* одна процедура *)
+			pr: A.ProcDecl;
+			univ: A.Names;	(* призрачные локальные x := Formal.AnyInt() *)
+			ghosts: A.Names;	(* цели присваиваний в блоках *)
+			snapNames: A.Names; snapVals: A.List;	(* снимки верхнего уровня: имя -> выражение *)
+			used: A.Names;	(* универсальные переменные текущего предложения *)
+			post, contract: BOOLEAN	(* текущее предложение — ensures (result, old); requires/ensures (снимки -> old) *)
+		END;
+
+	VAR
+		alias: Str;	(* "Formal" или псевдоним; NIL — модуль Formal не импортирован *)
+		err*: Str; errLine*, errCol*: INTEGER;	(** первая ошибка (сбрасывается Reset) *)
+		removed: A.Names;	(* процедуры-спецификации и леммы: из модуля удаляются *)
+		blocks: A.List;	(* аннотации function/definition/measure/lemma/lean *)
+		lemmas: A.List;	(* of Lemma *)
+		fresh: INTEGER;
+
+	(* --- общее ---------------------------------------------------------- *)
+
+	PROCEDURE Fail (IN msg: ARRAY OF CHAR; line, col: INTEGER);
+	BEGIN
+		IF err = NIL THEN err := ObvStr.New(msg); errLine := line; errCol := col END
+	END Fail;
+
+	PROCEDURE FailN (IN a: ARRAY OF CHAR; n: Str; IN b: ARRAY OF CHAR; line, col: INTEGER);
+		VAR s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.Add(a); s.AddStr(n); s.Add(b); Fail(s.Done()^, line, col)
+	END FailN;
+
+	PROCEDURE Reset*;
+	(** начало модуля *)
+	BEGIN
+		alias := NIL; err := NIL; errLine := 0; errCol := 0;
+		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0
+	END Reset;
+
+	PROCEDURE SetImports* (aliases, reals: A.Names);
+	(** IMPORT [F :=] Formal: псевдоним *)
+		VAR i: INTEGER;
+	BEGIN
+		alias := NIL;
+		FOR i := 0 TO aliases.len - 1 DO IF reals.Get(i)^ = "Formal" THEN alias := aliases.Get(i) END END
+	END SetImports;
+
+	PROCEDURE Active* (): BOOLEAN;
+	BEGIN
+		RETURN alias # NIL
+	END Active;
+
+	PROCEDURE QName (IN name: ARRAY OF CHAR): Str;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.AddStr(alias); s.Char("."); s.Add(name); RETURN s.Done()
+	END QName;
+
+	PROCEDURE IsF (e: ANYPTR; IN name: ARRAY OF CHAR): BOOLEAN;
+	(* e — имя Formal.name *)
+	BEGIN
+		RETURN (alias # NIL) & (e # NIL) & (e IS A.Ident) & (e(A.Ident).name^ = QName(name)^)
+	END IsF;
+
+	PROCEDURE IsFQual (e: ANYPTR): BOOLEAN;
+	(* e — какое-нибудь Formal.x *)
+		VAR n: Str; k: INTEGER;
+	BEGIN
+		IF (alias = NIL) OR (e = NIL) OR ~(e IS A.Ident) THEN RETURN FALSE END;
+		n := e(A.Ident).name; k := ObvStr.Len(alias^);
+		RETURN (ObvStr.Len(n^) > k + 1) & (ObvStr.Sub(n^, 0, k)^ = alias^) & (n[k] = ".")
+	END IsFQual;
+
+	PROCEDURE IsBlock* (s: ANYPTR): BOOLEAN;
+	(** IF Formal.check THEN ... END без ELSIF/ELSE *)
+	BEGIN
+		RETURN (s # NIL) & (s IS A.If) & (s(A.If).branches.len = 1) & (s(A.If).elseBody.len = 0)
+			& IsF(s(A.If).branches.Get(0)(A.IfBranch).cond, "check")
+	END IsBlock;
+
+	PROCEDURE BlockBody (s: ANYPTR): A.List;
+	BEGIN
+		RETURN s(A.If).branches.Get(0)(A.IfBranch).body
+	END BlockBody;
+
+	PROCEDURE CallOf (s: ANYPTR; OUT callee: A.Expr; OUT args: A.List): BOOLEAN;
+	BEGIN
+		callee := NIL; args := NIL;
+		IF s IS A.CallStmt THEN callee := s(A.CallStmt).callee; args := s(A.CallStmt).args; RETURN TRUE END;
+		RETURN FALSE
+	END CallOf;
+
+	PROCEDURE Arg (args: A.List; i: INTEGER): A.Expr;
+	BEGIN
+		RETURN args.Get(i)(A.Expr)
+	END Arg;
+
+	PROCEDURE NewNameS (IN prefix: ARRAY OF CHAR): Str;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		INC(fresh); s := ObvStr.NewBuilder(); s.Add(prefix); s.Int(fresh); RETURN s.Done()
+	END NewNameS;
+
+	(* --- печать выражений спецификаций ------------------------------------ *)
+
+	PROCEDURE^ Text (e: A.Expr; b: ObvStr.Builder);
+
+	PROCEDURE Text (e: A.Expr; b: ObvStr.Builder);
+		VAR i: INTEGER; se: A.SetElem;
+	BEGIN
+		WITH e: A.IntLit DO
+			IF e.value < 0 THEN b.Char("("); b.Int(e.value); b.Char(")") ELSE b.Int(e.value) END
+		| e: A.BoolLit DO IF e.value THEN b.Add("TRUE") ELSE b.Add("FALSE") END
+		| e: A.CharLit DO b.Char("0"); b.Hex(e.value, FALSE, 1); b.Char("X")
+		| e: A.StrLit DO b.Char('"'); b.AddStr(e.value); b.Char('"')
+		| e: A.RealLit DO b.AddStr(e.text)
+		| e: A.Ident DO b.AddStr(e.name)
+		| e: A.NilLit DO b.Add("NIL")
+		| e: A.Field DO Text(e.base, b); b.Char("."); b.AddStr(e.name)
+		| e: A.Index DO Text(e.base, b); b.Char("["); Text(e.index, b); b.Char("]")
+		| e: A.TypeGuard DO Text(e.base, b); b.Char("("); b.AddStr(e.typeName); b.Char(")")
+		| e: A.Deref DO Text(e.base, b); b.Char("^")
+		| e: A.CallExpr DO
+			Text(e.callee, b); b.Char("(");
+			FOR i := 0 TO e.args.len - 1 DO IF i > 0 THEN b.Add(", ") END; Text(e.args.Get(i)(A.Expr), b) END;
+			b.Char(")")
+		| e: A.BinOp DO
+			b.Char("("); Text(e.left, b); b.Char(" "); b.AddStr(e.op); b.Char(" "); Text(e.right, b); b.Char(")")
+		| e: A.UnOp DO
+			IF e.op^ = "$" THEN Text(e.operand, b); b.Char("$")
+			ELSE b.Char("("); b.AddStr(e.op); b.Char("("); Text(e.operand, b); b.Add("))")
+			END
+		| e: A.QuantExpr DO
+			b.Char("(");
+			IF e.kind^ = "forall" THEN b.Add("FORALL ") ELSE b.Add("EXISTS ") END;
+			FOR i := 0 TO e.vars.len - 1 DO IF i > 0 THEN b.Add(", ") END; b.AddStr(e.vars.Get(i)) END;
+			b.Add(": "); Text(e.domain, b); b.Add(" -> "); Text(e.body, b); b.Char(")")
+		| e: A.OldExpr DO b.Add("old("); Text(e.inner, b); b.Char(")")
+		| e: A.ResultExpr DO b.Add("result")
+		| e: A.SetLit DO
+			b.Char("{");
+			FOR i := 0 TO e.elements.len - 1 DO
+				IF i > 0 THEN b.Add(", ") END;
+				se := e.elements.Get(i)(A.SetElem); Text(se.first, b);
+				IF se.last # NIL THEN b.Add(".."); Text(se.last, b) END
+			END;
+			b.Char("}")
+		ELSE Fail("Formal: cannot print this expression in a contract", e.line, e.col)
+		END
+	END Text;
+
+	PROCEDURE TypeText (t: A.TypeExpr; b: ObvStr.Builder);
+		VAR i: INTEGER;
+	BEGIN
+		WITH t: A.NamedType DO b.AddStr(t.name)
+		| t: A.ArrayType DO
+			b.Add("ARRAY ");
+			FOR i := 0 TO t.lengths.len - 1 DO
+				IF t.lengths.Get(i) # NIL THEN IF i > 0 THEN b.Add(", ") END; Text(t.lengths.Get(i)(A.Expr), b); b.Char(" ") END
+			END;
+			b.Add("OF "); TypeText(t.elem, b)
+		ELSE Fail("Formal: unsupported parameter type of a specification function or lemma", t.line, t.col)
+		END
+	END TypeText;
+
+	(* --- типы-синонимы Formal.GInt / Formal.GBool --------------------------- *)
+
+	PROCEDURE FixType (t: A.TypeExpr): A.TypeExpr;
+		VAR n: A.NamedType;
+	BEGIN
+		IF t = NIL THEN RETURN NIL END;
+		WITH t: A.NamedType DO
+			IF IsFQual(A.NewIdent(t.name, 0, 0)) THEN
+				NEW(n); A.SetPos(n, t.line, t.col);
+				IF t.name^ = QName("GInt")^ THEN n.name := ObvStr.New("INTEGER")
+				ELSIF t.name^ = QName("GBool")^ THEN n.name := ObvStr.New("BOOLEAN")
+				ELSE FailN("Formal: unknown ghost type ", t.name, "", t.line, t.col); RETURN t
+				END;
+				RETURN n
+			END;
+			RETURN t
+		| t: A.ArrayType DO t.elem := FixType(t.elem); RETURN t
+		ELSE RETURN t
+		END
+	END FixType;
+
+	PROCEDURE FixDecls (l: A.List);
+		VAR i: INTEGER; x: ANYPTR;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			x := l.Get(i);
+			IF x IS A.VarDecl THEN x(A.VarDecl).type := FixType(x(A.VarDecl).type)
+			ELSIF x IS A.Param THEN x(A.Param).type := FixType(x(A.Param).type)
+			END
+		END
+	END FixDecls;
+
+	(* --- выражения контрактов --------------------------------------------- *)
+
+	PROCEDURE NewCall (IN name: ARRAY OF CHAR; args: A.List; line, col: INTEGER): A.CallExpr;
+		VAR c: A.CallExpr;
+	BEGIN
+		NEW(c); c.callee := A.NewIdent(ObvStr.New(name), line, col); c.args := args; A.SetPos(c, line, col);
+		RETURN c
+	END NewCall;
+
+	PROCEDURE^ Conv (c: Ctx; e: A.Expr): A.Expr;
+
+	PROCEDURE ConvList (c: Ctx; l: A.List): A.List;
+		VAR r: A.List; i: INTEGER;
+	BEGIN
+		r := A.NewList(); FOR i := 0 TO l.len - 1 DO r.Add(Conv(c, l.Get(i)(A.Expr))) END; RETURN r
+	END ConvList;
+
+	PROCEDURE AddUsed (c: Ctx; n: Str);
+	BEGIN
+		IF c.used.Index(n^) < 0 THEN c.used.Add(n) END
+	END AddUsed;
+
+	PROCEDURE Conv (c: Ctx; e: A.Expr): A.Expr;
+	(* копия e: вызовы Formal — синтаксис спецификаций; универсальные переменные — в c.used *)
+		VAR x: A.Expr; f: A.Field; ix: A.Index; d: A.Deref; g: A.TypeGuard; ce: A.CallExpr; o: A.OldExpr;
+			r: A.ResultExpr; q: A.QuantExpr; k: INTEGER; n: Str;
+	BEGIN
+		IF (e = NIL) OR (err # NIL) THEN RETURN e END;
+		WITH e: A.Ident DO
+			IF IsFQual(e) THEN FailN("Formal: ", e.name, " is not allowed here", e.line, e.col); RETURN e END;
+			IF c.univ.Index(e.name^) >= 0 THEN AddUsed(c, e.name); RETURN e END;
+			k := c.snapNames.Index(e.name^);
+			IF c.contract & (k >= 0) THEN
+				NEW(o); o.inner := Conv(c, c.snapVals.Get(k)(A.Expr)); A.SetPos(o, e.line, e.col); RETURN o
+			END;
+			RETURN e
+		| e: A.Field DO NEW(f); f^ := e^; f.base := Conv(c, e.base); RETURN f
+		| e: A.Index DO NEW(ix); ix^ := e^; ix.base := Conv(c, e.base); ix.index := Conv(c, e.index); RETURN ix
+		| e: A.Deref DO NEW(d); d^ := e^; d.base := Conv(c, e.base); RETURN d
+		| e: A.TypeGuard DO NEW(g); g^ := e^; g.base := Conv(c, e.base); RETURN g
+		| e: A.BinOp DO RETURN A.NewBinOp(e.op, Conv(c, e.left), Conv(c, e.right), e.line, e.col)
+		| e: A.UnOp DO RETURN A.NewUnOp(e.op, Conv(c, e.operand), e.line, e.col)
+		| e: A.QuantExpr DO NEW(q); q^ := e^; q.domain := Conv(c, e.domain); q.body := Conv(c, e.body); RETURN q
+		| e: A.CallExpr DO
+			IF IsF(e.callee, "Implies") & (e.args.len = 2) THEN
+				RETURN A.NewBinOp(ObvStr.New("->"), Conv(c, Arg(e.args, 0)), Conv(c, Arg(e.args, 1)), e.line, e.col)
+			ELSIF (IsF(e.callee, "ResultInt") OR IsF(e.callee, "ResultBool")) & (e.args.len = 0) THEN
+				IF ~c.post THEN Fail("Formal: ResultInt/ResultBool are allowed only in Formal.Ensures", e.line, e.col) END;
+				NEW(r); A.SetPos(r, e.line, e.col); RETURN r
+			ELSIF (IsF(e.callee, "OldInt") OR IsF(e.callee, "OldBool")) & (e.args.len = 1) THEN
+				IF ~c.post THEN Fail("Formal: OldInt/OldBool are allowed only in Formal.Ensures", e.line, e.col) END;
+				NEW(o); o.inner := Conv(c, Arg(e.args, 0)); A.SetPos(o, e.line, e.col); RETURN o
+			ELSIF IsF(e.callee, "AnyInt") & (e.args.len = 0) THEN
+				n := NewNameS("fany"); AddUsed(c, n); RETURN A.NewIdent(n, e.line, e.col)
+			ELSIF IsFQual(e.callee) THEN
+				FailN("Formal: ", e.callee(A.Ident).name, " is not allowed in a contract expression", e.line, e.col); RETURN e
+			END;
+			NEW(ce); ce^ := e^; ce.callee := Conv(c, e.callee); ce.args := ConvList(c, e.args); RETURN ce
+		ELSE RETURN e	(* литералы *)
+		END
+	END Conv;
+
+	PROCEDURE Clause (c: Ctx; e: A.Expr; post, contract: BOOLEAN): A.Expr;
+	(* предложение: универсальные переменные — FORALL над всем предложением *)
+		VAR r: A.Expr; q: A.QuantExpr; t: A.BoolLit;
+	BEGIN
+		c.used := A.NewNames(); c.post := post; c.contract := contract;
+		r := Conv(c, e);
+		IF (err = NIL) & (c.used.len > 0) THEN
+			NEW(q); q.kind := ObvStr.New("forall"); q.vars := c.used; A.SetPos(q, e.line, e.col);
+			NEW(t); t.value := TRUE; A.SetPos(t, e.line, e.col); q.domain := t; q.body := r; r := q
+		END;
+		RETURN r
+	END Clause;
+
+	PROCEDURE ClauseText (IN kw: ARRAY OF CHAR; e: A.Expr): A.Annotation;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add(kw); b.Add(": "); Text(e, b);
+		RETURN A.NewAnnotation(b.Done(), e.line, e.col)
+	END ClauseText;
+
+	(* --- подстановка (экземпляр леммы) --------------------------------------- *)
+
+	PROCEDURE^ Subst (e: A.Expr; names: A.Names; vals: A.List): A.Expr;
+
+	PROCEDURE Subst (e: A.Expr; names: A.Names; vals: A.List): A.Expr;
+	(* копия e, имена names -> vals; связанные переменные кванторов переименовываются (без захвата) *)
+		VAR f: A.Field; ix: A.Index; d: A.Deref; g: A.TypeGuard; ce: A.CallExpr; o: A.OldExpr; q: A.QuantExpr;
+			k, i: INTEGER; nn: A.Names; nv: A.List; args: A.List; v: Str;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Ident DO
+			k := names.Index(e.name^); IF k >= 0 THEN RETURN vals.Get(k)(A.Expr) END; RETURN e
+		| e: A.Field DO NEW(f); f^ := e^; f.base := Subst(e.base, names, vals); RETURN f
+		| e: A.Index DO NEW(ix); ix^ := e^; ix.base := Subst(e.base, names, vals); ix.index := Subst(e.index, names, vals); RETURN ix
+		| e: A.Deref DO NEW(d); d^ := e^; d.base := Subst(e.base, names, vals); RETURN d
+		| e: A.TypeGuard DO NEW(g); g^ := e^; g.base := Subst(e.base, names, vals); RETURN g
+		| e: A.BinOp DO RETURN A.NewBinOp(e.op, Subst(e.left, names, vals), Subst(e.right, names, vals), e.line, e.col)
+		| e: A.UnOp DO RETURN A.NewUnOp(e.op, Subst(e.operand, names, vals), e.line, e.col)
+		| e: A.OldExpr DO NEW(o); o^ := e^; o.inner := Subst(e.inner, names, vals); RETURN o
+		| e: A.QuantExpr DO
+			nn := A.NewNames(); nv := A.NewList();
+			FOR i := 0 TO names.len - 1 DO nn.Add(names.Get(i)); nv.Add(vals.Get(i)) END;
+			NEW(q); q^ := e^; q.vars := A.NewNames();
+			FOR i := 0 TO e.vars.len - 1 DO
+				v := NewNameS("fq"); q.vars.Add(v);
+				k := nn.Index(e.vars.Get(i)^);
+				IF k >= 0 THEN nv.Set(k, A.NewIdent(v, e.line, e.col)) ELSE nn.Add(e.vars.Get(i)); nv.Add(A.NewIdent(v, e.line, e.col)) END
+			END;
+			q.domain := Subst(e.domain, nn, nv); q.body := Subst(e.body, nn, nv); RETURN q
+		| e: A.CallExpr DO
+			NEW(ce); ce^ := e^; ce.callee := Subst(e.callee, names, vals);
+			args := A.NewList(); FOR i := 0 TO e.args.len - 1 DO args.Add(Subst(e.args.Get(i)(A.Expr), names, vals)) END;
+			ce.args := args; RETURN ce
+		ELSE RETURN e
+		END
+	END Subst;
+
+	PROCEDURE FindLemma (callee: A.Expr): Lemma;
+		VAR i: INTEGER; lm: Lemma;
+	BEGIN
+		IF ~(callee IS A.Ident) THEN RETURN NIL END;
+		FOR i := 0 TO lemmas.len - 1 DO
+			lm := lemmas.Get(i)(Lemma); IF lm.name^ = callee(A.Ident).name^ THEN RETURN lm END
+		END;
+		RETURN NIL
+	END FindLemma;
+
+	PROCEDURE Instance (c: Ctx; lm: Lemma; args: A.List; line, col: INTEGER; out: A.List);
+	(* вызов леммы: гипотезы с фактическими параметрами — проверка (ASSERT), заключение — призрачный ASSERT,
+		который верификатор предполагает (ObvVc); переменные x := Formal.AnyInt() вызывающего — FORALL *)
+		VAR vals: A.List; i: INTEGER; s: A.Assert;
+
+		PROCEDURE One (f: A.Expr; ghost: BOOLEAN);
+		BEGIN
+			NEW(s); s.cond := Clause(c, Subst(f, lm.params, vals), FALSE, FALSE); s.trap := NIL; s.tag := ObvStr.New("check");
+			s.ghost := ghost; s.code := 0; A.SetPos(s, line, col); out.Add(s)
+		END One;
+
+	BEGIN
+		IF args.len # lm.params.len THEN FailN("Formal: wrong number of arguments for lemma ", lm.name, "", line, col); RETURN END;
+		vals := A.NewList(); FOR i := 0 TO args.len - 1 DO vals.Add(Arg(args, i)) END;
+		IF lm.req # NIL THEN One(lm.req, FALSE) END;
+		One(lm.ens, TRUE)
+	END Instance;
+
+	(* --- призрачные переменные ----------------------------------------------- *)
+
+	PROCEDURE IsLocal (pr: A.ProcDecl; n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO pr.vars.len - 1 DO IF pr.vars.Get(i)(A.VarDecl).name^ = n^ THEN RETURN TRUE END END;
+		RETURN FALSE
+	END IsLocal;
+
+	PROCEDURE^ UsesIn (e: A.Expr; names: A.Names): Str;
+
+	PROCEDURE UsesInList (l: A.List; names: A.Names): Str;
+		VAR i: INTEGER; r: Str;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO r := UsesIn(l.Get(i)(A.Expr), names); IF r # NIL THEN RETURN r END END;
+		RETURN NIL
+	END UsesInList;
+
+	PROCEDURE UsesIn (e: A.Expr; names: A.Names): Str;
+		VAR r: Str;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Ident DO IF names.Index(e.name^) >= 0 THEN RETURN e.name END; RETURN NIL
+		| e: A.Field DO RETURN UsesIn(e.base, names)
+		| e: A.Index DO r := UsesIn(e.base, names); IF r = NIL THEN r := UsesIn(e.index, names) END; RETURN r
+		| e: A.Deref DO RETURN UsesIn(e.base, names)
+		| e: A.TypeGuard DO RETURN UsesIn(e.base, names)
+		| e: A.BinOp DO r := UsesIn(e.left, names); IF r = NIL THEN r := UsesIn(e.right, names) END; RETURN r
+		| e: A.UnOp DO RETURN UsesIn(e.operand, names)
+		| e: A.CallExpr DO r := UsesIn(e.callee, names); IF r = NIL THEN r := UsesInList(e.args, names) END; RETURN r
+		ELSE RETURN NIL
+		END
+	END UsesIn;
+
+	PROCEDURE CollectGhosts (c: Ctx; l: A.List);
+	(* цели присваиваний в блоках; x := Formal.AnyInt() — универсальные *)
+		VAR i, j: INTEGER; s: ANYPTR; body: A.List; x: ANYPTR; a: A.Assign; n: Str; br: A.IfBranch;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i);
+			IF IsBlock(s) THEN
+				body := BlockBody(s);
+				FOR j := 0 TO body.len - 1 DO
+					x := body.Get(j);
+					IF x IS A.Assign THEN
+						a := x(A.Assign);
+						IF ~(a.target IS A.Ident) OR ~IsLocal(c.pr, a.target(A.Ident).name) THEN
+							Fail("Formal: ghost code may assign only local variables", a.line, a.col); RETURN
+						END;
+						n := a.target(A.Ident).name;
+						IF (a.value IS A.CallExpr) & IsF(a.value(A.CallExpr).callee, "AnyInt") THEN
+							IF c.univ.Index(n^) < 0 THEN c.univ.Add(n) END
+						ELSIF c.ghosts.Index(n^) < 0 THEN c.ghosts.Add(n)
+						END
+					END
+				END
+			ELSE
+				WITH s: A.If DO
+					FOR j := 0 TO s.branches.len - 1 DO br := s.branches.Get(j)(A.IfBranch); CollectGhosts(c, br.body) END;
+					CollectGhosts(c, s.elseBody)
+				| s: A.While DO CollectGhosts(c, s.body)
+				| s: A.Repeat DO CollectGhosts(c, s.body)
+				| s: A.For DO CollectGhosts(c, s.body)
+				| s: A.Case DO
+					FOR j := 0 TO s.branches.len - 1 DO CollectGhosts(c, s.branches.Get(j)(A.CaseBranch).body) END;
+					CollectGhosts(c, s.elseBody)
+				| s: A.Loop DO CollectGhosts(c, s.body)
+				| s: A.With DO
+					FOR j := 0 TO s.branches.len - 1 DO CollectGhosts(c, s.branches.Get(j)(A.WithBranch).body) END;
+					CollectGhosts(c, s.elseBody)
+				ELSE
+				END
+			END
+		END
+	END CollectGhosts;
+
+	PROCEDURE CheckCode (c: Ctx; l: A.List);
+	(* код вне блоков не трогает призрачные и универсальные переменные *)
+		VAR i, j: INTEGER; s: ANYPTR; r: Str; line, col: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			IF err # NIL THEN RETURN END;
+			s := l.Get(i); r := NIL;
+			IF ~IsBlock(s) THEN
+				line := s(A.Node).line; col := s(A.Node).col;
+				WITH s: A.Assign DO
+					r := UsesIn(s.target, c.ghosts); IF r = NIL THEN r := UsesIn(s.value, c.ghosts) END;
+					IF r = NIL THEN r := UsesIn(s.target, c.univ) END; IF r = NIL THEN r := UsesIn(s.value, c.univ) END
+				| s: A.CallStmt DO
+					r := UsesIn(s.callee, c.ghosts); IF r = NIL THEN r := UsesInList(s.args, c.ghosts) END;
+					IF r = NIL THEN r := UsesInList(s.args, c.univ) END
+				| s: A.Assert DO r := UsesIn(s.cond, c.ghosts); IF r = NIL THEN r := UsesIn(s.cond, c.univ) END
+				| s: A.Return DO r := UsesIn(s.value, c.ghosts); IF r = NIL THEN r := UsesIn(s.value, c.univ) END
+				| s: A.If DO
+					FOR j := 0 TO s.branches.len - 1 DO
+						IF r = NIL THEN r := UsesIn(s.branches.Get(j)(A.IfBranch).cond, c.ghosts) END;
+						IF r = NIL THEN r := UsesIn(s.branches.Get(j)(A.IfBranch).cond, c.univ) END;
+						CheckCode(c, s.branches.Get(j)(A.IfBranch).body)
+					END;
+					CheckCode(c, s.elseBody)
+				| s: A.While DO
+					r := UsesIn(s.cond, c.ghosts); IF r = NIL THEN r := UsesIn(s.cond, c.univ) END; CheckCode(c, s.body)
+				| s: A.Repeat DO
+					r := UsesIn(s.cond, c.ghosts); IF r = NIL THEN r := UsesIn(s.cond, c.univ) END; CheckCode(c, s.body)
+				| s: A.For DO
+					r := UsesIn(s.var, c.ghosts); IF r = NIL THEN r := UsesIn(s.start, c.ghosts) END;
+					IF r = NIL THEN r := UsesIn(s.end, c.ghosts) END; CheckCode(c, s.body)
+				| s: A.Case DO
+					r := UsesIn(s.expr, c.ghosts);
+					FOR j := 0 TO s.branches.len - 1 DO CheckCode(c, s.branches.Get(j)(A.CaseBranch).body) END;
+					CheckCode(c, s.elseBody)
+				| s: A.Loop DO CheckCode(c, s.body)
+				| s: A.With DO
+					FOR j := 0 TO s.branches.len - 1 DO CheckCode(c, s.branches.Get(j)(A.WithBranch).body) END;
+					CheckCode(c, s.elseBody)
+				ELSE
+				END;
+				IF r # NIL THEN FailN("Formal: ghost variable ", r, " is used by program code (outside IF Formal.check)", line, col) END
+			END
+		END
+	END CheckCode;
+
+	(* --- блоки в теле -------------------------------------------------------- *)
+
+	PROCEDURE LoopAnn (s: A.Stmt): A.LoopAnnotation;
+		VAR la: A.LoopAnnotation;
+	BEGIN
+		IF s IS A.While THEN la := s(A.While).loopAnnotation ELSE la := s(A.Repeat).loopAnnotation END;
+		IF la = NIL THEN
+			NEW(la); la.invariants := A.NewList(); la.variant := NIL; la.pureNoVariant := FALSE;
+			IF s IS A.While THEN s(A.While).loopAnnotation := la ELSE s(A.Repeat).loopAnnotation := la END
+		END;
+		RETURN la
+	END LoopAnn;
+
+	PROCEDURE^ Body (c: Ctx; l: A.List; top: BOOLEAN; loop: A.Stmt): A.List;
+
+	PROCEDURE Block (c: Ctx; blk: ANYPTR; top, leading: BOOLEAN; loop: A.Stmt; out: A.List);
+	(* содержимое блока: контракты — в процедуру/цикл, призрачный код — в out *)
+		VAR body: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; e: A.Expr; la: A.LoopAnnotation;
+			lm: Lemma; line, col: INTEGER;
+	BEGIN
+		body := BlockBody(blk);
+		FOR j := 0 TO body.len - 1 DO
+			IF err # NIL THEN RETURN END;
+			x := body.Get(j); line := x(A.Node).line; col := x(A.Node).col;
+			IF CallOf(x, callee, args) THEN
+				IF IsF(callee, "Requires") & (args.len = 1) THEN
+					IF ~top THEN Fail("Formal.Requires is allowed only at the top level of a procedure body", line, col); RETURN END;
+					c.pr.annotations.Add(ClauseText("requires", Clause(c, Arg(args, 0), FALSE, TRUE)))
+				ELSIF IsF(callee, "Ensures") & (args.len = 1) THEN
+					IF ~top THEN Fail("Formal.Ensures is allowed only at the top level of a procedure body", line, col); RETURN END;
+					c.pr.annotations.Add(ClauseText("ensures", Clause(c, Arg(args, 0), TRUE, TRUE)))
+				ELSIF IsF(callee, "Invariant") & (args.len = 1) THEN
+					IF (loop = NIL) OR ~leading THEN
+						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT body", line, col); RETURN
+					END;
+					la := LoopAnn(loop); e := Clause(c, Arg(args, 0), FALSE, FALSE); la.invariants.Add(e)
+				ELSIF IsF(callee, "Decreases") & (args.len = 1) THEN
+					IF (loop = NIL) OR ~leading THEN
+						Fail("Formal.Decreases is allowed only at the beginning of a WHILE/REPEAT body or in a Formal.Pure procedure", line, col);
+						RETURN
+					END;
+					la := LoopAnn(loop);
+					IF la.variant # NIL THEN Fail("Formal: a loop has more than one Formal.Decreases", line, col); RETURN END;
+					la.variant := Clause(c, Arg(args, 0), FALSE, FALSE); la.variantLine := line; la.variantCol := col
+				ELSIF IsFQual(callee) THEN
+					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
+				ELSE
+					lm := FindLemma(callee);
+					IF lm = NIL THEN
+						Fail("Formal: only Formal.* calls, lemma calls and ghost assignments are allowed in IF Formal.check", line, col);
+						RETURN
+					END;
+					Instance(c, lm, args, line, col, out)
+				END
+			ELSIF x IS A.Assign THEN
+				IF ~((x(A.Assign).value IS A.CallExpr) & IsF(x(A.Assign).value(A.CallExpr).callee, "AnyInt")) THEN
+					c.used := A.NewNames(); c.post := FALSE; c.contract := FALSE;
+					x(A.Assign).value := Conv(c, x(A.Assign).value);
+					IF c.used.len > 0 THEN Fail("Formal: ghost code cannot read a Formal.AnyInt variable", line, col); RETURN END;
+					out.Add(x)
+				END
+			ELSE
+				Fail("Formal: only Formal.* calls, lemma calls and ghost assignments are allowed in IF Formal.check", line, col);
+				RETURN
+			END
+		END
+	END Block;
+
+	PROCEDURE Snapshots (c: Ctx; l: A.List);
+	(* ведущие блоки верхнего уровня: x := e (e без локальных) — снимок, в requires/ensures x — old(e) *)
+		VAR i, j: INTEGER; body: A.List; x: ANYPTR; a: A.Assign; ok: BOOLEAN; locals: A.Names;
+	BEGIN
+		locals := A.NewNames();
+		FOR i := 0 TO c.pr.vars.len - 1 DO locals.Add(c.pr.vars.Get(i)(A.VarDecl).name) END;
+		i := 0; ok := TRUE;
+		WHILE ok & (i < l.len) & IsBlock(l.Get(i)) DO
+			body := BlockBody(l.Get(i));
+			FOR j := 0 TO body.len - 1 DO
+				x := body.Get(j);
+				IF (x IS A.Assign) & (x(A.Assign).target IS A.Ident) THEN
+					a := x(A.Assign);
+					IF (c.univ.Index(a.target(A.Ident).name^) < 0) & (UsesIn(a.value, locals) = NIL)
+						& (c.snapNames.Index(a.target(A.Ident).name^) < 0) THEN
+						c.snapNames.Add(a.target(A.Ident).name); c.snapVals.Add(a.value)
+					END
+				END
+			END;
+			INC(i)
+		END;
+	END Snapshots;
+
+	PROCEDURE AssignCount (l: A.List; n: Str): INTEGER;
+	(* сколько присваиваний n в блоках *)
+		VAR i, j, k: INTEGER; s: ANYPTR; body: A.List;
+	BEGIN
+		k := 0;
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i);
+			IF IsBlock(s) THEN
+				body := BlockBody(s);
+				FOR j := 0 TO body.len - 1 DO
+					IF (body.Get(j) IS A.Assign) & (body.Get(j)(A.Assign).target IS A.Ident)
+						& (body.Get(j)(A.Assign).target(A.Ident).name^ = n^) THEN INC(k) END
+				END
+			ELSE
+				WITH s: A.If DO
+					FOR j := 0 TO s.branches.len - 1 DO INC(k, AssignCount(s.branches.Get(j)(A.IfBranch).body, n)) END;
+					INC(k, AssignCount(s.elseBody, n))
+				| s: A.While DO INC(k, AssignCount(s.body, n))
+				| s: A.Repeat DO INC(k, AssignCount(s.body, n))
+				| s: A.For DO INC(k, AssignCount(s.body, n))
+				| s: A.Loop DO INC(k, AssignCount(s.body, n))
+				| s: A.Case DO
+					FOR j := 0 TO s.branches.len - 1 DO INC(k, AssignCount(s.branches.Get(j)(A.CaseBranch).body, n)) END;
+					INC(k, AssignCount(s.elseBody, n))
+				ELSE
+				END
+			END
+		END;
+		RETURN k
+	END AssignCount;
+
+	PROCEDURE Body (c: Ctx; l: A.List; top: BOOLEAN; loop: A.Stmt): A.List;
+	(* новый список операторов: блоки разобраны, вложенные тела — рекурсивно *)
+		VAR out: A.List; i, j: INTEGER; s: ANYPTR; leading: BOOLEAN; br: A.IfBranch;
+	BEGIN
+		out := A.NewList(); leading := TRUE;
+		FOR i := 0 TO l.len - 1 DO
+			IF err # NIL THEN RETURN l END;
+			s := l.Get(i);
+			IF IsBlock(s) THEN Block(c, s, top, leading, loop, out)
+			ELSE
+				leading := FALSE;
+				WITH s: A.If DO
+					FOR j := 0 TO s.branches.len - 1 DO br := s.branches.Get(j)(A.IfBranch); br.body := Body(c, br.body, FALSE, NIL) END;
+					s.elseBody := Body(c, s.elseBody, FALSE, NIL)
+				| s: A.While DO s.body := Body(c, s.body, FALSE, s)
+				| s: A.Repeat DO s.body := Body(c, s.body, FALSE, s)
+				| s: A.For DO s.body := Body(c, s.body, FALSE, NIL)
+				| s: A.Loop DO s.body := Body(c, s.body, FALSE, NIL)
+				| s: A.Case DO
+					FOR j := 0 TO s.branches.len - 1 DO
+						s.branches.Get(j)(A.CaseBranch).body := Body(c, s.branches.Get(j)(A.CaseBranch).body, FALSE, NIL)
+					END;
+					s.elseBody := Body(c, s.elseBody, FALSE, NIL)
+				| s: A.With DO
+					FOR j := 0 TO s.branches.len - 1 DO
+						s.branches.Get(j)(A.WithBranch).body := Body(c, s.branches.Get(j)(A.WithBranch).body, FALSE, NIL)
+					END;
+					s.elseBody := Body(c, s.elseBody, FALSE, NIL)
+				ELSE
+				END;
+				out.Add(s)
+			END
+		END;
+		RETURN out
+	END Body;
+
+	(* --- функции спецификаций и леммы ---------------------------------------- *)
+
+	PROCEDURE Marker (body: A.List; IN name: ARRAY OF CHAR): BOOLEAN;
+	(* первый оператор — блок с Formal.name *)
+		VAR b: A.List; j: INTEGER; callee: A.Expr; args: A.List;
+	BEGIN
+		IF (body.len = 0) OR ~IsBlock(body.Get(0)) THEN RETURN FALSE END;
+		b := BlockBody(body.Get(0));
+		FOR j := 0 TO b.len - 1 DO IF CallOf(b.Get(j), callee, args) & IsF(callee, name) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END Marker;
+
+	PROCEDURE Signature (pr: A.ProcDecl; b: ObvStr.Builder; types: BOOLEAN);
+	(* Name(p1: T1; p2: T2) или Name(p1, p2) *)
+		VAR i: INTEGER; prm: A.Param;
+	BEGIN
+		b.AddStr(pr.name); b.Char("(");
+		FOR i := 0 TO pr.params.len - 1 DO
+			prm := pr.params.Get(i)(A.Param);
+			IF i > 0 THEN IF types THEN b.Add("; ") ELSE b.Add(", ") END END;
+			IF prm.byVar THEN FailN("Formal: VAR parameter ", prm.name, " in a specification function or lemma", prm.line, prm.col) END;
+			b.AddStr(prm.name);
+			IF types THEN b.Add(": "); TypeText(prm.type, b) END
+		END;
+		b.Char(")")
+	END Signature;
+
+	PROCEDURE ITE (cond, a, b: A.Expr): A.Expr;
+		VAR args: A.List;
+	BEGIN
+		args := A.NewList(); args.Add(cond); args.Add(a); args.Add(b);
+		RETURN NewCall("ITE", args, cond.line, cond.col)
+	END ITE;
+
+	PROCEDURE Rest (l: A.List; from: INTEGER; tail: A.List): A.List;
+	(* l[from..] ++ tail *)
+		VAR r: A.List; i: INTEGER;
+	BEGIN
+		r := A.NewList(); FOR i := from TO l.len - 1 DO r.Add(l.Get(i)) END;
+		IF tail # NIL THEN r.AddAll(tail) END;
+		RETURN r
+	END Rest;
+
+	PROCEDURE PureExpr (c: Ctx; l: A.List; line, col: INTEGER): A.Expr;
+	(* тело из IF/ELSIF/ELSE и RETURN как выражение ITE *)
+		VAR s: ANYPTR; i: INTEGER; br: A.IfBranch; r, e: A.Expr; tail: A.List;
+	BEGIN
+		IF err # NIL THEN RETURN NIL END;
+		i := 0; WHILE (i < l.len) & IsBlock(l.Get(i)) DO INC(i) END;
+		IF i >= l.len THEN Fail("Formal.Pure: a path through the body has no RETURN", line, col); RETURN NIL END;
+		s := l.Get(i);
+		WITH s: A.Return DO
+			IF i + 1 < l.len THEN Fail("Formal.Pure: statements after RETURN", s.line, s.col); RETURN NIL END;
+			RETURN Clause(c, s.value, FALSE, FALSE)
+		| s: A.If DO
+			tail := Rest(l, i + 1, NIL);
+			IF s.elseBody.len > 0 THEN r := PureExpr(c, Rest(s.elseBody, 0, tail), s.line, s.col)
+			ELSE r := PureExpr(c, tail, s.line, s.col)
+			END;
+			FOR i := s.branches.len - 1 TO 0 BY -1 DO
+				br := s.branches.Get(i)(A.IfBranch);
+				e := PureExpr(c, Rest(br.body, 0, tail), s.line, s.col);
+				IF err = NIL THEN r := ITE(Clause(c, br.cond, FALSE, FALSE), e, r) END
+			END;
+			RETURN r
+		ELSE
+			Fail("Formal.Pure: the body may contain only IF/ELSIF/ELSE and RETURN (no loops, no assignments)", s(A.Node).line, s(A.Node).col);
+			RETURN NIL
+		END
+	END PureExpr;
+
+	PROCEDURE PureProc (c: Ctx; pr: A.ProcDecl; body: A.List);
+		VAR b: ObvStr.Builder; blk: A.List; j: INTEGER; callee: A.Expr; args: A.List; meas, def: A.Expr; line: INTEGER;
+	BEGIN
+		line := pr.line;
+		IF pr.returnType = NIL THEN Fail("Formal.Pure: a specification function must return INTEGER or BOOLEAN", pr.line, pr.col); RETURN END;
+		IF pr.vars.len > 0 THEN Fail("Formal.Pure: a specification function has no local variables", pr.line, pr.col); RETURN END;
+		meas := NIL; blk := BlockBody(body.Get(0));
+		FOR j := 0 TO blk.len - 1 DO
+			IF CallOf(blk.Get(j), callee, args) & IsF(callee, "Decreases") & (args.len = 1) THEN meas := Clause(c, Arg(args, 0), FALSE, FALSE)
+			ELSIF CallOf(blk.Get(j), callee, args) & IsF(callee, "Pure") THEN
+			ELSE Fail("Formal.Pure: the leading block may contain only Formal.Pure and Formal.Decreases", blk.Get(j)(A.Node).line, blk.Get(j)(A.Node).col); RETURN
+			END
+		END;
+		def := PureExpr(c, Rest(body, 1, NIL), pr.line, pr.col); IF err # NIL THEN RETURN END;
+		b := ObvStr.NewBuilder(); b.Add("function: "); Signature(pr, b, TRUE); b.Add(": "); TypeText(pr.returnType, b);
+		blocks.Add(A.NewAnnotation(b.Done(), line, 1));
+		b := ObvStr.NewBuilder(); b.Add("definition: "); Signature(pr, b, FALSE); b.Add(" = "); Text(def, b);
+		blocks.Add(A.NewAnnotation(b.Done(), line, 1));
+		IF meas # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("measure: "); Signature(pr, b, FALSE); b.Add(" = "); Text(meas, b);
+			blocks.Add(A.NewAnnotation(b.Done(), line, 1))
+		END;
+		removed.Add(pr.name)
+	END PureProc;
+
+	PROCEDURE Conj (l: A.List): A.Expr;
+		VAR r: A.Expr; i: INTEGER;
+	BEGIN
+		r := l.Get(0)(A.Expr);
+		FOR i := 1 TO l.len - 1 DO r := A.NewBinOp(ObvStr.New("&"), r, l.Get(i)(A.Expr), r.line, r.col) END;
+		RETURN r
+	END Conj;
+
+	PROCEDURE LemmaProc (c: Ctx; pr: A.ProcDecl; body: A.List);
+		VAR b, lean: ObvStr.Builder; blk, req, ens: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List;
+			f: A.Expr; lm: Lemma; i: INTEGER;
+	BEGIN
+		IF pr.returnType # NIL THEN Fail("Formal.Lemma: a lemma is a proper procedure", pr.line, pr.col); RETURN END;
+		IF body.len # 1 THEN Fail("Formal.Lemma: the body of a lemma is one IF Formal.check block", pr.line, pr.col); RETURN END;
+		req := A.NewList(); ens := A.NewList(); lean := ObvStr.NewBuilder();
+		blk := BlockBody(body.Get(0));
+		FOR j := 0 TO blk.len - 1 DO
+			x := blk.Get(j);
+			IF x IS A.Assign THEN	(* x := Formal.AnyInt() — связывание *)
+			ELSIF CallOf(x, callee, args) & IsF(callee, "Requires") & (args.len = 1) THEN req.Add(Clause(c, Arg(args, 0), FALSE, FALSE))
+			ELSIF CallOf(x, callee, args) & IsF(callee, "Ensures") & (args.len = 1) THEN ens.Add(Clause(c, Arg(args, 0), FALSE, FALSE))
+			ELSIF CallOf(x, callee, args) & IsF(callee, "Lean") & (args.len = 1) & (Arg(args, 0) IS A.StrLit) THEN
+				lean.AddStr(Arg(args, 0)(A.StrLit).value)
+			ELSIF CallOf(x, callee, args) & IsF(callee, "Lemma") THEN
+			ELSE Fail("Formal.Lemma: a lemma block may contain only Formal.Lemma, Requires, Ensures, Lean and x := Formal.AnyInt()",
+					x(A.Node).line, x(A.Node).col); RETURN
+			END
+		END;
+		IF err # NIL THEN RETURN END;
+		IF ens.len = 0 THEN Fail("Formal.Lemma: a lemma needs Formal.Ensures", pr.line, pr.col); RETURN END;
+		f := Conj(ens); IF req.len > 0 THEN f := A.NewBinOp(ObvStr.New("->"), Conj(req), f, f.line, f.col) END;
+		b := ObvStr.NewBuilder(); b.Add("lemma: "); Signature(pr, b, TRUE); b.Add(": "); Text(f, b);
+		blocks.Add(A.NewAnnotation(b.Done(), pr.line, 1));
+		IF lean.len > 0 THEN
+			b := ObvStr.NewBuilder(); b.Add("lean: "); b.AddStr(pr.name); b.Add(": "); b.AddStr(lean.Done());
+			blocks.Add(A.NewAnnotation(b.Done(), pr.line, 1))
+		END;
+		NEW(lm); lm.name := pr.name; lm.ens := Conj(ens); lm.req := NIL; IF req.len > 0 THEN lm.req := Conj(req) END;
+		lm.params := A.NewNames();
+		FOR i := 0 TO pr.params.len - 1 DO lm.params.Add(pr.params.Get(i)(A.Param).name) END;
+		lemmas.Add(lm);
+		removed.Add(pr.name)
+	END LemmaProc;
+
+	(* --- вход ---------------------------------------------------------------- *)
+
+	PROCEDURE Proc* (pr: A.ProcDecl; VAR body: A.List; top: BOOLEAN);
+	(** до ObvCpLower: блоки Formal в теле процедуры; top — процедура уровня модуля *)
+		VAR c: Ctx; i: INTEGER;
+	BEGIN
+		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
+		FixDecls(pr.params); FixDecls(pr.vars);
+		NEW(c); c.pr := pr; c.univ := A.NewNames(); c.ghosts := A.NewNames(); c.snapNames := A.NewNames();
+		c.snapVals := A.NewList(); c.used := A.NewNames();
+		IF Marker(body, "Pure") OR Marker(body, "Lemma") THEN
+			IF ~top THEN Fail("Formal: specification functions and lemmas must be declared at module level", pr.line, pr.col); RETURN END;
+			IF Marker(body, "Lemma") THEN CollectGhosts(c, body) END;
+			IF Marker(body, "Pure") THEN PureProc(c, pr, body) ELSE LemmaProc(c, pr, body) END;
+			RETURN
+		END;
+		CollectGhosts(c, body); IF err # NIL THEN RETURN END;
+		CheckCode(c, body); IF err # NIL THEN RETURN END;
+		Snapshots(c, body);
+		FOR i := 0 TO c.snapNames.len - 1 DO	(* снимок, который переприсваивается, — не снимок *)
+			IF AssignCount(body, c.snapNames.Get(i)) # 1 THEN c.snapNames.Set(i, ObvStr.New(" ")) END
+		END;
+		body := Body(c, body, TRUE, NIL)
+	END Proc;
+
+	PROCEDURE Finish* (m: A.Module);
+	(** конец модуля: процедуры-спецификации и леммы — аннотации первой оставшейся процедуры; импорт Formal снят *)
+		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names;
+	BEGIN
+		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
+		FOR i := 0 TO removed.len - 1 DO
+			pd := NIL;
+			FOR k := 0 TO m.procs.len - 1 DO IF m.procs.Get(k)(A.ProcDecl).name^ = removed.Get(i)^ THEN pd := m.procs.Get(k)(A.ProcDecl) END END;
+			IF pd = NIL THEN FailN("Formal: specification function or lemma ", removed.Get(i), " must be declared at module level", m.line, m.col); RETURN END
+		END;
+		keep := A.NewList();
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); IF removed.Index(pd.name^) < 0 THEN keep.Add(pd) END
+		END;
+		m.procs := keep;
+		IF blocks.len > 0 THEN
+			IF keep.len = 0 THEN Fail("Formal: a module with specification functions or lemmas needs at least one ordinary procedure", m.line, m.col); RETURN END;
+			pd := keep.Get(0)(A.ProcDecl);
+			FOR i := 0 TO blocks.len - 1 DO pd.annotations.Add(blocks.Get(i)) END
+		END;
+		imps := A.NewNames();
+		FOR i := 0 TO m.imports.len - 1 DO IF m.imports.Get(i)^ # alias^ THEN imps.Add(m.imports.Get(i)) END END;
+		m.imports := imps
+	END Finish;
+
+BEGIN
+	Reset
+END ObvFormal.

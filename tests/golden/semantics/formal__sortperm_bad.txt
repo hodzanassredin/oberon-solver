@@ -1,0 +1,73 @@
+module FormalSortPermBad
+pure loop Sort 65:3 [n - i] chosen <none>
+pure loop Sort 73:4 [a[(j - 1)] - a[j] | j - 0] chosen <none>
+pure loop SortWrongOrder 105:3 [n - i] chosen <none>
+pure loop SortWrongOrder 113:4 [a[j] - a[(j - 1)] | j - 0] chosen <none>
+const N: INTEGER = 100
+type Vec = ARRAY 100 OF INTEGER
+proc Sort [exported] [entry]
+  param VAR a: ARRAY 100 OF INTEGER
+  param n: INTEGER
+  local i: INTEGER
+  local j: INTEGER
+  local t: INTEGER
+  local a0: ARRAY 100 OF INTEGER
+  local a1: ARRAY 100 OF INTEGER
+  local k: INTEGER
+  local v: INTEGER
+  requires: ((0 <= n) & (n <= N))
+  ensures: (FORALL k: TRUE -> (((0 <= k) & (k < (n - 1))) -> (a[k] <= a[(k + 1)])))
+  ensures: (FORALL v: TRUE -> (Count(a, v, 0, n) = Count(old(a), v, 0, n)))
+  modifies: 
+  loop WHILE 65:3 invariants 4 decreases (n - i)
+    ghost invariant ((1 <= i) & ((i <= n) OR (n <= 1)))
+    ghost invariant (FORALL k: TRUE -> (((0 <= k) & (k < (i - 1))) -> (a[k] <= a[(k + 1)])))
+    ghost invariant (FORALL v: TRUE -> (Count(a, v, 0, n) = Count(a0, v, 0, n)))
+    ghost invariant TRUE
+    loop WHILE 73:4 invariants 5 decreases j
+      ghost invariant (((0 <= j) & (j <= i)) & (i < n))
+      ghost invariant (FORALL k: TRUE -> ((((0 <= k) & (k < i)) & (k # (j - 1))) -> (a[k] <= a[(k + 1)])))
+      ghost invariant (((0 < j) & (j < i)) -> (a[(j - 1)] <= a[(j + 1)]))
+      ghost invariant (FORALL v: TRUE -> (Count(a, v, 0, n) = Count(a0, v, 0, n)))
+      ghost invariant TRUE
+      assert 83:26 check
+      assert 83:26 check
+      assert 85:26 check
+      assert 85:26 check
+proc SortWrongOrder [exported] [entry]
+  param VAR a: ARRAY 100 OF INTEGER
+  param n: INTEGER
+  local i: INTEGER
+  local j: INTEGER
+  local t: INTEGER
+  local a0: ARRAY 100 OF INTEGER
+  local a1: ARRAY 100 OF INTEGER
+  local k: INTEGER
+  local v: INTEGER
+  requires: ((0 <= n) & (n <= N))
+  ensures: (FORALL k: TRUE -> (((0 <= k) & (k < (n - 1))) -> (a[k] <= a[(k + 1)])))
+  ensures: (FORALL v: TRUE -> (Count(a, v, 0, n) = Count(old(a), v, 0, n)))
+  modifies: 
+  loop WHILE 105:3 invariants 4 decreases (n - i)
+    ghost invariant ((1 <= i) & ((i <= n) OR (n <= 1)))
+    ghost invariant (FORALL k: TRUE -> (((0 <= k) & (k < (i - 1))) -> (a[k] <= a[(k + 1)])))
+    ghost invariant (FORALL v: TRUE -> (Count(a, v, 0, n) = Count(a0, v, 0, n)))
+    ghost invariant TRUE
+    loop WHILE 113:4 invariants 5 decreases j
+      ghost invariant (((0 <= j) & (j <= i)) & (i < n))
+      ghost invariant (FORALL k: TRUE -> ((((0 <= k) & (k < i)) & (k # (j - 1))) -> (a[k] <= a[(k + 1)])))
+      ghost invariant (((0 < j) & (j < i)) -> (a[(j - 1)] <= a[(j + 1)]))
+      ghost invariant (FORALL v: TRUE -> (Count(a, v, 0, n) = Count(a0, v, 0, n)))
+      ghost invariant TRUE
+      assert 123:26 check
+      assert 123:26 check
+      assert 125:26 check
+      assert 125:26 check
+spec function Ind ghost(c: BOOLEAN): INTEGER
+  body: ITE(c, 1, 0)
+spec function Count ghost(a: ARRAY OF INTEGER; v: INTEGER; i: INTEGER; n: INTEGER): INTEGER
+  body: ITE((((i < 0) OR (i >= n)) OR (n > LEN(a))), 0, ITE((a[i] = v), (1 + Count(a, v, (i + 1), n)), Count(a, v, (i + 1), n)))
+  measure: (n - i) [recursive]
+lemma CountUpd(a: ARRAY OF INTEGER; b: ARRAY OF INTEGER; p: INTEGER; v: INTEGER; s: INTEGER; n: INTEGER): BOOLEAN
+  formula: (((((((LEN(a) = LEN(b)) & (0 <= s)) & (s <= p)) & (p < n)) & (n <= LEN(a))) & (FORALL k: TRUE -> ((((0 <= k) & (k < LEN(a))) & (k # p)) -> (b[k] = a[k])))) -> (Count(b, v, s, n) = ((Count(a, v, s, n) - Ind((a[p] = v))) + Ind((b[p] = v)))))
+  lean: intro a a_len b b_len p v s n hl h; have hab : a_len = b_len := h.1.1.1.1.1; have hs : 0 <= s := h.1.1.1.1.2; have hsp : s <= p := h.1.1.1.2; have hk := h.2; have key : forall t, 0 <= t -> Count b b_len v t n = Count a a_len v t n - (if t <= p /\ a p = v then 1 else 0) + (if t <= p /\ b p = v then 1 else 0) := by { intro t; fun_induction Count a a_len v t n with | case1 x hc => { intro ht; rw [Count]; rw [hab] at hc; rw [dite_eq_left_of_eq_true (eq_true hc)]; split <;> split <;> omega } | case2 x hc hx ih => { intro ht; have ih' := ih (by omega); rw [Count]; rw [dite_eq_right_of_eq_false (eq_false (by rw [<- hab]; exact hc))]; rw [ih']; by_cases hxp : x = p; { subst hxp; by_cases hb : b x = v <;> simp_all <;> omega }; { have hbx : b x = a x := hk x trivial (And.intro (And.intro (by omega) (by omega)) hxp); rw [hbx]; by_cases h1 : x <= p <;> by_cases h2 : x + 1 <= p <;> simp_all <;> omega } } | case3 x hc hx ih => { intro ht; have ih' := ih (by omega); rw [Count]; rw [dite_eq_right_of_eq_false (eq_false (by rw [<- hab]; exact hc))]; rw [ih']; by_cases hxp : x = p; { subst hxp; by_cases hb : b x = v <;> simp_all <;> omega }; { have hbx : b x = a x := hk x trivial (And.intro (And.intro (by omega) (by omega)) hxp); rw [hbx]; by_cases h1 : x <= p <;> by_cases h2 : x + 1 <= p <;> simp_all <;> omega } } }; have := key s hs; simp [hsp] at this; rw [this]; try (split <;> split <;> omega)

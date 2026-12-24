@@ -448,3 +448,9 @@ verdict	refsem__var_record_is	tests/refsem/var_record_is.obn
 print	wirth_ads__StraightSpec	tests/wirth_ads/StraightSpec.obn	
 verdict	wirth_ads__StraightSpec	tests/wirth_ads/StraightSpec.obn	--check-overflow
 verdict	wirth_ads__PermSpec	tests/wirth_ads/PermSpec.obn	
+# Formal pilot (docs/discussion/formal-module.md): internal contract DSL as a plain CP module; SortPerm/SortPermBad verdicts (Lean): scripts/gate.sh, section "formal"
+sema	formal__constructs	examples/formal/Constructs.cp	--dialect=cp
+verdict	formal__constructs	examples/formal/Constructs.cp	--dialect=cp
+sema	formal__sortperm	examples/formal/SortPerm.cp	--dialect=cp
+sema	formal__sortperm_bad	examples/formal/SortPermBad.cp	--dialect=cp
+sema	formal__ghost_bad	examples/formal/GhostBad.cp	--dialect=cp

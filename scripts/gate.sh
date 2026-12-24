@@ -285,6 +285,31 @@ else
 	echo "SKIP lean: lean is not installed (elan: ~/.elan/bin/lean)"
 fi
 
+# --- Formal (пилот внутреннего DSL контрактов, docs/discussion/formal-module.md) -------
+section "formal"
+# сортировка вставками: упорядоченность и перестановка (лемма CountUpd — Lean); без lean — ничего не PROVED от леммы
+"$OBV" verify examples/formal/SortPerm.cp --no-lean >"$T/formal-nolean.json" 2>/dev/null; rc=$?
+[ $rc -eq 1 ] || bad "formal: SortPerm --no-lean exit $rc != 1"
+grep -q '"prover"' "$T/formal-nolean.json" && bad "formal: --no-lean reports a Lean verdict"
+if [ -n "$LEANBIN" ]; then
+	mkdir -p "$T/formal"; fcmds=()
+	for stem in SortPerm SortPermBad; do
+		"$OBV" verify "examples/formal/$stem.cp" >"$T/formal/$stem.json" 2>/dev/null; echo "$?" >"$T/formal/$stem.rc"
+		fcmds+=("Obv_devGolden.Match json formal:$stem $G/formal/$stem.json $T/formal/$stem.json")
+	done
+	[ "$(cat "$T/formal/SortPerm.rc")" = 0 ] || bad "formal: SortPerm not fully proved"
+	[ "$(cat "$T/formal/SortPermBad.rc")" = 1 ] || bad "formal: SortPermBad passes"
+	"$OBV" run "${fcmds[@]}" >"$T/formal-match.log" 2>&1
+	grep -c '^ok ' "$T/formal-match.log" | sed 's/$/ match/'
+	if grep '^DIFF ' "$T/formal-match.log"; then fail=1; fi
+	[ "$(grep -c '^ok \|^DIFF ' "$T/formal-match.log")" -eq "${#fcmds[@]}" ] || bad "formal: Obv_devGolden.Match results"
+else
+	echo "SKIP formal verdicts: lean is not installed"
+fi
+# компилятор BlackBox принимает модули; IF Formal.check при check = FALSE кода не даёт; check = TRUE — без трапа
+"$ROOT/scripts/formal_compile.sh" >"$T/formal-compile.log" 2>&1 || { cat "$T/formal-compile.log"; bad "formal: scripts/formal_compile.sh"; }
+grep -E 'same code size|contracts checked' "$T/formal-compile.log" | sed 's/^ *//'
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

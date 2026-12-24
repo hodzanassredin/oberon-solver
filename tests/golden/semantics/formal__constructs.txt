@@ -1,0 +1,60 @@
+module FormalConstructs
+pure loop CountDown 31:3 [n - 0] chosen <none>
+pure loop Fill 44:3 [n - i] chosen <none>
+pure loop SumTo 73:3 [n - i] chosen <none>
+proc Max [exported] [entry]
+  param a: INTEGER
+  param b: INTEGER
+  result: INTEGER
+  local cpRet: BOOLEAN
+  local cpRes: INTEGER
+  ensures: ((result >= a) & (result >= b))
+  ensures: ((a >= b) -> (result = a))
+  modifies: 
+  assert 14:3 check
+proc Inc [exported] [entry]
+  param VAR x: INTEGER
+  requires: (x < 2147483647)
+  ensures: (x = (old(x) + 1))
+  modifies: 
+proc CountDown [exported] [entry]
+  param VAR n: INTEGER
+  param VAR steps: INTEGER
+  local n0: INTEGER
+  requires: (n >= 0)
+  ensures: ((n = 0) & (steps = old(n)))
+  modifies: 
+  loop WHILE 31:3 invariants 2 decreases n
+    ghost invariant ((n >= 0) & ((steps + n) = n0))
+    ghost invariant TRUE
+proc Fill [exported] [entry]
+  param VAR a: ARRAY OF INTEGER
+  param n: INTEGER
+  param x: INTEGER
+  local i: INTEGER
+  local k: INTEGER
+  requires: ((0 <= n) & (n <= LEN(a)))
+  ensures: (FORALL k: TRUE -> (((0 <= k) & (k < n)) -> (a[k] = x)))
+  modifies: 
+  loop WHILE 44:3 invariants 3 decreases (n - i)
+    ghost invariant ((0 <= i) & (i <= n))
+    ghost invariant (FORALL k: TRUE -> (((0 <= k) & (k < i)) -> (a[k] = x)))
+    ghost invariant TRUE
+proc SumTo [exported] [entry]
+  param n: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local s: INTEGER
+  requires: ((0 <= n) & (n <= 1000))
+  ensures: (result = Tri(n))
+  modifies: 
+  loop WHILE 73:3 invariants 2 decreases (n - i)
+    ghost invariant (((0 <= i) & (i <= n)) & (s = Tri(i)))
+    ghost invariant TRUE
+    assert 75:20 check
+    assert 75:20 check
+spec function Tri ghost(n: INTEGER): INTEGER
+  body: ITE((n <= 0), 0, (n + Tri((n - 1))))
+  measure: n [recursive]
+lemma TriStep(n: INTEGER): BOOLEAN
+  formula: ((n >= 0) -> (Tri((n + 1)) = ((Tri(n) + n) + 1)))

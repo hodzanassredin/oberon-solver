@@ -719,7 +719,7 @@ MODULE ObvPure;
 	PROCEDURE Purify* (m: A.Module; choices: Map; OUT info: ObvSemDump.PureInfo; OUT err: ObvErrors.Error);
 	(** purify: choices — индекс цикла (как строка) -> номер кандидата, -1 — без варианта *)
 		VAR c: Ctx; inv, helpers, globals, consts: Map; procs: A.List; i, j: INTEGER; pd: A.ProcDecl; fl: Flags;
-			lp: ObvSemDump.Loop; choice: LONGINT; key: ARRAY 16 OF CHAR; la: A.LoopAnnotation; e: A.Expr;
+			lp: ObvSemDump.Loop; choice: LONGINT; key: ARRAY 16 OF CHAR; la, fa: A.LoopAnnotation; e: A.Expr;
 			k: ObvMap.Key; v: ANYPTR; x: LONGINT; tl: A.BoolLit;
 	BEGIN
 		err := NIL; cpErr := NIL;
@@ -755,11 +755,15 @@ MODULE ObvPure;
 				ObvO7Parse.ParseSpecExpression(lp.chosen, lp.stmt.line, e, err);
 				IF err # NIL THEN RETURN END
 			END;
+			IF lp.stmt IS A.While THEN fa := lp.stmt(A.While).loopAnnotation ELSE fa := lp.stmt(A.Repeat).loopAnnotation END;
+			IF (fa # NIL) & (fa.variant # NIL) THEN e := fa.variant; lp.chosen := NIL END;	(* Formal.Decreases (ObvFormal) *)
 			NEW(la); la.invariants := A.NewList(); la.variant := e; la.pureNoVariant := e = NIL;
+			IF fa # NIL THEN la.invariants.AddAll(fa.invariants) END;	(* Formal.Invariant *)
 			IF cpDialect & (ObvRoles.LeadingInvariants(LoopBody(lp.stmt)).len = 0) THEN	(* CP без инвариантов цикла: TRUE (ADR 0012) — переменные цикла забываются на входе *)
 				NEW(tl); tl.value := TRUE; A.SetPos(tl, lp.stmt.line, lp.stmt.col); la.invariants.Add(tl)
 			END;
 			IF e # NIL THEN la.variantLine := lp.stmt.line; la.variantCol := lp.stmt.col END;
+			IF (fa # NIL) & (fa.variant # NIL) THEN la.variantLine := fa.variantLine; la.variantCol := fa.variantCol END;
 			IF lp.stmt IS A.While THEN lp.stmt(A.While).loopAnnotation := la ELSE lp.stmt(A.Repeat).loopAnnotation := la END
 		END
 	END Purify;

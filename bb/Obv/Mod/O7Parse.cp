@@ -6,7 +6,7 @@ MODULE ObvO7Parse;
 	всегда отдаёт eof, и все циклы разбора завершаются. Тексты сообщений
 	повторяют Python посимвольно (repr лексем — ObvStr.Builder.Repr). *)
 
-	IMPORT ObvStr, ObvErrors, A := ObvAst, S := ObvO7Scan, ObvRoles, ObvCpLower;
+	IMPORT ObvStr, ObvErrors, A := ObvAst, S := ObvO7Scan, ObvRoles, ObvCpLower, ObvFormal;
 
 	CONST
 		(* наборы терминаторов parse_stmt_list *)
@@ -1264,6 +1264,10 @@ MODULE ObvO7Parse;
 			asr.trap := code; A.SetPos(asr, recv.line, recv.col);
 			params := A.NewList(); params.Add(asr); params.AddAll(body); body := params
 		END;
+		IF p.Ok() THEN	(* внутренний DSL контрактов: блоки IF Formal.check (ObvFormal) *)
+			ObvFormal.SetImports(p.mapAlias, p.mapReal); ObvFormal.Proc(pr, body, TRUE);
+			IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
+		END;
 		IF p.Ok() THEN
 			ObvCpLower.LowerProc(pr, body, msg, line, col);
 			IF msg # NIL THEN p.FailS(msg^, line, col) END
@@ -1381,6 +1385,7 @@ MODULE ObvO7Parse;
 		END;
 		name := p.ExpectIdent(); p.Need(S.semicolon);
 		NEW(m); m.name := name.s; A.SetPos(m, start.line, start.col);
+		ObvFormal.Reset;
 		m.imports := A.NewNames(); m.consts := A.NewList(); m.types := A.NewList(); m.vars := A.NewList();
 		m.procs := A.NewList(); m.body := A.NewList(); m.annotations := A.NewList();
 		pending := A.NewList();
@@ -1423,6 +1428,9 @@ MODULE ObvO7Parse;
 		p.Need(S.period);
 		IF p.Ok() & ~p.At(S.eof) & ~cpDialect THEN p.Error("unexpected token after module end") END;	(* CP: текст после END M. не читается *)
 		m.importAliases := p.mapAlias; m.importReals := p.mapReal; m.isDefinition := p.isDef;
+		IF cpDialect & p.Ok() THEN
+			ObvFormal.Finish(m); IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
+		END;
 		IF cpDialect & p.Ok() THEN ObvCpLower.LowerCom(m); ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
 		RETURN m
 	END Module;

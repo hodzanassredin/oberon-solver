@@ -1,0 +1,199 @@
+{
+ "file": "examples/formal/Constructs.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 11,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 12,
+   "col": 11,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 11,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Max",
+   "status": "proved",
+   "line": 12,
+   "col": 11,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Inc",
+   "status": "proved",
+   "line": 22,
+   "col": 4,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CountDown",
+   "status": "proved",
+   "line": 32,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CountDown",
+   "status": "proved",
+   "line": 32,
+   "col": 62,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CountDown",
+   "status": "proved",
+   "line": 32,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CountDown",
+   "status": "proved",
+   "line": 32,
+   "col": 62,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CountDown",
+   "status": "proved",
+   "line": 35,
+   "col": 10,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 46,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 47,
+   "col": 17,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 48,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 50,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 46,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 47,
+   "col": 17,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 48,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 52,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SumTo",
+   "status": "proved",
+   "line": 74,
+   "col": 52,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "SumTo",
+   "status": "proved",
+   "line": 74,
+   "col": 69,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "SumTo",
+   "status": "proved",
+   "line": 75,
+   "col": 20,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "SumTo",
+   "status": "proved",
+   "line": 74,
+   "col": 52,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "SumTo",
+   "status": "proved",
+   "line": 74,
+   "col": 69,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "SumTo",
+   "status": "proved",
+   "line": 71,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Tri",
+   "status": "proved",
+   "line": 56,
+   "col": 32,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Tri",
+   "status": "proved",
+   "line": 56,
+   "col": 32,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "TriStep",
+   "status": "proved",
+   "line": 63,
+   "col": 1,
+   "label": "lemma"
+  }
+ ],
+ "errors": []
+}

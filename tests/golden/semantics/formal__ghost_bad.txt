@@ -1,0 +1,1 @@
+11:3: error: Formal: ghost variable x0 is used by program code (outside IF Formal.check)

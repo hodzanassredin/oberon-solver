@@ -5461,6 +5461,16 @@ MODULE ObvVc;
 			v.CheckAssignmentInvariants(st, s.target);
 			RETURN One(st)
 		| s: A.Assert DO
+			IF s.ghost & (s.tag # NIL) & (s.tag^ = "check") THEN
+				(* экземпляр леммы (вызов леммы в IF Formal.check, ObvFormal): лемма — отдельное обязательство, от которого
+					зависят все обязательства модуля (AddLemmaFacts); экземпляр предполагается. --safety лемм не знает: пропуск *)
+				IF ~v.safety THEN
+					c := Cx(FALSE); c.allowSpec := TRUE; c.spec := TRUE;
+					term := RequireBool(v.Eval(s.cond, st.env, st.asm, c), s.cond);
+					IF Ok() THEN st.asm.Add(term) END
+				END;
+				RETURN One(st)
+			END;
 			ObvRoles.AssertRole(s, role, err);
 			(* --safety: каждый ASSERT — проверка времени выполнения, и помеченный как инвариант цикла *)
 			IF (err # NIL) & ~v.safety THEN IF T.Ok() THEN T.SetErr(err) END; RETURN One(st) END;

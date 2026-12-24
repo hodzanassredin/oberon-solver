@@ -1,0 +1,52 @@
+#!/bin/sh
+# Пилот внутреннего DSL контрактов Formal (docs/discussion/formal-module.md): компилятор BlackBox принимает
+# examples/formal/*.cp как обычные модули; при Formal.check = FALSE блоки IF Formal.check — мёртвый код;
+# при check = TRUE контракты проверяются во время выполнения.
+#
+#   scripts/formal_compile.sh      # нужен мир BlackBox (bin/obv setup); всё — в копии .work/bb, BB64LIN не меняется
+#
+# Шаги: (1) компиляция Formal и примеров с check = FALSE, запуск FormalRun.Do; (2) размер кода FormalSortPerm
+# совпадает с копией, из которой блоки IF Formal.check вырезаны (код не порождается); (3) check = TRUE —
+# перекомпиляция и запуск FormalRun.Do (контракты проверяются, трапа нет).
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="${OBV_WORK:-$ROOT/.work/bb}"
+[ -x "$WORK/blackboxInt" ] || { echo "formal_compile: нет $WORK/blackboxInt — bin/obv setup" >&2; exit 2; }
+E="$ROOT/examples/formal"
+mkdir -p "$WORK/Formal/Mod" "$WORK/Formal/Code" "$WORK/Formal/Sym" "$WORK/Fstrip/Mod" "$WORK/Fstrip/Code" "$WORK/Fstrip/Sym"
+rc=0
+bb() { ( cd "$WORK" && printf '%s\nKernel.Quit(0)\n' "$1" | ./blackboxInt 2>&1 ); }
+compile() {
+	out="$(bb "DevCompiler.CompileThis $1")"
+	printf '%s\n' "$out" | grep -E '^compiling|error|not found|detected' | sed 's/^/  /'
+	if printf '%s\n' "$out" | grep -qiE ': error|errors? detected|not found|incompatible'; then rc=1; fi
+}
+setup() {	# $1 = FALSE | TRUE
+	sed "s/check\* = FALSE;/check* = $1;/" "$E/Formal.cp" >"$WORK/System/Mod/Formal.cp"
+	cp "$E/SortPerm.cp" "$WORK/Formal/Mod/SortPerm.cp"; cp "$E/SortPermBad.cp" "$WORK/Formal/Mod/SortPermBad.cp"
+	cp "$E/Constructs.cp" "$WORK/Formal/Mod/Constructs.cp"; cp "$E/GhostBad.cp" "$WORK/Formal/Mod/GhostBad.cp"
+	cp "$E/Run.cp" "$WORK/Formal/Mod/Run.cp"
+}
+MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalRun"
+
+echo "== check = FALSE"
+setup FALSE; compile "$MODS"
+bb "FormalRun.Do" | grep -v '^$' | sed 's/^/  run: /'
+
+echo "== dead code: FormalSortPerm vs copy without IF Formal.check blocks and without IMPORT Formal"
+# блок без вложенных END: IF Formal.check THEN ... END[;] (perl: многострочно, нежадно)
+perl -0pe 's/IF Formal\.check THEN.*?END;?//gs; s/IMPORT Formal;//; s/: Formal\.GInt/: INTEGER/g; s/FormalSortPerm/FstripSortPerm/g' \
+	"$E/SortPerm.cp" >"$WORK/Fstrip/Mod/SortPerm.cp"
+if grep -qE 'Formal\.(Requires|Ensures|Invariant|Decreases|AnyInt)\(|Formal\.(Pure|Lemma);' "$WORK/Fstrip/Mod/SortPerm.cp"; then echo "  strip failed"; rc=1; fi
+compile FstripSortPerm
+size() { bb "DevCompiler.CompileThis $1" | sed -n "s/^compiling \"$1\" *\([0-9]*\) *\([0-9]*\).*/\1 \2/p"; }
+a="$(size FormalSortPerm)"; b="$(size FstripSortPerm)"
+echo "  code/data bytes: FormalSortPerm $a, without blocks $b"
+[ -n "$a" ] && [ "$a" = "$b" ] && echo "  same code size: IF Formal.check generates no code" || { echo "  DIFFERENT"; rc=1; }
+
+echo "== check = TRUE (run-time contracts)"
+setup TRUE; compile "$MODS"
+out="$(bb "FormalRun.Do")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run: /'
+printf '%s\n' "$out" | grep -q 'TRAP' && rc=1
+setup FALSE; compile "$MODS" >/dev/null
+exit $rc
