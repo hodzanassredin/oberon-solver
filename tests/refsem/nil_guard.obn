@@ -1,0 +1,12 @@
+MODULE NilGuard;
+(* Kutter O5.M.6: охрана p(T) при p = NIL — RunTimeError (NIL As T = undef). *)
+TYPE P* = POINTER TO R; R* = RECORD x*: INTEGER END;
+
+PROCEDURE G*;
+  VAR p, q: P;
+BEGIN
+  p := NIL;
+  q := p(P)
+END G;
+
+END NilGuard.

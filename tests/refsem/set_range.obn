@@ -1,0 +1,9 @@
+MODULE SetRange;
+(* INCL/IN вне 0..31 (Oberon-07: элемент множества 0..MAX(SET)). *)
+PROCEDURE F*(i: INTEGER);
+  VAR s: SET;
+BEGIN
+  s := {}; INCL(s, i)
+END F;
+
+END SetRange.

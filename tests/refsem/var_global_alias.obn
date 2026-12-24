@@ -1,0 +1,18 @@
+MODULE VarGlobalAlias;
+(* Naumann 2001, rule (call): VAR-аргумент не должен совпадать с глобалом, который меняет вызываемая процедура. *)
+VAR g*: INTEGER;
+
+PROCEDURE P*(VAR x: INTEGER);
+(*@ ensures: (g = 1) & (x = 2) *)
+BEGIN
+  g := 1; x := 2
+END P;
+
+PROCEDURE Q*;
+BEGIN
+  P(g);
+  ASSERT(g = 1);
+  ASSERT(FALSE)  (* достижимо в реальности? нет: g = 2, первый ASSERT падает; но вывод ложен *)
+END Q;
+
+END VarGlobalAlias.

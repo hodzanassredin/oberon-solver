@@ -1,0 +1,9 @@
+MODULE CharChr;
+(* CHR(x) вне 0..255 *)
+PROCEDURE F*(i: INTEGER);
+  VAR c: CHAR;
+BEGIN
+  c := CHR(i)
+END F;
+
+END CharChr.

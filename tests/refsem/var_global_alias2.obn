@@ -1,0 +1,16 @@
+MODULE VarGlobalAlias2;
+(* Как var_global_alias, но без контракта у P (вызов раскрывается/хавочится). *)
+VAR g*: INTEGER;
+
+PROCEDURE P*(VAR x: INTEGER);
+BEGIN
+  g := 1; x := 2
+END P;
+
+PROCEDURE Q*;
+BEGIN
+  P(g);
+  ASSERT(g = 1)
+END Q;
+
+END VarGlobalAlias2.

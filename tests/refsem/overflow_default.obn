@@ -1,0 +1,10 @@
+MODULE OverflowDefault;
+(* Kutter O2.D.7: переполнение +,-,* — RunTimeError. *)
+PROCEDURE F*(x: INTEGER): INTEGER;
+(*@ requires: x > 0
+    ensures: result > x *)
+BEGIN
+  RETURN x + 1
+END F;
+
+END OverflowDefault.

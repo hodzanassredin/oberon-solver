@@ -1,0 +1,11 @@
+MODULE DivModNeg;
+(* Oberon-07: x = (x DIV y)*y + x MOD y, 0 <= x MOD y < y при y > 0 (floor). *)
+PROCEDURE T*;
+  VAR a, b: INTEGER;
+BEGIN
+  a := -7; b := 2;
+  ASSERT(a DIV b = -4);
+  ASSERT(a MOD b = 1)
+END T;
+
+END DivModNeg.

@@ -1,0 +1,8 @@
+MODULE NegMin;
+(* Kutter O2.M.5: унарный минус с проверкой диапазона; -MIN(INTEGER) — RunTimeError. *)
+PROCEDURE F*(x: INTEGER): INTEGER;
+BEGIN
+  RETURN -x
+END F;
+
+END NegMin.

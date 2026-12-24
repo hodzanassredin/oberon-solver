@@ -1,0 +1,10 @@
+MODULE ForMaxInt;
+(* FOR до MAX(INTEGER): последний шаг v := v + 1 переполняется. *)
+PROCEDURE F*;
+  VAR i, s: INTEGER;
+BEGIN
+  s := 0;
+  FOR i := 2147483646 TO 2147483647 DO s := 1 END
+END F;
+
+END ForMaxInt.

@@ -1,0 +1,8 @@
+MODULE CaseNoMatch;
+(* Kutter O2.M.14: CASE без подходящей метки и без ELSE — RunTimeError. *)
+PROCEDURE C*(i: INTEGER);
+BEGIN
+  CASE i OF 0: | 1: END
+END C;
+
+END CaseNoMatch.

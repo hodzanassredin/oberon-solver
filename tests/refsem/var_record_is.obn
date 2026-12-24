@@ -1,0 +1,17 @@
+MODULE VarRecordIs;
+(* Kutter&Pierantonio O5.M.7: r IS T проверяет ДИНАМИЧЕСКИЙ тип; у VAR-параметра записи он может быть расширением. *)
+TYPE Base* = RECORD x*: INTEGER END;
+  Ext* = RECORD (Base) y*: INTEGER END;
+
+PROCEDURE P*(VAR r: Base);
+BEGIN
+  IF r IS Ext THEN ASSERT(FALSE) END
+END P;
+
+PROCEDURE Caller*;
+  VAR e: Ext;
+BEGIN
+  P(e)
+END Caller;
+
+END VarRecordIs.
