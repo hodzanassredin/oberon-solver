@@ -91,7 +91,8 @@ MODULE ObvVc;
 			candKey: Str;	(** candidate_key (Houdini), NIL — нет *)
 			candKeep: BOOLEAN;	(** candidate_keep: обязательство угаданного варианта *)
 			candidate-: BOOLEAN;	(** UNKNOWN с моделью только через абстракцию (_solve_with_abstractions) *)
-			reason-: Str	(** причина UNKNOWN (для отчёта --safety) *)
+			reason-: Str;	(** причина UNKNOWN (для отчёта --safety) *)
+			prover-: Str	(** 10.1: "lean" — доказано ядром Lean (а не Z3); NIL — обычный путь *)
 		END;
 
 		Input* = POINTER TO RECORD	(** input_values: входы процедуры для контрпримера *)
@@ -124,7 +125,8 @@ MODULE ObvVc;
 			tagEntry-: Str;
 			named-: Map;	(** spec_named_terms: канонический терм -> ObvSmtFol.Named (M7) *)
 			specDefs-: A.List;	(** spec_definitions: ObvFol.Definition помощников; пусто — перевод не удался *)
-			noBuilder-: BOOLEAN	(** отчёт verify_invariant_strengthening: в Python без builder (certify: «no SMT query recorded») *)
+			noBuilder-: BOOLEAN;	(** отчёт verify_invariant_strengthening: в Python без builder (certify: «no SMT query recorded») *)
+			lemma-: Sm.Lemma	(** отчёт леммы (10.1): обязательство «lemma» — формула леммы; NIL — нет *)
 		END;
 
 		Result* = POINTER TO RECORD
@@ -166,10 +168,13 @@ MODULE ObvVc;
 			hMemo: Map;	(* "строка:колонка" -> HMemo *)
 			named: Map;	(* spec_named_terms *)
 			namedOn: BOOLEAN;	(* spec_named_enabled *)
-			specDefs: A.List
+			specDefs: A.List;
+			lemmaLimit: INTEGER;	(* 10.1: сколько первых лемм модуля предполагать (-1 — все, 0 — ни одной) *)
+			lemmaTerms: Names	(* формулы лемм в этом построителе, NIL — ещё не вычислены *)
 		END;
 
 		BDecls = POINTER TO RECORD (SF.Decls) b: S.SmtBuilder END;
+		RecCall = POINTER TO RECORD call: A.CallExpr; conds: A.List; pos: Names END;	(* 10.2: conds — A.Expr, pos — "+"/"-" *)
 
 		Ctx = POINTER TO RECORD
 			emit, spec, inOld, allowSpec: BOOLEAN;
@@ -194,6 +199,7 @@ MODULE ObvVc;
 		gUnroll: INTEGER;
 		gSolver: S.Solver;
 		gKeepGoing: BOOLEAN;
+		gMeasures: Map;	(* 10.2: имя define-fun-rec sf_F -> терм меры над его параметрами (для Lean) *)
 		(* --budget / --deadline (--safety): бюджет времени процедуры, мс (0 — нет), и срок модуля (Services.Ticks,
 			0 — нет). Исчерпан — процедура SKIPPED (построение условий) или оставшиеся обязательства unknown (решение,
 			ObvCli.SolveReport): модуль даёт частичный итог вместо внешнего тайм-аута *)
@@ -231,6 +237,11 @@ MODULE ObvVc;
 	BEGIN
 		o.status := st; o.candidate := candidate; o.reason := reason
 	END SetResult;
+
+	PROCEDURE (o: Obligation) SetProver* (p: Str), NEW;
+	BEGIN
+		o.prover := p
+	END SetProver;
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -745,6 +756,8 @@ MODULE ObvVc;
 		END
 	END SiteLabel;
 
+	PROCEDURE^ (v: Verifier) AddLemmaFacts (asm: Names), NEW;
+
 	PROCEDURE (v: Verifier) AddObligation (line, col: INTEGER; asm: Names; goal, label: Str), NEW;
 		VAR o: Obligation;
 	BEGIN
@@ -753,6 +766,7 @@ MODULE ObvVc;
 		v.SiteLabel(o, line, col, label);
 		o.label := label; o.proc := v.root.name; o.goal := goal; o.line := line; o.col := col;
 		o.asm := v.RelevantFacts(asm, goal); AddAll(o.asm, asm);
+		v.AddLemmaFacts(o.asm);
 		v.obligations.Add(o);
 		IF v.safety & ~v.noAssume THEN asm.Add(goal) END	(* assert-then-assume: проверка, которая не прошла, — ловушка *)
 	END AddObligation;
@@ -2854,6 +2868,119 @@ MODULE ObvVc;
 		END
 	END RecordNamed;
 
+	PROCEDURE (v: Verifier) EvalIte (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* ITE(c, a, b) спецификаций (10.2): (ite c a b) *)
+		VAR cond: Str; a, b: Value; bl: Builder;
+	BEGIN
+		cond := RequireBool(v.Eval(e.args.Get(0)(A.Expr), env, asm, c), e.args.Get(0)(A.Expr));
+		a := v.Eval(e.args.Get(1)(A.Expr), env, asm, c); b := v.Eval(e.args.Get(2)(A.Expr), env, asm, c);
+		IF ~Ok() THEN RETURN Dummy() END;
+		IF ~(a IS Scalar) OR ~(b IS Scalar) OR (Kind(a) # Kind(b)) OR ~((Kind(a) = T.int) OR (Kind(a) = T.bool)) THEN
+			Fail("ITE branches must both be INTEGER or both BOOLEAN", e.line, e.col); RETURN Dummy()
+		END;
+		bl := ObvStr.NewBuilder(); bl.Add("(ite "); bl.AddStr(cond); bl.Char(" "); bl.AddStr(TermOf(a)); bl.Char(" "); bl.AddStr(TermOf(b));
+		bl.Char(")");
+		RETURN NewScalar(bl.Done(), a.type)
+	END EvalIte;
+
+	PROCEDURE (v: Verifier) EvalRecSpec (fn: C.SpecFunction; vals: A.List; e: A.CallExpr): Value, NEW;
+	(* 10.2: рекурсивная спецификационная функция — define-fun-rec sf_F; её мера проверяется отдельным отчётом F
+		(MeasureReport), а обязательства, опирающиеся на F, зависят от него (ApplyHelperDependencies) *)
+		VAR fname, sym, body, mt: Str; fnames, fsorts, scratch, args: Names; env: Map; i: INTEGER; prm: T.Param; c: Ctx;
+			r, val: Value; b: Builder;
+	BEGIN
+		IF v.safety THEN Unsup("recursive specification functions in --safety mode", e.line); RETURN Dummy() END;
+		fname := Cat("sf_", fn.name^, "", "", "");
+		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
+		IF v.b.Fun(fname^) = NIL THEN
+			fnames := A.NewNames(); fsorts := A.NewNames(); env := ObvMap.New();
+			FOR i := 0 TO fn.params.len - 1 DO
+				prm := fn.params.Get(i)(T.Param);
+				sym := Cat("sf_", fn.name^, "_", prm.name^, "");
+				fnames.Add(sym); fsorts.Add(Sort(prm.type));
+				IF prm.type IS T.Array THEN
+					fnames.Add(Cat(sym^, "_len", "", "", "")); fsorts.Add(New("Int"));
+					env.Put(prm.name^, NewArr(sym, Cat(sym^, "_len", "", "", ""), prm.type))
+				ELSE env.Put(prm.name^, NewScalar(sym, prm.type))
+				END
+			END;
+			v.b.SetFun(fname^, fnames, fsorts, Sort(fn.ret), New("0"));	(* имя видно рекурсивным вызовам тела *)
+			scratch := A.NewNames();
+			r := v.Eval(fn.body, env, scratch, c);
+			IF ~Ok() THEN RETURN Dummy() END;
+			IF ~(r IS Scalar) OR ~ValueMatches(fn.ret, r) THEN Fail("specification function returned an unexpected type", e.line, e.col); RETURN Dummy() END;
+			IF scratch.len > 0 THEN Fail("recursive specification function body is too complex (needs auxiliary facts)", fn.line, fn.col); RETURN Dummy() END;
+			body := TermOf(r);
+			v.b.SetFun(fname^, fnames, fsorts, Sort(fn.ret), body);
+			IF fn.measure # NIL THEN
+				r := v.Eval(fn.measure, env, scratch, c);
+				IF Ok() & (r IS Scalar) & (scratch.len = 0) THEN mt := TermOf(r); F.PutS(gMeasures, fname^, mt) END;
+				IF ~Ok() THEN RETURN Dummy() END
+			END
+		END;
+		args := A.NewNames();
+		FOR i := 0 TO fn.params.len - 1 DO
+			val := vals.Get(i)(Value);
+			IF val IS ArrVal THEN args.Add(val(ArrVal).term); args.Add(val(ArrVal).length) ELSE args.Add(TermOf(val)) END
+		END;
+		b := ObvStr.NewBuilder(); b.Char("("); b.AddStr(fname);
+		FOR i := 0 TO args.len - 1 DO b.Char(" "); b.AddStr(args.Get(i)) END;
+		b.Char(")");
+		RETURN NewScalar(b.Done(), fn.ret)
+	END EvalRecSpec;
+
+	PROCEDURE MeasureOf* (IN fname: ARRAY OF CHAR): Str;
+	(** терм меры define-fun-rec fname над его параметрами; NIL — нет *)
+	BEGIN
+		IF gMeasures = NIL THEN RETURN NIL END;
+		RETURN F.GetS(gMeasures, fname)
+	END MeasureOf;
+
+	PROCEDURE (v: Verifier) LemmaTerm (lm: Sm.Lemma): Str, NEW;
+	(* 10.1: формула леммы — (forall ((lm_L_x Int) (lm_L_a (Array Int Int)) (lm_L_a_len Int)) (=> длины>=0 тело)) *)
+		VAR env: Map; i: INTEGER; prm: T.Param; sym, body: Str; binders, guard: Builder; guards, scratch: Names; c: Ctx; r: Value;
+			b: Builder;
+	BEGIN
+		env := ObvMap.New(); binders := ObvStr.NewBuilder(); guards := A.NewNames();
+		FOR i := 0 TO lm.params.len - 1 DO
+			prm := lm.params.Get(i)(T.Param);
+			sym := Cat("lm_", lm.name^, "_", prm.name^, "");
+			binders.Add(" ("); binders.AddStr(sym); binders.Char(" "); binders.AddStr(Sort(prm.type)); binders.Char(")");
+			IF prm.type IS T.Array THEN
+				binders.Add(" ("); binders.AddStr(sym); binders.Add("_len Int)");
+				guards.Add(Cat("(<= 0 ", sym^, "_len)", "", ""));
+				env.Put(prm.name^, NewArr(sym, Cat(sym^, "_len", "", "", ""), prm.type))
+			ELSE env.Put(prm.name^, NewScalar(sym, prm.type))
+			END
+		END;
+		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
+		scratch := A.NewNames();
+		body := RequireBool(v.Eval(lm.body, env, scratch, c), lm.body);
+		IF ~Ok() THEN RETURN New("true") END;
+		IF scratch.len > 0 THEN Fail("lemma is too complex to state as one formula (needs auxiliary facts)", lm.line, 1); RETURN New("true") END;
+		IF guards.len > 0 THEN body := Cat("(=> ", S.And(guards)^, " ", body^, ")") END;
+		IF lm.params.len = 0 THEN RETURN body END;
+		b := ObvStr.NewBuilder(); b.Add("(forall ("); b.AddStr(ObvStr.Sub(binders.Done()^, 1, binders.len - 1)); b.Add(") "); b.AddStr(body);
+		b.Char(")");
+		RETURN b.Done()
+	END LemmaTerm;
+
+	PROCEDURE (v: Verifier) AddLemmaFacts (asm: Names), NEW;
+	(* 10.1: доказанные (или ещё нет — тогда зависимость снимет вердикт) леммы модуля — предположения *)
+		VAR n, i: INTEGER; lm: Sm.Lemma;
+	BEGIN
+		IF v.safety OR (v.m.lemmas = NIL) OR (v.m.lemmas.len = 0) OR (v.lemmaLimit = 0) THEN RETURN END;
+		n := v.m.lemmas.len; IF (v.lemmaLimit > 0) & (v.lemmaLimit < n) THEN n := v.lemmaLimit END;
+		IF v.lemmaTerms = NIL THEN
+			v.lemmaTerms := A.NewNames();
+			FOR i := 0 TO n - 1 DO v.lemmaTerms.Add(v.LemmaTerm(v.m.lemmas.Get(i)(Sm.Lemma))) END
+		END;
+		FOR i := 0 TO n - 1 DO
+			lm := v.m.lemmas.Get(i)(Sm.Lemma);
+			asm.Add(v.lemmaTerms.Get(i)); v.helpersUsed.Put(lm.name^, NIL)
+		END
+	END AddLemmaFacts;
+
 	PROCEDURE (v: Verifier) EvalSpecFunction (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 	(* eval_spec_function: подстановка тела (явного или выведенного) или define-fun-rec *)
 		VAR fn: C.SpecFunction; x: ANYPTR; i: INTEGER; prm: T.Param; val, res: Value; vals: A.List; bodyEnv: Map;
@@ -2863,10 +2990,10 @@ MODULE ObvVc;
 		IF x = NIL THEN Fail("undefined specification function", e.line, e.col); RETURN Dummy() END;
 		fn := x(C.SpecFunction);
 		IF e.args.len # fn.params.len THEN Fail("specification function: wrong number of arguments", e.line, e.col); RETURN Dummy() END;
-		IF v.specStack.Index(fn.name^) >= 0 THEN
+		IF ~fn.recursive & (v.specStack.Index(fn.name^) >= 0) THEN
 			Fail("recursive specification function is not supported", e.line, e.col); RETURN Dummy()
 		END;
-		IF fn.kind^ = "helper" THEN v.helpersUsed.Put(fn.name^, NIL) END;
+		IF (fn.kind^ = "helper") OR fn.recursive THEN v.helpersUsed.Put(fn.name^, NIL) END;
 		vals := A.NewList(); bodyEnv := ObvMap.New();
 		FOR i := 0 TO fn.params.len - 1 DO
 			prm := fn.params.Get(i)(T.Param); arg := e.args.Get(i)(A.Expr);
@@ -2878,6 +3005,7 @@ MODULE ObvVc;
 			vals.Add(val); bodyEnv.Put(prm.name^, val)
 		END;
 		IF fn.body = NIL THEN RETURN v.EvalDerivedLoop(fn, bodyEnv, vals, e) END;
+		IF fn.recursive THEN RETURN v.EvalRecSpec(fn, vals, e) END;
 		v.specStack.Add(fn.name);
 		bc := Cx(FALSE); bc.spec := TRUE; bc.allowSpec := TRUE; bc.consts := v.m.constants;
 		res := v.Eval(fn.body, bodyEnv, asm, bc);
@@ -3609,6 +3737,7 @@ MODULE ObvVc;
 				IF ~Ok() THEN RETURN Dummy() END;
 				RETURN v.Builtin(e, args, asm, c.emit)
 			END;
+			IF (name^ = "ITE") & c.spec & ~v.m.specFunctions.Has(name^) & (e.args.len = 3) THEN RETURN v.EvalIte(e, env, asm, c) END;
 			IF v.m.specFunctions.Has(name^) & (c.allowSpec OR v.m.helperProcs.Has(name^)) THEN
 				RETURN v.EvalSpecFunction(e, env, asm, c)
 			END;
@@ -6628,7 +6757,7 @@ MODULE ObvVc;
 		(* spec_named_terms и spec_function_definitions *)
 		v.named := ObvMap.New();
 		v.specDefs := ObvSpecFol.Definitions(m.specFunctions, m.constants);
-		v.namedOn := v.specDefs # NIL;
+		v.namedOn := v.specDefs # NIL; v.lemmaLimit := -1; v.lemmaTerms := NIL;
 		IF ~v.namedOn THEN v.specDefs := A.NewList() END;
 		IF layout.hasHeap THEN
 			v.heapTop := v.b.Declare(Cat(p.name^, "_heap_top", "", "", "")^, "Int");
@@ -6954,13 +7083,119 @@ MODULE ObvVc;
 		END
 	END Strengthening;
 
+	PROCEDURE CollectRecCalls (e: A.Expr; name: Str; conds: A.List; pos: Names; out: A.List);
+	(* рекурсивные вызовы name с условиями пути: ITE, правая часть &, OR, -> *)
+		VAR i: INTEGER; rc: RecCall; c2: A.List; p2: Names;
+
+		PROCEDURE With (x: A.Expr; IN sign: ARRAY OF CHAR);
+		BEGIN
+			c2 := conds.Copy(); p2 := A.NewNames(); FOR i := 0 TO pos.len - 1 DO p2.Add(pos.Get(i)) END;
+			c2.Add(x); p2.Add(New(sign))
+		END With;
+
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = name^) THEN
+				NEW(rc); rc.call := e; rc.conds := conds; rc.pos := pos; out.Add(rc)
+			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & (e.args.len = 3) THEN
+				CollectRecCalls(e.args.Get(0)(A.Expr), name, conds, pos, out);
+				With(e.args.Get(0)(A.Expr), "+"); CollectRecCalls(e.args.Get(1)(A.Expr), name, c2, p2, out);
+				With(e.args.Get(0)(A.Expr), "-"); CollectRecCalls(e.args.Get(2)(A.Expr), name, c2, p2, out)
+			ELSE
+				FOR i := 0 TO e.args.len - 1 DO CollectRecCalls(e.args.Get(i)(A.Expr), name, conds, pos, out) END
+			END
+		| e: A.BinOp DO
+			CollectRecCalls(e.left, name, conds, pos, out);
+			IF (e.op^ = "&") OR (e.op^ = "->") THEN With(e.left, "+"); CollectRecCalls(e.right, name, c2, p2, out)
+			ELSIF (e.op^ = "|") OR (e.op^ = "OR") THEN With(e.left, "-"); CollectRecCalls(e.right, name, c2, p2, out)
+			ELSE CollectRecCalls(e.right, name, conds, pos, out)
+			END
+		| e: A.UnOp DO CollectRecCalls(e.operand, name, conds, pos, out)
+		| e: A.Index DO CollectRecCalls(e.base, name, conds, pos, out); CollectRecCalls(e.index, name, conds, pos, out)
+		| e: A.Field DO CollectRecCalls(e.base, name, conds, pos, out)
+		ELSE
+		END
+	END CollectRecCalls;
+
+	PROCEDURE MeasureReport (m: Sm.ModuleInfo; fn: C.SpecFunction; overflow: BOOLEAN; res: Result);
+	(* 10.2: отчёт F — для каждого рекурсивного вызова F(args) под условиями пути: 0 <= мера(params) и
+		мера(args) < мера(params). Пока не доказано, define-fun-rec F может быть противоречивым — обязательства,
+		опирающиеся на F, снимаются до unknown (ApplyHelperDependencies) *)
+		VAR p: C.ProcInfo; v: Verifier; env, argEnv: Map; asm, asm2: Names; i, j: INTEGER; prm: T.Param; c: Ctx; mt, mc, t, sym: Str;
+			calls: A.List; rc: RecCall; x: A.Expr;
+	BEGIN
+		p := C.NewProcInfo(fn.name, fn.line, fn.col); p.consts := m.constants; p.types := m.types;
+		v := NewVerifier(m, p, overflow, NIL); v.lemmaLimit := 0;
+		env := ObvMap.New(); asm := A.NewNames();
+		FOR i := 0 TO fn.params.len - 1 DO	(* без фактов диапазона: define-fun-rec задана на всех Int, массивах и длинах *)
+			prm := fn.params.Get(i)(T.Param); sym := v.b.Declare(Cat(fn.name^, "_", prm.name^, "", "")^, Sort(prm.type)^);
+			IF prm.type IS T.Array THEN env.Put(prm.name^, NewArr(sym, v.b.Declare(Cat(sym^, "_len", "", "", "")^, "Int"), prm.type))
+			ELSE env.Put(prm.name^, NewScalar(sym, prm.type))
+			END
+		END;
+		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := m.constants;
+		mt := RequireInt(v.Eval(fn.measure, env, asm, c), fn.measure); IF ~Ok() THEN RETURN END;
+		calls := A.NewList(); CollectRecCalls(fn.body, fn.name, A.NewList(), A.NewNames(), calls);
+		FOR i := 0 TO calls.len - 1 DO
+			rc := calls.Get(i)(RecCall);
+			asm2 := A.NewNames(); AddAll(asm2, asm);
+			FOR j := 0 TO rc.conds.len - 1 DO
+				x := rc.conds.Get(j)(A.Expr);
+				t := RequireBool(v.Eval(x, env, asm2, c), x); IF ~Ok() THEN RETURN END;
+				IF rc.pos.Get(j)^ = "-" THEN t := S.Not(t) END;
+				asm2.Add(t)
+			END;
+			v.AddObligation(rc.call.line, rc.call.col, asm2, Cat("(<= 0 ", mt^, ")", "", ""), New("definition measure non-negative"));
+			argEnv := ObvMap.New();
+			FOR j := 0 TO fn.params.len - 1 DO
+				prm := fn.params.Get(j)(T.Param);
+				argEnv.Put(prm.name^, v.Eval(rc.call.args.Get(j)(A.Expr), env, asm2, c))
+			END;
+			IF ~Ok() THEN RETURN END;
+			mc := RequireInt(v.Eval(fn.measure, argEnv, asm2, c), fn.measure); IF ~Ok() THEN RETURN END;
+			v.AddObligation(rc.call.line, rc.call.col, asm2, Cat("(< ", mc^, " ", mt^, ")"), New("definition measure decreases"))
+		END;
+		IF Ok() THEN res.reports.Add(NewReport(fn.name, FALSE, v)) END
+	END MeasureReport;
+
+	PROCEDURE LemmaReports (m: Sm.ModuleInfo; overflow: BOOLEAN; res: Result);
+	(* 10.1: отчёт на лемму; лемма k предполагает только леммы 0..k-1 *)
+		VAR k: INTEGER; lm: Sm.Lemma; p: C.ProcInfo; v: Verifier; r: Report; term: Str;
+	BEGIN
+		IF m.lemmas = NIL THEN RETURN END;
+		FOR k := 0 TO m.lemmas.len - 1 DO
+			lm := m.lemmas.Get(k)(Sm.Lemma);
+			p := C.NewProcInfo(lm.name, lm.line, 1); p.consts := m.constants; p.types := m.types;
+			v := NewVerifier(m, p, overflow, NIL); v.lemmaLimit := k;
+			term := v.LemmaTerm(lm); IF ~Ok() THEN RETURN END;
+			v.AddObligation(lm.line, 1, A.NewNames(), term, New("lemma"));
+			IF ~Ok() THEN RETURN END;
+			r := NewReport(lm.name, FALSE, v); r.lemma := lm; res.reports.Add(r)
+		END
+	END LemmaReports;
+
+	PROCEDURE DependencyNames (m: Sm.ModuleInfo): Map;
+	(* помощники, рекурсивные спецификационные функции (10.2) и леммы (10.1): их непроверенность снимает вердикты *)
+		VAR names: Map; i: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT;
+	BEGIN
+		names := C.NewSet(); C.InclKeys(names, m.helperProcs);
+		FOR i := 0 TO m.specFunctions.Slots() - 1 DO
+			IF m.specFunctions.At(i, k, x, n) & x(C.SpecFunction).recursive THEN names.Put(k^, NIL) END
+		END;
+		IF m.lemmas # NIL THEN FOR i := 0 TO m.lemmas.len - 1 DO names.Put(m.lemmas.Get(i)(Sm.Lemma).name^, NIL) END END;
+		RETURN names
+	END DependencyNames;
+
 	PROCEDURE ApplyHelperDependencies* (m: Sm.ModuleInfo; res: Result);
 	(** _apply_helper_dependencies после решателя: доказанные обязательства процедур,
 		опирающихся на непроверенный помощник, становятся unknown (транзитивно). *)
-		VAR bad: Map; names: Names; i, j, k: INTEGER; rep: Report; o: Obligation; changed, dep: BOOLEAN;
+		VAR bad, dn: Map; names: Names; i, j, k: INTEGER; rep: Report; o: Obligation; changed, dep: BOOLEAN;
 	BEGIN
-		IF m.helperProcs.Count() = 0 THEN RETURN END;
-		bad := ObvMap.New(); names := C.Keys(m.helperProcs);
+		dn := DependencyNames(m);
+		IF dn.Count() = 0 THEN RETURN END;
+		bad := ObvMap.New(); names := C.Keys(dn);
 		FOR i := 0 TO names.len - 1 DO
 			FOR j := 0 TO res.reports.len - 1 DO
 				rep := res.reports.Get(j)(Report);
@@ -6987,7 +7222,7 @@ MODULE ObvVc;
 						o := rep.obligations.Get(k)(Obligation);
 						IF o.status = S.proved THEN o.status := S.unknown; o.helperDep := TRUE END
 					END;
-					IF m.helperProcs.Has(rep.procName^) & ~bad.Has(rep.procName^) THEN
+					IF dn.Has(rep.procName^) & ~bad.Has(rep.procName^) THEN
 						bad.Put(rep.procName^, NIL); changed := TRUE
 					END
 				END
@@ -7110,11 +7345,21 @@ MODULE ObvVc;
 		RETURN res
 	END ComputeIrrelevant;
 
+	PROCEDURE RecursiveReports (m: Sm.ModuleInfo; overflow: BOOLEAN; res: Result);
+		VAR sorted: Names; i: INTEGER; fn: C.SpecFunction;
+	BEGIN
+		sorted := C.SortedKeys(m.specFunctions);
+		FOR i := 0 TO sorted.len - 1 DO
+			fn := m.specFunctions.Get(sorted.Get(i)^)(C.SpecFunction);
+			IF fn.recursive & Ok() THEN MeasureReport(m, fn, overflow, res) END
+		END
+	END RecursiveReports;
+
 	PROCEDURE VerifyModule* (m: Sm.ModuleInfo; overflow: BOOLEAN): Result;
 	(** verify_module без решателя: отчёты с обязательствами в порядке Python. *)
 		VAR res: Result; recs: A.List; i: INTEGER; p: C.ProcInfo; x: ANYPTR;
 	BEGIN
-		unsupported := NIL; T.SetErr(NIL);
+		unsupported := NIL; T.SetErr(NIL); gMeasures := ObvMap.New();
 		NEW(res); res.reports := A.NewList(); res.skipped := A.NewNames();
 		gSafety := FALSE; gAssumeTerm := FALSE; gHoudini := FALSE; gUnroll := 3; gSolver := NIL; gKeepGoing := cpDialect;	(* CP: неподдержанная процедура пропускается (ADR 0012) *)
 		procIds := NIL; procSigs := NIL;
@@ -7128,6 +7373,8 @@ MODULE ObvVc;
 		END;
 		IF Ok() & ((m.moduleBody.body.len > 0) OR (m.objectInvariants.len > 0)) THEN VerifyOne(m, m.moduleBody, m.moduleBody.name, NIL, TRUE, overflow, res) END;
 		IF Ok() THEN Strengthening(m, overflow, res) END;
+		IF Ok() THEN RecursiveReports(m, overflow, res) END;
+		IF Ok() THEN LemmaReports(m, overflow, res) END;
 		res.err := T.err; res.unsupported := unsupported;
 		IF res.err # NIL THEN res.reports := A.NewList() END;
 		RETURN res
@@ -7191,7 +7438,7 @@ MODULE ObvVc;
 		Решатель нужен уже здесь (Houdini, выведенные факты результата). ADR 0009. *)
 		VAR res: Result; recs: A.List; i: INTEGER; p: C.ProcInfo; x: ANYPTR;
 	BEGIN
-		unsupported := NIL; T.SetErr(NIL);
+		unsupported := NIL; T.SetErr(NIL); gMeasures := ObvMap.New();
 		NEW(res); res.reports := A.NewList(); res.skipped := A.NewNames();
 		gSafety := TRUE; gAssumeTerm := assumeTerminated; gHoudini := TRUE; gUnroll := unroll; gSolver := solver;
 		gKeepGoing := keepGoing;

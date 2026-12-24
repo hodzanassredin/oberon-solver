@@ -1,0 +1,7 @@
+MODULE M;
+(*@ function: F(x: INTEGER): INTEGER
+    definition: F(x) = ITE(F(x - 1) > 0, 1, 0)
+    measure: F(x) = x *)
+PROCEDURE P*;
+BEGIN ASSERT(TRUE) END P;
+END M.

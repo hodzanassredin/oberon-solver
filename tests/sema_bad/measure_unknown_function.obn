@@ -1,0 +1,5 @@
+MODULE M;
+(*@ measure: G(x) = x *)
+PROCEDURE P*;
+BEGIN ASSERT(TRUE) END P;
+END M.

@@ -215,6 +215,49 @@ else
 	echo "SKIP certify: cvc5 is not installed"
 fi
 
+# --- lean (TASK.md 10.1, ADR 0013): леммы ядром Lean 4 ------------------------------
+section "lean"
+# без lean: лемма и всё, что на неё опирается, — не PROVED (проверяется всегда)
+"$OBV" verify examples/lean/count_lemma.obn --no-lean >"$T/nolean.json" 2>/dev/null; rc=$?
+[ $rc -eq 1 ] || bad "lean: --no-lean exit $rc != 1"
+grep -q '"prover"' "$T/nolean.json" && bad "lean: --no-lean reports a Lean verdict"
+LEANBIN="${OBV_LEAN:-}"
+if [ -z "$LEANBIN" ]; then
+	if command -v lean >/dev/null 2>&1; then LEANBIN="$(command -v lean)"; elif [ -x "$HOME/.elan/bin/lean" ]; then LEANBIN="$HOME/.elan/bin/lean"; fi
+fi
+[ "$LEANBIN" = none ] && LEANBIN=""
+if [ -n "$LEANBIN" ]; then
+	echo "$("$LEANBIN" --version 2>/dev/null | head -1)"
+	mkdir -p "$T/lean"; lcmds=()
+	for f in examples/lean/*.obn; do
+		stem="$(basename "$f" .obn)"
+		"$OBV" verify "$f" >"$T/lean/$stem.json" 2>/dev/null
+		lcmds+=("Obv_devGolden.Match json lean:$stem $G/lean/$stem.json $T/lean/$stem.json")
+	done
+	"$OBV" run "${lcmds[@]}" >"$T/lean-match.log" 2>&1
+	grep -c '^ok ' "$T/lean-match.log" | sed 's/$/ match/'
+	if grep '^DIFF ' "$T/lean-match.log"; then fail=1; fi
+	[ "$(grep -c '^ok \|^DIFF ' "$T/lean-match.log")" -eq "${#lcmds[@]}" ] || bad "lean: Obv_devGolden.Match results"
+	# агент предлагает тактики (лемма без клаузы lean:), кэш лемм их сохраняет; второй запуск — из кэша, без агента
+	sed 's/^    lean: CountRange: .*/    *)/' examples/lean/count_lemma.obn >"$T/agent.obn"
+	tac="$(sed -n 's/^    lean: CountRange: \(.*\) \*)$/\1/p' examples/lean/count_lemma.obn)"
+	printf '%s' "$tac" >"$T/tac.txt"
+	cat >"$T/agent.sh" <<AGENT
+#!/bin/sh
+cat >/dev/null
+printf '{"lean": "%s"}\n' "\$(cat '$T/tac.txt')"
+AGENT
+	chmod +x "$T/agent.sh"
+	"$OBV" verify "$T/agent.obn" --reasons --agent-cmd "$T/agent.sh" --lean-cache "$T/lean-cache.json" >"$T/agent1.json" 2>/dev/null
+	grep -q '"reason": "lean: agent"' "$T/agent1.json" || bad "lean: agent proposal not accepted"
+	grep -q '"versions"' "$T/lean-cache.json" 2>/dev/null && grep -q '"lean": "Lean' "$T/lean-cache.json" || bad "lean: cache without Lean version"
+	"$OBV" verify "$T/agent.obn" --reasons --lean-cache "$T/lean-cache.json" >"$T/agent2.json" 2>/dev/null; rc=$?
+	grep -q '"reason": "lean: lemma cache"' "$T/agent2.json" && [ $rc -eq 0 ] || bad "lean: cached lemma not reused (rc $rc)"
+	echo "agent + cache: ok"
+else
+	echo "SKIP lean: lean is not installed (elan: ~/.elan/bin/lean)"
+fi
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

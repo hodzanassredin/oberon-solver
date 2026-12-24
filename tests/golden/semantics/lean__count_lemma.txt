@@ -1,0 +1,17 @@
+module CountLemma
+proc AllEq [exported] [entry]
+  param ls: ARRAY OF INTEGER
+  param n: INTEGER
+  result: BOOLEAN
+  local i: INTEGER
+  ensures: (result = (CountR(ls, n, 0) = LEN(ls)))
+  modifies: 
+  loop WHILE 31:3 invariants 2 decreases (LEN(ls) - i)
+    assert 34:5 loop invariant
+    ghost invariant (CountR(ls, n, 0) = (i + CountR(ls, n, i)))
+spec function CountR ghost(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): INTEGER
+  body: ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE((ls[i] = n), 1, 0) + CountR(ls, n, (i + 1))))
+  measure: (LEN(ls) - i) [recursive]
+lemma CountRange(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): BOOLEAN
+  formula: (((0 <= i) & (i <= LEN(ls))) -> ((0 <= CountR(ls, n, i)) & (CountR(ls, n, i) <= (LEN(ls) - i))))
+  lean: intro ls ls_len n i _ hi; fun_induction CountR ls ls_len n i with | case1 x h => omega | case2 x h ih => have := ih (by omega); split <;> omega

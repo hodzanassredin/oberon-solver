@@ -1,0 +1,85 @@
+{
+ "file": "examples/lean/count_lemma_sorry.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 39,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 38,
+   "col": 18,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 36,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 37,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 39,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 38,
+   "col": 18,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 37,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "AllEq",
+   "status": "unknown",
+   "line": 32,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CountR",
+   "status": "proved",
+   "line": 25,
+   "col": 77,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "CountR",
+   "status": "proved",
+   "line": 25,
+   "col": 77,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "CountRange",
+   "status": "unknown",
+   "line": 27,
+   "col": 1,
+   "label": "lemma"
+  }
+ ],
+ "errors": []
+}

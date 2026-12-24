@@ -1,0 +1,25 @@
+MODULE RecMeasureBad;
+
+(* A recursive specification function whose measure does not decrease
+   (TASK.md 10.2).  Loop(i) = Loop(i) + 1 has no solution, so Z3 could
+   derive anything from its define-fun-rec.  The verifier reports the
+   measure obligations of Loop as FAIL and every obligation that uses Loop
+   as UNKNOWN (never PROVED); obligations that do not use Loop are kept. *)
+
+(*@ function: Loop(i: INTEGER): INTEGER
+    definition: Loop(i) = Loop(i) + 1
+    measure: Loop(i) = i *)
+
+PROCEDURE UsesLoop*(x: INTEGER): INTEGER;
+(*@ ensures: result = Loop(x) *)
+BEGIN
+  RETURN x
+END UsesLoop;
+
+PROCEDURE Plain*(x: INTEGER): INTEGER;
+(*@ ensures: result = x *)
+BEGIN
+  RETURN x
+END Plain;
+
+END RecMeasureBad.

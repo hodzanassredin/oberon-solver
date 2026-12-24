@@ -177,7 +177,7 @@ MODULE ObvSemDump;
 
 	PROCEDURE Dump* (info: ObvSema.ModuleInfo; pure: PureInfo; b: Builder);
 		VAR i, j: INTEGER; key: ObvMap.Key; v: ANYPTR; x: LONGINT; alias: Str; p: C.ProcInfo; prm: T.Param;
-			lv: C.VarInfo; names: A.Names; fn: C.SpecFunction; inv: ObvSema.InvariantInfo; oi: ObvSema.ObjectInvariant;
+			lv: C.VarInfo; names: A.Names; fn: C.SpecFunction; lm: ObvSema.Lemma; inv: ObvSema.InvariantInfo; oi: ObvSema.ObjectInvariant;
 			g: ObvSema.GhostOwner; cl: Clause; lp: Loop;
 	BEGIN
 		b.Add("module "); b.AddStr(info.name); Ln(b);
@@ -284,7 +284,18 @@ MODULE ObvSemDump;
 				IF fn.explicit THEN b.Add(" explicit") END;
 				Sig(fn.params, fn.ret, b); Ln(b);
 				IF fn.body # NIL THEN b.Add("  body: "); Src(fn.body, b); Ln(b) END;
-				IF (fn.derivedText # NIL) & (fn.derivedText^ # "") THEN b.Add("  derived: "); b.AddStr(fn.derivedText); Ln(b) END
+				IF (fn.derivedText # NIL) & (fn.derivedText^ # "") THEN b.Add("  derived: "); b.AddStr(fn.derivedText); Ln(b) END;
+				IF fn.measure # NIL THEN
+					b.Add("  measure: "); Src(fn.measure, b); IF fn.recursive THEN b.Add(" [recursive]") END; Ln(b)
+				END
+			END
+		END;
+		IF info.lemmas # NIL THEN
+			FOR i := 0 TO info.lemmas.len - 1 DO
+				lm := info.lemmas.Get(i)(ObvSema.Lemma);
+				b.Add("lemma "); b.AddStr(lm.name); Sig(lm.params, T.boolT, b); Ln(b);
+				b.Add("  formula: "); Src(lm.body, b); Ln(b);
+				IF lm.script # NIL THEN b.Add("  lean: "); b.AddStr(lm.script); Ln(b) END
 			END
 		END;
 		FOR i := 0 TO info.typeInvariants.len - 1 DO

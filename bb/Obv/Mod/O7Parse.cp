@@ -318,6 +318,22 @@ MODULE ObvO7Parse;
 		END
 	END ParseSpecDefinition;
 
+	PROCEDURE ParseSpecLemma* (text: Str; line: INTEGER; OUT name: Str; OUT params: A.List; OUT body: A.Expr;
+		OUT err: ObvErrors.Error);
+	(** lemma: Name(param: Type; ...): формула (10.1). *)
+		VAR p: Parser;
+	BEGIN
+		name := NIL; params := NIL; body := NIL; SpecParser(text, line, p, err);
+		IF err = NIL THEN
+			name := p.ExpectIdent().s;
+			IF p.At(S.lparen) THEN params := p.Formals(FALSE) ELSE params := A.NewList() END;
+			p.Need(S.colon);
+			body := p.Expression();
+			p.Trailing("lemma");
+			err := p.err
+		END
+	END ParseSpecLemma;
+
 	(* --- идентификаторы ------------------------------------------------- *)
 
 	PROCEDURE (p: Parser) Qualident (): Token, NEW;

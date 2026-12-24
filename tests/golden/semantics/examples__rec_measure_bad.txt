@@ -1,0 +1,14 @@
+module RecMeasureBad
+proc UsesLoop [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  ensures: (result = Loop(x))
+  modifies: 
+proc Plain [exported] [entry]
+  param x: INTEGER
+  result: INTEGER
+  ensures: (result = x)
+  modifies: 
+spec function Loop ghost(i: INTEGER): INTEGER
+  body: (Loop(i) + 1)
+  measure: i [recursive]

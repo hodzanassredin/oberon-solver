@@ -1,0 +1,14 @@
+MODULE RecMeasureBad;
+(*@ function: Loop(i: INTEGER): INTEGER
+    definition: Loop(i) = Loop(i) + 1
+    measure: Loop(i) = i *)
+(*@ ensures: result = Loop(x) *)
+PROCEDURE UsesLoop*(x: INTEGER): INTEGER;
+  RETURN x
+END UsesLoop;
+(*@ ensures: result = x *)
+PROCEDURE Plain*(x: INTEGER): INTEGER;
+  RETURN x
+END Plain;
+BEGIN
+END RecMeasureBad.

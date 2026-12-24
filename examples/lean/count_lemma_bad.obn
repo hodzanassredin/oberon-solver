@@ -1,0 +1,44 @@
+MODULE CountLemmaBad;
+
+(* BROKEN TWIN of count_lemma.obn: the lemma drops i <= LEN(ls), so it is false
+   for i > LEN(ls) (CountR = 0 > LEN(ls) - i).  Z3 finds the counterexample
+   (FAIL), Lean never accepts it, and AllEq, which assumes it, is not PROVED.
+
+   Original comment:
+
+   CountR is a recursive specification function (10.2).  AllEq's
+   postcondition needs CountR(ls, n, i) <= LEN(ls) - i, which holds by
+   induction on LEN(ls) - i; Z3 does not do induction.  The lemma clause
+   states it, the lean clause gives the Lean tactics.  The verifier
+   translates CountR into a Lean definition (Lean re-checks its
+   termination), the lemma into a Lean theorem, runs lean, accepts the
+   proof only if it depends on no axioms beyond propext, Classical.choice
+   and Quot.sound, and then gives the lemma to Z3 as an axiom.  The
+   lemma's verdict is marked "prover": "lean".
+
+   In Lean, LEN(ls) is the variable ls_len and ls is a function Int -> Int.
+   Without lean (bin/obv finds none, or --no-lean) the lemma and everything
+   that uses it stay UNKNOWN. *)
+
+(*@ function: CountR(ls: ARRAY OF INTEGER; n, i: INTEGER): INTEGER
+    definition: CountR(ls, n, i) = ITE((i < 0) OR (i >= LEN(ls)), 0, ITE(ls[i] = n, 1, 0) + CountR(ls, n, i + 1))
+    measure: CountR(ls, n, i) = LEN(ls) - i
+    lemma: CountRange(ls: ARRAY OF INTEGER; n, i: INTEGER): (0 <= i) -> (0 <= CountR(ls, n, i)) & (CountR(ls, n, i) <= LEN(ls) - i)
+    lean: CountRange: intro ls ls_len n i _ hi; fun_induction CountR ls ls_len n i with | case1 x h => omega | case2 x h ih => have := ih (by omega); split <;> omega *)
+
+(* TRUE iff every element of ls equals n. *)
+PROCEDURE AllEq*(ls: ARRAY OF INTEGER; n: INTEGER): BOOLEAN;
+(*@ ensures: result = (CountR(ls, n, 0) = LEN(ls)) *)
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE (i < LEN(ls)) & (ls[i] = n) DO
+    (*@ decreases: LEN(ls) - i
+        invariant: CountR(ls, n, 0) = i + CountR(ls, n, i) *)
+    ASSERT((0 <= i) & (i <= LEN(ls)));
+    i := i + 1
+  END
+  RETURN i = LEN(ls)
+END AllEq;
+
+END CountLemmaBad.

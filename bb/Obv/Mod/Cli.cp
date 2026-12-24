@@ -20,7 +20,7 @@ MODULE ObvCli;
 
 	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
-		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower;
+		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower, ObvLean;
 
 	CONST
 		rlimitPerMs = 2000;	(* единиц :rlimit z3 на мс срока запроса (ADR 0012 п. 53; z3 4.8.12 — около 1–2 млн в секунду) *)
@@ -33,6 +33,9 @@ MODULE ObvCli;
 		bitvecWidth: INTEGER;	(* 0 — математические целые *)
 		certifier: ObvCertify.Certifier;	(* --certify (bin/obv передаёт --cvc5, --carcara, --certify-dir), NIL — нет *)
 		showReasons: BOOLEAN;	(* --reasons: поле reason у обязательств (сверка с движком Python, M7) *)
+		leanOn: BOOLEAN;	(* 10.1: леммы доказываются и Lean (нет --no-lean, lean найден) *)
+		leanCache: ObvStr.Str;	(* --lean-cache FILE, NIL — без кэша *)
+		leanTimeoutMs: INTEGER;	(* --lean-timeout-ms *)
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; n: INTEGER;
@@ -360,6 +363,28 @@ MODULE ObvCli;
 		END
 	END SolveWithEngine;
 
+	PROCEDURE SolveLemma (rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver);
+	(* 10.1: лемма — Z3 (контрпример — FAIL), иначе ядро Lean; с клаузой lean: сначала Lean (индукция Z3 не по силам) *)
+		VAR st: INTEGER; reason, used, msg: ObvStr.Str; leanFirst, ok: BOOLEAN;
+	BEGIN
+		leanFirst := leanOn & (rep.lemma.script # NIL);
+		IF leanFirst THEN
+			ok := ObvLean.Prove(rep.builder, o.goal, rep.lemma.name^, rep.lemma.script, agentCmd, leanCache, leanTimeoutMs, agentTimeoutMs, used, msg);
+			IF ok THEN o.SetResult(ObvSmt.proved, FALSE, ObvFol.Cat("lean: ", msg^, "", "")); o.SetProver(ObvStr.New("lean")); RETURN END
+		END;
+		st := Direct(rep, o, solver, reason);
+		IF (st # ObvSmt.unknown) OR ~leanOn THEN
+			IF (st = ObvSmt.unknown) & ~leanOn THEN reason := Joined(reason, ObvStr.New("lean is not available (needed for induction lemmas)")) END;
+			IF (st = ObvSmt.unknown) & leanFirst THEN reason := Joined(reason, ObvFol.Cat("lean: ", msg^, "", "")) END;
+			o.SetResult(st, FALSE, reason); RETURN
+		END;
+		IF ~leanFirst THEN
+			ok := ObvLean.Prove(rep.builder, o.goal, rep.lemma.name^, NIL, agentCmd, leanCache, leanTimeoutMs, agentTimeoutMs, used, msg);
+			IF ok THEN o.SetResult(ObvSmt.proved, FALSE, ObvFol.Cat("lean: ", msg^, "", "")); o.SetProver(ObvStr.New("lean")); RETURN END
+		END;
+		o.SetResult(ObvSmt.unknown, FALSE, Joined(reason, ObvFol.Cat("lean: ", msg^, "", "")))
+	END SolveLemma;
+
 	PROCEDURE NewEngine (solver: ObvSmt.Solver; IN z3: ARRAY OF CHAR);
 	(* verify_module: ProofEngine(agent, timeout_ms решателя, agent_timeout_s) *)
 	BEGIN
@@ -387,6 +412,7 @@ MODULE ObvCli;
 				o.SetResult(ObvSmt.unknown, FALSE, ObvStr.New("module budget exhausted (--module-query-budget/--module-work-budget)"))
 			ELSIF ObvVc.OverBudget(start) THEN	(* --budget/--deadline: остаток процедуры — unknown *)
 				o.SetResult(ObvSmt.unknown, FALSE, ObvStr.New("time budget exhausted (--budget/--deadline)"))
+			ELSIF rep.lemma # NIL THEN SolveLemma(rep, o, solver)
 			ELSIF (engine # NIL) & (rep.builder.abstractions.len = 0) THEN SolveWithEngine(rep, o, solver)
 			ELSE
 				st := Direct(rep, o, solver, reason); cand := FALSE;
@@ -667,6 +693,7 @@ MODULE ObvCli;
 					out.Add('   "line": '); out.Int(o.line); out.Char(","); out.Char(0AX);
 					out.Add('   "col": '); out.Int(o.col); out.Char(","); out.Char(0AX);
 					out.Add('   "label": '); JsonStr(out, o.label);
+					IF o.prover # NIL THEN out.Char(","); out.Char(0AX); out.Add('   "prover": '); JsonStr(out, o.prover) END;
 					IF showReasons THEN
 						out.Char(","); out.Char(0AX); out.Add('   "reason": ');
 						IF o.reason # NIL THEN JsonStr(out, o.reason) ELSE out.Add("null") END
@@ -727,6 +754,7 @@ MODULE ObvCli;
 		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
+		ObvLean.InitPath; leanOn := ObvLean.Available(); leanCache := NIL; leanTimeoutMs := 120000;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; SetDialect(FALSE);
 		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
 		Token(par, i, tok);
@@ -751,6 +779,9 @@ MODULE ObvCli;
 			ELSIF tok = "--agent-timeout-ms" THEN
 				Token(par, i, tok); IF ~Nat(tok, k) OR (k <= 0) THEN ObvRun.SetStatus(2); RETURN END; agentTimeoutMs := k
 			ELSIF tok = "--reasons" THEN showReasons := TRUE
+			ELSIF tok = "--no-lean" THEN leanOn := FALSE
+			ELSIF tok = "--lean-cache" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; leanCache := ObvStr.New(tok)
+			ELSIF tok = "--lean-timeout-ms" THEN Token(par, i, tok); IF ~Nat(tok, k) OR (k <= 0) THEN ObvRun.SetStatus(2); RETURN END; leanTimeoutMs := k
 			ELSIF tok = "--budget" THEN Token(par, i, tok); IF ~Nat(tok, budget) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--deadline" THEN Token(par, i, tok); IF ~Nat(tok, deadline) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--query-budget" THEN Token(par, i, tok); IF ~Nat(tok, qbudget) THEN ObvRun.SetStatus(2); RETURN END
