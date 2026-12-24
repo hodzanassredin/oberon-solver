@@ -1,0 +1,88 @@
+MODULE SearchSpec;
+(* Contract versions of Search.obn (Wirth, AD, sect. 1.8, pp. 35-37).
+   Loop invariants are the ones stated in the book:
+     linear:      (Ak: 0 <= k < i : a[k] # x)
+     binary:      (Ak: 0 <= k < L : a[k] < x) & (Ak: R < k < N : a[k] > x)
+     binary fast: (Ak: 0 <= k < L : a[k] < x) & (Ak: R <= k < N : a[k] >= x)
+   Sortedness "Ak: 1 <= k < N : a[k-1] <= a[k]" (p. 36) is stated pairwise
+   (Ai,j: i <= j : a[i] <= a[j]): the adjacent form needs induction, which
+   z3 does not do (unknown).  Plus the index ranges (the book's "0 <= i < N" for linear search is
+   off by one: after the last step i = N, so we use 0 <= i <= N). *)
+
+PROCEDURE Linear*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+(*@ ensures: (0 <= result) & (result <= LEN(a))
+    ensures: (result = LEN(a)) OR (a[result] = x)
+    ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] # x) *)
+VAR i, N: INTEGER;
+BEGIN N := LEN(a);
+  i := 0;
+  WHILE (i < N) & (a[i] # x) DO
+  (*@ decreases: N - i
+      invariant: (0 <= i) & (i <= N) & (N = LEN(a))
+      invariant: FORALL k: (0 <= k) & (k < i) -> (a[k] # x) *)
+    INC(i) END
+  RETURN i
+END Linear;
+
+PROCEDURE Sentinel*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+(*@ requires: LEN(a) >= 1
+    ensures: (0 <= result) & (result < LEN(a)) & (a[result] = x)
+    ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] # x) *)
+VAR i, N: INTEGER;
+BEGIN N := LEN(a) - 1;
+  a[N] := x; i := 0;
+  WHILE a[i] # x DO
+  (*@ decreases: N - i
+      invariant: (0 <= i) & (i <= N) & (N = LEN(a) - 1) & (a[N] = x)
+      invariant: FORALL k: (0 <= k) & (k < i) -> (a[k] # x) *)
+    INC(i) END
+  RETURN i
+END Sentinel;
+
+PROCEDURE Binary*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+(*@ requires: FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j])
+    requires: LEN(a) < 1000000
+    ensures: ((0 <= result) & (result < LEN(a)) & (a[result] = x)) OR
+             (FORALL k: (0 <= k) & (k < LEN(a)) -> (a[k] # x)) *)
+VAR L, R, m, N: INTEGER;
+BEGIN N := LEN(a);
+  L := 0; R := N-1;
+  m := (L+R) DIV 2;
+  WHILE (L <= R) & (a[m] # x) DO
+  (*@ decreases: R - L + 1
+      invariant: (0 <= L) & (R < N) & (N = LEN(a)) & (L - 1 <= R)
+      invariant: (L <= R) -> (L <= m) & (m <= R)
+      invariant: m = (L+R) DIV 2
+      invariant: FORALL k: (0 <= k) & (k < L) -> (a[k] < x)
+      invariant: FORALL k: (R < k) & (k < N) -> (a[k] > x) *)
+    IF a[m] < x THEN
+      L := m+1
+    ELSE
+      R := m-1
+    END;
+    m := (L+R) DIV 2
+  END
+  RETURN m
+END Binary;
+
+PROCEDURE BinaryFast*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+(*@ requires: FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j])
+    requires: LEN(a) < 1000000
+    ensures: (0 <= result) & (result <= LEN(a))
+    ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] < x)
+    ensures: FORALL k: (result <= k) & (k < LEN(a)) -> (a[k] >= x) *)
+VAR L, R, m, N: INTEGER;
+BEGIN N := LEN(a);
+  L := 0; R := N;
+  WHILE L < R DO
+  (*@ decreases: R - L
+      invariant: (0 <= L) & (L <= R) & (R <= N) & (N = LEN(a))
+      invariant: FORALL k: (0 <= k) & (k < L) -> (a[k] < x)
+      invariant: FORALL k: (R <= k) & (k < N) -> (a[k] >= x) *)
+    m := (L+R) DIV 2;
+    IF a[m] < x THEN L := m+1 ELSE R := m END
+  END
+  RETURN R
+END BinaryFast;
+
+END SearchSpec.

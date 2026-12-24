@@ -1,0 +1,89 @@
+MODULE Search;
+(* N. Wirth, Algorithms and Data Structures, Oberon version (1985/2004,
+   translator's update 2012-02-22, people.inf.ethz.ch/wirth/AD.pdf),
+   sect. 1.8 Searching, pp. 35-38 (ADenS18_Search, ADenS183).
+   Book fragments are wrapped into procedures; the book's global N is
+   LEN(a) (for the sentinel version a has N+1 elements, N = LEN(a)-1).
+   Otherwise the statements are copied verbatim. *)
+
+CONST M = 16; NT = 8;   (* string length and table size, p. 38 *)
+TYPE String = ARRAY M OF CHAR;
+VAR T: ARRAY NT OF String;
+
+(* p. 35 *)
+PROCEDURE Linear*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+VAR i, N: INTEGER;
+BEGIN N := LEN(a);
+  i := 0;
+  WHILE (i < N) & (a[i] # x) DO INC(i) END
+  RETURN i
+END Linear;
+
+(* p. 36, with sentinel: a: ARRAY N+1 OF INTEGER *)
+PROCEDURE Sentinel*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+VAR i, N: INTEGER;
+BEGIN N := LEN(a) - 1;
+  a[N] := x; i := 0;
+  WHILE a[i] # x DO INC(i) END
+  RETURN i
+END Sentinel;
+
+(* p. 36, binary search, m chosen as the middle *)
+PROCEDURE Binary*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+VAR L, R, m, N: INTEGER;
+BEGIN N := LEN(a);
+  L := 0; R := N-1;
+  m := (L+R) DIV 2;
+  WHILE (L <= R) & (a[m] # x) DO
+    IF a[m] < x THEN
+      L := m+1
+    ELSE
+      R := m-1
+    END;
+    m := (L+R) DIV 2
+  END
+  RETURN m
+END Binary;
+
+(* p. 37, faster binary search *)
+PROCEDURE BinaryFast*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
+VAR L, R, m, N: INTEGER;
+BEGIN N := LEN(a);
+  L := 0; R := N;
+  WHILE L < R DO
+    m := (L+R) DIV 2;
+    IF a[m] < x THEN L := m+1 ELSE R := m END
+  END
+  RETURN R
+END BinaryFast;
+
+(* p. 38, string comparison *)
+PROCEDURE StrCmp*(VAR x, y: String): INTEGER;
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE (x[i] # 0X) & (x[i] = y[i]) DO i := i+1 END
+  RETURN i
+END StrCmp;
+
+(* p. 38, table search, ADenS183 *)
+PROCEDURE TableSearch*(VAR x: String): INTEGER;
+VAR i, L, R, m, N: INTEGER;
+BEGIN N := NT;
+  i := -1;
+  L := 0; R := N;
+  WHILE L < R DO
+     m := (L+R) DIV 2;
+     i := 0;
+     WHILE (x[i] # 0X) & (T[m,i] = x[i]) DO i := i+1 END;
+     IF T[m,i] < x[i] THEN L := m+1 ELSE R := m END
+  END;
+  IF R < N THEN
+     i := 0;
+     WHILE (x[i] # 0X) & (T[R,i] = x[i]) DO i := i+1 END
+  END
+  (* (R < N) & (T[R,i] = x[i]) establish a match*)
+  RETURN R
+END TableSearch;
+
+END Search.

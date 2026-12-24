@@ -1,0 +1,223 @@
+MODULE Sorts;
+(* N. Wirth, Algorithms and Data Structures, Oberon version, ch. 2,
+   pp. 53-70 (ADenS2_Sorts).  Item = INTEGER; the book's global array a
+   with n elements is the module variable a with 0 <= n <= LEN(a) (stated
+   as requires).  Procedure texts are verbatim, except:
+   - sift and sort are top-level (the book notes they "should actually be
+     declared local"), sift of p. 63 (the final HeapSort version);
+   - Find: Item w, x as in the book. *)
+
+CONST NMAX = 1000;
+TYPE Item = INTEGER;
+VAR a: ARRAY NMAX OF Item; n: INTEGER;
+
+(* p. 53 *)
+PROCEDURE StraightInsertion*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  VAR i, j: INTEGER; x: Item;
+BEGIN
+  FOR i := 1 TO n-1 DO
+    x := a[i]; j := i;
+    WHILE (j > 0) & (x < a[j-1]) DO
+       a[j] := a[j-1]; DEC(j)
+    END;
+    a[j] := x
+  END
+END StraightInsertion;
+
+(* p. 54 *)
+PROCEDURE BinaryInsertion*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  VAR i, j, m, L, R: INTEGER; x: Item;
+BEGIN
+  FOR i := 1 TO n-1 DO
+    x := a[i]; L := 0; R := i;
+    WHILE L < R DO
+       m := (L+R) DIV 2;
+       IF a[m] <= x THEN L := m+1 ELSE R := m END
+    END;
+    FOR j := i TO R+1 BY -1 DO a[j] := a[j-1] END;
+    a[R] := x
+  END
+END BinaryInsertion;
+
+(* p. 55-56 *)
+PROCEDURE StraightSelection*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  VAR i, j, k: INTEGER; x: Item;
+BEGIN
+  FOR i := 0 TO n-2 DO
+    k := i; x := a[i];
+    FOR j := i+1 TO n-1 DO
+       IF a[j] < x THEN k := j; x := a[k] END
+    END;
+    a[k] := a[i]; a[i] := x
+  END
+END StraightSelection;
+
+(* p. 57 *)
+PROCEDURE BubbleSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  VAR i, j: INTEGER; x: Item;
+BEGIN
+  FOR i := 1 TO n-1 DO
+    FOR j := n-1 TO i BY -1 DO
+      IF a[j-1] > a[j] THEN
+         x := a[j-1]; a[j-1] := a[j]; a[j] := x
+      END
+    END
+  END
+END BubbleSort;
+
+(* p. 57-58 *)
+PROCEDURE ShakerSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  VAR j, k, L, R: INTEGER; x: Item;
+BEGIN
+  L := 1; R := n-1; k := R;
+  REPEAT
+     FOR j := R TO L BY -1 DO
+       IF a[j-1] > a[j] THEN
+         x := a[j-1]; a[j-1] := a[j]; a[j] := x; k := j
+       END
+    END;
+    L := k+1;
+    FOR j := L TO R BY +1 DO
+       IF a[j-1] > a[j] THEN
+         x := a[j-1]; a[j-1] := a[j]; a[j] := x; k := j
+       END
+    END;
+    R := k-1
+  UNTIL L > R
+END ShakerSort;
+
+(* p. 59-60 *)
+PROCEDURE ShellSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  CONST T = 4;
+  VAR i, j, k, m, s: INTEGER;
+    x: Item;
+    h: ARRAY T OF INTEGER;
+BEGIN
+  h[0] := 9; h[1] := 5; h[2] := 3; h[3] := 1;
+  FOR m := 0 TO T-1 DO
+    k := h[m];
+    FOR i := k TO n-1 DO
+       x := a[i]; j := i-k;
+       WHILE (j >= k) & (x < a[j]) DO
+          a[j+k] := a[j]; j := j-k
+       END;
+       IF (j >= k) OR (x >= a[j]) THEN
+        a[j+k] := x
+      ELSE
+        a[j+k] := a[j];
+        a[j] := x
+      END
+    END
+  END
+END ShellSort;
+
+(* p. 63 *)
+PROCEDURE sift (L, R: INTEGER);
+(*@ requires: (0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a)) *)
+  VAR i, j: INTEGER; x: Item;
+BEGIN
+  i := L; j := 2*i+1; x := a[i];
+  IF (j < R) & (a[j] < a[j+1]) THEN j := j+1 END;
+  WHILE (j <= R) & (x < a[j]) DO
+     a[i] := a[j]; i := j; j := 2*j+1;
+     IF (j < R) & (a[j] < a[j+1]) THEN j := j+1 END
+  END;
+  a[i] := x
+END sift;
+
+PROCEDURE HeapSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  VAR L, R: INTEGER; x: Item;
+BEGIN
+  L := n DIV 2; R := n-1;
+  WHILE L > 0 DO
+     DEC(L); sift(L, R)
+  END;
+  WHILE R > 0 DO
+    x := a[0]; a[0] := a[R]; a[R] := x;
+    DEC(R); sift(L, R)
+  END
+END HeapSort;
+
+(* p. 65-66 *)
+PROCEDURE sort (L, R: INTEGER);
+(*@ requires: (0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a)) *)
+  VAR i, j: INTEGER; w, x: Item;
+BEGIN
+  i := L; j := R;
+  x := a[(L+R) DIV 2];
+  REPEAT
+    WHILE a[i] < x DO i := i+1 END;
+    WHILE x < a[j] DO j := j-1 END;
+    IF i <= j THEN
+       w := a[i]; a[i] := a[j]; a[j] := w;
+       i := i+1; j := j-1
+    END
+  UNTIL i > j;
+  IF L < j THEN sort(L, j) END;
+  IF i < R THEN sort(i, R) END
+END sort;
+
+PROCEDURE QuickSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+BEGIN
+  sort(0, n-1)
+END QuickSort;
+
+(* p. 66-67 *)
+PROCEDURE NonRecursiveQuickSort*;
+(*@ requires: (0 <= n) & (n <= LEN(a)) *)
+  CONST M = 12;
+  VAR i, j, L, R, s: INTEGER; x, w: Item;
+     low, high: ARRAY M OF INTEGER; (*index stack*)
+BEGIN
+  s := 0; low[0] := 0; high[0] := n-1;
+  REPEAT (*take top request from stack*)
+     L := low[s]; R := high[s]; DEC(s);
+     REPEAT (*partition a[L] ... a[R]*)
+        i := L; j := R; x := a[(L+R) DIV 2];
+        REPEAT
+           WHILE a[i] < x DO i := i+1 END;
+           WHILE x < a[j] DO j := j-1 END;
+           IF i <= j THEN
+             w := a[i]; a[i] := a[j]; a[j] := w;
+             i := i+1; j := j-1
+           END
+        UNTIL i > j;
+        IF i < R THEN (*stack request to sort right partition*)
+           INC(s); low[s] := i; high[s] := R
+        END;
+        R := j (*now L and R delimit the left partition*)
+     UNTIL L >= R
+  UNTIL s < 0
+END NonRecursiveQuickSort;
+
+(* p. 69-70 *)
+PROCEDURE Find* (k: INTEGER);
+(*@ requires: (0 <= n) & (n <= LEN(a)) & (0 <= k) & (k < n) *)
+  (*reorder a such that a[k] is k-th largest*)
+  VAR L, R, i, j: INTEGER; w, x: Item;
+BEGIN
+  L := 0; R := n-1;
+  WHILE L < R-1 DO
+     x := a[k]; i := L; j := R;
+     REPEAT
+        WHILE a[i] < x DO i := i+1 END;
+        WHILE x < a[j] DO j := j-1 END;
+        IF i <= j THEN
+          w := a[i]; a[i] := a[j]; a[j] := w;
+          i := i+1; j := j-1
+        END
+     UNTIL i > j;
+     IF j < k THEN L := i END;
+     IF k < i THEN R := j END
+  END
+END Find;
+
+END Sorts.
