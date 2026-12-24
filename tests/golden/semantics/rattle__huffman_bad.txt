@@ -10,8 +10,8 @@ proc Count [exported] [entry]
   ensures: (result = CountR(ls, n, 0))
   ensures: ((0 <= result) & (result <= LEN(ls)))
   modifies: 
-  loop WHILE 53:3 invariants 2 decreases (LEN(ls) - i)
-    assert 56:5 loop invariant
+  loop WHILE 89:3 invariants 2 decreases (LEN(ls) - i)
+    assert 92:5 loop invariant
     ghost invariant ((c + CountR(ls, n, i)) = CountR(ls, n, 0))
 proc BlCount [exported] [entry]
   param ls: ARRAY OF INTEGER
@@ -31,9 +31,83 @@ proc NextCode [exported] [entry]
   ensures: (result = NextCodeR(ls, len))
   ensures: ((0 <= result) & (result <= (640 * 32767)))
   modifies: 
-  loop WHILE 81:3 invariants 2 decreases (len - b)
-    assert 84:5 loop invariant
+  loop WHILE 117:3 invariants 2 decreases (len - b)
+    assert 120:5 loop invariant
     ghost invariant (code = NextCodeR(ls, b))
+proc CodeOf [exported] [entry]
+  param ls: ARRAY OF INTEGER
+  param n: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local c: INTEGER
+  requires: (((((LEN(ls) <= MaxSyms) & (0 <= n)) & (n < LEN(ls))) & (1 <= ls[n])) & (ls[n] <= MaxBits))
+  ensures: (result = CodeR(ls, n))
+  ensures: ((0 <= result) & (result <= ((640 * 32767) + MaxSyms)))
+  modifies: 
+  loop WHILE 135:3 invariants 2 decreases (n - i)
+    assert 138:5 loop invariant
+    ghost invariant (c = (NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], i)))
+proc WordBit [exported] [entry]
+  param ls: ARRAY OF INTEGER
+  param n: INTEGER
+  param j: INTEGER
+  result: INTEGER
+  local k: INTEGER
+  local x: INTEGER
+  requires: (((((LEN(ls) <= MaxSyms) & (0 <= n)) & (n < LEN(ls))) & (1 <= ls[n])) & (ls[n] <= MaxBits))
+  requires: ((0 <= j) & (j < ls[n]))
+  ensures: (result = (ShiftR(CodeR(ls, n), ((ls[n] - 1) - j)) MOD 2))
+  modifies: 
+  loop WHILE 154:3 invariants 2 decreases (((ls[n] - 1) - j) - k)
+    assert 157:5 loop invariant
+    ghost invariant (x = ShiftR(CodeR(ls, n), k))
+proc Symbol [exported] [entry]
+  param ls: ARRAY OF INTEGER
+  param l: INTEGER
+  param c: INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local r: INTEGER
+  requires: (((LEN(ls) <= MaxSyms) & (1 <= l)) & (l <= MaxBits))
+  ensures: ((result = (-(1))) OR ((((0 <= result) & (result < LEN(ls))) & (ls[result] = l)) & (CodeR(ls, result) = c)))
+  ensures: ((result # (-(1))) OR NoneBelowR(ls, l, c, LEN(ls)))
+  ensures: ((result = (-(1))) OR NoneBelowR(ls, l, c, result))
+  modifies: 
+  loop WHILE 174:3 invariants 4 decreases (LEN(ls) - i)
+    assert 179:5 loop invariant
+    ghost invariant ((r = (-(1))) OR (((((r = (i - 1)) & (0 <= r)) & (r < LEN(ls))) & (ls[r] = l)) & (CodeR(ls, r) = c)))
+    ghost invariant ((r # (-(1))) OR NoneBelowR(ls, l, c, i))
+    ghost invariant ((r = (-(1))) OR NoneBelowR(ls, l, c, r))
+proc Weight [exported] [entry]
+  param len: INTEGER
+  result: INTEGER
+  local k: INTEGER
+  local p: INTEGER
+  requires: ((1 <= len) & (len <= MaxBits))
+  ensures: (result = Pow2R((MaxBits - len)))
+  ensures: ((1 <= result) & (result <= 16384))
+  modifies: 
+  loop WHILE 194:3 invariants 2 decreases ((MaxBits - len) - k)
+    assert 197:5 loop invariant
+    ghost invariant (p = Pow2R(k))
+proc Used [exported] [entry]
+  param ls: ARRAY OF INTEGER
+  result: INTEGER
+  local i: INTEGER
+  local u: INTEGER
+  requires: (LEN(ls) <= MaxSyms)
+  ensures: (result = KraftR(ls, 0))
+  ensures: ((0 <= result) & (result <= (16384 * MaxSyms)))
+  modifies: 
+  loop WHILE 212:3 invariants 2 decreases (LEN(ls) - i)
+    assert 215:5 loop invariant
+    ghost invariant ((u + KraftR(ls, i)) = KraftR(ls, 0))
+proc IsComplete [exported] [entry]
+  param ls: ARRAY OF INTEGER
+  result: BOOLEAN
+  requires: (LEN(ls) <= MaxSyms)
+  ensures: (result = (KraftR(ls, 0) = 32768))
+  modifies: 
 spec function CountR ghost(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): INTEGER
   body: ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE((ls[i] = n), 1, 0) + CountR(ls, n, (i + 1))))
   measure: (LEN(ls) - i) [recursive]
@@ -42,3 +116,20 @@ spec function BlCountR ghost(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
 spec function NextCodeR ghost(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
   body: ITE((b <= 0), 0, ((NextCodeR(ls, (b - 1)) + BlCountR(ls, (b - 1))) * 2))
   measure: b [recursive]
+spec function BelowR ghost(ls: ARRAY OF INTEGER; v: INTEGER; n: INTEGER): INTEGER
+  body: ITE(((n <= 0) OR (n > LEN(ls))), 0, (BelowR(ls, v, (n - 1)) + ITE((ls[(n - 1)] = v), 1, 0)))
+  measure: n [recursive]
+spec function CodeR ghost(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER
+  body: ITE(((n < 0) OR (n >= LEN(ls))), 0, (NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], n)))
+spec function ShiftR ghost(x: INTEGER; e: INTEGER): INTEGER
+  body: ITE((e <= 0), x, (ShiftR(x, (e - 1)) DIV 2))
+  measure: e [recursive]
+spec function NoneBelowR ghost(ls: ARRAY OF INTEGER; l: INTEGER; c: INTEGER; k: INTEGER): BOOLEAN
+  body: ITE((k <= 0), TRUE, ((~(((ls[(k - 1)] = l) & (c = CodeR(ls, (k - 1)))))) & NoneBelowR(ls, l, c, (k - 1))))
+  measure: k [recursive]
+spec function Pow2R ghost(k: INTEGER): INTEGER
+  body: ITE((k <= 0), 1, (2 * Pow2R((k - 1))))
+  measure: k [recursive]
+spec function KraftR ghost(ls: ARRAY OF INTEGER; i: INTEGER): INTEGER
+  body: ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE(((1 <= ls[i]) & (ls[i] <= MaxBits)), Pow2R((MaxBits - ls[i])), 0) + KraftR(ls, (i + 1))))
+  measure: (LEN(ls) - i) [recursive]

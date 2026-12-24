@@ -28,7 +28,26 @@ MODULE HuffmanBad;
    Rattle's Fits precondition is "at most 320 symbols, every length <= 15";
    next_code needs only the first half here.  Rattle computes in 64-bit
    usize, where nothing can overflow; here INTEGER is 32-bit, and the proof
-   bounds next_code(ls, b) by 640 * (2^b - 1). *)
+   bounds next_code(ls, b) by 640 * (2^b - 1).
+
+   Step 3 (TASK.md 10.4), RFC 1951 3.2.2:
+
+     code_of(ls, n)  = next_code(ls, ls[n]) + #{m < n : ls[m] = ls[n]}
+                       (CodeR, with BelowR the count below n)
+     word(ls, n)     = the ls[n] bits of code_of(ls, n), most significant
+                       first (WordBit: bit j is ShiftR(code, ls[n] - 1 - j) MOD 2)
+     symbol(ls, l, c) = the symbol whose code has length l and value c
+                       (NoneBelowR: no smaller symbol has them)
+
+   Kraft (Rattle's used/is_complete): used(ls) is the sum of
+   2^(15 - ls[n]) over the symbols with a code (KraftR); the code is
+   complete iff used(ls) = 2^15.
+
+   That codes of one length are distinct is an induction fact (BelowR grows
+   strictly past each symbol of that length); it is proved by the Lean 4
+   kernel in examples/lean/code_unique.obn, kept apart so that this file
+   needs no lean.  Symbol therefore returns the least matching symbol.
+   Not proved: that a code fits in its length (needs used(ls) <= 2^15). *)
 
 CONST
   MaxSyms = 320;          (* Rattle's Fits: length ls <= 320 *)
@@ -41,7 +60,24 @@ CONST
     definition: BlCountR(ls, b) = ITE(b = 0, 0, CountR(ls, b, 0))
     function: NextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
     definition: NextCodeR(ls, b) = ITE(b <= 0, 0, (NextCodeR(ls, b - 1) + BlCountR(ls, b - 1)) * 2)
-    measure: NextCodeR(ls, b) = b *)
+    measure: NextCodeR(ls, b) = b
+    function: BelowR(ls: ARRAY OF INTEGER; v, n: INTEGER): INTEGER
+    definition: BelowR(ls, v, n) = ITE((n <= 0) OR (n > LEN(ls)), 0, BelowR(ls, v, n - 1) + ITE(ls[n - 1] = v, 1, 0))
+    measure: BelowR(ls, v, n) = n
+    function: CodeR(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER
+    definition: CodeR(ls, n) = ITE((n < 0) OR (n >= LEN(ls)), 0, NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], n))
+    function: ShiftR(x, e: INTEGER): INTEGER
+    definition: ShiftR(x, e) = ITE(e <= 0, x, ShiftR(x, e - 1) DIV 2)
+    measure: ShiftR(x, e) = e
+    function: NoneBelowR(ls: ARRAY OF INTEGER; l, c, k: INTEGER): BOOLEAN
+    definition: NoneBelowR(ls, l, c, k) = ITE(k <= 0, TRUE, ~((ls[k - 1] = l) & (c = CodeR(ls, k - 1))) & NoneBelowR(ls, l, c, k - 1))
+    measure: NoneBelowR(ls, l, c, k) = k
+    function: Pow2R(k: INTEGER): INTEGER
+    definition: Pow2R(k) = ITE(k <= 0, 1, 2 * Pow2R(k - 1))
+    measure: Pow2R(k) = k
+    function: KraftR(ls: ARRAY OF INTEGER; i: INTEGER): INTEGER
+    definition: KraftR(ls, i) = ITE((i < 0) OR (i >= LEN(ls)), 0, ITE((1 <= ls[i]) & (ls[i] <= MaxBits), Pow2R(MaxBits - ls[i]), 0) + KraftR(ls, i + 1))
+    measure: KraftR(ls, i) = LEN(ls) - i *)
 
 (* Step 0: how many symbols have the length n. *)
 PROCEDURE Count*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
@@ -87,5 +123,109 @@ BEGIN
   END
   RETURN code
 END NextCode;
+
+(* Step 3: the code of one symbol. *)
+PROCEDURE CodeOf*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
+(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= n) & (n < LEN(ls)) & (1 <= ls[n]) & (ls[n] <= MaxBits)
+    ensures: result = CodeR(ls, n)
+    ensures: (0 <= result) & (result <= 640 * 32767 + MaxSyms) *)
+VAR i, c: INTEGER;
+BEGIN
+  c := NextCode(ls, ls[n]); i := 0;
+  WHILE i < n DO
+    (*@ decreases: n - i
+        invariant: c = NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], i) *)
+    ASSERT((0 <= i) & (i <= n) & (0 <= c) & (c <= 640 * 32767 + i));
+    IF ls[i] = ls[n] THEN c := c + 1 END;
+    i := i + 1
+  END
+  RETURN c
+END CodeOf;
+
+(* Step 3: bit j of the word of symbol n (its ls[n]-bit code, most
+   significant bit first, j = 0 .. ls[n] - 1). *)
+PROCEDURE WordBit*(ls: ARRAY OF INTEGER; n, j: INTEGER): INTEGER;
+(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= n) & (n < LEN(ls)) & (1 <= ls[n]) & (ls[n] <= MaxBits)
+    requires: (0 <= j) & (j < ls[n])
+    ensures: result = ShiftR(CodeR(ls, n), ls[n] - 1 - j) MOD 2 *)
+VAR k, x: INTEGER;
+BEGIN
+  x := CodeOf(ls, n); k := 0;
+  WHILE k < ls[n] - 1 - j DO
+    (*@ decreases: ls[n] - 1 - j - k
+        invariant: x = ShiftR(CodeR(ls, n), k) *)
+    ASSERT((0 <= k) & (k <= ls[n] - 1 - j) & (0 <= x));
+    x := x DIV 2;
+    k := k + 1
+  END
+  RETURN x MOD 2
+END WordBit;
+
+(* Step 3: decoding one code: the least symbol with code length l and code
+   value c, or -1 if there is none. *)
+PROCEDURE Symbol*(ls: ARRAY OF INTEGER; l, c: INTEGER): INTEGER;
+(*@ requires: (LEN(ls) <= MaxSyms) & (1 <= l) & (l <= MaxBits)
+    ensures: (result = -1) OR (0 <= result) & (result < LEN(ls)) & (ls[result] = l) & (CodeR(ls, result) = c)
+    ensures: (result # -1) OR NoneBelowR(ls, l, c, LEN(ls))
+    ensures: (result = -1) OR NoneBelowR(ls, l, c, result) *)
+VAR i, r: INTEGER;
+BEGIN
+  i := 0; r := -1;
+  WHILE (r = -1) & (i < LEN(ls)) DO
+    (*@ decreases: LEN(ls) - i
+        invariant: (r = -1) OR (r = i - 1) & (0 <= r) & (r < LEN(ls)) & (ls[r] = l) & (CodeR(ls, r) = c)
+        invariant: (r # -1) OR NoneBelowR(ls, l, c, i)
+        invariant: (r = -1) OR NoneBelowR(ls, l, c, r) *)
+    ASSERT((0 <= i) & (i <= LEN(ls)));
+    IF (ls[i] = l) & (CodeOf(ls, i) = c) THEN r := i END;
+    i := i + 1
+  END
+  RETURN r
+END Symbol;
+
+(* 2^(MaxBits - len) for a code length. *)
+PROCEDURE Weight*(len: INTEGER): INTEGER;
+(*@ requires: (1 <= len) & (len <= MaxBits)
+    ensures: result = Pow2R(MaxBits - len)
+    ensures: (1 <= result) & (result <= 16384) *)
+VAR k, p: INTEGER;
+BEGIN
+  k := 0; p := 1;
+  WHILE k < MaxBits - len DO
+    (*@ decreases: MaxBits - len - k
+        invariant: p = Pow2R(k) *)
+    ASSERT((0 <= k) & (k <= MaxBits - len) & (1 <= p) & (p <= LSL(1, k)));
+    p := p * 2;
+    k := k + 1
+  END
+  RETURN p
+END Weight;
+
+(* Kraft: used(ls), the sum of 2^(15 - ls[n]) over the coded symbols. *)
+PROCEDURE Used*(ls: ARRAY OF INTEGER): INTEGER;
+(*@ requires: LEN(ls) <= MaxSyms
+    ensures: result = KraftR(ls, 0)
+    ensures: (0 <= result) & (result <= 16384 * MaxSyms) *)
+VAR i, u: INTEGER;
+BEGIN
+  i := 0; u := 0;
+  WHILE i < LEN(ls) DO
+    (*@ decreases: LEN(ls) - i
+        invariant: u + KraftR(ls, i) = KraftR(ls, 0) *)
+    ASSERT((0 <= i) & (i <= LEN(ls)) & (0 <= u) & (u <= 16384 * i));
+    IF (1 <= ls[i]) & (ls[i] <= MaxBits) THEN u := u + Weight(ls[i]) END;
+    i := i + 1
+  END
+  RETURN u
+END Used;
+
+(* Kraft: the code is complete (every bit string is a prefix of a code or
+   has a code as prefix) iff used(ls) = 2^15. *)
+PROCEDURE IsComplete*(ls: ARRAY OF INTEGER): BOOLEAN;
+(*@ requires: LEN(ls) <= MaxSyms
+    ensures: result = (KraftR(ls, 0) = 32768) *)
+BEGIN
+  RETURN Used(ls) = 32768
+END IsComplete;
 
 END HuffmanBad.

@@ -392,6 +392,10 @@ else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; b
 	BEGIN
 	  ls[0] := 3; ls[1] := 3; ls[2] := 3; ls[3] := 3; ls[4] := 3; ls[5] := 2; ls[6] := 4; ls[7] := 0;
 	  FOR i := 0 TO 4 DO Out.Int(Huffman.NextCode(ls, i), 0); Out.Char(" ") END; Out.Ln;
+	  FOR i := 0 TO 6 DO Out.Int(Huffman.CodeOf(ls, i), 0); Out.Char(" ") END; Out.Ln;
+	  FOR i := 0 TO 3 DO Out.Int(Huffman.WordBit(ls, 6, i), 0) END; Out.Char(" ");
+	  Out.Int(Huffman.Symbol(ls, 4, 14), 0); Out.Char(" "); Out.Int(Huffman.Symbol(ls, 4, 15), 0); Out.Char(" ");
+	  Out.Int(Huffman.Used(ls), 0); Out.Char(" "); IF Huffman.IsComplete(ls) THEN Out.String("complete") ELSE Out.String("incomplete") END; Out.Ln;
 	  Out.Int(HuffmanBad.NextCode(ls, 1), 0); Out.Ln
 	END Drv.
 	EOF
@@ -402,8 +406,10 @@ else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; b
 		cd "$R" && "${OBNC:-$(command -v obnc || echo "$HOME/.local/bin/obnc")}" Drv.obn >build.log 2>&1
 	) || { cat "$R/build.log"; bad "instrument run: obnc build"; }
 	(cd "$R" && ./Drv >run.out 2>&1); rc=$?
-	if [ $rc -ne 0 ] && grep -qx "0 0 0 2 14 " "$R/run.out" \
-		&& grep -q 'assertion failure (HuffmanBad.obn:83)' "$R/run.out"; then echo "instrument run: huffman ok, huffman_bad ASSERT trap"
+	# шаг 3 и Крафт (10.4): коды RFC 1951 3.2.2 (2 3 4 5 6 0 14), биты кода символа 6, Symbol, used = 30720 (символ 7 без кода)
+	if [ $rc -ne 0 ] && grep -qx "0 0 0 2 14 " "$R/run.out" && grep -qx "2 3 4 5 6 0 14 " "$R/run.out" \
+		&& grep -qx "1110 6 -1 30720 incomplete" "$R/run.out" \
+		&& grep -q 'assertion failure (HuffmanBad.obn:178)' "$R/run.out"; then echo "instrument run: huffman ok, huffman_bad ASSERT trap"
 	else cat "$R/run.out"; bad "instrument run: expected huffman output and HuffmanBad ASSERT trap (rc $rc)"; fi
 fi
 

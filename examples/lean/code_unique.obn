@@ -1,0 +1,35 @@
+MODULE CodeUnique;
+
+(* RFC 1951 3.2.2, step 3 (TASK.md 10.4): two symbols of the same code
+   length get different codes.  code_of(ls, n) = next_code(ls, ls[n]) +
+   BelowR(ls, ls[n], n), so it is enough that BelowR(ls, v, .) grows
+   strictly past every symbol of length v.  That is an induction fact: the
+   lemma BelowMono is proved by the Lean 4 kernel (10.1), and Z3 uses it
+   for the postcondition of Distinct. *)
+
+(*@ function: CountR(ls: ARRAY OF INTEGER; n, i: INTEGER): INTEGER
+    definition: CountR(ls, n, i) = ITE((i < 0) OR (i >= LEN(ls)), 0, ITE(ls[i] = n, 1, 0) + CountR(ls, n, i + 1))
+    measure: CountR(ls, n, i) = LEN(ls) - i
+    function: BlCountR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
+    definition: BlCountR(ls, b) = ITE(b = 0, 0, CountR(ls, b, 0))
+    function: NextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
+    definition: NextCodeR(ls, b) = ITE(b <= 0, 0, (NextCodeR(ls, b - 1) + BlCountR(ls, b - 1)) * 2)
+    measure: NextCodeR(ls, b) = b
+    function: BelowR(ls: ARRAY OF INTEGER; v, n: INTEGER): INTEGER
+    definition: BelowR(ls, v, n) = ITE((n <= 0) OR (n > LEN(ls)), 0, BelowR(ls, v, n - 1) + ITE(ls[n - 1] = v, 1, 0))
+    measure: BelowR(ls, v, n) = n
+    function: CodeR(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER
+    definition: CodeR(ls, n) = ITE((n < 0) OR (n >= LEN(ls)), 0, NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], n))
+    lemma: BelowMono(ls: ARRAY OF INTEGER; v, n, m: INTEGER): (0 <= n) & (n < m) & (m <= LEN(ls)) & (ls[n] = v) -> BelowR(ls, v, n) + 1 <= BelowR(ls, v, m)
+    lean: BelowMono: intro ls ls_len v n m; fun_induction BelowR ls ls_len v m with | case1 x hx => intro hl h; omega | case2 x hx ih => intro hl h; by_cases hn : n = x - 1; { subst hn; have hv : ls (x - 1) = v := h.2; rw [dite_eq_left_of_eq_true (eq_true hv)]; omega }; { have := ih hl (by omega); split <;> omega } *)
+
+(* Symbols n < m with the same code length get different codes (CodeR as
+   in examples/rattle/huffman.obn). *)
+PROCEDURE Distinct*(ls: ARRAY OF INTEGER; n, m: INTEGER): BOOLEAN;
+(*@ requires: (0 <= n) & (n < m) & (m < LEN(ls)) & (ls[n] = ls[m])
+    ensures: result & (CodeR(ls, n) < CodeR(ls, m)) *)
+BEGIN
+  RETURN TRUE
+END Distinct;
+
+END CodeUnique.

@@ -1,0 +1,65 @@
+{
+ "file": "examples/lean/code_unique.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Distinct",
+   "status": "proved",
+   "line": 30,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BelowR",
+   "status": "proved",
+   "line": 19,
+   "col": 54,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "BelowR",
+   "status": "proved",
+   "line": 19,
+   "col": 54,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "CountR",
+   "status": "proved",
+   "line": 11,
+   "col": 77,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "CountR",
+   "status": "proved",
+   "line": 11,
+   "col": 77,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "NextCodeR",
+   "status": "proved",
+   "line": 16,
+   "col": 36,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "NextCodeR",
+   "status": "proved",
+   "line": 16,
+   "col": 36,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "BelowMono",
+   "status": "proved",
+   "line": 23,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  }
+ ],
+ "errors": []
+}
