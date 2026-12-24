@@ -1,0 +1,4 @@
+  note: stub ContractPriv: Open clause 2 (warning: requires not usable, callers are not checked against it) dropped (record ContractPriv.Frame^ has no field 'state')
+  note: stub ContractPriv: Get clause 1 (warning: requires not usable, callers are not checked against it) dropped (record ContractPriv.Frame^ has no field 'state')
+  note: stub ContractPriv: Get clause 2 (not usable, omitted: sound for callers) dropped (record ContractPriv.Frame^ has no field 'state')
+Total: 3 proved, 0 failed, 0 unknown

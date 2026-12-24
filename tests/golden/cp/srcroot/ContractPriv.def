@@ -1,0 +1,19 @@
+DEFINITION ContractPriv;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb ContractPriv.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  TYPE
+    Frame = POINTER TO RECORD x* : INTEGER ; END;
+  PROCEDURE Open ( f : Frame ; n : INTEGER );
+    (* ContractPriv.cp:13: ASSERT code 20 *)
+    (*@ requires: f # NIL *)
+    (* ContractPriv.cp:14: ASSERT code 21 not carried: private field state *)
+    (* ContractPriv.cp:15: ASSERT code 22 *)
+    (*@ requires: n > 0 *)
+  PROCEDURE Get ( f : Frame ) : INTEGER;
+    (* ContractPriv.cp:20 not carried: private field state *)
+    (* ContractPriv.cp:21 not carried: private field state *)
+  PROCEDURE X ( f : Frame ) : INTEGER;
+    (* ContractPriv.cp:27 *)
+    (*@ requires: f # NIL *)
+    (* ContractPriv.cp:28 *)
+    (*@ ensures: result = f.x *)
+END ContractPriv.

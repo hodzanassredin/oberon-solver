@@ -1,0 +1,15 @@
+(* Заглушка старого ObvStubGen (до исправления 64a2ec7): предложения о закрытом поле state, которого в .def нет; загрузчик опускает их по одному *)
+DEFINITION ContractPriv;
+  TYPE
+    Frame = POINTER TO RECORD x* : INTEGER ; END;
+  PROCEDURE Open ( f : Frame ; n : INTEGER );
+    (*@ requires: f # NIL *)
+    (*@ requires: f.state = 0 *)
+    (*@ requires: n > 0 *)
+  PROCEDURE Get ( f : Frame ) : INTEGER;
+    (*@ requires: (f # NIL) & (f.state > 0) *)
+    (*@ ensures: result = f.state *)
+  PROCEDURE X ( f : Frame ) : INTEGER;
+    (*@ requires: f # NIL *)
+    (*@ ensures: result = f.x *)
+END ContractPriv.

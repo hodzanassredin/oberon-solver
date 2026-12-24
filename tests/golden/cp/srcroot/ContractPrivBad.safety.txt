@@ -1,0 +1,3 @@
+  Use
+    FAIL    examples/cp/srcroot/ContractPrivBad.cp:8:19  precondition of callee
+Total: 1 proved, 1 failed, 0 unknown

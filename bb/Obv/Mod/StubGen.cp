@@ -32,7 +32,9 @@ MODULE ObvStubGen;
 		anns: Toks; annIdx, annLine: POINTER TO ARRAY OF INTEGER;
 		lnPos, lnCur: INTEGER;
 		annUsed: POINTER TO ARRAY OF INTEGER;	(* 0 — свободна, 1 — отнесена/отброшена *)
-		ncontracts: INTEGER;	(* перенесено контрактов в текущую заглушку *)
+		ncontracts: INTEGER;
+		privFields: Toks;	(* закрытые поля записей модуля: в заглушке их нет — условие с ними не переносится *)
+		privHit: Str;	(* последнее закрытое поле, из-за которого условие не перенесено; NIL — нет *)	(* перенесено контрактов в текущую заглушку *)
 		(* контракты Formal (IF Formal.check THEN ... END) текущего модуля: ObvFormal при разборе исходника *)
 		fcar: A.List;	(* of F.Carried; NIL — модуль не импортирует Formal или разбор не удался *)
 		ferr: Str;	(* ошибка разбора (тогда контракты Formal не переносятся) *)
@@ -136,7 +138,7 @@ MODULE ObvStubGen;
 		VAR toks: Toks; i, j, e, depth, start: INTEGER; c, q: CHAR;
 	BEGIN
 		toks := NewToks(); i := 0;
-		NEW(tline, 64); anns := NewToks(); NEW(annIdx, 16); NEW(annLine, 16); lnPos := 0; lnCur := 1; ncontracts := 0;
+		NEW(tline, 64); anns := NewToks(); NEW(annIdx, 16); NEW(annLine, 16); lnPos := 0; lnCur := 1; ncontracts := 0; privFields := NewToks(); privHit := NIL;
 		WHILE i < n DO
 			c := text[i];
 			IF (c = "(") & (i + 1 < n) & (text[i + 1] = "*") THEN
@@ -226,6 +228,8 @@ MODULE ObvStubGen;
 		RETURN out
 	END UntilSemicolon;
 
+	PROCEDURE^ Index (t: Toks; s: Str): INTEGER;
+
 	PROCEDURE FilterType (toks: Toks): Toks;
 	(* поля записей без метки экспорта выбрасываются *)
 		VAR out, ft, names: Toks; i, depth: INTEGER; s: Str; b: ObvStr.Builder;
@@ -252,6 +256,7 @@ MODULE ObvStubGen;
 						WHILE ~bad & ~Is(At(toks, i), ":") & ~bad DO
 							IF Letter(toks.a[i]) & (i + 1 < toks.n) & (Is(toks.a[i + 1], "*") OR Is(toks.a[i + 1], "-")) THEN
 								b := ObvStr.NewBuilder(); b.AddStr(toks.a[i]); b.AddStr(toks.a[i + 1]); Add(names, b.Done())
+							ELSIF Letter(toks.a[i]) & (privFields # NIL) & (Index(privFields, toks.a[i]) < 0) THEN Add(privFields, toks.a[i])
 							END;
 							INC(i)
 						END;
@@ -442,6 +447,7 @@ MODULE ObvStubGen;
 			(* не выражается в заглушке: вызов метода (v.Domain()); проверка типа p IS T / p IS M.T переносится — загрузчик
 				разрешает имя типа в контексте заглушки (ObvSemCore.FoldIs), T и M — среди tnames/aliases ниже *)
 			IF Is(s, "(") & (i >= cf + 2) & Letter(t.a[i - 1]) & Is(t.a[i - 2], ".") THEN RETURN FALSE END;
+			IF Letter(s) & (i > cf) & Is(t.a[i - 1], ".") & (Index(privFields, s) >= 0) THEN privHit := s; RETURN FALSE END;
 			IF Letter(s) & ~((i > cf) & Is(t.a[i - 1], ".")) THEN
 				k := Index(names, s);
 				IF k >= 0 THEN
@@ -472,20 +478,49 @@ MODULE ObvStubGen;
 		VAR b: ObvStr.Builder;
 	BEGIN
 		b := ObvStr.NewBuilder(); b.Add(": ASSERT code "); b.Int(code);
+		privHit := NIL;
 		IF CondOk(t, cf, ct, post, names, modes, aliases, cnames, tnames, bf, bt) THEN
 			Note(o, rel, IntsFlag(tline, j), b.Done()^);
 			o.Char(0AX); o.Add("    (*@ ");
 			IF post THEN o.Add("ensures: ") ELSE o.Add("requires: ") END;
 			Join(t, cf, ct, " ", o); o.Add(" *)"); INC(ncontracts)
 		ELSE
-			b.Add(" not carried: mentions state other than parameters/constants");
+			IF privHit # NIL THEN b.Add(" not carried: private field "); b.AddStr(privHit)
+			ELSE b.Add(" not carried: mentions state other than parameters/constants")
+			END;
 			Note(o, rel, IntsFlag(tline, j), b.Done()^)
 		END
 	END AssertContract;
 
-	PROCEDURE CarryAnn (k: INTEGER; rel: Str; o: ObvStr.Builder; IN indent: ARRAY OF CHAR);
-	(* аннотация anns[k] с пометкой строки исходника *)
+	PROCEDURE PrivInText (IN s: ARRAY OF CHAR): Str;
+	(* первое закрытое поле записи модуля в тексте аннотации (селектор .f после имени, ')' , ']' или '^'); NIL — нет *)
+		VAR i, j: INTEGER; c: CHAR; b: ObvStr.Builder; f: Str;
 	BEGIN
+		i := 1;
+		WHILE (i < LEN(s)) & (s[i] # 0X) DO
+			c := s[i - 1];
+			IF (s[i] = ".") & ((c >= "a") & (c <= "z") OR (c >= "A") & (c <= "Z") OR (c >= "0") & (c <= "9") OR (c = "_")
+				OR (c = ")") OR (c = "]") OR (c = "^")) THEN
+				j := i + 1; b := ObvStr.NewBuilder();
+				WHILE (j < LEN(s)) & ((s[j] >= "a") & (s[j] <= "z") OR (s[j] >= "A") & (s[j] <= "Z") OR (s[j] >= "0") & (s[j] <= "9")
+					OR (s[j] = "_")) DO b.Char(s[j]); INC(j) END;
+				f := b.Done();
+				IF (f[0] # 0X) & (Index(privFields, f) >= 0) THEN RETURN f END
+			END;
+			INC(i)
+		END;
+		RETURN NIL
+	END PrivInText;
+
+	PROCEDURE CarryAnn (k: INTEGER; rel: Str; o: ObvStr.Builder; IN indent: ARRAY OF CHAR);
+	(* аннотация anns[k] с пометкой строки исходника; с закрытым полем записи — только заметка (в заглушке поля нет) *)
+		VAR f: Str;
+	BEGIN
+		f := PrivInText(anns.a[k]^);
+		IF f # NIL THEN
+			o.Char(0AX); o.Add(indent); o.Add("(* "); o.AddStr(rel); o.Char(":"); o.Int(annLine[k]); o.Add(" not carried: private field ");
+			o.AddStr(f); o.Add(" *)"); annUsed[k] := 1; RETURN
+		END;
 		o.Char(0AX); o.Add(indent); o.Add("(* "); o.AddStr(rel); o.Char(":"); o.Int(annLine[k]); o.Add(" *)");
 		o.Char(0AX); o.Add(indent); o.AddStr(anns.a[k]); annUsed[k] := 1; INC(ncontracts)
 	END CarryAnn;
@@ -682,7 +717,9 @@ MODULE ObvStubGen;
 			ELSIF ~(Is(n, "ITE") OR Builtin(n) & ~Is(n, "SIZE")) OR (Index(names, n) >= 0) OR (bound.Index(n^) >= 0) THEN RETURN FALSE
 			END;
 			RETURN FOkList(e.args, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
-		| e: A.Field DO RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
+		| e: A.Field DO
+			IF Index(privFields, e.name) >= 0 THEN privHit := e.name; RETURN FALSE END;
+			RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
 		| e: A.Index DO
 			RETURN FOk(e.base, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
 				& FOk(e.index, post, consts, bound, names, modes, aliases, cnames, tnames, pures, used, t, bf, bt)
@@ -797,13 +834,16 @@ MODULE ObvStubGen;
 			ELSIF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN
 				post := Is(r.kw, "ensures"); used := NewToks();
 				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;
+				privHit := NIL;
 				IF FOk(r.exprs.Get(0)(A.Expr), post, TRUE, A.NewNames(), names, modes, aliases, cnames, tnames, pureOk, used, t, bf, bt) THEN
 					FOR k := 0 TO used.n - 1 DO EmitPure(used.a[k], rel, o) END;
 					Note(o, rel, r.line, b.Done()^);
 					o.Char(0AX); o.Add("    (*@ "); o.AddStr(Renamed(r.ann.Get(0)(A.Annotation).content)); o.Add(" *)");
 					INC(ncontracts)
 				ELSE
-					b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried");
+					IF privHit # NIL THEN b.Add(" not carried: private field "); b.AddStr(privHit)
+					ELSE b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried")
+					END;
 					Note(o, rel, r.line, b.Done()^)
 				END
 			END
@@ -824,13 +864,16 @@ MODULE ObvStubGen;
 				FOR k := 0 TO r.modes.len - 1 DO Add(modes, r.modes.Get(k)) END;
 				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;
 				b.Add(" ("); b.AddStr(spec); b.Char(")");
+				privHit := NIL;
 				IF FOk(r.exprs.Get(0)(A.Expr), post, TRUE, A.NewNames(), names, modes, aliases, cnames, tnames, pureOk, used, NIL, 0, 0) THEN
 					FOR k := 0 TO used.n - 1 DO EmitPure(used.a[k], rel, o) END;
 					Note(o, rel, r.line, b.Done()^);
 					o.Char(0AX); o.Add("    (*@ "); o.AddStr(Renamed(r.ann.Get(0)(A.Annotation).content)); o.Add(" *)");
 					INC(ncontracts)
 				ELSE
-					b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried");
+					IF privHit # NIL THEN b.Add(" not carried: private field "); b.AddStr(privHit)
+					ELSE b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried")
+					END;
 					Note(o, rel, r.line, b.Done()^)
 				END
 			END

@@ -220,7 +220,74 @@ MODULE ObvStubs;
 		RETURN FALSE
 	END IsRequires;
 
-	PROCEDURE ClauseWise (stub: StubModule; name: Str; pd: A.ProcDecl; params: A.List; constants: Map; hasResult: BOOLEAN;
+	PROCEDURE FieldType (e: A.Expr; params: A.List; rt: T.Type; bound: A.Names): T.Type;
+	(* тип обозначения контракта заглушки, если он выводится просто (параметр, result, поле, ^, индекс); NIL — неизвестно.
+		Поле, которого нет в записи заглушки (закрытое поле исходника, перенесённое старым ObvStubGen), — ошибка T.Fail:
+		предложение с ним опускается при загрузке, а не роняет процедуру клиента в ObvVc *)
+		VAR i: INTEGER; t: T.Type; f: T.Field; b: ObvStr.Builder; nb: A.Names; se: A.SetElem;
+	BEGIN
+		IF (e = NIL) OR ~T.Ok() THEN RETURN NIL END;
+		WITH e: A.Ident DO
+			IF bound.Index(e.name^) >= 0 THEN RETURN NIL END;
+			FOR i := 0 TO params.len - 1 DO
+				IF params.Get(i)(T.Param).name^ = e.name^ THEN RETURN params.Get(i)(T.Param).type END
+			END;
+			RETURN NIL
+		| e: A.ResultExpr DO RETURN rt
+		| e: A.Field DO
+			t := FieldType(e.base, params, rt, bound);
+			IF (t # NIL) & (t IS T.Pointer) THEN t := t(T.Pointer).target END;
+			IF (t # NIL) & (t IS T.Record) THEN
+				f := t(T.Record).FieldOf(e.name^);
+				IF ~T.Ok() THEN T.Reset(); RETURN NIL END;
+				IF f = NIL THEN
+					b := ObvStr.NewBuilder(); b.Add("record "); b.AddStr(t.name); b.Add(" has no field '"); b.AddStr(e.name); b.Char("'");
+					T.FailB(b, e.line, e.col); RETURN NIL
+				END;
+				RETURN f.type
+			END;
+			RETURN NIL
+		| e: A.Deref DO
+			t := FieldType(e.base, params, rt, bound);
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr = NIL) THEN RETURN t(T.Pointer).target END;
+			RETURN NIL
+		| e: A.Index DO
+			t := FieldType(e.base, params, rt, bound); IF FieldType(e.index, params, rt, bound) = NIL THEN END;
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr # NIL) THEN RETURN t(T.Pointer).arr.elem END;
+			IF (t # NIL) & (t IS T.Array) THEN RETURN t(T.Array).elem END;
+			RETURN NIL
+		| e: A.TypeGuard DO t := FieldType(e.base, params, rt, bound); RETURN NIL
+		| e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO t := FieldType(e.args.Get(i)(A.Expr), params, rt, bound) END; RETURN NIL
+		| e: A.BinOp DO t := FieldType(e.left, params, rt, bound); t := FieldType(e.right, params, rt, bound); RETURN NIL
+		| e: A.UnOp DO t := FieldType(e.operand, params, rt, bound); RETURN NIL
+		| e: A.OldExpr DO RETURN FieldType(e.inner, params, rt, bound)
+		| e: A.QuantExpr DO
+			nb := A.NewNames(); FOR i := 0 TO bound.len - 1 DO nb.Add(bound.Get(i)) END;
+			FOR i := 0 TO e.vars.len - 1 DO nb.Add(e.vars.Get(i)) END;
+			t := FieldType(e.domain, params, rt, nb); t := FieldType(e.body, params, rt, nb); RETURN NIL
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); t := FieldType(se.first, params, rt, bound); t := FieldType(se.last, params, rt, bound)
+			END;
+			RETURN NIL
+		ELSE RETURN NIL
+		END
+	END FieldType;
+
+	PROCEDURE FieldsOk (c: A.Contract; params: A.List; rt: T.Type);
+	(* все поля в requires/ensures контракта заглушки есть в её записях; иначе T.Fail *)
+		VAR i: INTEGER; t: T.Type;
+	BEGIN
+		IF c = NIL THEN RETURN END;
+		FOR i := 0 TO c.requires.len - 1 DO IF T.Ok() THEN t := FieldType(c.requires.Get(i)(A.Expr), params, rt, A.NewNames()) END END;
+		FOR i := 0 TO c.ensures.len - 1 DO IF T.Ok() THEN t := FieldType(c.ensures.Get(i)(A.Expr), params, rt, A.NewNames()) END END;
+		FOR i := 0 TO c.summaryEnsures.len - 1 DO
+			IF T.Ok() THEN t := FieldType(c.summaryEnsures.Get(i)(A.Expr), params, rt, A.NewNames()) END
+		END
+	END FieldsOk;
+
+	PROCEDURE ClauseWise (stub: StubModule; name: Str; pd: A.ProcDecl; params: A.List; constants: Map; rt: T.Type;
 		typeNames: Map): A.Contract;
 	(* контракт процедуры заглушки не строится целиком: по одному блоку (*@ *) (ObvStubGen пишет по предложению на блок);
 		непригодный блок опускается, процедура остаётся. Опущенное ensures безопасно (клиент знает меньше), опущенное
@@ -232,7 +299,8 @@ MODULE ObvStubs;
 			blk := pd.annotations.Get(i)(A.Annotation);
 			single := A.NewList(); single.Add(blk);
 			one := C.BuildContract(C.Cat3(name^, ".", pd.name^), single, params, C.NewSet(), constants,
-				C.NewSet(), hasResult, typeNames, FALSE, stub.specs, NIL);
+				C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL);
+			IF T.Ok() THEN FieldsOk(one, params, rt) END;
 			IF T.Ok() THEN
 				c.requires.AddAll(one.requires); c.ensures.AddAll(one.ensures); c.summaryEnsures.AddAll(one.summaryEnsures);
 				c.modular := c.modular OR one.modular;
@@ -366,7 +434,8 @@ MODULE ObvStubs;
 				IF T.Ok() THEN
 					contract := C.BuildContract(C.Cat3(name^, ".", pd.name^), pd.annotations, params, C.NewSet(), constants,
 						C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL);
-					IF ~T.Ok() THEN T.Reset(); contract := ClauseWise(stub, name, pd, params, constants, rt # NIL, typeNames) END
+					IF T.Ok() THEN FieldsOk(contract, params, rt) END;
+					IF ~T.Ok() THEN T.Reset(); contract := ClauseWise(stub, name, pd, params, constants, rt, typeNames) END
 				END;
 				IF T.Ok() THEN
 					pi := C.NewProcInfo(pd.name, pd.line, pd.col);

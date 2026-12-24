@@ -180,6 +180,22 @@ for stem in ContractQualUse ContractQualBad; do
 done
 grep -q '^    FAIL .*ContractQualBad.cp:9:8  precondition of callee' "$T/cp/ContractQualBad.src.safety.txt" || bad "cp: qualified constant in carried requires not checked"
 grep -q 'stub ContractTyped: Typed clause 1 (warning: requires not usable' "$T/cp/ContractTypedUse.src.safety.txt" || bad "cp: dropped stub requires without warning"
+# регрессия 64a2ec7, вторая грань: условия о закрытых полях записей (f.state) не переносятся (заметка «private field»),
+# процедуры клиента не пропускаются, прочие предложения действуют; старая заглушка с такими условиями (stalestubs) —
+# загрузчик опускает предложение, а не процедуру клиента
+"$OBV" stubgen "$SR" "$T/cp/srcstubs" ContractPriv 2>>"$T/cp/stubgen.err"
+cmp -s "$G/cp/srcroot/ContractPriv.def" "$T/cp/srcstubs/ContractPriv.def" || bad "cp: stubgen with private fields ($SR/ContractPriv.cp) differs"
+for stem in ContractPrivUse ContractPrivBad; do
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.src.safety.txt"
+	cmp -s "$G/cp/srcroot/$stem.safety.txt" "$T/cp/$stem.src.safety.txt" || bad "cp: verify --src-root --safety $SR/$stem.cp differs"
+	"$OBV" verify "$SR/$stem.cp" --stubs examples/cp/stalestubs --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.stale.safety.txt"
+	cmp -s "$G/cp/srcroot/$stem.stale.safety.txt" "$T/cp/$stem.stale.safety.txt" || bad "cp: verify --stubs stalestubs --safety $SR/$stem.cp differs"
+done
+grep -q 'not carried: private field state' "$T/cp/srcstubs/ContractPriv.def" || bad "cp: private field clause carried"
+grep -q 'SKIPPED' "$T/cp/ContractPrivUse.stale.safety.txt" "$T/cp/ContractPrivUse.src.safety.txt" && bad "cp: client skipped on private field clause"
+grep -q '^    FAIL .*ContractPrivBad.cp:8:19  precondition of callee' "$T/cp/ContractPrivBad.stale.safety.txt" || bad "cp: stale stub: other requires not enforced"
 # пропущенные процедуры не теряются (код выхода 4, README «Коды выхода»): JSON "skipped" — эталон cp/SkipProc.json
 # выше; --safety --keep-going — SKIPPED и код 4; --allow-skipped — 0
 "$OBV" verify examples/cp/SkipProc.cp --safety --keep-going >"$T/cp/SkipProc.safety.out" 2>&1; rc=$?
