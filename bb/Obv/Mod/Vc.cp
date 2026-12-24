@@ -190,7 +190,7 @@ MODULE ObvVc;
 
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
 		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
-		IdVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;	(* только идентификаторы (без имён полей) *)
+		GUse = POINTER TO RECORD path: A.List; direct: BOOLEAN END;	(* D1: обращение вызываемой к глобалу: Index/Field от корня; direct — индексы в области вызываемой *)
 		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
 		RawVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; out: A.List END;
 
@@ -4461,53 +4461,234 @@ MODULE ObvVc;
 		END
 	END CalleeEffects;
 
-	PROCEDURE (iv: IdVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	PROCEDURE GUseExpr (e: A.Expr; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
+	(* D1 (Naumann 2001, правило вызова): обращения выражения e к глобалу g — пути селекторов от корня до первого ^
+		(дальше — куча, не g); имена вызываемых — в calls *)
+		VAR rev, path: A.List; x: A.Expr; i: INTEGER; u: GUse; se: A.SetElem;
 	BEGIN
-		WITH e: A.Ident DO iv.names.Put(e.name^, NIL) ELSE END
-	END Visit;
+		IF e = NIL THEN RETURN END;
+		IF (e IS A.Field) OR (e IS A.Index) OR (e IS A.TypeGuard) OR (e IS A.Deref) OR (e IS A.Ident) THEN
+			rev := A.NewList(); x := e;
+			LOOP
+				IF x IS A.Index THEN GUseExpr(x(A.Index).index, g, direct, out, calls); rev.Add(x); x := x(A.Index).base
+				ELSIF x IS A.Field THEN rev.Add(x); x := x(A.Field).base
+				ELSIF x IS A.TypeGuard THEN x := x(A.TypeGuard).base
+				ELSIF x IS A.Deref THEN rev := A.NewList(); x := x(A.Deref).base
+				ELSE EXIT
+				END
+			END;
+			IF x IS A.Ident THEN
+				IF x(A.Ident).name^ = g THEN
+					path := A.NewList(); FOR i := rev.len - 1 TO 0 BY -1 DO path.Add(rev.Get(i)) END;
+					NEW(u); u.path := path; u.direct := direct; out.Add(u)
+				END
+			ELSE GUseExpr(x, g, direct, out, calls)
+			END
+		ELSE
+			WITH e: A.CallExpr DO
+				calls.Add(e.callee); GUseExpr(e.callee, g, direct, out, calls);
+				FOR i := 0 TO e.args.len - 1 DO GUseExpr(e.args.Get(i)(A.Expr), g, direct, out, calls) END
+			| e: A.BinOp DO GUseExpr(e.left, g, direct, out, calls); GUseExpr(e.right, g, direct, out, calls)
+			| e: A.UnOp DO GUseExpr(e.operand, g, direct, out, calls)
+			| e: A.OldExpr DO GUseExpr(e.inner, g, direct, out, calls)
+			| e: A.QuantExpr DO GUseExpr(e.domain, g, direct, out, calls); GUseExpr(e.body, g, direct, out, calls)
+			| e: A.SetLit DO
+				FOR i := 0 TO e.elements.len - 1 DO
+					se := e.elements.Get(i)(A.SetElem); GUseExpr(se.first, g, direct, out, calls); GUseExpr(se.last, g, direct, out, calls)
+				END
+			ELSE
+			END
+		END
+	END GUseExpr;
 
-	PROCEDURE (v: Verifier) CalleeUsesGlobal (callee: C.ProcInfo; IN g: ARRAY OF CHAR; seen: Map): BOOLEAN, NEW;
-	(* Naumann 2001, правило вызова: может ли вызываемая (транзитивно) читать или писать глобал g.
-		Консервативно: любое упоминание идентификатора g в теле/контракте, не затенённое локалом или параметром. *)
-		VAR iv: IdVis; i: INTEGER; ks: Names; x: ANYPTR; q: C.ProcInfo;
-		PROCEDURE Exprs (l: A.List);
-			VAR j: INTEGER;
-		BEGIN
-			IF l # NIL THEN FOR j := 0 TO l.len - 1 DO ObvScopes.VisitExpr(l.Get(j)(A.Expr), iv, FALSE) END END
-		END Exprs;
+	PROCEDURE GUseAnn (ann: A.LoopAnnotation; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
+		VAR i: INTEGER;
 	BEGIN
-		IF seen.Has(callee.name^) THEN RETURN FALSE END;
-		seen.Put(callee.name^, NIL);
-		IF callee.isImported THEN RETURN FALSE END;
-		IF callee.modified.Has(g) THEN RETURN TRUE END;
-		NEW(iv); iv.names := C.NewSet();
-		IF callee.body # NIL THEN ObvScopes.VisitStmtExprs(callee.body, iv) END;
-		IF callee.contract # NIL THEN Exprs(callee.contract.requires); Exprs(callee.contract.ensures) END;
-		IF iv.names.Has(g) & ~callee.locals.Has(g) & ~IsParam(callee, g) THEN RETURN TRUE END;
-		ks := C.Keys(iv.names);
-		FOR i := 0 TO ks.len - 1 DO
-			x := v.m.procs.Get(ks.Get(i)^);
-			IF (x # NIL) & (x IS C.ProcInfo) THEN
-				q := x(C.ProcInfo);
-				IF ~q.isModuleBody & v.CalleeUsesGlobal(q, g, seen) THEN RETURN TRUE END
+		IF ann = NIL THEN RETURN END;
+		FOR i := 0 TO ann.invariants.len - 1 DO GUseExpr(ann.invariants.Get(i)(A.Expr), g, direct, out, calls) END;
+		GUseExpr(ann.variant, g, direct, out, calls)
+	END GUseAnn;
+
+	PROCEDURE GUseStmts (l: A.List; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
+		VAR sts: A.List; i, j: INTEGER; s: A.Stmt;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		sts := ObvScopes.AllStmts(l);
+		FOR i := 0 TO sts.len - 1 DO
+			s := sts.Get(i)(A.Stmt);
+			WITH s: A.Assign DO GUseExpr(s.target, g, direct, out, calls); GUseExpr(s.value, g, direct, out, calls)
+			| s: A.CallStmt DO
+				calls.Add(s.callee); GUseExpr(s.callee, g, direct, out, calls);
+				FOR j := 0 TO s.args.len - 1 DO GUseExpr(s.args.Get(j)(A.Expr), g, direct, out, calls) END
+			| s: A.Assert DO GUseExpr(s.cond, g, direct, out, calls)
+			| s: A.If DO FOR j := 0 TO s.branches.len - 1 DO GUseExpr(s.branches.Get(j)(A.IfBranch).cond, g, direct, out, calls) END
+			| s: A.While DO GUseExpr(s.cond, g, direct, out, calls); GUseAnn(s.loopAnnotation, g, direct, out, calls)
+			| s: A.Repeat DO GUseExpr(s.cond, g, direct, out, calls); GUseAnn(s.loopAnnotation, g, direct, out, calls)
+			| s: A.Case DO GUseExpr(s.expr, g, direct, out, calls)
+			| s: A.For DO
+				GUseExpr(s.var, g, direct, out, calls); GUseExpr(s.start, g, direct, out, calls); GUseExpr(s.end, g, direct, out, calls);
+				GUseExpr(s.step, g, direct, out, calls); GUseAnn(s.loopAnnotation, g, direct, out, calls)
+			| s: A.Return DO GUseExpr(s.value, g, direct, out, calls)
+			ELSE
+			END
+		END
+	END GUseStmts;
+
+	PROCEDURE (v: Verifier) GlobalUses (callee: C.ProcInfo; IN g: ARRAY OF CHAR): A.List, NEW;
+	(* все обращения вызываемой (транзитивно по своим процедурам) к глобалу g; пути из тел других процедур —
+		с непрозрачными индексами (direct = FALSE). Запись g через обратный вызов (callee.modified) без
+		синтаксического обращения — обращение ко всему g. *)
+		VAR out, part, calls, work: A.List; seen: Map; k, i: INTEGER; q, q2: C.ProcInfo; x: ANYPTR; u: GUse; c: A.Expr;
+	BEGIN
+		out := A.NewList(); work := A.NewList(); seen := C.NewSet(); work.Add(callee); seen.Put(callee.name^, NIL);
+		k := 0;
+		WHILE k < work.len DO
+			q := work.Get(k)(C.ProcInfo);
+			IF ~q.isImported & ~q.isModuleBody THEN
+				part := A.NewList(); calls := A.NewList();
+				GUseStmts(q.body, g, k = 0, part, calls);
+				IF q.contract # NIL THEN
+					FOR i := 0 TO q.contract.requires.len - 1 DO GUseExpr(q.contract.requires.Get(i)(A.Expr), g, k = 0, part, calls) END;
+					FOR i := 0 TO q.contract.ensures.len - 1 DO GUseExpr(q.contract.ensures.Get(i)(A.Expr), g, k = 0, part, calls) END
+				END;
+				IF ~q.locals.Has(g) & ~IsParam(q, g) THEN out.AddAll(part) END;
+				FOR i := 0 TO calls.len - 1 DO
+					c := calls.Get(i)(A.Expr);
+					IF c IS A.Ident THEN
+						x := v.m.procs.Get(c(A.Ident).name^);
+						IF (x # NIL) & (x IS C.ProcInfo) & ~seen.Has(c(A.Ident).name^) THEN
+							q2 := x(C.ProcInfo); seen.Put(c(A.Ident).name^, NIL); work.Add(q2)
+						END
+					END
+				END
+			END;
+			INC(k)
+		END;
+		IF (out.len = 0) & callee.modified.Has(g) THEN NEW(u); u.path := A.NewList(); u.direct := FALSE; out.Add(u) END;
+		RETURN out
+	END GlobalUses;
+
+	PROCEDURE ParamWritten (q: C.ProcInfo; IN name: ARRAY OF CHAR): BOOLEAN;
+	(* параметр-значение может меняться в теле: присваивание, аргумент вызова (консервативно), переменная FOR *)
+		VAR sts: A.List; i, j: INTEGER; s: A.Stmt; t: A.Expr;
+	BEGIN
+		IF q.body = NIL THEN RETURN FALSE END;
+		sts := ObvScopes.AllStmts(q.body);
+		FOR i := 0 TO sts.len - 1 DO
+			s := sts.Get(i)(A.Stmt);
+			WITH s: A.Assign DO
+				t := s.target;
+				WHILE (t IS A.Field) OR (t IS A.Index) OR (t IS A.TypeGuard) DO
+					IF t IS A.Field THEN t := t(A.Field).base ELSIF t IS A.Index THEN t := t(A.Index).base ELSE t := t(A.TypeGuard).base END
+				END;
+				IF (t IS A.Ident) & (t(A.Ident).name^ = name) THEN RETURN TRUE END
+			| s: A.CallStmt DO
+				FOR j := 0 TO s.args.len - 1 DO
+					t := s.args.Get(j)(A.Expr); IF (t IS A.Ident) & (t(A.Ident).name^ = name) THEN RETURN TRUE END
+				END
+			| s: A.For DO IF s.var.name^ = name THEN RETURN TRUE END
+			ELSE
 			END
 		END;
 		RETURN FALSE
-	END CalleeUsesGlobal;
+	END ParamWritten;
 
-	PROCEDURE (v: Verifier) VarGlobalAlias (callee: C.ProcInfo; roots: A.List; OUT k: INTEGER; OUT g: Str): BOOLEAN, NEW;
-	(* VAR-аргумент k обозначает (часть) глобала g, который вызываемая читает или пишет — алиасинг вне модели *)
-		VAR i: INTEGER; r: Str;
+	PROCEDURE (v: Verifier) StaticIdx (q: C.ProcInfo; e: A.Expr): BOOLEAN, NEW;
+	(* индекс в теле вызываемой, который можно вычислить в точке вызова: литералы, константы, неизменяемые
+		параметры-значения и арифметика над ними *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.IntLit DO RETURN TRUE
+		| e: A.CharLit DO RETURN TRUE
+		| e: A.Ident DO
+			FOR i := 0 TO q.params.len - 1 DO
+				IF q.params.Get(i)(T.Param).name^ = e.name^ THEN
+					RETURN ~q.params.Get(i)(T.Param).byVar & ~ParamWritten(q, e.name^)
+				END
+			END;
+			RETURN ~q.locals.Has(e.name^) & (q.consts.Has(e.name^) OR v.m.constants.Has(e.name^))
+		| e: A.BinOp DO
+			RETURN ((e.op^ = "+") OR (e.op^ = "-") OR (e.op^ = "*")) & v.StaticIdx(q, e.left) & v.StaticIdx(q, e.right)
+		| e: A.UnOp DO RETURN (e.op^ = "-") & v.StaticIdx(q, e.operand)
+		ELSE RETURN FALSE
+		END
+	END StaticIdx;
+
+	PROCEDURE (v: Verifier) VarGlobalObligations (callee: C.ProcInfo; args, roots, vals: A.List; env: Map; asm: Names;
+		line, col: INTEGER), NEW;
+	(* D1: VAR-аргумент, обозначающий (часть) глобала g, которым пользуется вызываемая, — обязательство
+		«VAR-аргумент не пересекается с g в вызываемой»: для каждого обращения вызываемой — различие индексов на
+		общем префиксе пути (разные поля — непересечение без обязательства); весь g или неизвестный индекс без
+		другого различия — false (FAIL), не отказ *)
+		VAR i, k, n: INTEGER; r: Str; uses, apath, aterms: A.List; u: GUse; a, x: A.Expr; penv: Map; conj, disj: Names;
+			ta, tu: Str; val: Value; disjoint: BOOLEAN; b: Builder;
+		PROCEDURE Join (l: Names; IN op, unit: ARRAY OF CHAR): Str;
+			VAR j: INTEGER; bb: Builder;
+		BEGIN
+			IF l.len = 0 THEN RETURN New(unit) ELSIF l.len = 1 THEN RETURN l.Get(0) END;
+			bb := ObvStr.NewBuilder(); bb.Char("("); bb.Add(op);
+			FOR j := 0 TO l.len - 1 DO bb.Char(" "); bb.AddStr(l.Get(j)) END;
+			bb.Char(")"); RETURN bb.Done()
+		END Join;
 	BEGIN
 		FOR i := 0 TO roots.len - 1 DO
-			IF roots.Get(i) # NIL THEN
+			IF (roots.Get(i) # NIL) & Ok() THEN
 				r := roots.Get(i)(T.Name).s;
-				IF (r^ # "$heap") & v.m.globals.Has(r^) & ~v.p.locals.Has(r^) & ~IsParam(v.p, r^)
-						& v.CalleeUsesGlobal(callee, r^, C.NewSet()) THEN k := i; g := r; RETURN TRUE END
+				IF (r^ # "$heap") & v.m.globals.Has(r^) & ~v.p.locals.Has(r^) & ~IsParam(v.p, r^) THEN
+					uses := v.GlobalUses(callee, r^);
+					IF uses.len > 0 THEN
+						apath := A.NewList(); aterms := A.NewList(); x := args.Get(i)(A.Expr);
+						WHILE (x IS A.Field) OR (x IS A.Index) OR (x IS A.TypeGuard) DO
+							IF x IS A.Field THEN apath.Add(x); x := x(A.Field).base
+							ELSIF x IS A.Index THEN apath.Add(x); x := x(A.Index).base
+							ELSE x := x(A.TypeGuard).base
+							END
+						END;
+						FOR k := 0 TO apath.len DIV 2 - 1 DO
+							x := apath.Get(k)(A.Expr); apath.Set(k, apath.Get(apath.len - 1 - k)); apath.Set(apath.len - 1 - k, x)
+						END;
+						FOR k := 0 TO apath.len - 1 DO
+							x := apath.Get(k)(A.Expr); ta := NIL;
+							IF x IS A.Index THEN
+								val := v.Eval(x(A.Index).index, env, asm, Cx(FALSE));
+								IF ~Ok() THEN RETURN END;
+								IF (val IS Scalar) & (Kind(val) = T.int) THEN ta := val(Scalar).term END
+							END;
+							aterms.Add(T.Box(ta))
+						END;
+						penv := ObvMap.New();
+						FOR k := 0 TO callee.params.len - 1 DO penv.Put(callee.params.Get(k)(T.Param).name^, vals.Get(k)) END;
+						conj := A.NewNames();
+						FOR n := 0 TO uses.len - 1 DO
+							u := uses.Get(n)(GUse); disj := A.NewNames(); disjoint := FALSE; k := 0;
+							WHILE ~disjoint & (k < MIN(apath.len, u.path.len)) DO
+								a := apath.Get(k)(A.Expr); x := u.path.Get(k)(A.Expr);
+								IF (a IS A.Field) & (x IS A.Field) THEN disjoint := a(A.Field).name^ # x(A.Field).name^
+								ELSIF (a IS A.Index) & (x IS A.Index) THEN
+									ta := aterms.Get(k)(T.Name).s;
+									IF (ta # NIL) & u.direct & v.StaticIdx(callee, x(A.Index).index) THEN
+										val := v.Eval(x(A.Index).index, penv, asm, SpecCx(NIL, NIL, callee.consts));
+										IF ~Ok() THEN RETURN END;
+										IF (val IS Scalar) & (Kind(val) = T.int) THEN
+											tu := val(Scalar).term; disj.Add(Cat("(not (= ", ta^, " ", tu^, "))"))
+										END
+									END
+								END;
+								INC(k)
+							END;
+							IF ~disjoint THEN conj.Add(Join(disj, "or", "false")) END
+						END;
+						IF conj.len > 0 THEN
+							b := ObvStr.NewBuilder(); b.Add("VAR argument distinct from global "); b.AddStr(r);
+							b.Add(" used by callee "); b.AddStr(callee.name);
+							v.AddObligation(line, col, asm, Join(conj, "and", "true"), b.Done())
+						END
+					END
+				END
 			END
-		END;
-		k := -1; g := NIL; RETURN FALSE
-	END VarGlobalAlias;
+		END
+	END VarGlobalObligations;
 
 	PROCEDURE (mv: MVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
 		VAR x: ANYPTR; callee: C.ProcInfo; i: INTEGER;
@@ -5202,10 +5383,7 @@ MODULE ObvVc;
 				END
 			END
 		END;
-		IF v.VarGlobalAlias(callee, roots, j, root) THEN
-			Fail(Cat("VAR argument aliases global '", root^, "' used by callee '", callee.name^, "'")^,
-				args.Get(j)(A.Expr).line, args.Get(j)(A.Expr).col); RETURN
-		END;
+		v.VarGlobalObligations(callee, args, roots, vals, st.env, st.asm, line, col); IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), st.env, st.asm, line, col, TRUE) END;
 		preG := v.GlobalsWithMemory(st.env);
 		IF EntryPoint(callee) THEN v.CheckModuleInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^) END;
@@ -6788,10 +6966,7 @@ MODULE ObvVc;
 				END
 			END
 		END;
-		IF v.VarGlobalAlias(callee, roots, j, root) THEN
-			Fail(Cat("VAR argument aliases global '", root^, "' used by callee '", callee.name^, "'")^,
-				args.Get(j)(A.Expr).line, args.Get(j)(A.Expr).col); RETURN NIL
-		END;
+		v.VarGlobalObligations(callee, args, roots, vals, env, asm, line, col); IF ~Ok() THEN RETURN NIL END;
 		wrapper := NewState(env, asm);
 		IF callee.contract.modular & (callee.parent = NIL) THEN	(* слой: «calls: contract» — вызов по контракту (тело проверяется отдельно) *)
 			RETURN v.AbstractCall(callee, fargs, vals, wrapper, line, col, "calls: contract")

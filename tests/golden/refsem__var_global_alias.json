@@ -1,12 +1,36 @@
 {
  "file": "tests/refsem/var_global_alias.obn",
  "flags": [],
- "exit": 2,
- "obligations": [],
- "errors": [
+ "exit": 1,
+ "obligations": [
   {
+   "proc": "P",
+   "status": "proved",
+   "line": 6,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Q",
+   "status": "failed",
    "line": 13,
-   "col": 5
+   "col": 3,
+   "label": "VAR argument distinct from global g used by callee P"
+  },
+  {
+   "proc": "Q",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Q",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "ASSERT"
   }
- ]
+ ],
+ "errors": []
 }

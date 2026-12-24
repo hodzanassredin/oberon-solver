@@ -1,12 +1,22 @@
 {
  "file": "tests/refsem/var_global_alias2.obn",
  "flags": [],
- "exit": 2,
- "obligations": [],
- "errors": [
+ "exit": 1,
+ "obligations": [
   {
+   "proc": "Q",
+   "status": "failed",
    "line": 12,
-   "col": 5
+   "col": 3,
+   "label": "VAR argument distinct from global g used by callee P"
+  },
+  {
+   "proc": "Q",
+   "status": "failed",
+   "line": 13,
+   "col": 3,
+   "label": "ASSERT"
   }
- ]
+ ],
+ "errors": []
 }
