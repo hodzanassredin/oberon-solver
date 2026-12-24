@@ -1,0 +1,26 @@
+MODULE RecSpec;
+(* instrument: recursive specification functions become generated procedures
+   (rtSumR, rtAllPosR); ITE -> IF/ELSE, & with ITE on the right -> guarded IF. *)
+
+(*@ function: SumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER
+    definition: SumR(a, i) = ITE((i < 0) OR (i >= LEN(a)), 0, a[i] + SumR(a, i + 1))
+    measure: SumR(a, i) = LEN(a) - i
+    function: AllPosR(a: ARRAY OF INTEGER; i: INTEGER): BOOLEAN
+    definition: AllPosR(a, i) = (i >= LEN(a)) OR ((0 <= i) & ITE(a[i] > 0, AllPosR(a, i + 1), FALSE))
+    measure: AllPosR(a, i) = LEN(a) - i *)
+
+PROCEDURE Sum*(a: ARRAY OF INTEGER): INTEGER;
+(*@ requires: AllPosR(a, 0)
+    ensures: result = SumR(a, 0) *)
+VAR i, s: INTEGER;
+BEGIN
+  s := 0; i := LEN(a);
+  WHILE i > 0 DO
+    (*@ decreases: i
+        invariant: s + SumR(a, i) = SumR(a, 0) *)
+    i := i - 1; s := s + a[i]
+  END
+  RETURN s
+END Sum;
+
+END RecSpec.

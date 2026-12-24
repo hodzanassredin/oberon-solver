@@ -312,6 +312,31 @@ section "OBNC (scripts/check_obnc.sh)"
 if [ -n "${OBV_GATE_SKIP_OBNC:-}" ]; then echo "SKIP (OBV_GATE_SKIP_OBNC)"
 else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; bad "check_obnc"; }
 	echo "$(grep -c '^PASS' "$T/obnc.log") PASS, $(grep -c '^FAIL' "$T/obnc.log") FAIL"
+	# instrument + OBNC: сгенерированные процедуры спецфункций исполняются (TASK.md 10.7);
+	# huffman проходит, huffman_bad падает на ASSERT ensures #1 в BlCount (b = 0, есть длина 0)
+	R="$T/instr_run"; mkdir -p "$R"
+	"$OBV" instrument examples/rattle/huffman.obn -o "$R/Huffman.obn" >/dev/null 2>&1 || bad "instrument huffman"
+	"$OBV" instrument examples/rattle/huffman_bad.obn -o "$R/HuffmanBad.obn" >/dev/null 2>&1 || bad "instrument huffman_bad"
+	cat >"$R/Drv.obn" <<-'EOF'
+	MODULE Drv;
+	IMPORT Out, Huffman, HuffmanBad;
+	VAR ls: ARRAY 8 OF INTEGER; i: INTEGER;
+	BEGIN
+	  ls[0] := 3; ls[1] := 3; ls[2] := 3; ls[3] := 3; ls[4] := 3; ls[5] := 2; ls[6] := 4; ls[7] := 0;
+	  FOR i := 0 TO 4 DO Out.Int(Huffman.NextCode(ls, i), 0); Out.Char(" ") END; Out.Ln;
+	  Out.Int(HuffmanBad.NextCode(ls, 1), 0); Out.Ln
+	END Drv.
+	EOF
+	(
+		if [ -f "$HOME/.local/include/gc.h" ]; then
+			export CFLAGS="${CFLAGS:-} -I$HOME/.local/include" LDFLAGS="${LDFLAGS:-} -L$HOME/.local/lib -Wl,-rpath,$HOME/.local/lib"
+		fi
+		cd "$R" && "${OBNC:-$(command -v obnc || echo "$HOME/.local/bin/obnc")}" Drv.obn >build.log 2>&1
+	) || { cat "$R/build.log"; bad "instrument run: obnc build"; }
+	(cd "$R" && ./Drv >run.out 2>&1); rc=$?
+	if [ $rc -ne 0 ] && grep -qx "0 0 0 2 14 " "$R/run.out" \
+		&& grep -q 'assertion failure (HuffmanBad.obn:83)' "$R/run.out"; then echo "instrument run: huffman ok, huffman_bad ASSERT trap"
+	else cat "$R/run.out"; bad "instrument run: expected huffman output and HuffmanBad ASSERT trap (rc $rc)"; fi
 fi
 
 section "result"

@@ -288,6 +288,7 @@ instrument	instr__old_result	tests/instrument/old_result.obn
 instrument	instr__open_array	tests/instrument/open_array.obn	
 instrument	instr__quantified	tests/instrument/quantified.obn	
 instrument	instr__record_old	tests/instrument/record_old.obn	
+instrument	instr__rec_spec	tests/instrument/rec_spec.obn	
 instrument	instr__result_in_requires	tests/instrument/result_in_requires.obn	
 instrument	instr__simple	tests/instrument/simple.obn	
 instrument	instr__system_old	tests/instrument/system_old.obn	

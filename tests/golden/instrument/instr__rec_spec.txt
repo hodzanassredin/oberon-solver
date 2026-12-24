@@ -1,0 +1,58 @@
+MODULE RecSpec;
+PROCEDURE rtAllPosR(a: ARRAY OF INTEGER; i: INTEGER): BOOLEAN;
+VAR
+  rtResult1: BOOLEAN;
+BEGIN
+  IF (i >= LEN(a)) THEN
+    rtResult1 := TRUE;
+  ELSE
+    IF (0 <= i) THEN
+      IF (a[i] > 0) THEN
+        rtResult1 := rtAllPosR(a, (i + 1));
+      ELSE
+        rtResult1 := FALSE;
+      END;
+    ELSE
+      rtResult1 := FALSE;
+    END;
+  END;
+  RETURN rtResult1
+END rtAllPosR;
+PROCEDURE rtSumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER;
+VAR
+  rtResult1: INTEGER;
+BEGIN
+  IF ((i < 0) OR (i >= LEN(a))) THEN
+    rtResult1 := 0;
+  ELSE
+    rtResult1 := (a[i] + rtSumR(a, (i + 1)));
+  END;
+  RETURN rtResult1
+END rtSumR;
+(*@ function: SumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER
+    definition: SumR(a, i) = ITE((i < 0) OR (i >= LEN(a)), 0, a[i] + SumR(a, i + 1))
+    measure: SumR(a, i) = LEN(a) - i
+    function: AllPosR(a: ARRAY OF INTEGER; i: INTEGER): BOOLEAN
+    definition: AllPosR(a, i) = (i >= LEN(a)) OR ((0 <= i) & ITE(a[i] > 0, AllPosR(a, i + 1), FALSE))
+    measure: AllPosR(a, i) = LEN(a) - i *)
+(*@ requires: AllPosR(a, 0)
+    ensures: result = SumR(a, 0) *)
+PROCEDURE Sum*(a: ARRAY OF INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  s: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  ASSERT(rtAllPosR(a, 0)) (*@ requires #1 *);
+  s := 0;
+  i := LEN(a);
+  WHILE (i > 0) DO
+    i := (i - 1);
+    s := (s + a[i]);
+  END;
+  rtResult1 := s;
+  ASSERT((rtResult1 = rtSumR(a, 0))) (*@ ensures #1 *);
+  RETURN rtResult1
+END Sum;
+BEGIN
+END RecSpec.

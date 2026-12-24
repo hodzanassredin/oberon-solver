@@ -1,1 +1,114 @@
-43:1: error: runtime ASSERT instrumentation does not support quantified or specification-helper expressions
+MODULE Huffman;
+CONST
+  MaxSyms = 320;
+  MaxBits = 15;
+PROCEDURE rtCountR(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): INTEGER;
+VAR
+  rtResult1: INTEGER;
+  rtIte1: INTEGER;
+BEGIN
+  IF ((i < 0) OR (i >= LEN(ls))) THEN
+    rtResult1 := 0;
+  ELSE
+    IF (ls[i] = n) THEN
+      rtIte1 := 1;
+    ELSE
+      rtIte1 := 0;
+    END;
+    rtResult1 := (rtIte1 + rtCountR(ls, n, (i + 1)));
+  END;
+  RETURN rtResult1
+END rtCountR;
+PROCEDURE rtBlCountR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  rtResult1: INTEGER;
+BEGIN
+  IF (b = 0) THEN
+    rtResult1 := 0;
+  ELSE
+    rtResult1 := rtCountR(ls, b, 0);
+  END;
+  RETURN rtResult1
+END rtBlCountR;
+PROCEDURE rtNextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  rtResult1: INTEGER;
+BEGIN
+  IF (b <= 0) THEN
+    rtResult1 := 0;
+  ELSE
+    rtResult1 := ((rtNextCodeR(ls, (b - 1)) + rtBlCountR(ls, (b - 1))) * 2);
+  END;
+  RETURN rtResult1
+END rtNextCodeR;
+(*@ function: CountR(ls: ARRAY OF INTEGER; n, i: INTEGER): INTEGER
+    definition: CountR(ls, n, i) = ITE((i < 0) OR (i >= LEN(ls)), 0, ITE(ls[i] = n, 1, 0) + CountR(ls, n, i + 1))
+    measure: CountR(ls, n, i) = LEN(ls) - i
+    function: BlCountR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
+    definition: BlCountR(ls, b) = ITE(b = 0, 0, CountR(ls, b, 0))
+    function: NextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
+    definition: NextCodeR(ls, b) = ITE(b <= 0, 0, (NextCodeR(ls, b - 1) + BlCountR(ls, b - 1)) * 2)
+    measure: NextCodeR(ls, b) = b *)
+(*@ ensures: result = CountR(ls, n, 0)
+    ensures: (0 <= result) & (result <= LEN(ls)) *)
+PROCEDURE Count*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
+VAR
+  i: INTEGER;
+  c: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  i := 0;
+  c := 0;
+  WHILE (i < LEN(ls)) DO
+    ASSERT(((((0 <= i) & (i <= LEN(ls))) & (0 <= c)) & (c <= i)));
+    IF (ls[i] = n) THEN
+      c := (c + 1);
+    END;
+    i := (i + 1);
+  END;
+  rtResult1 := c;
+  ASSERT((rtResult1 = rtCountR(ls, n, 0))) (*@ ensures #1 *);
+  ASSERT(((0 <= rtResult1) & (rtResult1 <= LEN(ls)))) (*@ ensures #2 *);
+  RETURN rtResult1
+END Count;
+(*@ ensures: result = BlCountR(ls, b)
+    ensures: (0 <= result) & (result <= LEN(ls)) *)
+PROCEDURE BlCount*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+VAR
+  r: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  IF (b = 0) THEN
+    r := 0;
+  ELSE
+    r := Count(ls, b);
+  END;
+  rtResult1 := r;
+  ASSERT((rtResult1 = rtBlCountR(ls, b))) (*@ ensures #1 *);
+  ASSERT(((0 <= rtResult1) & (rtResult1 <= LEN(ls)))) (*@ ensures #2 *);
+  RETURN rtResult1
+END BlCount;
+(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= len) & (len <= MaxBits)
+    ensures: result = NextCodeR(ls, len)
+    ensures: (0 <= result) & (result <= 640 * 32767) *)
+PROCEDURE NextCode*(ls: ARRAY OF INTEGER; len: INTEGER): INTEGER;
+VAR
+  b: INTEGER;
+  code: INTEGER;
+  rtResult1: INTEGER;
+BEGIN
+  ASSERT((((LEN(ls) <= MaxSyms) & (0 <= len)) & (len <= MaxBits))) (*@ requires #1 *);
+  b := 0;
+  code := 0;
+  WHILE (b < len) DO
+    ASSERT(((((0 <= b) & (b <= len)) & (0 <= code)) & (code <= (640 * (LSL(1, b) - 1)))));
+    code := ((code + BlCount(ls, b)) * 2);
+    b := (b + 1);
+  END;
+  rtResult1 := code;
+  ASSERT((rtResult1 = rtNextCodeR(ls, len))) (*@ ensures #1 *);
+  ASSERT(((0 <= rtResult1) & (rtResult1 <= (640 * 32767)))) (*@ ensures #2 *);
+  RETURN rtResult1
+END NextCode;
+BEGIN
+END Huffman.

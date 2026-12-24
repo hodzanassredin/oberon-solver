@@ -38,12 +38,24 @@ MODULE ObvInstrument;
 			name: Str; inner: A.Expr; line, col: INTEGER
 		END;
 
+		GenCtx = RECORD
+			used, env, spec: Map;
+			vars: A.List;
+			where: Str
+		END;
+
 		Ctx = RECORD
 			ensures: A.List;	(** EnsureCode *)
 			resultName: Str;
 			needsResult, isFunction: BOOLEAN;
 			fname: Str
 		END;
+
+	VAR
+		genSeen: Map;	(** имена спецфункций, уже поставленных в genOrder *)
+		genOrder: A.List;	(** C.SpecFunction: процедуры для вставки, зависимости раньше *)
+		genNames: Map;	(** имя спецфункции -> T.Name: имя сгенерированной процедуры rt<Имя> *)
+		genTaken: Map;
 
 	(* --- ошибки и конструкторы ---------------------------------------- *)
 
@@ -560,6 +572,7 @@ MODULE ObvInstrument;
 		C.InclKeys(used, p.consts); C.InclKeys(used, p.types); C.InclKeys(used, p.locals);
 		FOR i := 0 TO p.params.len - 1 DO C.Incl(used, p.params.Get(i)(T.Param).name) END;
 		C.Incl(used, d.name);
+		IF genTaken # NIL THEN C.InclKeys(used, genTaken) END;
 		FOR i := 0 TO d.vars.len - 1 DO C.Incl(used, d.vars.Get(i)(A.VarDecl).name) END;
 		RETURN used
 	END UsedNames;
@@ -708,6 +721,9 @@ MODULE ObvInstrument;
 		| e: A.Index DO RETURN NewIndex(ToCode(e.base, oldMap, result), ToCode(e.index, oldMap, result), e.line, e.col)
 		| e: A.CallExpr DO
 			l := ToCode(e.callee, oldMap, result);
+			IF (genNames # NIL) & (e.callee IS A.Ident) & genNames.Has(e.callee(A.Ident).name^) THEN
+				l := A.NewIdent(genNames.Get(e.callee(A.Ident).name^)(T.Name).s, e.callee.line, e.callee.col)
+			END;
 			args := A.NewList();
 			FOR i := 0 TO e.args.len - 1 DO args.Add(ToCode(e.args.Get(i)(A.Expr), oldMap, result)) END;
 			RETURN NewCall(l, args, e.line, e.col)
@@ -802,6 +818,218 @@ MODULE ObvInstrument;
 
 	(* --- процедура ------------------------------------------------------ *)
 
+	(* --- спецфункции как процедуры (TASK.md 10.x) -------------------------
+		Призрачная спецфункция (function:/definition:), которую вызывает
+		инструментируемый контракт, становится обычной процедурой Oberon-07 с
+		тем же именем: ITE(c, a, b) — IF c THEN r := a ELSE r := b END,
+		рекурсия сохраняется (завершимость доказывает measure:), параметры —
+		значения (массивы — ARRAY OF INTEGER). Кванторы не исполняются. *)
+
+	PROCEDURE IsIte (e: A.Expr): BOOLEAN;
+	BEGIN
+		RETURN (e IS A.CallExpr) & (e(A.CallExpr).callee IS A.Ident)
+			& (e(A.CallExpr).callee(A.Ident).name^ = "ITE") & (e(A.CallExpr).args.len = 3)
+	END IsIte;
+
+	PROCEDURE HasIte (e: A.Expr): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		IF IsIte(e) THEN RETURN TRUE END;
+		WITH e: A.OldExpr DO RETURN HasIte(e.inner)
+		| e: A.QuantExpr DO RETURN HasIte(e.domain) OR HasIte(e.body)
+		| e: A.Field DO RETURN HasIte(e.base)
+		| e: A.Index DO RETURN HasIte(e.base) OR HasIte(e.index)
+		| e: A.CallExpr DO
+			IF HasIte(e.callee) THEN RETURN TRUE END;
+			FOR i := 0 TO e.args.len - 1 DO IF HasIte(e.args.Get(i)(A.Expr)) THEN RETURN TRUE END END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN HasIte(e.left) OR HasIte(e.right)
+		| e: A.UnOp DO RETURN HasIte(e.operand)
+		ELSE RETURN FALSE
+		END
+	END HasIte;
+
+	PROCEDURE SpecCalls (e: A.Expr; spec: Map; out: A.Names);
+	(* имена спецфункций из spec, вызванные в e, в порядке обхода *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.OldExpr DO SpecCalls(e.inner, spec, out)
+		| e: A.QuantExpr DO SpecCalls(e.domain, spec, out); SpecCalls(e.body, spec, out)
+		| e: A.Field DO SpecCalls(e.base, spec, out)
+		| e: A.Index DO SpecCalls(e.base, spec, out); SpecCalls(e.index, spec, out)
+		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & spec.Has(e.callee(A.Ident).name^) THEN out.Add(e.callee(A.Ident).name) END;
+			SpecCalls(e.callee, spec, out);
+			FOR i := 0 TO e.args.len - 1 DO SpecCalls(e.args.Get(i)(A.Expr), spec, out) END
+		| e: A.BinOp DO SpecCalls(e.left, spec, out); SpecCalls(e.right, spec, out)
+		| e: A.UnOp DO SpecCalls(e.operand, spec, out)
+		ELSE
+		END
+	END SpecCalls;
+
+	PROCEDURE HasQuant (e: A.Expr): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.QuantExpr DO RETURN TRUE
+		| e: A.OldExpr DO RETURN HasQuant(e.inner)
+		| e: A.Field DO RETURN HasQuant(e.base)
+		| e: A.Index DO RETURN HasQuant(e.base) OR HasQuant(e.index)
+		| e: A.CallExpr DO
+			IF HasQuant(e.callee) THEN RETURN TRUE END;
+			FOR i := 0 TO e.args.len - 1 DO IF HasQuant(e.args.Get(i)(A.Expr)) THEN RETURN TRUE END END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN HasQuant(e.left) OR HasQuant(e.right)
+		| e: A.UnOp DO RETURN HasQuant(e.operand)
+		ELSE RETURN FALSE
+		END
+	END HasQuant;
+
+	PROCEDURE NeedSpec (name: Str; info: ObvSema.ModuleInfo; spec: Map; line, col: INTEGER);
+	(* name и всё, что вызывает её определение, — в genOrder (зависимости раньше) *)
+		VAR fn: C.SpecFunction; calls: A.Names; i: INTEGER; b: Builder; used: Map; n: INTEGER; pname: Str;
+	BEGIN
+		IF ~Ok() OR genSeen.Has(name^) THEN RETURN END;
+		C.Incl(genSeen, name);
+		fn := info.specFunctions.Get(name^)(C.SpecFunction);
+		IF (fn.kind^ # "ghost") OR (fn.body = NIL) OR HasQuant(fn.body) THEN
+			Fail("runtime ASSERT instrumentation does not support quantified or specification-helper expressions", line, col);
+			RETURN
+		END;
+		calls := A.NewNames(); SpecCalls(fn.body, spec, calls);
+		FOR i := 0 TO calls.len - 1 DO
+			IF calls.Get(i)^ # name^ THEN NeedSpec(calls.Get(i), info, spec, line, col) END
+		END;
+		IF ~Ok() THEN RETURN END;
+		IF fn.recursive & (fn.measure = NIL) THEN
+			b := ObvStr.NewBuilder(); b.Add("specification function "); b.Repr(name^); b.Add(" is recursive without a measure");
+			T.FailB(b, line, col); RETURN
+		END;
+		used := C.NewSet();
+		C.InclKeys(used, info.constants); C.InclKeys(used, info.types); C.InclKeys(used, info.globals);
+		C.InclKeys(used, info.procs); C.InclKeys(used, info.specFunctions);
+		FOR i := 0 TO info.imports.len - 1 DO C.Incl(used, info.imports.Get(i)) END;
+		n := 0;
+		REPEAT
+			b := ObvStr.NewBuilder(); b.Add("rt"); b.AddStr(name); IF n > 0 THEN b.Int(n) END; pname := b.Done(); INC(n)
+		UNTIL ~used.Has(pname^) & ~genTaken.Has(pname^);
+		C.Incl(genTaken, pname); genNames.Put(name^, T.Box(pname));
+		genOrder.Add(fn)
+	END NeedSpec;
+
+	PROCEDURE^ LowerTo (e: A.Expr; target: Str; out: A.List; VAR g: GenCtx);
+
+	PROCEDURE ShortCircuit (e: A.Expr): BOOLEAN;
+	BEGIN
+		RETURN (e IS A.BinOp) & HasIte(e(A.BinOp).right)
+			& ((e(A.BinOp).op^ = "&") OR (e(A.BinOp).op^ = "OR") OR (e(A.BinOp).op^ = "->"))
+	END ShortCircuit;
+
+	PROCEDURE LowerExpr (e: A.Expr; out: A.List; VAR g: GenCtx): A.Expr;
+	(* выражение без ITE; вычисления ITE — операторы в out до него *)
+		VAR t: T.Type; name: Str; v: A.VarDecl; i: INTEGER; args: A.List; l, r: A.Expr;
+	BEGIN
+		IF ~Ok() THEN RETURN e END;
+		IF ~HasIte(e) THEN RETURN ToCode(e, NIL, NIL) END;
+		IF IsIte(e) OR ShortCircuit(e) THEN
+			t := C.InferSpecType(e, g.env, g.spec, g.where); IF ~Ok() THEN RETURN e END;
+			name := FreshName(g.used, "ite");
+			NEW(v); v.name := name; v.type := NewNamed(t.name, e.line, e.col); v.exported := FALSE; A.SetPos(v, e.line, e.col);
+			g.vars.Add(v);
+			LowerTo(e, name, out, g);
+			RETURN A.NewIdent(name, e.line, e.col)
+		END;
+		WITH e: A.Field DO RETURN NewField(LowerExpr(e.base, out, g), e.name, e.line, e.col)
+		| e: A.Index DO
+			l := LowerExpr(e.base, out, g); r := LowerExpr(e.index, out, g);
+			RETURN NewIndex(l, r, e.line, e.col)
+		| e: A.CallExpr DO
+			l := LowerExpr(e.callee, out, g); args := A.NewList();
+			FOR i := 0 TO e.args.len - 1 DO args.Add(LowerExpr(e.args.Get(i)(A.Expr), out, g)) END;
+			RETURN NewCall(l, args, e.line, e.col)
+		| e: A.BinOp DO
+			l := LowerExpr(e.left, out, g); r := LowerExpr(e.right, out, g);
+			IF e.op^ = "->" THEN
+				RETURN A.NewBinOp(ObvStr.New("OR"), A.NewUnOp(ObvStr.New("~"), l, e.line, e.col), r, e.line, e.col)
+			END;
+			RETURN A.NewBinOp(e.op, l, r, e.line, e.col)
+		| e: A.UnOp DO RETURN A.NewUnOp(e.op, LowerExpr(e.operand, out, g), e.line, e.col)
+		ELSE
+			FailExpr("cannot translate expression ", e, " into runtime code");
+			RETURN e
+		END
+	END LowerExpr;
+
+	PROCEDURE LowerTo (e: A.Expr; target: Str; out: A.List; VAR g: GenCtx);
+	(* операторы, присваивающие target значение e; ветви ITE и правые части
+		&, OR, -> с ITE вычисляются только при нужном условии *)
+		VAR nif: A.If; br: A.IfBranch; c: A.Expr; bin: A.BinOp; ce: A.CallExpr;
+	BEGIN
+		IF ~Ok() THEN RETURN END;
+		IF IsIte(e) OR ShortCircuit(e) THEN
+			NEW(nif); A.SetPos(nif, e.line, e.col); nif.branches := A.NewList(); nif.elseBody := A.NewList();
+			NEW(br); br.body := A.NewList(); nif.branches.Add(br);
+			IF IsIte(e) THEN
+				ce := e(A.CallExpr);
+				br.cond := LowerExpr(ce.args.Get(0)(A.Expr), out, g);
+				LowerTo(ce.args.Get(1)(A.Expr), target, br.body, g);
+				LowerTo(ce.args.Get(2)(A.Expr), target, nif.elseBody, g)
+			ELSE
+				bin := e(A.BinOp);
+				c := LowerExpr(bin.left, out, g); br.cond := c;
+				IF bin.op^ = "OR" THEN
+					br.body.Add(NewAssign(A.NewIdent(target, e.line, e.col), NewBool(TRUE, e.line, e.col), e.line, e.col));
+					LowerTo(bin.right, target, nif.elseBody, g)
+				ELSE
+					LowerTo(bin.right, target, br.body, g);
+					nif.elseBody.Add(NewAssign(A.NewIdent(target, e.line, e.col), NewBool(bin.op^ = "->", e.line, e.col), e.line, e.col))
+				END
+			END;
+			out.Add(nif)
+		ELSE
+			c := LowerExpr(e, out, g);
+			out.Add(NewAssign(A.NewIdent(target, e.line, e.col), c, e.line, e.col))
+		END
+	END LowerTo;
+
+	PROCEDURE SpecProc (fn: C.SpecFunction; info: ObvSema.ModuleInfo; spec: Map): A.ProcDecl;
+		VAR pd: A.ProcDecl; i: INTEGER; tp: T.Param; prm: A.Param; at: A.ArrayType; g: GenCtx; res: Str;
+			ret: A.Return; rv: A.VarDecl; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
+	BEGIN
+		NEW(pd); A.SetPos(pd, fn.line, fn.col); pd.name := genNames.Get(fn.name^)(T.Name).s; pd.exported := FALSE;
+		pd.params := A.NewList(); pd.consts := A.NewList(); pd.types := A.NewList(); pd.vars := A.NewList();
+		pd.body := A.NewList(); pd.annotations := A.NewList(); pd.nested := A.NewList();
+		g.used := C.NewSet(); g.env := ObvMap.New(); g.spec := info.specFunctions; g.vars := pd.vars;
+		g.where := C.Cat("definition of ", fn.name^);
+		C.InclKeys(g.used, info.constants); C.InclKeys(g.used, info.types); C.InclKeys(g.used, info.globals);
+		C.InclKeys(g.used, info.procs); C.InclKeys(g.used, info.specFunctions);
+		FOR i := 0 TO info.constants.Slots() - 1 DO
+			IF info.constants.At(i, key, v, x) THEN g.env.Put(key^, v(C.ConstValue).type) END
+		END;
+		FOR i := 0 TO fn.params.len - 1 DO
+			tp := fn.params.Get(i)(T.Param);
+			C.Incl(g.used, tp.name); g.env.Put(tp.name^, tp.type);
+			NEW(prm); A.SetPos(prm, tp.line, tp.col); prm.name := tp.name; prm.byVar := FALSE; prm.inMode := FALSE;
+			IF tp.type IS T.Array THEN
+				NEW(at); A.SetPos(at, tp.line, tp.col); at.lengths := A.NewList(); at.lengths.Add(NIL);
+				at.elem := NewNamed(tp.type(T.Array).elem.name, tp.line, tp.col);
+				prm.type := at
+			ELSE prm.type := NewNamed(tp.type.name, tp.line, tp.col)
+			END;
+			pd.params.Add(prm)
+		END;
+		pd.returnType := NewNamed(fn.ret.name, fn.line, fn.col);
+		res := FreshName(g.used, "result");
+		NEW(rv); rv.name := res; rv.type := NewNamed(fn.ret.name, fn.line, fn.col); rv.exported := FALSE; A.SetPos(rv, fn.line, fn.col);
+		pd.vars.Add(rv);
+		LowerTo(fn.body, res, pd.body, g);
+		NEW(ret); A.SetPos(ret, fn.line, fn.col); ret.value := A.NewIdent(res, fn.line, fn.col);
+		pd.body.Add(ret);
+		RETURN pd
+	END SpecProc;
+
 	PROCEDURE Tag (IN kind: ARRAY OF CHAR; i: INTEGER): Str;
 		VAR b: Builder;
 	BEGIN
@@ -813,7 +1041,7 @@ MODULE ObvInstrument;
 		VAR requires, ensures, olds, nodes, codeReq, snaps, body: A.List; spec: Map; i, j: INTEGER;
 			inf: Inference; used, seen, oldMap: Map; node: A.OldExpr; key: Str; t: T.Type; te: A.TypeExpr;
 			oi: OldInfo; v: A.VarDecl; c: Ctx; ec: EnsureCode; e: A.Expr;
-			k: ObvMap.Key; val: ANYPTR; x: LONGINT; bad: BOOLEAN;
+			k: ObvMap.Key; val: ANYPTR; x: LONGINT; bad: BOOLEAN; calls: A.Names;
 	BEGIN
 		requires := p.contract.requires; ensures := p.contract.ensures;
 		IF (requires.len = 0) & (ensures.len = 0) THEN RETURN END;
@@ -823,12 +1051,21 @@ MODULE ObvInstrument;
 			IF info.specFunctions.At(i, k, val, x) & ~info.helperProcs.Has(k^) THEN spec.Put(k^, NIL) END
 		END;
 		bad := FALSE;
-		FOR i := 0 TO requires.len - 1 DO bad := bad OR UsesSpec(requires.Get(i)(A.Expr), spec) END;
-		FOR i := 0 TO ensures.len - 1 DO bad := bad OR UsesSpec(ensures.Get(i)(A.Expr), spec) END;
+		FOR i := 0 TO requires.len - 1 DO bad := bad OR HasQuant(requires.Get(i)(A.Expr)) END;
+		FOR i := 0 TO ensures.len - 1 DO bad := bad OR HasQuant(ensures.Get(i)(A.Expr)) END;
 		IF bad OR StmtsUseSpec(d.body, spec) THEN
 			Fail("runtime ASSERT instrumentation does not support quantified or specification-helper expressions", p.line, p.col);
 			RETURN
 		END;
+		calls := A.NewNames();
+		FOR i := 0 TO requires.len - 1 DO SpecCalls(requires.Get(i)(A.Expr), spec, calls) END;
+		FOR i := 0 TO ensures.len - 1 DO SpecCalls(ensures.Get(i)(A.Expr), spec, calls) END;
+		FOR i := 0 TO calls.len - 1 DO NeedSpec(calls.Get(i), info, spec, p.line, p.col) END;
+		IF ~Ok() THEN RETURN END;
+		bad := FALSE;
+		FOR i := 0 TO requires.len - 1 DO bad := bad OR HasIte(requires.Get(i)(A.Expr)) END;
+		FOR i := 0 TO ensures.len - 1 DO bad := bad OR HasIte(ensures.Get(i)(A.Expr)) END;
+		IF bad THEN Fail("runtime ASSERT instrumentation does not support ITE in a contract; use a specification function", p.line, p.col); RETURN END;
 		FOR i := 0 TO requires.len - 1 DO
 			IF Contains(requires.Get(i)(A.Expr), kOld) THEN Fail("old is not allowed in a requires clause", p.line, p.col); RETURN END
 		END;
@@ -919,6 +1156,7 @@ MODULE ObvInstrument;
 			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(A.NewNames()), info);
 			err := T.err
 		END;
+		genSeen := C.NewSet(); genOrder := A.NewList(); genNames := ObvMap.New(); genTaken := C.NewSet();
 		IF err = NIL THEN
 			i := 0;
 			WHILE Ok() & (i < m.procs.len) DO
@@ -926,6 +1164,10 @@ MODULE ObvInstrument;
 				pv := info.procs.Get(d.name^);
 				IF (pv # NIL) & ~pv(C.ProcInfo).isModuleBody THEN InstrumentProc(d, pv(C.ProcInfo), info, m) END;
 				INC(i)
+			END;
+			i := 0;
+			WHILE Ok() & (i < genOrder.len) DO
+				Insert(m.procs, i, SpecProc(genOrder.Get(i)(C.SpecFunction), info, NIL)); INC(i)
 			END;
 			err := T.err
 		END;
