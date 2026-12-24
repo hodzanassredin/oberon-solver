@@ -10,10 +10,11 @@ MODULE ObvStubGen;
 	(ModActive/Mod64Active — если в Mod нет). Заглушка: CONST (все, и TRUE/FALSE модуля), TYPE (все — на закрытые
 	ссылаются экспортные заголовки; поля записей без метки экспорта выброшены; флаг [union] остаётся — ADR 0012
 	п. 34), экспортные VAR, заголовки процедур (методы — псевдопроцедуры T_M(приёмник; …),
-	[code] — заголовок без байтов, без опережающих объявлений). Контрактов нет. Существующий файл перезаписывается, только если
-	он сам сгенерирован (содержит "cp_stubgen.py"). Сообщения (как stderr Python) — в RESULT. *)
+	[code] — заголовок без байтов, без опережающих объявлений). Существующий файл перезаписывается, только если
+	он сам сгенерирован (содержит "cp_stubgen.py"). Сообщения (как stderr Python) — в RESULT.
+	Контракты из исходника — ADR 0012 п. 58 (ниже, «контракты из исходника»): тогда вывод расходится с cp_stubgen.py. *)
 
-	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun;
+	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun, ObvO7Parse;
 
 	CONST marker = "cp_stubgen.py";
 
@@ -25,6 +26,13 @@ MODULE ObvStubGen;
 	VAR
 		bad: BOOLEAN;	(* исключение Python (IndexError, AssertionError): модуль пропускается *)
 		empty: Str;
+		(* лексемы основного списка: строка исходника; аннотации (*@ ... *) — сбоку: текст, номер лексемы, за которой
+			стоит аннотация (toks.n в момент чтения), строка *)
+		tline: POINTER TO ARRAY OF INTEGER;
+		anns: Toks; annIdx, annLine: POINTER TO ARRAY OF INTEGER;
+		lnPos, lnCur: INTEGER;
+		annUsed: POINTER TO ARRAY OF INTEGER;	(* 0 — свободна, 1 — отнесена/отброшена *)
+		ncontracts: INTEGER;	(* перенесено контрактов в текущую заглушку *)
 		variants: ARRAY 5, 16 OF CHAR;	(* порядок вариантов каталога (--order=); пустая строка — конец *)
 
 	(* --- списки лексем --------------------------------------------------- *)
@@ -101,19 +109,40 @@ MODULE ObvStubGen;
 		RETURN IsDigit(c) OR (c >= "A") & (c <= "F") OR (c >= "a") & (c <= "f")
 	END IsHex;
 
+	PROCEDURE LineAt (IN text: ARRAY OF CHAR; off: INTEGER): INTEGER;
+	(* номер строки (с 1) смещения off; смещения не убывают *)
+	BEGIN
+		WHILE lnPos < off DO IF text[lnPos] = 0AX THEN INC(lnCur) END; INC(lnPos) END;
+		RETURN lnCur
+	END LineAt;
+
+	PROCEDURE PutInt (VAR a: POINTER TO ARRAY OF INTEGER; k, v: INTEGER);
+		VAR na: POINTER TO ARRAY OF INTEGER; i: INTEGER;
+	BEGIN
+		IF k >= LEN(a^) THEN
+			NEW(na, 2 * k + 16); FOR i := 0 TO LEN(a^) - 1 DO na[i] := a[i] END; a := na
+		END;
+		a[k] := v
+	END PutInt;
+
 	PROCEDURE Tokenize (IN text: ARRAY OF CHAR; n: INTEGER): Toks;
-		VAR toks: Toks; i, j, e, depth: INTEGER; c, q: CHAR;
+		VAR toks: Toks; i, j, e, depth, start: INTEGER; c, q: CHAR;
 	BEGIN
 		toks := NewToks(); i := 0;
+		NEW(tline, 64); anns := NewToks(); NEW(annIdx, 16); NEW(annLine, 16); lnPos := 0; lnCur := 1; ncontracts := 0;
 		WHILE i < n DO
 			c := text[i];
 			IF (c = "(") & (i + 1 < n) & (text[i + 1] = "*") THEN
-				depth := 1; INC(i, 2);
+				start := i; depth := 1; INC(i, 2);
 				WHILE (i < n) & (depth > 0) DO
 					IF (text[i] = "(") & (i + 1 < n) & (text[i + 1] = "*") THEN INC(depth); INC(i, 2)
 					ELSIF (text[i] = "*") & (i + 1 < n) & (text[i + 1] = ")") THEN DEC(depth); INC(i, 2)
 					ELSE INC(i)
 					END
+				END;
+				IF (start + 2 < n) & (text[start + 2] = "@") THEN
+					PutInt(annIdx, anns.n, toks.n); PutInt(annLine, anns.n, LineAt(text, start));
+					Add(anns, ObvStr.Sub(text, start, i - start))
 				END
 			ELSIF ObvStr.IsSpace(c) THEN
 				WHILE (i < n) & ObvStr.IsSpace(text[i]) DO INC(i) END
@@ -144,9 +173,11 @@ MODULE ObvStubGen;
 					j := i + 2
 				ELSE j := i + 1
 				END;
+				PutInt(tline, toks.n, LineAt(text, i));
 				Add(toks, ObvStr.Sub(text, i, j - i)); i := j
 			END
 		END;
+		NEW(annUsed, anns.n + 1); FOR j := 0 TO anns.n DO annUsed[j] := 0 END;
 		RETURN toks
 	END Tokenize;
 
@@ -288,11 +319,275 @@ MODULE ObvStubGen;
 		b.Add(s); b.Char(0AX)
 	END Line;
 
+	(* --- контракты из исходника (ADR 0012 п. 58) ---------------------------
+		Аннотации (*@ ... *) переносятся туда, куда их относит разбор исходника (ObvO7Parse): перед PROCEDURE
+		и между заголовком и BEGIN (кроме вложенных процедур) — к процедуре; в секции TYPE перед именем — к типу;
+		модульные (module/global/object invariant, ghost field) — в начало заглушки. ASSERT с кодом 20..59 в начале
+		тела — requires, 60..99 в конце — ensures (роли ObvRolesCP), если условие говорит только о параметрах,
+		константах, типах и стандартных функциях. Импортированный контракт вызывающий принимает на веру:
+		он верен, только если сам модуль проверен (bin/obv verify). Каждый перенесённый контракт помечен
+		строкой исходника. *)
+
+	PROCEDURE IntsFlag (VAR a: POINTER TO ARRAY OF INTEGER; k: INTEGER): INTEGER;
+	BEGIN
+		IF k >= LEN(a^) THEN RETURN 0 END;
+		RETURN a[k]
+	END IntsFlag;
+
+	PROCEDURE Builtin (s: Str): BOOLEAN;
+	BEGIN
+		RETURN Is(s, "LEN") OR Is(s, "ABS") OR Is(s, "ODD") OR Is(s, "ORD") OR Is(s, "CHR") OR Is(s, "MIN")
+			OR Is(s, "MAX") OR Is(s, "ENTIER") OR Is(s, "SHORT") OR Is(s, "LONG") OR Is(s, "ASH") OR Is(s, "CAP")
+			OR Is(s, "BITS") OR Is(s, "SIZE") OR Is(s, "OR") OR Is(s, "DIV") OR Is(s, "MOD") OR Is(s, "IN") OR Is(s, "IS")
+			OR Is(s, "NIL") OR Is(s, "TRUE") OR Is(s, "FALSE") OR Is(s, "INF")
+	END Builtin;
+
+	PROCEDURE Index (t: Toks; s: Str): INTEGER;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO t.n - 1 DO IF t.a[i]^ = s^ THEN RETURN i END END;
+		RETURN -1
+	END Index;
+
+	PROCEDURE Params (h: Toks; names, modes: Toks);
+	(* имена и режимы ("", VAR, IN, OUT) формальных параметров заголовка h = ( ... ) ... *)
+		VAR i, depth: INTEGER; mode: Str;
+	BEGIN
+		IF (h.n = 0) OR ~Is(h.a[0], "(") THEN RETURN END;
+		i := 1;
+		WHILE (i < h.n) & ~Is(h.a[i], ")") DO
+			mode := empty;
+			IF Is(h.a[i], "VAR") OR Is(h.a[i], "IN") OR Is(h.a[i], "OUT") THEN mode := h.a[i]; INC(i) END;
+			WHILE (i < h.n) & ~Is(h.a[i], ":") DO
+				IF Is(h.a[i], "[") THEN WHILE (i < h.n) & ~Is(h.a[i], "]") DO INC(i) END
+				ELSIF Letter(h.a[i]) THEN Add(names, h.a[i]); Add(modes, mode)
+				END;
+				INC(i)
+			END;
+			INC(i); depth := 0;
+			WHILE (i < h.n) & ~((depth = 0) & (Is(h.a[i], ";") OR Is(h.a[i], ")"))) DO
+				IF Is(h.a[i], "(") OR Is(h.a[i], "RECORD") THEN INC(depth)
+				ELSIF Is(h.a[i], ")") OR Is(h.a[i], "END") THEN DEC(depth)
+				END;
+				INC(i)
+			END;
+			IF (i < h.n) & Is(h.a[i], ";") THEN INC(i) END
+		END
+	END Params;
+
+	PROCEDURE AssertAt (t: Toks; j, lim: INTEGER; OUT cf, ct, code, after: INTEGER): BOOLEAN;
+	(* ASSERT ( cond , code ) с началом j: условие t[cf..ct), код — десятичный литерал *)
+		VAR i, depth, comma, k: INTEGER; s: Str;
+	BEGIN
+		cf := 0; ct := 0; code := -1; after := 0;
+		IF (j + 1 >= lim) OR ~Is(t.a[j], "ASSERT") OR ~Is(t.a[j + 1], "(") THEN RETURN FALSE END;
+		i := j + 1; depth := 0; comma := -1;
+		LOOP
+			IF i >= lim THEN RETURN FALSE END;
+			s := t.a[i];
+			IF Is(s, "(") OR Is(s, "[") OR Is(s, "{") THEN INC(depth)
+			ELSIF Is(s, ")") OR Is(s, "]") OR Is(s, "}") THEN DEC(depth); IF depth = 0 THEN EXIT END
+			ELSIF (depth = 1) & Is(s, ",") THEN comma := i
+			END;
+			INC(i)
+		END;
+		IF (comma < 0) OR (i # comma + 2) THEN RETURN FALSE END;
+		s := t.a[comma + 1]; code := 0; k := 0;
+		WHILE s[k] # 0X DO
+			IF ~IsDigit(s[k]) OR (k > 6) THEN code := -1; RETURN FALSE END;
+			code := code * 10 + ORD(s[k]) - ORD("0"); INC(k)
+		END;
+		cf := j + 2; ct := comma; after := i + 1;
+		RETURN TRUE
+	END AssertAt;
+
+	PROCEDURE StmtStart (s: Str): BOOLEAN;
+	BEGIN
+		RETURN Is(s, ";") OR Is(s, "BEGIN") OR Is(s, "THEN") OR Is(s, "ELSE") OR Is(s, "DO") OR Is(s, "REPEAT")
+			OR Is(s, "|") OR Is(s, "LOOP") OR Is(s, ":")
+	END StmtStart;
+
+	PROCEDURE Modified (t: Toks; name: Str; from, to: INTEGER): BOOLEAN;
+	(* параметр-значение может измениться в теле t[from..to): присваивание (имя в начале оператора) или
+		фактический параметр (возможно, VAR) *)
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := from TO to - 1 DO
+			IF (t.a[i]^ = name^) & (i > 0) & ~Is(t.a[i - 1], ".") THEN
+				IF StmtStart(t.a[i - 1]) THEN RETURN TRUE END;
+				IF (Is(t.a[i - 1], "(") OR Is(t.a[i - 1], ",")) & (i + 1 < to) & (Is(t.a[i + 1], ")") OR Is(t.a[i + 1], ",")) THEN
+					RETURN TRUE
+				END
+			END
+		END;
+		RETURN FALSE
+	END Modified;
+
+	PROCEDURE CondOk (t: Toks; cf, ct: INTEGER; post: BOOLEAN; names, modes, aliases, cnames, tnames: Toks;
+		bf, bt: INTEGER): BOOLEAN;
+	(* условие говорит только о параметрах (requires: не OUT; ensures: параметр-значение не меняется в теле),
+		константах, типах, стандартных функциях и константах/типах импортированных модулей *)
+		VAR i, k: INTEGER; s: Str;
+	BEGIN
+		i := cf;
+		WHILE i < ct DO
+			s := t.a[i];
+			IF Letter(s) & ~((i > cf) & Is(t.a[i - 1], ".")) THEN
+				k := Index(names, s);
+				IF k >= 0 THEN
+					IF ~post & Is(modes.a[k], "OUT") & ~((i >= cf + 2) & Is(t.a[i - 1], "(") & Is(t.a[i - 2], "LEN")) THEN
+						RETURN FALSE	(* OUT на входе не определён; LEN(s) — определён *)
+					END;
+					IF post & Is(modes.a[k], "") & Modified(t, s, bf, bt) THEN RETURN FALSE END;
+					IF (i + 1 < ct) & Is(t.a[i + 1], "(") THEN RETURN FALSE END	(* вызов процедурной переменной *)
+				ELSIF Builtin(s) OR (Index(cnames, s) >= 0) OR (Index(tnames, s) >= 0) THEN
+				ELSIF (Index(aliases, s) >= 0) & ~Is(s, "SYSTEM") & (i + 2 < ct) & Is(t.a[i + 1], ".")
+					& ((i + 3 >= ct) OR ~Is(t.a[i + 3], "(")) THEN
+					INC(i, 2)
+				ELSE RETURN FALSE
+				END
+			END;
+			INC(i)
+		END;
+		RETURN TRUE
+	END CondOk;
+
+	PROCEDURE Note (o: ObvStr.Builder; rel: Str; line: INTEGER; IN what: ARRAY OF CHAR);
+	BEGIN
+		o.Char(0AX); o.Add("    (* "); o.AddStr(rel); o.Char(":"); o.Int(line); o.Add(what); o.Add(" *)")
+	END Note;
+
+	PROCEDURE AssertContract (t: Toks; j, cf, ct, code: INTEGER; post: BOOLEAN; names, modes, aliases, cnames, tnames: Toks;
+		bf, bt: INTEGER; rel: Str; o: ObvStr.Builder);
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add(": ASSERT code "); b.Int(code);
+		IF CondOk(t, cf, ct, post, names, modes, aliases, cnames, tnames, bf, bt) THEN
+			Note(o, rel, IntsFlag(tline, j), b.Done()^);
+			o.Char(0AX); o.Add("    (*@ ");
+			IF post THEN o.Add("ensures: ") ELSE o.Add("requires: ") END;
+			Join(t, cf, ct, " ", o); o.Add(" *)"); INC(ncontracts)
+		ELSE
+			b.Add(" not carried: mentions state other than parameters/constants");
+			Note(o, rel, IntsFlag(tline, j), b.Done()^)
+		END
+	END AssertContract;
+
+	PROCEDURE CarryAnn (k: INTEGER; rel: Str; o: ObvStr.Builder; IN indent: ARRAY OF CHAR);
+	(* аннотация anns[k] с пометкой строки исходника *)
+	BEGIN
+		o.Char(0AX); o.Add(indent); o.Add("(* "); o.AddStr(rel); o.Char(":"); o.Int(annLine[k]); o.Add(" *)");
+		o.Char(0AX); o.Add(indent); o.AddStr(anns.a[k]); annUsed[k] := 1; INC(ncontracts)
+	END CarryAnn;
+
+	PROCEDURE AnnModule (k: INTEGER): BOOLEAN;
+		VAR s: Str;
+	BEGIN
+		s := ObvStr.Sub(anns.a[k]^, 3, ObvStr.Len(anns.a[k]^) - 5);
+		RETURN ObvO7Parse.IsModuleAnnotation(s^)
+	END AnnModule;
+
+	PROCEDURE ProcContracts (t: Toks; pstart, hdrEnd, bodyEnd: INTEGER; hasBody, carry: BOOLEAN; names, modes,
+		aliases, cnames, tnames: Toks; rel: Str; o: ObvStr.Builder);
+	(* контракты процедуры в o (строки после заголовка): аннотации до PROCEDURE и между заголовком и BEGIN,
+		ASSERT-пред/постусловия; carry = FALSE — аннотации только помечаются использованными *)
+		VAR k, i, begin, nf, ne, j, cf, ct, code, after, tail, rlast, nret, depth: INTEGER;
+			nstart, nend: POINTER TO ARRAY OF INTEGER; inNested, ok: BOOLEAN; posts: Toks; pb: ObvStr.Builder; nm: Str;
+	BEGIN
+		(* до PROCEDURE: модульные — в начало заглушки, прочие — процедуре *)
+		FOR k := 0 TO anns.n - 1 DO
+			IF (annUsed[k] = 0) & (annIdx[k] <= pstart) THEN
+				IF AnnModule(k) THEN	(* остаётся до конца модуля *)
+				ELSIF carry THEN CarryAnn(k, rel, o, "    ")
+				ELSE annUsed[k] := 1
+				END
+			END
+		END;
+		(* вложенные процедуры и BEGIN *)
+		NEW(nstart, 8); NEW(nend, 8); nf := 0; begin := bodyEnd; i := hdrEnd;
+		IF hasBody THEN
+			WHILE i < bodyEnd DO
+				IF Is(t.a[i], "BEGIN") THEN begin := i; i := bodyEnd
+				ELSIF Is(t.a[i], "PROCEDURE") THEN
+					PutInt(nstart, nf, i); INC(i);
+					WHILE (i < bodyEnd) & Is(t.a[i], "[") DO WHILE (i < bodyEnd) & ~Is(t.a[i], "]") DO INC(i) END; INC(i) END;
+					IF (i < bodyEnd) & Is(t.a[i], "^") THEN
+						WHILE (i < bodyEnd) & ~Is(t.a[i], ";") DO INC(i) END; INC(i)
+					ELSIF i < bodyEnd THEN
+						nm := t.a[i];
+						WHILE (i + 2 < bodyEnd) & ~(Is(t.a[i], "END") & (t.a[i + 1]^ = nm^) & Is(t.a[i + 2], ";")) DO INC(i) END;
+						INC(i, 3)
+					END;
+					PutInt(nend, nf, i); INC(nf)
+				ELSE INC(i)
+				END
+			END
+		END;
+		(* между заголовком и BEGIN (для процедур без тела — сразу за заголовком) *)
+		FOR k := 0 TO anns.n - 1 DO
+			IF (annUsed[k] = 0) & (annIdx[k] >= hdrEnd) & (annIdx[k] <= begin) THEN
+				inNested := FALSE;
+				FOR j := 0 TO nf - 1 DO IF (annIdx[k] > nstart[j]) & (annIdx[k] < nend[j]) THEN inNested := TRUE END END;
+				IF ~inNested THEN
+					IF carry THEN CarryAnn(k, rel, o, "    ") ELSE annUsed[k] := 1 END
+				END
+			END
+		END;
+		IF ~hasBody OR (begin >= bodyEnd) OR ~carry THEN RETURN END;
+		(* ведущие ASSERT 20..59 *)
+		j := begin + 1;
+		WHILE AssertAt(t, j, bodyEnd, cf, ct, code, after) & (code >= 20) & (code <= 59) DO
+			AssertContract(t, j, cf, ct, code, FALSE, names, modes, aliases, cnames, tnames, begin + 1, bodyEnd, rel, o);
+			IF (after < bodyEnd) & Is(t.a[after], ";") THEN j := after + 1 ELSE j := bodyEnd END
+		END;
+		(* замыкающие ASSERT 60..99: только без досрочного RETURN (ObvCpLower снимает их роль) *)
+		nret := 0; rlast := -1;
+		FOR i := begin + 1 TO bodyEnd - 1 DO IF Is(t.a[i], "RETURN") THEN INC(nret); rlast := i END END;
+		tail := bodyEnd; ok := TRUE;
+		IF nret > 1 THEN ok := FALSE
+		ELSIF nret = 1 THEN
+			FOR i := rlast + 1 TO bodyEnd - 1 DO
+				IF Is(t.a[i], "END") OR Is(t.a[i], ";") & (i # bodyEnd - 1) THEN ok := FALSE END
+			END;
+			tail := rlast
+		END;
+		IF ~ok THEN
+			FOR i := begin + 1 TO bodyEnd - 1 DO
+				IF AssertAt(t, i, bodyEnd, cf, ct, code, after) & (code >= 60) & (code <= 99) THEN ok := TRUE END
+			END;
+			IF ok THEN Note(o, rel, IntsFlag(tline, begin), ": postcondition ASSERTs not carried: early RETURN") END;
+			RETURN
+		END;
+		posts := NewToks(); pb := ObvStr.NewBuilder();
+		k := tail - 1; IF (k > begin) & Is(t.a[k], ";") THEN DEC(k) END;
+		LOOP
+			IF (k <= begin + 2) OR ~Is(t.a[k], ")") THEN EXIT END;
+			i := k; depth := 0;
+			LOOP
+				IF i <= begin THEN EXIT END;
+				IF Is(t.a[i], ")") OR Is(t.a[i], "]") OR Is(t.a[i], "}") THEN INC(depth)
+				ELSIF Is(t.a[i], "(") OR Is(t.a[i], "[") OR Is(t.a[i], "{") THEN DEC(depth); IF depth = 0 THEN EXIT END
+				END;
+				DEC(i)
+			END;
+			j := i - 1;
+			IF (j <= begin) OR ~(Is(t.a[j - 1], ";") OR Is(t.a[j - 1], "BEGIN")) THEN EXIT END;
+			IF ~AssertAt(t, j, tail, cf, ct, code, after) OR (after # k + 1) OR (code < 60) OR (code > 99) THEN EXIT END;
+			pb := ObvStr.NewBuilder();
+			AssertContract(t, j, cf, ct, code, TRUE, names, modes, aliases, cnames, tnames, begin + 1, bodyEnd, rel, pb);
+			Add(posts, pb.Done());
+			IF Is(t.a[j - 1], "BEGIN") THEN EXIT END;
+			k := j - 2
+		END;
+		FOR i := posts.n - 1 TO 0 BY -1 DO o.AddStr(posts.a[i]) END
+	END ProcContracts;
+
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
 		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr: BOOLEAN;
 			imports: POINTER TO ARRAY OF Toks; nimp, i, depth, section: INTEGER; cur, imp, flags, recv, hdr, h, inner, body, names: Toks;
 			consts, types, vars, procs: Toks; b, o: ObvStr.Builder;
+			aliases, cnames, tnames, pnames, pmodes: Toks; pstart, hdrEnd, bodyEnd, typeKw, k: INTEGER; cb: ObvStr.Builder;
 	BEGIN
 		bad := FALSE; name := empty; res := NIL;
 		NEW(p); p.t := Tokenize(text, n); p.i := 0;
@@ -303,6 +598,7 @@ MODULE ObvStubGen;
 		IF bad THEN RETURN END;
 		NEW(imports, 64); nimp := 0;
 		consts := NewToks(); types := NewToks(); vars := NewToks(); procs := NewToks();
+		aliases := NewToks(); cnames := NewToks(); tnames := NewToks(); typeKw := -1;
 		IF Is(Peek(p, 0), "IMPORT") THEN
 			s := Next(p);
 			imp := UntilSemicolon(p); AddS(imp, ",");
@@ -311,7 +607,7 @@ MODULE ObvStubGen;
 				IF Is(imp.a[i], ",") THEN
 					IF cur.n > 0 THEN
 						IF nimp = LEN(imports^) THEN bad := TRUE; RETURN END;
-						imports[nimp] := cur; INC(nimp)
+						imports[nimp] := cur; INC(nimp); Add(aliases, cur.a[0])
 					END;
 					cur := NewToks()
 				ELSE Add(cur, imp.a[i])
@@ -323,10 +619,10 @@ MODULE ObvStubGen;
 			& ~(Is(Peek(p, 0), "END") & (Peek(p, 1)^ = name^)) DO
 			s := Peek(p, 0);
 			IF Is(s, "CONST") THEN s := Next(p); section := 1
-			ELSIF Is(s, "TYPE") THEN s := Next(p); section := 2
+			ELSIF Is(s, "TYPE") THEN typeKw := p.i; s := Next(p); section := 2
 			ELSIF Is(s, "VAR") THEN s := Next(p); section := 3
 			ELSIF Is(s, "PROCEDURE") THEN
-				s := Next(p); section := 0;
+				pstart := p.i; s := Next(p); section := 0;
 				flags := NewToks();
 				WHILE ~bad & Is(Peek(p, 0), "[") DO
 					REPEAT x := Next(p); Add(flags, x) UNTIL Is(x, "]") OR AtEnd(p)
@@ -349,7 +645,10 @@ MODULE ObvStubGen;
 				pname := Next(p);
 				exported := Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-");
 				IF exported THEN s := Next(p) END;
-				hdr := UntilSemicolon(p);
+				hdr := UntilSemicolon(p); hdrEnd := p.i;
+				pnames := NewToks(); pmodes := NewToks();
+				IF method THEN Params(recv, pnames, pmodes) END;
+				Params(hdr, pnames, pmodes);
 				abstract := FALSE; emptyAttr := FALSE;
 				WHILE (hdr.n >= 2) & Is(hdr.a[hdr.n - 2], ",") & (Is(hdr.a[hdr.n - 1], "NEW") OR Is(hdr.a[hdr.n - 1], "ABSTRACT")
 					OR Is(hdr.a[hdr.n - 1], "EMPTY") OR Is(hdr.a[hdr.n - 1], "EXTENSIBLE")) DO
@@ -358,13 +657,26 @@ MODULE ObvStubGen;
 				END;
 				code := FALSE; FOR i := 0 TO flags.n - 1 DO IF Is(flags.a[i], "code") THEN code := TRUE END END;
 				nobody := fwd OR abstract OR emptyAttr OR foreign OR code;
-				IF ~nobody THEN SkipBody(p, pname) END;
+				bodyEnd := hdrEnd;
+				IF ~nobody THEN
+					SkipBody(p, pname);
+					IF (p.i >= 3) & (p.i <= p.t.n) & Is(p.t.a[p.i - 3], "END") THEN bodyEnd := p.i - 3 ELSE bodyEnd := p.t.n END
+				END;
+				cb := ObvStr.NewBuilder();
+				IF fwd OR abstract OR emptyAttr THEN	(* разбор исходника их отбрасывает (вместе с аннотациями перед ними) *)
+					ProcContracts(p.t, pstart, hdrEnd + 1, hdrEnd, FALSE, FALSE, pnames, pmodes, aliases, cnames, tnames, rel, cb)
+				ELSE
+					ProcContracts(p.t, pstart, hdrEnd, bodyEnd, ~nobody, exported, pnames, pmodes, aliases, cnames, tnames, rel, cb)
+				END;
+				FOR k := 0 TO anns.n - 1 DO	(* аннотации тела (циклы, проверки) — не контракты *)
+					IF (annUsed[k] = 0) & (annIdx[k] < p.i) & ~AnnModule(k) THEN annUsed[k] := 1 END
+				END;
 				IF code & exported & ~method & ~fwd THEN	(* [code]: заголовок без байтов кода; вызов — без контракта (хавок) *)
 					CodeHeader(hdr)
 				END;
 				IF exported & ~method & ~fwd THEN
 					b := ObvStr.NewBuilder(); b.Add("PROCEDURE "); b.AddStr(pname); b.Char(" ");
-					h := NoFlags(hdr); Join(h, 0, h.n, " ", b); b.Char(";"); Add(procs, b.Done())
+					h := NoFlags(hdr); Join(h, 0, h.n, " ", b); b.Char(";"); b.AddStr(cb.Done()); Add(procs, b.Done())
 				ELSIF exported & method & ~fwd THEN
 					(* метод T.M — псевдопроцедура T_M(приёмник; …): тип результата для ObvVc.MethodResultType *)
 					inner := NewToks(); FOR i := 1 TO recv.n - 2 DO Add(inner, recv.a[i]) END;
@@ -379,22 +691,28 @@ MODULE ObvStubGen;
 					ELSE AddS(h, "("); AddAll(h, inner); AddS(h, ")"); AddAll(h, hdr)
 					END;
 					b := ObvStr.NewBuilder(); b.Add("PROCEDURE "); b.AddStr(tname); b.Char("_"); b.AddStr(pname); b.Char(" ");
-					Join(h, 0, h.n, " ", b); b.Char(";"); Add(procs, b.Done())
+					Join(h, 0, h.n, " ", b); b.Char(";"); b.AddStr(cb.Done()); Add(procs, b.Done())
 				END
 			ELSIF section = 0 THEN s := Next(p)
 			ELSIF section = 1 THEN
-				x := Next(p);
+				x := Next(p); Add(cnames, x);
 				IF Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-") THEN s := Next(p) END;
 				body := UntilSemicolon(p);
 				(* и закрытые: на них ссылаются экспортные типы; TRUE/FALSE тоже (WinApi.TRUE = 1) *)
 				b := ObvStr.NewBuilder(); b.AddStr(x); b.Char(" "); Join(body, 0, body.n, " ", b); b.Char(";"); Add(consts, b.Done())
 			ELSIF section = 2 THEN
-				x := Next(p); exported := Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-");
+				cb := ObvStr.NewBuilder();
+				FOR k := 0 TO anns.n - 1 DO	(* (*@ ... *) после TYPE перед именем — к типу *)
+					IF (annUsed[k] = 0) & (annIdx[k] > typeKw) & (annIdx[k] <= p.i) THEN CarryAnn(k, rel, cb, "    ") END
+				END;
+				x := Next(p); Add(tnames, x); exported := Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-");
 				IF exported THEN s := Next(p) END;
 				body := UntilSemicolon(p);
 				(* и закрытые: на них ссылаются экспортные типы и заголовки (WString в GLib.g_utf16_to_utf8) *)
 				h := NoFlags(FilterType(body)); IF bad THEN RETURN END;
-				b := ObvStr.NewBuilder(); b.AddStr(x); b.Char(" "); Join(h, 0, h.n, " ", b); b.Char(";"); Add(types, b.Done())
+				b := ObvStr.NewBuilder();
+				IF cb.len > 0 THEN b.AddStr(ObvStr.Sub(cb.Done()^, 5, cb.len - 5)); b.Char(0AX); b.Add("    ") END;
+				b.AddStr(x); b.Char(" "); Join(h, 0, h.n, " ", b); b.Char(";"); Add(types, b.Done())
 			ELSE
 				names := NewToks();
 				WHILE ~bad & ~Is(Peek(p, 0), ":") DO
@@ -417,9 +735,17 @@ MODULE ObvStubGen;
 		END;
 		IF bad THEN RETURN END;
 		FOR i := 0 TO nimp - 1 DO Add(deps, imports[i].a[imports[i].n - 1]) END;
+		cb := ObvStr.NewBuilder();
+		FOR k := 0 TO anns.n - 1 DO	(* модульные аннотации — в начало заглушки *)
+			IF (annUsed[k] = 0) & AnnModule(k) THEN CarryAnn(k, rel, cb, "  ") END
+		END;
 		o := ObvStr.NewBuilder();
 		o.Add("DEFINITION "); o.AddStr(name); Line(o, ";");
-		o.Add("  (* сгенерировано scripts/cp_stubgen.py из active_bb "); o.AddStr(rel); Line(o, "; без контрактов *)");
+		o.Add("  (* сгенерировано scripts/cp_stubgen.py из active_bb "); o.AddStr(rel);
+		IF ncontracts = 0 THEN Line(o, "; без контрактов *)")
+		ELSE	(* ObvStubGen: контракты из исходника; вызывающий принимает их на веру — модуль должен быть проверен сам *)
+			Line(o, "; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)")
+		END;
 		IF nimp > 0 THEN
 			o.Add("  IMPORT ");
 			FOR i := 0 TO nimp - 1 DO
@@ -428,6 +754,7 @@ MODULE ObvStubGen;
 			END;
 			Line(o, ";")
 		END;
+		IF cb.len > 0 THEN o.AddStr(ObvStr.Sub(cb.Done()^, 1, cb.len - 1)); o.Char(0AX) END;
 		IF consts.n > 0 THEN Line(o, "  CONST"); FOR i := 0 TO consts.n - 1 DO o.Add("    "); o.AddStr(consts.a[i]); o.Char(0AX) END END;
 		IF types.n > 0 THEN Line(o, "  TYPE"); FOR i := 0 TO types.n - 1 DO o.Add("    "); o.AddStr(types.a[i]); o.Char(0AX) END END;
 		IF vars.n > 0 THEN Line(o, "  VAR"); FOR i := 0 TO vars.n - 1 DO o.Add("    "); o.AddStr(vars.a[i]); o.Char(0AX) END END;
@@ -451,6 +778,10 @@ MODULE ObvStubGen;
 	(* find_source: слова имени [A-Z][a-z0-9_]* — префиксы подсистемы, затем System *)
 		VAR words: Toks; i, j, k, v, len: INTEGER; sub, rest: ObvStr.Builder; path: ObvStr.Builder; c: CHAR;
 	BEGIN
+		(* плоский корень исходников (verify --src-root): ROOT/Name.cp — расхождение с cp_stubgen.py *)
+		path := ObvStr.NewBuilder(); path.Add(name); path.Add(".cp"); rel := path.Done();
+		path := ObvStr.NewBuilder(); path.Add(root); path.Char("/"); path.AddStr(rel);
+		IF ReadText(path.Done()^, text) THEN RETURN TRUE END;
 		words := NewToks(); i := 0; len := ObvStr.Len(name);
 		WHILE i < len DO
 			c := name[i];
@@ -573,10 +904,29 @@ MODULE ObvStubGen;
 		WHILE v < LEN(variants) DO variants[v] := ""; INC(v) END
 	END SetOrder;
 
+	PROCEDURE ImportsOf (text: Str; out: Toks);
+	(* настоящие имена модулей из IMPORT исходника text *)
+		VAR t: Toks; i: INTEGER;
+	BEGIN
+		t := Tokenize(text^, ObvStr.Len(text^)); i := 0;
+		WHILE (i < t.n) & ~Is(t.a[i], "IMPORT") & ~Is(t.a[i], "CONST") & ~Is(t.a[i], "TYPE") & ~Is(t.a[i], "VAR")
+			& ~Is(t.a[i], "PROCEDURE") & ~Is(t.a[i], "BEGIN") DO INC(i) END;
+		IF (i < t.n) & Is(t.a[i], "IMPORT") THEN
+			INC(i);
+			WHILE (i < t.n) & ~Is(t.a[i], ";") DO
+				IF Letter(t.a[i]) & ((i + 1 >= t.n) OR Is(t.a[i + 1], ",") OR Is(t.a[i + 1], ";")) & ~Is(t.a[i], "SYSTEM") THEN
+					Add(out, t.a[i])
+				END;
+				INC(i)
+			END
+		END
+	END ImportsOf;
+
 	PROCEDURE Run*;
 	(** ObvStubGen.Run ROOT OUTDIR RESULT Module... (или @FILE со списком имён); статус 0, 2 — неверные параметры. *)
-		VAR par, text: Str; args, todo: Toks; i, j: INTEGER; msgs: ObvStr.Builder; bytes: ObvBuf.Buffer;
+		VAR par, text: Str; args, todo, imps: Toks; i, j: INTEGER; msgs: ObvStr.Builder; bytes: ObvBuf.Buffer;
 	BEGIN
+		imps := NewToks();
 		par := GetPar(); args := NewToks(); Words(par^, args);
 		IF args.n < 3 THEN ObvRun.SetStatus(2); RETURN END;
 		todo := NewToks();
@@ -591,10 +941,13 @@ MODULE ObvStubGen;
 		FOR i := 0 TO todo.n - 1 DO
 			IF (ObvStr.Len(todo.a[i]^) > 8) & (ObvStr.Sub(todo.a[i]^, 0, 8)^ = "--order=") THEN	(* --order=Mod,Mod64,ModActive,Mod64Active: порядок вариантов *)
 				SetOrder(todo.a[i]^)
+			ELSIF (ObvStr.Len(todo.a[i]^) > 13) & (ObvStr.Sub(todo.a[i]^, 0, 13)^ = "--imports-of=") THEN
+				(* --imports-of=FILE: модули из IMPORT файла FILE (verify --src-root) *)
+				IF ReadText(ObvStr.Sub(todo.a[i]^, 13, ObvStr.Len(todo.a[i]^) - 13)^, text) THEN ImportsOf(text, imps) END
 			ELSE todo.a[j] := todo.a[i]; INC(j)
 			END
 		END;
-		todo.n := j;
+		todo.n := j; AddAll(todo, imps);
 		msgs := ObvStr.NewBuilder();
 		Generate(args.a[0]^, args.a[1]^, todo, msgs);
 		bytes := ObvBuf.New(); msgs.Encode(bytes);

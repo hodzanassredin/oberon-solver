@@ -1,0 +1,16 @@
+DEFINITION ContractLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb ContractLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  CONST
+    max = 100;
+  PROCEDURE Clamp ( x : INTEGER ) : INTEGER;
+    (* ContractLib.cp:9 *)
+    (*@ ensures: (0 <= result) & (result <= max) *)
+  PROCEDURE Div ( a , b : INTEGER ) : INTEGER;
+    (* ContractLib.cp:18: ASSERT code 20 *)
+    (*@ requires: b > 0 *)
+  PROCEDURE Inc ( VAR x : INTEGER );
+    (* ContractLib.cp:24: ASSERT code 21 *)
+    (*@ requires: x < max *)
+    (* ContractLib.cp:26: ASSERT code 60 *)
+    (*@ ensures: x <= max *)
+END ContractLib.

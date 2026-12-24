@@ -78,6 +78,7 @@ MODULE ObvSema;
 
 	VAR
 		cvModule: A.List;	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
+		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
 	(* --- общее --------------------------------------------------------- *)
 
@@ -1836,7 +1837,10 @@ MODULE ObvSema;
 					locals := C.NewSet(); C.InclKeys(locals, p.locals);
 					IF pd.renameMap # NIL THEN rename := pd.renameMap(Map) ELSE rename := NIL END;
 					p.contract := C.BuildContract(p.name, pd.annotations, p.params, allowedGlobals, p.consts, locals, p.ret # NIL,
-						TypeNames(p.types), system, spec, rename)
+						TypeNames(p.types), system, spec, rename);
+					(* CP: (*@ ensures *) в исходнике — явный контракт, как слой аннотаций: --safety проверяет его на выходе
+						(иначе заглушка из исходника, ObvStubGen, переносила бы непроверенное постусловие; ADR 0012 п. 58) *)
+					IF sourceSummary & Ok() THEN p.contract.summaryEnsures := p.contract.ensures.Copy() END
 				END;
 				IF ~Ok() THEN RETURN END
 			END

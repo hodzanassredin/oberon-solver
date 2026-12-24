@@ -7,7 +7,9 @@
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
 #   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure] [--dialect o7|cp]
 #                                                  # семантика и печать (ObvCli.Check, M3)
-#   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--annotations F]... [--smt]
+#   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--src-root DIR]... [--annotations F]... [--smt]
+#       --src-root DIR: заглушки импортов FILE генерируются из исходников DIR (ObvStubGen, с контрактами (*@ *) и ASSERT)
+#       в .work/srcstubs/ перед проверкой; ручные --stubs приоритетнее (слияние, ADR 0012 п. 40, п. 58)
 #       [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
 #        [--budget S] [--deadline S] [--query-budget N] [--module-query-budget M]]   # S секунд на процедуру / на модуль (страховка по часам), N/M запросов z3 на процедуру/модуль
 #                                                  # на процедуру (детерминированно): остаток — SKIPPED или unknown
@@ -118,7 +120,7 @@ case "$cmd" in
 		[ $# -ge 1 ] || { echo "obv: verify: нужен файл" >&2; exit 2; }
 		file="$1"; shift
 		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
-		flags=""; certify=""; certout=""; certtmp=""; dialect=""
+		flags=""; certify=""; certout=""; certtmp=""; dialect=""; pre=""; srcstubs=""
 		case "$file" in *.cp|*.CP) dialect=cp;; esac
 		agentf="$(mktemp "${TMPDIR:-/tmp}/obv-agent.XXXXXX")"
 		while [ $# -gt 0 ]; do
@@ -150,6 +152,16 @@ case "$cmd" in
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
 					flags="$flags $1 $p"; shift 2;;
+				--src-root)
+					# заглушки из исходников: кэш .work/srcstubs/<путь корня>, перегенерируется при каждом запуске
+					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
+					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
+					p="${p%/}"; [ -d "$p" ] || { echo "obv: verify: нет каталога $p" >&2; exit 2; }
+					sd="$ROOT/.work/srcstubs/$(printf '%s' "$p" | tr '/ ' '__')"; mkdir -p "$sd" || exit 2
+					sres="$(mktemp "${TMPDIR:-/tmp}/obv-srcstubs.XXXXXX")"; srcstubs="$srcstubs $sres"
+					pre="${pre}ObvStubGen.Run $p $sd $sres --imports-of=$src
+"
+					srcflags="${srcflags:-} --stubs $sd"; shift 2;;
 				*) echo "obv: verify: неизвестный флаг $1" >&2; exit 2;;
 			esac
 		done
@@ -170,13 +182,15 @@ case "$cmd" in
 			flags="$flags --certify --cvc5 $cvc5 --certify-dir $certdir"
 			[ -z "$carcara" ] || flags="$flags --carcara $carcara"
 		fi
+		flags="$flags${srcflags:-}"	# сгенерированные — после ручных --stubs
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-verify.XXXXXX")"
-		trap 'rm -f "$out" "$res" "$agentf"; [ -z "$certtmp" ] || rm -rf "$certtmp"' EXIT
-		printf 'ObvCli.Verify %s %s %s%s\nObvRun.Exit\n' "$src" "$res" "$file" "$flags" | bb >/dev/null
+		trap 'rm -f "$out" "$res" "$agentf" $srcstubs; [ -z "$certtmp" ] || rm -rf "$certtmp"' EXIT
+		printf '%sObvCli.Verify %s %s %s%s\nObvRun.Exit\n' "$pre" "$src" "$res" "$file" "$flags" | bb >/dev/null
 		rc=$?
 		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		sed -n "s|^obv: note: |$file:|p" "$out" >&2
+		for f in $srcstubs; do grep -v '^stubgen: no source:' "$f" >&2; done	# модули вне корня — из --stubs или без заглушки
 		if [ "$rc" -eq 3 ]; then cat "$res" >&2; else cat "$res"; fi
 		exit "$rc";;
 	stubgen)

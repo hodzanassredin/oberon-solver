@@ -1,0 +1,32 @@
+{
+ "file": "examples/cp/srcroot/ContractUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 11,
+   "col": 8,
+   "label": "precondition #1 of L.Div"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 12,
+   "col": 11,
+   "label": "precondition #1 of L.Inc"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 13,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+0

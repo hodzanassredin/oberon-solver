@@ -543,7 +543,9 @@ MODULE ObvCli;
 		i := 0;
 		WHILE (err = NIL) & (i < layers.len) DO LoadLayer(layers.Get(i)^, m, err); INC(i) END;
 		IF err = NIL THEN
+			ObvSema.sourceSummary := ObvO7Parse.cpDialect;	(* (*@ ensures *) исходника CP проверяется (ADR 0012 п. 58) *)
 			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(stubs), info);
+			ObvSema.sourceSummary := FALSE;
 			err := ObvTypes.err
 		END;
 		IF err # NIL THEN ObvErrors.Format(err, out); out.Char(0AX); RETURN 2 END;

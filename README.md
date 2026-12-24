@@ -29,6 +29,9 @@ bin/obv verify examples/cp/Counter.cp    # Component Pascal: роли по ко�
 bin/obv check examples/loop.obn          # разбор и семантика
 bin/obv print examples/loop.obn          # печать разобранного модуля
 bin/obv stubgen ../active_bb /tmp/stubs CasStore   # заглушки DEFINITION импорта CP (транзитивно, ADR 0012 п. 21)
+                                 # с контрактами из исходника: (*@ ... *) и ASSERT 20..59/60..99 (ADR 0012 п. 58)
+bin/obv verify examples/cp/srcroot/ContractUse.cp --src-root examples/cp/srcroot --safety
+                                 # заглушки импортов — из исходников корня на лету (.work/srcstubs), без ручных --stubs
 
 # рантайм-ASSERT из аннотаций
 bin/obv instrument examples/ring.obn -o /tmp/ring_rt.obn
@@ -1102,7 +1105,12 @@ python3 -m oberon_verifier --certify [--certify-out DIR] examples/ring.obn
   Импорт без интерфейса — «непрозрачный»: любые вызовы havoc-ают
   `VAR`-аргументы, константы/типы/переменные такого модуля неизвестны
   (процедура, использующая их, отклоняется).  Контракты в stub-ах —
-  доверенные.
+  доверенные.  `--src-root DIR` (CP): заглушки импортов генерируются из
+  исходников `DIR` (`DIR/M.cp` или раскладка BlackBox) вместе с контрактами
+  — `(*@ *)` у процедур, типов и модуля и ASSERT-пред/постусловиями
+  (только о параметрах и константах; каждая помечена строкой исходника).
+  Им можно верить, только если сам импортируемый модуль проверен
+  (`--safety`: там `(*@ ensures *)` исходника проверяется на выходе).
 - `POINTER TO RECORD`, `NEW`, `NIL`, `p.f`, `p^`, `IS`, охрана типа
   `p(T)`, расширение записей через указатели.  Куча: по одному SMT-массиву
   `адрес -> значение` на поле (лист) объявляющей записи, карта

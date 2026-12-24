@@ -147,6 +147,22 @@ for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp
 		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.ann.safety.txt"
 	cmp -s "$G/cp/$stem.ann.safety.txt" "$T/cp/$stem.ann.safety.txt" || bad "cp: bin/obv verify --safety --annotations $a differs"
 done
+# контракты только в исходнике (ADR 0012 п. 58): заглушка ContractLib.def из исходника с (*@ *) и ASSERT; verify --src-root
+# генерирует её на лету; ContractLib сам проверен (--safety проверяет его (*@ ensures *)); ContractUseBad нарушает предусловие Div
+SR=examples/cp/srcroot
+rm -rf "$T/cp/srcstubs"; mkdir -p "$T/cp/srcstubs"
+"$OBV" stubgen "$SR" "$T/cp/srcstubs" ContractLib 2>"$T/cp/stubgen.err"
+cmp -s "$G/cp/srcroot/ContractLib.def" "$T/cp/srcstubs/ContractLib.def" || bad "cp: stubgen with source contracts ($SR/ContractLib.cp) differs"
+for stem in ContractLib ContractUse ContractUseBad; do
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/$stem.src.safety.txt"
+	cmp -s "$G/cp/srcroot/$stem.safety.txt" "$T/cp/$stem.src.safety.txt" || bad "cp: verify --src-root --safety $SR/$stem.cp differs"
+done
+for stem in ContractUse ContractUseBad; do
+	"$OBV" verify "$SR/$stem.cp" --src-root "$SR" >"$T/cp/$stem.src.json" 2>/dev/null; echo "$?" >>"$T/cp/$stem.src.json"
+	cmp -s "$G/cp/srcroot/$stem.json" "$T/cp/$stem.src.json" || bad "cp: verify --src-root $SR/$stem.cp differs"
+done
+grep -q '^    FAIL .*ContractUseBad.cp:10:8  precondition of callee' "$T/cp/ContractUseBad.src.safety.txt" || bad "cp: --src-root: violated precondition of ContractLib.Div not FAIL"
 # пилот распределителя ядра BlackBox (ADR 0012 п. 57, docs/findings/kernel_allocator_pilot.md): срез Kernel.NewBlock до
 # и после исправления «sliver» со слоем требований; до — ASSERT 22 FAIL (tsize = 262096), после — PASS. Бюджет запросов
 # детерминированный: тело GetOldFreeBlock (нужны инварианты кучи) — SKIPPED, вызовы его — по контракту
