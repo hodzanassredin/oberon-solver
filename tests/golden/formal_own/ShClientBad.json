@@ -1,0 +1,46 @@
+{
+ "file": "tests/formal_own/xmod/ShClientBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "CopySelf",
+   "status": "failed",
+   "line": 10,
+   "col": 13,
+   "label": "ownership: x is passed twice to one call (two borrows of one object, not both shared)"
+  },
+  {
+   "proc": "CopySelf",
+   "status": "proved",
+   "line": 10,
+   "col": 3,
+   "label": "precondition #1 of L.Copy"
+  },
+  {
+   "proc": "SwapSelf",
+   "status": "failed",
+   "line": 16,
+   "col": 13,
+   "label": "ownership: x is passed twice to one call (two borrows of one object, not both shared)"
+  },
+  {
+   "proc": "SwapSelf",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "precondition #1 of L.Swap"
+  },
+  {
+   "proc": "DoubleKeep",
+   "status": "failed",
+   "line": 21,
+   "col": 21,
+   "label": "ownership: x used after it was moved or given away"
+  }
+ ],
+ "errors": []
+}
+1

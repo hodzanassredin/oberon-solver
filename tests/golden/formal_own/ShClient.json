@@ -1,0 +1,74 @@
+{
+ "file": "tests/formal_own/xmod/ShClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 13,
+   "col": 9,
+   "label": "precondition #1 of L.Sum"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 13,
+   "col": 23,
+   "label": "precondition #1 of L.Sum"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 14,
+   "col": 28,
+   "label": "ownership: two arguments of one call may be the same object (two borrows, not both shared)"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 14,
+   "col": 18,
+   "label": "precondition #1 of L.Swap"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 14,
+   "col": 42,
+   "label": "ownership: two arguments of one call may be the same object (two borrows, not both shared)"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 14,
+   "col": 32,
+   "label": "precondition #1 of L.Copy"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "Run",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  }
+ ],
+ "errors": []
+}
+0

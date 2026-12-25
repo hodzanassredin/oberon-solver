@@ -603,7 +603,19 @@ Oberon-07 + ASSERT/комментарии
           (PROVED), `NcRegBad` (3 FAIL), `NcUse` (PROVED; без пометки — FAIL), копия `vremind/ActorVRemind` с
           `F.ModuleInv((clock # NIL) & (sysClock # NIL))`: FAIL в `Init` ушёл (17 → 16), раздел ворот `nocallback`. `tests/formal_minv/xmod/CbRead` (PROVED: `Init` зовёт
           `OnTrap(DropLk)` до установки часов, как `ActorVRemind`), `CbReadBad` (2 FAIL), раздел ворот `callback-read`.
-          Осталось: подтипизация своих переопределений импортных методов; `F.DefaultModifies`; `&T` (дробные права);
+          **Займы** (сделано; `formal-module.md`, раздел 15, «Займы»): параметр линейного типа, который не забирается, —
+          исключительный заём (`&mut T`): попытка сохранить его (поле владельца, VAR, `RETURN`, передача в забирающий)
+          выводит «забирает», в глобальную/поле не-владельца — FAIL; `F.Shared(x)` на верхнем уровне тела — разделяемый
+          (`&T`): `x__mov = FALSE` (не отдать, не вернуть, не сохранить), призрачный `x__ro` (запись через `x` и его копии,
+          передача в исключительный заём — FAIL `ownership: write through the shared borrow` / `passed as a mutable
+          borrow`); в вызове один объект в двух линейных аргументах (с приёмником) допустим, только если оба параметра
+          разделяемые: та же переменная — FAIL, иначе обязательство `a # b OR a = NIL OR (a, b обе владеющие)`; на входе
+          процедуры разделяемый и исключительный параметры — разные (допущение `ownership-fact:`). stubgen пишет
+          `(*@ ownership: borrows P.x #i *)` / `shared P.x #i`; импортный модуль без аннотаций `ownership:` в `.def` —
+          консервативно: линейный аргумент забирается. Рантайм — `Formal.Shared` (трап 121 у отданного), заёмы не
+          отслеживаются. `tests/formal_own/Shared.cp` (9 FAIL, остальное PROVED), `xmod/ShLib`/`ShPlain`/`ShClient`
+          (PROVED)/`ShClientBad` (3 FAIL), раздел ворот `borrows`.
+          Осталось: подтипизация своих переопределений импортных методов; `F.DefaultModifies`; займы дольше вызова;
           письма с указателями в модели акторов (`Tell` с `F.Give`; рантайм `ActorV`); политика в самих `Os`/`ActorVOs`
           `active_bb` (сейчас — только копии в тестах).
     13.11. **[пилот сделан] Диапазоны через `Formal`** (`docs/discussion/type-system-extensions.md`, раздел 5;

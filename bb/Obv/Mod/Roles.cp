@@ -88,7 +88,7 @@ MODULE ObvRoles;
 		ELSIF Prefix(tag, "check") THEN RETURN check
 		ELSIF (tag = "unpack") OR (tag = "pack") THEN RETURN check
 		ELSIF Prefix(tag, "range:") OR Prefix(tag, "range-fact:") THEN RETURN check	(* диапазоны (ObvFormal, 13.11): разбирает ObvVc *)
-		ELSIF Prefix(tag, "ownership:") THEN RETURN check	(* владение (ObvFormal, 13.10): призрачный, разбирает ObvVc *)	(* Formal.Unpack/Pack (ObvFormal, 13.5): призрачный, разбирает ObvVc *)
+		ELSIF Prefix(tag, "ownership:") OR Prefix(tag, "ownership-fact:") THEN RETURN check	(* владение (ObvFormal, 13.10): призрачный, разбирает ObvVc *)	(* Formal.Unpack/Pack (ObvFormal, 13.5): призрачный, разбирает ObvVc *)
 		ELSIF Prefix(tag, "requires") THEN RETURN precondition
 		ELSE ASSERT(Prefix(tag, "ensures"), 20); RETURN postcondition
 		END

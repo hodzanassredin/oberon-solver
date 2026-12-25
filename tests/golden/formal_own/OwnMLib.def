@@ -5,6 +5,7 @@ DEFINITION OwnMLib;
   (*@ ownership: takes Bag_Put.x #1 *)
   (*@ ownership: gives New *)
   (*@ ownership: gives Bag_Take *)
+  (*@ ownership: borrows Bag_Show.x #1 *)
   (*@ method: closed Bag_Show *)
   (*@ method: closed Bag_Put *)
   (*@ method: closed Bag_Take *)

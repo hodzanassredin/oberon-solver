@@ -1,0 +1,571 @@
+{
+ "file": "tests/formal_own/Shared.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Peek",
+   "status": "proved",
+   "line": 18,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 24,
+   "col": 10,
+   "label": "precondition #1 of Peek"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 24,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 30,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 36,
+   "col": 6,
+   "label": "ownership: write through the shared borrow dst"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 36,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 42,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 42,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "precondition #1 of Bump"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 50,
+   "col": 17,
+   "label": "precondition #1 of Peek"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 50,
+   "col": 31,
+   "label": "precondition #1 of Sum"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 50,
+   "col": 47,
+   "label": "precondition #1 of Sum"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 51,
+   "col": 11,
+   "label": "ownership: two arguments of one call may be the same object (two borrows, not both shared)"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "precondition #1 of Copy"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 51,
+   "col": 23,
+   "label": "ownership: two arguments of one call may be the same object (two borrows, not both shared)"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 51,
+   "col": 15,
+   "label": "precondition #1 of Copy"
+  },
+  {
+   "proc": "GoodCaller",
+   "status": "proved",
+   "line": 52,
+   "col": 3,
+   "label": "precondition #1 of Put"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 59,
+   "col": 30,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 59,
+   "col": 16,
+   "label": "precondition #1 of Peek"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 59,
+   "col": 26,
+   "label": "precondition #1 of Sum"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 59,
+   "col": 16,
+   "label": "precondition #1 of Peek"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 59,
+   "col": 26,
+   "label": "precondition #1 of Sum"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodShared",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadWrite",
+   "status": "failed",
+   "line": 67,
+   "col": 4,
+   "label": "ownership: write through the shared borrow x"
+  },
+  {
+   "proc": "BadWrite",
+   "status": "proved",
+   "line": 67,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadWriteAlias",
+   "status": "proved",
+   "line": 74,
+   "col": 16,
+   "label": "ownership: write through the shared borrow y"
+  },
+  {
+   "proc": "BadWriteAlias",
+   "status": "failed",
+   "line": 74,
+   "col": 16,
+   "label": "ownership: write through the shared borrow y"
+  },
+  {
+   "proc": "BadWriteAlias",
+   "status": "proved",
+   "line": 74,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadWriteAlias",
+   "status": "proved",
+   "line": 74,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadWriteAlias",
+   "status": "proved",
+   "line": 74,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadWriteAlias",
+   "status": "proved",
+   "line": 74,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadKeep",
+   "status": "failed",
+   "line": 80,
+   "col": 3,
+   "label": "ownership: a linear reference is stored outside an owner (global variable or non-owner field)"
+  },
+  {
+   "proc": "BadGive",
+   "status": "failed",
+   "line": 86,
+   "col": 10,
+   "label": "ownership: x is borrowed and cannot be given away"
+  },
+  {
+   "proc": "BadGive",
+   "status": "proved",
+   "line": 86,
+   "col": 3,
+   "label": "precondition #1 of Put"
+  },
+  {
+   "proc": "BadReturn",
+   "status": "failed",
+   "line": 92,
+   "col": 3,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadMut",
+   "status": "failed",
+   "line": 98,
+   "col": 8,
+   "label": "ownership: x is a shared borrow and is passed as a mutable borrow"
+  },
+  {
+   "proc": "BadMut",
+   "status": "proved",
+   "line": 98,
+   "col": 3,
+   "label": "precondition #1 of Bump"
+  },
+  {
+   "proc": "BadEscape",
+   "status": "failed",
+   "line": 103,
+   "col": 3,
+   "label": "ownership: a linear reference is stored outside an owner (global variable or non-owner field)"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 109,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "failed",
+   "line": 110,
+   "col": 11,
+   "label": "ownership: x is passed twice to one call (two borrows of one object, not both shared)"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 110,
+   "col": 3,
+   "label": "precondition #1 of Copy"
+  },
+  {
+   "proc": "BadAliasSlot",
+   "status": "proved",
+   "line": 117,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAliasSlot",
+   "status": "proved",
+   "line": 117,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAliasSlot",
+   "status": "failed",
+   "line": 118,
+   "col": 41,
+   "label": "ownership: two arguments of one call may be the same object (two borrows, not both shared)"
+  },
+  {
+   "proc": "BadAliasSlot",
+   "status": "proved",
+   "line": 118,
+   "col": 33,
+   "label": "precondition #1 of Copy"
+  },
+  {
+   "proc": "GoodAliasSlot",
+   "status": "proved",
+   "line": 125,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodAliasSlot",
+   "status": "proved",
+   "line": 125,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodAliasSlot",
+   "status": "proved",
+   "line": 126,
+   "col": 51,
+   "label": "ownership: two arguments of one call may be the same object (two borrows, not both shared)"
+  },
+  {
+   "proc": "GoodAliasSlot",
+   "status": "proved",
+   "line": 126,
+   "col": 43,
+   "label": "precondition #1 of Copy"
+  }
+ ],
+ "errors": []
+}
+1

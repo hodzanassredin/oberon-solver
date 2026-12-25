@@ -1,0 +1,29 @@
+DEFINITION ShLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb ShLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ ownership: linear Item *)
+  (*@ ownership: owner Bag.items *)
+  (*@ ownership: takes Put.x #1 *)
+  (*@ ownership: gives New *)
+  (*@ ownership: shared Sum.a #0 *)
+  (*@ ownership: shared Sum.b #1 *)
+  (*@ ownership: borrows Copy.dst #0 *)
+  (*@ ownership: shared Copy.src #1 *)
+  (*@ ownership: borrows Swap.a #0 *)
+  (*@ ownership: borrows Swap.b #1 *)
+  TYPE
+    Item = POINTER TO RECORD val* : INTEGER ; END;
+    Bag = POINTER TO RECORD END;
+  PROCEDURE New ( v : INTEGER ) : Item;
+  PROCEDURE Sum ( a , b : Item ) : INTEGER;
+    (* ShLib.cp:19: Formal.Requires *)
+    (*@ requires: ((a # NIL) & (b # NIL)) *)
+  PROCEDURE Copy ( dst , src : Item );
+    (* ShLib.cp:25: Formal.Requires *)
+    (*@ requires: ((dst # NIL) & (src # NIL)) *)
+  PROCEDURE Swap ( a , b : Item );
+    (* ShLib.cp:32: Formal.Requires *)
+    (*@ requires: ((a # NIL) & (b # NIL)) *)
+  PROCEDURE Put ( b : Bag ; x : Item );
+    (* ShLib.cp:38: Formal.Requires *)
+    (*@ requires: (b # NIL) *)
+END ShLib.

@@ -6454,6 +6454,13 @@ MODULE ObvVc;
 				IF Ok() THEN v.AddObligation(s.line, s.col, st.asm, term, s.tag); st.asm.Add(term) END;
 				RETURN One(st)
 			END;
+			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 15) & (ObvStr.Sub(s.tag^, 0, 15)^ = "ownership-fact:") THEN
+				(* владение (ObvFormal, 13.10): допущение на входе (разделяемый и исключительный заёмы — разные объекты) *)
+				c := Cx(FALSE); c.allowSpec := TRUE;
+				term := RequireBool(v.Eval(s.cond, st.env, st.asm, c), s.cond);
+				IF Ok() THEN st.asm.Add(term) END;
+				RETURN One(st)
+			END;
 			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 11) & (ObvStr.Sub(s.tag^, 0, 11)^ = "range-fact:") THEN
 				(* диапазон: чтение глобальной, поля, элемента типа с диапазоном — допущение (все записи проверены);
 					без обязательств самого вычисления (индекс, NIL — проверяет оператор, который читает) *)

@@ -586,6 +586,35 @@ done
 [ "$(grep -c '"status": "failed"' "$T/own-OwnMClientBad.json")" = 3 ] || bad "ownership: OwnMClientBad: FAIL count != 3"
 echo "done"
 
+# --- займы (TASK.md 13.10): исключительный по умолчанию, Formal.Shared — разделяемый (&T); .def borrows/shared;
+# модуль без аннотаций ownership: в .def — линейный аргумент забирается
+section "borrows"
+"$OBV" verify tests/formal_own/Shared.cp >"$T/bor-Shared.json" 2>/dev/null; echo "$?" >>"$T/bor-Shared.json"
+cmp -s "$G/formal_own/Shared.json" "$T/bor-Shared.json" || bad "borrows: verify tests/formal_own/Shared.cp differs"
+for p in GoodCaller GoodShared GoodAliasSlot Peek Sum Bump Copy; do
+	grep -A4 "\"proc\": \"$p\"" "$T/bor-Shared.json" | grep -q '"status": "\(failed\|unknown\)"' && bad "borrows: Shared.$p not proved"
+done
+for p in BadWrite BadWriteAlias BadKeep BadGive BadReturn BadMut BadEscape BadTwice BadAliasSlot; do
+	grep -A4 "\"proc\": \"$p\"" "$T/bor-Shared.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ownership:' || bad "borrows: Shared.$p not FAIL (ownership)"
+done
+[ "$(grep -c '"status": "failed"' "$T/bor-Shared.json")" = 9 ] || bad "borrows: Shared.cp: FAIL count != 9"
+rm -rf "$T/bor-stubs"; mkdir -p "$T/bor-stubs"
+"$OBV" stubgen tests/formal_own/xmod "$T/bor-stubs" ShLib ShPlain 2>/dev/null
+for d in ShLib ShPlain; do
+	cmp -s "$G/formal_own/$d.def" "$T/bor-stubs/$d.def" || bad "borrows: stubgen $d.def differs"
+done
+"$OBV" verify tests/formal_own/xmod/ShLib.cp >/dev/null 2>&1 || bad "borrows: ShLib not proved"
+for c in ShClient ShClientBad; do
+	"$OBV" verify "tests/formal_own/xmod/$c.cp" --stubs "$T/bor-stubs" >"$T/bor-$c.json" 2>/dev/null; echo "$?" >>"$T/bor-$c.json"
+	cmp -s "$G/formal_own/$c.json" "$T/bor-$c.json" || bad "borrows: verify $c.cp --stubs differs"
+done
+[ "$(tail -1 "$T/bor-ShClient.json")" = 0 ] || bad "borrows: ShClient not proved"
+for p in CopySelf SwapSelf DoubleKeep; do
+	grep -A4 "\"proc\": \"$p\"" "$T/bor-ShClientBad.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ownership:' || bad "borrows: ShClientBad.$p not FAIL (ownership)"
+done
+[ "$(grep -c '"status": "failed"' "$T/bor-ShClientBad.json")" = 3 ] || bad "borrows: ShClientBad: FAIL count != 3"
+echo "done"
+
 # --- вызовы методов импортных типов (TASK.md 13.10): L.T_M заглушки, open — по спецификации с полной рамкой
 section "imported-methods"
 rm -rf "$T/im-stubs"; mkdir -p "$T/im-stubs"

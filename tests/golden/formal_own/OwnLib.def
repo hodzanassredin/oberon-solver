@@ -6,6 +6,7 @@ DEFINITION OwnLib;
   (*@ ownership: takes Drop.x #1 *)
   (*@ ownership: gives New *)
   (*@ ownership: gives Take *)
+  (*@ ownership: borrows Show.x #0 *)
   CONST
     cap = 8;
   TYPE

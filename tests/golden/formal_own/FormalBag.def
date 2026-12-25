@@ -6,6 +6,7 @@ DEFINITION FormalBag;
   (*@ ownership: takes Bag_Put.x #1 *)
   (*@ ownership: gives Bag_Take *)
   (*@ ownership: gives New *)
+  (*@ ownership: borrows Show.x #0 *)
   (*@ method: closed Bag_Put *)
   (*@ method: closed Bag_Take *)
   (*@ method: closed Bag_Add *)

@@ -65,6 +65,10 @@ MODULE ObvFormal;
 		ownMod: A.Module;	(* модуль текущего анализа владения *)
 		ownPtr: A.Names;	(* параллельно ownT: "1" — тип-владелец указательный (призрачное происхождение слота) *)
 		impTakes, impGives: A.Names;	(* владение импортных модулей (из .def): "L.P#i" — забирает параметр i; "L.F" — отдаёт результат *)
+		shared*: A.Names;	(** Formal.Shared(x): "P.x" — разделяемый заём (только чтение, &T) *)
+		impShared: A.Names;	(* из .def: "L.P#i" — параметр i — разделяемый заём *)
+		ownAware: A.Names;	(* псевдонимы импортных модулей, в .def которых есть аннотации ownership: (иначе линейный аргумент — передача) *)
+		ownRo: BOOLEAN;	(* у текущей процедуры есть разделяемые параметры: у отслеживаемых есть x__ro *)
 		ownTracked: A.Names;	(* отслеживаемые текущей процедуры (OwnProc) *)
 		ownOrig: A.Names;	(* "x#k": в процедуре есть x := слот записи k (у x есть призрачное происхождение) *)
 		rngT*: A.Names;	(** диапазоны (13.11): типы политики модуля Formal.Range и импортных (из .def: "L.T") *)
@@ -102,6 +106,7 @@ MODULE ObvFormal;
 		specs := A.NewNames(); typeSpecs := A.NewNames();
 		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
 		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE;
+		shared := A.NewNames(); impShared := A.NewNames(); ownAware := A.NewNames(); ownRo := FALSE;
 		rngS := A.NewNames(); rngSNZ := A.NewNames(); rngFK := A.NewNames(); rngFT := A.NewNames();
 		defMod := NIL
 	END Reset;
@@ -716,6 +721,13 @@ MODULE ObvFormal;
 					END;
 					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
 					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
+				ELSIF IsF(callee, "Shared") & (args.len = 1) THEN
+					(* владение: разделяемый заём (&T) — параметр только читается, не сохраняется и не отдаётся *)
+					IF ~(Arg(args, 0) IS A.Ident) OR ~IsParam(c.pr, Arg(args, 0)(A.Ident).name) THEN
+						Fail("Formal.Shared expects a value parameter of the procedure", line, col); RETURN
+					END;
+					IF ~top THEN Fail("Formal.Shared is allowed only at the top level of a procedure body", line, col); RETURN END;
+					shared.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
 				ELSIF IsF(callee, "Fresh") & (args.len = 1) THEN	(* владение: только время выполнения (снять отметку Give) *)
 				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") OR IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") OR IsF(callee, "DefaultModifies") THEN
 					Fail("Formal.Linear/Formal.Owner/Formal.Range/Formal.ModuleInv/Formal.ModuleInvTrusted/Formal.DefaultModifies are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
@@ -1216,13 +1228,39 @@ MODULE ObvFormal;
 		RETURN NIL
 	END Callee;
 
+	PROCEDURE Unaware (n: Str): BOOLEAN;
+	(* n = "L.P" / "L.T_M": модуль L импортный, его .def без аннотаций ownership: (не Formal, не SYSTEM) — консервативно:
+		линейный аргумент может быть сохранён, вызов забирает его *)
+		VAR j, k: INTEGER; a, r: Str;
+	BEGIN
+		j := 0; WHILE (n[j] # 0X) & (n[j] # ".") DO INC(j) END;
+		IF n[j] # "." THEN RETURN FALSE END;
+		a := ObvStr.Sub(n^, 0, j);
+		IF (ownMod.importAliases = NIL) OR (ownMod.importReals = NIL) THEN RETURN FALSE END;
+		k := ownMod.importAliases.Index(a^); IF k < 0 THEN RETURN FALSE END;
+		r := ownMod.importReals.Get(k);
+		RETURN (r^ # "Formal") & (r^ # "SYSTEM") & (ownAware.Index(a^) < 0)
+	END Unaware;
+
 	PROCEDURE TakesC (pd: A.ProcDecl; n: Str; i: INTEGER): BOOLEAN;
 		VAR s: ObvStr.Builder;
 	BEGIN
 		IF pd # NIL THEN RETURN Takes(pd, i) END;
 		IF n = NIL THEN RETURN FALSE END;
-		s := ObvStr.NewBuilder(); s.AddStr(n); s.Char("#"); s.Int(i); RETURN impTakes.Index(s.Done()^) >= 0
+		s := ObvStr.NewBuilder(); s.AddStr(n); s.Char("#"); s.Int(i);
+		RETURN (impTakes.Index(s.Done()^) >= 0) OR Unaware(n)
 	END TakesC;
+
+	PROCEDURE SharedC (pd: A.ProcDecl; n: Str; i: INTEGER): BOOLEAN;
+	(* параметр i вызываемой — разделяемый заём *)
+		VAR s: ObvStr.Builder;
+	BEGIN
+		IF pd # NIL THEN
+			RETURN (i < pd.params.len) & (shared.Index(Dot(pd.name, pd.params.Get(i)(A.Param).name)^) >= 0)
+		END;
+		IF n = NIL THEN RETURN FALSE END;
+		s := ObvStr.NewBuilder(); s.AddStr(n); s.Char("#"); s.Int(i); RETURN impShared.Index(s.Done()^) >= 0
+	END SharedC;
 
 	PROCEDURE GivesC (pd: A.ProcDecl; n: Str): BOOLEAN;
 	(* результат вызываемой — новая владеющая ссылка (функция с линейным результатом) *)
@@ -1334,14 +1372,18 @@ MODULE ObvFormal;
 		VAR i, k: INTEGER; pd: A.ProcDecl; prm: A.Param; changed: BOOLEAN; key: Str;
 	BEGIN
 		takes := A.NewNames();
-		FOR i := 0 TO gives.len - 1 DO takes.Add(gives.Get(i)) END;
+		FOR i := 0 TO gives.len - 1 DO
+			takes.Add(gives.Get(i));
+			IF shared.Index(gives.Get(i)^) >= 0 THEN FailN("Formal.Shared and Formal.Give on the same parameter ", gives.Get(i), "", m.line, m.col) END
+		END;
 		REPEAT
 			changed := FALSE;
 			FOR i := 0 TO m.procs.len - 1 DO
 				pd := m.procs.Get(i)(A.ProcDecl);
 				FOR k := 0 TO pd.params.len - 1 DO
 					prm := pd.params.Get(k)(A.Param); key := Dot(pd.name, prm.name);
-					IF ~prm.byVar & ~prm.inMode & IsLin(TName(prm.type)) & (takes.Index(key^) < 0) & MovesL(pd, pd.body, prm.name) THEN
+					IF ~prm.byVar & ~prm.inMode & IsLin(TName(prm.type)) & (takes.Index(key^) < 0) & (shared.Index(key^) < 0)
+						& MovesL(pd, pd.body, prm.name) THEN
 						takes.Add(key); changed := TRUE
 					END
 				END
@@ -1411,10 +1453,98 @@ MODULE ObvFormal;
 
 	PROCEDURE^ GivesE (pr: A.ProcDecl; e: A.Expr; pre, post: A.List);
 
+	PROCEDURE RoRoot (pr: A.ProcDecl; e: A.Expr): Str;
+	(* e — обозначение через отслеживаемую x (x.f, x^, x.a[i], x(T).f; не сама x) при разделяемых займах в процедуре: x *)
+		VAR b: A.Expr;
+	BEGIN
+		IF ~ownRo OR (e = NIL) THEN RETURN NIL END;
+		b := e;
+		LOOP
+			IF b IS A.Field THEN b := b(A.Field).base
+			ELSIF b IS A.Index THEN b := b(A.Index).base
+			ELSIF b IS A.Deref THEN b := b(A.Deref).base
+			ELSIF b IS A.TypeGuard THEN b := b(A.TypeGuard).base
+			ELSE EXIT
+			END
+		END;
+		IF (b # e) & (b IS A.Ident) & Tracked(pr, b(A.Ident).name) THEN RETURN b(A.Ident).name END;
+		RETURN NIL
+	END RoRoot;
+
+	PROCEDURE NotRo (x: Str; line, col: INTEGER): A.Expr;
+	BEGIN
+		RETURN A.NewUnOp(ObvStr.New("~"), GId(x, "__ro", line, col), line, col)
+	END NotRo;
+
+	PROCEDURE WriteThrough (pr: A.ProcDecl; target: A.Expr; out: A.List);
+	(* запись в target: через разделяемый заём — FAIL *)
+		VAR x: Str;
+	BEGIN
+		x := RoRoot(pr, target);
+		IF x # NIL THEN GChk(NotRo(x, target.line, target.col), "write through the shared borrow ", x, "", out, target.line, target.col) END
+	END WriteThrough;
+
+	PROCEDURE Borrows (pr: A.ProcDecl; callee: A.Expr; args: A.List; pre: A.List; line, col: INTEGER);
+	(* займы вызова (&mut / &T): разделяемый заём нельзя передать как исключительный и писать через него (VAR-аргумент,
+		NEW/INC/DEC/INCL/EXCL); два линейных аргумента (с приёмником) — один объект только если оба параметра разделяемые *)
+		VAR i, j, off, ki, kj: INTEGER; pd: A.ProcDecl; nm, cn: Str; eff: A.List; a, b, cond, c2: A.Expr; known: BOOLEAN;
+			nl: A.NilLit;
+	BEGIN
+		(* eff — фактические с приёмником (off = 1: приёмник — формальный 0): индекс формального для eff[i] — i *)
+		nm := Callee(pr, callee, pd, off); eff := A.NewList();
+		IF (off = 1) & (callee IS A.Field) THEN
+			a := callee(A.Field).base; IF a IS A.Deref THEN a := a(A.Deref).base END; eff.Add(a)
+		END;
+		FOR i := 0 TO args.len - 1 DO eff.Add(args.Get(i)) END;
+		off := 0;
+		cn := NIL; IF callee IS A.Ident THEN cn := callee(A.Ident).name END;
+		(* вызываемая — процедура (своя, импортная, процедурная переменная), не встроенная *)
+		known := (pd # NIL) OR (nm # NIL) OR ~(callee IS A.Ident) OR (DeclType(pr, cn, ki) # NIL);
+		FOR i := 0 TO eff.len - 1 DO
+			a := eff.Get(i)(A.Expr);
+			IF ownRo THEN
+				IF (a IS A.Ident) & Tracked(pr, a(A.Ident).name) THEN
+					IF known & ~TakesC(pd, nm, i + off) & ~SharedC(pd, nm, i + off) THEN
+						GChk(NotRo(a(A.Ident).name, a.line, a.col), "", a(A.Ident).name, " is a shared borrow and is passed as a mutable borrow", pre, a.line, a.col)
+					END
+				ELSIF (cn # NIL) & (i = 0) & ((cn^ = "NEW") OR (cn^ = "INC") OR (cn^ = "DEC") OR (cn^ = "INCL") OR (cn^ = "EXCL")) THEN
+					WriteThrough(pr, a, pre)
+				ELSIF (pd # NIL) & (i + off < pd.params.len) & pd.params.Get(i + off)(A.Param).byVar THEN
+					WriteThrough(pr, a, pre)
+				END
+			END
+		END;
+		IF (pd = NIL) & (nm = NIL) THEN RETURN END;
+		FOR i := 0 TO eff.len - 1 DO
+			a := eff.Get(i)(A.Expr); ki := ValKind(pr, a);
+			IF (ki = 1) OR (ki = 2) THEN
+				FOR j := i + 1 TO eff.len - 1 DO
+					b := eff.Get(j)(A.Expr); kj := ValKind(pr, b);
+					IF ((kj = 1) OR (kj = 2)) & ~(SharedC(pd, nm, i + off) & SharedC(pd, nm, j + off)) THEN
+						IF (ki = 1) & (kj = 1) & (a(A.Ident).name^ = b(A.Ident).name^) THEN
+							GChk(BoolL(FALSE, a.line, a.col), "", a(A.Ident).name, " is passed twice to one call (two borrows of one object, not both shared)", pre, b.line, b.col)
+						ELSE
+							cond := A.NewBinOp(ObvStr.New("#"), a, b, b.line, b.col);
+							NEW(nl); A.SetPos(nl, b.line, b.col);
+							c2 := A.NewBinOp(ObvStr.New("="), a, nl, b.line, b.col);
+							cond := A.NewBinOp(ObvStr.New("OR"), cond, c2, b.line, b.col);
+							IF (ki = 1) & (kj = 1) THEN
+								c2 := A.NewBinOp(ObvStr.New("&"), GId(a(A.Ident).name, "__mov", b.line, b.col), GId(b(A.Ident).name, "__mov", b.line, b.col), b.line, b.col);
+								cond := A.NewBinOp(ObvStr.New("OR"), c2, cond, b.line, b.col)
+							END;
+							GChk(cond, "two arguments of one call may be the same object (two borrows, not both shared)", NIL, "", pre, b.line, b.col)
+						END
+					END
+				END
+			END
+		END
+	END Borrows;
+
 	PROCEDURE GivesArgs (pr: A.ProcDecl; callee: A.Expr; args: A.List; pre, post: A.List; line, col: INTEGER);
 	(* аргументы вызова: в забираемый параметр — только владеющая живая ссылка; после вызова она мертва *)
 		VAR i, off, k: INTEGER; pd: A.ProcDecl; a: A.Expr; nm: Str;
 	BEGIN
+		Borrows(pr, callee, args, pre, line, col);
 		nm := Callee(pr, callee, pd, off);
 		FOR i := 0 TO args.len - 1 DO
 			a := args.Get(i)(A.Expr);
@@ -1599,6 +1729,7 @@ MODULE ObvFormal;
 			IF k = 1 THEN
 				IF x^ # t^ THEN	(* y := x: x владеющая — перемещение; заёмная — копия займа *)
 					GSet(t, "__mov", GId(x, "__mov", line, col), out, line, col);
+					IF ownRo THEN GSet(t, "__ro", GId(x, "__ro", line, col), out, line, col) END;
 					NEW(ifs); ifs.branches := A.NewList(); ifs.elseBody := A.NewList(); A.SetPos(ifs, line, col);
 					NEW(br); br.cond := GId(x, "__mov", line, col); br.body := A.NewList(); ifs.branches.Add(br);
 					GSet(x, "__live", BoolL(FALSE, line, col), br.body, line, col); out.Add(ifs);
@@ -1606,7 +1737,8 @@ MODULE ObvFormal;
 				END
 			ELSE
 				GSet(t, "__live", BoolL(TRUE, line, col), out, line, col);
-				GSet(t, "__mov", BoolL(k # 2, line, col), out, line, col)
+				GSet(t, "__mov", BoolL(k # 2, line, col), out, line, col);
+				IF ownRo THEN GSet(t, "__ro", BoolL(FALSE, line, col), out, line, col) END
 			END;
 			IF (x = NIL) OR (x^ # t^) THEN ClearOrig(t, out, line, col) END;
 			IF (k = 2) & SlotOf(pr, value, r, idx, j) & ~Mentions(r, t) & ~Mentions(idx, t) THEN
@@ -1676,12 +1808,12 @@ MODULE ObvFormal;
 			IF (TName(v.type) # NIL) & (TName(v.type)^ = "BOOLEAN") & (ObvStr.Len(v.name^) > 6)
 				& (ObvStr.Sub(v.name^, ObvStr.Len(v.name^) - 6, 6)^ = "__live") THEN
 				v := FindVar(pr.vars, ObvStr.Sub(v.name^, 0, ObvStr.Len(v.name^) - 6));
-				IF v # NIL THEN One("__live"); One("__mov") END
+				IF v # NIL THEN One("__live"); One("__mov"); IF ownRo THEN One("__ro") END END
 			END
 		END;
 		FOR i := 0 TO pr.params.len - 1 DO
 			IF Tracked(pr, pr.params.Get(i)(A.Param).name) THEN
-				NEW(v); v.name := pr.params.Get(i)(A.Param).name; One("__live"); One("__mov")
+				NEW(v); v.name := pr.params.Get(i)(A.Param).name; One("__live"); One("__mov"); IF ownRo THEN One("__ro") END
 			END
 		END
 	END LoopFlags;
@@ -1711,7 +1843,7 @@ MODULE ObvFormal;
 			call := HasCall(pr, s.value) OR HasCall(pr, s.target);
 			IF call THEN ClearAll(out, line, col) END;
 			UsesE(pr, s.value, seen, out);
-			IF ~(s.target IS A.Ident) THEN UsesE(pr, s.target, seen, out) END;
+			IF ~(s.target IS A.Ident) THEN UsesE(pr, s.target, seen, out); WriteThrough(pr, s.target, out) END;
 			GivesE(pr, s.value, out, post);
 			IF ~call & ~(s.target IS A.Ident) THEN SlotStore(pr, s.target, out, line, col) END;
 			StoreOut(pr, s.target, s.value, post);
@@ -1723,6 +1855,7 @@ MODULE ObvFormal;
 				out.Add(s);
 				GSet(s.args.Get(0)(A.Ident).name, "__live", BoolL(TRUE, line, col), out, line, col);
 				GSet(s.args.Get(0)(A.Ident).name, "__mov", BoolL(TRUE, line, col), out, line, col);
+				IF ownRo THEN GSet(s.args.Get(0)(A.Ident).name, "__ro", BoolL(FALSE, line, col), out, line, col) END;
 				ClearOrig(s.args.Get(0)(A.Ident).name, out, line, col)
 			ELSE
 				NEW(ce); ce.callee := s.callee; ce.args := s.args; A.SetPos(ce, line, col);
@@ -1794,18 +1927,29 @@ MODULE ObvFormal;
 		RETURN out
 	END OwnList;
 
-	PROCEDURE OwnProc (pr: A.ProcDecl);
-		VAR i, k: INTEGER; n: Str; tracked: A.Names; init, body: A.List; v: A.VarDecl; nt: A.NamedType; line, col: INTEGER;
+	PROCEDURE IsShared (pr: A.ProcDecl; n: Str): BOOLEAN;
 	BEGIN
-		tracked := A.NewNames();
-		FOR i := 0 TO pr.params.len - 1 DO n := pr.params.Get(i)(A.Param).name; IF Tracked(pr, n) THEN tracked.Add(n) END END;
+		RETURN shared.Index(Dot(pr.name, n)^) >= 0
+	END IsShared;
+
+	PROCEDURE OwnProc (pr: A.ProcDecl);
+		VAR i, k, nk: INTEGER; n, m: Str; tracked: A.Names; init, body: A.List; v: A.VarDecl; nt: A.NamedType; line, col: INTEGER;
+			fact: A.Assert; nl: A.NilLit; j: INTEGER;
+	BEGIN
+		tracked := A.NewNames(); ownRo := FALSE;
+		FOR i := 0 TO pr.params.len - 1 DO
+			n := pr.params.Get(i)(A.Param).name;
+			IF Tracked(pr, n) THEN tracked.Add(n); IF IsShared(pr, n) THEN ownRo := TRUE END END
+		END;
 		FOR i := 0 TO pr.vars.len - 1 DO n := pr.vars.Get(i)(A.VarDecl).name; IF Tracked(pr, n) THEN tracked.Add(n) END END;
 		line := pr.line; col := pr.col;
+		nk := 3; IF ownRo THEN nk := 5 END;
 		FOR i := 0 TO tracked.len - 1 DO
-			FOR k := 0 TO 3 DO
+			FOR k := 0 TO nk DO
 				NEW(v); A.SetPos(v, line, col); v.exported := FALSE; v.writable := FALSE;
 				CASE k OF 0: v.name := Suf(tracked.Get(i), "__live") | 1: v.name := Suf(tracked.Get(i), "__mov")
 				| 2: v.name := Suf(tracked.Get(i), "__live__0") | 3: v.name := Suf(tracked.Get(i), "__mov__0")
+				| 4: v.name := Suf(tracked.Get(i), "__ro") | 5: v.name := Suf(tracked.Get(i), "__ro__0")
 				END;
 				NEW(nt); nt.name := ObvStr.New("BOOLEAN"); A.SetPos(nt, line, col); v.type := nt; pr.vars.Add(v)
 			END
@@ -1829,13 +1973,32 @@ MODULE ObvFormal;
 			который вызываемая не может сохранить); после ведущих ASSERT (предусловия CP) *)
 		init := A.NewList(); i := 0;
 		WHILE (i < body.len) & (body.Get(i) IS A.Assert) & ~body.Get(i)(A.Assert).ghost DO init.Add(body.Get(i)); INC(i) END;
+		(* разделяемый параметр (Formal.Shared): заём (x__mov = FALSE: не отдать, не переместить, не вернуть) только для
+			чтения (x__ro); с другим линейным параметром, если не оба разделяемые, — разные объекты (вызывающий доказал) *)
 		FOR k := 0 TO tracked.len - 1 DO
-			GSet(tracked.Get(k), "__live", BoolL(TRUE, line, col), init, line, col);
-			GSet(tracked.Get(k), "__mov", BoolL(TRUE, line, col), init, line, col);
-			ClearOrig(tracked.Get(k), init, line, col)
+			n := tracked.Get(k);
+			GSet(n, "__live", BoolL(TRUE, line, col), init, line, col);
+			GSet(n, "__mov", BoolL(~IsShared(pr, n), line, col), init, line, col);
+			IF ownRo THEN GSet(n, "__ro", BoolL(IsShared(pr, n), line, col), init, line, col) END;
+			ClearOrig(n, init, line, col)
+		END;
+		IF ownRo THEN
+			FOR k := 0 TO pr.params.len - 1 DO
+				n := pr.params.Get(k)(A.Param).name;
+				FOR j := k + 1 TO pr.params.len - 1 DO
+					m := pr.params.Get(j)(A.Param).name;
+					IF Tracked(pr, n) & Tracked(pr, m) & (IsShared(pr, n) # IsShared(pr, m)) THEN
+						NEW(nl); A.SetPos(nl, line, col);
+						NEW(fact); fact.trap := NIL; fact.ghost := TRUE; fact.code := 0; A.SetPos(fact, line, col);
+						fact.cond := A.NewBinOp(ObvStr.New("OR"), A.NewBinOp(ObvStr.New("#"), A.NewIdent(n, line, col), A.NewIdent(m, line, col), line, col),
+							A.NewBinOp(ObvStr.New("="), A.NewIdent(n, line, col), nl, line, col), line, col);
+						fact.tag := ObvStr.New("ownership-fact: shared and mutable borrow parameters are distinct"); init.Add(fact)
+					END
+				END
+			END
 		END;
 		WHILE i < body.len DO init.Add(body.Get(i)); INC(i) END;
-		pr.body := init
+		pr.body := init; ownRo := FALSE
 	END OwnProc;
 
 
@@ -2656,8 +2819,8 @@ MODULE ObvFormal;
 	END RangeAnn;
 
 	PROCEDURE ScanPolicy (a, text: Str);
-	(* (*@ ownership: linear T | takes P.x #i | gives F | owner R.f *) в тексте .def модуля с псевдонимом a *)
-		VAR i, j, n, e, k, v: INTEGER; c, w, arg: Str;
+	(* (*@ ownership: linear T | takes P.x #i | shared P.x #i | borrows P.x #i | gives F | owner R.f *) в тексте .def модуля с псевдонимом a *)
+		VAR i, j, n, e, k, v: INTEGER; c, w, arg: Str; sh: BOOLEAN;
 
 		PROCEDURE At (p: INTEGER; IN pat: ARRAY OF CHAR): BOOLEAN;
 			VAR q: INTEGER;
@@ -2690,6 +2853,7 @@ MODULE ObvFormal;
 					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
 					IF (e > k) & (rngFK.Index(w^) < 0) THEN rngFK.Add(w); rngFT.Add(Dot(a, ObvStr.Sub(text^, k, e - k))) END
 				ELSIF At(k, "ownership:") THEN
+					IF ownAware.Index(a^) < 0 THEN ownAware.Add(a) END;
 					INC(k, 10); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
 					w := ObvStr.Sub(text^, k, e - k);
@@ -2698,14 +2862,16 @@ MODULE ObvFormal;
 					arg := ObvStr.Sub(text^, k, e - k);
 					IF (w^ = "linear") & (arg^ # "") THEN linTypes.Add(Dot(a, arg))
 					ELSIF (w^ = "gives") & (arg^ # "") THEN impGives.Add(Dot(a, arg))
-					ELSIF w^ = "takes" THEN
+					ELSIF (w^ = "takes") OR (w^ = "shared") THEN
+						sh := w^ = "shared";
 						(* arg = P.x; затем #i *)
 						v := 0; WHILE (arg[v] # 0X) & (arg[v] # ".") DO INC(v) END;
 						c := ObvStr.Sub(arg^, 0, v);
 						k := e; WHILE (k < j) & (text[k] # "#") DO INC(k) END;
 						IF k < j THEN
 							INC(k); v := 0; WHILE (k < j) & (text[k] >= "0") & (text[k] <= "9") DO v := v * 10 + ORD(text[k]) - ORD("0"); INC(k) END;
-							w := Dot(a, c); arg := SufK(w, "#", v); impTakes.Add(arg)
+							w := Dot(a, c); arg := SufK(w, "#", v);
+							IF sh THEN impShared.Add(arg) ELSE impTakes.Add(arg) END
 						END
 					END
 				END;
@@ -2755,6 +2921,21 @@ MODULE ObvFormal;
 		FOR k := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(k)(A.ProcDecl); n := TName(pd.returnType);
 			IF IsLin(n) & ~HasDot(n) THEN r := Carry(ObvStr.New(""), "gives", 0); r.params.Add(pd.name) END
+		END;
+		(* займы: параметр-значение линейного типа, который не забирается — "borrows P.x #i" (исключительный) или
+			"shared P.x #i" (Formal.Shared): клиент знает, что модуль осведомлён о владении *)
+		FOR k := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(k)(A.ProcDecl);
+			FOR i := 0 TO pd.params.len - 1 DO
+				n := pd.params.Get(i)(A.Param).name;
+				IF ~pd.params.Get(i)(A.Param).byVar & ~pd.params.Get(i)(A.Param).inMode & IsLin(TName(pd.params.Get(i)(A.Param).type))
+					& ~HasDot(TName(pd.params.Get(i)(A.Param).type)) & (takes.Index(Dot(pd.name, n)^) < 0) THEN
+					IF shared.Index(Dot(pd.name, n)^) >= 0 THEN r := Carry(ObvStr.New(""), "shared", 0)
+					ELSE r := Carry(ObvStr.New(""), "borrows", 0)
+					END;
+					s := ObvStr.NewBuilder(); s.AddStr(Dot(pd.name, n)); s.Add(" #"); s.Int(i); r.params.Add(s.Done())
+				END
+			END
 		END;
 		IF linTypes.len = 0 THEN RETURN END;
 		FOR i := 0 TO m.procs.len - 1 DO
