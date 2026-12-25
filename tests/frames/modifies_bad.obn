@@ -1,6 +1,6 @@
-MODULE ModifiesBad;
+MODULE ModifiesBad; IMPORT Formal;
 (* modifies: перечисляет только переменные модуля, обозначения в куче, HEAP, MEMORY *)
 PROCEDURE P*(x: INTEGER);
-(*@ modifies: x *)
-BEGIN x := 1 END P;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("x") END; x := 1 END P;
 END ModifiesBad.

@@ -780,7 +780,7 @@ Oberon-07 + ASSERT/комментарии
     Пилоты: 16.1 — HTTP/2; 16.2–16.4 — протокол акторов active_bb (`ActorV` запрос-ответ с
     повтором или `VRemind`), затем Raft — перенос модели п. 18 (её инварианты — эталон) в `Formal`
     с уточнением кода `RaftCore`. Сломанные двойники дают FAIL с трассой.
-17. **[осталось] Один способ записи контрактов в исходнике** (решение пользователя 2026-12-25: «мы должны убрать из исходников эти комментарии и заменить на Formal»,
+17. **[частично] Один способ записи контрактов в исходнике** (решение пользователя 2026-12-25: «мы должны убрать из исходников эти комментарии и заменить на Formal»,
     закрывает вопрос из п. 12 «оставлять ли `(*@ *)` или переходить на `Formal`»). В исходнике
     пользователь пишет только `Formal` (CP, а после п. 15 и o7). `(*@ *)` остаётся
     **внутренним форматом**: заглушки `.def` (их пишет `stubgen`), слой `.ann` для неизменяемого
@@ -788,6 +788,35 @@ Oberon-07 + ASSERT/комментарии
     (1) после п. 15 — инструмент миграции `(*@ *)` → `Formal` (автоматический, вердикты до/после
     совпадают; ~120 `.obn` и ~8 `.cp` в `examples/`, `tests/`); (2) `(*@ *)` в исходнике —
     предупреждение; (3) ошибка (кроме `.def`/`.ann`). Документация и README — только `Formal`.
+    Этап 1 сделан: `bin/obv migrate-formal [-o DIR] FILE...` (`ObvMigrate`): контракт процедуры — блок первым
+    оператором тела (в CP — после ведущих `ASSERT`), голова цикла (`WHILE`/`REPEAT`/`FOR`) — блок на месте,
+    `module`/`global invariant` — `Formal.ModuleInv` в теле модуля; `->` — `Implies`, `old`/`result` — `OldInt`/`OldBool`,
+    `ResultInt`/`ResultBool`, `FORALL` в положительной позиции — призрачная `Formal.AnyInt()` с новым именем; в `IMPORT`
+    добавляется `Formal`. Сверка `scripts/migrate_formal.sh` (вердикты proc/status/label и код выхода до и после;
+    OBNC собирает переведённый, если собирал исходный); раздел gate `migrate-formal` (входы `tests/migrate/`).
+    Из 128 файлов с `(*@` (120 `.obn`, 8 `.cp`) переведены 32 `.obn` — вердикты совпали у всех 32: `examples/` arrays,
+    bad, bad_loop, calls, control_flow, fn_calls, function, globals, loop, record_arrays, rattle/first_zero(_bad);
+    `tests/` for_bound/ModifyBound(Elem), StableBound, formal_rec/even_odd, frames/modifies(_bad), instrument/exit, many,
+    max, nested_old, nil_req, old_in_requires, result_in_requires, simple, refsem/overflow_default,
+    var_global_alias(3), safety/S, sema/UseDisplay, wirth_ads/Sorts. Эталоны переписаны только у них: JSON
+    вердиктов (verdict/bitvec/proof), sema, smt, ivl, for_bound, formal_rec — только строки и столбцы (proc/status/
+    label те же); print и instrument — ещё текст эха контракта (его печатает `ObvFormal`: скобки, по предложению на
+    аннотацию); у first_zero в sema/smt связанная переменная `k` стала `qk1`/`qk2` (`FORALL x: TRUE -> …`).
+    Заодно: подтверждение FAIL в `--safety` кладёт рядом с драйвером заглушку `Formal.obn` (`ObvSafety.FormalStub`).
+    Не переведены (остаются в `(*@ *)`): 47 тестов диагностики языка аннотаций (`tests/parse_bad` 10, `tests/sema_bad`
+    37 — проверяют сообщения о `(*@ *)`, он остаётся форматом `.def`/`.ann`); нет эквивалента в `Formal` — функции
+    спецификаций `function:`/`definition:` с `ITE`/`FORALL` и рекурсией (в o7 `Pure` — только `RETURN e`; adler32*,
+    huffman*, inflate*, binary_search_spec, rec_measure_bad, lean/code_unique, count_lemma*, instrument/quantified,
+    rec_spec, wirth_ads/StraightSpec), леммы (lean/adj_sorted, wirth_ads/SearchSpec), инварианты типов и
+    `object invariant`/`ghost field` (bad_invariant, bounded_buffer, dynamic_dispatch, ring_invariant, owned_ring,
+    text_objects, bb_cases/ring_broken, text_broken), теги ролей `ASSERT(c) (*@ requires/ensures/check *)` (ring,
+    ring_invariant), `old` массива/записи/указателя (system_memory, instrument/array_eq, bad_old_type, old_result,
+    open_array, record_old, system_old, wirth_ads/PermSpec, inflate*), `EXISTS`; переведённое не совпало — встроенные
+    `Reach`/`ListLen` не процедуры Oberon (OBNC не собирает: list_reach, piece_ring), `Formal.ModuleInv` строже
+    (экспорт `x*` под инвариантом: bb_cases/scope_reach); CP: `examples/cp/srcroot/Contract*.cp` (5) — проверяют
+    перенос `(*@ *)` исходника в заглушку (ADR 0012 п. 58): текст `.def` меняется (скобки, «Formal.Requires»),
+    `tests/frames/src/FrSrc.cp` — источник заглушки с `modifies: n^.val`; `examples/formal/Formal.cp` и
+    `tests/formal_rng/xmod/RecLib.cp` — `(*@` только в обычных комментариях.
 
 18. **[сделано, кроме TLAPS/Apalache] Модель Raft на TLA+** (решение пользователя 2026-12-25). Протокол Raft из
     active_bb (`Raft/Mod/Core.cp`, `VNode`, `VLog`, `VMembers`, `Sm`, `VStore`) описать моделью

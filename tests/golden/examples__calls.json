@@ -7,21 +7,21 @@
    "proc": "Inc",
    "status": "proved",
    "line": 5,
-   "col": 3,
+   "col": 4,
    "label": "postcondition #1"
-  },
-  {
-   "proc": "Test",
-   "status": "proved",
-   "line": 14,
-   "col": 3,
-   "label": "precondition #1 of Inc"
   },
   {
    "proc": "Test",
    "status": "proved",
    "line": 12,
    "col": 3,
+   "label": "precondition #1 of Inc"
+  },
+  {
+   "proc": "Test",
+   "status": "proved",
+   "line": 11,
+   "col": 4,
    "label": "postcondition #1"
   }
  ],

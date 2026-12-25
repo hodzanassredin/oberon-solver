@@ -8,14 +8,14 @@
   {
    "proc": "SetKey",
    "status": "proved",
-   "line": 22,
+   "line": 21,
    "col": 6,
    "label": "array bounds"
   },
   {
    "proc": "SetKey",
    "status": "proved",
-   "line": 22,
+   "line": 21,
    "col": 6,
    "label": "array bounds"
   },
@@ -23,167 +23,167 @@
    "proc": "SetKey",
    "status": "proved",
    "line": 20,
-   "col": 12,
+   "col": 13,
    "label": "postcondition #1"
   },
   {
    "proc": "Move",
    "status": "proved",
-   "line": 27,
-   "col": 30,
+   "line": 28,
+   "col": 34,
    "label": "postcondition #1"
   },
   {
    "proc": "MoveAt",
    "status": "proved",
-   "line": 36,
+   "line": 39,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "MoveAt",
    "status": "proved",
-   "line": 36,
+   "line": 39,
    "col": 3,
    "label": "precondition #1 of Move"
   },
   {
    "proc": "MoveAt",
    "status": "proved",
-   "line": 36,
+   "line": 39,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "MoveAt",
    "status": "proved",
-   "line": 34,
-   "col": 39,
+   "line": 37,
+   "col": 43,
    "label": "postcondition #1"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 44,
+   "line": 49,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 44,
+   "line": 49,
    "col": 29,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 44,
+   "line": 49,
    "col": 19,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 44,
+   "line": 49,
    "col": 37,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 41,
-   "col": 31,
+   "line": 47,
+   "col": 33,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind [m: CopyMsg]",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind [m: CopyMsg]",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind [m: CopyMsg]",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind [m: MoveMsg]",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind [m: MoveMsg]",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind [m: MoveMsg]",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Kind",
    "status": "proved",
-   "line": 48,
-   "col": 15,
+   "line": 55,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Handle [m: CopyMsg]",
    "status": "proved",
-   "line": 60,
+   "line": 65,
    "col": 25,
    "label": "type guard"
   },
   {
    "proc": "Handle [m: CopyMsg]",
    "status": "proved",
-   "line": 60,
+   "line": 65,
    "col": 25,
    "label": "type guard"
   },
   {
    "proc": "Handle",
    "status": "proved",
-   "line": 60,
+   "line": 65,
    "col": 25,
    "label": "type guard"
   },
   {
    "proc": "Handle",
    "status": "proved",
-   "line": 60,
+   "line": 65,
    "col": 25,
    "label": "type guard"
   }

@@ -1,20 +1,24 @@
-MODULE Globals;
+MODULE Globals; IMPORT Formal;
 
 VAR
   g, h: INTEGER;
 
 PROCEDURE Bump*;
-(*@ requires: g >= 0
-    ensures:  g = old g + 1
-    ensures:  h = old h *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(g >= 0);
+    Formal.Ensures(g = Formal.OldInt(g) + 1);
+    Formal.Ensures(h = Formal.OldInt(h))
+  END;
   g := g + 1
 END Bump;
 
 PROCEDURE Caller*;
-(*@ requires: (g >= 0) & (h >= 0)
-    ensures:  (g = old g + 1) & (h = old h) *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((g >= 0) & (h >= 0));
+    Formal.Ensures((g = Formal.OldInt(g) + 1) & (h = Formal.OldInt(h)))
+  END;
   Bump()
 END Caller;
 

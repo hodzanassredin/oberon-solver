@@ -1,18 +1,20 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 PROCEDURE P*(VAR x: INTEGER);
-(*@ requires: TRUE
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(TRUE);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x);
+    Formal.Ensures(x = x)
+  END;
   x := x
 END P;
 END M.

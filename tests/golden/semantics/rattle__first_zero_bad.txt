@@ -3,10 +3,12 @@ proc Find [exported] [entry]
   param s: ARRAY OF CHAR
   result: INTEGER
   local i: INTEGER
+  local qk1: INTEGER
+  local qk2: INTEGER
   ensures: ((0 <= result) & (result <= LEN(s)))
-  ensures: (FORALL k: ((0 <= k) & (k < result)) -> (s[k] # 00X))
+  ensures: (FORALL qk1: TRUE -> (((0 <= qk1) & (qk1 < result)) -> (s[qk1] # 00X)))
   ensures: ((result < LEN(s)) -> (s[result] = 00X))
   modifies: 
-  loop WHILE 26:3 invariants 2 decreases (LEN(s) - i)
-    assert 29:5 loop invariant
-    ghost invariant (FORALL k: ((0 <= k) & (k < i)) -> (s[k] # 00X))
+  loop WHILE 31:3 invariants 2 decreases (LEN(s) - i)
+    assert 36:5 loop invariant
+    ghost invariant (FORALL qk2: TRUE -> (((0 <= qk2) & (qk2 < i)) -> (s[qk2] # 00X)))

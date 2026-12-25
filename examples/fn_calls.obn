@@ -1,23 +1,20 @@
-MODULE FnCalls;
+MODULE FnCalls; IMPORT Formal;
 
 PROCEDURE AddOne*(x: INTEGER): INTEGER;
-(*@ requires: x >= 0
-    ensures:  result = x + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(x >= 0); Formal.Ensures(Formal.ResultInt() = x + 1) END;
   RETURN x + 1
 END AddOne;
 
 PROCEDURE Use*(y: INTEGER): INTEGER;
-(*@ requires: y >= 0
-    ensures:  result = y + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(y >= 0); Formal.Ensures(Formal.ResultInt() = y + 1) END;
   RETURN AddOne(y)
 END Use;
 
 PROCEDURE AssertUse*(y: INTEGER);
-(*@ requires: y >= 0
-    ensures:  TRUE *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(y >= 0); Formal.Ensures(TRUE) END;
   ASSERT(AddOne(y) = y + 1)
 END AssertUse;
 

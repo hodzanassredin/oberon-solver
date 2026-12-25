@@ -1,0 +1,20 @@
+MODULE StableBound;
+(* The body writes other variables only: the bound is the same on every
+   iteration, so evaluating it once is exact in Oberon-07 too. *)
+
+VAR a: ARRAY 10 OF INTEGER;
+
+PROCEDURE Count*(n: INTEGER): INTEGER;
+(*@ requires: (0 <= n) & (n < LEN(a))
+    ensures: result = n + 1 *)
+  VAR i, k: INTEGER;
+BEGIN
+  k := 0;
+  FOR i := 0 TO n DO
+  (*@ invariant: k = i *)
+    a[i] := k; INC(k)
+  END;
+  RETURN k
+END Count;
+
+END StableBound.

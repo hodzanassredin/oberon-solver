@@ -1,6 +1,6 @@
 MODULE Functions;
-(*@ requires: x >= 0
-    ensures:  result = x + 1 *)
+(*@requires: (x >= 0)*)
+(*@ensures: (result = (x + 1))*)
 PROCEDURE AddOne*(x: INTEGER): INTEGER;
   RETURN (x + 1)
 END AddOne;

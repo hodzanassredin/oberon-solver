@@ -1,10 +1,12 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 PROCEDURE Max*(a, b: INTEGER): INTEGER;
-(*@ requires: TRUE
-    ensures:  result >= a
-    ensures:  result >= b *)
 VAR m: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(TRUE);
+    Formal.Ensures(Formal.ResultInt() >= a);
+    Formal.Ensures(Formal.ResultInt() >= b)
+  END;
   IF a > b THEN
     m := a
   ELSE

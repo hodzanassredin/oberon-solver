@@ -1,4 +1,4 @@
-MODULE Sorts;
+MODULE Sorts; IMPORT Formal;
 (* N. Wirth, Algorithms and Data Structures, Oberon version, ch. 2,
    pp. 53-70 (ADenS2_Sorts).  Item = INTEGER; the book's global array a
    with n elements is the module variable a with 0 <= n <= LEN(a) (stated
@@ -13,9 +13,9 @@ VAR a: ARRAY NMAX OF Item; n: INTEGER;
 
 (* p. 53 *)
 PROCEDURE StraightInsertion*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   VAR i, j: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   FOR i := 1 TO n-1 DO
     x := a[i]; j := i;
     WHILE (j > 0) & (x < a[j-1]) DO
@@ -27,9 +27,9 @@ END StraightInsertion;
 
 (* p. 54 *)
 PROCEDURE BinaryInsertion*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   VAR i, j, m, L, R: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   FOR i := 1 TO n-1 DO
     x := a[i]; L := 0; R := i;
     WHILE L < R DO
@@ -43,9 +43,9 @@ END BinaryInsertion;
 
 (* p. 55-56 *)
 PROCEDURE StraightSelection*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   VAR i, j, k: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   FOR i := 0 TO n-2 DO
     k := i; x := a[i];
     FOR j := i+1 TO n-1 DO
@@ -57,9 +57,9 @@ END StraightSelection;
 
 (* p. 57 *)
 PROCEDURE BubbleSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   VAR i, j: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   FOR i := 1 TO n-1 DO
     FOR j := n-1 TO i BY -1 DO
       IF a[j-1] > a[j] THEN
@@ -71,9 +71,9 @@ END BubbleSort;
 
 (* p. 57-58 *)
 PROCEDURE ShakerSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   VAR j, k, L, R: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   L := 1; R := n-1; k := R;
   REPEAT
      FOR j := R TO L BY -1 DO
@@ -93,12 +93,12 @@ END ShakerSort;
 
 (* p. 59-60 *)
 PROCEDURE ShellSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   CONST T = 4;
   VAR i, j, k, m, s: INTEGER;
     x: Item;
     h: ARRAY T OF INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   h[0] := 9; h[1] := 5; h[2] := 3; h[3] := 1;
   FOR m := 0 TO T-1 DO
     k := h[m];
@@ -119,9 +119,9 @@ END ShellSort;
 
 (* p. 63 *)
 PROCEDURE sift (L, R: INTEGER);
-(*@ requires: (0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a)) *)
   VAR i, j: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a))) END;
   i := L; j := 2*i+1; x := a[i];
   IF (j < R) & (a[j] < a[j+1]) THEN j := j+1 END;
   WHILE (j <= R) & (x < a[j]) DO
@@ -132,9 +132,9 @@ BEGIN
 END sift;
 
 PROCEDURE HeapSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   VAR L, R: INTEGER; x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   L := n DIV 2; R := n-1;
   WHILE L > 0 DO
      DEC(L); sift(L, R)
@@ -147,9 +147,9 @@ END HeapSort;
 
 (* p. 65-66 *)
 PROCEDURE sort (L, R: INTEGER);
-(*@ requires: (0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a)) *)
   VAR i, j: INTEGER; w, x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a))) END;
   i := L; j := R;
   x := a[(L+R) DIV 2];
   REPEAT
@@ -165,18 +165,18 @@ BEGIN
 END sort;
 
 PROCEDURE QuickSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   sort(0, n-1)
 END QuickSort;
 
 (* p. 66-67 *)
 PROCEDURE NonRecursiveQuickSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a)) *)
   CONST M = 12;
   VAR i, j, L, R, s: INTEGER; x, w: Item;
      low, high: ARRAY M OF INTEGER; (*index stack*)
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a))) END;
   s := 0; low[0] := 0; high[0] := n-1;
   REPEAT (*take top request from stack*)
      L := low[s]; R := high[s]; DEC(s);
@@ -200,10 +200,10 @@ END NonRecursiveQuickSort;
 
 (* p. 69-70 *)
 PROCEDURE Find* (k: INTEGER);
-(*@ requires: (0 <= n) & (n <= LEN(a)) & (0 <= k) & (k < n) *)
   (*reorder a such that a[k] is k-th largest*)
   VAR L, R, i, j: INTEGER; w, x: Item;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= n) & (n <= LEN(a)) & (0 <= k) & (k < n)) END;
   L := 0; R := n-1;
   WHILE L < R-1 DO
      x := a[k]; i := L; j := R;

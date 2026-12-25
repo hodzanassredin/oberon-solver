@@ -519,6 +519,20 @@ grep -B4 '"label": "ownership: a linear reference is stored outside an owner' "$
 	|| bad "formal-o7: Formal.Linear: store of a linear reference in a global not FAIL"
 echo "$(grep -c '"status": "proved"' "$T/formal-o7/FormalPolicy.json") + $(grep -c '"status": "proved"' "$T/formal-o7/FormalPure.json") proved, $(cat "$T"/formal-o7/*.json | grep -c '"status": "failed"') failed (expected)"
 
+# --- миграция (*@ *) -> Formal (TASK.md 17) -------------------------------------------
+section "migrate-formal"
+# bin/obv migrate-formal (ObvMigrate): входы tests/migrate/*.obn (контракты в (*@ *): module invariant, old, result,
+# nocallback, FORALL -> Formal.AnyInt, цикл, FOR, modifies) -> эталоны tests/golden/migrate; вердикты до и после совпадают
+# (scripts/migrate_formal.sh, OBNC собирает переведённые); непереводимый examples/ring.obn (теги ролей ASSERT) — код 3
+rm -rf "$T/migrate"; "$OBV" migrate-formal -o "$T/migrate" tests/migrate/*.obn >"$T/migrate.log" 2>&1 || bad "migrate-formal: tests/migrate (rc $?)"
+for f in tests/migrate/*.obn; do
+	cmp -s "$G/migrate/$(basename "$f")" "$T/migrate/$(basename "$f")" || bad "migrate-formal: $f differs from $G/migrate"
+done
+"$OBV" migrate-formal -o "$T/migrate-ring" examples/ring.obn >"$T/migrate-ring.log" 2>&1; rc=$?
+[ $rc -eq 3 ] && grep -q 'annotation inside statements' "$T/migrate-ring.log" || bad "migrate-formal: examples/ring.obn not refused (rc $rc)"
+"$ROOT/scripts/migrate_formal.sh" tests/migrate/*.obn >"$T/migrate-check.log" 2>&1 || { cat "$T/migrate-check.log"; bad "migrate-formal: verdicts before/after differ"; }
+echo "$(grep -c '^SAME' "$T/migrate-check.log") same verdicts"
+
 # --- рамки (modifies, Formal.Modifies) -------------------------------------------
 section "frames"
 # заглушка с modifies: вызов хавочит только заявленное (FrUse — рукописная заглушка; FrSrc — stubgen переносит

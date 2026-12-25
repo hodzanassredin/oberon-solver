@@ -1,0 +1,22 @@
+MODULE StableBound; IMPORT Formal;
+(* The body writes other variables only: the bound is the same on every
+   iteration, so evaluating it once is exact in Oberon-07 too. *)
+
+VAR a: ARRAY 10 OF INTEGER;
+
+PROCEDURE Count*(n: INTEGER): INTEGER;
+  VAR i, k: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= n) & (n < LEN(a)));
+    Formal.Ensures(Formal.ResultInt() = n + 1)
+  END;
+  k := 0;
+  FOR i := 0 TO n DO
+  IF Formal.check THEN Formal.Invariant(k = i) END;
+    a[i] := k; INC(k)
+  END;
+  RETURN k
+END Count;
+
+END StableBound.

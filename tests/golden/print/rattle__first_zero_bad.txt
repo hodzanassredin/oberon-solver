@@ -1,15 +1,17 @@
 MODULE FirstZeroBad;
-(*@ ensures: (0 <= result) & (result <= LEN(s))
-    ensures: FORALL k: (0 <= k) & (k < result) -> (s[k] # 0X)
-    ensures: (result < LEN(s)) -> (s[result] = 0X) *)
+(*@ensures: ((0 <= result) & (result <= LEN(s)))*)
+(*@ensures: (FORALL qk1: TRUE -> (((0 <= qk1) & (qk1 < result)) -> (s[qk1] # 00X)))*)
+(*@ensures: ((result < LEN(s)) -> (s[result] = 00X))*)
 PROCEDURE Find*(s: ARRAY OF CHAR): INTEGER;
 VAR
   i: INTEGER;
+  qk1: INTEGER;
+  qk2: INTEGER;
 BEGIN
   i := 0;
   WHILE ((s[i] # 00X) & (i < LEN(s))) DO
     (*@ decreases: (LEN(s) - i)
-        invariant: (FORALL k: ((0 <= k) & (k < i)) -> (s[k] # 00X)) *)
+        invariant: (FORALL qk2: TRUE -> (~(((0 <= qk2) & (qk2 < i))) OR ((s[qk2] # 00X)))) *)
     ASSERT(((0 <= i) & (i <= LEN(s))));
     i := (i + 1);
   END;

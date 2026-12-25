@@ -1,18 +1,18 @@
-;; SetKey 22:6 array bounds
+;; SetKey 21:6 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_SetKey_i Int)
 (assert (and (>= v_SetKey_i 0) (< v_SetKey_i 16)))
 (assert (not (and (>= v_SetKey_i 0) (< v_SetKey_i 16))))
 (check-sat)
-;; SetKey 22:6 array bounds
+;; SetKey 21:6 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_SetKey_i Int)
 (assert (and (>= v_SetKey_i 0) (< v_SetKey_i 16)))
 (assert (not (and (>= v_SetKey_i 0) (< v_SetKey_i 16))))
 (check-sat)
-;; SetKey 20:12 postcondition #1
+;; SetKey 20:13 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_SetKey_i Int)
@@ -21,7 +21,7 @@
 (assert (and (>= v_SetKey_i 0) (< v_SetKey_i 16)))
 (assert (not (= (select (store v_SetKey_tab_key v_SetKey_i v_SetKey_v) v_SetKey_i) v_SetKey_v)))
 (check-sat)
-;; Move 27:30 postcondition #1
+;; Move 28:34 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Move_dx Int)
@@ -30,7 +30,7 @@
 (assert (and (and (and (>= v_Move_e_pos_x 0) (<= v_Move_e_pos_x 1000)) (>= v_Move_dx 0)) (<= v_Move_dx 1000)))
 (assert (not (and (= (+ v_Move_e_pos_x v_Move_dx) (+ v_Move_e_pos_x v_Move_dx)) (= v_Move_e_key v_Move_e_key))))
 (check-sat)
-;; MoveAt 36:11 array bounds
+;; MoveAt 39:11 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_MoveAt_i Int)
@@ -38,7 +38,7 @@
 (assert (and (and (and (>= v_MoveAt_i 0) (< v_MoveAt_i 16)) (>= (select v_MoveAt_tab_pos_x v_MoveAt_i) 0)) (<= (select v_MoveAt_tab_pos_x v_MoveAt_i) 1000)))
 (assert (not (and (>= v_MoveAt_i 0) (< v_MoveAt_i 16))))
 (check-sat)
-;; MoveAt 36:3 precondition #1 of Move
+;; MoveAt 39:3 precondition #1 of Move
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_MoveAt_i Int)
@@ -46,7 +46,7 @@
 (assert (and (and (and (>= v_MoveAt_i 0) (< v_MoveAt_i 16)) (>= (select v_MoveAt_tab_pos_x v_MoveAt_i) 0)) (<= (select v_MoveAt_tab_pos_x v_MoveAt_i) 1000)))
 (assert (not (and (and (and (>= (select v_MoveAt_tab_pos_x v_MoveAt_i) 0) (<= (select v_MoveAt_tab_pos_x v_MoveAt_i) 1000)) (>= 1 0)) (<= 1 1000))))
 (check-sat)
-;; MoveAt 36:11 array bounds
+;; MoveAt 39:11 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_MoveAt_i Int)
@@ -54,7 +54,7 @@
 (assert (and (and (and (>= v_MoveAt_i 0) (< v_MoveAt_i 16)) (>= (select v_MoveAt_tab_pos_x v_MoveAt_i) 0)) (<= (select v_MoveAt_tab_pos_x v_MoveAt_i) 1000)))
 (assert (not (and (>= v_MoveAt_i 0) (< v_MoveAt_i 16))))
 (check-sat)
-;; MoveAt 34:39 postcondition #1
+;; MoveAt 37:43 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_MoveAt_i Int)
@@ -65,7 +65,7 @@
 (assert (and (and (and (and (>= v_MoveAt_i 0) (< v_MoveAt_i 16)) (>= (select v_MoveAt_tab_pos_x v_MoveAt_i) 0)) (<= (select v_MoveAt_tab_pos_x v_MoveAt_i) 1000)) (and (= (select v_MoveAt_tab_post_Move_pos_x v_MoveAt_i) (+ (select v_MoveAt_tab_pos_x v_MoveAt_i) 1)) (= (select v_MoveAt_tab_post_Move_key v_MoveAt_i) (select v_MoveAt_tab_key v_MoveAt_i)))))
 (assert (not (and (= (select v_MoveAt_tab_post_Move_pos_x v_MoveAt_i) (+ (select v_MoveAt_tab_pos_x v_MoveAt_i) 1)) (= (select v_MoveAt_tab_post_Move_key v_MoveAt_i) (select v_MoveAt_tab_key v_MoveAt_i)))))
 (check-sat)
-;; Swap 44:11 array bounds
+;; Swap 49:11 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Swap_i Int)
@@ -73,7 +73,7 @@
 (assert (and (and (and (>= v_Swap_i 0) (< v_Swap_i 16)) (>= v_Swap_j 0)) (< v_Swap_j 16)))
 (assert (not (and (>= v_Swap_i 0) (< v_Swap_i 16))))
 (check-sat)
-;; Swap 44:29 array bounds
+;; Swap 49:29 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Swap_i Int)
@@ -81,7 +81,7 @@
 (assert (and (and (and (>= v_Swap_i 0) (< v_Swap_i 16)) (>= v_Swap_j 0)) (< v_Swap_j 16)))
 (assert (not (and (>= v_Swap_j 0) (< v_Swap_j 16))))
 (check-sat)
-;; Swap 44:19 array bounds
+;; Swap 49:19 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Swap_i Int)
@@ -89,7 +89,7 @@
 (assert (and (and (and (>= v_Swap_i 0) (< v_Swap_i 16)) (>= v_Swap_j 0)) (< v_Swap_j 16)))
 (assert (not (and (>= v_Swap_i 0) (< v_Swap_i 16))))
 (check-sat)
-;; Swap 44:37 array bounds
+;; Swap 49:37 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Swap_i Int)
@@ -97,7 +97,7 @@
 (assert (and (and (and (>= v_Swap_i 0) (< v_Swap_i 16)) (>= v_Swap_j 0)) (< v_Swap_j 16)))
 (assert (not (and (>= v_Swap_j 0) (< v_Swap_j 16))))
 (check-sat)
-;; Swap 41:31 postcondition #1
+;; Swap 47:33 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Swap_i Int)
@@ -106,78 +106,78 @@
 (assert (and (and (and (>= v_Swap_i 0) (< v_Swap_i 16)) (>= v_Swap_j 0)) (< v_Swap_j 16)))
 (assert (not (and (= (select (store (store v_Swap_tab_key v_Swap_i (select v_Swap_tab_key v_Swap_j)) v_Swap_j (select v_Swap_tab_key v_Swap_i)) v_Swap_i) (select v_Swap_tab_key v_Swap_j)) (= (select (store (store v_Swap_tab_key v_Swap_i (select v_Swap_tab_key v_Swap_j)) v_Swap_j (select v_Swap_tab_key v_Swap_i)) v_Swap_j) (select v_Swap_tab_key v_Swap_i)))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert false)
 (assert (not (and (>= 1 0) (<= 1 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not false))
 (assert (not (and (>= 2 0) (<= 2 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (and (not false) (not true)))
 (assert (not (and (>= 0 0) (<= 0 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not (and (>= 1 0) (<= 1 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (and (not true) false))
 (assert (not (and (>= 2 0) (<= 2 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (and (not true) (not false)))
 (assert (not (and (>= 0 0) (<= 0 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert false)
 (assert (not (and (>= 1 0) (<= 1 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (and (not false) false))
 (assert (not (and (>= 2 0) (<= 2 2))))
 (check-sat)
-;; Kind 48:15 postcondition #1
+;; Kind 55:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (and (not false) (not false)))
 (assert (not (and (>= 0 0) (<= 0 2))))
 (check-sat)
-;; Handle 60:25 type guard
+;; Handle 65:25 type guard
 (set-logic ALL)
 (set-option :produce-models true)
 (assert false)
 (assert (not false))
 (check-sat)
-;; Handle 60:25 type guard
+;; Handle 65:25 type guard
 (set-logic ALL)
 (set-option :produce-models true)
 (assert false)
 (assert (not false))
 (check-sat)
-;; Handle 60:25 type guard
+;; Handle 65:25 type guard
 (set-logic ALL)
 (set-option :produce-models true)
 (assert false)
 (assert (not false))
 (check-sat)
-;; Handle 60:25 type guard
+;; Handle 65:25 type guard
 (set-logic ALL)
 (set-option :produce-models true)
 (assert false)

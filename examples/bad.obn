@@ -1,23 +1,20 @@
-MODULE Bad;
+MODULE Bad; IMPORT Formal;
 
 PROCEDURE Inc*(VAR x: INTEGER);
-(*@ requires: x >= 0
-    ensures:  x = old x + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(x >= 0); Formal.Ensures(x = Formal.OldInt(x) + 1) END;
   x := x + 1
 END Inc;
 
 PROCEDURE WrongPost*(VAR y: INTEGER);
-(*@ requires: y >= 0
-    ensures:  y = old y + 2 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(y >= 0); Formal.Ensures(y = Formal.OldInt(y) + 2) END;
   y := y + 1
 END WrongPost;
 
 PROCEDURE WrongCall*(VAR z: INTEGER);
-(*@ requires: z >= -1
-    ensures:  z = old z + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(z >= (-1)); Formal.Ensures(z = Formal.OldInt(z) + 1) END;
   Inc(z)
 END WrongCall;
 

@@ -5,78 +5,78 @@
  ],
  "obligations": [
   {
-   "line": 29,
+   "line": 36,
    "col": 5,
    "label": "loop invariant entry",
    "status": "proved",
    "engine": null
   },
   {
-   "line": 28,
-   "col": 1,
+   "line": 34,
+   "col": 24,
    "label": "loop invariant entry",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 26,
+   "line": 31,
    "col": 11,
    "label": "array bounds",
    "status": "failed",
    "engine": null
   },
   {
-   "line": 27,
-   "col": 5,
+   "line": 33,
+   "col": 7,
    "label": "loop variant non-negative",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 30,
+   "line": 37,
    "col": 12,
    "label": "integer overflow",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 29,
+   "line": 36,
    "col": 5,
    "label": "loop invariant preservation",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 28,
-   "col": 1,
+   "line": 34,
+   "col": 24,
    "label": "loop invariant preservation",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 27,
-   "col": 5,
+   "line": 33,
+   "col": 7,
    "label": "loop variant decreases",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 20,
-   "col": 15,
+   "line": 26,
+   "col": 16,
    "label": "postcondition #1",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 21,
-   "col": 1,
+   "line": 27,
+   "col": 2,
    "label": "postcondition #2",
    "status": "proved",
    "engine": "proof engine: agent+kernel"
   },
   {
-   "line": 22,
-   "col": 19,
+   "line": 28,
+   "col": 20,
    "label": "postcondition #3",
    "status": "proved",
    "engine": "proof engine: agent+kernel"

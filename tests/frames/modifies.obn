@@ -1,39 +1,38 @@
-MODULE Modifies;
+MODULE Modifies; IMPORT Formal;
 (* modifies: заявленная рамка проверяется против вычисленной рамки тела *)
 TYPE P = POINTER TO RECORD v: INTEGER END;
 VAR a*, b*: INTEGER; p*: P;
 
 PROCEDURE IncA*;
-(*@ modifies: a *)
-BEGIN a := a + 1 END IncA;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a") END; a := a + 1 END IncA;
 
 PROCEDURE Both*;
-(*@ modifies: a, b *)
-BEGIN IncA; b := 0 END Both;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a, b") END; IncA; b := 0 END Both;
 
 PROCEDURE Nothing*(x: INTEGER): INTEGER;
-(*@ modifies: *)
-BEGIN RETURN x + 1 END Nothing;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("") END; RETURN x + 1 END Nothing;
 
 PROCEDURE SetV*(q: P);
-(*@ requires: q # NIL *)
-(*@ modifies: q^.v *)
-BEGIN q.v := 1 END SetV;
+BEGIN
+  IF Formal.check THEN Formal.Requires(q # NIL); Formal.Modifies("q^.v") END; q.v := 1 END SetV;
 
 PROCEDURE ByVar*(VAR x: INTEGER);
-(*@ modifies: x *)
-BEGIN x := 0 END ByVar;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("x") END; x := 0 END ByVar;
 
 PROCEDURE MissingB*;
-(*@ modifies: a *)
-BEGIN a := 1; b := 2 END MissingB;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a") END; a := 1; b := 2 END MissingB;
 
 PROCEDURE MissingTransitive*;
-(*@ modifies: b *)
-BEGIN IncA END MissingTransitive;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("b") END; IncA END MissingTransitive;
 
 PROCEDURE MissingHeap*;
-(*@ modifies: a *)
-BEGIN NEW(p) END MissingHeap;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a") END; NEW(p) END MissingHeap;
 
 END Modifies.

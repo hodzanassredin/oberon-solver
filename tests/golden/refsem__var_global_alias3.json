@@ -6,140 +6,140 @@
   {
    "proc": "SetAt",
    "status": "proved",
-   "line": 11,
-   "col": 8,
+   "line": 10,
+   "col": 105,
    "label": "array bounds"
   },
   {
    "proc": "SetAt",
    "status": "proved",
    "line": 10,
-   "col": 12,
+   "col": 13,
    "label": "postcondition #1"
   },
   {
    "proc": "SetF",
    "status": "proved",
    "line": 14,
-   "col": 11,
+   "col": 12,
    "label": "postcondition #1"
   },
   {
    "proc": "SetZero",
    "status": "proved",
    "line": 18,
-   "col": 12,
+   "col": 13,
    "label": "postcondition #1"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 14,
+   "line": 25,
+   "col": 105,
    "label": "array bounds"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 7,
+   "line": 25,
+   "col": 98,
    "label": "VAR argument distinct from global a used by callee SetAt"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 7,
+   "line": 25,
+   "col": 98,
    "label": "precondition #1 of SetAt"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 14,
+   "line": 25,
+   "col": 105,
    "label": "array bounds"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 32,
+   "line": 25,
+   "col": 123,
    "label": "array bounds"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 45,
+   "line": 25,
+   "col": 136,
    "label": "array bounds"
   },
   {
    "proc": "DistinctOk",
    "status": "proved",
-   "line": 26,
-   "col": 23,
+   "line": 25,
+   "col": 114,
    "label": "ASSERT"
   },
   {
    "proc": "SameBad",
    "status": "proved",
-   "line": 30,
-   "col": 14,
+   "line": 29,
+   "col": 73,
    "label": "array bounds"
   },
   {
    "proc": "SameBad",
    "status": "failed",
-   "line": 30,
-   "col": 7,
+   "line": 29,
+   "col": 66,
    "label": "VAR argument distinct from global a used by callee SetAt"
   },
   {
    "proc": "SameBad",
    "status": "proved",
-   "line": 30,
-   "col": 7,
+   "line": 29,
+   "col": 66,
    "label": "precondition #1 of SetAt"
   },
   {
    "proc": "SameBad",
    "status": "proved",
-   "line": 30,
-   "col": 14,
+   "line": 29,
+   "col": 73,
    "label": "array bounds"
   },
   {
    "proc": "FieldOk",
    "status": "proved",
-   "line": 33,
+   "line": 32,
    "col": 18,
    "label": "ASSERT"
   },
   {
    "proc": "ConstOk",
    "status": "proved",
-   "line": 36,
+   "line": 35,
    "col": 7,
    "label": "VAR argument distinct from global a used by callee SetZero"
   },
   {
    "proc": "ConstOk",
    "status": "proved",
-   "line": 36,
+   "line": 35,
    "col": 22,
    "label": "ASSERT"
   },
   {
    "proc": "ConstBad",
    "status": "failed",
-   "line": 39,
+   "line": 38,
    "col": 7,
    "label": "VAR argument distinct from global a used by callee SetZero"
   },
   {
    "proc": "TransitiveBad",
    "status": "failed",
-   "line": 42,
+   "line": 41,
    "col": 7,
    "label": "VAR argument distinct from global a used by callee Via"
   }

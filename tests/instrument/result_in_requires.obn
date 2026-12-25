@@ -1,7 +1,7 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 PROCEDURE F*(x: INTEGER): INTEGER;
-(*@ requires: result = x *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(Formal.ResultInt() = x) END;
   RETURN x
 END F;
 END M.

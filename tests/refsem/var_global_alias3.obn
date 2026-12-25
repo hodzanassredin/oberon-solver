@@ -1,4 +1,4 @@
-MODULE VarGlobalAlias3;
+MODULE VarGlobalAlias3; IMPORT Formal;
 (* D1, точность: VAR-аргумент — элемент/поле глобала, которым пользуется вызываемая. Вместо отказа —
    обязательство «VAR argument distinct from global ...»: различие индексов (доказуемо или FAIL), разные поля —
    без обязательства, неизвестный индекс (тело другой процедуры) — FAIL. *)
@@ -6,28 +6,27 @@ TYPE R = RECORD f, h: INTEGER END;
 VAR a*: ARRAY 10 OF INTEGER; r*: R;
 
 PROCEDURE SetAt*(VAR x: INTEGER; j: INTEGER);
-(*@ requires: (0 <= j) & (j < 10) *)
-(*@ ensures: (a[j] = 1) & (x = 2) *)
-BEGIN a[j] := 1; x := 2 END SetAt;
+BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= j) & (j < 10)); Formal.Ensures((a[j] = 1) & (x = 2)) END; a[j] := 1; x := 2 END SetAt;
 
 PROCEDURE SetF*(VAR x: INTEGER);
-(*@ ensures: (r.f = 1) & (x = 2) *)
-BEGIN r.f := 1; x := 2 END SetF;
+BEGIN
+  IF Formal.check THEN Formal.Ensures((r.f = 1) & (x = 2)) END; r.f := 1; x := 2 END SetF;
 
 PROCEDURE SetZero*(VAR x: INTEGER);
-(*@ ensures: (a[0] = 1) & (x = 2) *)
-BEGIN a[0] := 1; x := 2 END SetZero;
+BEGIN
+  IF Formal.check THEN Formal.Ensures((a[0] = 1) & (x = 2)) END; a[0] := 1; x := 2 END SetZero;
 
 PROCEDURE Via*(VAR x: INTEGER);
 BEGIN SetZero(x) END Via;
 
 PROCEDURE DistinctOk*(i, k: INTEGER);
-(*@ requires: (0 <= i) & (i < 10) & (0 <= k) & (k < 10) & (i # k) *)
-BEGIN SetAt(a[i], k); ASSERT((a[k] = 1) & (a[i] = 2)) END DistinctOk;
+BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= i) & (i < 10) & (0 <= k) & (k < 10) & (i # k)) END; SetAt(a[i], k); ASSERT((a[k] = 1) & (a[i] = 2)) END DistinctOk;
 
 PROCEDURE SameBad*(i: INTEGER);
-(*@ requires: (0 <= i) & (i < 10) *)
-BEGIN SetAt(a[i], i) END SameBad;
+BEGIN
+  IF Formal.check THEN Formal.Requires((0 <= i) & (i < 10)) END; SetAt(a[i], i) END SameBad;
 
 PROCEDURE FieldOk*;
 BEGIN SetF(r.h); ASSERT((r.f = 1) & (r.h = 2)) END FieldOk;

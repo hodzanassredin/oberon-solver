@@ -1,16 +1,14 @@
-MODULE Calls;
+MODULE Calls; IMPORT Formal;
 
 PROCEDURE Inc*(VAR x: INTEGER);
-(*@ requires: x >= 0
-    ensures:  x = old x + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(x >= 0); Formal.Ensures(x = Formal.OldInt(x) + 1) END;
   x := x + 1
 END Inc;
 
 PROCEDURE Test*(VAR y: INTEGER);
-(*@ requires: y >= 0
-    ensures:  y = old y + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(y >= 0); Formal.Ensures(y = Formal.OldInt(y) + 1) END;
   Inc(y)
 END Test;
 

@@ -7,34 +7,34 @@
    "proc": "AddOne",
    "status": "proved",
    "line": 5,
-   "col": 8,
+   "col": 9,
    "label": "postcondition #1"
-  },
-  {
-   "proc": "Use",
-   "status": "proved",
-   "line": 14,
-   "col": 10,
-   "label": "precondition #1 of AddOne"
   },
   {
    "proc": "Use",
    "status": "proved",
    "line": 12,
-   "col": 8,
+   "col": 10,
+   "label": "precondition #1 of AddOne"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 11,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "AssertUse",
    "status": "proved",
-   "line": 21,
+   "line": 18,
    "col": 10,
    "label": "precondition #1 of AddOne"
   },
   {
    "proc": "AssertUse",
    "status": "proved",
-   "line": 21,
+   "line": 18,
    "col": 3,
    "label": "ASSERT"
   }

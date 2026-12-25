@@ -1,6 +1,6 @@
 MODULE BadLoop;
-(*@ requires: n >= 0
-    ensures:  i = 0 *)
+(*@requires: (n >= 0)*)
+(*@ensures: (i = 0)*)
 PROCEDURE Bad*(n: INTEGER; VAR i: INTEGER);
 BEGIN
   i := 0;

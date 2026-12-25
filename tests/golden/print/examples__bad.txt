@@ -1,18 +1,18 @@
 MODULE Bad;
-(*@ requires: x >= 0
-    ensures:  x = old x + 1 *)
+(*@requires: (x >= 0)*)
+(*@ensures: (x = (old(x) + 1))*)
 PROCEDURE Inc*(VAR x: INTEGER);
 BEGIN
   x := (x + 1);
 END Inc;
-(*@ requires: y >= 0
-    ensures:  y = old y + 2 *)
+(*@requires: (y >= 0)*)
+(*@ensures: (y = (old(y) + 2))*)
 PROCEDURE WrongPost*(VAR y: INTEGER);
 BEGIN
   y := (y + 1);
 END WrongPost;
-(*@ requires: z >= -1
-    ensures:  z = old z + 1 *)
+(*@requires: (z >= (-(1)))*)
+(*@ensures: (z = (old(z) + 1))*)
 PROCEDURE WrongCall*(VAR z: INTEGER);
 BEGIN
   Inc(z);

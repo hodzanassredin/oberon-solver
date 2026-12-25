@@ -1,20 +1,24 @@
-MODULE Arrays;
+MODULE Arrays; IMPORT Formal;
 
 TYPE
   Vec4* = ARRAY 4 OF INTEGER;
 
 PROCEDURE IncAt*(VAR a: ARRAY OF INTEGER; i: INTEGER);
-(*@ requires: (i >= 0) & (i < LEN(a))
-    ensures:  a[i] = old a[i] + 1
-    ensures:  LEN(a) = old LEN(a) *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((i >= 0) & (i < LEN(a)));
+    Formal.Ensures(a[i] = Formal.OldInt(a[i]) + 1);
+    Formal.Ensures(LEN(a) = Formal.OldInt(LEN(a)))
+  END;
   a[i] := a[i] + 1
 END IncAt;
 
 PROCEDURE UseArray*(VAR b: Vec4; j: INTEGER);
-(*@ requires: (j >= 0) & (j < 4)
-    ensures:  b[j] = old b[j] + 1 *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((j >= 0) & (j < 4));
+    Formal.Ensures(b[j] = Formal.OldInt(b[j]) + 1)
+  END;
   IncAt(b, j)
 END UseArray;
 

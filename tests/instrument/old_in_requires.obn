@@ -1,7 +1,7 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 PROCEDURE P*(VAR x: INTEGER);
-(*@ requires: x = old x *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(x = Formal.OldInt(x)) END;
   x := x
 END P;
 END M.

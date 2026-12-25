@@ -1,16 +1,15 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 PROCEDURE P*(VAR x: INTEGER);
-(*@ requires: x >= 0
-    ensures:  x >= 0 *)
 VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires(x >= 0); Formal.Ensures(x >= 0) END;
   IF x > 0 THEN
     x := x + 0
   ELSIF x > 5 THEN
     x := x
   END;
   WHILE x > 10 DO
-    (*@ decreases: x *)
+    IF Formal.check THEN Formal.Decreases(x) END;
     x := x - 1
   END;
   REPEAT x := x + 0 UNTIL x >= 0;

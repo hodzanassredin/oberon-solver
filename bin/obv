@@ -30,6 +30,8 @@
 #                                                  # пакет передачи цели: движок доказательств (proof_cli.py, M7)
 #   bin/obv stubgen ROOT OUTDIR Module...           # заглушки DEFINITION из исходников CP (ObvStubGen; был cp_stubgen.py)
 #       [--order=V,..] [--annotations=DIR]          # DIR (абсолютный): слой <Module>.ann — exported invariant и requires в .def (formal-module.md, раздел 19)
+#   bin/obv migrate-formal [-o OUTDIR] FILE...   # контракты (*@ *) исходников .obn/.cp -> блоки IF Formal.check (ObvMigrate,
+#                                                  # TASK.md 17); без -o — на месте; код 3 — есть непереводимые (причины в выводе)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 # OBV_WORK=DIR — другой мир BlackBox вместо .work/bb (снимок для долгих прогонов, scripts/sweep).
 #
@@ -260,6 +262,30 @@ case "$cmd" in
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		cat "$res" >&2
 		exit "$rc";;
+	migrate-formal)
+		# контракты (*@ *) исходника -> блоки IF Formal.check (ObvMigrate, TASK.md 17); вердикты сверяет scripts/migrate_formal.sh
+		outdir=""
+		case "${1:-}" in -o|--output) [ $# -ge 2 ] || { echo "obv: migrate-formal: $1 без значения" >&2; exit 2; }; outdir="$2"; shift 2;; esac
+		[ $# -ge 1 ] || { echo "obv: migrate-formal: нужны файлы .obn/.cp" >&2; exit 2; }
+		[ -z "$outdir" ] || mkdir -p "$outdir" || exit 2
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-migr.XXXXXX")"; dst="$(mktemp "${TMPDIR:-/tmp}/obv-migr.XXXXXX")"
+		trap 'rm -f "$out" "$res" "$dst"' EXIT
+		worst=0
+		for file in "$@"; do
+			case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
+			dflag=""; case "$file" in *.cp|*.CP) dflag=" --dialect=cp";; esac
+			printf 'ObvMigrate.Run %s %s %s%s\nObvRun.Exit\n' "$src" "$dst" "$res" "$dflag" | bb >/dev/null
+			rc=$?
+			n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+			if [ -z "$n" ]; then cat "$out" >&2; echo "obv: migrate-formal: $file: команда не завершилась, код 70" >&2; exit 70; fi
+			case "$rc" in
+				0) if [ -n "$outdir" ]; then cp "$dst" "$outdir/$(basename "$file")"; else cp "$dst" "$src"; fi; echo "migrated $file";;
+				1) echo "unchanged $file: no annotations";;
+				3) echo "not migrated $file:"; sed 's/^/  /' "$res"; [ $worst -ge 3 ] || worst=3;;
+				*) echo "error $file: $(cat "$res")"; worst=2;;
+			esac
+		done
+		exit $worst;;
 	instrument)
 		[ $# -ge 1 ] || { echo "obv: instrument: нужен файл" >&2; exit 2; }
 		file="$1"; shift; dest=""

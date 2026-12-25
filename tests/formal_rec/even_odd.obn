@@ -1,20 +1,18 @@
-MODULE EvenOdd;
+MODULE EvenOdd; IMPORT Formal;
 (* o7: мера рекурсии процедуры — (*@ decreases: e *) рядом с requires (TASK.md 13.9) *)
 
 PROCEDURE IsEven*(n: INTEGER): BOOLEAN;
-(*@ requires: n >= 0
-    decreases: 2 * n + 1 *)
 VAR r: BOOLEAN;
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 0); Formal.Decreases(2 * n + 1) END;
   IF n = 0 THEN r := TRUE ELSE r := IsOdd(n - 1) END
   RETURN r
 END IsEven;
 
 PROCEDURE IsOdd*(n: INTEGER): BOOLEAN;
-(*@ requires: n >= 0
-    decreases: 2 * n + 2 *)
 VAR r: BOOLEAN;
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 0); Formal.Decreases(2 * n + 2) END;
   r := ~IsEven(n)
   RETURN r
 END IsOdd;

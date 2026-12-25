@@ -6,43 +6,43 @@
   {
    "proc": "IncAt",
    "status": "proved",
-   "line": 11,
+   "line": 13,
    "col": 12,
    "label": "array bounds"
   },
   {
    "proc": "IncAt",
    "status": "proved",
-   "line": 11,
+   "line": 13,
    "col": 4,
    "label": "array bounds"
   },
   {
    "proc": "IncAt",
    "status": "proved",
-   "line": 8,
-   "col": 6,
+   "line": 10,
+   "col": 7,
    "label": "postcondition #1"
   },
   {
    "proc": "IncAt",
    "status": "proved",
-   "line": 9,
-   "col": 8,
+   "line": 11,
+   "col": 9,
    "label": "postcondition #2"
   },
   {
    "proc": "UseArray",
    "status": "proved",
-   "line": 18,
+   "line": 22,
    "col": 3,
    "label": "precondition #1 of IncAt"
   },
   {
    "proc": "UseArray",
    "status": "proved",
-   "line": 16,
-   "col": 6,
+   "line": 20,
+   "col": 7,
    "label": "postcondition #1"
   }
  ],

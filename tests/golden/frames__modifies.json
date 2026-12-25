@@ -6,35 +6,35 @@
   {
    "proc": "SetV",
    "status": "proved",
-   "line": 21,
-   "col": 7,
+   "line": 20,
+   "col": 79,
    "label": "NIL dereference"
   },
   {
    "proc": "MissingB",
    "status": "failed",
-   "line": 27,
+   "line": 26,
    "col": 1,
    "label": "modifies clause covers b"
   },
   {
    "proc": "MissingTransitive",
    "status": "failed",
-   "line": 31,
+   "line": 30,
    "col": 1,
    "label": "modifies clause covers a"
   },
   {
    "proc": "MissingHeap",
    "status": "failed",
-   "line": 35,
+   "line": 34,
    "col": 1,
    "label": "modifies clause covers p"
   },
   {
    "proc": "MissingHeap",
    "status": "failed",
-   "line": 35,
+   "line": 34,
    "col": 1,
    "label": "modifies clause covers HEAP"
   }

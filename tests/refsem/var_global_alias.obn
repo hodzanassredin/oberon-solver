@@ -1,10 +1,10 @@
-MODULE VarGlobalAlias;
+MODULE VarGlobalAlias; IMPORT Formal;
 (* Naumann 2001, rule (call): VAR-аргумент не должен совпадать с глобалом, который меняет вызываемая процедура. *)
 VAR g*: INTEGER;
 
 PROCEDURE P*(VAR x: INTEGER);
-(*@ ensures: (g = 1) & (x = 2) *)
 BEGIN
+  IF Formal.check THEN Formal.Ensures((g = 1) & (x = 2)) END;
   g := 1; x := 2
 END P;
 

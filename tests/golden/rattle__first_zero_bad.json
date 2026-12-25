@@ -8,78 +8,78 @@
   {
    "proc": "Find",
    "status": "proved",
-   "line": 29,
+   "line": 36,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 28,
-   "col": 1,
+   "line": 34,
+   "col": 24,
    "label": "loop invariant entry"
   },
   {
    "proc": "Find",
    "status": "failed",
-   "line": 26,
+   "line": 31,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 27,
-   "col": 5,
+   "line": 33,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 30,
+   "line": 37,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 29,
+   "line": 36,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 28,
-   "col": 1,
+   "line": 34,
+   "col": 24,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 27,
-   "col": 5,
+   "line": 33,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 20,
-   "col": 15,
+   "line": 26,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 21,
-   "col": 1,
+   "line": 27,
+   "col": 2,
    "label": "postcondition #2"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 22,
-   "col": 19,
+   "line": 28,
+   "col": 20,
    "label": "postcondition #3"
   }
  ],

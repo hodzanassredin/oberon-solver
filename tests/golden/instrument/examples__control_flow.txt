@@ -1,6 +1,6 @@
 MODULE ControlFlow;
-(*@ requires: TRUE
-    ensures:  result >= 0 *)
+(*@requires: TRUE*)
+(*@ensures: (result >= 0)*)
 PROCEDURE Classify*(x: INTEGER): INTEGER;
 VAR
   res: INTEGER;
@@ -21,8 +21,8 @@ BEGIN
   ASSERT((rtResult1 >= 0)) (*@ ensures #1 *);
   RETURN rtResult1
 END Classify;
-(*@ requires: TRUE
-    ensures:  r >= 0 *)
+(*@requires: TRUE*)
+(*@ensures: (r >= 0)*)
 PROCEDURE BoolCase*(b: BOOLEAN; VAR r: INTEGER);
 BEGIN
   ASSERT(TRUE) (*@ requires #1 *);
@@ -33,8 +33,8 @@ BEGIN
   END;
   ASSERT((r >= 0)) (*@ ensures #1 *);
 END BoolCase;
-(*@ requires: TRUE
-    ensures:  y >= 0 *)
+(*@requires: TRUE*)
+(*@ensures: (y >= 0)*)
 PROCEDURE RangeCase*(x: INTEGER; VAR y: INTEGER);
 BEGIN
   ASSERT(TRUE) (*@ requires #1 *);
@@ -50,8 +50,8 @@ BEGIN
   END;
   ASSERT((y >= 0)) (*@ ensures #1 *);
 END RangeCase;
-(*@ requires: n >= 0
-    ensures:  s = ((n * (n + 1)) DIV 2) *)
+(*@requires: (n >= 0)*)
+(*@ensures: (s = ((n * (n + 1)) DIV 2))*)
 PROCEDURE Sum*(n: INTEGER; VAR s: INTEGER);
 VAR
   i: INTEGER;
@@ -65,8 +65,8 @@ BEGIN
   END;
   ASSERT((s = ((n * (n + 1)) DIV 2))) (*@ ensures #1 *);
 END Sum;
-(*@ requires: n >= 1
-    ensures:  i = n *)
+(*@requires: (n >= 1)*)
+(*@ensures: (i = n)*)
 PROCEDURE CountUp*(n: INTEGER; VAR i: INTEGER);
 BEGIN
   ASSERT((n >= 1)) (*@ requires #1 *);
@@ -77,8 +77,8 @@ BEGIN
   UNTIL (i >= n);
   ASSERT((i = n)) (*@ ensures #1 *);
 END CountUp;
-(*@ requires: n >= 1
-    ensures:  s = ((n * (n + 1)) DIV 2) *)
+(*@requires: (n >= 1)*)
+(*@ensures: (s = ((n * (n + 1)) DIV 2))*)
 PROCEDURE Down*(n: INTEGER; VAR s: INTEGER);
 VAR
   i: INTEGER;

@@ -1,18 +1,18 @@
-;; Inc 5:3 postcondition #1
+;; Inc 5:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Inc_x Int)
 (assert (>= v_Inc_x 0))
 (assert (not (= (+ v_Inc_x 1) (+ v_Inc_x 1))))
 (check-sat)
-;; Test 14:3 precondition #1 of Inc
+;; Test 12:3 precondition #1 of Inc
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Test_y Int)
 (assert (>= v_Test_y 0))
 (assert (not (>= v_Test_y 0)))
 (check-sat)
-;; Test 12:3 postcondition #1
+;; Test 11:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Test_x_post_Inc Int)

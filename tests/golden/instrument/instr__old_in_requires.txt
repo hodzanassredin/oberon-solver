@@ -1,1 +1,1 @@
-3:5: error: 'old' is not allowed in requires of P
+4:44: error: Formal: OldInt/OldBool are allowed only in Formal.Ensures

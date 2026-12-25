@@ -1,8 +1,8 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 TYPE P = POINTER TO RECORD x: INTEGER END;
 PROCEDURE Q*(p: P; c: CHAR);
-(*@ requires: (p # NIL) & (c = "a") *)
 BEGIN
+  IF Formal.check THEN Formal.Requires((p # NIL) & (c = "a")) END;
   p.x := 0
 END Q;
 END M.

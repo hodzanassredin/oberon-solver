@@ -1,0 +1,38 @@
+MODULE Modifies; IMPORT Formal;
+(* modifies: заявленная рамка проверяется против вычисленной рамки тела *)
+TYPE P = POINTER TO RECORD v: INTEGER END;
+VAR a*, b*: INTEGER; p*: P;
+
+PROCEDURE IncA*;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a") END; a := a + 1 END IncA;
+
+PROCEDURE Both*;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a, b") END; IncA; b := 0 END Both;
+
+PROCEDURE Nothing*(x: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("") END; RETURN x + 1 END Nothing;
+
+PROCEDURE SetV*(q: P);
+BEGIN
+  IF Formal.check THEN Formal.Requires(q # NIL); Formal.Modifies("q^.v") END; q.v := 1 END SetV;
+
+PROCEDURE ByVar*(VAR x: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Modifies("x") END; x := 0 END ByVar;
+
+PROCEDURE MissingB*;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a") END; a := 1; b := 2 END MissingB;
+
+PROCEDURE MissingTransitive*;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("b") END; IncA END MissingTransitive;
+
+PROCEDURE MissingHeap*;
+BEGIN
+  IF Formal.check THEN Formal.Modifies("a") END; NEW(p) END MissingHeap;
+
+END Modifies.

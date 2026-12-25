@@ -1,25 +1,25 @@
-;; Inc 5:3 postcondition #1
+;; Inc 5:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Inc_x Int)
 (assert (>= v_Inc_x 0))
 (assert (not (= (+ v_Inc_x 1) (+ v_Inc_x 1))))
 (check-sat)
-;; WrongPost 12:3 postcondition #1
+;; WrongPost 11:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WrongPost_y Int)
 (assert (>= v_WrongPost_y 0))
 (assert (not (= (+ v_WrongPost_y 1) (+ v_WrongPost_y 2))))
 (check-sat)
-;; WrongCall 21:3 precondition #1 of Inc
+;; WrongCall 18:3 precondition #1 of Inc
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WrongCall_z Int)
 (assert (>= v_WrongCall_z (- 1)))
 (assert (not (>= v_WrongCall_z 0)))
 (check-sat)
-;; WrongCall 19:3 postcondition #1
+;; WrongCall 17:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WrongCall_x_post_Inc Int)

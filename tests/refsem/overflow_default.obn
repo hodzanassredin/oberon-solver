@@ -1,9 +1,8 @@
-MODULE OverflowDefault;
+MODULE OverflowDefault; IMPORT Formal;
 (* Kutter O2.D.7: переполнение +,-,* — RunTimeError. *)
 PROCEDURE F*(x: INTEGER): INTEGER;
-(*@ requires: x > 0
-    ensures: result > x *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(x > 0); Formal.Ensures(Formal.ResultInt() > x) END;
   RETURN x + 1
 END F;
 

@@ -1,8 +1,7 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 PROCEDURE Inc*(VAR x: INTEGER);
-(*@ requires: x >= 0
-    ensures:  x = old x + 1 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(x >= 0); Formal.Ensures(x = Formal.OldInt(x) + 1) END;
   x := x + 1
 END Inc;
 END M.

@@ -1,13 +1,12 @@
-MODULE ModifyBound;
+MODULE ModifyBound; IMPORT Formal;
 (* Body modifies a variable of the FOR end bound.  Oberon-07 (report 9.8,
    Wirth's ORP) re-evaluates the bound on every iteration, so the verifier
    (which evaluates it once) must reject the loop. *)
 
 PROCEDURE Shrink*(n: INTEGER): INTEGER;
-(*@ requires: n >= 0
-    ensures: result >= 0 *)
   VAR i, k: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 0); Formal.Ensures(Formal.ResultInt() >= 0) END;
   k := 0;
   FOR i := 0 TO n DO DEC(n); INC(k) END;
   RETURN k

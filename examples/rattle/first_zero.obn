@@ -1,4 +1,4 @@
-MODULE FirstZero;
+MODULE FirstZero; IMPORT Formal;
 
 (* Where the first zero byte is, or the length if there is none.  Ported
    from Rattle's tests/programs/by_hand/scan (first_zero), whose
@@ -13,15 +13,22 @@ MODULE FirstZero;
    tests the byte in the loop condition (& is short-circuit). *)
 
 PROCEDURE Find*(s: ARRAY OF CHAR): INTEGER;
-(*@ ensures: (0 <= result) & (result <= LEN(s))
-    ensures: FORALL k: (0 <= k) & (k < result) -> (s[k] # 0X)
-    ensures: (result < LEN(s)) -> (s[result] = 0X) *)
 VAR i: INTEGER;
+  qk1, qk2: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qk1 := Formal.AnyInt();
+    qk2 := Formal.AnyInt();
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= LEN(s)));
+    Formal.Ensures(Formal.Implies((0 <= qk1) & (qk1 < Formal.ResultInt()), s[qk1] # 00X));
+    Formal.Ensures(Formal.Implies(Formal.ResultInt() < LEN(s), s[Formal.ResultInt()] = 00X))
+  END;
   i := 0;
   WHILE (i < LEN(s)) & (s[i] # 0X) DO
-    (*@ decreases: LEN(s) - i
-        invariant: FORALL k: (0 <= k) & (k < i) -> (s[k] # 0X) *)
+    IF Formal.check THEN
+      Formal.Decreases(LEN(s) - i);
+      Formal.Invariant(Formal.Implies((0 <= qk2) & (qk2 < i), s[qk2] # 00X))
+    END;
     ASSERT((0 <= i) & (i <= LEN(s)));
     i := i + 1
   END

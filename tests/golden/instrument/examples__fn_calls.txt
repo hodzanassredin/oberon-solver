@@ -1,6 +1,6 @@
 MODULE FnCalls;
-(*@ requires: x >= 0
-    ensures:  result = x + 1 *)
+(*@requires: (x >= 0)*)
+(*@ensures: (result = (x + 1))*)
 PROCEDURE AddOne*(x: INTEGER): INTEGER;
 VAR
   rtResult1: INTEGER;
@@ -10,8 +10,8 @@ BEGIN
   ASSERT((rtResult1 = (x + 1))) (*@ ensures #1 *);
   RETURN rtResult1
 END AddOne;
-(*@ requires: y >= 0
-    ensures:  result = y + 1 *)
+(*@requires: (y >= 0)*)
+(*@ensures: (result = (y + 1))*)
 PROCEDURE Use*(y: INTEGER): INTEGER;
 VAR
   rtResult1: INTEGER;
@@ -21,8 +21,8 @@ BEGIN
   ASSERT((rtResult1 = (y + 1))) (*@ ensures #1 *);
   RETURN rtResult1
 END Use;
-(*@ requires: y >= 0
-    ensures:  TRUE *)
+(*@requires: (y >= 0)*)
+(*@ensures: TRUE*)
 PROCEDURE AssertUse*(y: INTEGER);
 BEGIN
   ASSERT((y >= 0)) (*@ requires #1 *);

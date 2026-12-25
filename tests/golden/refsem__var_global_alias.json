@@ -6,8 +6,8 @@
   {
    "proc": "P",
    "status": "proved",
-   "line": 6,
-   "col": 9,
+   "line": 7,
+   "col": 10,
    "label": "postcondition #1"
   },
   {

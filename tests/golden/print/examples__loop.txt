@@ -1,6 +1,6 @@
 MODULE Loop;
-(*@ requires: n >= 0
-    ensures:  i = n *)
+(*@requires: (n >= 0)*)
+(*@ensures: (i = n)*)
 PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
 BEGIN
   i := 0;

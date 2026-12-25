@@ -9,7 +9,7 @@
    "proc": "AddOne",
    "status": "proved",
    "line": 5,
-   "col": 8,
+   "col": 9,
    "label": "postcondition #1"
   }
  ],

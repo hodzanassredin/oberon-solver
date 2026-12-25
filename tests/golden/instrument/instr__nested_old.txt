@@ -4,8 +4,8 @@ TYPE
   a: ARRAY 2 OF INTEGER;
   i: INTEGER
 END;
-(*@ requires: r.i = 0
-    ensures:  r.a[0] = old r.a[old r.i] *)
+(*@requires: (r.i = 0)*)
+(*@ensures: (r.a[0] = old(r.a[old(r.i)]))*)
 PROCEDURE P*(VAR r: R);
 VAR
   rtOld1: INTEGER;

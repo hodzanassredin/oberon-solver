@@ -1,12 +1,14 @@
-MODULE M;
+MODULE M; IMPORT Formal;
 TYPE R = RECORD
   a: ARRAY 2 OF INTEGER;
   i: INTEGER
 END;
 PROCEDURE P*(VAR r: R);
-(*@ requires: r.i = 0
-    ensures:  r.a[0] = old r.a[old r.i] *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(r.i = 0);
+    Formal.Ensures(r.a[0] = Formal.OldInt(r.a[Formal.OldInt(r.i)]))
+  END;
   ASSERT(TRUE)
 END P;
 END M.

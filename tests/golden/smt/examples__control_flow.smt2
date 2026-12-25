@@ -1,95 +1,95 @@
-;; Classify 9:5 CASE exhaustive
+;; Classify 8:5 CASE exhaustive
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Classify_x Int)
 (assert (and (>= v_Classify_x 0) (<= v_Classify_x 1)))
 (assert (not (or (= v_Classify_x 0) (= v_Classify_x 1))))
 (check-sat)
-;; Classify 5:8 postcondition #1
+;; Classify 6:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Classify_x Int)
 (assert (and (and (>= v_Classify_x 0) (<= v_Classify_x 1)) (= v_Classify_x 0)))
 (assert (not (>= 10 0)))
 (check-sat)
-;; Classify 5:8 postcondition #1
+;; Classify 6:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Classify_x Int)
 (assert (and (and (>= v_Classify_x 0) (<= v_Classify_x 1)) (not (= v_Classify_x 0)) (= v_Classify_x 1)))
 (assert (not (>= 20 0)))
 (check-sat)
-;; Classify 5:8 postcondition #1
+;; Classify 6:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Classify_x Int)
 (assert (not (and (>= v_Classify_x 0) (<= v_Classify_x 1))))
 (assert (not (>= 30 0)))
 (check-sat)
-;; BoolCase 21:3 postcondition #1
+;; BoolCase 20:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_BoolCase_b Bool)
 (assert v_BoolCase_b)
 (assert (not (>= 1 0)))
 (check-sat)
-;; BoolCase 21:3 postcondition #1
+;; BoolCase 20:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_BoolCase_b Bool)
 (assert (not v_BoolCase_b))
 (assert (not (>= 2 0)))
 (check-sat)
-;; RangeCase 31:5 CASE exhaustive
+;; RangeCase 28:5 CASE exhaustive
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_RangeCase_x Int)
 (assert (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 19)))
 (assert (not (or (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9)) (and (>= v_RangeCase_x 10) (<= v_RangeCase_x 19)))))
 (check-sat)
-;; RangeCase 28:3 postcondition #1
+;; RangeCase 26:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_RangeCase_x Int)
 (assert (and (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 19)) (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9))))
 (assert (not (>= 1 0)))
 (check-sat)
-;; RangeCase 28:3 postcondition #1
+;; RangeCase 26:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_RangeCase_x Int)
 (assert (and (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 19)) (not (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9))) (and (>= v_RangeCase_x 10) (<= v_RangeCase_x 19))))
 (assert (not (>= 2 0)))
 (check-sat)
-;; RangeCase 28:3 postcondition #1
+;; RangeCase 26:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_RangeCase_x Int)
 (assert (not (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 19))))
 (assert (not (>= 0 0)))
 (check-sat)
-;; Sum 46:3 loop invariant entry
+;; Sum 42:3 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_n Int)
 (assert (>= v_Sum_n 0))
 (assert (not (>= 1 1)))
 (check-sat)
-;; Sum 47:5 loop invariant entry
+;; Sum 43:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_n Int)
 (assert (>= v_Sum_n 0))
 (assert (not (and (>= 1 1) (<= 1 (+ v_Sum_n 1)))))
 (check-sat)
-;; Sum 48:5 loop invariant entry
+;; Sum 44:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_n Int)
 (assert (>= v_Sum_n 0))
 (assert (not (= 0 (div (* (- 1 1) 1) 2))))
 (check-sat)
-;; Sum 46:3 loop invariant preservation
+;; Sum 42:3 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_i_loop Int)
@@ -98,7 +98,7 @@
 (assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (<= v_Sum_i_loop v_Sum_n)))
 (assert (not (>= (+ v_Sum_i_loop 1) 1)))
 (check-sat)
-;; Sum 47:5 loop invariant preservation
+;; Sum 43:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_i_loop Int)
@@ -107,7 +107,7 @@
 (assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (<= v_Sum_i_loop v_Sum_n)))
 (assert (not (and (>= (+ v_Sum_i_loop 1) 1) (<= (+ v_Sum_i_loop 1) (+ v_Sum_n 1)))))
 (check-sat)
-;; Sum 48:5 loop invariant preservation
+;; Sum 44:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_i_loop Int)
@@ -116,7 +116,7 @@
 (assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (<= v_Sum_i_loop v_Sum_n)))
 (assert (not (= (+ v_Sum_s_loop v_Sum_i_loop) (div (* (- (+ v_Sum_i_loop 1) 1) (+ v_Sum_i_loop 1)) 2))))
 (check-sat)
-;; Sum 42:3 postcondition #1
+;; Sum 40:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Sum_i_loop Int)
@@ -125,14 +125,14 @@
 (assert (and (>= v_Sum_n 0) (>= v_Sum_i_loop 1) (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1))) (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2)) (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n)) (not (<= v_Sum_i_loop v_Sum_n))))
 (assert (not (= v_Sum_s_loop (div (* v_Sum_n (+ v_Sum_n 1)) 2))))
 (check-sat)
-;; CountUp 59:5 loop invariant entry
+;; CountUp 54:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountUp_n Int)
 (assert (>= v_CountUp_n 1))
 (assert (not (and (>= (+ 0 1) 0) (<= (+ 0 1) v_CountUp_n))))
 (check-sat)
-;; CountUp 58:10 loop variant non-negative
+;; CountUp 53:31 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountUp_i_loop Int)
@@ -140,7 +140,7 @@
 (assert (and (>= v_CountUp_n 1) (and (>= v_CountUp_i_loop 0) (<= v_CountUp_i_loop v_CountUp_n)) (not (>= v_CountUp_i_loop v_CountUp_n))))
 (assert (not (>= (- v_CountUp_n v_CountUp_i_loop) 0)))
 (check-sat)
-;; CountUp 59:5 loop invariant preservation
+;; CountUp 54:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountUp_i_loop Int)
@@ -148,7 +148,7 @@
 (assert (and (>= v_CountUp_n 1) (and (>= v_CountUp_i_loop 0) (<= v_CountUp_i_loop v_CountUp_n)) (not (>= v_CountUp_i_loop v_CountUp_n))))
 (assert (not (and (>= (+ v_CountUp_i_loop 1) 0) (<= (+ v_CountUp_i_loop 1) v_CountUp_n))))
 (check-sat)
-;; CountUp 58:10 loop variant decreases
+;; CountUp 53:31 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountUp_i_loop Int)
@@ -156,7 +156,7 @@
 (assert (and (>= v_CountUp_n 1) (and (>= v_CountUp_i_loop 0) (<= v_CountUp_i_loop v_CountUp_n)) (not (>= v_CountUp_i_loop v_CountUp_n))))
 (assert (not (< (- v_CountUp_n (+ v_CountUp_i_loop 1)) (- v_CountUp_n v_CountUp_i_loop))))
 (check-sat)
-;; CountUp 55:3 postcondition #1
+;; CountUp 51:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountUp_i_loop Int)
@@ -164,28 +164,28 @@
 (assert (and (>= v_CountUp_n 1) (and (>= v_CountUp_i_loop 0) (<= v_CountUp_i_loop v_CountUp_n)) (not (not (>= v_CountUp_i_loop v_CountUp_n)))))
 (assert (not (= v_CountUp_i_loop v_CountUp_n)))
 (check-sat)
-;; Down 70:3 loop invariant entry
+;; Down 64:3 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_n Int)
 (assert (>= v_Down_n 1))
 (assert (not (<= v_Down_n v_Down_n)))
 (check-sat)
-;; Down 71:5 loop invariant entry
+;; Down 65:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_n Int)
 (assert (>= v_Down_n 1))
 (assert (not (and (>= v_Down_n 0) (<= v_Down_n v_Down_n))))
 (check-sat)
-;; Down 72:5 loop invariant entry
+;; Down 66:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_n Int)
 (assert (>= v_Down_n 1))
 (assert (not (= 0 (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_n (+ v_Down_n 1))) 2))))
 (check-sat)
-;; Down 70:3 loop invariant preservation
+;; Down 64:3 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_i_loop Int)
@@ -194,7 +194,7 @@
 (assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (>= v_Down_i_loop 1)))
 (assert (not (<= (+ v_Down_i_loop (- 1)) v_Down_n)))
 (check-sat)
-;; Down 71:5 loop invariant preservation
+;; Down 65:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_i_loop Int)
@@ -203,7 +203,7 @@
 (assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (>= v_Down_i_loop 1)))
 (assert (not (and (>= (+ v_Down_i_loop (- 1)) 0) (<= (+ v_Down_i_loop (- 1)) v_Down_n))))
 (check-sat)
-;; Down 72:5 loop invariant preservation
+;; Down 66:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_i_loop Int)
@@ -212,7 +212,7 @@
 (assert (and (>= v_Down_n 1) (<= v_Down_i_loop v_Down_n) (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n)) (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2)) (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1)) (>= v_Down_i_loop 1)))
 (assert (not (= (+ v_Down_s_loop v_Down_i_loop) (div (- (* v_Down_n (+ v_Down_n 1)) (* (+ v_Down_i_loop (- 1)) (+ (+ v_Down_i_loop (- 1)) 1))) 2))))
 (check-sat)
-;; Down 66:3 postcondition #1
+;; Down 62:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Down_i_loop Int)

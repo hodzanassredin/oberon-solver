@@ -1,4 +1,4 @@
-;; AddOne 5:8 postcondition #1
+;; AddOne 5:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AddOne_x Int)

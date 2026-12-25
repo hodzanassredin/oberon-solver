@@ -1,16 +1,16 @@
 MODULE M;
-(*@ requires: TRUE
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x
-    ensures:  x = x *)
+(*@requires: TRUE*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
+(*@ensures: (x = x)*)
 PROCEDURE P*(VAR x: INTEGER);
 BEGIN
   ASSERT(TRUE) (*@ requires #1 *);

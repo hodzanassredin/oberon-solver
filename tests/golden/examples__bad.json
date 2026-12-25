@@ -7,28 +7,28 @@
    "proc": "Inc",
    "status": "proved",
    "line": 5,
-   "col": 3,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "WrongPost",
    "status": "failed",
-   "line": 12,
-   "col": 3,
+   "line": 11,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "WrongCall",
    "status": "failed",
-   "line": 21,
+   "line": 18,
    "col": 3,
    "label": "precondition #1 of Inc"
   },
   {
    "proc": "WrongCall",
    "status": "proved",
-   "line": 19,
-   "col": 3,
+   "line": 17,
+   "col": 4,
    "label": "postcondition #1"
   }
  ],

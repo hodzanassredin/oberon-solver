@@ -1,11 +1,11 @@
-;; Count 9:5 loop invariant entry
+;; Count 8:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_n Int)
 (assert (>= v_Count_n 0))
 (assert (not (and (>= 0 0) (<= 0 v_Count_n))))
 (check-sat)
-;; Count 9:5 loop invariant preservation
+;; Count 8:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_i_loop Int)
@@ -13,7 +13,7 @@
 (assert (and (>= v_Count_n 0) (and (>= v_Count_i_loop 0) (<= v_Count_i_loop v_Count_n)) (< v_Count_i_loop v_Count_n)))
 (assert (not (and (>= (+ v_Count_i_loop 1) 0) (<= (+ v_Count_i_loop 1) v_Count_n))))
 (check-sat)
-;; Count 5:3 postcondition #1
+;; Count 5:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_i_loop Int)

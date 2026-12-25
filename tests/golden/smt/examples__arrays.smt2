@@ -1,4 +1,4 @@
-;; IncAt 11:12 array bounds
+;; IncAt 13:12 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_IncAt_a_len Int)
@@ -6,7 +6,7 @@
 (assert (and (>= v_IncAt_a_len 0) (and (>= v_IncAt_i 0) (< v_IncAt_i v_IncAt_a_len))))
 (assert (not (and (>= v_IncAt_i 0) (< v_IncAt_i v_IncAt_a_len))))
 (check-sat)
-;; IncAt 11:4 array bounds
+;; IncAt 13:4 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_IncAt_a_len Int)
@@ -14,7 +14,7 @@
 (assert (and (>= v_IncAt_a_len 0) (and (>= v_IncAt_i 0) (< v_IncAt_i v_IncAt_a_len))))
 (assert (not (and (>= v_IncAt_i 0) (< v_IncAt_i v_IncAt_a_len))))
 (check-sat)
-;; IncAt 8:6 postcondition #1
+;; IncAt 10:7 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_IncAt_a (Array Int Int))
@@ -23,7 +23,7 @@
 (assert (and (>= v_IncAt_a_len 0) (and (>= v_IncAt_i 0) (< v_IncAt_i v_IncAt_a_len))))
 (assert (not (= (select (store v_IncAt_a v_IncAt_i (+ (select v_IncAt_a v_IncAt_i) 1)) v_IncAt_i) (+ (select v_IncAt_a v_IncAt_i) 1))))
 (check-sat)
-;; IncAt 9:8 postcondition #2
+;; IncAt 11:9 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_IncAt_a_len Int)
@@ -31,14 +31,14 @@
 (assert (and (>= v_IncAt_a_len 0) (and (>= v_IncAt_i 0) (< v_IncAt_i v_IncAt_a_len))))
 (assert (not (= v_IncAt_a_len v_IncAt_a_len)))
 (check-sat)
-;; UseArray 18:3 precondition #1 of IncAt
+;; UseArray 22:3 precondition #1 of IncAt
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_UseArray_j Int)
 (assert (and (>= v_UseArray_j 0) (< v_UseArray_j 4)))
 (assert (not (and (>= v_UseArray_j 0) (< v_UseArray_j 4))))
 (check-sat)
-;; UseArray 16:6 postcondition #1
+;; UseArray 20:7 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_UseArray_a_post_IncAt (Array Int Int))

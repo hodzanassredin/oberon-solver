@@ -1,10 +1,9 @@
-MODULE ControlFlow;
+MODULE ControlFlow; IMPORT Formal;
 
 PROCEDURE Classify*(x: INTEGER): INTEGER;
-(*@ requires: TRUE
-    ensures:  result >= 0 *)
 VAR res: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires(TRUE); Formal.Ensures(Formal.ResultInt() >= 0) END;
   IF (x >= 0) & (x <= 1) THEN
     CASE x OF
       0: res := 10
@@ -17,16 +16,14 @@ BEGIN
 END Classify;
 
 PROCEDURE BoolCase*(b: BOOLEAN; VAR r: INTEGER);
-(*@ requires: TRUE
-    ensures:  r >= 0 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(TRUE); Formal.Ensures(r >= 0) END;
   IF b THEN r := 1 ELSE r := 2 END
 END BoolCase;
 
 PROCEDURE RangeCase*(x: INTEGER; VAR y: INTEGER);
-(*@ requires: TRUE
-    ensures:  y >= 0 *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(TRUE); Formal.Ensures(y >= 0) END;
   IF (x >= 0) & (x <= 19) THEN
     CASE x OF
       0..9: y := 1
@@ -38,10 +35,9 @@ BEGIN
 END RangeCase;
 
 PROCEDURE Sum*(n: INTEGER; VAR s: INTEGER);
-(*@ requires: n >= 0
-    ensures:  s = ((n * (n + 1)) DIV 2) *)
 VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 0); Formal.Ensures(s = n * (n + 1) DIV 2) END;
   s := 0;
   FOR i := 1 TO n DO
     ASSERT((i >= 1) & (i <= n + 1));
@@ -51,21 +47,19 @@ BEGIN
 END Sum;
 
 PROCEDURE CountUp*(n: INTEGER; VAR i: INTEGER);
-(*@ requires: n >= 1
-    ensures:  i = n *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 1); Formal.Ensures(i = n) END;
   i := 0;
-  REPEAT (*@ decreases: n - i *)
+  REPEAT IF Formal.check THEN Formal.Decreases(n - i) END;
     ASSERT((i >= 0) & (i <= n));
     i := i + 1
   UNTIL i >= n
 END CountUp;
 
 PROCEDURE Down*(n: INTEGER; VAR s: INTEGER);
-(*@ requires: n >= 1
-    ensures:  s = ((n * (n + 1)) DIV 2) *)
 VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 1); Formal.Ensures(s = n * (n + 1) DIV 2) END;
   s := 0;
   FOR i := n TO 1 BY -1 DO
     ASSERT((i >= 0) & (i <= n));

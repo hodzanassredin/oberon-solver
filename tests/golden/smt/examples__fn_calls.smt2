@@ -1,18 +1,18 @@
-;; AddOne 5:8 postcondition #1
+;; AddOne 5:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AddOne_x Int)
 (assert (>= v_AddOne_x 0))
 (assert (not (= (+ v_AddOne_x 1) (+ v_AddOne_x 1))))
 (check-sat)
-;; Use 14:10 precondition #1 of AddOne
+;; Use 12:10 precondition #1 of AddOne
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Use_y Int)
 (assert (>= v_Use_y 0))
 (assert (not (>= v_Use_y 0)))
 (check-sat)
-;; Use 12:8 postcondition #1
+;; Use 11:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Use_AddOne_expr_result Int)
@@ -20,14 +20,14 @@
 (assert (and (>= v_Use_y 0) (= v_Use_AddOne_expr_result (+ v_Use_y 1))))
 (assert (not (= v_Use_AddOne_expr_result (+ v_Use_y 1))))
 (check-sat)
-;; AssertUse 21:10 precondition #1 of AddOne
+;; AssertUse 18:10 precondition #1 of AddOne
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AssertUse_y Int)
 (assert (>= v_AssertUse_y 0))
 (assert (not (>= v_AssertUse_y 0)))
 (check-sat)
-;; AssertUse 21:3 ASSERT
+;; AssertUse 18:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AssertUse_AddOne_expr_result Int)

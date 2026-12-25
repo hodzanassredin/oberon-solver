@@ -1,6 +1,6 @@
 MODULE M;
-(*@ requires: x >= 0
-    ensures:  x >= 0 *)
+(*@requires: (x >= 0)*)
+(*@ensures: (x >= 0)*)
 PROCEDURE P*(VAR x: INTEGER);
 VAR
   i: INTEGER;

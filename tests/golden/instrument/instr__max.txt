@@ -1,7 +1,7 @@
 MODULE M;
-(*@ requires: TRUE
-    ensures:  result >= a
-    ensures:  result >= b *)
+(*@requires: TRUE*)
+(*@ensures: (result >= a)*)
+(*@ensures: (result >= b)*)
 PROCEDURE Max*(a: INTEGER; b: INTEGER): INTEGER;
 VAR
   m: INTEGER;

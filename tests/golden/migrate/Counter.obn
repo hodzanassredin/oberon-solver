@@ -1,0 +1,28 @@
+MODULE Counter;
+(* Fixture for bin/obv migrate-formal (TASK.md 17): module invariant, old, result, nocallback. *)
+IMPORT Formal, Out;
+
+VAR n: INTEGER;
+
+
+PROCEDURE Bump*(k: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Requires((k >= 0) & (k <= 10));
+    Formal.Ensures((n = Formal.OldInt(n) + k) OR (n = Formal.OldInt(n)));
+    Formal.Ensures(Formal.ResultInt() = n);
+    Formal.NoCallback
+  END;
+  IF n + k <= 100 THEN n := n + k END
+  RETURN n
+END Bump;
+
+PROCEDURE Show*;
+BEGIN
+  Out.Int(n, 0); Out.Ln
+END Show;
+
+BEGIN
+  IF Formal.check THEN Formal.ModuleInv((n >= 0) & (n <= 100)) END;
+  n := 0
+END Counter.

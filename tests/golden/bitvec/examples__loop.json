@@ -8,14 +8,14 @@
   {
    "proc": "Count",
    "status": "proved",
-   "line": 9,
+   "line": 8,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 9,
+   "line": 8,
    "col": 5,
    "label": "loop invariant preservation"
   },
@@ -23,7 +23,7 @@
    "proc": "Count",
    "status": "proved",
    "line": 5,
-   "col": 3,
+   "col": 4,
    "label": "postcondition #1"
   }
  ],

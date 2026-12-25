@@ -726,6 +726,32 @@ MODULE ObvSafety;
 		RETURN SHORT(Num(t^, i + 1, 10))
 	END Shell;
 
+	PROCEDURE FormalStub (b: Builder);
+	(* Formal для драйверов OBNC: те же имена и типы, что examples/formal/Formal.obn; при check = FALSE не вызывается *)
+		PROCEDURE L (IN s: ARRAY OF CHAR);
+		BEGIN
+			b.Add(s); b.Char(0AX)
+		END L;
+	BEGIN
+		L("MODULE Formal;"); L("CONST check* = FALSE;");
+		L("PROCEDURE Requires*(c: BOOLEAN); END Requires;"); L("PROCEDURE Ensures*(c: BOOLEAN); END Ensures;");
+		L("PROCEDURE Modifies*(what: ARRAY OF CHAR); END Modifies;"); L("PROCEDURE NoCallback*; END NoCallback;");
+		L("PROCEDURE Invariant*(c: BOOLEAN); END Invariant;"); L("PROCEDURE Decreases*(v: INTEGER); END Decreases;");
+		L("PROCEDURE Implies*(a, b: BOOLEAN): BOOLEAN; RETURN ~a OR b END Implies;");
+		L("PROCEDURE AnyInt*(): INTEGER; RETURN 0 END AnyInt;"); L("PROCEDURE ResultInt*(): INTEGER; RETURN 0 END ResultInt;");
+		L("PROCEDURE ResultBool*(): BOOLEAN; RETURN FALSE END ResultBool;");
+		L("PROCEDURE OldInt*(x: INTEGER): INTEGER; RETURN x END OldInt;"); L("PROCEDURE OldBool*(x: BOOLEAN): BOOLEAN; RETURN x END OldBool;");
+		L("PROCEDURE Pure*; END Pure;"); L("PROCEDURE Lemma*; END Lemma;"); L("PROCEDURE Contract*; END Contract;");
+		L("PROCEDURE Lean*(tactics: ARRAY OF CHAR); END Lean;"); L("PROCEDURE Linear*(type: ARRAY OF CHAR); END Linear;");
+		L("PROCEDURE Owner*(type, field: ARRAY OF CHAR); END Owner;");
+		L("PROCEDURE Range*(type: ARRAY OF CHAR; lo, hi: INTEGER); END Range;");
+		L("PROCEDURE InRange*(type: ARRAY OF CHAR; v: INTEGER); END InRange;");
+		L("PROCEDURE ModuleInv*(cond: BOOLEAN); END ModuleInv;");
+		L("PROCEDURE ModuleInvTrusted*(cond: BOOLEAN; reason: ARRAY OF CHAR); END ModuleInvTrusted;");
+		L("PROCEDURE DefaultModifies*(what: ARRAY OF CHAR); END DefaultModifies;");
+		L("END Formal.")
+	END FormalStub;
+
 	PROCEDURE NewConfirmer (module, src: Str): Confirmer;
 		VAR c: Confirmer; out: Str; rc, i: INTEGER; text, path: Str; bytes: ObvBuf.Buffer; b: Builder;
 	BEGIN
@@ -738,6 +764,10 @@ MODULE ObvSafety;
 		b := ObvStr.NewBuilder(); b.AddStr(text); bytes := ObvBuf.New(); b.Encode(bytes);
 		path := C.Cat3(c.dir^, "/", C.Cat(module^, ".obn")^);
 		c.ok := ObvJsonIo.WriteFile(path^, bytes.data^, bytes.len);
+		IF c.ok & (module^ # "Formal") THEN	(* модуль с контрактами Formal (TASK.md 15): заглушка Formal.obn рядом, check = FALSE *)
+			b := ObvStr.NewBuilder(); FormalStub(b); bytes := ObvBuf.New(); b.Encode(bytes);
+			c.ok := ObvJsonIo.WriteFile(C.Cat(c.dir^, "/Formal.obn")^, bytes.data^, bytes.len)
+		END;
 		RETURN c
 	END NewConfirmer;
 

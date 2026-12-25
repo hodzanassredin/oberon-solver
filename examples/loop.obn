@@ -1,9 +1,8 @@
-MODULE Loop;
+MODULE Loop; IMPORT Formal;
 
 PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
-(*@ requires: n >= 0
-    ensures:  i = n *)
 BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 0); Formal.Ensures(i = n) END;
   i := 0;
   WHILE i < n DO
     ASSERT((i >= 0) & (i <= n));

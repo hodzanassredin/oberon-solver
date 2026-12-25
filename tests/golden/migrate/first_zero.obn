@@ -1,0 +1,38 @@
+MODULE FirstZero; IMPORT Formal;
+
+(* Where the first zero byte is, or the length if there is none.  Ported
+   from Rattle's tests/programs/by_hand/scan (first_zero), whose
+   postcondition is specs.IsFirstZero:
+
+     at <= length bytes
+     & (FORALL index < at: bytes[index] # 0)
+     & (at < length bytes -> bytes[at] = 0)
+
+   Rattle walks the slice through a raw pointer and leaves the loop with
+   "break"; Oberon-07 has neither, so the loop indexes the open array and
+   tests the byte in the loop condition (& is short-circuit). *)
+
+PROCEDURE Find*(s: ARRAY OF CHAR): INTEGER;
+VAR i: INTEGER;
+  qk1, qk2: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk1 := Formal.AnyInt();
+    qk2 := Formal.AnyInt();
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= LEN(s)));
+    Formal.Ensures(Formal.Implies((0 <= qk1) & (qk1 < Formal.ResultInt()), s[qk1] # 00X));
+    Formal.Ensures(Formal.Implies(Formal.ResultInt() < LEN(s), s[Formal.ResultInt()] = 00X))
+  END;
+  i := 0;
+  WHILE (i < LEN(s)) & (s[i] # 0X) DO
+    IF Formal.check THEN
+      Formal.Decreases(LEN(s) - i);
+      Formal.Invariant(Formal.Implies((0 <= qk2) & (qk2 < i), s[qk2] # 00X))
+    END;
+    ASSERT((0 <= i) & (i <= LEN(s)));
+    i := i + 1
+  END
+  RETURN i
+END Find;
+
+END FirstZero.

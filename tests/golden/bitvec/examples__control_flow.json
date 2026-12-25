@@ -8,204 +8,204 @@
   {
    "proc": "Classify",
    "status": "proved",
-   "line": 9,
+   "line": 8,
    "col": 5,
    "label": "CASE exhaustive"
   },
   {
    "proc": "Classify",
    "status": "proved",
-   "line": 5,
-   "col": 8,
+   "line": 6,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Classify",
    "status": "proved",
-   "line": 5,
-   "col": 8,
+   "line": 6,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Classify",
    "status": "proved",
-   "line": 5,
-   "col": 8,
+   "line": 6,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "BoolCase",
    "status": "proved",
-   "line": 21,
-   "col": 3,
+   "line": 20,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "BoolCase",
    "status": "proved",
-   "line": 21,
-   "col": 3,
+   "line": 20,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "RangeCase",
    "status": "proved",
-   "line": 31,
+   "line": 28,
    "col": 5,
    "label": "CASE exhaustive"
   },
   {
    "proc": "RangeCase",
    "status": "proved",
-   "line": 28,
-   "col": 3,
+   "line": 26,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "RangeCase",
    "status": "proved",
-   "line": 28,
-   "col": 3,
+   "line": 26,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "RangeCase",
    "status": "proved",
-   "line": 28,
-   "col": 3,
+   "line": 26,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "Sum",
    "status": "proved",
-   "line": 46,
+   "line": 42,
    "col": 3,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sum",
    "status": "failed",
-   "line": 47,
+   "line": 43,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sum",
    "status": "proved",
-   "line": 48,
+   "line": 44,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sum",
    "status": "proved",
-   "line": 46,
-   "col": 3,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "Sum",
-   "status": "proved",
-   "line": 47,
-   "col": 5,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "Sum",
-   "status": "unknown",
-   "line": 48,
-   "col": 5,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "Sum",
-   "status": "unknown",
    "line": 42,
    "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 43,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "unknown",
+   "line": 44,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "unknown",
+   "line": 40,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "CountUp",
    "status": "proved",
-   "line": 59,
+   "line": 54,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "CountUp",
    "status": "proved",
-   "line": 58,
-   "col": 10,
+   "line": 53,
+   "col": 31,
    "label": "loop variant non-negative"
   },
   {
    "proc": "CountUp",
    "status": "proved",
-   "line": 59,
+   "line": 54,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "CountUp",
    "status": "proved",
-   "line": 58,
-   "col": 10,
+   "line": 53,
+   "col": 31,
    "label": "loop variant decreases"
   },
   {
    "proc": "CountUp",
    "status": "proved",
-   "line": 55,
-   "col": 3,
+   "line": 51,
+   "col": 4,
    "label": "postcondition #1"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 70,
+   "line": 64,
    "col": 3,
    "label": "loop invariant entry"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 71,
+   "line": 65,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 72,
+   "line": 66,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 70,
+   "line": 64,
    "col": 3,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 71,
+   "line": 65,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Down",
    "status": "failed",
-   "line": 72,
+   "line": 66,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Down",
    "status": "unknown",
-   "line": 66,
-   "col": 3,
+   "line": 62,
+   "col": 4,
    "label": "postcondition #1"
   }
  ],

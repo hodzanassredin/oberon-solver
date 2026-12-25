@@ -16,4 +16,4 @@ proc AssertUse [exported] [entry]
   requires: (y >= 0)
   ensures: TRUE
   modifies: 
-  assert 21:3 check
+  assert 18:3 check

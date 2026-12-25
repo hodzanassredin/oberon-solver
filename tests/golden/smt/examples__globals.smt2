@@ -1,11 +1,11 @@
-;; Bump 8:3 postcondition #1
+;; Bump 10:4 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Bump_g Int)
 (assert (>= v_Bump_g 0))
 (assert (not (= (+ v_Bump_g 1) (+ v_Bump_g 1))))
 (check-sat)
-;; Bump 9:3 postcondition #2
+;; Bump 11:4 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Bump_g Int)
@@ -13,7 +13,7 @@
 (assert (>= v_Bump_g 0))
 (assert (not (= v_Bump_h v_Bump_h)))
 (check-sat)
-;; Caller 18:3 precondition #1 of Bump
+;; Caller 22:3 precondition #1 of Bump
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Caller_g Int)
@@ -21,7 +21,7 @@
 (assert (and (>= v_Caller_g 0) (>= v_Caller_h 0)))
 (assert (not (>= v_Caller_g 0)))
 (check-sat)
-;; Caller 16:17 postcondition #1
+;; Caller 20:21 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Caller_g Int)

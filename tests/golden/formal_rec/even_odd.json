@@ -6,42 +6,42 @@
   {
    "proc": "IsEven",
    "status": "proved",
-   "line": 9,
+   "line": 8,
    "col": 37,
    "label": "recursion measure non-negative (call of IsOdd)"
   },
   {
    "proc": "IsEven",
    "status": "proved",
-   "line": 9,
+   "line": 8,
    "col": 37,
    "label": "recursion measure decreases (call of IsOdd)"
   },
   {
    "proc": "IsEven",
    "status": "proved",
-   "line": 9,
+   "line": 8,
    "col": 37,
    "label": "precondition #1 of IsOdd"
   },
   {
    "proc": "IsOdd",
    "status": "proved",
-   "line": 18,
+   "line": 16,
    "col": 9,
    "label": "recursion measure non-negative (call of IsEven)"
   },
   {
    "proc": "IsOdd",
    "status": "proved",
-   "line": 18,
+   "line": 16,
    "col": 9,
    "label": "recursion measure decreases (call of IsEven)"
   },
   {
    "proc": "IsOdd",
    "status": "proved",
-   "line": 18,
+   "line": 16,
    "col": 9,
    "label": "precondition #1 of IsEven"
   }

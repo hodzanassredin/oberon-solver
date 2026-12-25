@@ -130,7 +130,7 @@
    "proc": "Count",
    "status": "proved",
    "line": 35,
-   "col": 18,
+   "col": 39,
    "label": "loop variant (decreases)",
    "confirm": null
   },
@@ -138,7 +138,7 @@
    "proc": "Count",
    "status": "proved",
    "line": 35,
-   "col": 18,
+   "col": 39,
    "label": "loop variant (decreases)",
    "confirm": null
   },
