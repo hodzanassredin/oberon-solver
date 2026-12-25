@@ -1034,6 +1034,17 @@ done
 "$OBV" verify tests/cp_real/CryptoBase64.cp --stubs tests/cp_real/stubs --safety --keep-going --certify-lin 2>/dev/null \
 	| grep -E '^Certify-lin:|^Total' >"$T/farkas-base64.txt"
 cmp -s "$G/farkas/CryptoBase64.safety.txt" "$T/farkas-base64.txt" || bad "farkas: --safety --certify-lin tests/cp_real/CryptoBase64.cp differs"
+# --- TASK.md 14.5: отчёт доверия (--trust-report без cvc5: только Фаркаш и ядро CP) -----------------------
+section "trust"
+TG='"label"|"proved_by"|"checked_by"|^  "[a-z0-9_]*": [0-9tf]'
+for f in arrays lean/count_lemma; do
+	b="$(basename "$f")"
+	OBV_TRUST_ALETHE=0 "$OBV" verify "examples/$f.obn" --trust-report 2>/dev/null | grep -E "$TG" >"$T/trust-$b.txt"
+	cmp -s "$G/trust/$b.txt" "$T/trust-$b.txt" || bad "trust: verify --trust-report examples/$f.obn differs"
+done
+OBV_TRUST_ALETHE=0 "$OBV" verify tests/cp_real/CryptoBase64.cp --stubs tests/cp_real/stubs --safety --keep-going --trust-report 2>/dev/null \
+	| grep -E '^Trust:|^Total' >"$T/trust-base64.txt"
+cmp -s "$G/trust/CryptoBase64.safety.txt" "$T/trust-base64.txt" || bad "trust: --safety --trust-report tests/cp_real/CryptoBase64.cp differs"
 # --- typestate каркаса BlackBox (TASK.md 16.6 этап 1, docs/findings/bbfw_typestate.md): спецификация заглушек
 # (призрачные счётчики скриптов/модификаций, протокол Stores.Reader/Writer) и проверка баланса в копии клиента;
 # уменьшенный самодостаточный тест без active_bb ------------------------------------------------------------------

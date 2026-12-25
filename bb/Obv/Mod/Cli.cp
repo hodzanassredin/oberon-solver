@@ -23,7 +23,7 @@ MODULE ObvCli;
 
 	IMPORT DevCommanders, TextModels, ObvFormal, ObvMigrate, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
-		ObvAgent, ObvCertify, ObvFarkasFind, ObvAlethe, ObvSemCore, ObvCpLower, ObvLean, ObvLemmaProve;
+		ObvAgent, ObvCertify, ObvFarkas, ObvFarkasFind, ObvAlethe, ObvSemCore, ObvCpLower, ObvLean, ObvLemmaProve;
 
 	CONST
 		exitSkipped* = 4;	(* всё доказано, но процедуры пропущены (без --allow-skipped) *)
@@ -38,6 +38,11 @@ MODULE ObvCli;
 		bitvecWidth: INTEGER;	(* 0 — математические целые *)
 		certLin: BOOLEAN;	(* --certify-lin: сертификаты Фаркаша, проверка на CP (TASK.md 14.1) *)
 		linProved, linChecked: INTEGER;
+		linMiss: ARRAY 256 OF CHAR;	(* --farkas-misses DIR: запросы без сертификата (отладка охвата 14.3) *)
+		linMissN: INTEGER;
+		trustRep: BOOLEAN;	(* --trust-report (TASK.md 14.5): чем доказано и чем проверено каждое обязательство, сводка *)
+		trustCert: ObvCertify.Certifier;	(* --trust-report с cvc5 (--trust-cvc5): Alethe на CP; NIL — только Фаркаш *)
+		tProved, tFarkas, tAlethe, tKernel, tZ3, tEngine, tLean: INTEGER;	(* итоги отчёта доверия *)
 		certifier: ObvCertify.Certifier;	(* --certify (bin/obv передаёт --cvc5, --carcara, --certify-dir), NIL — нет *)
 		showReasons: BOOLEAN;	(* --reasons: поле reason у обязательств (сверка с движком Python, M7) *)
 		kernelCpOn: BOOLEAN;	(* 14.4: леммы сначала ядром CP (ObvLemmaKernel); --no-kernel-cp — выключить *)
@@ -712,15 +717,117 @@ MODULE ObvCli;
 
 	PROCEDURE LinChecked (rep: ObvVc.Report; o: ObvVc.Obligation): BOOLEAN;
 	(* --certify-lin: доказанное обязательство с сертификатом Фаркаша, проверенным ObvFarkas *)
-		VAR ok: BOOLEAN;
+		VAR ok: BOOLEAN; q, path: ObvStr.Str; b: ObvStr.Builder; bytes: ObvBuf.Buffer;
 	BEGIN
 		IF ~certLin OR (o.status # ObvSmt.proved) OR (bitvecWidth > 0) THEN RETURN FALSE END;
 		INC(linProved);
 		IF rep.noBuilder OR (rep.builder = NIL) THEN RETURN FALSE END;
-		ok := ObvFarkasFind.Certify(rep.builder.Query(o.asm, o.goal, 0));
-		IF ok THEN INC(linChecked) END;
+		q := rep.builder.Query(o.asm, o.goal, 0);
+		ok := ObvFarkasFind.Certify(q);
+		IF ok THEN INC(linChecked)
+		ELSIF linMiss # "" THEN
+			REPEAT
+				INC(linMissN); b := ObvStr.NewBuilder(); b.Add(linMiss); b.Add("/m"); b.Int(linMissN); b.Add(".smt2"); path := b.Done();
+				bytes := ObvBuf.New()
+			UNTIL ~ObvJsonIo.ReadFile(path^, bytes);
+			b := ObvStr.NewBuilder(); b.AddStr(q); bytes := ObvBuf.New(); b.Encode(bytes);
+			IF ObvJsonIo.WriteFile(path^, bytes.data^, bytes.len) THEN END
+		END;
 		RETURN ok
 	END LinChecked;
+
+	PROCEDURE FarkasFiles*;
+	(** отладка охвата (TASK.md 14.3): bin/obv run 'ObvCli.FarkasFiles F...' — для каждого запроса SMT-LIB
+		«ok F» (сертификат найден и проверен ObvFarkas) или «miss F» в stderr *)
+		VAR par: ARRAY 8192 OF CHAR; tok: ARRAY 2048 OF CHAR; i, n, ok: INTEGER; raw: ObvBuf.Buffer; b: ObvStr.Builder;
+	BEGIN
+		GetPar(par); i := 0; n := 0; ok := 0; Token(par, i, tok);
+		WHILE tok # "" DO
+			raw := ObvBuf.New(); b := ObvStr.NewBuilder(); ObvFarkas.ovfSeen := FALSE;
+			IF ObvJsonIo.ReadFile(tok, raw) & ObvFarkasFind.Certify(ObvStr.Decode(raw, TRUE)) THEN b.Add("ok "); INC(ok)
+			ELSIF ObvFarkas.ovfSeen THEN b.Add("miss-ovf ")
+			ELSE b.Add("miss ")
+			END;
+			INC(n); b.Add(tok); ObvRun.Note(b.Done()^); Token(par, i, tok)
+		END;
+		b := ObvStr.NewBuilder(); b.Add("farkas: "); b.Int(ok); b.Add(" of "); b.Int(n); ObvRun.Note(b.Done()^)
+	END FarkasFiles;
+
+	PROCEDURE Prefix (s: ObvStr.Str; IN p: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF s = NIL THEN RETURN FALSE END;
+		i := 0; WHILE (p[i] # 0X) & (i < LEN(s^)) & (s[i] = p[i]) DO INC(i) END;
+		RETURN p[i] = 0X
+	END Prefix;
+
+	PROCEDURE Trust (rep: ObvVc.Report; o: ObvVc.Obligation; OUT pb, cb, why: ObvStr.Str);
+	(* --trust-report: для доказанного обязательства — чем доказано (z3 / proof-engine / kernel-cp / lean), чем проверено
+		независимо на CP (farkas-cp / alethe-cp / kernel-cp / none) и почему; сначала дешёвые проверки (Фаркаш), Alethe —
+		только при cvc5; итоги в tProved... *)
+		VAR st: INTEGER; d: ObvStr.Str;
+	BEGIN
+		pb := NIL; cb := NIL; why := NIL;
+		IF o.status # ObvSmt.proved THEN RETURN END;
+		INC(tProved);
+		IF (o.prover # NIL) & (o.prover^ = "kernel-cp") THEN pb := ObvStr.New("kernel-cp")
+		ELSIF (o.prover # NIL) & (o.prover^ = "lean") THEN pb := ObvStr.New("lean")
+		ELSIF Prefix(o.reason, "proof engine") THEN pb := ObvStr.New("proof-engine")
+		ELSE pb := ObvStr.New("z3")
+		END;
+		IF pb^ = "kernel-cp" THEN
+			cb := pb; why := ObvStr.New("lemma proved by the CP kernel ObvLemmaKernel"); INC(tKernel); RETURN
+		END;
+		IF LinChecked(rep, o) THEN
+			cb := ObvStr.New("farkas-cp"); why := ObvStr.New("Farkas certificate checked by ObvFarkas"); INC(tFarkas); RETURN
+		END;
+		IF rep.noBuilder OR (rep.builder = NIL) THEN d := ObvStr.New("no SMT query recorded")
+		ELSIF bitvecWidth > 0 THEN d := ObvStr.New("bit-vector query: no Farkas certificate")
+		ELSE d := ObvStr.New("no Farkas certificate (quantifiers, recursive definitions, nonlinear or bit-vector terms)")
+		END;
+		IF (trustCert # NIL) & ~rep.noBuilder & (rep.builder # NIL) THEN
+			ObvSmt.SetBitvec(bitvecWidth);
+			st := trustCert.Obligation(rep.builder, o.asm, o.goal, NIL, bitvecWidth > 0);
+			IF st = ObvCertify.checked THEN
+				cb := ObvStr.New("alethe-cp"); why := ObvStr.New("cvc5 proof checked by ObvAlethe"); INC(tAlethe); RETURN
+			END;
+			IF trustCert.detail # NIL THEN d := ObvStr.New(d^ + "; Alethe: " + trustCert.detail^) END
+		ELSIF ~rep.noBuilder THEN d := ObvStr.New(d^ + "; Alethe not run (cvc5 not found or OBV_TRUST_ALETHE=0)")
+		END;
+		cb := ObvStr.New("none");
+		IF pb^ = "lean" THEN why := ObvStr.New("trusted Lean kernel; " + d^); INC(tLean)
+		ELSIF pb^ = "proof-engine" THEN why := ObvStr.New("proof engine: steps checked by ObvKernel, leaves trusted to z3; " + d^); INC(tEngine)
+		ELSE why := ObvStr.New("trusted z3; " + d^); INC(tZ3)
+		END
+	END Trust;
+
+	PROCEDURE TrustText (nTrusted: INTEGER): ObvStr.Str;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		b.Int(tProved); b.Add(" proved: "); b.Int(tFarkas + tAlethe + tKernel); b.Add(" checked in CP (farkas-cp ");
+		b.Int(tFarkas); b.Add(", alethe-cp "); b.Int(tAlethe); b.Add(", kernel-cp "); b.Int(tKernel); b.Add("), ");
+		b.Int(tZ3); b.Add(" trusted z3 only, "); b.Int(tEngine); b.Add(" trusted proof engine leaves (z3), ");
+		b.Int(tLean); b.Add(" trusted Lean; "); b.Int(nTrusted); b.Add(" trusted assumption(s)");
+		IF trustCert = NIL THEN b.Add(" [Alethe not run]") END;
+		RETURN b.Done()
+	END TrustText;
+
+	PROCEDURE TrustJson (out: ObvStr.Builder; nTrusted: INTEGER);
+	BEGIN
+		out.Add(' "trust": {'); out.Char(0AX);
+		out.Add('  "proved": '); out.Int(tProved); out.Char(","); out.Char(0AX);
+		out.Add('  "checked_cp": '); out.Int(tFarkas + tAlethe + tKernel); out.Char(","); out.Char(0AX);
+		out.Add('  "farkas_cp": '); out.Int(tFarkas); out.Char(","); out.Char(0AX);
+		out.Add('  "alethe_cp": '); out.Int(tAlethe); out.Char(","); out.Char(0AX);
+		out.Add('  "kernel_cp": '); out.Int(tKernel); out.Char(","); out.Char(0AX);
+		out.Add('  "trusted_z3": '); out.Int(tZ3); out.Char(","); out.Char(0AX);
+		out.Add('  "trusted_proof_engine": '); out.Int(tEngine); out.Char(","); out.Char(0AX);
+		out.Add('  "trusted_lean": '); out.Int(tLean); out.Char(","); out.Char(0AX);
+		out.Add('  "trusted_assumptions": '); out.Int(nTrusted); out.Char(","); out.Char(0AX);
+		out.Add('  "alethe": '); IF trustCert # NIL THEN out.Add("true") ELSE out.Add("false") END; out.Char(0AX);
+		out.Add(" }")
+	END TrustJson;
 
 	PROCEDURE LinSummary (): ObvStr.Str;
 		VAR b: ObvStr.Builder;
@@ -735,7 +842,7 @@ MODULE ObvCli;
 	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
 		2 — ошибка («L:C: error: msg», как check) *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, k, p, f, u: INTEGER;
-			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names;
+			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names; pb, cb, why: ObvStr.Str;
 	BEGIN
 		QidModule(name);
 		ObvTypes.Reset();
@@ -765,7 +872,10 @@ MODULE ObvCli;
 		IF certLin THEN
 			FOR i := 0 TO res.reports.len - 1 DO
 				FOR k := 0 TO res.reports.Get(i)(ObvVc.Report).obligations.len - 1 DO
-					IF LinChecked(res.reports.Get(i)(ObvVc.Report), res.reports.Get(i)(ObvVc.Report).obligations.Get(k)(ObvVc.Obligation)) THEN END
+					IF trustRep THEN
+						Trust(res.reports.Get(i)(ObvVc.Report), res.reports.Get(i)(ObvVc.Report).obligations.Get(k)(ObvVc.Obligation), pb, cb, why)
+					ELSIF LinChecked(res.reports.Get(i)(ObvVc.Report), res.reports.Get(i)(ObvVc.Report).obligations.Get(k)(ObvVc.Obligation)) THEN
+					END
 				END
 			END
 		END;
@@ -781,6 +891,7 @@ MODULE ObvCli;
 			out.Add("  TRUSTED "); out.AddStr(info.trusted.Get(i)); out.Char(0AX)
 		END;
 		IF certLin THEN out.Add("Certify-lin: "); out.AddStr(LinSummary()); out.Char(0AX) END;
+		IF trustRep THEN out.Add("Trust: "); out.AddStr(TrustText(info.trusted.len)); out.Char(0AX) END;
 		out.Add("Total: "); out.Int(p); out.Add(" proved, "); out.Int(f); out.Add(" failed, "); out.Int(u); out.Add(" unknown"); out.Char(0AX);
 		IF (f > 0) OR (u > 0) THEN RETURN 1 END;
 		RETURN SkippedExit(0, sk.len)
@@ -792,7 +903,7 @@ MODULE ObvCli;
 		--pure: перебор кандидатов decreases идёт с z3 и при smt (печатаются запросы итогового раунда). *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, exit, n, k: INTEGER;
 			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
-			reps: ObvAst.List; nb: ObvStr.Builder; sk: ObvAst.Names;
+			reps: ObvAst.List; nb: ObvStr.Builder; sk: ObvAst.Names; pb, cb, why: ObvStr.Str;
 	BEGIN
 		QidModule(name);
 		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
@@ -895,7 +1006,16 @@ MODULE ObvCli;
 					out.Add('   "col": '); out.Int(o.col); out.Char(","); out.Char(0AX);
 					out.Add('   "label": '); JsonStr(out, o.label);
 					IF o.prover # NIL THEN out.Char(","); out.Char(0AX); out.Add('   "prover": '); JsonStr(out, o.prover) END;
-					IF LinChecked(rep, o) THEN out.Char(","); out.Char(0AX); out.Add('   "check": "farkas-cp"') END;
+					IF trustRep THEN
+						Trust(rep, o, pb, cb, why);
+						IF pb # NIL THEN
+							IF cb^ = "farkas-cp" THEN out.Char(","); out.Char(0AX); out.Add('   "check": "farkas-cp"') END;
+							out.Char(","); out.Char(0AX); out.Add('   "proved_by": '); JsonStr(out, pb);
+							out.Char(","); out.Char(0AX); out.Add('   "checked_by": '); JsonStr(out, cb);
+							out.Char(","); out.Char(0AX); out.Add('   "trust_reason": '); JsonStr(out, why)
+						END
+					ELSIF LinChecked(rep, o) THEN out.Char(","); out.Char(0AX); out.Add('   "check": "farkas-cp"')
+					END;
 					IF showReasons THEN
 						out.Char(","); out.Char(0AX); out.Add('   "reason": ');
 						IF o.reason # NIL THEN JsonStr(out, o.reason) ELSE out.Add("null") END
@@ -923,6 +1043,10 @@ MODULE ObvCli;
 		END;
 		IF certLin THEN
 			out.Char(","); out.Char(0AX); out.Add(' "certify_lin": '); JsonStr(out, LinSummary())
+		END;
+		IF trustRep THEN
+			out.Char(","); out.Char(0AX);
+			IF (info # NIL) & (info.trusted # NIL) THEN TrustJson(out, info.trusted.len) ELSE TrustJson(out, 0) END
 		END;
 		IF certifier # NIL THEN
 			IF err = NIL THEN
@@ -963,7 +1087,7 @@ MODULE ObvCli;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
 			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
 			budget, deadline, qbudget, mqbudget, wbudget, mwbudget: INTEGER; wall: BOOLEAN;
-			certify, internal: BOOLEAN; srcErr: ObvStr.Str; cvc5, carcara, certDir, rare, checker: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
+			certify, internal: BOOLEAN; srcErr: ObvStr.Str; tcvc5, cvc5, carcara, certDir, rare, checker: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
@@ -972,7 +1096,9 @@ MODULE ObvCli;
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		allowSkipped := FALSE; agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); kernelCpOn := TRUE; leanCache := NIL; leanTimeoutMs := 120000;
-		certLin := FALSE; linProved := 0; linChecked := 0;
+		trustRep := FALSE; trustCert := NIL; tcvc5 := "";
+		tProved := 0; tFarkas := 0; tAlethe := 0; tKernel := 0; tZ3 := 0; tEngine := 0; tLean := 0;
+		certLin := FALSE; linProved := 0; linChecked := 0; linMiss := ""; linMissN := 0;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; checker := ""; certDir := ""; rare := ""; SetDialect(FALSE);
 		internal := FALSE; budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
 		Token(par, i, tok);
@@ -1016,6 +1142,9 @@ MODULE ObvCli;
 			ELSIF tok = "--wall-timeouts" THEN wall := TRUE	(* сроки z3 по часам, как до ADR 0012 п. 53 *)
 			ELSIF tok = "--certify" THEN certify := TRUE
 			ELSIF tok = "--certify-lin" THEN certLin := TRUE
+			ELSIF tok = "--trust-report" THEN trustRep := TRUE; certLin := TRUE
+			ELSIF tok = "--trust-cvc5" THEN Token(par, i, tcvc5)
+			ELSIF tok = "--farkas-misses" THEN Token(par, i, tok); linMiss := tok$
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
 			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
 			ELSIF tok = "--certify-checker" THEN Token(par, i, checker)	(* TASK.md 14.2: cp, carcara, both *)
@@ -1052,6 +1181,9 @@ MODULE ObvCli;
 				IF checker = "both" THEN certifier.SetMode(ObvCertify.both) ELSE certifier.SetMode(ObvCertify.carcaraOnly) END
 			ELSIF checker # "" THEN ObvRun.SetStatus(2); RETURN
 			END
+		END;
+		IF trustRep & (tcvc5 # "") & (certDir # "") & (certifier = NIL) THEN
+			trustCert := ObvCertify.New(tcvc5, "", certDir, 10000); trustCert.SetMode(ObvCertify.cpOnly)
 		END;
 		IF (bitvecWidth > 0) & (safety OR overflow) THEN
 			IF safety THEN out.Add("error: --safety models 32-bit INTEGER itself and cannot be combined with --bitvec")

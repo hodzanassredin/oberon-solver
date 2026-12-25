@@ -1,5 +1,5 @@
 MODULE Obv_devFarkas;
-(** Тесты проверки сертификатов Фаркаша ObvFarkas и поиска ObvFarkasFind (TASK.md 14.1). *)
+(** Тесты проверки сертификатов Фаркаша ObvFarkas и поиска ObvFarkasFind (TASK.md 14.1, 14.3). *)
 
 	IMPORT UnitAssert, ObvStr, F := ObvFarkas, FF := ObvFarkasFind;
 
@@ -85,5 +85,63 @@ MODULE Obv_devFarkas;
 		UnitAssert.True(FF.Certify(ObvStr.New("(declare-fun f (Int) Int)(declare-const a Int)(assert (forall ((y Int)) (> (f y) 0)))(assert (<= (+ (f 1) (div a 2)) 3))(assert (> (+ (div a 2) (* 2 (f 1)) (- (f 1))) 3))")), "непрозрачные термы");
 		UnitAssert.True(~FF.Certify(ObvStr.New("(declare-fun f (Int) Int)(assert (forall ((y Int)) (> (f y) 0)))(assert (< (f 1) 0))")), "квантор не используется")
 	END TestOpaque;
+
+	PROCEDURE Cert (IN s: ARRAY OF CHAR): BOOLEAN;
+	BEGIN
+		RETURN FF.Certify(ObvStr.New(s))
+	END Cert;
+
+	PROCEDURE TestBool*;
+	BEGIN
+		UnitAssert.True(Cert("(declare-const p Bool)(assert p)(assert (not p))"), "p и ~p");
+		UnitAssert.True(Cert("(declare-const p Bool)(declare-const x Int)(assert (>= x 0))(assert (= p (< x 0)))(assert p)"), "p = (x < 0), x >= 0");
+		UnitAssert.True(~Cert("(declare-const p Bool)(declare-const q Bool)(assert (or p q))(assert (not p))"), "совместно");
+		UnitAssert.True(Cert("(declare-const a (Array Int Int))(declare-const b (Array Int Int))(assert (= a b))(assert (not (= a b)))"), "равенство термов другого сорта");
+		UnitAssert.True(Cert("(declare-const p Bool)(declare-const x Int)(assert (ite p (> x 0) (> x 1)))(assert (< x 0))"), "булев ite")
+	END TestBool;
+
+	PROCEDURE TestDivMod*;
+	BEGIN
+		UnitAssert.True(Cert("(declare-const q Int)(assert (>= q 0))(assert (< (div q 8) 0))"), "q >= 0 -> q div 8 >= 0");
+		UnitAssert.True(Cert("(assert (not (= (div 7 2) 3)))"), "7 div 2 = 3");
+		UnitAssert.True(~Cert("(assert (not (= (div 7 2) 4)))"), "7 div 2 # 4 — истина, нет сертификата");
+		UnitAssert.True(~Cert("(assert (not (= (mod (- 7) 2) (- 1))))"), "-7 mod 2 # -1");
+		UnitAssert.True(~Cert("(declare-const x Int)(assert (= (mod x 3) 2))"), "x mod 3 = 2 совместно");
+		UnitAssert.True(Cert("(declare-const x Int)(assert (= (mod x 3) 3))"), "x mod 3 < 3")
+	END TestDivMod;
+
+	PROCEDURE TestArrays*;
+	BEGIN
+		UnitAssert.True(Cert("(declare-const a (Array Int Int))(declare-const i Int)(declare-const v Int)(assert (not (= (select (store a i v) i) v)))"), "чтение записанного");
+		UnitAssert.True(~Cert("(declare-const a (Array Int Int))(declare-const i Int)(declare-const j Int)(declare-const v Int)(assert (not (= (select (store a i v) j) v)))"), "другой индекс — совместно");
+		UnitAssert.True(Cert("(declare-const a (Array Int Int))(declare-const i Int)(declare-const v Int)(assert (not (= (select (store a i v) (+ i 1)) (select a (+ i 1)))))"), "чтение мимо записи");
+		UnitAssert.True(Cert("(declare-const a (Array Int Int))(declare-const i Int)(declare-const j Int)(assert (= i j))(assert (not (= (select a i) (select a j))))"), "конгруэнция select");
+		UnitAssert.True(Cert("(declare-const t (Array Int Int))(declare-const i Int)(declare-const j Int)(assert (not (and (= (select (store (store t i (select t j)) j (select t i)) i) (select t j)) (= (select (store (store t i (select t j)) j (select t i)) j) (select t i)))))"), "обмен элементов")
+	END TestArrays;
+
+	PROCEDURE TestUnfold*;
+	BEGIN
+		UnitAssert.True(Cert("(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))(assert (not (= (f 0) 0)))"), "f(0) = 0 развёрткой");
+		UnitAssert.True(~Cert("(define-fun-rec f ((x Int)) Int (ite (<= x 0) 0 (+ 1 (f (- x 1)))))(assert (not (= (f 1) 0)))"), "f(1) # 0 — нет сертификата");
+		UnitAssert.True(Cert("(define-fun g ((x Int) (y Int)) Int (- x y))(declare-const y Int)(declare-const x Int)(assert (not (= (g y x) (- y x))))"), "подстановка без захвата имён параметров")
+	END TestUnfold;
+
+	PROCEDURE TestCut*;
+		VAR c: F.Context; k, l: F.Cert; r: F.Rat;
+	BEGIN
+		(* x + z = 0, z - x = 1: 2z = 1 над Int несовместно только после отсечения из суммы *)
+		c := Ctx("(declare-const x Int)(declare-const z Int)(assert (= (+ x z) 0))(assert (= (- z x) 1))");
+		l := F.NewLeaf(1); F.Int(1, r); l.Set(0, 2, r);
+		k := F.NewCut(2, l); F.Int(1, r); k.Set(0, 0, r); k.Set(1, 1, r);
+		UnitAssert.True(F.Check(c, k), "отсечение 2z = 1");
+		UnitAssert.True(~F.Check(Ctx("(declare-const x Real)(declare-const z Real)(assert (= (+ x z) 0))(assert (= (- z x) 1))"), k), "Real — отказ");
+		UnitAssert.True(Cert("(declare-const x Int)(declare-const z Int)(assert (= (+ x z) 0))(assert (= (- z x) 1))"), "поиск находит отсечение");
+		(* неравенства: x - y <= 0 с множителем -1 — отказ *)
+		c := Ctx("(declare-const x Int)(declare-const y Int)(assert (<= x y))(assert (>= x (+ y 1)))");
+		l := F.NewLeaf(1); F.Int(1, r); l.Set(0, 2, r);
+		k := F.NewCut(1, l); F.Int(-1, r); k.Set(0, 0, r);
+		UnitAssert.True(~F.Check(c, k), "отрицательный множитель неравенства в отсечении — отказ");
+		UnitAssert.True(Cert("(declare-const q Int)(declare-const m Int)(assert (= q (+ (* 4 m) 1)))(assert (= q (* 4 (+ m 1))))"), "4m + 1 = 4m + 4")
+	END TestCut;
 
 END Obv_devFarkas.

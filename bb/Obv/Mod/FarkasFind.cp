@@ -11,7 +11,7 @@ MODULE ObvFarkasFind;
 	IMPORT ObvStr, A := ObvAst, F := ObvFarkas;
 
 	CONST
-		maxRows = 1200; maxCalls = 48; maxDepth = 8; maxWork = 400000;
+		maxRows = 1200; maxCalls = 48; maxDepth = 8; maxWork = 400000; maxCuts = 24;
 
 	TYPE
 		Vec = POINTER TO RECORD n: INTEGER; id: F.Ints; v: F.Rats END;
@@ -20,6 +20,7 @@ MODULE ObvFarkasFind;
 
 	VAR
 		calls, work, limCalls, limDepth, limWork: INTEGER;
+		rich: BOOLEAN;	(* распространение дизъюнкций и отсечения (14.3); FALSE — поиск 14.1 (уровень 0 в Certify) *)
 
 	PROCEDURE NewVec (n: INTEGER): Vec;
 		VAR v: Vec;
@@ -82,10 +83,57 @@ MODULE ObvFarkasFind;
 		RETURN c
 	END ToCert;
 
+	PROCEDURE Tight (w: F.Context; r: Row): BOOLEAN;
+	(* строка над целыми переменными, которую целочисленное усиление (ObvFarkas.Derive) делает сильнее *)
+		VAR i: INTEGER; m, g, x, kk: LONGINT;
+	BEGIN
+		IF r.c.n = 0 THEN RETURN FALSE END;
+		FOR i := 0 TO r.c.n - 1 DO IF ~w.IsIntVar(r.c.id[i]) THEN RETURN FALSE END END;
+		IF r.rel = F.lt THEN RETURN TRUE END;
+		m := r.k.d;
+		FOR i := 0 TO r.c.n - 1 DO
+			x := r.c.v[i].d; m := m DIV F.Gcd(m, x);
+			IF m > MAX(LONGINT) DIV 4 DIV x THEN RETURN FALSE END;
+			m := m * x
+		END;
+		g := 0;
+		FOR i := 0 TO r.c.n - 1 DO
+			x := r.c.v[i].n; IF ABS(x) > MAX(LONGINT) DIV m THEN RETURN FALSE END;
+			g := F.Gcd(ABS(x * (m DIV r.c.v[i].d)), g)
+		END;
+		IF ABS(r.k.n) > MAX(LONGINT) DIV m THEN RETURN FALSE END;
+		kk := r.k.n * (m DIV r.k.d);
+		RETURN (g > 1) & (kk MOD g # 0)
+	END Tight;
+
+	PROCEDURE Cut (VAR w: F.Context; r: Row; cuts: A.List): Row;
+	(* отсечение Гомори по строке r: следствие в контексте w (новый литерал), строка над ним *)
+		VAR l: F.Lin; nr: Row; one: F.Rat; j: INTEGER;
+	BEGIN
+		l := w.Derive(r.m.n, r.m.id, r.m.v); F.ovf := FALSE;
+		IF l = NIL THEN RETURN r END;
+		w := w.Extend(l); cuts.Add(r.m); F.Int(1, one);
+		NEW(nr); nr.c := NewVec(l.n); FOR j := 0 TO l.n - 1 DO nr.c.id[j] := l.var[j]; nr.c.v[j] := l.c[j] END; nr.c.n := l.n;
+		nr.k := l.k; nr.rel := l.rel; nr.m := NewVec(1); nr.m.id[0] := w.lits.len - 1; nr.m.v[0] := one; nr.m.n := 1;
+		RETURN nr
+	END Cut;
+
+	PROCEDURE Wrap (leaf: F.Cert; cuts: A.List): F.Cert;
+		VAR c: F.Cert; i, j: INTEGER; m: Vec;
+	BEGIN
+		c := leaf;
+		FOR i := cuts.len - 1 TO 0 BY -1 DO
+			m := cuts.Get(i)(Vec); c := F.NewCut(m.n, c);
+			FOR j := 0 TO m.n - 1 DO c.Set(j, m.id[j], m.v[j]) END
+		END;
+		RETURN c
+	END Wrap;
+
 	PROCEDURE FM (ctx: F.Context): F.Cert;
 		VAR rows, nr: A.List; i, j, x, best, nv: INTEGER; r, e, p, q: Row; l: F.Lin; one, a, s, cp, cn: F.Rat;
-			pos, neg: F.Ints; cost, bc: LONGINT;
+			pos, neg: F.Ints; cost, bc: LONGINT; w: F.Context; cuts: A.List;
 	BEGIN
+		w := ctx; cuts := A.NewList();
 		F.ovf := FALSE; F.Int(1, one); nv := ctx.nv;
 		rows := A.NewList();
 		FOR i := 0 TO ctx.lits.len - 1 DO
@@ -100,8 +148,10 @@ MODULE ObvFarkasFind;
 			nr := A.NewList(); e := NIL;
 			FOR i := 0 TO rows.len - 1 DO
 				r := rows.Get(i)(Row);
-				IF r.c.n = 0 THEN IF Contra(r) THEN RETURN ToCert(r) END
-				ELSE nr.Add(r); IF (e = NIL) & (r.rel = F.eq) THEN e := r END
+				IF r.c.n = 0 THEN IF Contra(r) THEN RETURN Wrap(ToCert(r), cuts) END
+				ELSE
+					IF rich & (cuts.len < maxCuts) & ~F.ovf & Tight(w, r) THEN r := Cut(w, r, cuts) END;
+					nr.Add(r); IF (e = NIL) & (r.rel = F.eq) THEN e := r END
 				END
 			END;
 			rows := nr;
@@ -151,11 +201,65 @@ MODULE ObvFarkasFind;
 		END
 	END FM;
 
+	PROCEDURE Br (ctx: F.Context; j, i: INTEGER): F.Context;
+	(* ветвь с учётом работы (копия контекста) *)
+	BEGIN
+		INC(work, ctx.nv + ctx.lits.len + ctx.disj.len);
+		RETURN ctx.Branch(j, i)
+	END Br;
+
+	PROCEDURE Close (ctx: F.Context; from, depth: INTEGER): F.Cert;
+	(* закрыть контекст FM с разбором только дизъюнкций с номерами >= from (появились в этой ветви) *)
+		VAR c, k: F.Cert; i: INTEGER;
+	BEGIN
+		c := FM(ctx);
+		IF (c # NIL) OR (depth <= 0) OR (from >= ctx.disj.len) OR (work > limWork) THEN RETURN c END;
+		c := F.NewSplit(from);
+		FOR i := 0 TO ctx.Alts(from) - 1 DO
+			k := Close(Br(ctx, from, i), from + 1, depth - 1);
+			IF k = NIL THEN RETURN NIL END;
+			c.AddKid(k)
+		END;
+		RETURN c
+	END Close;
+
 	PROCEDURE Search (ctx: F.Context; done: Bools; depth: INTEGER): F.Cert;
-		VAR c, k: F.Cert; j, i, t: INTEGER; d: Bools;
+	(* FM; иначе распространение: дизъюнкция, все альтернативы которой кроме не более одной сразу закрываются FM,
+		разбирается без роста глубины (узел с листьями и одним поддеревом); иначе ветвление по последней *)
+		VAR c, k, top, last: F.Cert; j, i, t, open, lastAlt: INTEGER; d: Bools; again: BOOLEAN;
+			br, openCtx: F.Context; leaves: ARRAY 9 OF F.Cert;
 	BEGIN
 		INC(calls); IF calls > limCalls THEN RETURN NIL END;
 		c := FM(ctx); IF c # NIL THEN RETURN c END;
+		NEW(d, ctx.disj.len + 1);
+		FOR t := 0 TO LEN(d^) - 1 DO d[t] := (t < LEN(done^)) & done[t] END;
+		done := d; top := NIL; last := NIL; lastAlt := -1;
+		REPEAT
+			again := FALSE; j := 0; IF ~rich THEN j := ctx.disj.len END;
+			WHILE ~again & (j < ctx.disj.len) & (work <= limWork) DO
+				IF ((j >= LEN(done^)) OR ~done[j]) & (ctx.Alts(j) <= LEN(leaves)) THEN
+					open := 0; openCtx := NIL; i := 0;
+					WHILE (open <= 1) & (i < ctx.Alts(j)) & (work <= limWork) DO
+						br := Br(ctx, j, i); leaves[i] := Close(br, ctx.disj.len, 2);
+						IF leaves[i] = NIL THEN INC(open); openCtx := br; t := i END;
+						INC(i)
+					END;
+					IF (open <= 1) & (i = ctx.Alts(j)) THEN
+						c := F.NewSplit(j);
+						FOR i := 0 TO ctx.Alts(j) - 1 DO
+							IF (open = 1) & (i = t) THEN c.AddKid(NIL) ELSE c.AddKid(leaves[i]) END
+						END;
+						IF top = NIL THEN top := c ELSE last.SetKid(lastAlt, c) END;
+						IF open = 0 THEN RETURN top END;
+						last := c; lastAlt := t; ctx := openCtx;
+						NEW(d, ctx.disj.len + 1);
+						FOR i := 0 TO LEN(d^) - 1 DO d[i] := (i < LEN(done^)) & done[i] END;
+						d[j] := TRUE; done := d; again := TRUE
+					END
+				END;
+				INC(j)
+			END
+		UNTIL ~again;
 		IF depth >= limDepth THEN RETURN NIL END;
 		j := ctx.disj.len - 1; WHILE (j >= 0) & (j < LEN(done^)) & done[j] DO DEC(j) END;
 		IF j < 0 THEN RETURN NIL END;
@@ -164,11 +268,13 @@ MODULE ObvFarkasFind;
 			NEW(d, ctx.disj.len + 1);
 			FOR t := 0 TO LEN(d^) - 1 DO d[t] := (t < LEN(done^)) & done[t] END;
 			d[j] := TRUE;
-			k := Search(ctx.Branch(j, i), d, depth + 1);
+			k := Search(Br(ctx, j, i), d, depth + 1);
 			IF k = NIL THEN RETURN NIL END;
 			c.AddKid(k)
 		END;
-		RETURN c
+		IF top = NIL THEN RETURN c END;
+		last.SetKid(lastAlt, c);
+		RETURN top
 	END Search;
 
 	PROCEDURE Find* (ctx: F.Context): F.Cert;
@@ -188,11 +294,17 @@ MODULE ObvFarkasFind;
 	END FindLimited;
 
 	PROCEDURE Certify* (script: ObvStr.Str): BOOLEAN;
-	(** найти сертификат для запроса и проверить его независимо (новый контекст ObvFarkas) *)
-		VAR c: F.Cert;
+	(** найти сертификат для запроса и проверить его независимо (новый контекст ObvFarkas того же уровня) *)
+		VAR c: F.Cert; lv: INTEGER;
 	BEGIN
-		c := Find(F.Load(script));
-		RETURN (c # NIL) & F.Check(F.Load(script), c)
+		lv := 0;
+		LOOP	(* сначала без лишних экземпляров аксиом: меньше дизъюнкций — быстрее поиск *)
+			rich := lv >= 1; c := Find(F.LoadLevel(script, lv)); rich := TRUE;
+			IF (c # NIL) & F.Check(F.LoadLevel(script, lv), c) THEN RETURN TRUE END;
+			INC(lv); IF lv > 3 THEN RETURN FALSE END
+		END
 	END Certify;
 
+BEGIN
+	rich := TRUE
 END ObvFarkasFind.

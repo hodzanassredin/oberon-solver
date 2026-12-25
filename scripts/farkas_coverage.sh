@@ -29,12 +29,12 @@ else
 		[ "$kind" = verdict ] || continue
 		af=""; prev=""
 		for g in $flags; do case "$prev" in --stubs|--annotations) g="$ROOT/$g";; esac; af="$af $g"; prev="$g"; done
-		r="$("$OBV" verify "$path" $af --certify-lin 2>/dev/null | grep '"certify_lin"')"
+		r="$("$OBV" verify "$path" $af --certify-lin ${FARKAS_FLAGS:-} 2>/dev/null | grep '"certify_lin"')"
 		count "$path" "$r"
 	done <tests/golden/manifest.tsv
 	for f in examples/cp/*.cp tests/cp_real/*.cp; do
 		st=(); case "$f" in tests/cp_real/*) st=(--stubs tests/cp_real/stubs);; esac
-		r="$("$OBV" verify "$f" "${st[@]}" --certify-lin 2>/dev/null | grep '"certify_lin"')"
+		r="$("$OBV" verify "$f" "${st[@]}" --certify-lin ${FARKAS_FLAGS:-} 2>/dev/null | grep '"certify_lin"')"
 		count "$f" "$r"
 	done
 fi

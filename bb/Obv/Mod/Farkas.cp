@@ -30,6 +30,8 @@ MODULE ObvFarkas;
 	CONST
 		le* = 0; lt* = 1; eq* = 2;
 		big = MAX(LONGINT);
+		maxCongr = 64;	(* предел экземпляров конгруэнции select на запрос *)
+		maxUlev = 2; maxUnfolds = 64;	(* развёртка определений: глубина и число на запрос *)
 
 	TYPE
 		Str = ObvStr.Str;
@@ -48,12 +50,18 @@ MODULE ObvFarkas;
 			vint: Bools;	(* переменная целая *)
 			nv-: INTEGER;
 			decl: ObvMap.Map;	(* символ -> 1 Int, 2 Real (результат функции) *)
+			inst: ObvMap.Map;	(* термы, для которых уже добавлены экземпляры аксиом (Load) *)
+			sels: A.List;	(* замкнутые термы (select b j), по одному на текст (конгруэнция, Load) *)
+			defs: ObvMap.Map;	(* имя define-fun(-rec) -> его узел (развёртка, Load) *)
+			ulev, unfolds: INTEGER;	(* уровень вложенности развёртки, число развёрток *)
+			level: INTEGER;	(* 0 — как 14.1; 1 — булевы литералы, равенства любых сортов, div/mod; 2 — и select/store, ite,
+				конгруэнция; 3 — и развёртка *)
 			lits-: A.List;	(** of Lin *)
 			disj-: A.List	(** of A.List of X.Node — альтернативы, каждая берётся как истинная *)
 		END;
 
 		Cert* = POINTER TO RECORD
-			split-: INTEGER;	(** < 0 — лист; иначе номер дизъюнкции *)
+			split-: INTEGER;	(** -1 — лист; -2 — отсечение (Derive по idx/lam, одно поддерево kids[0]); >= 0 — номер дизъюнкции *)
 			kids-: A.List;	(** of Cert, по альтернативам *)
 			n-: INTEGER; idx-: Ints; lam-: Rats	(** лист: λ у литерала idx[i] *)
 		END;
@@ -62,6 +70,7 @@ MODULE ObvFarkas;
 
 	VAR
 		ovf*: BOOLEAN;	(** переполнение LONGINT в последней операции (сбрасывает вызывающий) *)
+		ovfSeen*: BOOLEAN;	(** было переполнение с последнего сброса вызывающим (замер охвата, 14.3) *)
 
 	(* ---- рациональные числа ---- *)
 
@@ -75,13 +84,13 @@ MODULE ObvFarkas;
 	PROCEDURE MulI (a, b: LONGINT): LONGINT;
 	BEGIN
 		IF (a = 0) OR (b = 0) THEN RETURN 0 END;
-		IF ABS(a) > big DIV ABS(b) THEN ovf := TRUE; RETURN 0 END;
+		IF ABS(a) > big DIV ABS(b) THEN ovf := TRUE; ovfSeen := TRUE; RETURN 0 END;
 		RETURN a * b
 	END MulI;
 
 	PROCEDURE AddI (a, b: LONGINT): LONGINT;
 	BEGIN
-		IF (b > 0) & (a > big - b) OR (b < 0) & (a < -big - b) THEN ovf := TRUE; RETURN 0 END;
+		IF (b > 0) & (a > big - b) OR (b < 0) & (a < -big - b) THEN ovf := TRUE; ovfSeen := TRUE; RETURN 0 END;
 		RETURN a + b
 	END AddI;
 
@@ -199,12 +208,24 @@ MODULE ObvFarkas;
 	(* терм заведомо числовой: число, арифметика, символ/функция с результатом Int/Real *)
 		VAR h: Str; x: LONGINT; r: Rat;
 	BEGIN
-		IF t.atom # NIL THEN RETURN Numeral(t.atom^, r) OR c.decl.GetInt(t.atom^, x) END;
+		IF t.atom # NIL THEN RETURN Numeral(t.atom^, r) OR c.decl.GetInt(t.atom^, x) & ((x = 1) OR (x = 2)) END;
 		h := Head(t); IF h = NIL THEN RETURN FALSE END;
 		IF (h^ = "+") OR (h^ = "-") OR (h^ = "*") OR (h^ = "/") OR (h^ = "div") OR (h^ = "mod")
 			OR (h^ = "to_real") OR (h^ = "to_int") THEN RETURN TRUE END;
-		RETURN c.decl.GetInt(h^, x)
+		RETURN c.decl.GetInt(h^, x) & ((x = 1) OR (x = 2))
 	END IsNum;
+
+	PROCEDURE (c: Context) IsBool (t: X.Node): BOOLEAN, NEW;
+	(* терм заведомо булев: true/false, символ или функция сорта Bool, связка, сравнение, квантор, ite с булевой ветвью *)
+		VAR h: Str; x: LONGINT;
+	BEGIN
+		IF t.atom # NIL THEN RETURN (t.atom^ = "true") OR (t.atom^ = "false") OR c.decl.GetInt(t.atom^, x) & (x = 4) END;
+		h := Head(t); IF h = NIL THEN RETURN FALSE END;
+		IF (h^ = "and") OR (h^ = "or") OR (h^ = "not") OR (h^ = "=>") OR (h^ = "<=") OR (h^ = "<") OR (h^ = ">=")
+			OR (h^ = ">") OR (h^ = "=") OR (h^ = "distinct") OR (h^ = "forall") OR (h^ = "exists") THEN RETURN TRUE END;
+		IF (h^ = "ite") & (t.Len() = 4) THEN RETURN c.IsBool(t.Kid(2)) OR c.IsBool(t.Kid(3)) END;
+		RETURN c.decl.GetInt(h^, x) & (x = 4)
+	END IsBool;
 
 	PROCEDURE Put (acc: Acc; id: INTEGER; IN s: Rat);
 		VAR i: INTEGER; ni: Ints; nc: Rats;
@@ -316,6 +337,32 @@ MODULE ObvFarkas;
 		RETURN X.L2(X.AtomS("not"), t)
 	END Not;
 
+	PROCEDURE And (a, b: X.Node): X.Node;
+	BEGIN
+		RETURN X.L3(X.AtomS("and"), a, b)
+	END And;
+
+	PROCEDURE Eq (a, b: X.Node): X.Node;
+	BEGIN
+		RETURN X.L3(X.AtomS("="), a, b)
+	END Eq;
+
+	PROCEDURE (c: Context) BoolLit (t: X.Node; pos: BOOLEAN), NEW;
+	(* непрозрачный булев терм t: переменная b_t со значением 1 (истина) или 0 (ложь); t: 1 - b_t <= 0, ~t: b_t <= 0.
+		Модель запроса даёт модель ограничений (b_t := 0/1), поэтому литерал можно добавить. *)
+		VAR acc: Acc; one: Rat; l: Lin; v: INTEGER;
+	BEGIN
+		ovf := FALSE; acc := NewAcc(); v := c.Var(t, TRUE);
+		IF pos THEN Int(-1, one); Put(acc, v, one); Int(1, acc.k) ELSE Int(1, one); Put(acc, v, one) END;
+		l := c.Finish(acc, le); IF l # NIL THEN c.lits.Add(l) END;
+		ovf := FALSE
+	END BoolLit;
+
+	PROCEDURE (c: Context) Alt2 (a, b: X.Node), NEW;
+	BEGIN
+		c.disj.Add(A.NewList()); c.disj.Get(c.disj.len - 1)(A.List).Add(a); c.disj.Get(c.disj.len - 1)(A.List).Add(b)
+	END Alt2;
+
 	PROCEDURE (c: Context) False, NEW;
 	(* литерал 1 <= 0 *)
 		VAR l: Lin;
@@ -328,7 +375,9 @@ MODULE ObvFarkas;
 		VAR h: Str; i: INTEGER; alts: A.List;
 	BEGIN
 		IF t.atom # NIL THEN
-			IF (t.atom^ = "false") & pos OR (t.atom^ = "true") & ~pos THEN c.False END;
+			IF (t.atom^ = "false") & pos OR (t.atom^ = "true") & ~pos THEN c.False
+			ELSIF (t.atom^ # "false") & (t.atom^ # "true") & (c.level >= 1) THEN c.BoolLit(t, pos)
+			END;
 			RETURN
 		END;
 		h := Head(t); IF h = NIL THEN RETURN END;
@@ -345,15 +394,132 @@ MODULE ObvFarkas;
 			ELSE c.Fact(t.Kid(1), TRUE); c.Fact(t.Kid(2), FALSE)
 			END
 		ELSIF ((h^ = "<=") OR (h^ = "<") OR (h^ = ">=") OR (h^ = ">")) & (t.Len() = 3) THEN c.Compare(t, h^, pos)
-		ELSIF ((h^ = "=") OR (h^ = "distinct")) & (t.Len() = 3) & (c.IsNum(t.Kid(1)) OR c.IsNum(t.Kid(2))) THEN
+		ELSIF (c.level < 1) & ((h^ = "=") OR (h^ = "distinct")) & (t.Len() = 3) & ~c.IsNum(t.Kid(1)) & ~c.IsNum(t.Kid(2)) THEN
+			(* уровень 0 (как 14.1): равенства нечисловых термов отбрасываются *)
+		ELSIF (c.level < 1) & ~(((h^ = "=") OR (h^ = "distinct")) & (t.Len() = 3)) & (h^ # "!") & (h^ # "and") & (h^ # "or") & (h^ # "=>") THEN
+			(* уровень 0: прочие литералы отбрасываются *)
+		ELSIF (h^ = "ite") & (t.Len() = 4) THEN	(* булев ite: (c и a) или (~c и b) *)
+			IF pos THEN c.Alt2(And(t.Kid(1), t.Kid(2)), And(Not(t.Kid(1)), t.Kid(3)))
+			ELSE c.Alt2(And(t.Kid(1), Not(t.Kid(2))), And(Not(t.Kid(1)), Not(t.Kid(3))))
+			END
+		ELSIF ((h^ = "=") OR (h^ = "distinct")) & (t.Len() = 3) & (c.level >= 1) & (c.IsBool(t.Kid(1)) OR c.IsBool(t.Kid(2))) THEN
+			(* равенство булевых — эквивалентность *)
+			IF (h^ = "=") = pos THEN c.Alt2(And(t.Kid(1), t.Kid(2)), And(Not(t.Kid(1)), Not(t.Kid(2))))
+			ELSE c.Alt2(And(t.Kid(1), Not(t.Kid(2))), And(Not(t.Kid(1)), t.Kid(2)))
+			END
+		ELSIF ((h^ = "=") OR (h^ = "distinct")) & (t.Len() = 3) THEN
+			(* числа — линейно; термы прочих сортов (массивы, ...) — непрозрачные значения: равные термы получают
+				одно число, различные — разные, так что модель запроса даёт модель ограничений *)
 			IF (h^ = "=") = pos THEN c.Compare(t, "=", TRUE)
 			ELSE	(* a # b: a < b или a > b *)
 				alts := A.NewList();
 				alts.Add(X.L3(X.AtomS("<"), t.Kid(1), t.Kid(2))); alts.Add(X.L3(X.AtomS(">"), t.Kid(1), t.Kid(2)));
 				c.disj.Add(alts)
 			END
+		ELSIF (h^ # "!") & (h^ # "and") & (h^ # "or") & (h^ # "=>") THEN
+			c.BoolLit(t, pos)	(* прочее в позиции формулы — булев терм (квантор, let, предикат, select из массива Bool) *)
 		END
 	END Fact;
+
+	(* ---- экземпляры аксиом на термах запроса (TASK.md 14.3) ----
+		Добавляются самим проверщиком при чтении запроса, только для замкнутых подтермов утверждений (без захода
+		под forall/exists/let/lambda/match), поэтому каждый экземпляр — истинная формула в любой модели запроса:
+		  (div a k), (mod a k), k — целая константа # 0: a = k·(div a k) + (mod a k), 0 <= (mod a k) <= |k| - 1;
+		  (select (store b i v) j): (i = j и терм = v) или (i # j и терм = (select b j)) — чтение после записи,
+		    новый терм (select b j) разбирается так же;
+		  (ite p a b) в позиции терма: (p и терм = a) или (~p и терм = b). *)
+
+	PROCEDURE Binder (t: X.Node): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF t.atom # NIL THEN
+			RETURN (t.atom^ = "forall") OR (t.atom^ = "exists") OR (t.atom^ = "let") OR (t.atom^ = "lambda") OR (t.atom^ = "match")
+		END;
+		FOR i := 0 TO t.Len() - 1 DO IF Binder(t.Kid(i)) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END Binder;
+
+	PROCEDURE (c: Context) Unfold (def, call: X.Node): X.Node, NEW;
+	(* (define-fun[-rec] f ((p S) ...) R body), call = (f a ...): body[p := a] — истинное равенство f(a) = body[a]
+		в любой модели запроса (определение — его утверждение); тело со связыванием — NIL. Подстановка в два шага
+		(параметры -> свежие имена -> аргументы), чтобы аргумент с именем параметра не подставлялся повторно. *)
+		VAR ps, body: X.Node; i: INTEGER; b: ObvStr.Builder; fresh: Str;
+	BEGIN
+		ps := def.Kid(2); body := def.Kid(4);
+		IF (ps.atom # NIL) OR (ps.Len() # call.Len() - 1) OR Binder(body) THEN RETURN NIL END;
+		FOR i := 0 TO ps.Len() - 1 DO
+			IF (ps.Kid(i).atom # NIL) OR (ps.Kid(i).Len() # 2) OR (ps.Kid(i).Kid(0).atom = NIL) THEN RETURN NIL END
+		END;
+		FOR i := 0 TO ps.Len() - 1 DO
+			b := ObvStr.NewBuilder(); b.Add("@@p"); b.Int(i); fresh := b.Done();
+			body := X.Subst(body, ps.Kid(i).Kid(0).atom^, X.Atom(fresh))
+		END;
+		FOR i := 0 TO ps.Len() - 1 DO
+			b := ObvStr.NewBuilder(); b.Add("@@p"); b.Int(i); fresh := b.Done();
+			body := X.Subst(body, fresh^, call.Kid(i + 1))
+		END;
+		RETURN body
+	END Unfold;
+
+	PROCEDURE (c: Context) Inst (t: X.Node), NEW;
+		VAR h: Str; i: INTEGER; k: Rat; key: Str; d, m, sel, a, b: X.Node; acc: Acc; one, mone: Rat; l: Lin;
+	BEGIN
+		IF t.atom # NIL THEN RETURN END;
+		h := Head(t);
+		IF (h # NIL) & ((h^ = "forall") OR (h^ = "exists") OR (h^ = "let") OR (h^ = "lambda") OR (h^ = "match")) THEN RETURN END;
+		FOR i := 0 TO t.Len() - 1 DO c.Inst(t.Kid(i)) END;
+		IF h = NIL THEN RETURN END;
+		IF ((h^ = "div") OR (h^ = "mod")) & (t.Len() = 3) & (c.level >= 1) & Const(t.Kid(2), k) & (k.d = 1) & (k.n # 0) & (ABS(k.n) < big) THEN
+			d := X.L3(X.AtomS("div"), t.Kid(1), t.Kid(2)); key := X.ToStr(d);
+			IF ~c.inst.Has(key^) THEN
+				c.inst.PutInt(key^, 1); m := X.L3(X.AtomS("mod"), t.Kid(1), t.Kid(2));
+				ovf := FALSE; Int(1, one); Int(-1, mone);
+				acc := NewAcc(); c.Term(t.Kid(1), one, acc); Neg(k, k); c.Term(d, k, acc); c.Term(m, mone, acc);
+				IF ~ovf THEN l := c.Finish(acc, eq); IF l # NIL THEN c.lits.Add(l) END END;	(* a - k·d - m = 0 *)
+				ovf := FALSE; acc := NewAcc(); c.Term(m, mone, acc);
+				IF ~ovf THEN l := c.Finish(acc, le); IF l # NIL THEN c.lits.Add(l) END END;	(* -m <= 0 *)
+				ovf := FALSE; acc := NewAcc(); c.Term(m, one, acc); Int(1 - ABS(k.n), acc.k);
+				IF ~ovf THEN l := c.Finish(acc, le); IF l # NIL THEN c.lits.Add(l) END END;	(* m - (|k| - 1) <= 0 *)
+				ovf := FALSE
+			END
+		ELSIF (h^ = "select") & (t.Len() = 3) & (c.level >= 2) THEN
+			key := X.ToStr(t);
+			IF ~c.inst.Has(key^) THEN
+				c.inst.PutInt(key^, 1); c.sels.Add(t)
+			END;
+			IF (Head(t.Kid(1)) # NIL) & (Head(t.Kid(1))^ = "store") & (t.Kid(1).Len() = 4) & ~c.inst.Has("row " + key^) THEN
+				c.inst.PutInt("row " + key^, 1);
+				a := t.Kid(1); sel := X.L3(X.AtomS("select"), a.Kid(1), t.Kid(2));
+				c.Alt2(And(Eq(a.Kid(2), t.Kid(2)), Eq(t, a.Kid(3))), And(Not(Eq(a.Kid(2), t.Kid(2))), Eq(t, sel)));
+				c.Inst(sel)
+			END
+		ELSIF (c.level >= 3) & c.defs.Has(h^) & (c.ulev < maxUlev) & (c.unfolds < maxUnfolds) THEN
+			key := X.ToStr(t);
+			IF ~c.inst.Has(key^) THEN
+				c.inst.PutInt(key^, 1); b := c.Unfold(c.defs.Get(h^)(X.Node), t);
+				IF b # NIL THEN
+					INC(c.unfolds); c.Fact(Eq(t, b), TRUE);
+					INC(c.ulev); c.Inst(b); DEC(c.ulev)
+				END
+			END
+		ELSIF (h^ = "ite") & (t.Len() = 4) & (c.level >= 2) THEN
+			key := X.ToStr(t);
+			IF ~c.inst.Has(key^) THEN
+				c.inst.PutInt(key^, 1); a := t.Kid(2); b := t.Kid(3);
+				c.Alt2(And(t.Kid(1), Eq(t, a)), And(Not(t.Kid(1)), Eq(t, b)))
+			END
+		END
+	END Inst;
+
+	PROCEDURE (c: Context) Copy (): Context, NEW;
+		VAR r: Context; k: INTEGER; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
+	BEGIN
+		NEW(r); r.vars := ObvMap.New();
+		FOR k := 0 TO c.vars.Slots() - 1 DO IF c.vars.At(k, key, v, x) THEN r.vars.PutInt(key^, x) END END;
+		NEW(r.vint, LEN(c.vint^)); FOR k := 0 TO c.nv - 1 DO r.vint[k] := c.vint[k] END;
+		r.nv := c.nv; r.decl := c.decl; r.inst := c.inst; r.sels := c.sels; r.level := c.level; r.defs := c.defs; r.lits := c.lits.Copy(); r.disj := c.disj.Copy();
+		RETURN r
+	END Copy;
 
 	PROCEDURE (c: Context) Alts* (j: INTEGER): INTEGER, NEW;
 	BEGIN
@@ -364,13 +530,48 @@ MODULE ObvFarkas;
 	(** копия контекста с истинной альтернативой i дизъюнкции j *)
 		VAR r: Context; k: INTEGER; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
 	BEGIN
-		NEW(r); r.vars := ObvMap.New();
-		FOR k := 0 TO c.vars.Slots() - 1 DO IF c.vars.At(k, key, v, x) THEN r.vars.PutInt(key^, x) END END;
-		NEW(r.vint, LEN(c.vint^)); FOR k := 0 TO c.nv - 1 DO r.vint[k] := c.vint[k] END;
-		r.nv := c.nv; r.decl := c.decl; r.lits := c.lits.Copy(); r.disj := c.disj.Copy();
+		r := c.Copy();
 		r.Fact(c.disj.Get(j)(A.List).Get(i)(X.Node), TRUE);
 		RETURN r
 	END Branch;
+
+	PROCEDURE (c: Context) IsIntVar* (v: INTEGER): BOOLEAN, NEW;
+	(** переменная v целая (для целочисленного усиления) *)
+	BEGIN
+		RETURN (v >= 0) & (v < c.nv) & c.vint[v]
+	END IsIntVar;
+
+	PROCEDURE (c: Context) Derive* (n: INTEGER; idx: Ints; lam: Rats): Lin, NEW;
+	(** отсечение (TASK.md 14.3): Σ lam[i]·lits[idx[i]] (lam >= 0 у неравенств) — следствие литералов; если все его
+		переменные целые, Finish усиливает его до целых коэффициентов с округлением свободного члена (Гомори).
+		NIL — неверные множители или переполнение; только равенства — следствие-равенство *)
+		VAR acc: Acc; i, j: INTEGER; l: Lin; p: Rat; rel: INTEGER; any: BOOLEAN;
+	BEGIN
+		ovf := FALSE; acc := NewAcc(); rel := le; any := FALSE;
+		FOR i := 0 TO n - 1 DO
+			IF (idx[i] < 0) OR (idx[i] >= c.lits.len) OR (lam[i].d <= 0) THEN RETURN NIL END;
+			l := c.lits.Get(idx[i])(Lin);
+			IF (l.rel # eq) & (lam[i].n < 0) THEN RETURN NIL END;
+			IF lam[i].n # 0 THEN
+				IF l.rel # eq THEN any := TRUE END;
+				IF l.rel = lt THEN rel := lt END;
+				FOR j := 0 TO l.n - 1 DO Mul(lam[i], l.c[j], p); Put(acc, l.var[j], p) END;
+				Mul(lam[i], l.k, p); Add(acc.k, p, acc.k)
+			END
+		END;
+		IF ovf THEN ovf := FALSE; RETURN NIL END;
+		IF ~any THEN rel := eq END;	(* сумма равенств — равенство (Finish: НОД, не делящий свободный член, — противоречие) *)
+		l := c.Finish(acc, rel); ovf := FALSE;
+		RETURN l
+	END Derive;
+
+	PROCEDURE (c: Context) Extend* (l: Lin): Context, NEW;
+	(** копия контекста с ещё одним литералом (следствием, полученным Derive) *)
+		VAR r: Context;
+	BEGIN
+		r := c.Copy(); r.lits.Add(l);
+		RETURN r
+	END Extend;
 
 	(* ---- чтение запроса ---- *)
 
@@ -398,27 +599,63 @@ MODULE ObvFarkas;
 		RETURN stack.Get(0)(X.Node).kids
 	END Parse;
 
-	PROCEDURE Load* (script: Str): Context;
-	(** контекст запроса: объявления (сорт Int/Real) и утверждения *)
+	PROCEDURE (c: Context) Congr, NEW;
+	(* конгруэнция select: для замкнутых (select b i), (select b j) с одним текстом b — (i # j) или равны *)
+		VAR i, j, n: INTEGER; s, u: X.Node; arr: POINTER TO ARRAY OF Str;
+	BEGIN
+		n := 0; IF c.sels.len < 2 THEN RETURN END;
+		NEW(arr, c.sels.len);
+		FOR i := 0 TO c.sels.len - 1 DO arr[i] := X.ToStr(c.sels.Get(i)(X.Node).Kid(1)) END;
+		i := 0;
+		WHILE (i < c.sels.len) & (i < 512) & (n < maxCongr) DO
+			s := c.sels.Get(i)(X.Node); j := i + 1;
+			WHILE (j < c.sels.len) & (n < maxCongr) DO
+				IF arr[i]^ = arr[j]^ THEN u := c.sels.Get(j)(X.Node); c.Alt2(Not(Eq(s.Kid(2), u.Kid(2))), Eq(s, u)); INC(n) END;
+				INC(j)
+			END;
+			INC(i)
+		END
+	END Congr;
+
+	PROCEDURE LoadLevel* (script: Str; level: INTEGER): Context;
+	(** контекст запроса: объявления (сорт Int/Real/Bool) и утверждения; экземпляры аксиом до уровня level
+		(0 — только линейные литералы, как в 14.1; 1 — булевы литералы, равенства любых сортов, div/mod на константу;
+		2 — и чтение после записи, ite, конгруэнция select; 3 — и развёртка определений).
+		Каждый уровень звуковой; уровень — часть сертификата (проверять на контексте того же уровня). *)
 		VAR c: Context; top: A.List; i, k: INTEGER; t, srt: X.Node; h: Str;
 	BEGIN
-		NEW(c); c.vars := ObvMap.New(); NEW(c.vint, 16); c.nv := 0; c.decl := ObvMap.New();
+		NEW(c); c.vars := ObvMap.New(); NEW(c.vint, 16); c.nv := 0; c.decl := ObvMap.New(); c.inst := ObvMap.New(); c.sels := A.NewList();
+		c.defs := ObvMap.New(); c.ulev := 0; c.unfolds := 0; c.level := level;
 		c.lits := A.NewList(); c.disj := A.NewList();
 		top := Parse(script^);
 		FOR i := 0 TO top.len - 1 DO
 			t := top.Get(i)(X.Node); h := Head(t);
 			IF h # NIL THEN
-				IF (h^ = "assert") & (t.Len() = 2) THEN c.Fact(t.Kid(1), TRUE)
-				ELSIF (h^ = "declare-const") & (t.Len() = 3) OR ((h^ = "declare-fun") OR (h^ = "define-fun")) & (t.Len() >= 4) THEN
+				IF (h^ = "assert") & (t.Len() = 2) THEN c.Fact(t.Kid(1), TRUE); c.Inst(t.Kid(1))
+				ELSIF (h^ = "declare-const") & (t.Len() = 3) OR ((h^ = "declare-fun") OR (h^ = "define-fun") OR (h^ = "define-fun-rec")) & (t.Len() >= 4) THEN
 					IF h^ = "declare-const" THEN srt := t.Kid(2) ELSE srt := t.Kid(3) END;
+					IF ((h^ = "define-fun") OR (h^ = "define-fun-rec")) & (t.Len() = 5) & (t.Kid(1).atom # NIL) THEN c.defs.Put(t.Kid(1).atom^, t) END;
 					IF t.Kid(1).atom # NIL THEN
-						IF srt.Is("Int") THEN k := 1 ELSIF srt.Is("Real") THEN k := 2 ELSE k := 0 END;
+						IF srt.Is("Int") THEN k := 1 ELSIF srt.Is("Real") THEN k := 2 ELSIF srt.Is("Bool") THEN k := 4 ELSE k := 0 END;
 						IF k > 0 THEN c.decl.PutInt(t.Kid(1).atom^, k) ELSIF c.decl.Has(t.Kid(1).atom^) THEN c.decl.PutInt(t.Kid(1).atom^, 3) END
 					END
 				END
 			END
 		END;
+		k := c.disj.len; IF level >= 2 THEN c.Congr END;
+		IF c.disj.len > k THEN	(* конгруэнции — в начало: поиск ветвится сначала по последним (цель) *)
+			top := A.NewList();
+			FOR i := k TO c.disj.len - 1 DO top.Add(c.disj.Get(i)) END;
+			FOR i := 0 TO k - 1 DO top.Add(c.disj.Get(i)) END;
+			c.disj := top
+		END;
 		RETURN c
+	END LoadLevel;
+
+	PROCEDURE Load* (script: Str): Context;
+	(** LoadLevel(script, 3) *)
+	BEGIN
+		RETURN LoadLevel(script, 3)
 	END Load;
 
 	(* ---- сертификат ---- *)
@@ -435,6 +672,14 @@ MODULE ObvFarkas;
 		c.idx[i] := idx; c.lam[i] := lam
 	END Set;
 
+	PROCEDURE NewCut* (n: INTEGER; kid: Cert): Cert;
+	(** отсечение: множители задаются Set, kid — сертификат контекста с добавленным следствием *)
+		VAR c: Cert;
+	BEGIN
+		c := NewLeaf(n); c.split := -2; c.kids := A.NewList(); c.kids.Add(kid);
+		RETURN c
+	END NewCut;
+
 	PROCEDURE NewSplit* (j: INTEGER): Cert;
 		VAR c: Cert;
 	BEGIN
@@ -446,6 +691,11 @@ MODULE ObvFarkas;
 	BEGIN
 		c.kids.Add(k)
 	END AddKid;
+
+	PROCEDURE (c: Cert) SetKid* (i: INTEGER; k: Cert), NEW;
+	BEGIN
+		c.kids.Set(i, k)
+	END SetKid;
 
 	PROCEDURE (c: Context) Leaf (cert: Cert): BOOLEAN, NEW;
 		VAR sum: Rats; k, p: Rat; i, j: INTEGER; l: Lin; strict: BOOLEAN;
@@ -469,12 +719,19 @@ MODULE ObvFarkas;
 
 	PROCEDURE Check* (c: Context; cert: Cert): BOOLEAN;
 	(** сертификат доказывает несовместность контекста *)
-		VAR i: INTEGER;
+		VAR i: INTEGER; l: Lin;
 	BEGIN
 		IF cert = NIL THEN RETURN FALSE END;
-		IF cert.split < 0 THEN RETURN c.Leaf(cert) END;
+		IF cert.split = -1 THEN RETURN c.Leaf(cert) END;
+		IF cert.split = -2 THEN
+			IF (cert.kids.len # 1) OR (cert.kids.Get(0) = NIL) OR ~(cert.kids.Get(0) IS Cert) THEN RETURN FALSE END;
+			l := c.Derive(cert.n, cert.idx, cert.lam); IF l = NIL THEN RETURN FALSE END;
+			RETURN Check(c.Extend(l), cert.kids.Get(0)(Cert))
+		END;
+		IF cert.split < 0 THEN RETURN FALSE END;
 		IF (cert.split >= c.disj.len) OR (cert.kids.len # c.Alts(cert.split)) THEN RETURN FALSE END;
 		FOR i := 0 TO cert.kids.len - 1 DO
+			IF (cert.kids.Get(i) = NIL) OR ~(cert.kids.Get(i) IS Cert) THEN RETURN FALSE END;
 			IF ~Check(c.Branch(cert.split, i), cert.kids.Get(i)(Cert)) THEN RETURN FALSE END
 		END;
 		RETURN TRUE

@@ -18,8 +18,10 @@
 #       [--unfold-depth K]                         # контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до K (4; 0 — выкл.)
 #       [--qi-trace DIR [--qi-match S]]            # кванторы (TASK.md 13.7, docs/qi_profile.md): запросы обязательств Mod.Proc.L<строка> с S —
 #                                                  # отдельный прогон z3 trace/smt.qi.profile/-st в DIR; сводка — scripts/qi_profile.sh
-#       [--bitvec[=W]] [--certify [--certify-out DIR] [--certify-checker=cp|carcara|both]] [--certify-lin] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
+#       [--bitvec[=W]] [--certify [--certify-out DIR] [--certify-checker=cp|carcara|both]] [--certify-lin] [--trust-report] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
 #       [--no-lean] [--no-kernel-cp] [--lean-cache F] [--lean-timeout-ms N]   # леммы (lemma:) — ядро Lean 4 (TASK.md 10.1, ADR 0013)
+#       (--trust-report, TASK.md 14.5: у обязательств proved_by/checked_by, сводка "trust" в JSON и строка Trust: в --safety;
+#        включает --certify-lin и Alethe на CP при найденном cvc5, OBV_TRUST_ALETHE=0 — без cvc5)
 #       (--no-kernel-cp: леммы без ядра CP ObvLemmaKernel, TASK.md 14.4)
 #       [--dump-ivl] [--no-ivl] [--ivl-wp]                  # TASK.md 13.6: программы IVL процедур без решателя; прежний путь допущений (сверка)
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
@@ -151,7 +153,7 @@ case "$cmd" in
 			case "$1" in
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
-				--check-overflow|--smt|--dump-ivl|--no-ivl|--ivl-wp|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--internal-format) flags="$flags $1"; shift;;
+				--check-overflow|--smt|--dump-ivl|--no-ivl|--ivl-wp|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--trust-report|--internal-format) flags="$flags $1"; shift;;
 				--lean-cache)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
@@ -183,7 +185,7 @@ case "$cmd" in
 				--qi-match|--unfold-depth)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					flags="$flags $1 $2"; shift 2;;
-				--dump-hangs|--dump-queries|--qi-trace)
+				--dump-hangs|--dump-queries|--qi-trace|--farkas-misses)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
 					flags="$flags $1 $p"; shift 2;;
@@ -235,6 +237,18 @@ case "$cmd" in
 			fi
 			[ -n "$rare" ] && [ "$rare" != none ] && [ -n "$carcara" ] && flags="$flags --rare-file $rare"
 		fi
+		# TASK.md 14.5: --trust-report — Alethe на CP, если есть cvc5 (OBV_TRUST_ALETHE=0 — только Фаркаш)
+		case "$flags" in
+			*--trust-report*)
+				if [ -z "$certify" ] && [ "${OBV_TRUST_ALETHE:-1}" != 0 ]; then
+					tcvc5="${CVC5:-}"; [ -n "$tcvc5" ] && [ -x "$tcvc5" ] || tcvc5="$(command -v cvc5 2>/dev/null || true)"
+					[ -n "$tcvc5" ] || { [ -x "$HOME/.local/bin/cvc5" ] && tcvc5="$HOME/.local/bin/cvc5"; }
+					if [ -n "$tcvc5" ]; then
+						certtmp="$(mktemp -d "${TMPDIR:-/tmp}/oberon-trust-XXXXXX")"
+						flags="$flags --trust-cvc5 $tcvc5 --certify-dir $certtmp"
+					fi
+				fi;;
+		esac
 		flags="$flags${srcflags:-}"	# сгенерированные — после ручных --stubs
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-verify.XXXXXX")"
 		trap 'rm -f "$out" "$res" "$agentf" $srcstubs; [ -z "$certtmp" ] || rm -rf "$certtmp"' EXIT

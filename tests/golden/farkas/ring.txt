@@ -2,19 +2,24 @@
    "check": "farkas-cp"
    "label": "ASSERT",
    "check": "farkas-cp"
-   "label": "ASSERT"
-   "label": "array bounds"
    "label": "ASSERT",
+   "check": "farkas-cp"
+   "label": "array bounds",
    "check": "farkas-cp"
    "label": "ASSERT",
    "check": "farkas-cp"
-   "label": "array bounds"
-   "label": "ASSERT"
+   "label": "ASSERT",
+   "check": "farkas-cp"
+   "label": "array bounds",
+   "check": "farkas-cp"
+   "label": "ASSERT",
+   "check": "farkas-cp"
    "label": "postcondition #1",
    "check": "farkas-cp"
    "label": "postcondition #2",
    "check": "farkas-cp"
-   "label": "postcondition #3"
+   "label": "postcondition #3",
+   "check": "farkas-cp"
    "label": "ASSERT",
    "check": "farkas-cp"
    "label": "ASSERT",
@@ -29,6 +34,7 @@
    "check": "farkas-cp"
    "label": "postcondition #2",
    "check": "farkas-cp"
-   "label": "postcondition #3"
+   "label": "postcondition #3",
+   "check": "farkas-cp"
    "label": "postcondition #4"
- "certify_lin": "farkas-cp: 13 of 20 proved obligation(s) checked by a Farkas certificate in CP"
+ "certify_lin": "farkas-cp: 19 of 20 proved obligation(s) checked by a Farkas certificate in CP"

@@ -22,7 +22,8 @@
    "check": "farkas-cp"
    "label": "loop invariant entry",
    "check": "farkas-cp"
-   "label": "loop invariant entry"
+   "label": "loop invariant entry",
+   "check": "farkas-cp"
    "label": "loop invariant preservation",
    "check": "farkas-cp"
    "label": "loop invariant preservation",
@@ -43,11 +44,12 @@
    "check": "farkas-cp"
    "label": "loop invariant entry",
    "check": "farkas-cp"
-   "label": "loop invariant entry"
+   "label": "loop invariant entry",
+   "check": "farkas-cp"
    "label": "loop invariant preservation",
    "check": "farkas-cp"
    "label": "loop invariant preservation",
    "check": "farkas-cp"
    "label": "loop invariant preservation"
    "label": "postcondition #1"
- "certify_lin": "farkas-cp: 23 of 29 proved obligation(s) checked by a Farkas certificate in CP"
+ "certify_lin": "farkas-cp: 25 of 29 proved obligation(s) checked by a Farkas certificate in CP"

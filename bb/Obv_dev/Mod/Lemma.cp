@@ -86,7 +86,7 @@ MODULE Obv_devLemma;
 		UnitAssert.True(K.Unfold(g, N("(select a!0 i!2)")) = NIL, "select — не определение");
 		UnitAssert.True(K.Congr(g, N("(select a!0 i!2)"), N("(f i!2)")) = NIL, "разные головы — отказ");
 		UnitAssert.True(K.Congr(g, N("(select a!0 i!2)"), N("(select b!1 i!2)")) = NIL, "разные массивы — отказ");
-		UnitAssert.True(~K.Arith(g), "без конгруэнции — не закрыть");
+		(* ObvFarkas сам добавляет конгруэнцию select (TASK.md 14.3), так что Arith закрыл бы g и без Congr *)
 		y := K.Congr(g, N("(select a!0 i!2)"), N("(select a!0 j!3)"));
 		UnitAssert.True((y # NIL) & K.Arith(y), "конгруэнция select");
 		UnitAssert.True(K.Proved(r), "доказано");

@@ -2,9 +2,9 @@ checked	CP: valid (13 steps)	examples__system_memory_q00001.alethe
 checked	CP: valid (250 steps)	rattle__adler32_q00002.alethe
 checked	CP: valid (252 steps)	pure__bounded_buffer_q00013.alethe
 checked	CP: valid (30 steps)	examples__control_flow_q00001.alethe
+checked	CP: valid (72 steps)	trust_holey.alethe
 checked	CP: valid (74 steps)	examples__ring_invariant_q00022.alethe
 holey	CP: valid with 1 unchecked step(s), first: assumption a0 is not an assertion of the query	forged_query.alethe
-holey	CP: valid with 2 unchecked step(s), first: hole "TRUST_THEORY_REWRITE" at t8	trust_holey.alethe
 holey	CP: valid with 2 unchecked step(s), first: refl at t4.t0	sko_holey.alethe
 rejected	step t1 (rare_rewrite array-read-over-write) does not follow	forged_rare.alethe
 rejected	step t7 (evaluate) does not follow	forged_evaluate.alethe
@@ -25,7 +25,7 @@ rule	false	2	2	0	0
 rule	forall_inst	2	2	0	0
 rule	hole "ABSORB"	1	1	0	0
 rule	hole "ARITH_REDUCTION"	3	3	0	0
-rule	hole "TRUST_THEORY_REWRITE"	2	0	2	0
+rule	hole "TRUST_THEORY_REWRITE"	2	2	0	0
 rule	implies	5	5	0	0
 rule	implies_neg1	5	5	0	0
 rule	implies_neg2	5	5	0	0
