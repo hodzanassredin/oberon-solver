@@ -9,6 +9,20 @@
    "proc": "My_Get",
    "status": "proved",
    "line": 12,
+   "col": 2,
+   "label": "precondition #1 of My_Get follows from the contract of L.Counter_Get"
+  },
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 12,
+   "col": 2,
+   "label": "postcondition #1 of L.Counter_Get follows from the contract of My_Get"
+  },
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 12,
    "col": 13,
    "label": "ASSERT (requires)"
   },

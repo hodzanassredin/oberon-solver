@@ -1,0 +1,19 @@
+DEFINITION TsBase;
+  (* TASK.md 16.6: imported base type with method contracts (stubgen format) *)
+  (*@ method: open Store_Internalize *)
+  (*@ method: open Store_Count *)
+  CONST max = 100;
+  TYPE
+    File = POINTER TO RECORD END;
+    Reader = RECORD rider- : File END;
+    Store = POINTER TO ABSTRACT RECORD END;
+  PROCEDURE Reader_ReadInt ( VAR rd : Reader ; OUT x : INTEGER );
+    (*@ requires: rd.rider # NIL *)
+    (*@ ensures: rd.rider # NIL *)
+  PROCEDURE Store_Internalize ( s : Store ; VAR rd : Reader );
+    (*@ requires: rd.rider # NIL *)
+    (*@ ensures: rd.rider # NIL *)
+  PROCEDURE Store_Count ( s : Store ) : INTEGER;
+    (*@ ensures: result >= 0 *)
+    (*@ ensures: result <= max *)
+END TsBase.

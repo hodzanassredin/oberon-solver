@@ -1,0 +1,186 @@
+{
+ "file": "tests/typestate/engine/TsOverride.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "View_Internalize",
+   "status": "proved",
+   "line": 13,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "View_Internalize",
+   "status": "proved",
+   "line": 15,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View_Internalize",
+   "status": "proved",
+   "line": 15,
+   "col": 5,
+   "label": "precondition #1 of B.Reader_ReadInt"
+  },
+  {
+   "proc": "View_Internalize",
+   "status": "proved",
+   "line": 15,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View_Internalize",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "View_Count",
+   "status": "proved",
+   "line": 18,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "View_Count",
+   "status": "proved",
+   "line": 20,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View_Count",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "View_Count",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Neg_Count",
+   "status": "proved",
+   "line": 23,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Neg_Count",
+   "status": "failed",
+   "line": 23,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Neg_Count",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Strict_Count",
+   "status": "failed",
+   "line": 28,
+   "col": 2,
+   "label": "precondition #1 of Strict_Count follows from the contract of B.Store_Count"
+  },
+  {
+   "proc": "Strict_Count",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "precondition #2 of Strict_Count follows from the contract of B.Store_Count"
+  },
+  {
+   "proc": "Strict_Count",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "postcondition #1 of B.Store_Count follows from the contract of Strict_Count"
+  },
+  {
+   "proc": "Strict_Count",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "postcondition #2 of B.Store_Count follows from the contract of Strict_Count"
+  },
+  {
+   "proc": "Strict_Count",
+   "status": "proved",
+   "line": 28,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Strict_Count",
+   "status": "proved",
+   "line": 30,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Weak_Count",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "precondition #1 of Weak_Count follows from the contract of B.Store_Count"
+  },
+  {
+   "proc": "Weak_Count",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "postcondition #1 of B.Store_Count follows from the contract of Weak_Count"
+  },
+  {
+   "proc": "Weak_Count",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "postcondition #2 of B.Store_Count follows from the contract of Weak_Count"
+  },
+  {
+   "proc": "Weak_Count",
+   "status": "proved",
+   "line": 34,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Weak_Count",
+   "status": "proved",
+   "line": 36,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Load",
+   "status": "proved",
+   "line": 44,
+   "col": 4,
+   "label": "precondition #1 of View_Internalize"
+  },
+  {
+   "proc": "Load",
+   "status": "failed",
+   "line": 44,
+   "col": 4,
+   "label": "precondition #2 of View_Internalize"
+  }
+ ],
+ "errors": []
+}
+1

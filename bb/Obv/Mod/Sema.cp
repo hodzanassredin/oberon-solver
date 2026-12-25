@@ -2407,6 +2407,117 @@ MODULE ObvSema;
 		im.p := NIL; im.List(m.body)
 	END ResolveImportedMethods;
 
+	PROCEDURE SpecCopy (e: A.Expr; from, to: A.Names; spec, procs, consts: Map; VAR ok: BOOLEAN): A.Expr;
+	(* копия выражения контракта заглушки, параметр from[i] -> to[i]; любое другое свободное имя (константа, тип,
+		переменная модуля заглушки) — ok := FALSE: предложение не переносится *)
+		VAR i: INTEGER; id: A.Ident; f: A.Field; ix: A.Index; d: A.Deref; ce: A.CallExpr; bo: A.BinOp; uo: A.UnOp;
+			sl: A.SetLit; se, se2: A.SetElem; oe: A.OldExpr; qe: A.QuantExpr; nf, nt: A.Names; x: ANYPTR; il: A.IntLit;
+	BEGIN
+		IF (e = NIL) OR ~ok THEN RETURN e END;
+		WITH e: A.TypeRef DO RETURN e
+		| e: A.Ident DO
+			i := from.Index(e.name^);
+			IF i >= 0 THEN id := A.NewIdent(to.Get(i), e.line, e.col); RETURN id END;
+			IF consts # NIL THEN x := consts.Get(e.name^) ELSE x := NIL END;
+			IF (x # NIL) & (x IS C.ConstValue) & (x(C.ConstValue).type.kind = T.int) THEN	(* целая константа заглушки — значение *)
+				NEW(il); il.value := x(C.ConstValue).int; A.SetPos(il, e.line, e.col); RETURN il
+			END;
+			ok := FALSE; RETURN e
+		| e: A.Field DO NEW(f); f^ := e^; f.base := SpecCopy(e.base, from, to, spec, procs, consts, ok); RETURN f
+		| e: A.Index DO
+			NEW(ix); ix^ := e^; ix.base := SpecCopy(e.base, from, to, spec, procs, consts, ok); ix.index := SpecCopy(e.index, from, to, spec, procs, consts, ok);
+			RETURN ix
+		| e: A.Deref DO NEW(d); d^ := e^; d.base := SpecCopy(e.base, from, to, spec, procs, consts, ok); RETURN d
+		| e: A.TypeGuard DO ok := FALSE; RETURN e
+		| e: A.CallExpr DO
+			NEW(ce); ce^ := e^; ce.args := A.NewList();
+			IF (e.callee IS A.Ident) & ~(e.callee IS A.TypeRef) & (from.Index(e.callee(A.Ident).name^) < 0)
+				& (C.IsBuiltinFunction(e.callee(A.Ident).name^, procs) OR spec.Has(e.callee(A.Ident).name^)) THEN	(* LEN, ORD, функция спецификаций *)
+			ELSE ce.callee := SpecCopy(e.callee, from, to, spec, procs, consts, ok)
+			END;
+			FOR i := 0 TO e.args.len - 1 DO ce.args.Add(SpecCopy(e.args.Get(i)(A.Expr), from, to, spec, procs, consts, ok)) END;
+			RETURN ce
+		| e: A.BinOp DO
+			NEW(bo); bo^ := e^; bo.left := SpecCopy(e.left, from, to, spec, procs, consts, ok); bo.right := SpecCopy(e.right, from, to, spec, procs, consts, ok);
+			RETURN bo
+		| e: A.UnOp DO NEW(uo); uo^ := e^; uo.operand := SpecCopy(e.operand, from, to, spec, procs, consts, ok); RETURN uo
+		| e: A.OldExpr DO NEW(oe); oe^ := e^; oe.inner := SpecCopy(e.inner, from, to, spec, procs, consts, ok); RETURN oe
+		| e: A.QuantExpr DO
+			nf := A.NewNames(); nt := A.NewNames();	(* связанные имена закрывают параметры *)
+			FOR i := 0 TO from.len - 1 DO IF e.vars.Index(from.Get(i)^) < 0 THEN nf.Add(from.Get(i)); nt.Add(to.Get(i)) END END;
+			FOR i := 0 TO e.vars.len - 1 DO nf.Add(e.vars.Get(i)); nt.Add(e.vars.Get(i)) END;
+			NEW(qe); qe^ := e^; qe.domain := SpecCopy(e.domain, nf, nt, spec, procs, consts, ok); qe.body := SpecCopy(e.body, nf, nt, spec, procs, consts, ok);
+			RETURN qe
+		| e: A.SetLit DO
+			NEW(sl); sl^ := e^; sl.elements := A.NewList();
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); NEW(se2);
+				se2.first := SpecCopy(se.first, from, to, spec, procs, consts, ok); se2.last := SpecCopy(se.last, from, to, spec, procs, consts, ok);
+				sl.elements.Add(se2)
+			END;
+			RETURN sl
+		ELSE RETURN e
+		END
+	END SpecCopy;
+
+	PROCEDURE RecvNotNilClause (e: A.Expr; p: C.ProcInfo): BOOLEAN;
+	(* «v # NIL», v — приёмник-указатель метода (CP добавляет его к контракту метода сам) *)
+	BEGIN
+		RETURN (p.params.len > 0) & (e IS A.BinOp) & (e(A.BinOp).op^ = "#") & (e(A.BinOp).left IS A.Ident)
+			& (e(A.BinOp).left(A.Ident).name^ = p.params.Get(0)(T.Param).name^) & (e(A.BinOp).right IS A.NilLit)
+	END RecvNotNilClause;
+
+	PROCEDURE InheritImportedContracts (m: A.Module; loader: ObvStubs.Loader; procs, importedProcs, kinds, globals,
+		importedVars, types, spec: Map; notes: A.List);
+	(* CP: переопределение U_M метода импортного типа (ближайший предок с M — запись заглушки, псевдопроцедура L.T_M с
+		контрактом; formal-module.md, раздел 11). Без своего контракта U_M наследует контракт базы (подтипизация
+		Лисков): предусловие — допущение на входе U_M, постусловие — обязательство на выходе, и вызовы U_M по имени
+		проверяют то же. Со своим контрактом — refines L.T_M: ObvVc.EmitOverride доказывает подтипизацию. Предложения
+		с именами заглушки, кроме параметров (константы, типы, переменные), не переносятся *)
+		VAR im: IMeth; i, j: INTEGER; pd: A.ProcDecl; x: ANYPTR; p, sp: C.ProcInfo; t: T.Type; qn: Str; from, to: A.Names;
+			e: A.Expr; ok: BOOLEAN; req, ens: A.List; b: Builder;
+	BEGIN
+		NEW(im); NEW(im.mi); im.mi.globals := globals; im.mi.importedVars := importedVars; im.mi.types := types;
+		im.procs := procs; im.imported := importedProcs; im.kinds := kinds; im.done := C.NewSet(); im.m := m; im.loader := loader;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); x := procs.Get(pd.name^);
+			IF (pd.method # NIL) & (pd.refines = NIL) & (x # NIL) THEN
+				p := x(C.ProcInfo); im.p := p; t := NIL;
+				IF p.params.len > 0 THEN t := p.params.Get(0)(T.Param).type END;
+				IF (t # NIL) & (t IS T.Pointer) THEN t := t(T.Pointer).target END;
+				qn := NIL;
+				IF (t # NIL) & (t IS T.Record) & (t(T.Record).base # NIL) THEN qn := im.MethodOf(t(T.Record).base, pd.method^) END;
+				IF ~Ok() THEN T.Reset(); qn := NIL END;
+				IF qn # NIL THEN x := importedProcs.Get(qn^) ELSE x := NIL END;
+				IF (x # NIL) & (x(C.ProcInfo).contract # NIL) & (x(C.ProcInfo).params.len = p.params.len)
+					& ((x(C.ProcInfo).contract.requires.len > 0) OR (x(C.ProcInfo).contract.ensures.len > 0)) THEN
+					sp := x(C.ProcInfo);
+					IF (p.contract.ensures.len > 0) OR (p.contract.requires.len > 1)
+						OR (p.contract.requires.len = 1) & ~RecvNotNilClause(p.contract.requires.Get(0)(A.Expr), p) THEN p.refines := qn
+					ELSE
+						from := A.NewNames(); to := A.NewNames();
+						FOR j := 0 TO p.params.len - 1 DO from.Add(sp.params.Get(j)(T.Param).name); to.Add(p.params.Get(j)(T.Param).name) END;
+						req := p.contract.requires.Copy(); ens := A.NewList();	(* приёмник # NIL (CP) остаётся *)
+						FOR j := 0 TO sp.contract.requires.len - 1 DO
+							ok := TRUE; e := SpecCopy(sp.contract.requires.Get(j)(A.Expr), from, to, spec, procs, sp.consts, ok);
+							IF ok THEN A.SetPos(e, p.line, p.col); req.Add(e) END
+						END;
+						FOR j := 0 TO sp.contract.ensures.len - 1 DO
+							ok := TRUE; e := SpecCopy(sp.contract.ensures.Get(j)(A.Expr), from, to, spec, procs, sp.consts, ok);
+							IF ok THEN A.SetPos(e, p.line, p.col); ens.Add(e) END
+						END;
+						b := ObvStr.NewBuilder(); b.AddStr(p.name); b.Add(": contract inherited from "); b.AddStr(qn);
+						IF req.len + ens.len < p.contract.requires.len + sp.contract.requires.len + sp.contract.ensures.len THEN
+							b.Add(" (clauses naming stub constants, types or variables dropped)")
+						END;
+						p.contract.requires := req; p.contract.ensures := ens;
+						notes.Add(T.Box(b.Done()))
+					END
+				END
+			END
+		END
+	END InheritImportedContracts;
+
 	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
 		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
 			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
@@ -2558,6 +2669,10 @@ MODULE ObvSema;
 				IF ~Ok() THEN RETURN END;
 				p.noCallback := p.contract.noCallback
 			END
+		END;
+		IF C.cpDialect THEN
+			InheritImportedContracts(m, loader, procs, importedProcs, impMethods, globals, importedVars, types, spec, notes);
+			IF ~Ok() THEN RETURN END
 		END;
 		FOR i := 0 TO importedProcs.Slots() - 1 DO
 			IF importedProcs.At(i, key, v, x) THEN procs.Put(key^, v) END

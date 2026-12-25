@@ -915,6 +915,7 @@ MODULE ObvCpLower;
 			b := ObvStr.NewBuilder(); b.AddStr(types.Get(k)); b.Char("_"); b.AddStr(names.Get(k)); tm := b.Done();
 			pd := FindProc(m, tm^);
 			IF (pd # NIL) & ~pd.dynSpec THEN
+				pd.method := names.Get(k);
 				sn := SpecName(types.Get(k), names.Get(k));
 				IF ms.specs.Has(sn^) & ~ms.specs.Get(sn^)(A.ProcDecl).autoSpec THEN pd.refines := sn
 				ELSE

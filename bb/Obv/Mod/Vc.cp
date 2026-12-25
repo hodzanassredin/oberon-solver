@@ -8331,11 +8331,12 @@ MODULE ObvVc;
 		old(S.pre) & U_M.post => S.post. Состояние входа — начальное состояние проверки U_M (приёмник уже типа U);
 		после — хавок рамки U_M (её глобальные, куча, VAR-параметры). *)
 		VAR x: ANYPTR; spec, p: C.ProcInfo; asm: Names; pre, specPre, post, postC, specPost: Map; i: INTEGER; prm: T.Param;
-			vals: A.List; val, res: Value; e: A.Expr; term, tag, lenOv: Str; b: Builder; g: Names;
+			vals: A.List; val, res: Value; e: A.Expr; term, tag, lenOv: Str; b: Builder; g: Names; sc: Map;
 	BEGIN
 		p := v.p; x := v.m.procs.Get(p.refines^);
 		IF (x = NIL) OR ~(x IS C.ProcInfo) THEN RETURN END;
 		spec := x(C.ProcInfo);
+		sc := NIL; IF spec.isImported THEN sc := spec.consts END;	(* метод импортного типа: константы заглушки *)
 		IF spec.params.len # p.params.len THEN
 			Fail(Cat("an overriding method must have the parameters of ", spec.name^, "", "", "")^, p.line, p.col); RETURN
 		END;
@@ -8346,8 +8347,11 @@ MODULE ObvVc;
 		FOR i := 0 TO spec.params.len - 1 DO
 			IF vals.Get(i) # NIL THEN specPre.Put(spec.params.Get(i)(T.Param).name^, vals.Get(i)) END
 		END;
+		IF spec.isImported & (vals.len > 0) & (vals.Get(0) # NIL) & (vals.Get(0) IS Scalar) & (vals.Get(0)(Value).type IS T.Pointer) THEN
+			asm.Add(S.Not(S.App("=", vals.Get(0)(Scalar).term, New("0"))))	(* x.M: приёмник не NIL (как RecvNotNil у своих спецификаций) *)
+		END;
 		FOR i := 0 TO spec.contract.requires.len - 1 DO
-			e := spec.contract.requires.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, specPre, asm, SpecCx(NIL, NIL, NIL)), e))
+			e := spec.contract.requires.Get(i)(A.Expr); asm.Add(RequireBool(v.Eval(e, specPre, asm, SpecCx(NIL, NIL, sc)), e))
 		END;
 		IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO p.contract.requires.len - 1 DO
@@ -8388,7 +8392,7 @@ MODULE ObvVc;
 		END;
 		FOR i := 0 TO spec.contract.ensures.len - 1 DO
 			e := spec.contract.ensures.Get(i)(A.Expr);
-			term := RequireBool(v.Eval(e, specPost, asm, SpecCx(specPre, res, NIL)), e);
+			term := RequireBool(v.Eval(e, specPost, asm, SpecCx(specPre, res, sc)), e);
 			b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1); b.Add(" of "); b.AddStr(spec.name);
 			b.Add(" follows from the contract of "); b.AddStr(p.name);
 			v.AddObligation(p.line, p.col, asm, term, b.Done())

@@ -1,0 +1,14 @@
+Safety check of tests/typestate/engine/TsOverride.cp (TsOverride): parameters unconstrained
+  Strict_Count
+    FAIL    tests/typestate/engine/TsOverride.cp:28:2  procedure does not refine the contract of its procedure type or of the method it overrides
+       input: (could not extract concrete values)
+  Load
+    FAIL    tests/typestate/engine/TsOverride.cp:44:4  precondition of callee
+       input: (could not extract concrete values)
+  14 check(s): 12 proved, 2 failed, 0 unknown
+
+  note: View_Internalize: contract inherited from B.Store_Internalize
+  note: View_Count: contract inherited from B.Store_Count
+  note: Neg_Count: contract inherited from B.Store_Count
+Total: 12 proved, 2 failed, 0 unknown
+rc 1
