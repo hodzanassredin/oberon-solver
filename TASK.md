@@ -500,7 +500,7 @@ Oberon-07 + ASSERT/комментарии
           *Осталось:* модель «закрыт» для объектов в куче (`Unpack(p^)`, `object invariant` с флагом closed
           вместо видимых состояний), перенос `<T>Inv` в заглушки (`stubgen`) для клиентов других модулей,
           окна по полю/элементу, синтаксис `(*@ unpack/pack *)` для o7.
-    13.6. **[частично: этап 1] Мини-промежуточный слой** между `Vc.cp` и печатью SMT: assert/assume/havoc/call,
+    13.6. **[частично: этапы 1–2] Мини-промежуточный слой** между `Vc.cp` и печатью SMT: assert/assume/havoc/call,
           как в Boogie, но свой. Упростит фреймы, два диалекта и Lean; поведение ловится goldens.
           Сделано (docs/discussion/ivl.md): модуль `ObvIvl` — дерево команд assume/assert/havoc/choice, вызов
           по контракту `Call` (assert pre, havoc frame, assume post), `WP`, печать; `ObvVc.AddObligation` (все
@@ -509,8 +509,14 @@ Oberon-07 + ASSERT/комментарии
           определений и леммы — как раньше. `verify --dump-ivl` (эталоны `tests/golden/ivl/`, раздел ворот `ivl`),
           `--no-ivl` — прежний путь; `scripts/ivl_agree.sh` — запросы `--smt` байт в байт (196 случаев манифеста
           и CP-корпуса) и счёт вердиктов совпадают. Эталоны не менялись; мера работы `Work` та же.
+          Этап 2: команды `havoc` с происхождением (`havoc [loop L:C]`, `[call P L:C]`, `[imported call P]`,
+          `[indirect call]`, `[method call]`, `[abstract call]`) — новые константы SMT окна (`SmtBuilder.trace`,
+          `ObvVc.HavocBegin/HavocEnd`) из `ExecWhile`/`ExecWhileContractS`, `ExecCall0`, `ExecImportedCall0`,
+          `ExecIndirectCall`, `AbstractCall`, `HavocMethodCall`; вызов по контракту и цикл видны в программе целиком
+          (assert pre/entry, havoc, assume post/inv, choice тела и выхода); `SyncTo` без счёта (`Names.At`) — мера
+          работы и запросы те же; эталоны `tests/golden/ivl` дополнены, прочие не менялись.
           *Осталось* (план — docs/discussion/ivl.md): состояние генератора — курсор в программе вместо `State.asm`
-          (без `Sync`), havoc/call из `Havoc`/`ExecCall`, циклы как команды, WP как бэкенд запросов, Lean из IVL.
+          (без `Sync`; тысячи мест с `asm: Names`), WP как бэкенд запросов (`--ivl-wp`), Lean из IVL.
     13.7. **[сделано] Диагностика кванторов:** `:qid` на всех кванторах (`ObvSmt.Qids` — проход по тексту
           запроса перед z3 и в `--smt`; имена `ax.<f>/k`, `<Мод.Проц.L<строка>>/<вид>/n`, вид — spec,
           objinv, frame, lemma.L, perm; шаблоны сохранены, эталоны `smt` отличаются только `:qid`).

@@ -221,6 +221,13 @@ MODULE ObvAst;
 		RETURN n.a[i]
 	END Get;
 
+	PROCEDURE (n: Names) At* (i: INTEGER): Str, NEW;
+	(** как Get, но вне меры работы ops (служебные проходы, которые не должны менять бюджеты: ObvIvl) *)
+	BEGIN
+		ASSERT((i >= 0) & (i < n.len), 20);
+		RETURN n.a[i]
+	END At;
+
 	PROCEDURE (n: Names) Set* (i: INTEGER; s: Str), NEW;
 	BEGIN
 		ASSERT((i >= 0) & (i < n.len) & (s # NIL), 20);

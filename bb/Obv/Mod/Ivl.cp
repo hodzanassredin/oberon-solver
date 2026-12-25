@@ -20,6 +20,8 @@ MODULE ObvIvl;
 
 	CONST
 		root* = 0; assume* = 1; assert* = 2; havoc* = 3;
+		(** происхождение havoc (Node.what) *)
+		hOther* = 0; hLoop* = 1; hCall* = 2; hImported* = 3; hIndirect* = 4; hMethod* = 5; hAbstract* = 6;
 		minCap = 4;
 		scanKids = 8;	(* продолжение пути ищется среди последних scanKids детей *)
 		sameChars = 4000;	(* равенство термов по тексту — только для коротких (дальше — по указателю) *)
@@ -32,6 +34,8 @@ MODULE ObvIvl;
 			label-: Str;	(** assert *)
 			line-, col-, id-: INTEGER;	(** assert *)
 			vars-: A.Names;	(** havoc *)
+			what-: INTEGER;	(** havoc: hLoop, hCall, ... (line, col — место) *)
+			name-: Str;	(** havoc: вызываемая процедура или NIL *)
 			parent-: Node;
 			nk: INTEGER;
 			kids: POINTER TO ARRAY OF Node
@@ -39,6 +43,7 @@ MODULE ObvIvl;
 		Program* = POINTER TO RECORD
 			root-: Node;
 			asserts-: INTEGER;
+			stamp-: INTEGER;	(** число созданных узлов (окна havoc в ObvVc: менялась ли программа) *)
 			np: INTEGER;
 			path: POINTER TO ARRAY OF Node	(* текущий путь: узлы assume/havoc от корня *)
 		END;
@@ -99,31 +104,39 @@ MODULE ObvIvl;
 		RETURN (i < sameChars) & (a[i] = b[i])
 	END Same;
 
-	PROCEDURE (p: Program) Sync* (asm: A.Names), NEW;
-	(** текущий путь := допущения asm (havoc на совпавшем префиксе сохраняются) *)
+	PROCEDURE (p: Program) SyncTo* (asm: A.Names; upto: INTEGER; count: BOOLEAN), NEW;
+	(** текущий путь := первые upto допущений asm (havoc на совпавшем префиксе сохраняются);
+		count — обращения к asm через Get (мера работы, как у прежнего AddAll), иначе через At *)
 		VAR i, j, k: INTEGER; x: Str; par, last: Node;
 	BEGIN
+		ASSERT((upto >= 0) & (upto <= asm.len), 20);
 		i := 0; j := 0; x := NIL;
 		LOOP
 			IF i = p.np THEN EXIT END;
 			IF p.path[i].kind = havoc THEN INC(i)
-			ELSIF j = asm.len THEN EXIT
+			ELSIF j = upto THEN EXIT
 			ELSE
-				x := asm.Get(j);
+				IF count THEN x := asm.Get(j) ELSE x := asm.At(j) END;
 				IF ~Same(p.path[i].term, x) THEN EXIT END;
 				x := NIL; INC(i); INC(j)
 			END
 		END;
 		p.np := i;
-		WHILE j < asm.len DO
-			IF x = NIL THEN x := asm.Get(j) END;
+		WHILE j < upto DO
+			IF x = NIL THEN IF count THEN x := asm.Get(j) ELSE x := asm.At(j) END END;
 			par := p.Tip();
 			k := par.nk - 1; WHILE (k >= 0) & (k >= par.nk - scanKids) & ~((par.kids[k].kind = assume) & Same(par.kids[k].term, x)) DO DEC(k) END;
 			IF (k >= 0) & (k >= par.nk - scanKids) THEN p.Push(par.kids[k])
-			ELSE last := NewNode(assume, par); last.term := x; p.Push(last)
+			ELSE last := NewNode(assume, par); last.term := x; p.Push(last); INC(p.stamp)
 			END;
 			x := NIL; INC(j)
 		END
+	END SyncTo;
+
+	PROCEDURE (p: Program) Sync* (asm: A.Names), NEW;
+	(** текущий путь := допущения asm (havoc на совпавшем префиксе сохраняются) *)
+	BEGIN
+		p.SyncTo(asm, asm.len, TRUE)
 	END Sync;
 
 	PROCEDURE (p: Program) Assume* (t: Str), NEW;
@@ -131,15 +144,23 @@ MODULE ObvIvl;
 		VAR n: Node;
 	BEGIN
 		ASSERT(t # NIL, 20);
-		n := NewNode(assume, p.Tip()); n.term := t; p.Push(n)
+		n := NewNode(assume, p.Tip()); n.term := t; p.Push(n); INC(p.stamp)
 	END Assume;
 
 	PROCEDURE (p: Program) Havoc* (vars: A.Names), NEW;
 	(** havoc vars в конце текущего пути *)
 		VAR n: Node;
 	BEGIN
-		n := NewNode(havoc, p.Tip()); n.vars := vars; p.Push(n)
+		n := NewNode(havoc, p.Tip()); n.vars := vars; n.what := hOther; p.Push(n); INC(p.stamp)
 	END Havoc;
+
+	PROCEDURE (p: Program) HavocAt* (vars: A.Names; what: INTEGER; name: Str; line, col: INTEGER), NEW;
+	(** havoc vars в конце текущего пути с происхождением (цикл, вызов) для печати *)
+		VAR n: Node;
+	BEGIN
+		n := NewNode(havoc, p.Tip()); n.vars := vars; n.what := what; n.name := name; n.line := line; n.col := col;
+		p.Push(n); INC(p.stamp)
+	END HavocAt;
 
 	PROCEDURE (p: Program) Assert* (goal, label: Str; line, col: INTEGER): Node, NEW;
 	(** assert в конце текущего пути; номер — порядок выдачи *)
@@ -147,7 +168,7 @@ MODULE ObvIvl;
 	BEGIN
 		ASSERT(goal # NIL, 20);
 		n := NewNode(assert, p.Tip()); n.term := goal; n.label := label; n.line := line; n.col := col;
-		INC(p.asserts); n.id := p.asserts;
+		INC(p.asserts); n.id := p.asserts; INC(p.stamp);
 		RETURN n
 	END Assert;
 
@@ -234,7 +255,22 @@ MODULE ObvIvl;
 		Indent(b, d);
 		CASE n.kind OF
 		| assume: b.Add("assume "); b.AddStr(n.term); b.Char(0AX)
-		| havoc: b.Add("havoc"); FOR i := 0 TO n.vars.len - 1 DO b.Char(" "); b.AddStr(n.vars.Get(i)) END; b.Char(0AX)
+		| havoc:
+			b.Add("havoc");
+			IF n.what # hOther THEN
+				b.Add(" [");
+				CASE n.what OF
+				| hLoop: b.Add("loop")
+				| hCall: b.Add("call")
+				| hImported: b.Add("imported call")
+				| hIndirect: b.Add("indirect call")
+				| hMethod: b.Add("method call")
+				| hAbstract: b.Add("abstract call")
+				END;
+				IF n.name # NIL THEN b.Char(" "); b.AddStr(n.name) END;
+				b.Char(" "); b.Int(n.line); b.Char(":"); b.Int(n.col); b.Char("]")
+			END;
+			FOR i := 0 TO n.vars.len - 1 DO b.Char(" "); b.AddStr(n.vars.Get(i)) END; b.Char(0AX)
 		| assert:
 			b.Add("assert #"); b.Int(n.id); b.Char(" "); b.Int(n.line); b.Char(":"); b.Int(n.col); b.Char(" ");
 			b.AddStr(n.label); b.Add(": "); b.AddStr(n.term); b.Char(0AX)

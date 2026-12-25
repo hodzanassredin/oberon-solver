@@ -1,6 +1,7 @@
 procedure Count
   assume (>= v_Count_n 0)
   assert #1 9:5 loop invariant entry: (and (>= 0 0) (<= 0 v_Count_n))
+  havoc [loop 8:3] v_Count_i_loop
   assume (and (>= v_Count_i_loop 0) (<= v_Count_i_loop v_Count_n))
   choice {
     assume (< v_Count_i_loop v_Count_n)

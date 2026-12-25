@@ -797,6 +797,25 @@ MODULE ObvVc;
 		IF v.safety & ~v.noAssume THEN asm.Add(goal) END	(* assert-then-assume: проверка, которая не прошла, — ловушка *)
 	END AddObligation;
 
+	PROCEDURE (v: Verifier) HavocBegin (asm: Names; VAR saved: Names; VAR m, stamp: INTEGER), NEW;
+	(* TASK.md 13.6, этап 2: окно команды havoc — новые константы SMT (Declare) до HavocEnd *)
+	BEGIN
+		saved := v.b.trace; v.b.trace := A.NewNames(); m := asm.len; stamp := v.ivl.stamp
+	END HavocBegin;
+
+	PROCEDURE (v: Verifier) HavocEnd (asm: Names; saved: Names; m, stamp: INTEGER; what: INTEGER; name: Str; line, col: INTEGER), NEW;
+	(* havoc новых констант окна в программу IVL после первых m допущений пути (состояние на HavocBegin); если
+		программа менялась внутри окна (проверки, вложенные окна) — после всех текущих допущений. Мера работы
+		не меняется (ObvIvl.SyncTo без счёта); запросы тоже: havoc в путь допущений не входит *)
+		VAR t: Names;
+	BEGIN
+		t := v.b.trace; v.b.trace := saved;
+		IF ~noIvl & (t.len > 0) THEN
+			IF (v.ivl.stamp # stamp) OR (m > asm.len) THEN m := asm.len END;
+			v.ivl.SyncTo(asm, m, FALSE); v.ivl.HavocAt(t, what, name, line, col)
+		END
+	END HavocEnd;
+
 	PROCEDURE (v: Verifier) AddWrapObligation (line, col: INTEGER; asm: Names; goal, label: Str), NEW;
 	(* находка без трапа (тихий перенос при сужении): значение уже перенесено точно, поэтому цель после
 		проверки не предполагается — следующие доказательства не зависят от того, что переноса не было *)
@@ -2688,7 +2707,7 @@ MODULE ObvVc;
 		line, col: INTEGER): Value, NEW;
 	(* exec_indirect_call: вызов через процедурную переменную — контракт её типа *)
 		VAR st: State; pv, val, res, fresh: Value; vals, fargs, req, ens: A.List; i: INTEGER; f: T.Param; arg, e: A.Expr; consts, preEnv, postEnv,
-			mod: Map; memory: BOOLEAN; names, iv: Names; name, term, lenOv: Str; b: Builder; what: Str;
+			mod: Map; memory: BOOLEAN; names, iv: Names; name, term, lenOv: Str; b: Builder; what: Str; hs: Names; hm, ha: INTEGER;
 	BEGIN
 		st := NewState(env, asm);
 		pv := v.Eval(calleeE, env, asm, Cx(TRUE));
@@ -2736,6 +2755,7 @@ MODULE ObvVc;
 			v.AddObligation(line, col, asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN Dummy() END;
+		v.HavocBegin(asm, hs, hm, ha);
 		mod := C.NewSet(); v.EscapingEffects(mod, memory);
 		(* CP: значение процедурного типа может быть процедурой другого модуля (крючки, обработчики), а та —
 			звать обратно любую процедуру этого модуля: рамка — все свои глобальные, как у импортной без контракта
@@ -2776,6 +2796,7 @@ MODULE ObvVc;
 			res := v.Fresh(pt.ret, Cat(v.p.name^, "_ind_result", "", "", "")^, NIL, NIL);
 			v.AddPointerFacts(res, env, FALSE, asm)
 		END;
+		v.HavocEnd(asm, hs, hm, ha, ObvIvl.hIndirect, pt.name, line, col);
 		FOR i := 0 TO ens.len - 1 DO
 			e := ens.Get(i)(A.Expr);
 			asm.Add(RequireBool(v.Eval(e, postEnv, asm, SpecCx(preEnv, res, consts)), e))
@@ -5373,7 +5394,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecWhile (s: A.While; st: State): A.List, NEW;
 		VAR lc: ObvRoles.LoopContract; err: ObvErrors.Error; i, j: INTEGER; inv: A.Assert; old: Map; term, cond, vh, vf: Str;
 			head, exit, body, fin: State; mod: Map; names: Names; name: Str; x: ANYPTR; finals, res: A.List;
-			vl, vc: INTEGER; sc: Ctx; b: Builder; forHead: A.Expr;
+			vl, vc: INTEGER; sc: Ctx; b: Builder; forHead: A.Expr; hs: Names; hm, ha: INTEGER;
 	BEGIN
 		IF v.safety THEN RETURN v.ExecWhileSafety(s, st, FALSE) END;
 		res := A.NewList(); forHead := v.forHead; v.forHead := NIL;
@@ -5398,10 +5419,12 @@ MODULE ObvVc;
 		head := Clone(st);
 		mod := v.ModifiedVars(lc.body); names := C.SortedKeys(mod);
 		IF ~Ok() THEN RETURN res END;
+		v.HavocBegin(head.asm, hs, hm, ha);
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i); x := head.env.Get(name^);
 			IF x # NIL THEN head.env.Put(name^, v.Havoc(x(Value), v.Hint(name^, "_loop")^)) END
 		END;
+		v.HavocEnd(head.asm, hs, hm, ha, ObvIvl.hLoop, NIL, s.line, s.col);
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i); x := head.env.Get(name^);
 			IF (x # NIL) & (v.m.globals.Has(name^) OR IsParam(v.p, name^)) & ~v.open.Has(name^) THEN v.AssumeInvariantsOfValue(x(Value), head.env, head.asm) END
@@ -5936,10 +5959,11 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) ExecImportedCall0 (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 		VAR st: State; sel, term, lenOv: Str; i: INTEGER; arg: A.Expr; val, fresh, res: Value; root: A.Ident; b: Builder;
-			f: T.Param; vals, fargs: A.List; preEnv, postEnv, full: Map; req: A.Expr;
+			f: T.Param; vals, fargs: A.List; preEnv, postEnv, full: Map; req: A.Expr; hs: Names; hm, ha: INTEGER;
 	BEGIN
 		NEW(st); st.env := env; st.asm := asm;
 		IF callee.opaque THEN
+			v.HavocBegin(asm, hs, hm, ha);
 			b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line);
 			b.Add(" (no stub: signature and effects unknown)");
 			sel := v.b.NewAbstraction(b.Done()^);
@@ -5959,6 +5983,7 @@ MODULE ObvVc;
 			END;
 			asm.Add(sel);
 			v.HavocImportedState(env, callee);
+			v.HavocEnd(asm, hs, hm, ha, ObvIvl.hImported, callee.name, line, col);
 			RETURN NIL
 		END;
 		IF args.len # callee.params.len THEN Fail("wrong number of arguments", line, col); RETURN NIL END;
@@ -5995,6 +6020,7 @@ MODULE ObvVc;
 			v.AddObligation(line, col, asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN NIL END;
+		v.HavocBegin(asm, hs, hm, ha);
 		IF (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0) THEN
 			b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line);
 			b.Add(" (stub without contract)");
@@ -6021,6 +6047,7 @@ MODULE ObvVc;
 			res := v.Fresh(callee.ret, v.Hint(callee.name^, "_result")^, NIL, NIL);
 			v.AddPointerFacts(res, env, FALSE, asm)
 		END;
+		v.HavocEnd(asm, hs, hm, ha, ObvIvl.hImported, callee.name, line, col);
 		IF callee.contract.ensures.len > 0 THEN
 			full := ObvScopes.CopyMap(v.GlobalsWithMemory(env));
 			FOR i := 0 TO callee.params.len - 1 DO
@@ -6041,6 +6068,7 @@ MODULE ObvVc;
 		импортной процедуры без контракта — приёмник и аргументы-обозначения (VAR неизвестен), свои глобальные
 		и импортные переменные, вся куча. ObvSema.NoteMethod даёт ту же рамку вызывающим. *)
 		VAR base, arg: A.Expr; recv, val, fresh: Value; i: INTEGER; root: A.Ident; n: Names; x: ANYPTR; hint: Str; inv: BOOLEAN;
+			hs: Names; hm, ha: INTEGER;
 	BEGIN
 		base := callee(A.Field).base;
 		hint := Cat(v.p.name^, "_post_", callee(A.Field).name^, "", "");
@@ -6054,6 +6082,7 @@ MODULE ObvVc;
 			IF ~(arg IS A.StrLit) THEN val := v.Eval(arg, st.env, st.asm, Cx(TRUE)); IF ~Ok() THEN RETURN END END
 		END;
 		root := RootIdent(base);
+		v.HavocBegin(st.asm, hs, hm, ha);
 		IF (recv IS RecVal) & (root # NIL) & st.env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
 			v.Write(st, base, v.Havoc(recv, hint^), TRUE); IF ~Ok() THEN RETURN END
 		END;
@@ -6077,6 +6106,7 @@ MODULE ObvVc;
 		END;
 		v.HavocHeap(st.env, hint^, FALSE); v.HavocMemory(st.env, "_post_method");
 		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^));
+		v.HavocEnd(st.asm, hs, hm, ha, ObvIvl.hMethod, callee(A.Field).name, line, col);
 		IF inv THEN	(* приёмник-указатель передан значением: переменную-приёмник чужой код не меняет *)
 			IF recv IS RecVal THEN v.AssumeAfterForeign(st, base, args) ELSE v.AssumeAfterForeign(st, NIL, args) END
 		END
@@ -6085,7 +6115,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecCall0 (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 		VAR callee: C.ProcInfo; vals, chains, roots, fargs: A.List; i, j: INTEGER; f: T.Param; val, res, post: Value; root: Str;
 			chain: Names; preG, preEnv, postEnv, oldEnv, postVals: Map; req: A.Expr; term: Str; b: Builder;
-			havoc: Map; names: Names; name: Str; x: ANYPTR; arg: A.Expr; lenOv: Str; rb: T.Name;
+			havoc: Map; names: Names; name: Str; x: ANYPTR; arg: A.Expr; lenOv: Str; rb: T.Name; hs: Names; hm, ha: INTEGER;
 	BEGIN
 		IF ~(calleeE IS A.Ident) THEN Fail("method calls are not supported", calleeE.line, calleeE.col); RETURN END;
 		callee := Sm.ResolveProcName(v.m, calleeE(A.Ident).name, calleeE.line, calleeE.col);
@@ -6143,6 +6173,7 @@ MODULE ObvVc;
 			v.AddObligation(line, col, st.asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN END;
+		v.HavocBegin(st.asm, hs, hm, ha);
 		havoc := C.NewSet(); C.InclKeys(havoc, callee.modified);
 		FOR i := 0 TO callee.params.len - 1 DO
 			IF (roots.Get(i) # NIL) & v.m.globals.Has(roots.Get(i)(T.Name).s^) THEN havoc.Put(roots.Get(i)(T.Name).s^, NIL) END
@@ -6200,6 +6231,7 @@ MODULE ObvVc;
 			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Char("_"); b.AddStr(callee.name); b.Add("_result");
 			res := v.Fresh(callee.ret, b.Done()^, NIL, NIL)
 		END;
+		v.HavocEnd(st.asm, hs, hm, ha, ObvIvl.hCall, callee.name, line, col);
 		FOR i := 0 TO callee.contract.ensures.len - 1 DO
 			req := callee.contract.ensures.Get(i)(A.Expr);
 			st.asm.Add(RequireBool(v.Eval(req, postEnv, st.asm, SpecCx(oldEnv, res, callee.consts)), req))
@@ -6854,7 +6886,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecWhileContractS (s: A.While; st: State; sc: SafeContract): A.List, NEW;
 	(** exec_while_contract режима --safety: инварианты с candidate_key, доказанные Houdini пропускаются *)
 		VAR i, j, count, vl, vc: INTEGER; inv: SafeInv; term, cond, vh, vf, flags: Str; head, exit, body, fin: State; mod: Map;
-			names: Names; name: Str; x: ANYPTR; finals, res: A.List; lbl: Str;
+			names: Names; name: Str; x: ANYPTR; finals, res: A.List; lbl: Str; hs: Names; hm, ha: INTEGER;
 	BEGIN
 		res := A.NewList();
 		FOR i := 0 TO sc.invs.len - 1 DO
@@ -6871,10 +6903,12 @@ MODULE ObvVc;
 		head := Clone(st);
 		mod := v.ModifiedVars(sc.body); names := C.SortedKeys(mod);
 		IF ~Ok() THEN RETURN res END;
+		v.HavocBegin(head.asm, hs, hm, ha);
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i); x := head.env.Get(name^);
 			IF x # NIL THEN head.env.Put(name^, v.Havoc(x(Value), v.Hint(name^, "_loop")^)) END
 		END;
+		v.HavocEnd(head.asm, hs, hm, ha, ObvIvl.hLoop, NIL, s.line, s.col);
 		FOR i := 0 TO sc.invs.len - 1 DO head.asm.Add(v.InvTerm(sc.invs.Get(i)(SafeInv), head.env, head.asm)) END;
 		vh := NIL; vl := s.line; vc := s.col;
 		IF sc.variant # NIL THEN
@@ -7739,6 +7773,7 @@ MODULE ObvVc;
 	(** abstract_call: вызов не встроен — хавок всего, что он может изменить, под селектором абстракции *)
 		VAR child, pre, oldEnv, postEnv: Map; shared, names: Names; i: INTEGER; saved: C.ProcInfo; terms: Names; req: A.Expr;
 			b: Builder; summarised: BOOLEAN; sel, name, lenOv: Str; x: ANYPTR; f: T.Param; val, fresh, res: Value; summary: A.List;
+			hs: Names; hm, ha: INTEGER;
 	BEGIN
 		shared := v.SharedNames(callee);
 		IF callee.contract.requires.len > 0 THEN
@@ -7764,6 +7799,7 @@ MODULE ObvVc;
 		FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN pre.Put(shared.Get(i)^, x) END END;
 		b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line); b.Add(" not inlined (");
 		b.Add(why); b.Char(")");
+		v.HavocBegin(st.asm, hs, hm, ha);
 		IF ~callee.contract.modular THEN sel := v.b.NewAbstraction(b.Done()^); st.asm.Add(sel) END;	(* «calls: contract»: вердикт относительно контракта, не «неизвестно» *)
 		names := C.SortedKeys(callee.modified);
 		FOR i := 0 TO names.len - 1 DO
@@ -7789,6 +7825,7 @@ MODULE ObvVc;
 		IF summarised THEN v.AssumeGlobalInvariant(st) END;
 		res := NIL;
 		IF callee.ret # NIL THEN res := v.Fresh(callee.ret, Cat(v.p.name^, "_", callee.name^, "_result", "")^, NIL, NIL) END;
+		v.HavocEnd(st.asm, hs, hm, ha, ObvIvl.hAbstract, callee.name, line, col);
 		summary := callee.contract.summaryEnsures.Copy();
 		IF callee.contract.inferredEnsures # NIL THEN summary.AddAll(callee.contract.inferredEnsures) END;
 		IF (summary.len > 0) & (callee.parent = NIL) & Ok() THEN

@@ -47,6 +47,7 @@ MODULE ObvSmt;
 			reachFacts*: A.Names;	(** reach_facts: замкнутость входных карт кучи *)
 			abstractions-: A.Names;	(** abstraction_selectors: имена в порядке объявления *)
 			absDesc-: ObvMap.Map;	(** имя -> описание (Box) *)
+			trace*: A.Names;	(** TASK.md 13.6: не NIL — Declare дописывает сюда новые имена (команды havoc IVL) *)
 			counter: INTEGER
 		END;
 
@@ -386,6 +387,7 @@ MODULE ObvSmt;
 			s := ObvStr.NewBuilder(); s.AddStr(base); s.Char("_"); s.Int(b.counter); name := s.Done()
 		END;
 		NEW(box); box.s := ObvStr.New(sort); b.decls.Put(name^, box);
+		IF b.trace # NIL THEN b.trace.Add(name) END;
 		RETURN name
 	END Declare;
 
