@@ -1,0 +1,10 @@
+DEFINITION Views;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  IMPORT Stores, Models;
+  TYPE
+    View = POINTER TO ABSTRACT RECORD ( Stores . Store ) END;
+  PROCEDURE BeginScript ( v : View ; name : Stores . OpName ; OUT script : Stores . Operation );
+  PROCEDURE EndScript ( v : View ; script : Stores . Operation );
+  PROCEDURE BeginModification ( type : INTEGER ; v : View );
+  PROCEDURE EndModification ( type : INTEGER ; v : View );
+END Views.

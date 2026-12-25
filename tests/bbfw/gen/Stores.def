@@ -1,0 +1,14 @@
+DEFINITION Stores;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  IMPORT Files;
+  TYPE
+    OpName = ARRAY 64 OF CHAR;
+    Store = POINTER TO ABSTRACT RECORD END;
+    Operation = POINTER TO ABSTRACT RECORD END;
+    Reader = RECORD rider- : Files . Reader ; cancelled- : BOOLEAN ; readAlien- : BOOLEAN ; END;
+    Writer = RECORD rider- : Files . Writer ; writtenStore- : Store ; END;
+  PROCEDURE Reader_ConnectTo ( VAR rd : Reader ; f : Files . File );
+  PROCEDURE Reader_ReadInt ( VAR rd : Reader ; OUT x : INTEGER );
+  PROCEDURE Writer_ConnectTo ( VAR wr : Writer ; f : Files . File );
+  PROCEDURE Writer_WriteInt ( VAR wr : Writer ; x : INTEGER );
+END Stores.

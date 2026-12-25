@@ -937,6 +937,18 @@ done
 "$OBV" verify tests/cp_real/CryptoBase64.cp --stubs tests/cp_real/stubs --safety --keep-going --certify-lin 2>/dev/null \
 	| grep -E '^Certify-lin:|^Total' >"$T/farkas-base64.txt"
 cmp -s "$G/farkas/CryptoBase64.safety.txt" "$T/farkas-base64.txt" || bad "farkas: --safety --certify-lin tests/cp_real/CryptoBase64.cp differs"
+# --- typestate каркаса BlackBox (TASK.md 16.6 этап 1, docs/findings/bbfw_typestate.md): спецификация заглушек
+# (призрачные счётчики скриптов/модификаций, протокол Stores.Reader/Writer) и проверка баланса в копии клиента;
+# уменьшенный самодостаточный тест без active_bb ------------------------------------------------------------------
+section "bbfw-typestate"
+B=tests/golden/bbfw
+# specstubs.py / instrument.py (Python) сгенерировали tests/golden/bbfw/spec и BbfwClient.cp; ворота их не запускают
+"$OBV" verify "$B/BbfwClient.cp" --dialect cp --stubs "$B/spec" --safety --keep-going >"$T/bbfw-out.txt" 2>&1; echo "$?" >>"$T/bbfw-out.txt"
+cmp -s "$B/BbfwClient.txt" "$T/bbfw-out.txt" || bad "bbfw-typestate: verify BbfwClient differs"
+grep -q "^Total: 38 proved, 8 failed, 2 unknown" "$T/bbfw-out.txt" || bad "bbfw-typestate: expected 38 proved, 8 failed, 2 unknown"
+for p in Balanced Nested BranchBegin ReadConnected WriteConnected; do
+	awk -v p="  $p" '$0==p{f=1;next} /^  [A-Z]/{f=0} f&&/FAIL|UNKNOWN/{print}' "$T/bbfw-out.txt" | grep -q . && bad "bbfw-typestate: $p not proved"
+done
 echo "done"
 
 # --- команды CLI ----------------------------------------------------------------

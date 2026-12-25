@@ -1,0 +1,17 @@
+DEFINITION Models;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  IMPORT Stores;
+  TYPE
+    Model = POINTER TO ABSTRACT RECORD ( Stores . Store ) obvScripts- : INTEGER ; obvMods- : INTEGER ; END; (* bbfw typestate spec, scripts/bbfw/specstubs.py *)
+  PROCEDURE BeginScript ( m : Model ; name : ARRAY OF CHAR ; OUT script : Stores . Operation );
+    (*@ ensures: (m = NIL) OR ((m.obvScripts = old(m.obvScripts) + 1) & (m.obvScripts > 0) & (m.obvMods = old(m.obvMods))) *)
+  PROCEDURE Do ( m : Model ; name : ARRAY OF CHAR ; op : Stores . Operation );
+  PROCEDURE EndScript ( m : Model ; script : Stores . Operation );
+    (*@ requires: (m = NIL) OR (m.obvScripts > 0) *)
+    (*@ ensures: (m = NIL) OR ((m.obvScripts = old(m.obvScripts) - 1) & (m.obvMods = old(m.obvMods))) *)
+  PROCEDURE BeginModification ( type : INTEGER ; m : Model );
+    (*@ ensures: (m = NIL) OR ((m.obvMods = old(m.obvMods) + 1) & (m.obvMods > 0) & (m.obvScripts = old(m.obvScripts))) *)
+  PROCEDURE EndModification ( type : INTEGER ; m : Model );
+    (*@ requires: (m = NIL) OR (m.obvMods > 0) *)
+    (*@ ensures: (m = NIL) OR ((m.obvMods = old(m.obvMods) - 1) & (m.obvScripts = old(m.obvScripts))) *)
+END Models.

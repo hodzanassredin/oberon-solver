@@ -1,0 +1,7 @@
+DEFINITION Files;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  TYPE
+    File = POINTER TO ABSTRACT RECORD END;
+    Reader = POINTER TO ABSTRACT RECORD END;
+    Writer = POINTER TO ABSTRACT RECORD END;
+END Files.

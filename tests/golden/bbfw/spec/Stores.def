@@ -1,0 +1,21 @@
+DEFINITION Stores;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  IMPORT Files;
+  (* bbfw typestate spec, scripts/bbfw/specstubs.py *)
+  TYPE
+    OpName = ARRAY 64 OF CHAR;
+    Store = POINTER TO ABSTRACT RECORD END;
+    Operation = POINTER TO ABSTRACT RECORD END;
+    Reader = RECORD rider- : Files . Reader ; cancelled- : BOOLEAN ; readAlien- : BOOLEAN ; END;
+    Writer = RECORD rider- : Files . Writer ; writtenStore- : Store ; END;
+  PROCEDURE Reader_ConnectTo ( VAR rd : Reader ; f : Files . File );
+    (*@ ensures: (rd.rider # NIL) = (f # NIL) *)
+  PROCEDURE Reader_ReadInt ( VAR rd : Reader ; OUT x : INTEGER );
+    (*@ requires: rd.rider # NIL *)
+    (*@ ensures: rd.rider # NIL *)
+  PROCEDURE Writer_ConnectTo ( VAR wr : Writer ; f : Files . File );
+    (*@ ensures: (wr.rider # NIL) = (f # NIL) *)
+  PROCEDURE Writer_WriteInt ( VAR wr : Writer ; x : INTEGER );
+    (*@ requires: wr.rider # NIL *)
+    (*@ ensures: wr.rider # NIL *)
+END Stores.

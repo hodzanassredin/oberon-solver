@@ -1,0 +1,33 @@
+Safety check of tests/golden/bbfw/BbfwClient.cp (BbfwClient): parameters unconstrained
+  CallInside
+    UNKNOWN tests/golden/bbfw/BbfwClient.cp:22:3  precondition of callee
+       reason: counterexample found only through an over-approximation (call of Models.Do at line 21 (stub without contract)); it may be spurious
+    UNKNOWN tests/golden/bbfw/BbfwClient.cp:23:4  ASSERT may fail
+       reason: counterexample found only through an over-approximation (call of Models.Do at line 21 (stub without contract)); it may be spurious
+  EarlyReturn
+    FAIL    tests/golden/bbfw/BbfwClient.cp:44:15  ASSERT may fail
+       input: (could not extract concrete values)
+  OneBranchEnd
+    FAIL    tests/golden/bbfw/BbfwClient.cp:52:4  ASSERT may fail
+       input: (could not extract concrete values)
+  LoneEnd
+    FAIL    tests/golden/bbfw/BbfwClient.cp:56:3  precondition of callee
+       input: (could not extract concrete values)
+  OtherModel
+    FAIL    tests/golden/bbfw/BbfwClient.cp:63:3  precondition of callee
+       input: (could not extract concrete values)
+    FAIL    tests/golden/bbfw/BbfwClient.cp:64:4  ASSERT may fail
+       input: (could not extract concrete values)
+  ReadUnconnected
+    FAIL    tests/golden/bbfw/BbfwClient.cp:74:5  precondition of callee
+       input: rd = {rider: NIL, cancelled: FALSE, readAlien: FALSE}; x = 0
+  ReadAfterClose
+    FAIL    tests/golden/bbfw/BbfwClient.cp:80:57  precondition of callee
+       input: (could not extract concrete values)
+  ViewEarly
+    FAIL    tests/golden/bbfw/BbfwClient.cp:93:15  ASSERT may fail
+       input: (could not extract concrete values)
+  48 check(s): 38 proved, 8 failed, 2 unknown
+
+Total: 38 proved, 8 failed, 2 unknown
+1

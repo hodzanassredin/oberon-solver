@@ -1,0 +1,11 @@
+DEFINITION Models;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  IMPORT Stores;
+  TYPE
+    Model = POINTER TO ABSTRACT RECORD ( Stores . Store ) END;
+  PROCEDURE BeginScript ( m : Model ; name : Stores . OpName ; OUT script : Stores . Operation );
+  PROCEDURE Do ( m : Model ; name : Stores . OpName ; op : Stores . Operation );
+  PROCEDURE EndScript ( m : Model ; script : Stores . Operation );
+  PROCEDURE BeginModification ( type : INTEGER ; m : Model );
+  PROCEDURE EndModification ( type : INTEGER ; m : Model );
+END Models.
