@@ -1426,6 +1426,8 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) AssertInvariantsOfValue (val: Value; env: Map; asm: Names; line, col: INTEGER;
 		assume: BOOLEAN), NEW;
 	PROCEDURE^ (v: Verifier) AssumeInvariantsOfValue (val: Value; env: Map; asm: Names), NEW;
+	PROCEDURE^ NilLocalFacts (val: Value; inRec: BOOLEAN; asm: Names);
+	PROCEDURE^ (v: Verifier) FlagGuard (cond: A.Expr; st: State): Str, NEW;
 	PROCEDURE^ (v: Verifier) HavocMemory (env: Map; IN suffix: ARRAY OF CHAR), NEW;
 	PROCEDURE^ (v: Verifier) AddMemory (out: Map), NEW;
 	PROCEDURE^ (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
@@ -8016,7 +8018,8 @@ MODULE ObvVc;
 		lnames := C.Keys(callee.locals);
 		FOR i := 0 TO lnames.len - 1 DO
 			lv := callee.locals.Get(lnames.Get(i)^)(C.VarInfo);
-			child.Put(lnames.Get(i)^, v.Fresh(lv.type, Cat(callee.name^, "_", lnames.Get(i)^, "", "")^, NIL, NIL))
+			child.Put(lnames.Get(i)^, v.Fresh(lv.type, Cat(callee.name^, "_", lnames.Get(i)^, "", "")^, NIL, NIL));
+			IF cpDialect THEN NilLocalFacts(Get(child, lnames.Get(i)^), FALSE, base) END
 		END;
 		state := NewState(child, CopyNames(base));
 		IF (callee.parent = NIL) & HasSummaryInvariants(v.m) THEN
@@ -8195,6 +8198,37 @@ MODULE ObvVc;
 		END
 	END ZeroFacts;
 
+	PROCEDURE ElemOf (t: T.Type): T.Type;
+	BEGIN
+		WHILE t IS T.Array DO t := t(T.Array).elem END;
+		RETURN t
+	END ElemOf;
+
+	PROCEDURE NilLocalFacts (val: Value; inRec: BOOLEAN; asm: Names);
+	(* --dialect cp: указатели и процедурные переменные в локальных переменных — NIL до тела процедуры (отчёт CP,
+		10.1: «Local variables whose types are pointer types or procedure types are initialized to NIL»; BlackBox
+		DevCPC486/DevCPCamd64 AllocAndInitPtrs1/FindPtrs при ptrinit: и внутри записей и массивов записей; массив
+		процедурных значений вне записи — нет) *)
+		VAR fl: A.List; i: INTEGER; x: ANYPTR; et: T.Type;
+	BEGIN
+		IF (val IS ArrVal) & (val(ArrVal).cols # NIL) THEN
+			fl := Fields(InnermostRecord(val.type));
+			FOR i := 0 TO fl.len - 1 DO
+				x := val(ArrVal).cols.Get(fl.Get(i)(T.Field).name^); IF x # NIL THEN NilLocalFacts(x(Value), TRUE, asm) END
+			END
+		ELSIF val IS ArrVal THEN
+			et := ElemOf(val.type);
+			IF (et IS T.Pointer) OR inRec & (et IS T.Proc) THEN asm.Add(S.App("=", TermOf(val), ZeroOf(val.type))) END
+		ELSIF val IS Scalar THEN
+			IF (val.type IS T.Pointer) OR (val.type IS T.Proc) THEN asm.Add(S.App("=", TermOf(val), New("0"))) END
+		ELSIF val IS RecVal THEN
+			fl := Fields(val.type(T.Record));
+			FOR i := 0 TO fl.len - 1 DO
+				x := val(RecVal).fields.Get(fl.Get(i)(T.Field).name^); IF x # NIL THEN NilLocalFacts(x(Value), TRUE, asm) END
+			END
+		END
+	END NilLocalFacts;
+
 	PROCEDURE (v: Verifier) AddInput (name: Str; t: T.Type; val: Value; byVar, isParam: BOOLEAN), NEW;
 		VAR in: Input;
 	BEGIN
@@ -8256,7 +8290,8 @@ MODULE ObvVc;
 		END;
 		n := C.Keys(v.p.locals);
 		FOR i := 0 TO n.len - 1 DO
-			env.Put(n.Get(i)^, v.Fresh(v.p.locals.Get(n.Get(i)^)(C.VarInfo).type, v.Hint(n.Get(i)^, "")^, NIL, NIL))
+			env.Put(n.Get(i)^, v.Fresh(v.p.locals.Get(n.Get(i)^)(C.VarInfo).type, v.Hint(n.Get(i)^, "")^, NIL, NIL));
+			IF cpDialect & ~v.p.isModuleBody THEN NilLocalFacts(Get(env, n.Get(i)^), FALSE, asm) END
 		END;
 		NEW(mv); b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_memory");
 		mv.term := v.b.Declare(b.Done()^, "(Array Int Int)"); env.Put(memoryVar, mv);

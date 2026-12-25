@@ -1,0 +1,81 @@
+{
+ "file": "tests/typestate/engine/TsNilLocals.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "PtrNil",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "ProcNil",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "FieldNil",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "ArrayNil",
+   "status": "proved",
+   "line": 32,
+   "col": 39,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ArrayNil",
+   "status": "proved",
+   "line": 32,
+   "col": 54,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ArrayNil",
+   "status": "proved",
+   "line": 32,
+   "col": 71,
+   "label": "array bounds"
+  },
+  {
+   "proc": "ArrayNil",
+   "status": "proved",
+   "line": 32,
+   "col": 30,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "IntUndefined",
+   "status": "failed",
+   "line": 38,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "FieldUndefined",
+   "status": "failed",
+   "line": 44,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Reassigned",
+   "status": "failed",
+   "line": 51,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1

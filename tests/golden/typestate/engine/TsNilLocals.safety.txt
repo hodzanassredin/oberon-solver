@@ -1,0 +1,14 @@
+Safety check of tests/typestate/engine/TsNilLocals.cp (TsNilLocals): parameters unconstrained
+  IntUndefined
+    FAIL    tests/typestate/engine/TsNilLocals.cp:38:3  ASSERT may fail
+       input: (no inputs)
+  FieldUndefined
+    FAIL    tests/typestate/engine/TsNilLocals.cp:44:3  ASSERT may fail
+       input: (no inputs)
+  Reassigned
+    FAIL    tests/typestate/engine/TsNilLocals.cp:51:3  ASSERT may fail
+       input: (could not extract concrete values)
+  10 check(s): 7 proved, 3 failed, 0 unknown
+
+Total: 7 proved, 3 failed, 0 unknown
+rc 1
