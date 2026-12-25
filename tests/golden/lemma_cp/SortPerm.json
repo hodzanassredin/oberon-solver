@@ -1,0 +1,241 @@
+{
+ "file": "examples/formal/SortPerm.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 69,
+   "col": 31,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 70,
+   "col": 22,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 71,
+   "col": 40,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 72,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 77,
+   "col": 43,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 78,
+   "col": 23,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 79,
+   "col": 23,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 80,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 75,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 75,
+   "col": 33,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 81,
+   "col": 6,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 84,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 84,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 84,
+   "col": 17,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 85,
+   "col": 26,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 86,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 87,
+   "col": 26,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 77,
+   "col": 43,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 78,
+   "col": 23,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 79,
+   "col": 23,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 80,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 81,
+   "col": 6,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 69,
+   "col": 31,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 70,
+   "col": 22,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 71,
+   "col": 40,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 72,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 93,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Sort",
+   "status": "unknown",
+   "line": 94,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 24,
+   "col": 90,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 24,
+   "col": 90,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 24,
+   "col": 116,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 24,
+   "col": 116,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "CountUpd",
+   "status": "unknown",
+   "line": 34,
+   "col": 1,
+   "label": "lemma"
+  }
+ ],
+ "errors": []
+}

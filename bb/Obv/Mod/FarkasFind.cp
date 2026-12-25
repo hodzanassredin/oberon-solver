@@ -19,7 +19,7 @@ MODULE ObvFarkasFind;
 		Bools = POINTER TO ARRAY OF BOOLEAN;
 
 	VAR
-		calls, work: INTEGER;
+		calls, work, limCalls, limDepth, limWork: INTEGER;
 
 	PROCEDURE NewVec (n: INTEGER): Vec;
 		VAR v: Vec;
@@ -96,7 +96,7 @@ MODULE ObvFarkasFind;
 		END;
 		NEW(pos, nv + 1); NEW(neg, nv + 1);
 		LOOP
-			IF F.ovf OR (rows.len > maxRows) OR (work > maxWork) THEN F.ovf := FALSE; RETURN NIL END;
+			IF F.ovf OR (rows.len > maxRows) OR (work > limWork) THEN F.ovf := FALSE; RETURN NIL END;
 			nr := A.NewList(); e := NIL;
 			FOR i := 0 TO rows.len - 1 DO
 				r := rows.Get(i)(Row);
@@ -154,9 +154,9 @@ MODULE ObvFarkasFind;
 	PROCEDURE Search (ctx: F.Context; done: Bools; depth: INTEGER): F.Cert;
 		VAR c, k: F.Cert; j, i, t: INTEGER; d: Bools;
 	BEGIN
-		INC(calls); IF calls > maxCalls THEN RETURN NIL END;
+		INC(calls); IF calls > limCalls THEN RETURN NIL END;
 		c := FM(ctx); IF c # NIL THEN RETURN c END;
-		IF depth >= maxDepth THEN RETURN NIL END;
+		IF depth >= limDepth THEN RETURN NIL END;
 		j := ctx.disj.len - 1; WHILE (j >= 0) & (j < LEN(done^)) & done[j] DO DEC(j) END;
 		IF j < 0 THEN RETURN NIL END;
 		c := F.NewSplit(j);
@@ -175,9 +175,17 @@ MODULE ObvFarkasFind;
 	(** сертификат несовместности или NIL *)
 		VAR d: Bools;
 	BEGIN
-		calls := 0; work := 0; NEW(d, 1); d[0] := FALSE;
+		calls := 0; work := 0; limCalls := maxCalls; limDepth := maxDepth; limWork := maxWork; NEW(d, 1); d[0] := FALSE;
 		RETURN Search(ctx, d, 0)
 	END Find;
+
+	PROCEDURE FindLimited* (ctx: F.Context; maxC, maxD: INTEGER): F.Cert;
+	(** как Find, с другими пределами числа вызовов и глубины дерева случаев (леммы ядра CP, 14.4) *)
+		VAR d: Bools;
+	BEGIN
+		calls := 0; work := 0; limCalls := maxC; limDepth := maxD; limWork := 20 * maxWork; NEW(d, 1); d[0] := FALSE;
+		RETURN Search(ctx, d, 0)
+	END FindLimited;
 
 	PROCEDURE Certify* (script: ObvStr.Str): BOOLEAN;
 	(** найти сертификат для запроса и проверить его независимо (новый контекст ObvFarkas) *)

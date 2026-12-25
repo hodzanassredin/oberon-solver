@@ -23,7 +23,7 @@ MODULE ObvCli;
 
 	IMPORT DevCommanders, TextModels, ObvFormal, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
-		ObvAgent, ObvCertify, ObvFarkasFind, ObvSemCore, ObvCpLower, ObvLean;
+		ObvAgent, ObvCertify, ObvFarkasFind, ObvSemCore, ObvCpLower, ObvLean, ObvLemmaProve;
 
 	CONST
 		exitSkipped* = 4;	(* всё доказано, но процедуры пропущены (без --allow-skipped) *)
@@ -39,6 +39,7 @@ MODULE ObvCli;
 		linProved, linChecked: INTEGER;
 		certifier: ObvCertify.Certifier;	(* --certify (bin/obv передаёт --cvc5, --carcara, --certify-dir), NIL — нет *)
 		showReasons: BOOLEAN;	(* --reasons: поле reason у обязательств (сверка с движком Python, M7) *)
+		kernelCpOn: BOOLEAN;	(* 14.4: леммы сначала ядром CP (ObvLemmaKernel); --no-kernel-cp — выключить *)
 		leanOn: BOOLEAN;	(* 10.1: леммы доказываются и Lean (нет --no-lean, lean найден) *)
 		leanCache: ObvStr.Str;	(* --lean-cache FILE, NIL — без кэша *)
 		leanTimeoutMs: INTEGER;	(* --lean-timeout-ms *)
@@ -373,15 +374,30 @@ MODULE ObvCli;
 	END SolveWithEngine;
 
 	PROCEDURE SolveLemma (rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver);
-	(* 10.1: лемма — Z3 (контрпример — FAIL), иначе ядро Lean; с клаузой lean: сначала Lean (индукция Z3 не по силам) *)
-		VAR st: INTEGER; reason, used, msg: ObvStr.Str; leanFirst, ok: BOOLEAN;
+	(* 10.1/14.4: лемма — Z3 (контрпример — FAIL), затем ядро CP (ObvLemmaKernel, без доверия к Lean), иначе ядро Lean;
+		с клаузой lean: ядро CP и Lean — до Z3 (индукция Z3 не по силам) *)
+		VAR st: INTEGER; reason, used, msg, kmsg, kmethod: ObvStr.Str; leanFirst, ok: BOOLEAN;
+
+		PROCEDURE KernelCp (): BOOLEAN;
+		BEGIN
+			IF ~kernelCpOn OR (kmsg # NIL) THEN RETURN FALSE END;
+			IF ObvLemmaProve.Prove(rep.builder, o.goal, kmethod, kmsg) THEN
+				o.SetResult(ObvSmt.proved, FALSE, ObvFol.Cat("kernel-cp: ", kmethod^, "", "")); o.SetProver(ObvStr.New("kernel-cp"));
+				RETURN TRUE
+			END;
+			RETURN FALSE
+		END KernelCp;
+
 	BEGIN
+		kmsg := NIL;
 		leanFirst := leanOn & (rep.lemma.script # NIL);
 		IF leanFirst THEN
+			IF KernelCp() THEN RETURN END;
 			ok := ObvLean.Prove(rep.builder, o.goal, rep.lemma.name^, rep.lemma.script, agentCmd, leanCache, leanTimeoutMs, agentTimeoutMs, used, msg);
 			IF ok THEN o.SetResult(ObvSmt.proved, FALSE, ObvFol.Cat("lean: ", msg^, "", "")); o.SetProver(ObvStr.New("lean")); RETURN END
 		END;
 		st := Direct(rep, o, solver, reason);
+		IF (st = ObvSmt.unknown) & KernelCp() THEN RETURN END;
 		IF (st # ObvSmt.unknown) OR ~leanOn THEN
 			IF (st = ObvSmt.unknown) & ~leanOn THEN reason := Joined(reason, ObvStr.New("lean is not available (needed for induction lemmas)")) END;
 			IF (st = ObvSmt.unknown) & leanFirst THEN reason := Joined(reason, ObvFol.Cat("lean: ", msg^, "", "")) END;
@@ -907,7 +923,7 @@ MODULE ObvCli;
 		ObvSmt.unfoldDepth := 4;	(* TASK.md 13.8: --unfold-depth *)
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		allowSkipped := FALSE; agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
-		ObvLean.InitPath; leanOn := ObvLean.Available(); leanCache := NIL; leanTimeoutMs := 120000;
+		ObvLean.InitPath; leanOn := ObvLean.Available(); kernelCpOn := TRUE; leanCache := NIL; leanTimeoutMs := 120000;
 		certLin := FALSE; linProved := 0; linChecked := 0;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; rare := ""; SetDialect(FALSE);
 		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
@@ -935,6 +951,7 @@ MODULE ObvCli;
 				Token(par, i, tok); IF ~Nat(tok, k) OR (k <= 0) THEN ObvRun.SetStatus(2); RETURN END; agentTimeoutMs := k
 			ELSIF tok = "--reasons" THEN showReasons := TRUE
 			ELSIF tok = "--no-lean" THEN leanOn := FALSE
+			ELSIF tok = "--no-kernel-cp" THEN kernelCpOn := FALSE
 			ELSIF tok = "--lean-cache" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; leanCache := ObvStr.New(tok)
 			ELSIF tok = "--lean-timeout-ms" THEN Token(par, i, tok); IF ~Nat(tok, k) OR (k <= 0) THEN ObvRun.SetStatus(2); RETURN END; leanTimeoutMs := k
 			ELSIF tok = "--budget" THEN Token(par, i, tok); IF ~Nat(tok, budget) THEN ObvRun.SetStatus(2); RETURN END

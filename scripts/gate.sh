@@ -325,8 +325,9 @@ fi
 # --- lean (TASK.md 10.1, ADR 0013): леммы ядром Lean 4 ------------------------------
 section "lean"
 # без lean: лемма и всё, что на неё опирается, — не PROVED (проверяется всегда)
-"$OBV" verify examples/lean/count_lemma.obn --no-lean >"$T/nolean.json" 2>/dev/null; rc=$?
-[ $rc -eq 1 ] || bad "lean: --no-lean exit $rc != 1"
+# (и без ядра CP для лемм, TASK.md 14.4: оно доказало бы CountRange без Lean — раздел "lemma kernel-cp")
+"$OBV" verify examples/lean/count_lemma.obn --no-lean --no-kernel-cp >"$T/nolean.json" 2>/dev/null; rc=$?
+[ $rc -eq 1 ] || bad "lean: --no-lean --no-kernel-cp exit $rc != 1"
 grep -q '"prover"' "$T/nolean.json" && bad "lean: --no-lean reports a Lean verdict"
 LEANBIN="${OBV_LEAN:-}"
 if [ -z "$LEANBIN" ]; then
@@ -338,7 +339,7 @@ if [ -n "$LEANBIN" ]; then
 	mkdir -p "$T/lean"; lcmds=()
 	for f in examples/lean/*.obn; do
 		stem="$(basename "$f" .obn)"
-		"$OBV" verify "$f" >"$T/lean/$stem.json" 2>/dev/null
+		"$OBV" verify "$f" --no-kernel-cp >"$T/lean/$stem.json" 2>/dev/null	# ядро Lean, не ядро CP (14.4)
 		lcmds+=("Obv_devGolden.Match json lean:$stem $G/lean/$stem.json $T/lean/$stem.json")
 	done
 	"$OBV" run "${lcmds[@]}" >"$T/lean-match.log" 2>&1
@@ -355,15 +356,38 @@ cat >/dev/null
 printf '{"lean": "%s"}\n' "\$(cat '$T/tac.txt')"
 AGENT
 	chmod +x "$T/agent.sh"
-	"$OBV" verify "$T/agent.obn" --reasons --agent-cmd "$T/agent.sh" --lean-cache "$T/lean-cache.json" >"$T/agent1.json" 2>/dev/null
+	"$OBV" verify "$T/agent.obn" --reasons --no-kernel-cp --agent-cmd "$T/agent.sh" --lean-cache "$T/lean-cache.json" >"$T/agent1.json" 2>/dev/null
 	grep -q '"reason": "lean: agent"' "$T/agent1.json" || bad "lean: agent proposal not accepted"
 	grep -q '"versions"' "$T/lean-cache.json" 2>/dev/null && grep -q '"lean": "Lean' "$T/lean-cache.json" || bad "lean: cache without Lean version"
-	"$OBV" verify "$T/agent.obn" --reasons --lean-cache "$T/lean-cache.json" >"$T/agent2.json" 2>/dev/null; rc=$?
+	"$OBV" verify "$T/agent.obn" --reasons --no-kernel-cp --lean-cache "$T/lean-cache.json" >"$T/agent2.json" 2>/dev/null; rc=$?
 	grep -q '"reason": "lean: lemma cache"' "$T/agent2.json" && [ $rc -eq 0 ] || bad "lean: cached lemma not reused (rc $rc)"
 	echo "agent + cache: ok"
 else
 	echo "SKIP lean: lean is not installed (elan: ~/.elan/bin/lean)"
 fi
+
+# --- леммы ядром CP без доверия к Lean (TASK.md 14.4): ObvLemmaKernel + ObvLemmaProve ----------
+section "lemma kernel-cp"
+# корпус лемм без Lean (OBV_LEAN=none): вердикты и "prover": "kernel-cp" — эталоны tests/golden/lemma_cp
+mkdir -p "$T/lemma_cp"; kcmds=(); kcp=0; klem=0
+for f in examples/lean/*.obn tests/wirth_ads/SearchSpec.obn examples/formal/FormalPure.obn examples/formal/SortPerm.cp; do
+	stem="$(basename "$f")"; stem="${stem%.*}"
+	OBV_LEAN=none "$OBV" verify "$f" >"$T/lemma_cp/$stem.json" 2>/dev/null
+	kcmds+=("Obv_devGolden.Match json lemma_cp:$stem $G/lemma_cp/$stem.json $T/lemma_cp/$stem.json")
+	kcp=$((kcp + $(grep -c '"prover": "kernel-cp"' "$T/lemma_cp/$stem.json")))
+	klem=$((klem + $(grep -c '"label": "lemma"' "$T/lemma_cp/$stem.json")))
+done
+"$OBV" run "${kcmds[@]}" >"$T/lemma-cp-match.log" 2>&1
+grep -c '^ok ' "$T/lemma-cp-match.log" | sed 's/$/ match/'
+if grep '^DIFF ' "$T/lemma-cp-match.log"; then fail=1; fi
+[ "$(grep -c '^ok \|^DIFF ' "$T/lemma-cp-match.log")" -eq "${#kcmds[@]}" ] || bad "lemma kernel-cp: Obv_devGolden.Match results"
+echo "kernel-cp: $kcp of $klem corpus lemma obligations"
+[ "$kcp" -ge 5 ] || bad "lemma kernel-cp: only $kcp lemmas closed by the CP kernel (expected >= 5)"
+# ложная лемма не доказывается ядром CP (контрпример Z3 — FAIL); без ядра CP и Lean — не PROVED
+grep -q '"prover": "kernel-cp"' "$T/lemma_cp/count_lemma_bad.json" && bad "lemma kernel-cp: false lemma proved"
+OBV_LEAN=none "$OBV" verify examples/lean/count_lemma.obn --reasons >"$T/kcp-reasons.json" 2>/dev/null; rc=$?
+[ $rc -eq 0 ] && grep -q '"reason": "kernel-cp: induction on the measure of sf_CountR"' "$T/kcp-reasons.json" \
+	|| bad "lemma kernel-cp: count_lemma without Lean (rc $rc)"
 
 # --- конец FOR (TASK.md 10.9): o7 (отчёт 9.8, ORP) вычисляет его на каждой итерации, CP (отчёт 9.8, DevCPP) — один раз;
 # модель — один раз, поэтому в o7 тело не должно менять конец (иначе отказ); в CP изменение допустимо

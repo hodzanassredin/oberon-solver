@@ -19,7 +19,8 @@
 #       [--qi-trace DIR [--qi-match S]]            # кванторы (TASK.md 13.7, docs/qi_profile.md): запросы обязательств Mod.Proc.L<строка> с S —
 #                                                  # отдельный прогон z3 trace/smt.qi.profile/-st в DIR; сводка — scripts/qi_profile.sh
 #       [--bitvec[=W]] [--certify [--certify-out DIR]] [--certify-lin] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
-#       [--no-lean] [--lean-cache F] [--lean-timeout-ms N]   # леммы (lemma:) — ядро Lean 4 (TASK.md 10.1, ADR 0013)
+#       [--no-lean] [--no-kernel-cp] [--lean-cache F] [--lean-timeout-ms N]   # леммы (lemma:) — ядро Lean 4 (TASK.md 10.1, ADR 0013)
+#       (--no-kernel-cp: леммы без ядра CP ObvLemmaKernel, TASK.md 14.4)
 #       [--dump-ivl] [--no-ivl]                    # TASK.md 13.6: программы IVL процедур без решателя; прежний путь допущений (сверка)
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
 #                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
@@ -147,7 +148,7 @@ case "$cmd" in
 			case "$1" in
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
-				--check-overflow|--smt|--dump-ivl|--no-ivl|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--certify-lin) flags="$flags $1"; shift;;
+				--check-overflow|--smt|--dump-ivl|--no-ivl|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin) flags="$flags $1"; shift;;
 				--lean-cache)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

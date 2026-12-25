@@ -5,7 +5,7 @@ MODULE Obv_devMain;
 		UnitRunner.Run Obv_dev quit
 	(так делает bin/obv test). *)
 
-	IMPORT Meta, UnitAssert, Obv_devBuf, Obv_devMap, Obv_devProc, Obv_devJson, Obv_devFront, Obv_devSema, Obv_devVc, Obv_devProof, Obv_devFarkas;
+	IMPORT Meta, UnitAssert, Obv_devBuf, Obv_devMap, Obv_devProc, Obv_devJson, Obv_devFront, Obv_devSema, Obv_devVc, Obv_devProof, Obv_devFarkas, Obv_devLemma;
 
 	PROCEDURE Load*;
 	END Load;
