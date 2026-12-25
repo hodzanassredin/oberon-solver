@@ -1,0 +1,43 @@
+MODULE SmToken;
+(* System state machine in Oberon-07 (TASK.md 16.3): the token of SmToken.cp. The environment step Dup
+   duplicates a message in flight: FAIL "global invariant #1 (exit of Dup)"; the other steps are proved. *)
+IMPORT Formal;
+VAR hasA*, hasB*, netAB*, netBA*: INTEGER;
+
+PROCEDURE SendA*;
+BEGIN
+  IF Formal.check THEN Formal.Step; Formal.Requires(hasA = 1) END;
+  hasA := 0; INC(netAB)
+END SendA;
+
+PROCEDURE RecvB*;
+BEGIN
+  IF Formal.check THEN Formal.Step; Formal.Requires(netAB > 0) END;
+  DEC(netAB); hasB := 1
+END RecvB;
+
+PROCEDURE SendB*;
+BEGIN
+  IF Formal.check THEN Formal.Step; Formal.Requires(hasB = 1) END;
+  hasB := 0; INC(netBA)
+END SendB;
+
+PROCEDURE RecvA*;
+BEGIN
+  IF Formal.check THEN Formal.Step; Formal.Requires(netBA > 0) END;
+  DEC(netBA); hasA := 1
+END RecvA;
+
+PROCEDURE Dup*;
+BEGIN
+  IF Formal.check THEN Formal.Step; Formal.Requires(netAB > 0) END;
+  INC(netAB)
+END Dup;
+
+BEGIN
+  IF Formal.check THEN
+    Formal.SystemState("hasA, hasB, netAB, netBA");
+    Formal.SystemInv((hasA >= 0) & (hasB >= 0) & (netAB >= 0) & (netBA >= 0) & (hasA + hasB + netAB + netBA = 1))
+  END;
+  hasA := 1; hasB := 0; netAB := 0; netBA := 0
+END SmToken.

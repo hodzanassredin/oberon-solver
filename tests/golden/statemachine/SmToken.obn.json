@@ -1,0 +1,51 @@
+{
+ "file": "tests/statemachine/SmToken.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SendA",
+   "status": "proved",
+   "line": 7,
+   "col": 1,
+   "label": "global invariant #1 (exit of SendA)"
+  },
+  {
+   "proc": "RecvB",
+   "status": "proved",
+   "line": 13,
+   "col": 1,
+   "label": "global invariant #1 (exit of RecvB)"
+  },
+  {
+   "proc": "SendB",
+   "status": "proved",
+   "line": 19,
+   "col": 1,
+   "label": "global invariant #1 (exit of SendB)"
+  },
+  {
+   "proc": "RecvA",
+   "status": "proved",
+   "line": 25,
+   "col": 1,
+   "label": "global invariant #1 (exit of RecvA)"
+  },
+  {
+   "proc": "Dup",
+   "status": "failed",
+   "line": 31,
+   "col": 1,
+   "label": "global invariant #1 (exit of Dup)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

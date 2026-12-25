@@ -857,16 +857,17 @@ echo "done"
 # CP и o7, сломанные двойники дают FAIL, ошибки описания — код 2
 section "state-machines"
 SM=tests/statemachine
-for f in SmDoor.cp SmDoorBad.cp SmDoor.obn; do
+for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp; do
+for f in SmDoor.cp SmToken.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
-smfail SmDoorBad.cp 3; smfail SmDoor.obn 1
-for e in "SmBadState:no state ajar in the machine"; do
+smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmToken.obn 1
+grep -A3 '"status": "failed"' "$T/sm-SmTokenBad.cp.json" | grep -qF '"label": "global invariant #1 (exit of Dup)"' || bad "state-machines: SmTokenBad: Dup not FAIL"
+for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.SystemState" "SmBadState:no state ajar in the machine"; do
 	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"
 done

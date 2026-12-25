@@ -1,0 +1,102 @@
+{
+ "file": "tests/statemachine/SmTokenBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SendA",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of SendA)"
+  },
+  {
+   "proc": "RecvB",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of RecvB)"
+  },
+  {
+   "proc": "SendB",
+   "status": "proved",
+   "line": 29,
+   "col": 2,
+   "label": "global invariant #1 (exit of SendB)"
+  },
+  {
+   "proc": "Deliver",
+   "status": "proved",
+   "line": 35,
+   "col": 2,
+   "label": "global invariant #1 (exit of Deliver)"
+  },
+  {
+   "proc": "RecvA",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "global invariant #1 (call of Deliver)"
+  },
+  {
+   "proc": "RecvA",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "precondition #1 of Deliver"
+  },
+  {
+   "proc": "RecvA",
+   "status": "proved",
+   "line": 41,
+   "col": 2,
+   "label": "global invariant #1 (exit of RecvA)"
+  },
+  {
+   "proc": "Lose",
+   "status": "failed",
+   "line": 48,
+   "col": 2,
+   "label": "global invariant #1 (exit of Lose)"
+  },
+  {
+   "proc": "Dup",
+   "status": "failed",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #1 (exit of Dup)"
+  },
+  {
+   "proc": "Holder",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "global invariant #1 (exit of Holder)"
+  },
+  {
+   "proc": "Holder",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "global invariant #1 (exit of Holder)"
+  },
+  {
+   "proc": "Holder",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "global invariant #1 (exit of Holder)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1
