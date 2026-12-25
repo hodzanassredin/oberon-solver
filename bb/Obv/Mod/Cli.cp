@@ -23,7 +23,7 @@ MODULE ObvCli;
 
 	IMPORT DevCommanders, TextModels, ObvFormal, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
-		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower, ObvLean;
+		ObvAgent, ObvCertify, ObvFarkasFind, ObvSemCore, ObvCpLower, ObvLean;
 
 	CONST
 		exitSkipped* = 4;	(* всё доказано, но процедуры пропущены (без --allow-skipped) *)
@@ -35,6 +35,8 @@ MODULE ObvCli;
 		agentTimeoutMs: INTEGER;	(* --agent-timeout-ms *)
 		bitvecFlag: ARRAY 32 OF CHAR;	(* --bitvec[=W] как задан (поле flags JSON), "" — нет *)
 		bitvecWidth: INTEGER;	(* 0 — математические целые *)
+		certLin: BOOLEAN;	(* --certify-lin: сертификаты Фаркаша, проверка на CP (TASK.md 14.1) *)
+		linProved, linChecked: INTEGER;
 		certifier: ObvCertify.Certifier;	(* --certify (bin/obv передаёт --cvc5, --carcara, --certify-dir), NIL — нет *)
 		showReasons: BOOLEAN;	(* --reasons: поле reason у обязательств (сверка с движком Python, M7) *)
 		leanOn: BOOLEAN;	(* 10.1: леммы доказываются и Lean (нет --no-lean, lean найден) *)
@@ -648,11 +650,31 @@ MODULE ObvCli;
 		out.Add(" ],"); out.Char(0AX)
 	END SkippedJson;
 
+	PROCEDURE LinChecked (rep: ObvVc.Report; o: ObvVc.Obligation): BOOLEAN;
+	(* --certify-lin: доказанное обязательство с сертификатом Фаркаша, проверенным ObvFarkas *)
+		VAR ok: BOOLEAN;
+	BEGIN
+		IF ~certLin OR (o.status # ObvSmt.proved) OR (bitvecWidth > 0) THEN RETURN FALSE END;
+		INC(linProved);
+		IF rep.noBuilder OR (rep.builder = NIL) THEN RETURN FALSE END;
+		ok := ObvFarkasFind.Certify(rep.builder.Query(o.asm, o.goal, 0));
+		IF ok THEN INC(linChecked) END;
+		RETURN ok
+	END LinChecked;
+
+	PROCEDURE LinSummary (): ObvStr.Str;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("farkas-cp: "); b.Int(linChecked); b.Add(" of "); b.Int(linProved);
+		b.Add(" proved obligation(s) checked by a Farkas certificate in CP");
+		RETURN b.Done()
+	END LinSummary;
+
 	PROCEDURE SafetySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; stubs, layers: ObvAst.Names; unroll: INTEGER;
 		confirm, assumeTerm, keepGoing, showProved: BOOLEAN; out: ObvStr.Builder): INTEGER;
 	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
 		2 — ошибка («L:C: error: msg», как check) *)
-		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, p, f, u: INTEGER;
+		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, k, p, f, u: INTEGER;
 			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names;
 	BEGIN
 		QidModule(name);
@@ -680,6 +702,13 @@ MODULE ObvCli;
 		ObvSafety.Analyse(findings, info, solver, src, confirm);
 		solver.Close;
 		ObvSafety.Report(findings, info, name, showProved, out, p, f, u);
+		IF certLin THEN
+			FOR i := 0 TO res.reports.len - 1 DO
+				FOR k := 0 TO res.reports.Get(i)(ObvVc.Report).obligations.len - 1 DO
+					IF LinChecked(res.reports.Get(i)(ObvVc.Report), res.reports.Get(i)(ObvVc.Report).obligations.Get(k)(ObvVc.Obligation)) THEN END
+				END
+			END
+		END;
 		sk := UniqueSkipped(res.skipped);
 		FOR i := 0 TO sk.len - 1 DO out.Add("  SKIPPED "); out.AddStr(sk.Get(i)); out.Char(0AX) END;
 		FOR i := 0 TO info.stubNotes.len - 1 DO
@@ -691,6 +720,7 @@ MODULE ObvCli;
 		FOR i := 0 TO info.trusted.len - 1 DO	(* допущения на доверии (formal-module.md, раздел 18) *)
 			out.Add("  TRUSTED "); out.AddStr(info.trusted.Get(i)); out.Char(0AX)
 		END;
+		IF certLin THEN out.Add("Certify-lin: "); out.AddStr(LinSummary()); out.Char(0AX) END;
 		out.Add("Total: "); out.Int(p); out.Add(" proved, "); out.Int(f); out.Add(" failed, "); out.Int(u); out.Add(" unknown"); out.Char(0AX);
 		IF (f > 0) OR (u > 0) THEN RETURN 1 END;
 		RETURN SkippedExit(0, sk.len)
@@ -804,6 +834,7 @@ MODULE ObvCli;
 					out.Add('   "col": '); out.Int(o.col); out.Char(","); out.Char(0AX);
 					out.Add('   "label": '); JsonStr(out, o.label);
 					IF o.prover # NIL THEN out.Char(","); out.Char(0AX); out.Add('   "prover": '); JsonStr(out, o.prover) END;
+					IF LinChecked(rep, o) THEN out.Char(","); out.Char(0AX); out.Add('   "check": "farkas-cp"') END;
 					IF showReasons THEN
 						out.Char(","); out.Char(0AX); out.Add('   "reason": ');
 						IF o.reason # NIL THEN JsonStr(out, o.reason) ELSE out.Add("null") END
@@ -828,6 +859,9 @@ MODULE ObvCli;
 			out.Add('   "line": '); out.Int(err.line); out.Char(","); out.Char(0AX);
 			out.Add('   "col": '); out.Int(err.col); out.Char(0AX); out.Add("  }"); out.Char(0AX); out.Add(" ]")
 		ELSE out.Add(' "errors": []')
+		END;
+		IF certLin THEN
+			out.Char(","); out.Char(0AX); out.Add(' "certify_lin": '); JsonStr(out, LinSummary())
 		END;
 		IF certifier # NIL THEN
 			IF err = NIL THEN
@@ -874,6 +908,7 @@ MODULE ObvCli;
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		allowSkipped := FALSE; agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); leanCache := NIL; leanTimeoutMs := 120000;
+		certLin := FALSE; linProved := 0; linChecked := 0;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; rare := ""; SetDialect(FALSE);
 		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
 		Token(par, i, tok);
@@ -915,6 +950,7 @@ MODULE ObvCli;
 			ELSIF tok = "--dump-hangs" THEN Token(par, i, tok); ObvSmt.hangDir := tok$	(* отладка: запросы со страховкой часов z3 *)
 			ELSIF tok = "--wall-timeouts" THEN wall := TRUE	(* сроки z3 по часам, как до ADR 0012 п. 53 *)
 			ELSIF tok = "--certify" THEN certify := TRUE
+			ELSIF tok = "--certify-lin" THEN certLin := TRUE
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
 			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
 			ELSIF tok = "--rare-file" THEN Token(par, i, rare)

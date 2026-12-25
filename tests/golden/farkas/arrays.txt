@@ -1,0 +1,12 @@
+   "label": "array bounds",
+   "check": "farkas-cp"
+   "label": "array bounds",
+   "check": "farkas-cp"
+   "label": "postcondition #1"
+   "label": "postcondition #2",
+   "check": "farkas-cp"
+   "label": "precondition #1 of IncAt",
+   "check": "farkas-cp"
+   "label": "postcondition #1",
+   "check": "farkas-cp"
+ "certify_lin": "farkas-cp: 5 of 6 proved obligation(s) checked by a Farkas certificate in CP"

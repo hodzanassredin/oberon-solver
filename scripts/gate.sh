@@ -907,6 +907,17 @@ cmp -s "$G/ivl/Narrow.txt" "$T/ivl-Narrow.txt" || bad "ivl: --dump-ivl examples/
 cmp -s "$T/ivl-a.smt2" "$T/ivl-b.smt2" || bad "ivl: --no-ivl queries differ (full check: scripts/ivl_agree.sh)"
 echo "done"
 
+# --- TASK.md 14.1: сертификаты Фаркаша, проверка на CP (--certify-lin) ----------
+section "farkas"
+for f in arrays loop control_flow ring; do
+	"$OBV" verify "examples/$f.obn" --certify-lin 2>/dev/null | grep -E '"label"|"check"|"certify_lin"' >"$T/farkas-$f.txt"
+	cmp -s "$G/farkas/$f.txt" "$T/farkas-$f.txt" || bad "farkas: verify --certify-lin examples/$f.obn differs"
+done
+"$OBV" verify tests/cp_real/CryptoBase64.cp --stubs tests/cp_real/stubs --safety --keep-going --certify-lin 2>/dev/null \
+	| grep -E '^Certify-lin:|^Total' >"$T/farkas-base64.txt"
+cmp -s "$G/farkas/CryptoBase64.safety.txt" "$T/farkas-base64.txt" || bad "farkas: --safety --certify-lin tests/cp_real/CryptoBase64.cp differs"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

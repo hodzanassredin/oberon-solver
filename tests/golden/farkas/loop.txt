@@ -1,0 +1,7 @@
+   "label": "loop invariant entry",
+   "check": "farkas-cp"
+   "label": "loop invariant preservation",
+   "check": "farkas-cp"
+   "label": "postcondition #1",
+   "check": "farkas-cp"
+ "certify_lin": "farkas-cp: 3 of 3 proved obligation(s) checked by a Farkas certificate in CP"

@@ -1,0 +1,190 @@
+MODULE ObvFarkasFind;
+(** Поиск сертификата Фаркаша (TASK.md 14.1) — вне доверенной базы: результат
+	проверяет ObvFarkas.Check. Метод — исключение Фурье — Моцкина с учётом
+	множителей: каждая строка помнит, какой комбинацией исходных литералов она
+	получена; строка без переменных вида 0 < 0 (или k <= 0 при k > 0) даёт лист.
+	Равенства исключаются подстановкой. Если противоречия нет, дерево случаев:
+	ветвление по последней ещё не разобранной дизъюнкции (цель — последнее
+	утверждение запроса, её дизъюнкции разбираются первыми). Пределы — число строк,
+	вызовов и глубина; неудача — «не проверено», вердикт не меняется. *)
+
+	IMPORT ObvStr, A := ObvAst, F := ObvFarkas;
+
+	CONST
+		maxRows = 1200; maxCalls = 48; maxDepth = 8; maxWork = 400000;
+
+	TYPE
+		Vec = POINTER TO RECORD n: INTEGER; id: F.Ints; v: F.Rats END;
+		Row = POINTER TO RECORD c: Vec; k: F.Rat; rel: INTEGER; m: Vec END;
+		Bools = POINTER TO ARRAY OF BOOLEAN;
+
+	VAR
+		calls, work: INTEGER;
+
+	PROCEDURE NewVec (n: INTEGER): Vec;
+		VAR v: Vec;
+	BEGIN
+		NEW(v); v.n := 0; NEW(v.id, n + 1); NEW(v.v, n + 1);
+		RETURN v
+	END NewVec;
+
+	PROCEDURE Comb (a: Vec; IN sa: F.Rat; b: Vec; IN sb: F.Rat): Vec;
+	(* sa·a + sb·b *)
+		VAR r: Vec; i, j: INTEGER; p, q: F.Rat;
+	BEGIN
+		r := NewVec(a.n + b.n); i := 0; j := 0;
+		WHILE (i < a.n) OR (j < b.n) DO
+			IF (j >= b.n) OR (i < a.n) & (a.id[i] < b.id[j]) THEN
+				F.Mul(sa, a.v[i], p); r.id[r.n] := a.id[i]; INC(i)
+			ELSIF (i >= a.n) OR (b.id[j] < a.id[i]) THEN
+				F.Mul(sb, b.v[j], p); r.id[r.n] := b.id[j]; INC(j)
+			ELSE
+				F.Mul(sa, a.v[i], p); F.Mul(sb, b.v[j], q); F.Add(p, q, p); r.id[r.n] := a.id[i]; INC(i); INC(j)
+			END;
+			IF p.n # 0 THEN r.v[r.n] := p; INC(r.n) END
+		END;
+		INC(work, a.n + b.n);
+		RETURN r
+	END Comb;
+
+	PROCEDURE Coef (v: Vec; id: INTEGER; OUT r: F.Rat);
+		VAR i: INTEGER;
+	BEGIN
+		F.Int(0, r);
+		FOR i := 0 TO v.n - 1 DO IF v.id[i] = id THEN r := v.v[i] END END
+	END Coef;
+
+	PROCEDURE CombRow (a: Row; IN sa: F.Rat; b: Row; IN sb: F.Rat): Row;
+		VAR r: Row; p, q: F.Rat;
+	BEGIN
+		NEW(r); r.c := Comb(a.c, sa, b.c, sb); r.m := Comb(a.m, sa, b.m, sb);
+		F.Mul(sa, a.k, p); F.Mul(sb, b.k, q); F.Add(p, q, r.k);
+		IF (a.rel = F.lt) OR (b.rel = F.lt) THEN r.rel := F.lt
+		ELSIF (a.rel = F.eq) & (b.rel = F.eq) THEN r.rel := F.eq
+		ELSE r.rel := F.le
+		END;
+		RETURN r
+	END CombRow;
+
+	PROCEDURE Contra (r: Row): BOOLEAN;
+	BEGIN
+		RETURN (r.rel = F.le) & (r.k.n > 0) OR (r.rel = F.lt) & (r.k.n >= 0) OR (r.rel = F.eq) & (r.k.n # 0)
+	END Contra;
+
+	PROCEDURE ToCert (r: Row): F.Cert;
+		VAR c: F.Cert; i: INTEGER; x: F.Rat;
+	BEGIN
+		c := F.NewLeaf(r.m.n);
+		FOR i := 0 TO r.m.n - 1 DO
+			x := r.m.v[i]; IF (r.rel = F.eq) & (r.k.n < 0) THEN F.Neg(x, x) END;
+			c.Set(i, r.m.id[i], x)
+		END;
+		RETURN c
+	END ToCert;
+
+	PROCEDURE FM (ctx: F.Context): F.Cert;
+		VAR rows, nr: A.List; i, j, x, best, nv: INTEGER; r, e, p, q: Row; l: F.Lin; one, a, s, cp, cn: F.Rat;
+			pos, neg: F.Ints; cost, bc: LONGINT;
+	BEGIN
+		F.ovf := FALSE; F.Int(1, one); nv := ctx.nv;
+		rows := A.NewList();
+		FOR i := 0 TO ctx.lits.len - 1 DO
+			l := ctx.lits.Get(i)(F.Lin);
+			NEW(r); r.c := NewVec(l.n); FOR j := 0 TO l.n - 1 DO r.c.id[j] := l.var[j]; r.c.v[j] := l.c[j] END; r.c.n := l.n;
+			r.k := l.k; r.rel := l.rel; r.m := NewVec(1); r.m.id[0] := i; r.m.v[0] := one; r.m.n := 1;
+			rows.Add(r)
+		END;
+		NEW(pos, nv + 1); NEW(neg, nv + 1);
+		LOOP
+			IF F.ovf OR (rows.len > maxRows) OR (work > maxWork) THEN F.ovf := FALSE; RETURN NIL END;
+			nr := A.NewList(); e := NIL;
+			FOR i := 0 TO rows.len - 1 DO
+				r := rows.Get(i)(Row);
+				IF r.c.n = 0 THEN IF Contra(r) THEN RETURN ToCert(r) END
+				ELSE nr.Add(r); IF (e = NIL) & (r.rel = F.eq) THEN e := r END
+				END
+			END;
+			rows := nr;
+			IF rows.len = 0 THEN RETURN NIL END;
+			nr := A.NewList();
+			IF e # NIL THEN	(* подстановка равенства *)
+				x := e.c.id[0]; a := e.c.v[0];
+				FOR i := 0 TO rows.len - 1 DO
+					r := rows.Get(i)(Row);
+					IF r # e THEN
+						Coef(r.c, x, s);
+						IF s.n # 0 THEN F.Inv(a, cp); F.Mul(s, cp, cp); F.Neg(cp, cp); r := CombRow(r, one, e, cp) END;
+						nr.Add(r)
+					END
+				END
+			ELSE	(* исключение переменной с наименьшим числом пар *)
+				FOR i := 0 TO nv - 1 DO pos[i] := 0; neg[i] := 0 END;
+				FOR i := 0 TO rows.len - 1 DO
+					r := rows.Get(i)(Row);
+					FOR j := 0 TO r.c.n - 1 DO IF r.c.v[j].n > 0 THEN INC(pos[r.c.id[j]]) ELSE INC(neg[r.c.id[j]]) END END
+				END;
+				best := -1; bc := 0;
+				FOR i := 0 TO nv - 1 DO
+					IF pos[i] + neg[i] > 0 THEN
+						cost := LONG(pos[i]) * neg[i] - pos[i] - neg[i];
+						IF (best < 0) OR (cost < bc) THEN best := i; bc := cost END
+					END
+				END;
+				x := best;
+				FOR i := 0 TO rows.len - 1 DO
+					r := rows.Get(i)(Row); Coef(r.c, x, s); IF s.n = 0 THEN nr.Add(r) END
+				END;
+				FOR i := 0 TO rows.len - 1 DO
+					p := rows.Get(i)(Row); Coef(p.c, x, cp);
+					IF cp.n > 0 THEN
+						FOR j := 0 TO rows.len - 1 DO
+							q := rows.Get(j)(Row); Coef(q.c, x, cn);
+							IF cn.n < 0 THEN
+								F.Neg(cn, cn); nr.Add(CombRow(p, cn, q, cp));
+								IF nr.len > maxRows THEN RETURN NIL END
+							END
+						END
+					END
+				END
+			END;
+			rows := nr
+		END
+	END FM;
+
+	PROCEDURE Search (ctx: F.Context; done: Bools; depth: INTEGER): F.Cert;
+		VAR c, k: F.Cert; j, i, t: INTEGER; d: Bools;
+	BEGIN
+		INC(calls); IF calls > maxCalls THEN RETURN NIL END;
+		c := FM(ctx); IF c # NIL THEN RETURN c END;
+		IF depth >= maxDepth THEN RETURN NIL END;
+		j := ctx.disj.len - 1; WHILE (j >= 0) & (j < LEN(done^)) & done[j] DO DEC(j) END;
+		IF j < 0 THEN RETURN NIL END;
+		c := F.NewSplit(j);
+		FOR i := 0 TO ctx.Alts(j) - 1 DO
+			NEW(d, ctx.disj.len + 1);
+			FOR t := 0 TO LEN(d^) - 1 DO d[t] := (t < LEN(done^)) & done[t] END;
+			d[j] := TRUE;
+			k := Search(ctx.Branch(j, i), d, depth + 1);
+			IF k = NIL THEN RETURN NIL END;
+			c.AddKid(k)
+		END;
+		RETURN c
+	END Search;
+
+	PROCEDURE Find* (ctx: F.Context): F.Cert;
+	(** сертификат несовместности или NIL *)
+		VAR d: Bools;
+	BEGIN
+		calls := 0; work := 0; NEW(d, 1); d[0] := FALSE;
+		RETURN Search(ctx, d, 0)
+	END Find;
+
+	PROCEDURE Certify* (script: ObvStr.Str): BOOLEAN;
+	(** найти сертификат для запроса и проверить его независимо (новый контекст ObvFarkas) *)
+		VAR c: F.Cert;
+	BEGIN
+		c := Find(F.Load(script));
+		RETURN (c # NIL) & F.Check(F.Load(script), c)
+	END Certify;
+
+END ObvFarkasFind.
