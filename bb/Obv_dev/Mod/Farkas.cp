@@ -16,15 +16,15 @@ MODULE Obv_devFarkas;
 	END Leaf2;
 
 	PROCEDURE TestRat*;
-		VAR a, b, r: F.Rat;
+		VAR a, b, r: F.Rat; n, d: LONGINT;
 	BEGIN
 		F.ovf := FALSE; F.Make(6, -4, a);
-		UnitAssert.True((a.n = -3) & (a.d = 2), "6/-4 = -3/2");
+		UnitAssert.True(F.Small(a, n, d) & (n = -3) & (d = 2), "6/-4 = -3/2");
 		F.Make(1, 3, b); F.Add(a, b, r);
-		UnitAssert.True((r.n = -7) & (r.d = 6), "-3/2 + 1/3");
-		F.Mul(a, b, r); UnitAssert.True((r.n = -1) & (r.d = 2), "-3/2 * 1/3");
+		UnitAssert.True(F.Small(r, n, d) & (n = -7) & (d = 6), "-3/2 + 1/3");
+		F.Mul(a, b, r); UnitAssert.True(F.Small(r, n, d) & (n = -1) & (d = 2), "-3/2 * 1/3");
 		F.Int(MAX(LONGINT) DIV 2 + 1, a); F.Int(2, b); F.Mul(a, b, r);
-		UnitAssert.True(F.ovf, "переполнение замечено"); F.ovf := FALSE
+		UnitAssert.True(~F.ovf & ~F.Small(r, n, d), "переполнение LONGINT — длинное число (ObvBig), не ovf")
 	END TestRat;
 
 	PROCEDURE TestValidLeaf*;

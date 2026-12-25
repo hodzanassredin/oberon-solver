@@ -36,11 +36,10 @@ MODULE ObvLemmaKernel;
 	Имена новых констант содержат «!», имена связанных переменных — нет (иначе отказ):
 	подстановка термов над константами под кванторы не захватывает переменных. *)
 
-	IMPORT ObvStr, ObvMap, A := ObvAst, X := ObvSexp, S := ObvSmt, Fk := ObvFarkas, FF := ObvFarkasFind;
+	IMPORT ObvStr, ObvMap, A := ObvAst, X := ObvSexp, S := ObvSmt, B := ObvBig, Fk := ObvFarkas, FF := ObvFarkasFind;
 
 	CONST
 		intS = "Int"; boolS = "Bool"; arrS = "(Array Int Int)";
-		maxCoef = 1000000000000000;
 
 	TYPE
 		Str = ObvStr.Str;
@@ -69,9 +68,8 @@ MODULE ObvLemmaKernel;
 			alts: A.List	(* of A.List of Goal *)
 		END;
 
-		Mono = POINTER TO RECORD key: Str; c: LONGINT END;
+		Mono = POINTER TO RECORD key: Str; c: B.Int END;	(* коэффициент — длинное целое ObvBig *)
 
-	VAR ovf: BOOLEAN;
 
 	(* ---- общие ---- *)
 
@@ -102,7 +100,7 @@ MODULE ObvLemmaKernel;
 	BEGIN
 		IF s[0] = 0X THEN RETURN FALSE END;
 		i := 0; WHILE s[i] # 0X DO IF (s[i] < "0") OR (s[i] > "9") THEN RETURN FALSE END; INC(i) END;
-		RETURN i <= 15
+		RETURN TRUE	(* любой длины: коэффициенты — ObvBig *)
 	END IsNumeral;
 
 	PROCEDURE HasBang (IN s: ARRAY OF CHAR): BOOLEAN;
@@ -543,19 +541,7 @@ MODULE ObvLemmaKernel;
 
 	(* многочлены: список Mono, упорядочен по key, c # 0 *)
 
-	PROCEDURE MulC (a, b: LONGINT): LONGINT;
-	BEGIN
-		IF (a # 0) & (ABS(b) > maxCoef DIV ABS(a)) THEN ovf := TRUE; RETURN 0 END;
-		RETURN a * b
-	END MulC;
-
-	PROCEDURE AddC (a, b: LONGINT): LONGINT;
-	BEGIN
-		IF (ABS(a) > maxCoef) OR (ABS(b) > maxCoef) THEN ovf := TRUE; RETURN 0 END;
-		RETURN a + b
-	END AddC;
-
-	PROCEDURE NewMono (key: Str; c: LONGINT): Mono;
+	PROCEDURE NewMono (key: Str; c: B.Int): Mono;
 		VAR m: Mono;
 	BEGIN
 		NEW(m); m.key := key; m.c := c; RETURN m
@@ -568,18 +554,18 @@ MODULE ObvLemmaKernel;
 
 	PROCEDURE PAdd (p, q: A.List; sq: LONGINT): A.List;
 	(* p + sq·q *)
-		VAR r: A.List; i, j: INTEGER; a, b: Mono; c: LONGINT;
+		VAR r: A.List; i, j: INTEGER; a, b: Mono; c, bs: B.Int;
 	BEGIN
-		r := A.NewList(); i := 0; j := 0;
+		r := A.NewList(); i := 0; j := 0; bs := B.FromLong(sq);
 		WHILE (i < p.len) OR (j < q.len) DO
 			IF j >= q.len THEN a := p.Get(i)(Mono); r.Add(NewMono(a.key, a.c)); INC(i)
-			ELSIF i >= p.len THEN b := q.Get(j)(Mono); r.Add(NewMono(b.key, MulC(sq, b.c))); INC(j)
+			ELSIF i >= p.len THEN b := q.Get(j)(Mono); r.Add(NewMono(b.key, B.Mul(bs, b.c))); INC(j)
 			ELSE
 				a := p.Get(i)(Mono); b := q.Get(j)(Mono);
 				IF a.key^ = b.key^ THEN
-					c := AddC(a.c, MulC(sq, b.c)); IF c # 0 THEN r.Add(NewMono(a.key, c)) END; INC(i); INC(j)
+					c := B.Add(a.c, B.Mul(bs, b.c)); IF ~B.IsZero(c) THEN r.Add(NewMono(a.key, c)) END; INC(i); INC(j)
 				ELSIF Less(a.key, b.key) THEN r.Add(NewMono(a.key, a.c)); INC(i)
-				ELSE r.Add(NewMono(b.key, MulC(sq, b.c))); INC(j)
+				ELSE r.Add(NewMono(b.key, B.Mul(bs, b.c))); INC(j)
 				END
 			END
 		END;
@@ -629,7 +615,7 @@ MODULE ObvLemmaKernel;
 			a := p.Get(i)(Mono);
 			FOR j := 0 TO q.len - 1 DO
 				b := q.Get(j)(Mono);
-				one := A.NewList(); one.Add(NewMono(MulKey(a.key, b.key), MulC(a.c, b.c)));
+				one := A.NewList(); one.Add(NewMono(MulKey(a.key, b.key), B.Mul(a.c, b.c)));
 				r := PAdd(r, one, 1)
 			END
 		END;
@@ -637,12 +623,11 @@ MODULE ObvLemmaKernel;
 	END PMul;
 
 	PROCEDURE Poly (t: X.Node): A.List;
-		VAR p: A.List; h: Str; i: INTEGER; x: LONGINT;
+		VAR p: A.List; h: Str; i: INTEGER; x: B.Int;
 	BEGIN
 		t := Strip(t); p := A.NewList();
-		IF (t.atom # NIL) & IsNumeral(t.atom^) THEN
-			x := 0; i := 0; WHILE t.atom[i] # 0X DO x := 10 * x + ORD(t.atom[i]) - ORD("0"); INC(i) END;
-			IF x # 0 THEN p.Add(NewMono(ObvStr.New(""), x)) END;
+		IF (t.atom # NIL) & IsNumeral(t.atom^) & B.Parse(t.atom^, x) THEN
+			IF ~B.IsZero(x) THEN p.Add(NewMono(ObvStr.New(""), x)) END;
 			RETURN p
 		END;
 		h := Head(t);
@@ -654,15 +639,15 @@ MODULE ObvLemmaKernel;
 		ELSIF (h # NIL) & (h^ = "*") THEN
 			p := Poly(t.Kid(1)); FOR i := 2 TO t.Len() - 1 DO p := PMul(p, Poly(t.Kid(i))) END; RETURN p
 		END;
-		p.Add(NewMono(X.ToStr(t), 1)); RETURN p
+		p.Add(NewMono(X.ToStr(t), B.one)); RETURN p
 	END Poly;
 
 	PROCEDURE SamePoly* (s, t: X.Node): BOOLEAN;
-	(** равенство нормальных форм многочленов (кольцо Z); FALSE и при переполнении *)
+	(** равенство нормальных форм многочленов (кольцо Z, коэффициенты ObvBig) *)
 		VAR p, q, d: A.List;
 	BEGIN
-		ovf := FALSE; p := Poly(s); q := Poly(t); d := PAdd(p, q, -1);
-		RETURN ~ovf & (d.len = 0)
+		p := Poly(s); q := Poly(t); d := PAdd(p, q, -1);
+		RETURN d.len = 0
 	END SamePoly;
 
 	PROCEDURE NormEq* (g: Goal; s, t: X.Node): Goal;

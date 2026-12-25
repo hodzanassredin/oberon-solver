@@ -21,21 +21,25 @@ MODULE ObvFarkas;
 	проверяется, что Σ λ_i·(Σ a·x + k) имеет все коэффициенты 0, а свободный член
 	K > 0 или K = 0 при λ_i > 0 у строгого неравенства — то есть 0 < 0 или хуже.
 
-	Арифметика — точные рациональные числа над LONGINT с проверкой переполнения;
-	переполнение (ovf) — литерал отброшен / сертификат не принят (статус unchecked,
-	вердикт не меняется). *)
+	Арифметика — точные рациональные числа: LONGINT с проверкой переполнения, при переполнении —
+	длинные целые ObvBig (TASK.md 14.3 c). ovf — деление на 0 или число длиннее maxDigits цифр:
+	литерал отброшен / сертификат не принят (статус unchecked, вердикт не меняется). *)
 
-	IMPORT ObvStr, ObvMap, A := ObvAst, X := ObvSexp;
+	IMPORT ObvStr, ObvMap, B := ObvBig, A := ObvAst, X := ObvSexp;
 
 	CONST
 		le* = 0; lt* = 1; eq* = 2;
 		big = MAX(LONGINT);
+		maxDigits = 64;	(* предел длины числителя/знаменателя: 64 цифры ObvBig по 30 бит; длиннее — ovf *)
 		maxCongr = 64;	(* предел экземпляров конгруэнции select на запрос *)
 		maxUlev = 2; maxUnfolds = 64;	(* развёртка определений: глубина и число на запрос *)
 
 	TYPE
 		Str = ObvStr.Str;
-		Rat* = RECORD n-, d-: LONGINT END;	(** d > 0, НОД(n, d) = 1 *)
+		Rat* = RECORD	(** точное рациональное (результат — VAR, не OUT: OUT обнулил бы указатели совпадающего IN-аргумента); поля скрыты, доступ — Sign, IsInt, Num, Den, Small, Same, Cmp *)
+			n, d: LONGINT;	(* bn = NIL: значение n/d, d > 0, НОД(|n|, d) = 1, |n|, d <= MAX(LONGINT) *)
+			bn, bd: B.Int	(* иначе bn/bd (ObvBig), bd > 0, НОД 1, и число не представимо в первом виде *)
+		END;
 		Rats* = POINTER TO ARRAY OF Rat;
 		Ints* = POINTER TO ARRAY OF INTEGER;
 		Bools = POINTER TO ARRAY OF BOOLEAN;
@@ -69,8 +73,8 @@ MODULE ObvFarkas;
 		Acc = POINTER TO RECORD n: INTEGER; id: Ints; c: Rats; k: Rat END;
 
 	VAR
-		ovf*: BOOLEAN;	(** переполнение LONGINT в последней операции (сбрасывает вызывающий) *)
-		ovfSeen*: BOOLEAN;	(** было переполнение с последнего сброса вызывающим (замер охвата, 14.3) *)
+		ovf*: BOOLEAN;	(** недопустимая операция (деление на 0) или число длиннее maxDigits (сбрасывает вызывающий) *)
+		ovfSeen*: BOOLEAN;	(** было ovf с последнего сброса вызывающим (замер охвата, 14.3) *)
 
 	(* ---- рациональные числа ---- *)
 
@@ -81,60 +85,156 @@ MODULE ObvFarkas;
 		RETURN a
 	END Gcd;
 
-	PROCEDURE MulI (a, b: LONGINT): LONGINT;
+	PROCEDURE MulS (a, b: LONGINT; OUT r: LONGINT): BOOLEAN;
+	(* r = a·b, если |a·b| <= MAX(LONGINT); |a|, |b| <= MAX(LONGINT) *)
 	BEGIN
-		IF (a = 0) OR (b = 0) THEN RETURN 0 END;
-		IF ABS(a) > big DIV ABS(b) THEN ovf := TRUE; ovfSeen := TRUE; RETURN 0 END;
-		RETURN a * b
-	END MulI;
+		r := 0;
+		IF (a = 0) OR (b = 0) THEN RETURN TRUE END;
+		IF ABS(a) > big DIV ABS(b) THEN RETURN FALSE END;
+		r := a * b; RETURN TRUE
+	END MulS;
 
-	PROCEDURE AddI (a, b: LONGINT): LONGINT;
+	PROCEDURE AddS (a, b: LONGINT; OUT r: LONGINT): BOOLEAN;
 	BEGIN
-		IF (b > 0) & (a > big - b) OR (b < 0) & (a < -big - b) THEN ovf := TRUE; ovfSeen := TRUE; RETURN 0 END;
-		RETURN a + b
-	END AddI;
+		r := 0;
+		IF (b > 0) & (a > big - b) OR (b < 0) & (a < -big - b) THEN RETURN FALSE END;
+		r := a + b; RETURN TRUE
+	END AddS;
 
-	PROCEDURE Make* (n, d: LONGINT; OUT r: Rat);
+	PROCEDURE Over;
+	BEGIN
+		ovf := TRUE; ovfSeen := TRUE
+	END Over;
+
+	PROCEDURE Num* (IN a: Rat): B.Int;
+	(** числитель (знак — знак числа) *)
+	BEGIN
+		IF a.bn # NIL THEN RETURN a.bn END;
+		RETURN B.FromLong(a.n)
+	END Num;
+
+	PROCEDURE Den* (IN a: Rat): B.Int;
+	(** знаменатель > 0 *)
+	BEGIN
+		IF a.bn # NIL THEN RETURN a.bd END;
+		RETURN B.FromLong(a.d)
+	END Den;
+
+	PROCEDURE FromBig* (n, d: B.Int; VAR r: Rat);
+	(** n/d в несократимом виде; d = 0 или числа длиннее maxDigits цифр ObvBig — ovf (r = 0) *)
+		VAR g, q, rem: B.Int; x, y: LONGINT;
+	BEGIN
+		r.n := 0; r.d := 1; r.bn := NIL; r.bd := NIL;
+		IF ovf THEN RETURN END;
+		IF B.IsZero(d) THEN Over; RETURN END;
+		IF B.Sign(d) < 0 THEN n := B.Neg(n); d := B.Neg(d) END;
+		g := B.Gcd(n, d);
+		IF B.Cmp(g, B.one) > 0 THEN B.QuoRem(n, g, q, rem); n := q; B.QuoRem(d, g, q, rem); d := q END;
+		IF B.ToLong(n, x) & B.ToLong(d, y) THEN r.n := x; r.d := y
+		ELSIF (B.Len(n) > maxDigits) OR (B.Len(d) > maxDigits) THEN Over
+		ELSE r.bn := n; r.bd := d
+		END
+	END FromBig;
+
+	PROCEDURE Make* (n, d: LONGINT; VAR r: Rat);
 	(** n/d в несократимом виде; d = 0 — ovf *)
 		VAR g: LONGINT;
 	BEGIN
-		IF d = 0 THEN ovf := TRUE END;
+		r.bn := NIL; r.bd := NIL;
+		IF d = 0 THEN Over END;
 		IF ovf THEN r.n := 0; r.d := 1; RETURN END;
+		IF (n = MIN(LONGINT)) OR (d = MIN(LONGINT)) THEN FromBig(B.FromLong(n), B.FromLong(d), r); RETURN END;
 		IF d < 0 THEN n := -n; d := -d END;
 		g := Gcd(ABS(n), d); IF g > 1 THEN n := n DIV g; d := d DIV g END;
 		r.n := n; r.d := d
 	END Make;
 
-	PROCEDURE Add* (IN a, b: Rat; OUT r: Rat);
-		VAR g, n, d: LONGINT;
+	PROCEDURE IntB* (x: B.Int; VAR r: Rat);
 	BEGIN
-		g := Gcd(a.d, b.d);
-		n := AddI(MulI(a.n, b.d DIV g), MulI(b.n, a.d DIV g)); d := MulI(a.d, b.d DIV g);
-		Make(n, d, r)
+		FromBig(x, B.one, r)
+	END IntB;
+
+	PROCEDURE Int* (x: LONGINT; VAR r: Rat);
+	BEGIN
+		Make(x, 1, r)
+	END Int;
+
+	PROCEDURE Add* (IN a, b: Rat; VAR r: Rat);
+		VAR g, n, d, x, y: LONGINT;
+	BEGIN
+		IF (a.bn = NIL) & (b.bn = NIL) THEN
+			g := Gcd(a.d, b.d);
+			IF MulS(a.n, b.d DIV g, x) & MulS(b.n, a.d DIV g, y) & AddS(x, y, n) & MulS(a.d, b.d DIV g, d) THEN
+				Make(n, d, r); RETURN
+			END
+		END;
+		FromBig(B.Add(B.Mul(Num(a), Den(b)), B.Mul(Num(b), Den(a))), B.Mul(Den(a), Den(b)), r)
 	END Add;
 
-	PROCEDURE Mul* (IN a, b: Rat; OUT r: Rat);
-		VAR g1, g2: LONGINT;
+	PROCEDURE Mul* (IN a, b: Rat; VAR r: Rat);
+		VAR g1, g2, n, d: LONGINT;
 	BEGIN
-		IF (a.n = 0) OR (b.n = 0) THEN r.n := 0; r.d := 1; RETURN END;
-		g1 := Gcd(ABS(a.n), b.d); g2 := Gcd(ABS(b.n), a.d);
-		Make(MulI(a.n DIV g1, b.n DIV g2), MulI(a.d DIV g2, b.d DIV g1), r)
+		IF (a.bn = NIL) & (b.bn = NIL) THEN
+			IF (a.n = 0) OR (b.n = 0) THEN Make(0, 1, r); RETURN END;
+			g1 := Gcd(ABS(a.n), b.d); g2 := Gcd(ABS(b.n), a.d);
+			IF MulS(a.n DIV g1, b.n DIV g2, n) & MulS(a.d DIV g2, b.d DIV g1, d) THEN Make(n, d, r); RETURN END
+		END;
+		FromBig(B.Mul(Num(a), Num(b)), B.Mul(Den(a), Den(b)), r)
 	END Mul;
 
-	PROCEDURE Neg* (IN a: Rat; OUT r: Rat);
+	PROCEDURE Neg* (IN a: Rat; VAR r: Rat);
 	BEGIN
-		r.n := -a.n; r.d := a.d
+		IF a.bn = NIL THEN r.n := -a.n; r.d := a.d; r.bn := NIL; r.bd := NIL	(* |n| <= MAX(LONGINT) *)
+		ELSE r.n := 0; r.d := 1; r.bn := B.Neg(a.bn); r.bd := a.bd
+		END
 	END Neg;
 
-	PROCEDURE Inv* (IN a: Rat; OUT r: Rat);
+	PROCEDURE Inv* (IN a: Rat; VAR r: Rat);
+	(** 1/a; a = 0 — ovf *)
 	BEGIN
-		Make(a.d, a.n, r)
+		IF a.bn = NIL THEN Make(a.d, a.n, r) ELSE FromBig(a.bd, a.bn, r) END
 	END Inv;
 
-	PROCEDURE Int* (x: LONGINT; OUT r: Rat);
+	PROCEDURE Sign* (IN a: Rat): INTEGER;
 	BEGIN
-		r.n := x; r.d := 1
-	END Int;
+		IF a.bn # NIL THEN RETURN B.Sign(a.bn)
+		ELSIF a.n > 0 THEN RETURN 1
+		ELSIF a.n < 0 THEN RETURN -1
+		ELSE RETURN 0
+		END
+	END Sign;
+
+	PROCEDURE IsInt* (IN a: Rat): BOOLEAN;
+	(** знаменатель 1 *)
+	BEGIN
+		IF a.bn # NIL THEN RETURN B.Eq(a.bd, B.one) END;
+		RETURN a.d = 1
+	END IsInt;
+
+	PROCEDURE Same* (IN a, b: Rat): BOOLEAN;
+	BEGIN
+		IF (a.bn = NIL) & (b.bn = NIL) THEN RETURN (a.n = b.n) & (a.d = b.d) END;
+		RETURN B.Eq(Num(a), Num(b)) & B.Eq(Den(a), Den(b))	(* несократимый вид однозначен *)
+	END Same;
+
+	PROCEDURE Cmp* (IN a, b: Rat): INTEGER;
+	(** знак a - b (знаменатели > 0) *)
+	BEGIN
+		RETURN B.Cmp(B.Mul(Num(a), Den(b)), B.Mul(Num(b), Den(a)))
+	END Cmp;
+
+	PROCEDURE Small* (IN a: Rat; OUT n, d: LONGINT): BOOLEAN;
+	(** a = n/d с n, d в LONGINT (вид без ObvBig) *)
+	BEGIN
+		n := a.n; d := a.d; RETURN a.bn = NIL
+	END Small;
+
+	PROCEDURE Valid (IN a: Rat): BOOLEAN;
+	(* инвариант представления: знаменатель > 0 *)
+	BEGIN
+		IF a.bn # NIL THEN RETURN (a.bd # NIL) & (B.Sign(a.bd) > 0) END;
+		RETURN a.d > 0
+	END Valid;
 
 	(* ---- линейные ограничения ---- *)
 
@@ -150,22 +250,26 @@ MODULE ObvFarkas;
 		RETURN c.nv - 1
 	END Var;
 
-	PROCEDURE Numeral (IN s: ARRAY OF CHAR; OUT r: Rat): BOOLEAN;
-		VAR i: INTEGER; n, d: LONGINT; dot: BOOLEAN;
+	PROCEDURE Decimal* (IN s: ARRAY OF CHAR; OUT r: Rat): BOOLEAN;
+	(** цифры с необязательной одной точкой (numeral/decimal SMT-LIB), любой длины; ovf — длиннее maxDigits *)
+		VAR i, j: INTEGER; dot: BOOLEAN; t: POINTER TO ARRAY OF CHAR; n, d, ten: B.Int;
 	BEGIN
+		Int(0, r);
 		IF (s[0] < "0") OR (s[0] > "9") THEN RETURN FALSE END;
-		n := 0; d := 1; dot := FALSE; i := 0;
-		WHILE s[i] # 0X DO
+		NEW(t, LEN(s) + 1); dot := FALSE; i := 0; j := 0; d := B.one; ten := B.FromLong(10);
+		WHILE (i < LEN(s)) & (s[i] # 0X) DO
 			IF s[i] = "." THEN IF dot THEN RETURN FALSE END; dot := TRUE
 			ELSIF (s[i] >= "0") & (s[i] <= "9") THEN
-				n := AddI(MulI(n, 10), ORD(s[i]) - ORD("0")); IF dot THEN d := MulI(d, 10) END
+				t[j] := s[i]; INC(j); IF dot THEN d := B.Mul(d, ten) END
 			ELSE RETURN FALSE
 			END;
 			INC(i)
 		END;
-		Make(n, d, r);
+		t[j] := 0X;
+		IF ~B.Parse(t^, n) THEN RETURN FALSE END;
+		FromBig(n, d, r);
 		RETURN TRUE
-	END Numeral;
+	END Decimal;
 
 	PROCEDURE Head (t: X.Node): Str;
 	BEGIN
@@ -177,7 +281,7 @@ MODULE ObvFarkas;
 	(* числовая константа: numeral, (- c), (- c ...), (+ c ...), (mul c ...), (/ c c), (to_real c) *)
 		VAR h: Str; i: INTEGER; q: Rat;
 	BEGIN
-		IF t.atom # NIL THEN RETURN Numeral(t.atom^, r) END;
+		IF t.atom # NIL THEN RETURN Decimal(t.atom^, r) END;
 		h := Head(t); IF h = NIL THEN RETURN FALSE END;
 		IF ~Const(t.Kid(1), r) THEN RETURN FALSE END;
 		IF (h^ = "-") & (t.Len() = 2) THEN Neg(r, r); RETURN TRUE END;
@@ -188,7 +292,7 @@ MODULE ObvFarkas;
 			IF h^ = "+" THEN Add(r, q, r)
 			ELSIF h^ = "-" THEN Neg(q, q); Add(r, q, r)
 			ELSIF h^ = "*" THEN Mul(r, q, r)
-			ELSE IF q.n = 0 THEN RETURN FALSE END; Inv(q, q); Mul(r, q, r)
+			ELSE IF Sign(q) = 0 THEN RETURN FALSE END; Inv(q, q); Mul(r, q, r)
 			END
 		END;
 		RETURN TRUE
@@ -208,7 +312,7 @@ MODULE ObvFarkas;
 	(* терм заведомо числовой: число, арифметика, символ/функция с результатом Int/Real *)
 		VAR h: Str; x: LONGINT; r: Rat;
 	BEGIN
-		IF t.atom # NIL THEN RETURN Numeral(t.atom^, r) OR c.decl.GetInt(t.atom^, x) & ((x = 1) OR (x = 2)) END;
+		IF t.atom # NIL THEN RETURN Decimal(t.atom^, r) OR c.decl.GetInt(t.atom^, x) & ((x = 1) OR (x = 2)) END;
 		h := Head(t); IF h = NIL THEN RETURN FALSE END;
 		IF (h^ = "+") OR (h^ = "-") OR (h^ = "*") OR (h^ = "/") OR (h^ = "div") OR (h^ = "mod")
 			OR (h^ = "to_real") OR (h^ = "to_int") THEN RETURN TRUE END;
@@ -259,7 +363,7 @@ MODULE ObvFarkas;
 					IF Const(t.Kid(i), r) THEN Mul(prod, r, prod) ELSE other := t.Kid(i); INC(nc) END
 				END;
 				IF nc = 1 THEN Mul(s, prod, s2); c.Term(other, s2, acc); RETURN END
-			ELSIF (h^ = "/") & (t.Len() = 3) & Const(t.Kid(2), r) & (r.n # 0) THEN
+			ELSIF (h^ = "/") & (t.Len() = 3) & Const(t.Kid(2), r) & (Sign(r) # 0) THEN
 				Inv(r, r); Mul(s, r, s2); c.Term(t.Kid(1), s2, acc); RETURN
 			ELSIF (h^ = "to_real") & (t.Len() = 2) THEN
 				c.Term(t.Kid(1), s, acc); RETURN
@@ -268,9 +372,32 @@ MODULE ObvFarkas;
 		Put(acc, c.Var(t, c.IsInt(t)), s)
 	END Term;
 
+	PROCEDURE StrengthenSmall (l: Lin): BOOLEAN;
+	(* целочисленное усиление l в LONGINT (быстрый путь); FALSE — длинные числа или переполнение, l не тронут *)
+		VAR i, rel: INTEGER; m, g, kk: LONGINT; cn: POINTER TO ARRAY OF LONGINT;
+	BEGIN
+		IF l.k.bn # NIL THEN RETURN FALSE END;
+		FOR i := 0 TO l.n - 1 DO IF l.c[i].bn # NIL THEN RETURN FALSE END END;
+		m := l.k.d;	(* НОК знаменателей *)
+		FOR i := 0 TO l.n - 1 DO g := Gcd(m, l.c[i].d); IF ~MulS(m DIV g, l.c[i].d, m) THEN RETURN FALSE END END;
+		NEW(cn, l.n + 1);
+		FOR i := 0 TO l.n - 1 DO IF ~MulS(l.c[i].n, m DIV l.c[i].d, cn[i]) THEN RETURN FALSE END END;
+		IF ~MulS(l.k.n, m DIV l.k.d, kk) THEN RETURN FALSE END;
+		rel := l.rel; IF rel = lt THEN IF ~AddS(kk, 1, kk) THEN RETURN FALSE END; rel := le END;
+		g := 0; FOR i := 0 TO l.n - 1 DO g := Gcd(ABS(cn[i]), g) END;
+		IF g > 1 THEN
+			IF (rel = eq) & (kk MOD g # 0) THEN l.n := 0; Int(1, l.k); l.rel := le; RETURN TRUE END;	(* g·y = -k без целых решений *)
+			FOR i := 0 TO l.n - 1 DO cn[i] := cn[i] DIV g END;
+			IF rel = le THEN kk := -((-kk) DIV g) ELSE kk := kk DIV g END	(* ceil(k/g); у = — точно *)
+		END;
+		FOR i := 0 TO l.n - 1 DO Int(cn[i], l.c[i]) END;
+		Int(kk, l.k); l.rel := rel;
+		RETURN TRUE
+	END StrengthenSmall;
+
 	PROCEDURE (c: Context) Finish (acc: Acc; rel: INTEGER): Lin, NEW;
 	(* сортировка и слияние, целочисленное усиление; NIL при ovf *)
-		VAR l: Lin; i, j, n, id: INTEGER; s: Rat; allInt: BOOLEAN; m, g, x: LONGINT;
+		VAR l: Lin; i, j, n, id: INTEGER; s: Rat; allInt: BOOLEAN; m, g, x, q, rem: B.Int;
 	BEGIN
 		FOR i := 1 TO acc.n - 1 DO	(* вставками по номеру *)
 			j := i; id := acc.id[i]; s := acc.c[i];
@@ -281,23 +408,24 @@ MODULE ObvFarkas;
 		WHILE i < acc.n DO
 			s := acc.c[i]; j := i + 1;
 			WHILE (j < acc.n) & (acc.id[j] = acc.id[i]) DO Add(s, acc.c[j], s); INC(j) END;
-			IF s.n # 0 THEN l.var[n] := acc.id[i]; l.c[n] := s; INC(n) END;
+			IF Sign(s) # 0 THEN l.var[n] := acc.id[i]; l.c[n] := s; INC(n) END;
 			i := j
 		END;
 		l.n := n; l.k := acc.k; l.rel := rel;
 		allInt := TRUE; FOR i := 0 TO n - 1 DO IF ~c.vint[l.var[i]] THEN allInt := FALSE END END;
-		IF allInt THEN
-			m := l.k.d; FOR i := 0 TO n - 1 DO m := MulI(m DIV Gcd(m, l.c[i].d), l.c[i].d) END;
-			FOR i := 0 TO n - 1 DO Int(MulI(l.c[i].n, m DIV l.c[i].d), l.c[i]) END;
-			Int(MulI(l.k.n, m DIV l.k.d), l.k);
-			IF l.rel = lt THEN Int(AddI(l.k.n, 1), l.k); l.rel := le END;
-			g := 0; FOR i := 0 TO n - 1 DO g := Gcd(ABS(l.c[i].n), g) END;
-			IF g > 1 THEN
-				x := l.k.n;
-				IF (l.rel = eq) & (x MOD g # 0) THEN l.n := 0; Int(1, l.k); l.rel := le	(* g·y = -x без целых решений *)
+		IF allInt & ~StrengthenSmall(l) THEN	(* длинный путь — то же над ObvBig *)
+			m := Den(l.k);	(* НОК знаменателей *)
+			FOR i := 0 TO n - 1 DO B.QuoRem(m, B.Gcd(m, Den(l.c[i])), q, rem); m := B.Mul(q, Den(l.c[i])) END;
+			FOR i := 0 TO n - 1 DO B.QuoRem(m, Den(l.c[i]), q, rem); IntB(B.Mul(Num(l.c[i]), q), l.c[i]) END;
+			B.QuoRem(m, Den(l.k), q, rem); IntB(B.Mul(Num(l.k), q), l.k);
+			IF l.rel = lt THEN IntB(B.Add(Num(l.k), B.one), l.k); l.rel := le END;
+			g := B.zero; FOR i := 0 TO n - 1 DO g := B.Gcd(Num(l.c[i]), g) END;
+			IF ~ovf & (B.Cmp(g, B.one) > 0) THEN
+				x := Num(l.k); B.QuoRem(x, g, q, rem);
+				IF (l.rel = eq) & ~B.IsZero(rem) THEN l.n := 0; Int(1, l.k); l.rel := le	(* g·y = -x без целых решений *)
 				ELSE
-					FOR i := 0 TO n - 1 DO Int(l.c[i].n DIV g, l.c[i]) END;
-					IF l.rel = le THEN Int(-((-x) DIV g), l.k) ELSE Int(x DIV g, l.k) END	(* ceil(x/g) *)
+					FOR i := 0 TO n - 1 DO B.QuoRem(Num(l.c[i]), g, q, rem); IntB(q, l.c[i]) END;
+					IF l.rel = le THEN IntB(B.Neg(B.DivF(B.Neg(x), g)), l.k) ELSE IntB(B.DivF(x, g), l.k) END	(* ceil(x/g); у = — точно *)
 				END
 			END
 		END;
@@ -462,23 +590,23 @@ MODULE ObvFarkas;
 	END Unfold;
 
 	PROCEDURE (c: Context) Inst (t: X.Node), NEW;
-		VAR h: Str; i: INTEGER; k: Rat; key: Str; d, m, sel, a, b: X.Node; acc: Acc; one, mone: Rat; l: Lin;
+		VAR h: Str; i: INTEGER; k, ak: Rat; key: Str; d, m, sel, a, b: X.Node; acc: Acc; one, mone: Rat; l: Lin;
 	BEGIN
 		IF t.atom # NIL THEN RETURN END;
 		h := Head(t);
 		IF (h # NIL) & ((h^ = "forall") OR (h^ = "exists") OR (h^ = "let") OR (h^ = "lambda") OR (h^ = "match")) THEN RETURN END;
 		FOR i := 0 TO t.Len() - 1 DO c.Inst(t.Kid(i)) END;
 		IF h = NIL THEN RETURN END;
-		IF ((h^ = "div") OR (h^ = "mod")) & (t.Len() = 3) & (c.level >= 1) & Const(t.Kid(2), k) & (k.d = 1) & (k.n # 0) & (ABS(k.n) < big) THEN
+		IF ((h^ = "div") OR (h^ = "mod")) & (t.Len() = 3) & (c.level >= 1) & Const(t.Kid(2), k) & IsInt(k) & (Sign(k) # 0) THEN
 			d := X.L3(X.AtomS("div"), t.Kid(1), t.Kid(2)); key := X.ToStr(d);
 			IF ~c.inst.Has(key^) THEN
 				c.inst.PutInt(key^, 1); m := X.L3(X.AtomS("mod"), t.Kid(1), t.Kid(2));
-				ovf := FALSE; Int(1, one); Int(-1, mone);
+				ovf := FALSE; Int(1, one); Int(-1, mone); IF Sign(k) < 0 THEN Neg(k, ak) ELSE ak := k END;
 				acc := NewAcc(); c.Term(t.Kid(1), one, acc); Neg(k, k); c.Term(d, k, acc); c.Term(m, mone, acc);
 				IF ~ovf THEN l := c.Finish(acc, eq); IF l # NIL THEN c.lits.Add(l) END END;	(* a - k·d - m = 0 *)
 				ovf := FALSE; acc := NewAcc(); c.Term(m, mone, acc);
 				IF ~ovf THEN l := c.Finish(acc, le); IF l # NIL THEN c.lits.Add(l) END END;	(* -m <= 0 *)
-				ovf := FALSE; acc := NewAcc(); c.Term(m, one, acc); Int(1 - ABS(k.n), acc.k);
+				ovf := FALSE; acc := NewAcc(); c.Term(m, one, acc); Neg(ak, acc.k); Add(acc.k, one, acc.k);
 				IF ~ovf THEN l := c.Finish(acc, le); IF l # NIL THEN c.lits.Add(l) END END;	(* m - (|k| - 1) <= 0 *)
 				ovf := FALSE
 			END
@@ -549,10 +677,10 @@ MODULE ObvFarkas;
 	BEGIN
 		ovf := FALSE; acc := NewAcc(); rel := le; any := FALSE;
 		FOR i := 0 TO n - 1 DO
-			IF (idx[i] < 0) OR (idx[i] >= c.lits.len) OR (lam[i].d <= 0) THEN RETURN NIL END;
+			IF (idx[i] < 0) OR (idx[i] >= c.lits.len) OR ~Valid(lam[i]) THEN RETURN NIL END;
 			l := c.lits.Get(idx[i])(Lin);
-			IF (l.rel # eq) & (lam[i].n < 0) THEN RETURN NIL END;
-			IF lam[i].n # 0 THEN
+			IF (l.rel # eq) & (Sign(lam[i]) < 0) THEN RETURN NIL END;
+			IF Sign(lam[i]) # 0 THEN
 				IF l.rel # eq THEN any := TRUE END;
 				IF l.rel = lt THEN rel := lt END;
 				FOR j := 0 TO l.n - 1 DO Mul(lam[i], l.c[j], p); Put(acc, l.var[j], p) END;
@@ -703,18 +831,18 @@ MODULE ObvFarkas;
 		ovf := FALSE; NEW(sum, c.nv + 1); FOR i := 0 TO c.nv DO Int(0, sum[i]) END;
 		Int(0, k); strict := FALSE;
 		FOR i := 0 TO cert.n - 1 DO
-			IF (cert.idx[i] < 0) OR (cert.idx[i] >= c.lits.len) OR (cert.lam[i].d <= 0) THEN RETURN FALSE END;
+			IF (cert.idx[i] < 0) OR (cert.idx[i] >= c.lits.len) OR ~Valid(cert.lam[i]) THEN RETURN FALSE END;
 			l := c.lits.Get(cert.idx[i])(Lin);
-			IF (l.rel # eq) & (cert.lam[i].n < 0) THEN RETURN FALSE END;
-			IF cert.lam[i].n # 0 THEN
+			IF (l.rel # eq) & (Sign(cert.lam[i]) < 0) THEN RETURN FALSE END;
+			IF Sign(cert.lam[i]) # 0 THEN
 				IF l.rel = lt THEN strict := TRUE END;
 				FOR j := 0 TO l.n - 1 DO Mul(cert.lam[i], l.c[j], p); Add(sum[l.var[j]], p, sum[l.var[j]]) END;
 				Mul(cert.lam[i], l.k, p); Add(k, p, k)
 			END
 		END;
 		IF ovf THEN ovf := FALSE; RETURN FALSE END;
-		FOR i := 0 TO c.nv - 1 DO IF sum[i].n # 0 THEN RETURN FALSE END END;
-		RETURN (k.n > 0) OR (k.n = 0) & strict
+		FOR i := 0 TO c.nv - 1 DO IF Sign(sum[i]) # 0 THEN RETURN FALSE END END;
+		RETURN (Sign(k) > 0) OR (Sign(k) = 0) & strict
 	END Leaf;
 
 	PROCEDURE Check* (c: Context; cert: Cert): BOOLEAN;

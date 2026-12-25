@@ -8,7 +8,7 @@ MODULE ObvFarkasFind;
 	утверждение запроса, её дизъюнкции разбираются первыми). Пределы — число строк,
 	вызовов и глубина; неудача — «не проверено», вердикт не меняется. *)
 
-	IMPORT ObvStr, A := ObvAst, F := ObvFarkas;
+	IMPORT ObvStr, A := ObvAst, B := ObvBig, F := ObvFarkas;
 
 	CONST
 		maxRows = 1200; maxCalls = 48; maxDepth = 8; maxWork = 400000; maxCuts = 24;
@@ -42,7 +42,7 @@ MODULE ObvFarkasFind;
 			ELSE
 				F.Mul(sa, a.v[i], p); F.Mul(sb, b.v[j], q); F.Add(p, q, p); r.id[r.n] := a.id[i]; INC(i); INC(j)
 			END;
-			IF p.n # 0 THEN r.v[r.n] := p; INC(r.n) END
+			IF F.Sign(p) # 0 THEN r.v[r.n] := p; INC(r.n) END
 		END;
 		INC(work, a.n + b.n);
 		RETURN r
@@ -69,7 +69,7 @@ MODULE ObvFarkasFind;
 
 	PROCEDURE Contra (r: Row): BOOLEAN;
 	BEGIN
-		RETURN (r.rel = F.le) & (r.k.n > 0) OR (r.rel = F.lt) & (r.k.n >= 0) OR (r.rel = F.eq) & (r.k.n # 0)
+		RETURN (r.rel = F.le) & (F.Sign(r.k) > 0) OR (r.rel = F.lt) & (F.Sign(r.k) >= 0) OR (r.rel = F.eq) & (F.Sign(r.k) # 0)
 	END Contra;
 
 	PROCEDURE ToCert (r: Row): F.Cert;
@@ -77,33 +77,51 @@ MODULE ObvFarkasFind;
 	BEGIN
 		c := F.NewLeaf(r.m.n);
 		FOR i := 0 TO r.m.n - 1 DO
-			x := r.m.v[i]; IF (r.rel = F.eq) & (r.k.n < 0) THEN F.Neg(x, x) END;
+			x := r.m.v[i]; IF (r.rel = F.eq) & (F.Sign(r.k) < 0) THEN F.Neg(x, x) END;
 			c.Set(i, r.m.id[i], x)
 		END;
 		RETURN c
 	END ToCert;
 
+	PROCEDURE TightSmall (r: Row; OUT res: BOOLEAN): BOOLEAN;
+	(* Tight в LONGINT; FALSE — длинные числа или переполнение (тогда — ObvBig) *)
+		VAR i: INTEGER; m, g, x, kn, kd, n, d: LONGINT;
+	BEGIN
+		res := FALSE;
+		IF ~F.Small(r.k, kn, kd) THEN RETURN FALSE END;
+		m := kd;
+		FOR i := 0 TO r.c.n - 1 DO
+			IF ~F.Small(r.c.v[i], n, d) THEN RETURN FALSE END;
+			m := m DIV F.Gcd(m, d);
+			IF m > MAX(LONGINT) DIV 4 DIV d THEN RETURN FALSE END;
+			m := m * d
+		END;
+		g := 0;
+		FOR i := 0 TO r.c.n - 1 DO
+			IF ~F.Small(r.c.v[i], n, d) OR (ABS(n) > MAX(LONGINT) DIV m) THEN RETURN FALSE END;
+			g := F.Gcd(ABS(n * (m DIV d)), g)
+		END;
+		IF ABS(kn) > MAX(LONGINT) DIV m THEN RETURN FALSE END;
+		x := kn * (m DIV kd);
+		res := (g > 1) & (x MOD g # 0);
+		RETURN TRUE
+	END TightSmall;
+
 	PROCEDURE Tight (w: F.Context; r: Row): BOOLEAN;
 	(* строка над целыми переменными, которую целочисленное усиление (ObvFarkas.Derive) делает сильнее *)
-		VAR i: INTEGER; m, g, x, kk: LONGINT;
+		VAR i: INTEGER; m, g, q, rem: B.Int; res: BOOLEAN;
 	BEGIN
 		IF r.c.n = 0 THEN RETURN FALSE END;
 		FOR i := 0 TO r.c.n - 1 DO IF ~w.IsIntVar(r.c.id[i]) THEN RETURN FALSE END END;
 		IF r.rel = F.lt THEN RETURN TRUE END;
-		m := r.k.d;
-		FOR i := 0 TO r.c.n - 1 DO
-			x := r.c.v[i].d; m := m DIV F.Gcd(m, x);
-			IF m > MAX(LONGINT) DIV 4 DIV x THEN RETURN FALSE END;
-			m := m * x
-		END;
-		g := 0;
-		FOR i := 0 TO r.c.n - 1 DO
-			x := r.c.v[i].n; IF ABS(x) > MAX(LONGINT) DIV m THEN RETURN FALSE END;
-			g := F.Gcd(ABS(x * (m DIV r.c.v[i].d)), g)
-		END;
-		IF ABS(r.k.n) > MAX(LONGINT) DIV m THEN RETURN FALSE END;
-		kk := r.k.n * (m DIV r.k.d);
-		RETURN (g > 1) & (kk MOD g # 0)
+		IF TightSmall(r, res) THEN RETURN res END;
+		m := F.Den(r.k);	(* НОК знаменателей *)
+		FOR i := 0 TO r.c.n - 1 DO B.QuoRem(m, B.Gcd(m, F.Den(r.c.v[i])), q, rem); m := B.Mul(q, F.Den(r.c.v[i])) END;
+		g := B.zero;
+		FOR i := 0 TO r.c.n - 1 DO B.QuoRem(m, F.Den(r.c.v[i]), q, rem); g := B.Gcd(B.Mul(F.Num(r.c.v[i]), q), g) END;
+		IF B.Cmp(g, B.one) <= 0 THEN RETURN FALSE END;
+		B.QuoRem(m, F.Den(r.k), q, rem); B.QuoRem(B.Mul(F.Num(r.k), q), g, q, rem);
+		RETURN ~B.IsZero(rem)
 	END Tight;
 
 	PROCEDURE Cut (VAR w: F.Context; r: Row; cuts: A.List): Row;
@@ -163,7 +181,7 @@ MODULE ObvFarkasFind;
 					r := rows.Get(i)(Row);
 					IF r # e THEN
 						Coef(r.c, x, s);
-						IF s.n # 0 THEN F.Inv(a, cp); F.Mul(s, cp, cp); F.Neg(cp, cp); r := CombRow(r, one, e, cp) END;
+						IF F.Sign(s) # 0 THEN F.Inv(a, cp); F.Mul(s, cp, cp); F.Neg(cp, cp); r := CombRow(r, one, e, cp) END;
 						nr.Add(r)
 					END
 				END
@@ -171,7 +189,7 @@ MODULE ObvFarkasFind;
 				FOR i := 0 TO nv - 1 DO pos[i] := 0; neg[i] := 0 END;
 				FOR i := 0 TO rows.len - 1 DO
 					r := rows.Get(i)(Row);
-					FOR j := 0 TO r.c.n - 1 DO IF r.c.v[j].n > 0 THEN INC(pos[r.c.id[j]]) ELSE INC(neg[r.c.id[j]]) END END
+					FOR j := 0 TO r.c.n - 1 DO IF F.Sign(r.c.v[j]) > 0 THEN INC(pos[r.c.id[j]]) ELSE INC(neg[r.c.id[j]]) END END
 				END;
 				best := -1; bc := 0;
 				FOR i := 0 TO nv - 1 DO
@@ -182,14 +200,14 @@ MODULE ObvFarkasFind;
 				END;
 				x := best;
 				FOR i := 0 TO rows.len - 1 DO
-					r := rows.Get(i)(Row); Coef(r.c, x, s); IF s.n = 0 THEN nr.Add(r) END
+					r := rows.Get(i)(Row); Coef(r.c, x, s); IF F.Sign(s) = 0 THEN nr.Add(r) END
 				END;
 				FOR i := 0 TO rows.len - 1 DO
 					p := rows.Get(i)(Row); Coef(p.c, x, cp);
-					IF cp.n > 0 THEN
+					IF F.Sign(cp) > 0 THEN
 						FOR j := 0 TO rows.len - 1 DO
 							q := rows.Get(j)(Row); Coef(q.c, x, cn);
-							IF cn.n < 0 THEN
+							IF F.Sign(cn) < 0 THEN
 								F.Neg(cn, cn); nr.Add(CombRow(p, cn, q, cp));
 								IF nr.len > maxRows THEN RETURN NIL END
 							END

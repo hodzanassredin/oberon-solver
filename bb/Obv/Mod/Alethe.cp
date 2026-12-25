@@ -30,7 +30,7 @@ MODULE ObvAlethe;
 	Шаг, опровергнутый полным проверщиком (структурные правила, пропозициональные правила),
 	— rejected. *)
 
-	IMPORT ObvStr, ObvMap, A := ObvAst, X := ObvSexp, F := ObvFarkas, FF := ObvFarkasFind;
+	IMPORT ObvStr, ObvMap, A := ObvAst, X := ObvSexp, B := ObvBig, F := ObvFarkas, FF := ObvFarkasFind;
 
 	CONST
 		ok* = 0; hole* = 1; bad* = 2;	(** исход шага *)
@@ -506,29 +506,22 @@ MODULE ObvAlethe;
 	(* ---- линейная арифметика (ObvFarkas) ---- *)
 
 	PROCEDURE Numeral (IN s: ARRAY OF CHAR; OUT r: F.Rat): BOOLEAN;
-		VAR i: INTEGER; n, d, den: LONGINT; neg, dot, frac: BOOLEAN;
+	(* [-]цифры[.цифры] или [-]цифры/цифры (знаменатель # 0), любой длины (ObvBig) *)
+		VAR i, j, n: INTEGER; neg: BOOLEAN; t, u: Str; q: F.Rat;
 	BEGIN
-		i := 0; neg := FALSE; IF s[0] = "-" THEN neg := TRUE; i := 1 END;
-		IF (s[i] < "0") OR (s[i] > "9") THEN RETURN FALSE END;
-		n := 0; d := 1; den := 0; dot := FALSE; frac := FALSE;
-		WHILE s[i] # 0X DO
-			IF s[i] = "." THEN IF dot OR frac THEN RETURN FALSE END; dot := TRUE
-			ELSIF s[i] = "/" THEN IF dot OR frac THEN RETURN FALSE END; frac := TRUE
-			ELSIF (s[i] >= "0") & (s[i] <= "9") THEN
-				IF frac THEN
-					IF den > (MAX(LONGINT) - 9) DIV 10 THEN RETURN FALSE END;
-					den := den * 10 + ORD(s[i]) - ORD("0")
-				ELSE
-					IF (n > (MAX(LONGINT) - 9) DIV 10) OR (d > MAX(LONGINT) DIV 10) THEN RETURN FALSE END;
-					n := n * 10 + ORD(s[i]) - ORD("0"); IF dot THEN d := d * 10 END
-				END
-			ELSE RETURN FALSE
-			END;
-			INC(i)
+		F.Int(0, r); i := 0; neg := FALSE; IF s[0] = "-" THEN neg := TRUE; i := 1 END;
+		n := ObvStr.Len(s); j := i; WHILE (j < n) & (s[j] # "/") DO INC(j) END;
+		t := ObvStr.Sub(s, i, j - i);
+		F.ovf := FALSE;
+		IF ~F.Decimal(t^, r) THEN RETURN FALSE END;
+		IF j < n THEN
+			u := ObvStr.Sub(s, j + 1, n - j - 1);
+			FOR i := 0 TO ObvStr.Len(t^) - 1 DO IF t[i] = "." THEN RETURN FALSE END END;
+			FOR i := 0 TO ObvStr.Len(u^) - 1 DO IF (u[i] < "0") OR (u[i] > "9") THEN RETURN FALSE END END;
+			IF ~F.Decimal(u^, q) OR (F.Sign(q) = 0) THEN RETURN FALSE END;
+			F.Inv(q, q); F.Mul(r, q, r)
 		END;
-		IF frac THEN IF den = 0 THEN RETURN FALSE END; d := den END;
-		IF neg THEN n := -n END;
-		F.ovf := FALSE; F.Make(n, d, r);
+		IF neg THEN F.Neg(r, r) END;
 		RETURN ~F.ovf
 	END Numeral;
 
@@ -546,7 +539,7 @@ MODULE ObvAlethe;
 		IF t.atom # NIL THEN RETURN Numeral(t.atom^, r) END;
 		IF t.Head("-") & (t.n = 2) & ConstOf(t.k[1], r) THEN F.Neg(r, r); RETURN TRUE END;
 		IF t.Head("to_real") & (t.n = 2) THEN RETURN ConstOf(t.k[1], r) END;
-		IF t.Head("/") & (t.n = 3) & ConstOf(t.k[1], r) & ConstOf(t.k[2], q) & (q.n # 0) THEN F.Inv(q, q); F.Mul(r, q, r); RETURN TRUE END;
+		IF t.Head("/") & (t.n = 3) & ConstOf(t.k[1], r) & ConstOf(t.k[2], q) & (F.Sign(q) # 0) THEN F.Inv(q, q); F.Mul(r, q, r); RETURN TRUE END;
 		F.Int(0, r); RETURN FALSE
 	END ConstOf;
 
@@ -563,7 +556,7 @@ MODULE ObvAlethe;
 	PROCEDURE (c: Ctx) Product (t: Term; OUT n: X.Node): BOOLEAN, NEW;
 	(* произведение с двумя и более нечисловыми сомножителями: k·m, m — непрозрачная константа по отсортированному
 		набору сомножителей (коммутативность и ассоциативность умножения), сорт Int, если все сомножители Int *)
-		VAR fs: A.List; k: F.Rat; okk, allInt: BOOLEAN; ids: Ints; i, j, x: INTEGER; b: ObvStr.Builder; s: Str; srt: Term;
+		VAR fs: A.List; k, one: F.Rat; okk, allInt: BOOLEAN; ids: Ints; i, j, x: INTEGER; b: ObvStr.Builder; s: Str; srt: Term;
 	BEGIN
 		n := NIL; fs := A.NewList(); F.Int(1, k); okk := TRUE; F.ovf := FALSE;
 		Factors(t, fs, k, okk);
@@ -580,11 +573,12 @@ MODULE ObvAlethe;
 		c.extra.Add("(declare-const "); c.extra.AddStr(s); IF allInt THEN c.extra.Add(" Int)") ELSE c.extra.Add(" Real)") END;
 		c.extra.Char(0AX); c.declsStr := NIL;
 		n := X.Atom(s);
-		IF (k.n # 1) OR (k.d # 1) THEN
-			b := ObvStr.NewBuilder(); b.Int(ABS(k.n));
+		F.Int(1, one);
+		IF ~F.Same(k, one) THEN
+			b := ObvStr.NewBuilder(); B.Print(b, B.Abs(F.Num(k)));
 			n := X.L3(X.AtomS("*"), X.Atom(b.Done()), n);
-			IF k.d # 1 THEN b := ObvStr.NewBuilder(); b.Int(k.d); n := X.L3(X.AtomS("/"), n, X.Atom(b.Done())) END;
-			IF k.n < 0 THEN n := X.L2(X.AtomS("-"), n) END
+			IF ~F.IsInt(k) THEN b := ObvStr.NewBuilder(); B.Print(b, F.Den(k)); n := X.L3(X.AtomS("/"), n, X.Atom(b.Done())) END;
+			IF F.Sign(k) < 0 THEN n := X.L2(X.AtomS("-"), n) END
 		END;
 		RETURN TRUE
 	END Product;
@@ -641,7 +635,7 @@ MODULE ObvAlethe;
 	(* p += k·Π f (f по возрастанию) *)
 		VAR key: Str; i: INTEGER; nm: Monos; m: Mono;
 	BEGIN
-		IF k.n = 0 THEN RETURN END;
+		IF F.Sign(k) = 0 THEN RETURN END;
 		key := MonoKey(f, n);
 		FOR i := 0 TO p.n - 1 DO IF p.m[i].key^ = key^ THEN F.Add(p.m[i].c, k, p.m[i].c); RETURN END END;
 		IF p.n = LEN(p.m^) THEN NEW(nm, 2 * p.n); FOR i := 0 TO p.n - 1 DO nm[i] := p.m[i] END; p.m := nm END;
@@ -689,7 +683,7 @@ MODULE ObvAlethe;
 				q := PolyOf(t.k[i]); IF q = NIL THEN RETURN NIL END;
 				p := PolyMul(p, q); IF p.n > 400 THEN RETURN NIL END
 			END
-		ELSIF t.Head("/") & (t.n = 3) & ConstOf(t.k[2], r) & (r.n # 0) THEN
+		ELSIF t.Head("/") & (t.n = 3) & ConstOf(t.k[2], r) & (F.Sign(r) # 0) THEN
 			q := PolyOf(t.k[1]); IF q = NIL THEN RETURN NIL END;
 			F.Inv(r, r); PolyAdd(p, q, r)
 		ELSIF t.Head("to_real") & (t.n = 2) THEN RETURN PolyOf(t.k[1])
@@ -709,7 +703,7 @@ MODULE ObvAlethe;
 		IF (p = NIL) OR (q = NIL) OR F.ovf THEN F.ovf := FALSE; RETURN hole END;
 		PolyAdd(p, q, mone);
 		IF F.ovf THEN F.ovf := FALSE; RETURN hole END;
-		FOR i := 0 TO p.n - 1 DO IF p.m[i].c.n # 0 THEN RETURN hole END END;
+		FOR i := 0 TO p.n - 1 DO IF F.Sign(p.m[i].c) # 0 THEN RETURN hole END END;
 		RETURN ok
 	END PolyEq;
 
@@ -720,10 +714,10 @@ MODULE ObvAlethe;
 	BEGIN
 		IF t.atom # NIL THEN RETURN END;
 		FOR i := 0 TO t.n - 1 DO c.DivMod(t.k[i], ax, seen) END;
-		IF (t.Head("div") OR t.Head("mod")) & (t.n = 3) & ConstOf(t.k[2], r) & (r.d = 1) & (r.n # 0) & ~seen.Has(Key(t)^) THEN
+		IF (t.Head("div") OR t.Head("mod")) & (t.n = 3) & ConstOf(t.k[2], r) & F.IsInt(r) & (F.Sign(r) # 0) & ~seen.Has(Key(t)^) THEN
 			seen.PutInt(Key(t)^, 1);
 			q := c.L3(c.Atom("div"), t.k[1], t.k[2]); dq := c.L3(c.Atom("*"), t.k[2], q);
-			b := ObvStr.NewBuilder(); b.Int(ABS(r.n)); ad := c.Atom(b.Done()^);
+			b := ObvStr.NewBuilder(); B.Print(b, B.Abs(F.Num(r))); ad := c.Atom(b.Done()^);
 			ax.Add(c.L3(c.Atom("<="), dq, t.k[1]));
 			ax.Add(c.L3(c.Atom("<"), t.k[1], c.L3(c.Atom("+"), dq, ad)));
 			IF t.Head("mod") THEN ax.Add(c.L3(c.tEq, t, c.L3(c.Atom("-"), t.k[1], dq))) END
@@ -764,14 +758,13 @@ MODULE ObvAlethe;
 	(* ---- вычисление замкнутых термов ---- *)
 
 	PROCEDURE Less (IN a, b: F.Rat): BOOLEAN;
-		VAR d, nb: F.Rat;
 	BEGIN
-		F.Neg(b, nb); F.Add(a, nb, d); RETURN d.n < 0
+		RETURN F.Cmp(a, b) < 0
 	END Less;
 
 	PROCEDURE (c: Ctx) Eval (t: Term; OUT isBool, b: BOOLEAN; OUT r: F.Rat): BOOLEAN, NEW;
 	(* значение замкнутого терма (Int/Real/Bool); FALSE — не вычисляется *)
-		VAR h: Str; i: INTEGER; ib, bb: BOOLEAN; q, s: F.Rat; vb: BOOLEAN; qq, m: LONGINT;
+		VAR h: Str; i: INTEGER; ib, bb: BOOLEAN; q, s: F.Rat; vb: BOOLEAN; qq, m: B.Int;
 	BEGIN
 		isBool := FALSE; b := FALSE; F.Int(0, r);
 		IF t = c.tTrue THEN isBool := TRUE; b := TRUE; RETURN TRUE END;
@@ -803,8 +796,8 @@ MODULE ObvAlethe;
 			isBool := TRUE;
 			IF ib THEN
 				IF h^ = "=" THEN b := bb = b ELSIF h^ = "distinct" THEN b := bb # b ELSE RETURN FALSE END
-			ELSIF h^ = "=" THEN b := (q.n = s.n) & (q.d = s.d)
-			ELSIF h^ = "distinct" THEN b := (q.n # s.n) OR (q.d # s.d)
+			ELSIF h^ = "=" THEN b := F.Same(q, s)
+			ELSIF h^ = "distinct" THEN b := ~F.Same(q, s)
 			ELSIF h^ = "<" THEN b := Less(q, s)
 			ELSIF h^ = "<=" THEN b := ~Less(s, q)
 			ELSIF h^ = ">" THEN b := Less(s, q)
@@ -817,8 +810,8 @@ MODULE ObvAlethe;
 			F.ovf := FALSE;
 			IF t.n = 2 THEN
 				IF h^ = "-" THEN F.Neg(r, r)
-				ELSIF h^ = "abs" THEN IF r.n < 0 THEN F.Neg(r, r) END
-				ELSIF h^ = "to_int" THEN F.Int(r.n DIV r.d, r)
+				ELSIF h^ = "abs" THEN IF F.Sign(r) < 0 THEN F.Neg(r, r) END
+				ELSIF h^ = "to_int" THEN F.IntB(B.DivF(F.Num(r), F.Den(r)), r)
 				ELSIF (h^ # "to_real") & (h^ # "+") & (h^ # "*") THEN RETURN FALSE
 				END;
 				RETURN TRUE
@@ -828,13 +821,12 @@ MODULE ObvAlethe;
 				IF h^ = "+" THEN F.Add(r, q, r)
 				ELSIF h^ = "-" THEN F.Neg(q, q); F.Add(r, q, r)
 				ELSIF h^ = "*" THEN F.Mul(r, q, r)
-				ELSIF h^ = "/" THEN IF q.n = 0 THEN RETURN FALSE END; F.Inv(q, q); F.Mul(r, q, r)
+				ELSIF h^ = "/" THEN IF F.Sign(q) = 0 THEN RETURN FALSE END; F.Inv(q, q); F.Mul(r, q, r)
 				ELSIF ((h^ = "div") OR (h^ = "mod")) & (t.n = 3) THEN
-					IF (r.d # 1) OR (q.d # 1) OR (q.n = 0) THEN RETURN FALSE END;
+					IF ~F.IsInt(r) OR ~F.IsInt(q) OR (F.Sign(q) = 0) THEN RETURN FALSE END;
 					(* SMT-LIB: n = d·q + m, 0 <= m < |d| *)
-					IF q.n > 0 THEN qq := r.n DIV q.n ELSE qq := -(r.n DIV (-q.n)) END;
-					m := r.n - q.n * qq;
-					IF h^ = "div" THEN F.Int(qq, r) ELSE F.Int(m, r) END
+					B.DivModE(F.Num(r), F.Num(q), qq, m);
+					IF h^ = "div" THEN F.IntB(qq, r) ELSE F.IntB(m, r) END
 				ELSE RETURN FALSE
 				END
 			END;
@@ -851,7 +843,7 @@ MODULE ObvAlethe;
 		e := concl.l[0];
 		IF ~e.Head("=") OR (e.n # 3) THEN RETURN hole END;
 		IF ~c.Eval(e.k[1], ib1, b1, r1) OR ~c.Eval(e.k[2], ib2, b2, r2) OR (ib1 # ib2) THEN RETURN hole END;
-		IF ib1 & (b1 = b2) OR ~ib1 & (r1.n = r2.n) & (r1.d = r2.d) THEN RETURN ok END;
+		IF ib1 & (b1 = b2) OR ~ib1 & F.Same(r1, r2) THEN RETURN ok END;
 		RETURN bad
 	END Evaluate;
 
@@ -1065,7 +1057,7 @@ MODULE ObvAlethe;
 		h := t.k[1]; g := t.k[2];
 		IF ~h.Head("and") OR (h.n # 3) THEN RETURN hole END;
 		cmp := h.k[1]; rel := h.k[2];
-		IF (cmp.n # 3) OR ~ConstOf(cmp.k[2], k) OR (k.n # 0) THEN RETURN hole END;
+		IF (cmp.n # 3) OR ~ConstOf(cmp.k[2], k) OR (F.Sign(k) # 0) THEN RETURN hole END;
 		IF pos & ~cmp.Head(">") OR ~pos & ~cmp.Head("<") THEN RETURN hole END;
 		IF (rel.n # 3) OR (rel.k[0].atom = NIL) OR (g.n # 3) THEN RETURN hole END;
 		IF ~(rel.Head("<") OR rel.Head("<=") OR rel.Head(">") OR rel.Head(">=") OR rel.Head("=")) THEN RETURN hole END;
