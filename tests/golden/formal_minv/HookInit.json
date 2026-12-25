@@ -1,0 +1,61 @@
+{
+ "file": "tests/formal_minv/HookInit.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 4,
+ "obligations": [
+  {
+   "proc": "SysClock_Now",
+   "status": "proved",
+   "line": 14,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "SysClock_Now",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "global invariant #1 (exit of SysClock_Now)"
+  },
+  {
+   "proc": "SetClock",
+   "status": "proved",
+   "line": 24,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetClock)"
+  },
+  {
+   "proc": "SetClock",
+   "status": "proved",
+   "line": 24,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetClock)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 29,
+   "col": 2,
+   "label": "global invariant #1 (exit of Init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "skipped": [
+  {
+   "proc": "Now",
+   "status": "skipped",
+   "line": 21,
+   "reason": "method calls and imported function calls are not supported in the Phase-1 prototype"
+  }
+ ],
+ "errors": []
+}
+4

@@ -709,8 +709,8 @@ MODULE ObvFormal;
 					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
 					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
 				ELSIF IsF(callee, "Fresh") & (args.len = 1) THEN	(* владение: только время выполнения (снять отметку Give) *)
-				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") THEN
-					Fail("Formal.Linear/Formal.Owner/Formal.Range are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") OR IsF(callee, "ModuleInv") THEN
+					Fail("Formal.Linear/Formal.Owner/Formal.Range/Formal.ModuleInv are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsF(callee, "InRange") THEN
 					(* диапазоны (13.11): проверка во время выполнения; верификатору — обязательство (тег "range in: T",
 						cond — значение; условие подставляет Ranges, когда политика модуля прочитана) *)
@@ -2376,7 +2376,15 @@ MODULE ObvFormal;
 	PROCEDURE Policy (m: A.Module);
 	(* первый блок IF Formal.check в BEGIN модуля — политика владения; блок удаляется из тела *)
 		VAR body, rest: A.List; j, i: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; td: A.TypeDecl; t: A.TypeExpr; ok: BOOLEAN;
-			r: Carried; an: A.Annotation; s: ObvStr.Builder; lo, hi: LONGINT;
+			r: Carried; an: A.Annotation; s: ObvStr.Builder; lo, hi: LONGINT; pc: Ctx; e: A.Expr; wr: A.Names;
+
+		PROCEDURE MinvProc (): A.ProcDecl;
+			VAR pd: A.ProcDecl;
+		BEGIN
+			NEW(pd); pd.name := ObvStr.New(""); pd.params := A.NewList(); pd.vars := A.NewList(); pd.consts := A.NewList();
+			pd.types := A.NewList(); pd.body := A.NewList(); pd.annotations := A.NewList(); pd.nested := A.NewList();
+			RETURN pd
+		END MinvProc;
 
 		PROCEDURE Type (n: Str): A.TypeDecl;
 			VAR k: INTEGER;
@@ -2398,12 +2406,27 @@ MODULE ObvFormal;
 		body := BlockBody(m.body.Get(0));
 		FOR j := 0 TO body.len - 1 DO
 			x := body.Get(j);
-			IF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2)
+			IF CallOf(x, callee, args) & IsF(callee, "ModuleInv") THEN
+				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc) *)
+				IF args.len # 1 THEN Fail("Formal.ModuleInv expects one boolean expression: Formal.ModuleInv(cond)", x(A.Node).line, x(A.Node).col); RETURN END;
+				NEW(pc); pc.pr := MinvProc(); pc.univ := A.NewNames(); pc.ghosts := A.NewNames(); pc.snapNames := A.NewNames();
+				pc.snapVals := A.NewList(); pc.used := A.NewNames(); pc.body := A.NewList();
+				e := Clause(pc, Arg(args, 0), FALSE, FALSE); IF err # NIL THEN RETURN END;
+				IF pc.used.len > 0 THEN Fail("Formal.ModuleInv: universal variables (Formal.AnyInt) are not allowed in a module invariant; use Formal.Forall", x(A.Node).line, x(A.Node).col); RETURN END;
+				wr := A.NewNames();
+				FOR i := 0 TO m.vars.len - 1 DO
+					IF m.vars.Get(i)(A.VarDecl).exported & m.vars.Get(i)(A.VarDecl).writable THEN wr.Add(m.vars.Get(i)(A.VarDecl).name) END
+				END;
+				IF UsesIn(e, wr) # NIL THEN
+					FailN("Formal.ModuleInv: ", UsesIn(e, wr), " is exported writable (x*): other modules may break the invariant; export it read-only (x-)", x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				m.annotations.Add(ClauseText("global invariant", e))
+			ELSIF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2)
 				OR IsF(callee, "Range") & (args.len = 3))
 				OR (StrArg(0) = NIL) OR (args.len = 2) & (StrArg(1) = NIL) THEN
-				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field") and Formal.Range("T", lo, hi)', x(A.Node).line, x(A.Node).col);
+				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi) and Formal.ModuleInv(cond)', x(A.Node).line, x(A.Node).col);
 				RETURN
-			END;
+			ELSE
 			td := Type(StrArg(0));
 			IF td = NIL THEN FailN("Formal: module policy: no type ", StrArg(0), " in this module", x(A.Node).line, x(A.Node).col); RETURN END;
 			IF IsF(callee, "Range") THEN
@@ -2443,6 +2466,7 @@ MODULE ObvFormal;
 				s := ObvStr.NewBuilder(); s.Add("owner "); s.AddStr(StrArg(0)); s.Char("."); s.AddStr(StrArg(1))
 			END;
 			an := A.NewAnnotation(s.Done(), x(A.Node).line, x(A.Node).col); r.ann.Add(an)
+			END
 		END;
 		rest := A.NewList(); FOR j := 1 TO m.body.len - 1 DO rest.Add(m.body.Get(j)) END;
 		m.body := rest

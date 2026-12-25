@@ -632,6 +632,25 @@ done
 [ "$(grep -c '"status": "failed"' "$T/rng-RngClientBad.json")" = 4 ] || bad "ranges: RngClientBad: FAIL count != 4"
 echo "done"
 
+# --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля
+section "module-invariant"
+for stem in Hook HookBad HookInit; do
+	"$OBV" verify "tests/formal_minv/$stem.cp" >"$T/minv-$stem.json" 2>/dev/null; echo "$?" >>"$T/minv-$stem.json"
+	cmp -s "$G/formal_minv/$stem.json" "$T/minv-$stem.json" || bad "module-invariant: verify $stem.cp differs"
+done
+[ "$(tail -1 "$T/minv-Hook.json")" = 0 ] || bad "module-invariant: Hook not fully proved"
+[ "$(grep -c '"status": "failed"' "$T/minv-HookBad.json")" = 3 ] || bad "module-invariant: HookBad: FAIL count != 3"
+for w in "exit of Clear" "call through a Action" "module body"; do
+	grep -A3 '"status": "failed"' "$T/minv-HookBad.json" | grep -qF "\"label\": \"global invariant #1 ($w)\"" || bad "module-invariant: HookBad ($w) not FAIL"
+done
+"$OBV" verify tests/formal_minv/Hook.cp --safety 2>&1 | grep -q "^Total: .* 0 failed, 0 unknown" || bad "module-invariant: Hook --safety not proved"
+"$OBV" verify tests/formal_minv/HookInit.cp --safety 2>&1 | grep -q "^Total: .* 0 failed, 0 unknown" || bad "module-invariant: HookInit --safety not proved (Init only from BEGIN, method call)"
+"$OBV" verify tests/formal_minv/HookBad.cp --safety 2>&1 | grep -q "^Total: .* 3 failed" || bad "module-invariant: HookBad --safety FAIL count != 3"
+"$OBV" verify tests/formal_minv/PolicyBad.cp >/dev/null 2>"$T/minv-PolicyBad.err"; rc=$?
+[ $rc -eq 2 ] || bad "module-invariant: ModuleInv over x*: rc $rc != 2"
+grep -q "is exported writable" "$T/minv-PolicyBad.err" || bad "module-invariant: ModuleInv over x* not rejected"
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null

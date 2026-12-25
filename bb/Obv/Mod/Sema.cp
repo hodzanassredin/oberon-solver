@@ -1525,6 +1525,16 @@ MODULE ObvSema;
 			END;
 			edges.Put(own.Get(i)^, eset)
 		END;
+		(* процедуры, которые зовёт только тело модуля (formal-module.md, раздел 17): не экспортированы, не уходят
+			значением, верхнего уровня, не метод (в имени нет "_"), ни одна процедура модуля их не зовёт *)
+		FOR i := 0 TO own.len - 1 DO
+			p := ProcOf(own.Get(i));
+			p.bodyOnly := ~p.exported & ~p.escapes & (p.parent = NIL) & ~p.isModuleBody & ~p.dynSpec;
+			FOR j := 0 TO ObvStr.Len(p.name^) - 1 DO IF p.name[j] = "_" THEN p.bodyOnly := FALSE END END;
+			FOR j := 0 TO own.len - 1 DO
+				IF p.bodyOnly & SetAt(edges, own.Get(j)).Has(own.Get(i)^) THEN p.bodyOnly := FALSE END
+			END
+		END;
 		modified := ObvMap.New();
 		FOR i := 0 TO nodes.len - 1 DO
 			mset := C.NewSet(); C.InclKeys(mset, SetAt(direct, nodes.Get(i))); C.InclKeys(mset, SetAt(varGlobal, nodes.Get(i)));

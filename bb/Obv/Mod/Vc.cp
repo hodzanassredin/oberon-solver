@@ -138,6 +138,8 @@ MODULE ObvVc;
 
 		Verifier = POINTER TO RECORD
 			m: Sm.ModuleInfo;
+			invNames: Map;	(* имена в инвариантах модуля (ForeignKeepsGlobals), NIL — не собраны *)
+			noGInv: BOOLEAN;	(* вызов процедуры bodyOnly из тела модуля: глобальный инвариант перед вызовом не проверяется *)
 			p: C.ProcInfo;
 			b: S.SmtBuilder;
 			factNames, factTerms: Names;
@@ -4133,7 +4135,7 @@ MODULE ObvVc;
 	BEGIN
 		IF (what[0] = "c") & (what[1] = "a") THEN v.AssertOpenAtCall(st, line, col, what) END;	(* "call of", "call through" *)
 		v.CheckObjectInvariants(st, line, col, what);
-		v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what)
+		IF ~v.noGInv THEN v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what) END
 	END CheckGlobalInvariant;
 
 	PROCEDURE (v: Verifier) CheckModuleInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
@@ -5652,10 +5654,79 @@ MODULE ObvVc;
 		END
 	END HavocImportedState;
 
+	PROCEDURE (v: Verifier) Reentrant (): BOOLEAN, NEW;
+	(* вызов чужого кода может войти в модуль снова: есть процедура, ушедшая значением (обработчик, метод, хук);
+		импорт ацикличен, поэтому экспортированную процедуру без такого пути импортный модуль не вызовет *)
+		VAR i: INTEGER; x: ANYPTR;
+	BEGIN
+		FOR i := 0 TO v.m.procOrder.len - 1 DO
+			x := v.m.procs.Get(v.m.procOrder.Get(i)^);
+			IF (x # NIL) & ~x(C.ProcInfo).isImported & x(C.ProcInfo).escapes THEN RETURN TRUE END
+		END;
+		RETURN FALSE
+	END Reentrant;
+
+	PROCEDURE (v: Verifier) ForeignKeepsGlobals (base: A.Expr; args: A.List): BOOLEAN, NEW;
+	(* чужой код не пишет напрямую глобальные модуля, которые упоминает инвариант: ни приёмник, ни аргумент не начинается с них
+		(VAR неизвестен), ни у одной глобальной не взят адрес (SYSTEM.ADR) *)
+		VAR i: INTEGER; r: A.Ident; g: Names; nv: NameVis;
+	BEGIN
+		IF v.invNames = NIL THEN	(* имена в инвариантах модуля (глобальные, которые они упоминают) *)
+			NEW(nv); nv.names := ObvMap.New();
+			FOR i := 0 TO v.m.moduleInvariants.len - 1 DO ObvScopes.VisitExpr(v.m.moduleInvariants.Get(i)(A.Expr), nv, FALSE) END;
+			FOR i := 0 TO v.m.globalInvariants.len - 1 DO ObvScopes.VisitExpr(v.m.globalInvariants.Get(i)(A.Expr), nv, FALSE) END;
+			v.invNames := nv.names
+		END;
+		IF base # NIL THEN r := RootIdent(base); IF (r # NIL) & v.invNames.Has(r.name^) & v.m.globals.Has(r.name^) THEN RETURN FALSE END END;
+		FOR i := 0 TO args.len - 1 DO
+			IF ~(args.Get(i) IS A.StrLit) THEN
+				r := RootIdent(args.Get(i)(A.Expr)); IF (r # NIL) & v.invNames.Has(r.name^) & v.m.globals.Has(r.name^) THEN RETURN FALSE END
+			END
+		END;
+		IF v.m.adrTaken # NIL THEN
+			g := C.Keys(v.m.globals);
+			FOR i := 0 TO g.len - 1 DO IF v.m.adrTaken.Has(g.Get(i)^) & v.invNames.Has(g.Get(i)^) THEN RETURN FALSE END END
+		END;
+		RETURN TRUE
+	END ForeignKeepsGlobals;
+
+	PROCEDURE (v: Verifier) CheckBeforeForeign (st: State; line, col: INTEGER; what: Str), NEW;
+	(* инвариант модуля перед чужим кодом, который может войти в модуль снова (formal-module.md, раздел 17) *)
+	BEGIN
+		v.CheckModuleInvariant(st, line, col, what^);
+		v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what^)
+	END CheckBeforeForeign;
+
+	PROCEDURE (v: Verifier) AssumeAfterForeign (st: State; base: A.Expr; args: A.List), NEW;
+	(* после чужого кода: вход в модуль — только через его процедуры, а они сохраняют инвариант *)
+	BEGIN
+		IF v.ForeignKeepsGlobals(base, args) THEN
+			v.AssumeModuleInvariant(st);
+			IF v.m.globalInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.globalInvariants, st.env, st.asm)) END
+		END
+	END AssumeAfterForeign;
+
+	PROCEDURE^ (v: Verifier) ExecImportedCall0 (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
+
 	PROCEDURE (v: Verifier) ExecImportedCall (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 	(* exec_imported_call: контракт заглушки (requires проверяется, ensures предполагается); без заглушки
 		или без контракта — селектор абстракции; хавок VAR-аргументов, импортированных переменных и
-		импортированных полей кучи *)
+		импортированных полей кучи. Инвариант модуля (formal-module.md, раздел 17): если чужой код может войти в модуль
+		снова (Reentrant; или CP-вызов без контракта и рамки — HavocImportedState считает, что он зовёт обратно), инвариант
+		проверяется перед вызовом и предполагается после *)
+		VAR st: State; res: Value; reent: BOOLEAN;
+	BEGIN
+		NEW(st); st.env := env; st.asm := asm;
+		reent := ~callee.dynSpec & ((v.m.moduleInvariants.len > 0) OR (v.m.globalInvariants.len > 0))
+			& (v.Reentrant() OR cpDialect & (callee.frame = NIL)
+				& (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)));	(* как HavocImportedState *)
+		IF reent THEN v.CheckBeforeForeign(st, line, col, Cat("call of ", callee.name^, " (imported; may call back)", "", "")) END;
+		res := v.ExecImportedCall0(callee, args, env, asm, line, col);
+		IF reent THEN v.AssumeAfterForeign(st, NIL, args) END;
+		RETURN res
+	END ExecImportedCall;
+
+	PROCEDURE (v: Verifier) ExecImportedCall0 (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 		VAR st: State; sel, term, lenOv: Str; i: INTEGER; arg: A.Expr; val, fresh, res: Value; root: A.Ident; b: Builder;
 			f: T.Param; vals, fargs: A.List; preEnv, postEnv, full: Map; req: A.Expr;
 	BEGIN
@@ -5754,17 +5825,19 @@ MODULE ObvVc;
 		END;
 		IF callee.dynSpec THEN v.AssumeModuleInvariant(st); v.AssumeGlobalInvariant(st) END;
 		RETURN res
-	END ExecImportedCall;
+	END ExecImportedCall0;
 
 	PROCEDURE (v: Verifier) HavocMethodCall (callee: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 	(* --dialect cp, --safety: оператор-вызов метода без статической привязки (x.M(…), тип импортный или метод
 		открыт). Тело неизвестно: приёмник-указатель не NIL (BlackBox трапит до тела), затем хавок как у вызова
 		импортной процедуры без контракта — приёмник и аргументы-обозначения (VAR неизвестен), свои глобальные
 		и импортные переменные, вся куча. ObvSema.NoteMethod даёт ту же рамку вызывающим. *)
-		VAR base, arg: A.Expr; recv, val, fresh: Value; i: INTEGER; root: A.Ident; n: Names; x: ANYPTR; hint: Str;
+		VAR base, arg: A.Expr; recv, val, fresh: Value; i: INTEGER; root: A.Ident; n: Names; x: ANYPTR; hint: Str; inv: BOOLEAN;
 	BEGIN
 		base := callee(A.Field).base;
 		hint := Cat(v.p.name^, "_post_", callee(A.Field).name^, "", "");
+		inv := (v.m.moduleInvariants.len > 0) OR (v.m.globalInvariants.len > 0);
+		IF inv THEN v.CheckBeforeForeign(st, line, col, Cat("call of method ", callee(A.Field).name^, " (may call back)", "", "")) END;
 		recv := v.Eval(base, st.env, st.asm, Cx(TRUE));
 		IF ~Ok() THEN RETURN END;
 		IF (recv IS Scalar) & (recv.type IS T.Pointer) THEN v.NilCheck(recv(Scalar).term, base.line, base.col, st.asm, TRUE) END;
@@ -5795,7 +5868,10 @@ MODULE ObvVc;
 			IF (x # NIL) & (x IS Value) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
 		v.HavocHeap(st.env, hint^, FALSE); v.HavocMemory(st.env, "_post_method");
-		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^))
+		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^));
+		IF inv THEN	(* приёмник-указатель передан значением: переменную-приёмник чужой код не меняет *)
+			IF recv IS RecVal THEN v.AssumeAfterForeign(st, base, args) ELSE v.AssumeAfterForeign(st, NIL, args) END
+		END
 	END HavocMethodCall;
 
 	PROCEDURE (v: Verifier) ExecCall0 (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
@@ -5847,7 +5923,9 @@ MODULE ObvVc;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), st.env, st.asm, line, col, TRUE) END;
 		preG := v.GlobalsWithMemory(st.env);
 		IF EntryPoint(callee) THEN v.CheckModuleInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^) END;
+		v.noGInv := callee.bodyOnly;
 		v.CheckGlobalInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^);
+		v.noGInv := FALSE;
 		preEnv := ObvScopes.CopyMap(preG);
 		FOR i := 0 TO callee.params.len - 1 DO preEnv.Put(callee.params.Get(i)(T.Param).name^, vals.Get(i)) END;
 		FOR i := 0 TO callee.contract.requires.len - 1 DO
@@ -7464,7 +7542,9 @@ MODULE ObvVc;
 			END
 		END;
 		summarised := (callee.parent = NIL) & HasSummaryInvariants(v.m);
+		v.noGInv := callee.bodyOnly;
 		IF summarised THEN v.CheckGlobalInvariant(st, line, col, Cat("call of ", callee.name^, "", "", "")^) END;
+		v.noGInv := FALSE;
 		pre := ObvMap.New();
 		FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN pre.Put(shared.Get(i)^, x) END END;
 		b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line); b.Add(" not inlined (");
@@ -7610,7 +7690,9 @@ MODULE ObvVc;
 		state := NewState(child, CopyNames(base));
 		IF (callee.parent = NIL) & HasSummaryInvariants(v.m) THEN
 			v.p := saved; x := v.callSites.Pop();
+			v.noGInv := callee.bodyOnly;
 			v.CheckGlobalInvariant(state, line, col, Cat("call of ", callee.name^, "", "", "")^);
+			v.noGInv := FALSE;
 			v.p := callee; v.PushSite(line, col)
 		END;
 		FOR i := 0 TO callee.contract.requires.len - 1 DO
@@ -7954,7 +8036,8 @@ MODULE ObvVc;
 			st.asm.Add(RequireBool(v.Eval(req, pre, st.asm, SpecCx(NIL, NIL, NIL)), req))
 		END;
 		IF EntryPoint(v.p) THEN v.AssumeModuleInvariant(st) END;
-		IF ~v.p.isModuleBody THEN v.AssumeGlobalInvariant(st)
+		IF ~v.p.isModuleBody & v.p.bodyOnly THEN v.AssumeObjectInvariants(st)
+		ELSIF ~v.p.isModuleBody THEN v.AssumeGlobalInvariant(st)
 		ELSIF v.m.objectInvariants.len > 0 THEN
 			v.CheckFreshObjectInvariants(NewState(ObvScopes.CopyMap(st.env), A.NewNames()));
 			v.AssumeObjectInvariants(st)

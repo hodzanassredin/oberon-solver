@@ -212,6 +212,13 @@ MODULE Formal;
 		IF rngN < LEN(rngLo) THEN rngName[rngN] := type$; rngLo[rngN] := lo; rngHi[rngN] := hi; INC(rngN) END
 	END Range;
 
+	PROCEDURE ModuleInv* (cond: BOOLEAN);
+	(** инвариант модуля (политика модуля, formal-module.md, раздел 17): верификатору — (*@ module invariant: cond *);
+		во время выполнения ничего не делает: блок политики исполняется в начале BEGIN, до инициализации, поэтому
+		cond не проверяется (и должен вычисляться без ловушек в нулевом состоянии модуля — например, h # NIL). *)
+	BEGIN
+	END ModuleInv;
+
 	PROCEDURE InRange* (IN type: ARRAY OF CHAR; v: LONGINT);
 	(** v в диапазоне типа type (Range); вне — трап 122; тип без Range — без проверки. *)
 		VAR i: INTEGER;

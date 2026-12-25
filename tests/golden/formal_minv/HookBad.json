@@ -1,0 +1,60 @@
+{
+ "file": "tests/formal_minv/HookBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 15,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "global invariant #1 (exit of Get)"
+  },
+  {
+   "proc": "Clear",
+   "status": "failed",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of Clear)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 26,
+   "col": 21,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Fire",
+   "status": "failed",
+   "line": 26,
+   "col": 21,
+   "label": "global invariant #1 (call through a Action)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Fire)"
+  },
+  {
+   "proc": "module body",
+   "status": "failed",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

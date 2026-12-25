@@ -1,0 +1,123 @@
+{
+ "file": "tests/formal_minv/Hook.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 14,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Get",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "global invariant #1 (exit of Get)"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of Set)"
+  },
+  {
+   "proc": "Renew",
+   "status": "proved",
+   "line": 25,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Renew",
+   "status": "proved",
+   "line": 25,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Renew",
+   "status": "proved",
+   "line": 22,
+   "col": 2,
+   "label": "global invariant #1 (exit of Renew)"
+  },
+  {
+   "proc": "Default",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Default",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #1 (exit of Default)"
+  },
+  {
+   "proc": "Install",
+   "status": "proved",
+   "line": 33,
+   "col": 2,
+   "label": "global invariant #1 (exit of Install)"
+  },
+  {
+   "proc": "Install",
+   "status": "proved",
+   "line": 33,
+   "col": 2,
+   "label": "global invariant #1 (exit of Install)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "global invariant #1 (call through a Action)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 40,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 38,
+   "col": 2,
+   "label": "global invariant #1 (exit of Fire)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0
