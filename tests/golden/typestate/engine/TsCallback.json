@@ -1,0 +1,67 @@
+{
+ "file": "tests/typestate/engine/TsCallback.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 13,
+   "col": 26,
+   "label": "precondition #1 of M.Model_Delete"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 13,
+   "col": 26,
+   "label": "precondition #2 of M.Model_Delete"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 14,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "ClearOther",
+   "status": "proved",
+   "line": 25,
+   "col": 28,
+   "label": "precondition #1 of M.Model_Delete"
+  },
+  {
+   "proc": "ClearOther",
+   "status": "proved",
+   "line": 25,
+   "col": 28,
+   "label": "precondition #2 of M.Model_Delete"
+  },
+  {
+   "proc": "ClearOther",
+   "status": "failed",
+   "line": 26,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "ClearOther",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  }
+ ],
+ "errors": []
+}
+1

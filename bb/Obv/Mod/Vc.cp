@@ -5956,6 +5956,16 @@ MODULE ObvVc;
 		IF v.m.adrTaken # NIL THEN C.InclKeys(out, v.m.adrTaken) END
 	END AddMemory;
 
+	PROCEDURE (v: Verifier) CallbackWrites (IN g: ARRAY OF CHAR): BOOLEAN, NEW;
+	(* свою глобальную g может изменить обратный вызов из чужого кода: её пишет процедура, доступная чужому коду
+		(ObvSema.ComputeEffects, callbackGlobals), или она экспортирована для записи *)
+		VAR x: ANYPTR;
+	BEGIN
+		IF v.m.callbackGlobals = NIL THEN RETURN TRUE END;
+		x := v.m.globals.Get(g);
+		RETURN v.m.callbackGlobals.Has(g) OR (x # NIL) & (x IS C.VarInfo) & x(C.VarInfo).writable
+	END CallbackWrites;
+
 	PROCEDURE (v: Verifier) HavocImportedState (env: Map; callee: C.ProcInfo), NEW;
 	(* _havoc_imported_state *)
 		VAR n: Names; i: INTEGER; x: ANYPTR;
@@ -5986,7 +5996,7 @@ MODULE ObvVc;
 			n := C.Keys(v.m.globals);
 			FOR i := 0 TO n.len - 1 DO
 				x := env.Get(n.Get(i)^);
-				IF (x # NIL) & (x IS Value) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+				IF (x # NIL) & (x IS Value) & v.CallbackWrites(n.Get(i)^) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 			END;
 			v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE, callee);
 			v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^)	(* буфер через SYSTEM.ADR (п. 39) *)
@@ -6388,7 +6398,7 @@ MODULE ObvVc;
 		n := C.Keys(v.m.importedVars); AddAll(n, C.Keys(v.m.globals));
 		FOR i := 0 TO n.len - 1 DO
 			x := st.env.Get(n.Get(i)^);
-			IF (x # NIL) & (x IS Value) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+			IF (x # NIL) & (x IS Value) & (v.m.importedVars.Has(n.Get(i)^) OR v.CallbackWrites(n.Get(i)^)) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
 		v.HavocForeign(st.env, hint^, FALSE, NIL); v.HavocMemory(st.env, "_post_method");
 		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^));

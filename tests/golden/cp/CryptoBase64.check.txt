@@ -65,7 +65,7 @@ proc EncodeStream [exported] [entry]
   local i: INTEGER
   local ix: INTEGER
   local ll: INTEGER
-  modifies: dtab, etab
+  modifies: etab
   writes: heap
   loop WHILE 118:3 invariants 1 decreases (len - ix)
     ghost invariant TRUE
@@ -81,7 +81,7 @@ proc DecodeStream [exported] [entry]
   local c: CHAR
   local cpRet: BOOLEAN
   local cpRes: INTEGER
-  modifies: dtab, etab
+  modifies: etab
   writes: heap
   loop REPEAT 162:3 invariants 1
     ghost invariant TRUE

@@ -844,7 +844,7 @@ echo "done"
 # заглушек, контракт импортного базового метода, RETURN в цикле с мерой, NIL локальных указателей, s$ в массив
 section "typestate-engine"
 TE=tests/typestate/engine
-for stem in TsLoopReturn TsNilLocals TsStrArg TsFrames TsOverride TsGhost; do
+for stem in TsLoopReturn TsNilLocals TsStrArg TsFrames TsOverride TsGhost TsCallback; do
 	"$OBV" verify "$TE/$stem.cp" --stubs "$TE/stubs" >"$T/te-$stem.json" 2>/dev/null; echo "$?" >>"$T/te-$stem.json"
 	cmp -s "$G/typestate/engine/$stem.json" "$T/te-$stem.json" || bad "typestate-engine: verify $stem.cp differs"
 	"$OBV" verify "$TE/$stem.cp" --stubs "$TE/stubs" --safety --keep-going >"$T/te-$stem.txt" 2>&1; echo "rc $?" >>"$T/te-$stem.txt"
@@ -1117,8 +1117,8 @@ B=tests/golden/bbfw
 # specstubs.py / instrument.py (Python) сгенерировали tests/golden/bbfw/spec и BbfwClient.cp; ворота их не запускают
 "$OBV" verify "$B/BbfwClient.cp" --dialect cp --stubs "$B/spec" --safety --keep-going >"$T/bbfw-out.txt" 2>&1; echo "$?" >>"$T/bbfw-out.txt"
 cmp -s "$B/BbfwClient.txt" "$T/bbfw-out.txt" || bad "bbfw-typestate: verify BbfwClient differs"
-grep -q "^Total: 38 proved, 8 failed, 2 unknown" "$T/bbfw-out.txt" || bad "bbfw-typestate: expected 38 proved, 8 failed, 2 unknown"
-for p in Balanced Nested BranchBegin ReadConnected WriteConnected; do
+grep -q "^Total: 46 proved, 8 failed, 0 unknown" "$T/bbfw-out.txt" || bad "bbfw-typestate: expected 46 proved, 8 failed, 0 unknown"
+for p in Balanced Nested BranchBegin CallInside ReadConnected WriteConnected; do
 	awk -v p="  $p" '$0==p{f=1;next} /^  [A-Z]/{f=0} f&&/FAIL|UNKNOWN/{print}' "$T/bbfw-out.txt" | grep -q . && bad "bbfw-typestate: $p not proved"
 done
 echo "done"

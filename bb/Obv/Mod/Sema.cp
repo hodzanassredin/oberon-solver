@@ -88,6 +88,8 @@ MODULE ObvSema;
 			privateFields*: A.List;
 			ghostOwners*: A.List;
 			stubGhosts*: Map;	(** ключи полей кучи (FieldKey) призрачных полей заглушек ((*@ ghost field T.f *)) -> T.Name имя поля *)
+			callbackGlobals*: Map;	(** свои глобальные, которые пишет код, доступный чужому коду (экспорт, методы, процедуры-значения,
+				транзитивно); NIL — не вычислено. Процедуры только тела модуля (bodyOnly) обратный вызов не достаёт *)
 			adrTaken*: Map;	(** --dialect cp: переменные (не куча), чей адрес берётся SYSTEM.ADR — их может писать чужой код (п. 39) *)
 			lemmas*: A.List	(** of Lemma в порядке объявления (10.1) *)
 		END;
@@ -1454,7 +1456,7 @@ MODULE ObvSema;
 		END NoteIndirect;
 
 		PROCEDURE NoteCall (pn: Str; callee: C.ProcInfo; args: A.List; line, col: INTEGER);
-			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
+			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; vargs: A.List; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
 				gn: Str; tg: A.TypeGuard; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT; at: T.Type;
 		BEGIN
 			IF (callee.isImported OR callee.opaque) & ~callee.noCallback THEN C.Incl(directForeign, pn) END;	(* nocallback вызывающей — FAIL *)
@@ -1473,7 +1475,11 @@ MODULE ObvSema;
 				b := C.Msg("procedure ", callee.name, " expects "); b.Int(callee.params.len); b.Add(" argument(s), got ");
 				b.Int(args.len); T.FailB(b, line, col); RETURN
 			END;
-			IF callee.dynSpec THEN NoteMethod(pn, args)	(* вызов метода по спецификации: рамка непривязанного метода *)
+			IF callee.dynSpec THEN	(* вызов метода по спецификации: рамка непривязанного метода; параметр-значение (и приёмник-указатель)
+					вызов не пишет *)
+				vargs := A.NewList();
+				FOR q := 0 TO args.len - 1 DO IF callee.params.Get(q)(T.Param).byVar THEN vargs.Add(args.Get(q)) END END;
+				NoteMethod(pn, vargs)
 			ELSIF callee.isImported THEN
 				IF callee.frame # NIL THEN	(* заглушка с modifies: только заявленное, без обратных вызовов *)
 					FOR q := 0 TO importedNames.Slots() - 1 DO
@@ -1723,7 +1729,8 @@ MODULE ObvSema;
 			FOR j := 0 TO ObvStr.Len(p.name^) - 1 DO IF p.name[j] = "_" THEN p.bodyOnly := FALSE END END;
 			FOR j := 0 TO own.len - 1 DO
 				IF p.bodyOnly & SetAt(edges, own.Get(j)).Has(own.Get(i)^) THEN p.bodyOnly := FALSE END
-			END
+			END;
+			IF p.bodyOnly & SetAt(edges, C.S(callback)).Delete(own.Get(i)^) THEN END	(* чужой код её не позовёт *)
 		END;
 		modified := ObvMap.New();
 		FOR i := 0 TO nodes.len - 1 DO
@@ -1740,6 +1747,10 @@ MODULE ObvSema;
 				END
 			END
 		UNTIL ~changed;
+		m.callbackGlobals := C.NewSet(); cur := SetAt(modified, C.S(callback));
+		FOR j := 0 TO cur.Slots() - 1 DO
+			IF cur.At(j, key, v, x) & ~C.IsFieldKey(key^) THEN m.callbackGlobals.Put(key^, NIL) END
+		END;
 		memW := Closure(directMemory); heapW := Closure(directHeap); allW := Closure(directAll);
 		unk := C.NewSet();	(* процедуры с ребром к узлу callback и их вызывающие — рамка modifies такого не выражает *)
 		FOR i := 0 TO own.len - 1 DO IF SetAt(edges, own.Get(i)).Has(callback) THEN C.Incl(unk, own.Get(i)) END END;

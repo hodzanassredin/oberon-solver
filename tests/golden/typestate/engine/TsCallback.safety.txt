@@ -1,0 +1,8 @@
+Safety check of tests/typestate/engine/TsCallback.cp (TsCallback): parameters unconstrained
+  ClearOther
+    FAIL    tests/typestate/engine/TsCallback.cp:26:3  precondition of callee
+       input: (could not extract concrete values)
+  6 check(s): 5 proved, 1 failed, 0 unknown
+
+Total: 5 proved, 1 failed, 0 unknown
+rc 1
