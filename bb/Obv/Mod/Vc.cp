@@ -5458,7 +5458,7 @@ MODULE ObvVc;
 			head, exit, body, fin: State; mod: Map; names: Names; name: Str; x: ANYPTR; finals, res: A.List;
 			vl, vc: INTEGER; sc: Ctx; b: Builder; forHead: A.Expr; hs: Names; hm, ha: INTEGER;
 	BEGIN
-		IF v.safety THEN RETURN v.ExecWhileSafety(s, st, FALSE) END;
+		IF v.safety THEN RETURN v.ExecWhileSafety(s, st, s.fromFor) END;
 		res := A.NewList(); forHead := v.forHead; v.forHead := NIL;
 		ObvRoles.GetLoopContract(s.body, s.loopAnnotation, s.line, s.col, lc, err);
 		IF err # NIL THEN IF T.Ok() THEN T.SetErr(err) END; RETURN res END;
@@ -5525,7 +5525,12 @@ MODULE ObvVc;
 			END;
 			IF vh # NIL THEN
 				vf := RequireInt(v.Eval(lc.variant, fin.env, fin.asm, Cx(FALSE)), lc.variant);
-				v.AddObligation(vl, vc, fin.asm, S.App("<", vf, vh), New("loop variant decreases"))
+				term := S.App("<", vf, vh);
+				IF cpDialect THEN	(* досрочный RETURN/EXIT (флаг CpLower): цикл кончается, мера не обязана убывать *)
+					cond := v.FlagGuard(s.cond, fin);
+					IF cond # NIL THEN term := S.App("or", S.Not(cond), term) END
+				END;
+				v.AddObligation(vl, vc, fin.asm, term, New("loop variant decreases"))
 			END
 		END;
 		res.Add(exit);

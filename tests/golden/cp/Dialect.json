@@ -7,17 +7,115 @@
  "obligations": [
   {
    "proc": "Find",
-   "status": "unknown",
+   "status": "proved",
    "line": 15,
    "col": 3,
-   "label": "loop termination"
+   "label": "loop invariant entry"
   },
   {
    "proc": "Find",
-   "status": "failed",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
    "line": 16,
    "col": 8,
    "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "loop variant decreases"
   },
   {
    "proc": "Scan",

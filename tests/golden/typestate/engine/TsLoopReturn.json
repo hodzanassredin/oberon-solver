@@ -1,0 +1,354 @@
+{
+ "file": "tests/typestate/engine/TsLoopReturn.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 60,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 14,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 60,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 60,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 60,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 13,
+   "col": 60,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 24,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindFor",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 34,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "FindBack",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Stuck",
+   "status": "proved",
+   "line": 44,
+   "col": 41,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Stuck",
+   "status": "proved",
+   "line": 44,
+   "col": 60,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Stuck",
+   "status": "proved",
+   "line": 44,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Stuck",
+   "status": "proved",
+   "line": 44,
+   "col": 60,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Stuck",
+   "status": "proved",
+   "line": 44,
+   "col": 41,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Stuck",
+   "status": "failed",
+   "line": 44,
+   "col": 60,
+   "label": "loop variant decreases"
+  }
+ ],
+ "errors": []
+}
+1

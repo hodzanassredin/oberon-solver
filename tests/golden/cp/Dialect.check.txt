@@ -19,7 +19,9 @@ proc Find [exported] [entry]
   local cpRes: INTEGER
   local cpLim: INTEGER
   modifies: 
-  loop WHILE 15:3 invariants 1 decreases ((cpLim - i) + 1)
+  loop WHILE 15:3 invariants 3 decreases ((cpLim - i) + 1)
+    ghost invariant (i >= 0)
+    ghost invariant ((i = 0) OR ((i - 1) <= cpLim))
     ghost invariant TRUE
 proc Scan [exported] [entry]
   param a: ARRAY OF INTEGER

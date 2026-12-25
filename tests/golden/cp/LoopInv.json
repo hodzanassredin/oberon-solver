@@ -7,17 +7,17 @@
  "obligations": [
   {
    "proc": "Scan",
-   "status": "unknown",
-   "line": 17,
-   "col": 3,
-   "label": "loop termination"
-  },
-  {
-   "proc": "Scan",
    "status": "failed",
    "line": 17,
    "col": 43,
    "label": "array bounds"
+  },
+  {
+   "proc": "Scan",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "loop variant non-negative"
   },
   {
    "proc": "Scan",
@@ -28,6 +28,34 @@
   },
   {
    "proc": "Scan",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Scan",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Scan",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Scan",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Scan",
    "status": "failed",
    "line": 21,
    "col": 45,
@@ -35,10 +63,10 @@
   },
   {
    "proc": "Hex",
-   "status": "unknown",
+   "status": "proved",
    "line": 29,
    "col": 3,
-   "label": "loop termination"
+   "label": "loop variant non-negative"
   },
   {
    "proc": "Hex",
@@ -53,6 +81,20 @@
    "line": 30,
    "col": 40,
    "label": "array bounds"
+  },
+  {
+   "proc": "Hex",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Hex",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "loop variant decreases"
   },
   {
    "proc": "Copy",

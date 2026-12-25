@@ -332,8 +332,8 @@ MODULE ObvCpLower;
 	END StepSign;
 
 	PROCEDURE (c: Ctx) Stmt (s: A.Stmt; out: A.List), NEW;
-		VAR i: INTEGER; br: A.IfBranch; ifs: A.If; wb: A.WithBranch; w: A.While; flag, lim, saved: Str;
-			cond, step: A.Expr; body: A.List; one: A.IntLit; as: A.Assert; jumps: BOOLEAN;
+		VAR i: INTEGER; br: A.IfBranch; ifs: A.If; wb: A.WithBranch; w: A.While; flag, lim, saved, loName: Str;
+			cond, step, lo, lo2, lo3, hi: A.Expr; op1, op2: ARRAY 4 OF CHAR; body: A.List; one: A.IntLit; as: A.Assert; jumps: BOOLEAN;
 	BEGIN
 		WITH s: A.Return DO
 			IF c.ret = NIL THEN out.Add(s); RETURN END;
@@ -367,8 +367,15 @@ MODULE ObvCpLower;
 		| s: A.For DO
 			jumps := HasIn(s.body, c.ret # NIL, c.exit # NIL);
 			IF ~jumps THEN s.body := c.Seq(s.body); out.Add(s); RETURN END;
-			(* FOR v := a TO b BY k DO B END с выходом: v := a; lim := b; WHILE g & (v <= lim) DO B'; IF g THEN v := v + k END END *)
-			out.Add(Asg(IdS(s.var.name, s.line, s.col), s.start, s.line, s.col));
+			(* FOR v := a TO b BY k DO B END с выходом: v := a; lim := b; WHILE g & (v <= lim) DO B'; IF g THEN v := v + k END END;
+				инварианты головы, как у ObvVc.ExecFor: v >= lo и (v = lo) OR (v - k <= lim) (шаг < 0: <=, >=), lo — a или cpLo *)
+			IF s.start IS A.IntLit THEN lo := s.start
+			ELSE
+				loName := c.Local("cpLo", NamedT("INTEGER", s.line, s.col), s.line, s.col);
+				out.Add(Asg(IdS(loName, s.line, s.col), s.start, s.line, s.col));
+				lo := IdS(loName, s.line, s.col)
+			END;
+			out.Add(Asg(IdS(s.var.name, s.line, s.col), lo, s.line, s.col));
 			IF s.end IS A.IntLit THEN cond := s.end
 			ELSE
 				lim := c.Local("cpLim", NamedT("INTEGER", s.line, s.col), s.line, s.col);
@@ -386,7 +393,16 @@ MODULE ObvCpLower;
 					A.NewBinOp(ObvStr.New("+"), IdS(s.var.name, s.line, s.col), step, s.line, s.col), s.line, s.col)),
 				s.line, s.col));
 			NEW(w); A.SetPos(w, s.line, s.col); w.cond := And(c.Guard(s.line, s.col), cond); w.body := body;
-			w.loopAnnotation := NIL;
+			w.loopAnnotation := s.loopAnnotation; w.fromFor := TRUE;
+			IF w.loopAnnotation = NIL THEN NEW(w.loopAnnotation); w.loopAnnotation.invariants := A.NewList() END;
+			IF StepSign(s.step) > 0 THEN op1 := "<="; op2 := ">=" ELSE op1 := ">="; op2 := "<=" END;
+			IF lo IS A.IntLit THEN lo2 := lo; lo3 := lo ELSE lo2 := IdS(loName, s.line, s.col); lo3 := IdS(loName, s.line, s.col) END;
+			IF s.end IS A.IntLit THEN hi := s.end ELSE hi := IdS(lim, s.line, s.col) END;
+			w.loopAnnotation.invariants.Add(A.NewBinOp(ObvStr.New(op2), IdS(s.var.name, s.line, s.col), lo2, s.line, s.col));
+			w.loopAnnotation.invariants.Add(A.NewBinOp(ObvStr.New("OR"),
+				A.NewBinOp(ObvStr.New("="), IdS(s.var.name, s.line, s.col), lo3, s.line, s.col),
+				A.NewBinOp(ObvStr.New(op1), A.NewBinOp(ObvStr.New("-"), IdS(s.var.name, s.line, s.col), step, s.line, s.col),
+					hi, s.line, s.col), s.line, s.col));
 			out.Add(w)
 		| s: A.Loop DO
 			flag := c.Local("cpExit", NamedT("BOOLEAN", s.line, s.col), s.line, s.col);

@@ -721,10 +721,10 @@
   },
   {
    "proc": "FromHex",
-   "status": "unknown",
+   "status": "proved",
    "line": 176,
    "col": 3,
-   "label": "loop termination"
+   "label": "loop variant non-negative"
   },
   {
    "proc": "FromHex",
@@ -739,6 +739,34 @@
    "line": 177,
    "col": 67,
    "label": "array bounds"
+  },
+  {
+   "proc": "FromHex",
+   "status": "proved",
+   "line": 176,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FromHex",
+   "status": "proved",
+   "line": 176,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FromHex",
+   "status": "proved",
+   "line": 176,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FromHex",
+   "status": "proved",
+   "line": 176,
+   "col": 3,
+   "label": "loop variant decreases"
   },
   {
    "proc": "FromHex",

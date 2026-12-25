@@ -7,13 +7,6 @@
  "obligations": [
   {
    "proc": "ValidRef",
-   "status": "unknown",
-   "line": 51,
-   "col": 3,
-   "label": "loop termination"
-  },
-  {
-   "proc": "ValidRef",
    "status": "failed",
    "line": 51,
    "col": 47,
@@ -21,10 +14,45 @@
   },
   {
    "proc": "ValidRef",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "ValidRef",
    "status": "failed",
    "line": 52,
    "col": 13,
    "label": "array bounds"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "ValidRef",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "loop variant decreases"
   },
   {
    "proc": "ValidRef",

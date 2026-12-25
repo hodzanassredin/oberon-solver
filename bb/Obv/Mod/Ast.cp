@@ -82,7 +82,9 @@ MODULE ObvAst;
 			invariants*: List;
 			pureNoVariant*: BOOLEAN	(** M3, pure.py *)
 		END;
-		While* = POINTER TO RECORD (Stmt) cond*: Expr; body*: List; loopAnnotation*: LoopAnnotation END;
+		While* = POINTER TO RECORD (Stmt) cond*: Expr; body*: List; loopAnnotation*: LoopAnnotation;
+			fromFor*: BOOLEAN	(** --dialect cp: FOR с досрочным выходом (ObvCpLower): инварианты головы в loopAnnotation, цикл конечен *)
+		END;
 		CaseLabel* = POINTER TO RECORD start*, end*: Expr END;
 		CaseBranch* = POINTER TO RECORD (Node) labels*, body*: List END;
 		Case* = POINTER TO RECORD (Stmt) expr*: Expr; branches*, elseBody*: List; hasElse*: BOOLEAN END;

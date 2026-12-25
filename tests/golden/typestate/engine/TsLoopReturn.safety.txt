@@ -1,0 +1,9 @@
+Safety check of tests/typestate/engine/TsLoopReturn.cp (TsLoopReturn): parameters unconstrained
+  Stuck
+    UNKNOWN tests/typestate/engine/TsLoopReturn.cp:44:60  loop variant (decreases)
+       reason: counterexample found only through an over-approximation (loop at line 43 abstracted after 3 unrolled iteration(s)); it may be spurious
+       candidate input: sid = -2147475929; module variable rs = ARRAY 16 OF INTEGER [-2147475928, -2147462410, -2147481211, -2147474793, -2147471851, -2147475283, -2147451363, -2147473198, -2147453036, -2147477795, -2147455548, -2147482506, -2147483367, -2147463111, -2147467727, -2147474703]
+  14 check(s): 13 proved, 0 failed, 1 unknown
+
+Total: 13 proved, 0 failed, 1 unknown
+rc 1
