@@ -1,0 +1,109 @@
+{
+ "file": "tests/statemachine/SmLiveBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 10,
+   "col": 2,
+   "label": "global invariant #1 (exit of Advance)"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness enabled after Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness progress of Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 10,
+   "col": 2,
+   "label": "global invariant #1 (exit of Advance)"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness enabled after Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness progress of Advance"
+  },
+  {
+   "proc": "Grow",
+   "status": "proved",
+   "line": 16,
+   "col": 2,
+   "label": "global invariant #1 (exit of Grow)"
+  },
+  {
+   "proc": "Grow",
+   "status": "proved",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness enabled after Grow"
+  },
+  {
+   "proc": "Grow",
+   "status": "failed",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness progress of Grow"
+  },
+  {
+   "proc": "Pause",
+   "status": "proved",
+   "line": 22,
+   "col": 2,
+   "label": "global invariant #1 (exit of Pause)"
+  },
+  {
+   "proc": "Pause",
+   "status": "failed",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness enabled after Pause"
+  },
+  {
+   "proc": "Pause",
+   "status": "proved",
+   "line": 32,
+   "col": 1,
+   "label": "machine: liveness progress of Pause"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 32,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

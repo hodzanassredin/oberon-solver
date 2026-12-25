@@ -116,6 +116,7 @@ MODULE ObvFormal;
 		specExpr*: PROCEDURE (text: Str; line: INTEGER): A.Expr;	(** ObvO7Parse: разбор выражения спецификации (NIL — ошибка) *)
 		refMod: Str; refModLine, refModCol: INTEGER; absN: A.Names; absE: A.List;	(* Formal.RefinesModule("A") / Formal.AbsVar("v", e) (16.4) *)
 		tellP, tellM: A.Names;	(* Formal.Tells("Tell", "M"): процедура отправки письма акторам машины M (16.4) *)
+		liveGoal*, liveMeas*: A.Expr; liveFair*: Str; liveLine, liveCol: INTEGER;	(** Formal.Eventually/Progress/Fair (16.5) *)
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
 
 	(* --- общее ---------------------------------------------------------- *)
@@ -145,7 +146,7 @@ MODULE ObvFormal;
 		defMod := NIL;
 		machines := A.NewList(); pending := A.NewList(); sysVars := A.NewNames(); steps := A.NewNames();
 		refines := NIL; refInit := NIL; refMod := NIL; absN := A.NewNames(); absE := A.NewList(); sysInv := NIL;
-		tellP := A.NewNames(); tellM := A.NewNames()
+		tellP := A.NewNames(); tellM := A.NewNames(); liveGoal := NIL; liveMeas := NIL; liveFair := NIL
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -934,7 +935,8 @@ MODULE ObvFormal;
 					steps.Add(c.pr.name)
 				ELSIF IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState") OR IsF(callee, "SystemInv")
 					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
-					OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol") THEN
+					OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol")
+					OR IsF(callee, "Eventually") OR IsF(callee, "Progress") OR IsF(callee, "Fair") THEN
 					Fail("Formal.States/Transition/SystemState/SystemInv/Refines/RefinesInit/RefinesModule/AbsVar are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
@@ -3223,6 +3225,19 @@ MODULE ObvFormal;
 			mc := FindMachine(StrOf(Arg(args, 0)));
 			IF mc = NIL THEN FailN("Formal.StateField: no Formal.States for the machine ", StrOf(Arg(args, 0)), " before it", line, col); RETURN END;
 			mc.fields.Add(StrOf(Arg(args, 1)))
+		ELSIF IsF(callee, "Eventually") OR IsF(callee, "Progress") THEN
+			IF args.len # 1 THEN Fail("Formal.Eventually/Formal.Progress expect one expression", line, col); RETURN END;
+			IF IsF(callee, "Eventually") THEN
+				IF liveGoal # NIL THEN Fail("Formal.Eventually: a second goal in the module policy", line, col); RETURN END;
+				liveGoal := Arg(args, 0); liveLine := line; liveCol := col
+			ELSE
+				IF liveMeas # NIL THEN Fail("Formal.Progress: a second measure in the module policy", line, col); RETURN END;
+				liveMeas := Arg(args, 0)
+			END
+		ELSIF IsF(callee, "Fair") THEN
+			IF (args.len # 1) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.Fair expects a step name: Formal.Fair("Step")', line, col); RETURN END;
+			IF liveFair # NIL THEN Fail("Formal.Fair: a second fair step in the module policy", line, col); RETURN END;
+			liveFair := StrOf(Arg(args, 0))
 		ELSIF IsF(callee, "Protocol") THEN
 			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) OR (StrOf(Arg(args, 1)) = NIL) THEN
 				Fail('Formal.Protocol expects a machine and a protocol: Formal.Protocol("M", "(Req ; Retry* ; (Resp | Busy))*")', line, col); RETURN
@@ -3933,6 +3948,63 @@ MODULE ObvFormal;
 		END
 	END RefinesModule;
 
+	PROCEDURE LiveMark (r: A.Expr; enabled: BOOLEAN): A.Expr;
+	(* ITE(FALSE, enabled, r): постусловие живости — ObvVc даёт метку "machine: liveness enabled after P" / "machine: liveness progress of P" *)
+	BEGIN
+		RETURN ITE(BoolL(FALSE, r.line, r.col), BoolL(enabled, r.line, r.col), r)
+	END LiveMark;
+
+	PROCEDURE Live (m: A.Module);
+	(* 16.5: Formal.Eventually(goal) при слабой справедливости шага Formal.Fair("F") с мерой Formal.Progress(v) (целая):
+		в каждом достижимом состоянии (после тела модуля и после каждого шага) goal OR (v >= 0) & охрана F — F включён;
+		каждый шаг: goal на входе, goal на выходе или v не растёт; шаг F — v строго убывает. Пока goal не наступил, F
+		включён всегда, при справедливости берётся бесконечно часто и уменьшает v >= 0, остальные шаги v не увеличивают —
+		противоречие: goal наступает. Переменные — только целые Formal.SystemState, F — шаг без параметров *)
+		VAR i, k: INTEGER; pd, fp: A.ProcDecl; olds, others: A.List; nonSys: A.Names; enabled, prog, og, om, g: A.Expr; c: Ctx;
+			vd: A.VarDecl; pk: A.Assert; line, col: INTEGER; t: Str;
+	BEGIN
+		line := liveLine; col := liveCol;
+		IF (liveGoal = NIL) OR (liveMeas = NIL) OR (liveFair = NIL) THEN
+			Fail("Formal.Eventually/Formal.Progress/Formal.Fair: all three are needed (goal, measure, fair step)", line, col); RETURN
+		END;
+		IF sysVars.len = 0 THEN Fail("Formal.Eventually: no Formal.SystemState in the module", line, col); RETURN END;
+		fp := FindProc(m, liveFair);
+		IF (fp = NIL) OR (steps.Index(liveFair^) < 0) OR (fp.params.len # 0) THEN
+			FailN("Formal.Fair: ", liveFair, " is not a step without parameters (Formal.Step)", line, col); RETURN
+		END;
+		nonSys := A.NewNames(); olds := A.NewList(); others := A.NewList();
+		FOR i := 0 TO m.vars.len - 1 DO
+			vd := m.vars.Get(i)(A.VarDecl);
+			IF sysVars.Index(vd.name^) < 0 THEN nonSys.Add(vd.name)
+			ELSIF (TName(vd.type) = NIL) OR (TName(vd.type)^ # "INTEGER") & (TName(vd.type)^ # "LONGINT") THEN
+				FailN("Formal.Eventually: the system state variable ", vd.name, " is not an integer (liveness supports integer state only)", line, col); RETURN
+			END
+		END;
+		g := ReqOf(fp); IF g = NIL THEN g := BoolL(TRUE, line, col) END;
+		t := UsesIn(liveGoal, nonSys); IF t = NIL THEN t := UsesIn(liveMeas, nonSys) END; IF t = NIL THEN t := UsesIn(g, nonSys) END;
+		IF t # NIL THEN FailN("Formal.Eventually: the goal, the measure and the guard of the fair step may use only Formal.SystemState, not ", t, "", line, col); RETURN END;
+		FOR k := 0 TO sysVars.len - 1 DO olds.Add(OldOf(A.NewIdent(sysVars.Get(k), line, col), line, col)) END;
+		enabled := Or(liveGoal, A.NewBinOp(ObvStr.New("&"), A.NewBinOp(ObvStr.New(">="), liveMeas, IntL(0, line, col), line, col), g, line, col), line, col);
+		og := Subst(liveGoal, sysVars, olds); om := Subst(liveMeas, sysVars, olds);
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF pd.exported & (steps.Index(pd.name^) >= 0) THEN
+				c := NewCtx(pd); ContractClause(c, "ensures", LiveMark(enabled, TRUE), TRUE, line); IF err # NIL THEN RETURN END;
+				IF pd = fp THEN prog := A.NewBinOp(ObvStr.New("<"), liveMeas, om, line, col)
+				ELSE prog := A.NewBinOp(ObvStr.New("<="), liveMeas, om, line, col)
+				END;
+				prog := Or(Or(og, liveGoal, line, col), prog, line, col);
+				c := NewCtx(pd); ContractClause(c, "ensures", LiveMark(prog, FALSE), TRUE, line); IF err # NIL THEN RETURN END;
+				CarryParams(pd)
+			END
+		END;
+		NEW(pd); pd.name := ObvStr.New(""); pd.params := A.NewList(); pd.vars := A.NewList(); pd.consts := A.NewList();
+		pd.types := A.NewList(); pd.body := A.NewList(); pd.annotations := A.NewList(); pd.nested := A.NewList();
+		c := NewCtx(pd); enabled := Clause(c, enabled, FALSE, FALSE); IF err # NIL THEN RETURN END;
+		NEW(pk); pk.cond := enabled; pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, line, col);
+		pk.tag := ObvStr.New("machine: liveness enabled (init)"); m.body.Add(pk)
+	END Live;
+
 	PROCEDURE Machines (m: A.Module);
 	(* Finish, после политики: контракты Formal.In/To/Msg, проверка рёбер (16.1), двойственность (16.2), шаги (16.3), уточнение (16.4) *)
 		VAR i, k, j: INTEGER; p: Pending; mc: Machine; set, t, side: Str; sts: A.Names; e, o: A.Expr; c: Ctx; pd: A.ProcDecl;
@@ -4058,6 +4130,7 @@ MODULE ObvFormal;
 		END;
 		IF refInit # NIL THEN InitCheck(m, refInit, initLine, initCol); IF err # NIL THEN RETURN END END;
 		IF refMod # NIL THEN RefinesModule(m); IF err # NIL THEN RETURN END END;
+		IF (liveGoal # NIL) OR (liveMeas # NIL) OR (liveFair # NIL) THEN Live(m); IF err # NIL THEN RETURN END END;
 		IF tellP.len > 0 THEN
 			(* 16.2 + 13.10: письмо линейного типа (Formal.Linear) — передача владения: процедура отправки забирает его (Formal.Give) *)
 			FOR i := 0 TO tellP.len - 1 DO
@@ -4125,7 +4198,8 @@ MODULE ObvFormal;
 			x := body.Get(j);
 			IF CallOf(x, callee, args) & (IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState")
 				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
-				OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol")) THEN
+				OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol")
+				OR IsF(callee, "Eventually") OR IsF(callee, "Progress") OR IsF(callee, "Fair")) THEN
 				MachinePolicy(m, callee, args, x(A.Node).line, x(A.Node).col); IF err # NIL THEN RETURN END
 			ELSIF CallOf(x, callee, args) & (IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") OR IsF(callee, "SystemInv")) THEN
 				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc);

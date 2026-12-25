@@ -813,7 +813,10 @@ Oberon-07 + ASSERT/комментарии
           у каждого вызова `Tell(to, m)` письмо — вид, который принимает сторона M типа `to` (`SmTell*`).
     16.5. **Живость** (по желанию): «когда-нибудь» при справедливости (`F.Eventually`), временная
           логика поверх 16.3; самый дорогой слой. Подход (мера прогресса при справедливости) описан в
-          state-machines.md, 5; не реализовано.
+          state-machines.md, 5. **Сделано минимально** (2026-12-26, state-machines.md, 10): `F.Eventually(goal)`,
+          `F.Progress(v)`, `F.Fair("F")` — в каждом достижимом состоянии `goal OR v >= 0 & охрана F`, шаги не
+          увеличивают `v`, F строго уменьшает (`SmLive*`); `extract-tla` даёт `WF_vars(F)` и `<>(goal)` для TLC.
+          Не сделано: несколько справедливых шагов/целей, шаги с параметрами, общая LTL.
     16.6. **Каркас BlackBox (Views / Models / Stores / Documents)** (решение пользователя 2026-12-25).
           Этапы: (1) typestate каркаса — парность и вложенность `Models.BeginScript/EndScript`,
           `BeginModification/EndModification`, протокол `Stores.Reader/Writer` (`ConnectTo` до

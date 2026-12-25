@@ -752,7 +752,7 @@ MODULE ObvVc;
 		ELSIF Prefix(label, "type invariant ") THEN k := "type_invariant"
 		ELSIF label = "missing return" THEN k := "return"
 		ELSIF Has(label, " follows from the contract of ") THEN k := "proc_refinement"
-		ELSIF Prefix(label, "postcondition #") OR Prefix(label, "machine: refines step ") THEN k := "postcondition"
+		ELSIF Prefix(label, "postcondition #") OR Prefix(label, "machine: refines step ") OR Prefix(label, "machine: liveness ") & ~Prefix(label, "machine: liveness enabled (init)") THEN k := "postcondition"
 		ELSIF Prefix(label, "precondition #") THEN k := "precondition"
 		ELSIF label = "code agrees with explicit definition" THEN k := "helper_equivalence"
 		ELSIF Prefix(label, "object invariant #") OR Prefix(label, "global invariant #") OR Prefix(label, "module invariant #") THEN
@@ -4536,6 +4536,16 @@ MODULE ObvVc;
 			& (c.args.Get(0) IS A.BoolLit) & c.args.Get(0)(A.BoolLit).value & (c.args.Get(2) IS A.BoolLit) & ~c.args.Get(2)(A.BoolLit).value
 	END StepMarked;
 
+	PROCEDURE LiveMarked (e: A.Expr): BOOLEAN;
+	(* постусловие живости ObvFormal: ITE(FALSE, TRUE|FALSE, r) *)
+		VAR c: A.CallExpr;
+	BEGIN
+		IF ~(e IS A.CallExpr) THEN RETURN FALSE END;
+		c := e(A.CallExpr);
+		RETURN (c.callee IS A.Ident) & (c.callee(A.Ident).name^ = "ITE") & (c.args.len = 3)
+			& (c.args.Get(0) IS A.BoolLit) & ~c.args.Get(0)(A.BoolLit).value & (c.args.Get(1) IS A.BoolLit)
+	END LiveMarked;
+
 	PROCEDURE (v: Verifier) CheckPostconditions (st: State; res: Value; line, col: INTEGER), NEW;
 		VAR what: Str; post: Map; i: INTEGER; ens: A.Expr; term: Str; b: Builder;
 	BEGIN
@@ -4551,6 +4561,10 @@ MODULE ObvVc;
 			term := RequireBool(v.Eval(ens, post, st.asm, SpecCx(v.oldEnv, res, NIL)), ens);
 			IF StepMarked(ens) THEN	(* ObvFormal (Formal.Refines/RefinesModule, TASK.md 16.4): ITE(TRUE, r, FALSE) *)
 				b := ObvStr.NewBuilder(); b.Add("machine: refines step "); b.AddStr(v.p.name)
+			ELSIF LiveMarked(ens) THEN	(* ObvFormal (Formal.Eventually, TASK.md 16.5): ITE(FALSE, enabled, r) *)
+				b := ObvStr.NewBuilder();
+				IF ens(A.CallExpr).args.Get(1)(A.BoolLit).value THEN b.Add("machine: liveness enabled after ") ELSE b.Add("machine: liveness progress of ") END;
+				b.AddStr(v.p.name)
 			ELSE b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1)
 			END;
 			v.AddObligation(ens.line, ens.col, st.asm, term, b.Done())

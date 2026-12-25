@@ -148,6 +148,11 @@ MODULE ObvTla;
 		b.Add("Next =="); FOR k := 0 TO acts.len - 1 DO IF k > 0 THEN b.Add(" \/") END; b.Char(" "); b.AddStr(acts.Get(k)) END; b.Char(0AX);
 		b.Add("Spec == Init /\ [][Next]_vars"); b.Char(0AX); b.Char(0AX);
 		b.Add("Inv == "); IF F.sysInv # NIL THEN Expr(F.FoldConsts(m, F.sysInv), b) ELSE b.Add("TRUE") END; b.Char(0AX);
+		IF F.liveGoal # NIL THEN	(* 16.5: живость для TLC — слабая справедливость шага Formal.Fair, цель Formal.Eventually *)
+			b.Add("Fairness == WF_vars("); b.AddStr(F.liveFair); b.Add(")"); b.Char(0AX);
+			b.Add("LiveSpec == Spec /\ Fairness"); b.Char(0AX);
+			b.Add("Live == <>("); Expr(F.FoldConsts(m, F.liveGoal), b); b.Add(")"); b.Char(0AX)
+		END;
 		b.Add("Small ==");
 		FOR k := 0 TO F.sysVars.len - 1 DO
 			IF F.ArrLen(m, F.sysVars.Get(k)^) > 0 THEN b.Add(" /\ (\A k \in DOMAIN "); b.AddStr(F.sysVars.Get(k)); b.Add(" : "); b.AddStr(F.sysVars.Get(k)); b.Add("[k] \in -Bound..Bound)")
@@ -159,7 +164,12 @@ MODULE ObvTla;
 		IF why # NIL THEN msg := why; RETURN 3 END;
 		tla := b.Done();
 		c := ObvStr.NewBuilder(); c.Add("INIT Init"); c.Char(0AX); c.Add("NEXT Next"); c.Char(0AX); c.Add("INVARIANT Inv"); c.Char(0AX);
-		c.Add("CONSTRAINT Small"); c.Char(0AX); cfg := c.Done();
+		c.Add("CONSTRAINT Small"); c.Char(0AX);
+		IF F.liveGoal # NIL THEN
+			c.Add("\* liveness (Formal.Eventually): replace INIT/NEXT by SPECIFICATION LiveSpec and add PROPERTY Live;"); c.Char(0AX);
+			c.Add("\* drop CONSTRAINT Small for it (a constraint cuts behaviours, TLC does not check liveness soundly under it)"); c.Char(0AX)
+		END;
+		cfg := c.Done();
 		RETURN 0
 	END Extract0;
 

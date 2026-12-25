@@ -1,0 +1,109 @@
+{
+ "file": "tests/statemachine/SmLive.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 12,
+   "col": 2,
+   "label": "global invariant #1 (exit of Advance)"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness enabled after Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness progress of Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 12,
+   "col": 2,
+   "label": "global invariant #1 (exit of Advance)"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness enabled after Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness progress of Advance"
+  },
+  {
+   "proc": "Noise",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of Noise)"
+  },
+  {
+   "proc": "Noise",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness enabled after Noise"
+  },
+  {
+   "proc": "Noise",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness progress of Noise"
+  },
+  {
+   "proc": "Feed",
+   "status": "proved",
+   "line": 24,
+   "col": 2,
+   "label": "global invariant #1 (exit of Feed)"
+  },
+  {
+   "proc": "Feed",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness enabled after Feed"
+  },
+  {
+   "proc": "Feed",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: liveness progress of Feed"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 34,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

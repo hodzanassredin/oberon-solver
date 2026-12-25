@@ -228,6 +228,15 @@ END Tells;
 PROCEDURE Protocol*(machine, protocol: ARRAY OF CHAR);
 END Protocol;
 
+PROCEDURE Eventually*(goal: BOOLEAN);
+END Eventually;
+
+PROCEDURE Progress*(measure: INTEGER);
+END Progress;
+
+PROCEDURE Fair*(step: ARRAY OF CHAR);
+END Fair;
+
 PROCEDURE In*(state: INTEGER; set: ARRAY OF CHAR);
 END In;
 

@@ -860,17 +860,18 @@ echo "done"
 section "state-machines"
 SM=tests/statemachine
 for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn \
-	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp SmProtocol.cp SmProtocolBad.cp; do
+	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp SmProtocol.cp SmProtocolBad.cp SmLive.cp SmLiveBad.cp; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProtocol.cp; do
+for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProtocol.cp SmLive.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
 smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmToken.obn 1
 smfail SmQueueBad.cp 3; smfail SmQueue.obn 1; smfail SmDialogBad.cp 3; smfail SmDialog.obn 1
-smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2; smfail SmTellBad.cp 3; smfail SmProtocolBad.cp 5
+smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2; smfail SmTellBad.cp 3; smfail SmProtocolBad.cp 5; smfail SmLiveBad.cp 2
+smlabel SmLiveBad.cp "machine: liveness progress of Grow"; smlabel SmLiveBad.cp "machine: liveness enabled after Pause"
 smlabel() { grep -A3 '"status": "failed"' "$T/sm-$1.json" | grep -qF "\"label\": \"$2\"" || bad "state-machines: $1: no FAIL \"$2\""; }
 smlabel SmTokenBad.cp "global invariant #1 (exit of Dup)"
 smlabel SmQueueBad.cp "machine: refines init"; smlabel SmQueueBad.cp "machine: refines step Clear"
@@ -911,6 +912,9 @@ for f in SmToken.cp SmToken.obn; do
 		cmp -s "$G/statemachine/$f.$x" "$T/sm-tla/SmToken.$x" || bad "state-machines: extract-tla $f: SmToken.$x differs"
 	done
 done
+# живость (16.5): WF шага Formal.Fair и <>(цель) в модели для TLC
+rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/SmLive.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla SmLive.cp rc"
+for x in tla cfg; do cmp -s "$G/statemachine/SmLive.cp.$x" "$T/sm-tla/SmLive.$x" || bad "state-machines: extract-tla SmLive.cp: SmLive.$x differs"; done
 "$OBV" extract-tla "$SM/SmQueue.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 [ $rc -eq 3 ] && grep -qF "no Formal.SystemState" "$T/sm-err.txt" || bad "state-machines: extract-tla SmQueue.cp not rejected (rc $rc)"
 # пилоты на копиях active_bb (state-machines.md, 7): ActorV — поколение номера запроса (1 FAIL); RaftCluster — модель

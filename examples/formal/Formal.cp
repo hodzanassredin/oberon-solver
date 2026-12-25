@@ -367,6 +367,18 @@ MODULE Formal;
 		(выбор), "a*" (повтор), скобки; состояния s0 (начало), s1..sn (16.2) *)
 	END Protocol;
 
+	PROCEDURE Eventually* (goal: BOOLEAN);
+	(** политика модуля 16.3: живость — goal когда-нибудь наступит при слабой справедливости шага Fair с мерой Progress (16.5) *)
+	END Eventually;
+
+	PROCEDURE Progress* (measure: LONGINT);
+	(** политика модуля: целая мера: пока goal нет, >= 0, шаги её не увеличивают, шаг Fair строго уменьшает *)
+	END Progress;
+
+	PROCEDURE Fair* (IN step: ARRAY OF CHAR);
+	(** политика модуля: шаг без параметров под слабой справедливостью; пока goal нет, он включён *)
+	END Fair;
+
 	PROCEDURE In* (state: INTEGER; IN set: ARRAY OF CHAR);
 	(** контракт: на входе state — одно из состояний set ("[M:] s1 s2") *)
 	END In;
