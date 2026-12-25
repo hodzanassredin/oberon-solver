@@ -2262,10 +2262,81 @@ MODULE ObvFormal;
 		rngScopes := saved
 	END RngProcDecl;
 
+	(* начальные значения (13.11): глобальные, память NEW и их элементы/поля обнулены (CP/BlackBox), локальные — нет.
+		Чтение глобальной, поля, элемента диапазонного типа даёт допущение range-fact, поэтому:
+		- память, которая обнуляется (глобальная, поле записи, элемент массива), допустима для T, только если 0 в [lo, hi];
+		- локальная переменная структурного типа с диапазонной компонентой не инициализирована — запрещена;
+		скалярная локальная T допустима (её чтение допущения не получает), параметры и результаты — тоже. *)
+
+	PROCEDURE RngNoZero (t: A.TypeExpr; OUT k: INTEGER): BOOLEAN;
+	BEGIN
+		k := RngIdx(t); RETURN (k >= 0) & ((rngLo[k] > 0) OR (rngHi[k] < 0))
+	END RngNoZero;
+
+	PROCEDURE RngHas (t: A.TypeExpr; depth: INTEGER): BOOLEAN;
+	(* в значении типа t (без перехода по указателям) есть компонента диапазонного типа *)
+		VAR i: INTEGER; nt: A.NamedType;
+	BEGIN
+		IF (t = NIL) OR (depth > 16) THEN RETURN FALSE END;
+		IF RngIdx(t) >= 0 THEN RETURN TRUE END;
+		t := RngRes(t);
+		IF t IS A.ArrayType THEN RETURN RngHas(t(A.ArrayType).elem, depth + 1)
+		ELSIF t IS A.RecordType THEN
+			FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
+				IF RngHas(t(A.RecordType).fields.Get(i)(A.FieldDecl).type, depth + 1) THEN RETURN TRUE END
+			END;
+			IF t(A.RecordType).base # NIL THEN NEW(nt); nt.name := t(A.RecordType).base; RETURN RngHas(nt, depth + 1) END
+		END;
+		RETURN FALSE
+	END RngHas;
+
+	PROCEDURE RngStore (t: A.TypeExpr; top: BOOLEAN; IN what: ARRAY OF CHAR; n: Str; line, col: INTEGER);
+	(* t на месте обнуляемой памяти (top = FALSE) или на месте синонима/указателя (top = TRUE) *)
+		VAR i, k: INTEGER; b: ObvStr.Builder;
+	BEGIN
+		IF (t = NIL) OR (err # NIL) THEN RETURN END;
+		IF ~top & RngNoZero(t, k) THEN
+			b := ObvStr.NewBuilder(); b.Add("Formal.Range: type "); b.AddStr(rngT.Get(k)); b.Add(" [");
+			b.Int(rngLo[k]); b.Add(", "); b.Int(rngHi[k]); b.Add("] excludes 0, but "); b.Add(what); b.Add(" ");
+			b.AddStr(n); b.Add(" is zero-initialized storage of it (allowed only for parameters, results and scalar locals)");
+			Fail(b.Done()^, line, col); RETURN
+		END;
+		WITH t: A.ArrayType DO RngStore(t.elem, FALSE, "an element of", n, line, col)
+		| t: A.RecordType DO
+			FOR i := 0 TO t.fields.len - 1 DO
+				RngStore(t.fields.Get(i)(A.FieldDecl).type, FALSE, "field", t.fields.Get(i)(A.FieldDecl).name, line, col)
+			END
+		| t: A.PointerType DO RngStore(t.target, TRUE, what, n, line, col)
+		ELSE
+		END
+	END RngStore;
+
+	PROCEDURE RngLocals (pr: A.ProcDecl);
+		VAR i: INTEGER; v: A.VarDecl;
+	BEGIN
+		FOR i := 0 TO pr.vars.len - 1 DO
+			v := pr.vars.Get(i)(A.VarDecl);
+			IF err = NIL THEN RngStore(v.type, TRUE, "local", v.name, v.line, v.col) END;
+			IF (err = NIL) & ~(RngRes(v.type) IS A.PointerType) & (RngIdx(v.type) < 0) & RngHas(v.type, 0) THEN
+				FailN("Formal.Range: local ", v.name, " is a structured variable with a component of a ranged type; locals are not initialized (declare it global or allocate it with NEW)", v.line, v.col)
+			END
+		END;
+		IF pr.nested # NIL THEN FOR i := 0 TO pr.nested.len - 1 DO RngLocals(pr.nested.Get(i)(A.ProcDecl)) END END
+	END RngLocals;
+
+	PROCEDURE RngStorage (m: A.Module);
+		VAR i: INTEGER; td: A.TypeDecl; v: A.VarDecl;
+	BEGIN
+		FOR i := 0 TO m.types.len - 1 DO td := m.types.Get(i)(A.TypeDecl); RngStore(td.type, TRUE, "type", td.name, td.line, td.col) END;
+		FOR i := 0 TO m.vars.len - 1 DO v := m.vars.Get(i)(A.VarDecl); RngStore(v.type, FALSE, "global", v.name, v.line, v.col) END;
+		FOR i := 0 TO m.procs.len - 1 DO IF err = NIL THEN RngLocals(m.procs.Get(i)(A.ProcDecl)) END END
+	END RngStorage;
+
 	PROCEDURE Ranges (m: A.Module);
 		VAR i: INTEGER;
 	BEGIN
 		rngMod := m; rngScopes := A.NewList();
+		RngStorage(m); IF err # NIL THEN RETURN END;
 		FOR i := 0 TO m.procs.len - 1 DO IF err = NIL THEN RngProcDecl(m.procs.Get(i)(A.ProcDecl), TRUE) END END
 	END Ranges;
 

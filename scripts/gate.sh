@@ -587,7 +587,7 @@ echo "done"
 
 # --- диапазоны через Formal (TASK.md 13.11, formal-module.md раздел 16) ------------------------------------
 section "ranges"
-for f in examples/formal/Pixels examples/formal/PixelsBad tests/formal_rng/Loops; do
+for f in examples/formal/Pixels examples/formal/PixelsBad tests/formal_rng/Loops tests/formal_rng/Month; do
 	stem="$(basename "$f")"
 	"$OBV" verify "$f.cp" >"$T/rng-$stem.json" 2>/dev/null; echo "$?" >>"$T/rng-$stem.json"
 	cmp -s "$G/formal_rng/$stem.json" "$T/rng-$stem.json" || bad "ranges: verify $f.cp differs"
@@ -609,6 +609,16 @@ done
 "$OBV" verify tests/formal_rng/PolicyBad.cp >/dev/null 2>"$T/rng-PolicyBad.err"; rc=$?
 [ $rc -eq 2 ] || bad "ranges: Formal.Range of a record type: rc $rc != 2"
 grep -q "is not a synonym of an integer type" "$T/rng-PolicyBad.err" || bad "ranges: Formal.Range of a record type not rejected"
+# начальные значения: диапазон без 0 — нельзя обнуляемую память (глобальная, поле, элемент); локальный массив — нельзя
+[ "$(tail -1 "$T/rng-Month.json")" = 0 ] || bad "ranges: Month not fully proved"
+for f in MonthBadGlobal MonthBadField MonthBadElement MonthBadLocal; do
+	"$OBV" verify "tests/formal_rng/$f.cp" >/dev/null 2>"$T/rng-$f.err"; rc=$?
+	[ $rc -eq 2 ] || bad "ranges: $f: rc $rc != 2"
+done
+for f in MonthBadGlobal MonthBadField MonthBadElement; do
+	grep -q "excludes 0, but .* is zero-initialized storage" "$T/rng-$f.err" || bad "ranges: $f not rejected (zero storage)"
+done
+grep -q "locals are not initialized" "$T/rng-MonthBadLocal.err" || bad "ranges: MonthBadLocal not rejected"
 # клиенты другого модуля: (*@ range: T lo hi *) и контракты параметров/результатов в .def (stubgen)
 rm -rf "$T/rng-stubs"; mkdir -p "$T/rng-stubs"
 "$OBV" stubgen tests/formal_rng/xmod "$T/rng-stubs" RngLib 2>/dev/null

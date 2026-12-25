@@ -1,0 +1,53 @@
+{
+ "file": "tests/formal_rng/Month.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 16,
+   "col": 18,
+   "label": "range: r in Month [1, 12]"
+  },
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 16,
+   "col": 30,
+   "label": "range: r in Month [1, 12]"
+  },
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 13,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 13,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 27,
+   "col": 22,
+   "label": "range: today in Day [0, 31]"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 27,
+   "col": 38,
+   "label": "range: today in Day [0, 31]"
+  }
+ ],
+ "errors": []
+}
+0
