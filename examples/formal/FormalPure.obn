@@ -1,0 +1,44 @@
+MODULE FormalPure;
+(* Formal in Oberon-07 (TASK.md 15): specification function (Pure, single RETURN), lemma, AnyInt,
+   ResultInt, ownership policy Linear: Take stores a linear reference in a global (FAIL). *)
+IMPORT Formal;
+TYPE Node* = POINTER TO NodeDesc; NodeDesc* = RECORD v: INTEGER END;
+VAR g: Node;
+
+PROCEDURE Sq(x: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN x * x
+END Sq;
+
+PROCEDURE SqNonNeg(x: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Lemma; Formal.Ensures(Sq(x) >= 0) END
+END SqNonNeg;
+
+PROCEDURE Square*(x: INTEGER): INTEGER;
+  VAR k, y: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Requires((x >= -1000) & (x <= 1000));
+    Formal.Ensures(Formal.ResultInt() = Sq(x));
+    k := Formal.AnyInt()
+  END;
+  y := x * x
+  RETURN y
+END Square;
+
+PROCEDURE Take*(p: Node);
+BEGIN
+  g := p
+END Take;
+
+PROCEDURE Use*;
+  VAR p: Node;
+BEGIN
+  NEW(p); Take(p); p.v := 2
+END Use;
+
+BEGIN
+  IF Formal.check THEN Formal.Linear("Node") END
+END FormalPure.

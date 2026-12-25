@@ -680,10 +680,16 @@ MODULE ObvFormal;
 	PROCEDURE LoopAnn (s: A.Stmt): A.LoopAnnotation;
 		VAR la: A.LoopAnnotation;
 	BEGIN
-		IF s IS A.While THEN la := s(A.While).loopAnnotation ELSE la := s(A.Repeat).loopAnnotation END;
+		IF s IS A.While THEN la := s(A.While).loopAnnotation
+		ELSIF s IS A.For THEN la := s(A.For).loopAnnotation	(* FOR: только Invariant (o7, TASK.md 15) *)
+		ELSE la := s(A.Repeat).loopAnnotation
+		END;
 		IF la = NIL THEN
 			NEW(la); la.invariants := A.NewList(); la.variant := NIL; la.pureNoVariant := FALSE;
-			IF s IS A.While THEN s(A.While).loopAnnotation := la ELSE s(A.Repeat).loopAnnotation := la END
+			IF s IS A.While THEN s(A.While).loopAnnotation := la
+			ELSIF s IS A.For THEN s(A.For).loopAnnotation := la
+			ELSE s(A.Repeat).loopAnnotation := la
+			END
 		END;
 		RETURN la
 	END LoopAnn;
@@ -760,7 +766,7 @@ MODULE ObvFormal;
 					ModifiesClause(c, callee, args, line, col)
 				ELSIF IsF(callee, "Invariant") & (args.len = 1) THEN
 					IF (loop = NIL) OR ~leading THEN
-						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT body", line, col); RETURN
+						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT/FOR body", line, col); RETURN
 					END;
 					la := LoopAnn(loop); e := Clause(c, Arg(args, 0), FALSE, FALSE); la.invariants.Add(e)
 				ELSIF IsF(callee, "Decreases") & (args.len = 1) & top & (loop = NIL) THEN
@@ -768,7 +774,7 @@ MODULE ObvFormal;
 						В заглушки не переносится: цикл вызовов не выходит за модуль (импорт ацикличен) *)
 					c.pr.annotations.Add(ClauseText("decreases", Clause(c, Arg(args, 0), FALSE, TRUE)))
 				ELSIF IsF(callee, "Decreases") & (args.len = 1) THEN
-					IF (loop = NIL) OR ~leading THEN
+					IF (loop = NIL) OR ~leading OR (loop IS A.For) THEN
 						Fail("Formal.Decreases is allowed only at the top level of a procedure body, at the beginning of a WHILE/REPEAT body or in a Formal.Pure procedure", line, col);
 						RETURN
 					END;
@@ -879,7 +885,7 @@ MODULE ObvFormal;
 					s.elseBody := Body(c, s.elseBody, FALSE, NIL)
 				| s: A.While DO s.body := Body(c, s.body, FALSE, s)
 				| s: A.Repeat DO s.body := Body(c, s.body, FALSE, s)
-				| s: A.For DO s.body := Body(c, s.body, FALSE, NIL)
+				| s: A.For DO s.body := Body(c, s.body, FALSE, s)
 				| s: A.Loop DO s.body := Body(c, s.body, FALSE, NIL)
 				| s: A.Case DO
 					FOR j := 0 TO s.branches.len - 1 DO

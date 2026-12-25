@@ -1,0 +1,130 @@
+MODULE Formal;
+(* Internal contract DSL for Oberon-07 (docs/discussion/formal-module.md, section "o7"; TASK.md 15).
+   The same module as examples/formal/Formal.cp, within what Oberon-07 allows:
+   no methods, no IN parameters (value parameters instead), no ANYPTR/ANYREC/LONGINT
+   (so Unpack/Pack, Give/Unique/Shared/Fresh and Disjoint are not available in o7).
+   A contract is a call of this module inside IF Formal.check THEN ... END: the compiler
+   checks the types, and with check = FALSE the block is dead code. The verifier
+   (bin/obv verify FILE.obn) reads the blocks as contracts. With check = TRUE the
+   Requires/Ensures/Invariant calls are checked at run time (ASSERT); expressions with
+   ResultInt/OldInt are skipped at run time (there is no result or old value). *)
+
+CONST
+  check* = FALSE;  (* TRUE: check contracts at run time *)
+
+VAR
+  opaque: BOOLEAN;  (* the current expression used result or old *)
+
+PROCEDURE Done(): BOOLEAN;
+  VAR r: BOOLEAN;
+BEGIN
+  r := ~opaque; opaque := FALSE
+  RETURN r
+END Done;
+
+(* Procedure contracts: top level of the body. *)
+
+PROCEDURE Requires*(c: BOOLEAN);
+BEGIN
+  IF Done() THEN ASSERT(c) END
+END Requires;
+
+PROCEDURE Ensures*(c: BOOLEAN);
+BEGIN
+  IF Done() THEN ASSERT(c) END
+END Ensures;
+
+PROCEDURE Modifies*(what: ARRAY OF CHAR);
+(* frame, as in Formal.cp: comma-separated globals, HEAP, MEMORY; "" - empty frame *)
+END Modifies;
+
+PROCEDURE NoCallback*;
+END NoCallback;
+
+(* Loops: a block at the start of a WHILE/REPEAT body. *)
+
+PROCEDURE Invariant*(c: BOOLEAN);
+BEGIN
+  IF Done() THEN ASSERT(c) END
+END Invariant;
+
+PROCEDURE Decreases*(v: INTEGER);
+BEGIN
+  ASSERT(v >= 0)
+END Decreases;
+
+(* Contract expressions. *)
+
+PROCEDURE Implies*(a, b: BOOLEAN): BOOLEAN;
+  RETURN ~a OR b
+END Implies;
+
+PROCEDURE AnyInt*(): INTEGER;
+  RETURN 0
+END AnyInt;
+
+PROCEDURE ResultInt*(): INTEGER;
+BEGIN
+  opaque := TRUE
+  RETURN 0
+END ResultInt;
+
+PROCEDURE ResultBool*(): BOOLEAN;
+BEGIN
+  opaque := TRUE
+  RETURN FALSE
+END ResultBool;
+
+PROCEDURE OldInt*(x: INTEGER): INTEGER;
+BEGIN
+  opaque := TRUE
+  RETURN x
+END OldInt;
+
+PROCEDURE OldBool*(x: BOOLEAN): BOOLEAN;
+BEGIN
+  opaque := TRUE
+  RETURN x
+END OldBool;
+
+(* Specification functions and lemmas: the first statement of the body is a block
+   with Pure or Lemma. *)
+
+PROCEDURE Pure*;
+END Pure;
+
+PROCEDURE Lemma*;
+END Lemma;
+
+PROCEDURE Contract*;
+END Contract;
+
+PROCEDURE Lean*(tactics: ARRAY OF CHAR);
+END Lean;
+
+(* Module policy: the first IF Formal.check block of the module body. *)
+
+PROCEDURE Linear*(type: ARRAY OF CHAR);
+END Linear;
+
+PROCEDURE Owner*(type, field: ARRAY OF CHAR);
+END Owner;
+
+PROCEDURE Range*(type: ARRAY OF CHAR; lo, hi: INTEGER);
+END Range;
+
+PROCEDURE InRange*(type: ARRAY OF CHAR; v: INTEGER);
+END InRange;
+
+PROCEDURE ModuleInv*(cond: BOOLEAN);
+END ModuleInv;
+
+PROCEDURE ModuleInvTrusted*(cond: BOOLEAN; reason: ARRAY OF CHAR);
+END ModuleInvTrusted;
+
+PROCEDURE DefaultModifies*(what: ARRAY OF CHAR);
+END DefaultModifies;
+
+BEGIN
+  opaque := FALSE
+END Formal.

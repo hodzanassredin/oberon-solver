@@ -679,13 +679,20 @@ Oberon-07 + ASSERT/комментарии
     14.5. **Отчёт доверия:** в JSON по каждому обязательству — чем доказано и чем проверено
           (`z3`/`cvc5`/`lean` + `checked-cp`/`holey`/`unchecked`); сводка в `--safety` и sweep.
 
-15. **[осталось] `Formal` для диалекта o7** (решение пользователя 2026-12-25). Тот же приём, что в CP:
+15. **[сделано] `Formal` для диалекта o7** (решение пользователя 2026-12-25). Тот же приём, что в CP:
     модуль `Formal` на Oberon-07 (`CONST check = FALSE`, вызовы внутри `IF Formal.check THEN … END`,
     компилятор выбрасывает блок), разбор o7 распознаёт блоки и передаёт их в общий `ObvFormal`.
     Цель — один стиль контрактов в обоих языках и политики модуля в o7 (владение, диапазоны,
     `ModuleInv`, `DefaultModifies`, `NoCallback`, `Shared`), которых в o7 сейчас нет.
     Проверка: OBNC компилирует модули с блоками (без кода при `check = FALSE`); примеры
     `examples/*.obn`, переписанные на `Formal`, дают те же вердикты, что с `(*@ *)`; раздел gate.
+    Сделано (`formal-module.md`, раздел 20): `examples/formal/Formal.obn`; `ObvO7Parse` передаёт тела процедур и конец
+    модуля с `IMPORT Formal` в общий `ObvFormal` — контракты, циклы (и `Invariant` в `FOR`), `Pure`/`Lemma`, политика
+    модуля (`ModuleInv`, `ModuleInvTrusted`, `DefaultModifies`, `Range`, `Linear`/`Owner`), `NoCallback`, `Modifies`.
+    OBNC компилирует, при `check = FALSE` вызовов `Formal` в объектном коде нет (gate `OBNC`); примеры
+    `examples/formal/FormalPolicy.obn`, `FormalPure.obn`, раздел gate `formal-o7`. Нет в o7 (язык): `IN`, `ANYPTR`
+    (`Give`/`Unique`/`Shared`/`Fresh`, `Unpack`/`Pack`, `Disjoint`), рекурсивные `Pure` (нет условного выражения при
+    единственном `RETURN`).
 16. **[осталось] Система как машина состояний в `Formal`** (решение пользователя 2026-12-25:
     объединены прежние п. 16 «контракты сообщений акторов», п. 19 «модель протокола в коде через
     `Formal`» и п. 20 «typestate и диалоги»). Идея (Лэмпорт; образец — IronFleet, Dafny, MSR; также

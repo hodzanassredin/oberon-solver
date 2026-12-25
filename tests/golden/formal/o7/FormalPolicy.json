@@ -1,0 +1,72 @@
+{
+ "file": "examples/formal/FormalPolicy.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 8,
+   "col": 1,
+   "label": "global invariant #1 (exit of Bump)"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 8,
+   "col": 1,
+   "label": "global invariant #1 (exit of Bump)"
+  },
+  {
+   "proc": "SetS",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "range: s in Small [0, 9]"
+  },
+  {
+   "proc": "SetS",
+   "status": "proved",
+   "line": 14,
+   "col": 1,
+   "label": "global invariant #1 (exit of SetS)"
+  },
+  {
+   "proc": "BadS",
+   "status": "failed",
+   "line": 22,
+   "col": 3,
+   "label": "range: s in Small [0, 9]"
+  },
+  {
+   "proc": "BadS",
+   "status": "proved",
+   "line": 20,
+   "col": 1,
+   "label": "global invariant #1 (exit of BadS)"
+  },
+  {
+   "proc": "Lin",
+   "status": "failed",
+   "line": 25,
+   "col": 1,
+   "label": "modifies clause covers n"
+  },
+  {
+   "proc": "Lin",
+   "status": "failed",
+   "line": 25,
+   "col": 1,
+   "label": "global invariant #1 (exit of Lin)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

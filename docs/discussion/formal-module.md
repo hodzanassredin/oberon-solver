@@ -1139,3 +1139,31 @@ stubgen без слоя, «после»: stubgen `--annotations=corpus_layer/act
 4 proved, 1 FAIL (`P.Set(NIL)`), `TRUSTED HookPlain (imported)`; без слоя — 0 proved; `bad/*.ann` — четыре ошибки
 слоя и `Unproved.ann` (`global invariant` без доверия: 2 FAIL). Ворота ещё сравнивают копии `Os`/`ActorVOs` без строк
 `Formal` + `corpus_layer/active_bb` с копиями с политикой (`TRUSTED`, `Total`, все `(*@ *)` в `.def`).
+
+## 20. `Formal` в диалекте o7 (TASK.md 15)
+
+Тот же приём, что в CP: модуль `examples/formal/Formal.obn` на Oberon-07 (`CONST check* = FALSE`), контракты —
+вызовы внутри `IF Formal.check THEN … END`. Разбор o7 (`ObvO7Parse.Procedure`) передаёт тело процедуры в общий
+`ObvFormal.Proc`, конец модуля — в `ObvFormal.Finish` (только модуль с `IMPORT Formal`: модули без него разбираются
+как прежде). OBNC компилирует модули с блоками; при `check = FALSE` он выдаёт `if (0) { … }`, и компилятор C
+вызовов `Formal` не оставляет (раздел gate `OBNC`: в `.o` нет `Formal__Requires_` и др.).
+
+Что есть в o7 (как в CP): `Requires`, `Ensures`, `Modifies`, `NoCallback`, `Invariant`/`Decreases` в ведущем блоке
+`WHILE`/`REPEAT` (и `Invariant` в ведущем блоке `FOR` — FOR завершается по построению, мера не нужна; это работает и
+в CP), `Decreases` верхнего уровня (мера рекурсии), `Implies`, `AnyInt`, `ResultInt`/`ResultBool`, `OldInt`/`OldBool`,
+призрачные присваивания и снимки, `Pure`, `Lemma`/`Lean`, `Contract`; политика модуля первым блоком тела модуля:
+`ModuleInv`, `ModuleInvTrusted`, `DefaultModifies`, `Range`/`InRange`, `Linear`/`Owner`. Примеры:
+`examples/formal/FormalPolicy.obn` (ModuleInv, Range, DefaultModifies, Modifies, NoCallback; `BadS` — FAIL диапазона,
+`Lin` — FAIL рамки и инварианта) и `examples/formal/FormalPure.obn` (Pure, Lemma, AnyInt, ResultInt, Linear: `Take`
+кладёт линейную ссылку в глобальную — FAIL), эталоны `tests/golden/formal/o7/`, раздел gate `formal-o7`.
+
+Чего в o7 нет (ограничения языка, а не верификатора):
+- `IN`-параметров нет — `Modifies(what: ARRAY OF CHAR)` и др. берут значение (для открытого массива это то же);
+- `ANYPTR`/`ANYREC`/`LONGINT` нет — нет `Unpack`/`Pack`, `Give`/`Unique`/`Shared`/`Fresh`, `Disjoint`; у `Range` и
+  `InRange` границы — `INTEGER`. Владение в o7 — только политикой (`Linear`, `Owner`) и выводом передач;
+- функция в Oberon-07 кончается единственным `RETURN e`, условного выражения нет: функция `Pure` в o7 — только
+  нерекурсивная с телом `RETURN e` (рекурсивные определения `ITE(…)` и `FORALL` в определении через `Formal` не
+  записать — они остаются в `(*@ definition: … *)`, см. п. 17 TASK.md, список непереведённых файлов);
+- инвариантов записей (`(*@ invariant: P *)` перед типом, `object invariant`) в `Formal` нет ни в CP, ни в o7;
+- кванторы — только всеобщности в положительной позиции (`AnyInt` квантифицирует всё предложение), `EXISTS` нет;
+  `old`/`result` — только `INTEGER`/`BOOLEAN`.

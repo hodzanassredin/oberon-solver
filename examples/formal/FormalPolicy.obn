@@ -1,0 +1,38 @@
+MODULE FormalPolicy;
+(* Formal in Oberon-07 (TASK.md 15): module policy (ModuleInv, Range, DefaultModifies) and procedure
+   contracts (Requires, Modifies, NoCallback). BadS (range) and Lin (empty frame, invariant) fail. *)
+IMPORT Formal;
+TYPE Small* = INTEGER;
+VAR n: INTEGER; s: Small;
+
+PROCEDURE Bump*;
+BEGIN
+  IF Formal.check THEN Formal.NoCallback END;
+  IF n < 100 THEN n := n + 1 END
+END Bump;
+
+PROCEDURE SetS*(v: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Requires((v >= 0) & (v <= 9)) END;
+  s := v
+END SetS;
+
+PROCEDURE BadS*(v: INTEGER);
+BEGIN
+  s := v
+END BadS;
+
+PROCEDURE Lin*(x: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Modifies("") END;
+  n := x
+END Lin;
+
+BEGIN
+  IF Formal.check THEN
+    Formal.ModuleInv((n >= 0) & (n <= 100));
+    Formal.Range("Small", 0, 9);
+    Formal.DefaultModifies("n, s")
+  END;
+  n := 0; s := 0
+END FormalPolicy.

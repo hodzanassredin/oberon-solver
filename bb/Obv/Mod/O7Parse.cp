@@ -1351,6 +1351,10 @@ MODULE ObvO7Parse;
 			b.Add(" does not match "); b.Repr(name.s^); p.Fail(b, en.line, en.col)
 		END;
 		p.Opt(S.semicolon);
+		IF p.Ok() THEN	(* внутренний DSL контрактов и в o7 (TASK.md 15): блоки IF Formal.check (ObvFormal, examples/formal/Formal.obn) *)
+			ObvFormal.SetImports(p.mapAlias, p.mapReal); ObvFormal.Proc(pr, pr.body, TRUE);
+			IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
+		END;
 		RETURN pr
 	END Procedure;
 
@@ -1436,7 +1440,7 @@ MODULE ObvO7Parse;
 		p.Need(S.period);
 		IF p.Ok() & ~p.At(S.eof) & ~cpDialect THEN p.Error("unexpected token after module end") END;	(* CP: текст после END M. не читается *)
 		m.importAliases := p.mapAlias; m.importReals := p.mapReal; m.isDefinition := p.isDef;
-		IF cpDialect & p.Ok() THEN
+		IF p.Ok() & (cpDialect OR ~p.isDef & (p.mapReal.Index("Formal") >= 0)) THEN	(* o7: только модуль с IMPORT Formal (TASK.md 15) *)
 			ObvFormal.Finish(m); IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
 		END;
 		IF cpDialect & p.Ok() THEN

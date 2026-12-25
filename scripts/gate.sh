@@ -459,6 +459,20 @@ done
 "$ROOT/scripts/formal_compile.sh" >"$T/formal-compile.log" 2>&1 || { cat "$T/formal-compile.log"; bad "formal: scripts/formal_compile.sh"; }
 grep -E 'same code size|contracts checked' "$T/formal-compile.log" | sed 's/^ *//'
 
+# --- Formal в o7 (TASK.md 15) ------------------------------------------------------
+section "formal-o7"
+# модуль examples/formal/Formal.obn (Oberon-07): те же блоки IF Formal.check, что в CP, в .obn — общий ObvFormal;
+# политика модуля (ModuleInv, Range, DefaultModifies), Modifies, NoCallback, Pure, Lemma, AnyInt, ResultInt, Linear
+mkdir -p "$T/formal-o7"
+for stem in FormalPolicy FormalPure; do
+	"$OBV" verify "examples/formal/$stem.obn" --no-lean >"$T/formal-o7/$stem.json" 2>/dev/null; echo "$?" >>"$T/formal-o7/$stem.json"
+	cmp -s "$G/formal/o7/$stem.json" "$T/formal-o7/$stem.json" || bad "formal-o7: verify examples/formal/$stem.obn differs"
+done
+grep -q '"label": "modifies clause covers n"' "$T/formal-o7/FormalPolicy.json" || bad "formal-o7: Formal.Modifies(\"\") of Lin not checked"
+grep -B4 '"label": "ownership: a linear reference is stored outside an owner' "$T/formal-o7/FormalPure.json" | grep -q '"proc": "Take"' \
+	|| bad "formal-o7: Formal.Linear: store of a linear reference in a global not FAIL"
+echo "$(grep -c '"status": "proved"' "$T/formal-o7/FormalPolicy.json") + $(grep -c '"status": "proved"' "$T/formal-o7/FormalPure.json") proved, $(cat "$T"/formal-o7/*.json | grep -c '"status": "failed"') failed (expected)"
+
 # --- рамки (modifies, Formal.Modifies) -------------------------------------------
 section "frames"
 # заглушка с modifies: вызов хавочит только заявленное (FrUse — рукописная заглушка; FrSrc — stubgen переносит
@@ -952,6 +966,17 @@ section "OBNC (scripts/check_obnc.sh)"
 if [ -n "${OBV_GATE_SKIP_OBNC:-}" ]; then echo "SKIP (OBV_GATE_SKIP_OBNC)"
 else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; bad "check_obnc"; }
 	echo "$(grep -c '^PASS' "$T/obnc.log") PASS, $(grep -c '^FAIL' "$T/obnc.log") FAIL"
+	# Formal в o7 (TASK.md 15): при check = FALSE OBNC выдаёт if (0) { ... } — кода контрактов нет
+	R7="$T/formal_o7_obnc"; mkdir -p "$R7"; cp examples/formal/Formal.obn examples/formal/FormalPolicy.obn "$R7/"
+	(
+		if [ -f "$HOME/.local/include/gc.h" ]; then
+			export CFLAGS="${CFLAGS:-} -I$HOME/.local/include" LDFLAGS="${LDFLAGS:-} -L$HOME/.local/lib -Wl,-rpath,$HOME/.local/lib"
+		fi
+		cd "$R7" && "${OBNC:-$(command -v obnc || echo "$HOME/.local/bin/obnc")}" FormalPolicy.obn >build.log 2>&1
+	) || { cat "$R7/build.log"; bad "formal-o7: obnc build"; }
+	if [ "$(grep -c 'if (0) {' "$R7/.obnc/FormalPolicy.c" 2>/dev/null)" -ge 4 ] && ! grep -aqE 'Formal__(Requires|Ensures|Modifies|NoCallback|ModuleInv|Range|DefaultModifies)_' "$R7/.obnc/FormalPolicy.o" 2>/dev/null; then
+		echo "formal-o7: IF Formal.check -> if (0), no Formal calls in object code"
+	else bad "formal-o7: Formal blocks are not dead code in OBNC output"; fi
 	# instrument + OBNC: сгенерированные процедуры спецфункций исполняются (TASK.md 10.7);
 	# huffman проходит, huffman_bad падает на ASSERT ensures #1 в BlCount (b = 0, есть длина 0)
 	R="$T/instr_run"; mkdir -p "$R"
