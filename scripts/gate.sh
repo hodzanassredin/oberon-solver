@@ -853,26 +853,67 @@ done
 echo "done"
 
 # --- машины состояний в Formal (TASK.md 16, docs/discussion/state-machines.md): typestate F.States/Transition/In/To (16.1),
-# инвариант системы F.SystemState/SystemInv/Step (16.3), уточнение F.Refines/RefinesInit (16.4), диалог F.Send/Recv (16.2);
-# CP и o7, сломанные двойники дают FAIL, ошибки описания — код 2
+# проверка ребра у записей поля состояния без F.To (16.1), инвариант системы F.SystemState/SystemInv/Step (16.3),
+# уточнение F.Refines/RefinesInit и F.RefinesModule/AbsVar (16.4, метки "machine: refines step P"), диалог F.Send/Recv
+# и двойственность сторон (16.2); протокол между модулями через заглушки stubgen (машины, стороны, призрачные поля,
+# контракты над x-); bin/obv extract-tla (модель TLA+ для TLC, сверяется только текст); CP и o7, ошибки описания — код 2
 section "state-machines"
 SM=tests/statemachine
-for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn; do
+for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn \
+	SmEdge.cp SmEdgeBad.cp SmDualBad.cp; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp; do
+for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
 smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmToken.obn 1
 smfail SmQueueBad.cp 3; smfail SmQueue.obn 1; smfail SmDialogBad.cp 3; smfail SmDialog.obn 1
-grep -A3 '"status": "failed"' "$T/sm-SmTokenBad.cp.json" | grep -qF '"label": "global invariant #1 (exit of Dup)"' || bad "state-machines: SmTokenBad: Dup not FAIL"
-grep -A3 '"status": "failed"' "$T/sm-SmQueueBad.cp.json" | grep -qF '"label": "machine: refines init"' || bad "state-machines: SmQueueBad: refines init not FAIL"
+smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2
+smlabel() { grep -A3 '"status": "failed"' "$T/sm-$1.json" | grep -qF "\"label\": \"$2\"" || bad "state-machines: $1: no FAIL \"$2\""; }
+smlabel SmTokenBad.cp "global invariant #1 (exit of Dup)"
+smlabel SmQueueBad.cp "machine: refines init"; smlabel SmQueueBad.cp "machine: refines step Clear"
+smlabel SmEdgeBad.cp "machine: edge Door (st)"
+smlabel SmDualBad.cp "machine: dual Chan: Client sends Retry, Server does not receive it"
+smlabel SmDualBad.cp "machine: dual Chan: Server sends Busy, Client does not receive it"
 for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.SystemState" "SmBadState:no state ajar in the machine"; do
 	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"
 done
+# между модулями: заглушки SmLib (машины Door/Chan, сторона Server, призрачные поля) и SmTokenSpec (машина-модуль 16.3)
+rm -rf "$T/sm-stubs"; mkdir -p "$T/sm-stubs"
+"$OBV" stubgen "$SM/xmod" "$T/sm-stubs" SmLib SmTokenSpec 2>/dev/null
+for d in SmLib SmTokenSpec; do
+	cmp -s "$G/statemachine/$d.def" "$T/sm-stubs/$d.def" || bad "state-machines: stubgen $d.def differs"
+done
+for f in SmLib SmTokenSpec SmClient SmClientBad SmTokenImpl SmTokenImplBad SmTokenUse; do
+	"$OBV" verify "$SM/xmod/$f.cp" --stubs "$T/sm-stubs" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
+	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify xmod/$f.cp differs"
+done
+for f in SmLib SmTokenSpec SmClient SmTokenImpl; do
+	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: xmod/$f not fully proved"
+done
+smfail SmClientBad 3; smfail SmTokenImplBad 2; smfail SmTokenUse 1
+smlabel SmClientBad "precondition #2 of L.Open"
+smlabel SmClientBad "machine: dual L.Chan: Client receives Busy, L.Server does not send it"
+smlabel SmTokenImplBad "machine: refines step Back"; smlabel SmTokenImplBad "machine: refines init"
+smlabel SmTokenUse "precondition #1 of T.RecvB"
+# модель TLA+ (TLC в воротах не запускается: сверяется текст)
+for f in SmToken.cp SmToken.obn; do
+	rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/$f" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla $f rc"
+	for x in tla cfg; do
+		cmp -s "$G/statemachine/$f.$x" "$T/sm-tla/SmToken.$x" || bad "state-machines: extract-tla $f: SmToken.$x differs"
+	done
+done
+"$OBV" extract-tla "$SM/SmQueue.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
+[ $rc -eq 3 ] && grep -qF "no Formal.SystemState" "$T/sm-err.txt" || bad "state-machines: extract-tla SmQueue.cp not rejected (rc $rc)"
+# пилоты на копиях active_bb (state-machines.md, 7): ActorV — поколение номера запроса (1 FAIL), RaftCore — commit <= last (1 FAIL)
+for f in ActorVReq RaftRole; do
+	"$OBV" verify "$SM/pilots/$f.cp" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
+	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify pilots/$f.cp differs"
+done
+smfail ActorVReq 1; smlabel ActorVReq "ASSERT"; smfail RaftRole 2; smlabel RaftRole "loop invariant preservation"
 echo "done"
 
 # --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля

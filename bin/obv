@@ -34,6 +34,8 @@
 #       [--order=V,..] [--annotations=DIR]          # DIR (абсолютный): слой <Module>.ann — exported invariant и requires в .def (formal-module.md, раздел 19)
 #   bin/obv migrate-formal [-o OUTDIR] FILE...   # контракты (*@ *) исходников .obn/.cp -> блоки IF Formal.check (ObvMigrate,
 #                                                  # TASK.md 17); без -o — на месте; код 3 — есть непереводимые (причины в выводе)
+#   bin/obv extract-tla FILE [-o OUTDIR]          # модель TLA+ модуля с Formal.SystemState (ObvTla, TASK.md 16.3): OUTDIR/M.tla и M.cfg
+#                                                  # для TLC; без -o — текст .tla в stdout; код 3 — модуль не сводится к модели (причина)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 # OBV_WORK=DIR — другой мир BlackBox вместо .work/bb (снимок для долгих прогонов, scripts/sweep).
 #
@@ -277,6 +279,27 @@ case "$cmd" in
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		cat "$res" >&2
 		exit "$rc";;
+	extract-tla)
+		[ $# -ge 1 ] || { echo "obv: extract-tla: нужен файл" >&2; exit 2; }
+		file="$1"; shift; outdir=""
+		case "${1:-}" in -o|--output) [ $# -ge 2 ] || { echo "obv: extract-tla: $1 без значения" >&2; exit 2; }; outdir="$2"; shift 2;; esac
+		[ $# -eq 0 ] || { echo "obv: extract-tla: неизвестный флаг $1" >&2; exit 2; }
+		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
+		res="$(mktemp "${TMPDIR:-/tmp}/obv-tla.XXXXXX")"; tla="$(mktemp "${TMPDIR:-/tmp}/obv-tla.XXXXXX")"; cfg="$(mktemp "${TMPDIR:-/tmp}/obv-tla.XXXXXX")"
+		trap 'rm -f "$out" "$res" "$tla" "$cfg"' EXIT
+		dflag=""; case "$file" in *.cp|*.CP) dflag=" --dialect=cp";; esac
+		printf 'ObvTla.Run %s %s %s %s %s%s\nObvRun.Exit\n' "$src" "$tla" "$cfg" "$res" "$(basename "$file")" "$dflag" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: extract-tla: команда не завершилась, код 70" >&2; exit 70; fi
+		if [ "$rc" -ne 0 ]; then echo "obv: extract-tla: $file: $(cat "$res")" >&2; exit "$rc"; fi
+		if [ -n "$outdir" ]; then
+			mkdir -p "$outdir" || exit 2
+			m="$(basename "$file")"; m="${m%.*}"
+			cp "$tla" "$outdir/$m.tla"; cp "$cfg" "$outdir/$m.cfg"
+		else cat "$tla"
+		fi
+		exit 0;;
 	migrate-formal)
 		# контракты (*@ *) исходника -> блоки IF Formal.check (ObvMigrate, TASK.md 17); вердикты сверяет scripts/migrate_formal.sh
 		outdir=""
