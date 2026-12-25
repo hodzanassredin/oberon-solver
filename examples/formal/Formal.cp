@@ -362,6 +362,11 @@ MODULE Formal;
 		сторона M типа to (F.Recv), тип письма — с именем вида (16.4) *)
 	END Tells;
 
+	PROCEDURE Protocol* (IN machine, protocol: ARRAY OF CHAR);
+	(** политика модуля: машина M из грамматики протокола над видами сообщений — "a ; b" (последовательность), "a | b"
+		(выбор), "a*" (повтор), скобки; состояния s0 (начало), s1..sn (16.2) *)
+	END Protocol;
+
 	PROCEDURE In* (state: INTEGER; IN set: ARRAY OF CHAR);
 	(** контракт: на входе state — одно из состояний set ("[M:] s1 s2") *)
 	END In;

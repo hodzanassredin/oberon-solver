@@ -1,0 +1,263 @@
+{
+ "file": "tests/statemachine/SmProtocol.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 18,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 18,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 17,
+   "col": 69,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 17,
+   "col": 69,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 24,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 23,
+   "col": 33,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 23,
+   "col": 33,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 30,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 29,
+   "col": 33,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 29,
+   "col": 33,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Refuse",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Refuse",
+   "status": "proved",
+   "line": 36,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Refuse",
+   "status": "proved",
+   "line": 35,
+   "col": 33,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Refuse",
+   "status": "proved",
+   "line": 35,
+   "col": 33,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 43,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "precondition #3 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 17,
+   "label": "precondition #1 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 17,
+   "label": "precondition #2 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 17,
+   "label": "precondition #3 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 30,
+   "label": "precondition #1 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 30,
+   "label": "precondition #2 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 30,
+   "label": "precondition #3 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 43,
+   "label": "precondition #1 of Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 43,
+   "label": "precondition #2 of Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 44,
+   "col": 43,
+   "label": "precondition #3 of Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 45,
+   "col": 11,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 45,
+   "col": 11,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 45,
+   "col": 11,
+   "label": "precondition #3 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 45,
+   "col": 25,
+   "label": "precondition #1 of Refuse"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 45,
+   "col": 25,
+   "label": "precondition #2 of Refuse"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 45,
+   "col": 25,
+   "label": "precondition #3 of Refuse"
+  }
+ ],
+ "errors": []
+}
+0

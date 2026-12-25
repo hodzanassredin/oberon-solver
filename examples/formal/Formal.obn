@@ -225,6 +225,9 @@ END StateField;
 PROCEDURE Tells*(proc, machine: ARRAY OF CHAR);
 END Tells;
 
+PROCEDURE Protocol*(machine, protocol: ARRAY OF CHAR);
+END Protocol;
+
 PROCEDURE In*(state: INTEGER; set: ARRAY OF CHAR);
 END In;
 

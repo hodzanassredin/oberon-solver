@@ -56,6 +56,8 @@ MODULE ObvFormal;
 			line, col: INTEGER;
 			vals: ARRAY 256 OF LONGINT;	(* значения состояний (параллельно states) *)
 			imported: BOOLEAN;	(* из заглушки (*@ machine: ... *): имя "M.Chan", состояния — литералы vals *)
+			literal: BOOLEAN;	(* Formal.Protocol: состояния s0..sn — литералы vals (констант модуля нет) *)
+			payK, payT: A.Names;	(* Formal.Protocol "Req(Buf)": вид письма несёт объект линейного типа (передача владения) *)
 			init: A.Names;	(* начальные состояния ("-> s" в Formal.Transition): запись поля состояния без F.To может их ставить *)
 			fields: A.Names;	(* Formal.StateField(M, "T.f"): поля состояния, записи которых проверяются по рёбрам (16.1) *)
 			sides, sends, recvs: A.Names	(* стороны диалога (тип корня выражения состояния) и виды сообщений
@@ -932,7 +934,7 @@ MODULE ObvFormal;
 					steps.Add(c.pr.name)
 				ELSIF IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState") OR IsF(callee, "SystemInv")
 					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
-					OR IsF(callee, "StateField") OR IsF(callee, "Tells") THEN
+					OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol") THEN
 					Fail("Formal.States/Transition/SystemState/SystemInv/Refines/RefinesInit/RefinesModule/AbsVar are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
@@ -2982,7 +2984,8 @@ MODULE ObvFormal;
 	BEGIN
 		NEW(mc); mc.name := n; mc.states := A.NewNames(); mc.from := A.NewNames(); mc.to := A.NewNames(); mc.label := A.NewNames();
 		mc.init := A.NewNames(); mc.fields := A.NewNames(); mc.sides := A.NewNames(); mc.sends := A.NewNames(); mc.recvs := A.NewNames();
-		mc.line := line; mc.col := col; mc.imported := FALSE;
+		mc.payK := A.NewNames(); mc.payT := A.NewNames();
+		mc.line := line; mc.col := col; mc.imported := FALSE; mc.literal := FALSE;
 		RETURN mc
 	END NewMachine;
 
@@ -2991,7 +2994,7 @@ MODULE ObvFormal;
 		VAR k: INTEGER; il: A.IntLit;
 	BEGIN
 		k := mc.states.Index(st^);
-		IF mc.imported & (k >= 0) THEN
+		IF (mc.imported OR mc.literal) & (k >= 0) THEN
 			NEW(il); il.value := mc.vals[k]; A.SetPos(il, line, col);
 			IF mc.vals[k] < 0 THEN il.value := -mc.vals[k]; RETURN A.NewUnOp(ObvStr.New("-"), il, line, col) END;
 			RETURN il
@@ -3066,6 +3069,124 @@ MODULE ObvFormal;
 		RETURN c
 	END NewCtx;
 
+	PROCEDURE ProtocolMachine (n, text: Str; line, col: INTEGER): Machine;
+	(* 16.2: грамматика протокола над видами сообщений — последовательность "a ; b", выбор "a | b", повтор "a*", скобки —
+		в автомат Глушкова: состояние s0 — начало, s1..sn — позиции видов в тексте; ребро s0 -> sp : вид p для p из first,
+		sq -> sp : вид p для p из follow(q). Ошибка разбора — Fail, NIL *)
+		CONST max = 64;
+		TYPE Set = ARRAY max + 1 OF BOOLEAN;
+			Gl = RECORD null: BOOLEAN; first, last: Set END;
+		VAR i, np, p, q: INTEGER; labs, pk, pt: A.Names; follow: ARRAY max + 1 OF Set; g: Gl; mc: Machine; ok: BOOLEAN; b: ObvStr.Builder;
+
+		PROCEDURE Word (): Str;
+			VAR j: INTEGER;
+		BEGIN
+			j := i;
+			WHILE (text[i] # 0X) & ((CAP(text[i]) >= "A") & (CAP(text[i]) <= "Z") OR (text[i] >= "0") & (text[i] <= "9") OR (text[i] = "_")) DO INC(i) END;
+			IF i = j THEN RETURN NIL END;
+			RETURN ObvStr.Sub(text^, j, i - j)
+		END Word;
+
+		PROCEDURE Skip;
+		BEGIN
+			WHILE (text[i] # 0X) & ObvStr.IsSpace(text[i]) DO INC(i) END
+		END Skip;
+
+		PROCEDURE Clear (VAR x: Set);
+			VAR k: INTEGER;
+		BEGIN
+			FOR k := 0 TO max DO x[k] := FALSE END
+		END Clear;
+
+		PROCEDURE Union (VAR x: Set; IN y: Set);
+			VAR k: INTEGER;
+		BEGIN
+			FOR k := 0 TO max DO IF y[k] THEN x[k] := TRUE END END
+		END Union;
+
+		PROCEDURE Link (IN from, to: Set);	(* follow(q) += to для q из from *)
+			VAR k: INTEGER;
+		BEGIN
+			FOR k := 0 TO max DO IF from[k] THEN Union(follow[k], to) END END
+		END Link;
+
+		PROCEDURE^ Choice (VAR r: Gl);
+
+		PROCEDURE Atom (VAR r: Gl);
+			VAR w, ty: Str;
+		BEGIN
+			Skip; r.null := FALSE; Clear(r.first); Clear(r.last);
+			IF ~ok THEN RETURN END;
+			IF text[i] = "(" THEN
+				INC(i); Choice(r); Skip;
+				IF text[i] # ")" THEN ok := FALSE; RETURN END;
+				INC(i)
+			ELSE
+				w := Word(); IF (w = NIL) OR (np >= max) THEN ok := FALSE; RETURN END;
+				Skip;
+				IF text[i] = "(" THEN	(* вид с грузом: Req(Buf) *)
+					INC(i); Skip; ty := Word(); Skip;
+					IF (ty = NIL) OR (text[i] # ")") THEN ok := FALSE; RETURN END;
+					INC(i);
+					IF pk.Index(w^) < 0 THEN pk.Add(w); pt.Add(ty) ELSIF pt.Get(pk.Index(w^))^ # ty^ THEN ok := FALSE; RETURN END
+				END;
+				INC(np); labs.Add(w); r.first[np] := TRUE; r.last[np] := TRUE
+			END
+		END Atom;
+
+		PROCEDURE Factor (VAR r: Gl);
+		BEGIN
+			Atom(r); Skip;
+			WHILE ok & (text[i] = "*") DO INC(i); Link(r.last, r.first); r.null := TRUE; Skip END
+		END Factor;
+
+		PROCEDURE Seq (VAR r: Gl);
+			VAR z: Gl;
+		BEGIN
+			Factor(r); Skip;
+			WHILE ok & (text[i] = ";") DO
+				INC(i); Factor(z); Skip;
+				Link(r.last, z.first);
+				IF r.null THEN Union(r.first, z.first) END;
+				IF z.null THEN Union(z.last, r.last) END;
+				r.last := z.last; r.null := r.null & z.null
+			END
+		END Seq;
+
+		PROCEDURE Choice (VAR r: Gl);
+			VAR z: Gl;
+		BEGIN
+			Seq(r); Skip;
+			WHILE ok & (text[i] = "|") DO
+				INC(i); Seq(z); Skip;
+				Union(r.first, z.first); Union(r.last, z.last); r.null := r.null OR z.null
+			END
+		END Choice;
+
+		PROCEDURE St (k: INTEGER): Str;
+			VAR sb: ObvStr.Builder;
+		BEGIN
+			sb := ObvStr.NewBuilder(); sb.Char("s"); sb.Int(k); RETURN sb.Done()
+		END St;
+
+	BEGIN
+		i := 0; np := 0; ok := TRUE; labs := A.NewNames(); labs.Add(ObvStr.New("")); pk := A.NewNames(); pt := A.NewNames();
+		FOR p := 0 TO max DO Clear(follow[p]) END;
+		Choice(g); Skip;
+		IF ~ok OR (text[i] # 0X) OR (np = 0) THEN
+			b := ObvStr.NewBuilder(); b.Add("Formal.Protocol: cannot read the protocol of "); b.AddStr(n);
+			b.Add(' (message names, "a ; b", "a | b", "a*", parentheses, "Msg(T)" for a message carrying T; at most 64 messages)'); Fail(b.Done()^, line, col); RETURN NIL
+		END;
+		mc := NewMachine(n, line, col); mc.literal := TRUE; mc.payK := pk; mc.payT := pt;
+		FOR p := 0 TO np DO mc.states.Add(St(p)); mc.vals[p] := p END;
+		mc.init.Add(St(0));
+		FOR p := 1 TO np DO IF g.first[p] THEN mc.from.Add(St(0)); mc.to.Add(St(p)); mc.label.Add(labs.Get(p)) END END;
+		FOR q := 1 TO np DO
+			FOR p := 1 TO np DO IF follow[q][p] THEN mc.from.Add(St(q)); mc.to.Add(St(p)); mc.label.Add(labs.Get(p)) END END
+		END;
+		RETURN mc
+	END ProtocolMachine;
+
 	PROCEDURE MachinePolicy (m: A.Module; callee: A.Expr; args: A.List; line, col: INTEGER);
 		VAR mc: Machine; i, k: INTEGER; t, n: Str; v: LONGINT; found: BOOLEAN; vals: ARRAY 256 OF LONGINT;
 	BEGIN
@@ -3102,6 +3223,13 @@ MODULE ObvFormal;
 			mc := FindMachine(StrOf(Arg(args, 0)));
 			IF mc = NIL THEN FailN("Formal.StateField: no Formal.States for the machine ", StrOf(Arg(args, 0)), " before it", line, col); RETURN END;
 			mc.fields.Add(StrOf(Arg(args, 1)))
+		ELSIF IsF(callee, "Protocol") THEN
+			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) OR (StrOf(Arg(args, 1)) = NIL) THEN
+				Fail('Formal.Protocol expects a machine and a protocol: Formal.Protocol("M", "(Req ; Retry* ; (Resp | Busy))*")', line, col); RETURN
+			END;
+			IF FindMachine(StrOf(Arg(args, 0))) # NIL THEN FailN("Formal.Protocol: a second declaration of the machine ", StrOf(Arg(args, 0)), "", line, col); RETURN END;
+			mc := ProtocolMachine(StrOf(Arg(args, 0)), StrOf(Arg(args, 1)), line, col); IF mc = NIL THEN RETURN END;
+			machines.Add(mc)
 		ELSIF IsF(callee, "Tells") THEN
 			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) OR (StrOf(Arg(args, 1)) = NIL) THEN
 				Fail('Formal.Tells expects a send procedure and a machine: Formal.Tells("Tell", "M")', line, col); RETURN
@@ -3809,6 +3937,7 @@ MODULE ObvFormal;
 	(* Finish, после политики: контракты Formal.In/To/Msg, проверка рёбер (16.1), двойственность (16.2), шаги (16.3), уточнение (16.4) *)
 		VAR i, k, j: INTEGER; p: Pending; mc: Machine; set, t, side: Str; sts: A.Names; e, o: A.Expr; c: Ctx; pd: A.ProcDecl;
 			writers: A.Names; changed: BOOLEAN; pk: A.Assert; fields, covered: A.Names; fmc: A.List; r: Carried;
+			w, tn: Str; found: BOOLEAN; pa: A.Param; b: ObvStr.Builder;
 	BEGIN
 		ownMod := m; fields := A.NewNames(); covered := A.NewNames(); fmc := A.NewList();
 		FOR i := 0 TO machines.len - 1 DO
@@ -3859,6 +3988,19 @@ MODULE ObvFormal;
 					IF (mc.label.Get(j)^ = t^) & (sts.Index(mc.from.Get(j)^) < 0) THEN sts.Add(mc.from.Get(j)) END
 				END;
 				IF sts.len = 0 THEN FailN("Formal.Msg/Send/Recv: no transition with the message ", t, " in the machine", p.line, p.col); RETURN END;
+				IF (p.kw^ = "Send") & (mc.payK.Index(t^) >= 0) THEN	(* 16.2 + 13.10: груз письма — передача владения *)
+					w := mc.payT.Get(mc.payK.Index(t^)); found := FALSE;
+					IF ~IsLin(w) THEN FailN("Formal.Protocol: the load type ", w, " of a message is not linear (Formal.Linear)", p.line, p.col); RETURN END;
+					FOR j := 0 TO p.c.pr.params.len - 1 DO
+						pa := p.c.pr.params.Get(j)(A.Param); tn := TName(pa.type);
+						IF (tn # NIL) & (tn^ = w^) & (gives.Index(Dot(p.c.pr.name, pa.name)^) >= 0) THEN found := TRUE END
+					END;
+					IF ~found THEN
+						b := ObvStr.NewBuilder(); b.Add("Formal.Send: the message "); b.AddStr(t); b.Add(" carries "); b.AddStr(w);
+						b.Add(" (Formal.Protocol): the procedure must take a parameter of type "); b.AddStr(w); b.Add(" (Formal.Give)");
+						Fail(b.Done()^, p.line, p.col); RETURN
+					END
+				END;
 				side := SideOf(p.c.pr, p.e);
 				IF (side # NIL) & ((p.kw^ = "Send") OR (p.kw^ = "Recv")) THEN
 					k := SideIdx(mc, side);
@@ -3917,6 +4059,15 @@ MODULE ObvFormal;
 		IF refInit # NIL THEN InitCheck(m, refInit, initLine, initCol); IF err # NIL THEN RETURN END END;
 		IF refMod # NIL THEN RefinesModule(m); IF err # NIL THEN RETURN END END;
 		IF tellP.len > 0 THEN
+			(* 16.2 + 13.10: письмо линейного типа (Formal.Linear) — передача владения: процедура отправки забирает его (Formal.Give) *)
+			FOR i := 0 TO tellP.len - 1 DO
+				pd := FindProc(m, tellP.Get(i));
+				IF pd = NIL THEN FailN("Formal.Tells: no procedure ", tellP.Get(i), " in this module", m.line, m.col); RETURN END;
+				IF pd.params.len < 2 THEN FailN("Formal.Tells: the send procedure ", tellP.Get(i), " needs parameters (to, msg, ...)", pd.line, pd.col); RETURN END;
+				IF IsLin(TName(pd.params.Get(1)(A.Param).type)) & (gives.Index(Dot(pd.name, pd.params.Get(1)(A.Param).name)^) < 0) THEN
+					FailN("Formal.Tells: the message type of ", tellP.Get(i), " is linear (Formal.Linear): the send procedure must take the message (Formal.Give)", pd.line, pd.col); RETURN
+				END
+			END;
 			TellProcs(m.procs); IF err # NIL THEN RETURN END
 		END;
 		FOR i := 0 TO machines.len - 1 DO Dual(m, machines.Get(i)(Machine)) END
@@ -3974,7 +4125,7 @@ MODULE ObvFormal;
 			x := body.Get(j);
 			IF CallOf(x, callee, args) & (IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState")
 				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
-				OR IsF(callee, "StateField") OR IsF(callee, "Tells")) THEN
+				OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol")) THEN
 				MachinePolicy(m, callee, args, x(A.Node).line, x(A.Node).col); IF err # NIL THEN RETURN END
 			ELSIF CallOf(x, callee, args) & (IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") OR IsF(callee, "SystemInv")) THEN
 				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc);
