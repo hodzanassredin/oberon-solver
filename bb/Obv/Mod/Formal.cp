@@ -107,7 +107,9 @@ MODULE ObvFormal;
 		pending: A.List;	(* of Pending *)
 		sysVars*: A.Names;	(** Formal.SystemState: переменные модуля — состояние системы (16.3) *)
 		steps*: A.Names;	(** процедуры с Formal.Step *)
-		sysInv*: A.Expr;	(** Formal.SystemInv (для bin/obv extract-tla); NIL — нет *)
+		sysInv*: A.Expr;	(** Formal.SystemInv (для bin/obv extract-tla; несколько — конъюнкция); NIL — нет *)
+		tlaArrays*: BOOLEAN;	(** bin/obv extract-tla: шаги с параметрами и записи элементов массивов a[i] := v
+			(значение — вызов "$EXCEPT"(a, i, v), начальный массив — "$ARR"(длина)) *)
 		refines, refInit: A.Expr; refLine, refCol, initLine, initCol: INTEGER;	(* Formal.Refines / Formal.RefinesInit (16.4) *)
 		specExpr*: PROCEDURE (text: Str; line: INTEGER): A.Expr;	(** ObvO7Parse: разбор выражения спецификации (NIL — ошибка) *)
 		refMod: Str; refModLine, refModCol: INTEGER; absN: A.Names; absE: A.List;	(* Formal.RefinesModule("A") / Formal.AbsVar("v", e) (16.4) *)
@@ -3236,6 +3238,44 @@ MODULE ObvFormal;
 		RETURN g
 	END ReqOf;
 
+	PROCEDURE Call3 (IN f: ARRAY OF CHAR; a, b, c: A.Expr): A.CallExpr;
+		VAR ce: A.CallExpr;
+	BEGIN
+		NEW(ce); ce.callee := A.NewIdent(ObvStr.New(f), a.line, a.col); A.SetPos(ce, a.line, a.col);
+		ce.args := A.NewList(); ce.args.Add(a); IF b # NIL THEN ce.args.Add(b) END; IF c # NIL THEN ce.args.Add(c) END;
+		RETURN ce
+	END Call3;
+
+	PROCEDURE ArrLen* (m: A.Module; IN name: ARRAY OF CHAR): INTEGER;
+	(** длина одномерного массива-переменной name модуля m (постоянная); -1 — не массив *)
+		VAR i: INTEGER; vd: A.VarDecl; at: A.ArrayType; v: LONGINT;
+	BEGIN
+		FOR i := 0 TO m.vars.len - 1 DO
+			vd := m.vars.Get(i)(A.VarDecl);
+			IF (vd.name^ = name) & (vd.type IS A.ArrayType) THEN
+				at := vd.type(A.ArrayType);
+				IF (at.lengths.len = 1) & (at.lengths.Get(0) # NIL) & ConstVal(m, at.lengths.Get(0)(A.Expr), v, 0) THEN RETURN SHORT(v) END
+			END
+		END;
+		RETURN -1
+	END ArrLen;
+
+	PROCEDURE ArrFull (m: A.Module; e: A.Expr; n: INTEGER): BOOLEAN;
+	(* e — цепочка "$EXCEPT" над "$ARR", постоянные индексы покрывают 0..n-1, значения без переменных состояния *)
+		VAR seen: POINTER TO ARRAY OF BOOLEAN; i: INTEGER; v: LONGINT; c: A.CallExpr;
+	BEGIN
+		NEW(seen, n);
+		WHILE (e IS A.CallExpr) & (e(A.CallExpr).callee(A.Ident).name^ = "$EXCEPT") DO
+			c := e(A.CallExpr);
+			IF ~ConstVal(m, c.args.Get(1)(A.Expr), v, 0) OR (v < 0) OR (v >= n) THEN RETURN FALSE END;
+			IF UsesIn(c.args.Get(2)(A.Expr), sysVars) # NIL THEN RETURN FALSE END;
+			seen[SHORT(v)] := TRUE; e := c.args.Get(0)(A.Expr)
+		END;
+		IF ~((e IS A.CallExpr) & (e(A.CallExpr).callee(A.Ident).name^ = "$ARR")) THEN RETURN FALSE END;
+		FOR i := 0 TO n - 1 DO IF ~seen[i] THEN RETURN FALSE END END;
+		RETURN TRUE
+	END ArrFull;
+
 	PROCEDURE^ SymList (m: A.Module; l: A.List; vars: A.Names; env: A.List; guards: A.List; depth: INTEGER; VAR why: Str): BOOLEAN;
 
 	PROCEDURE SymStmt (m: A.Module; x: ANYPTR; vars: A.Names; env: A.List; guards: A.List; depth: INTEGER; VAR why: Str): BOOLEAN;
@@ -3243,6 +3283,12 @@ MODULE ObvFormal;
 		VAR k, j, i: INTEGER; n: Str; d: A.Expr; pd: A.ProcDecl; e1, e2: A.List; g1, g2: A.List; c: A.Expr; br: A.IfBranch;
 	BEGIN
 		WITH x: A.Assign DO
+			IF tlaArrays & (x.target IS A.Index) & (x.target(A.Index).base IS A.Ident) & (vars.Index(x.target(A.Index).base(A.Ident).name^) >= 0) THEN
+				k := vars.Index(x.target(A.Index).base(A.Ident).name^);
+				IF HasCallE(x.value) OR HasCallE(x.target(A.Index).index) THEN why := ObvStr.New("a call in an assigned value"); RETURN FALSE END;
+				env.Set(k, Call3("$EXCEPT", env.Get(k)(A.Expr), Subst(x.target(A.Index).index, vars, env), Subst(x.value, vars, env)));
+				RETURN TRUE
+			END;
 			IF ~(x.target IS A.Ident) OR (vars.Index(x.target(A.Ident).name^) < 0) THEN why := ObvStr.New("assignment to something other than a system state variable"); RETURN FALSE END;
 			k := vars.Index(x.target(A.Ident).name^);
 			IF HasCallE(x.value) THEN why := ObvStr.New("a call in an assigned value"); RETURN FALSE END;
@@ -3301,7 +3347,7 @@ MODULE ObvFormal;
 		VAR i: INTEGER; guards: A.List;
 	BEGIN
 		guard := NIL; vals := A.NewList(); why := NIL;
-		IF pd.params.len > 0 THEN why := ObvStr.New("a step with parameters"); RETURN FALSE END;
+		IF (pd.params.len > 0) & ~tlaArrays THEN why := ObvStr.New("a step with parameters"); RETURN FALSE END;
 		FOR i := 0 TO sysVars.len - 1 DO vals.Add(A.NewIdent(sysVars.Get(i), pd.line, pd.col)) END;
 		guards := A.NewList(); guard := ReqOf(pd);
 		IF ~SymList(m, pd.body, sysVars, vals, guards, 0, why) THEN RETURN FALSE END;
@@ -3318,11 +3364,17 @@ MODULE ObvFormal;
 	BEGIN
 		vals := A.NewList(); why := NIL; env := A.NewList();
 		mark := A.NewIdent(ObvStr.New("?"), m.line, m.col);
-		FOR i := 0 TO sysVars.len - 1 DO env.Add(mark) END;
+		FOR i := 0 TO sysVars.len - 1 DO
+			IF tlaArrays & (ArrLen(m, sysVars.Get(i)^) > 0) THEN env.Add(Call3("$ARR", IntL(ArrLen(m, sysVars.Get(i)^), m.line, m.col), NIL, NIL))
+			ELSE env.Add(mark)
+			END
+		END;
 		guards := A.NewList();
 		IF ~SymList(m, m.body, sysVars, env, guards, 0, why) THEN RETURN FALSE END;
 		FOR i := 0 TO sysVars.len - 1 DO
-			IF (env.Get(i) = mark) OR (UsesIn(env.Get(i)(A.Expr), sysVars) # NIL) THEN vals.Add(NIL) ELSE vals.Add(env.Get(i)) END
+			IF tlaArrays & (ArrLen(m, sysVars.Get(i)^) > 0) THEN	(* массив — только если тело задаёт все элементы *)
+				IF ArrFull(m, env.Get(i)(A.Expr), ArrLen(m, sysVars.Get(i)^)) THEN vals.Add(env.Get(i)) ELSE vals.Add(NIL) END
+			ELSIF (env.Get(i) = mark) OR (UsesIn(env.Get(i)(A.Expr), sysVars) # NIL) THEN vals.Add(NIL) ELSE vals.Add(env.Get(i)) END
 		END;
 		RETURN TRUE
 	END InitRel;
@@ -3829,7 +3881,9 @@ MODULE ObvFormal;
 				NEW(pc); pc.pr := MinvProc(); pc.univ := A.NewNames(); pc.ghosts := A.NewNames(); pc.snapNames := A.NewNames();
 				pc.snapVals := A.NewList(); pc.used := A.NewNames(); pc.body := A.NewList();
 				e := Clause(pc, Arg(args, 0), FALSE, FALSE); IF err # NIL THEN RETURN END;
-				IF IsF(callee, "SystemInv") THEN sysInv := e END;
+				IF IsF(callee, "SystemInv") THEN
+					IF sysInv = NIL THEN sysInv := e ELSE sysInv := A.NewBinOp(ObvStr.New("&"), sysInv, e, e.line, e.col) END
+				END;
 				IF pc.used.len > 0 THEN Fail("Formal.ModuleInv: universal variables (Formal.AnyInt) are not allowed in a module invariant; use Formal.Forall", x(A.Node).line, x(A.Node).col); RETURN END;
 				IF IsF(callee, "SystemInv") & (sysVars.len > 0) THEN
 					(* инвариант системы (16.3) — только над состоянием системы Formal.SystemState *)

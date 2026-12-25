@@ -908,12 +908,19 @@ for f in SmToken.cp SmToken.obn; do
 done
 "$OBV" extract-tla "$SM/SmQueue.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 [ $rc -eq 3 ] && grep -qF "no Formal.SystemState" "$T/sm-err.txt" || bad "state-machines: extract-tla SmQueue.cp not rejected (rc $rc)"
-# пилоты на копиях active_bb (state-machines.md, 7): ActorV — поколение номера запроса (1 FAIL), RaftCore — commit <= last (1 FAIL)
-for f in ActorVReq RaftRole; do
+# пилоты на копиях active_bb (state-machines.md, 7): ActorV — поколение номера запроса (1 FAIL); RaftCluster — модель
+# кластера Raft (Election Safety, Log Matching, Leader Completeness индуктивно), RaftCore — commit <= last по свойству
+# кластера (доказано); модель TLA+ кластера (массивы, шаги с параметрами) — сверка текста
+for f in ActorVReq RaftRole RaftCluster; do
 	"$OBV" verify "$SM/pilots/$f.cp" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify pilots/$f.cp differs"
 done
-smfail ActorVReq 1; smlabel ActorVReq "ASSERT"; smfail RaftRole 2; smlabel RaftRole "loop invariant preservation"
+smfail ActorVReq 1; smlabel ActorVReq "ASSERT"
+for f in RaftRole RaftCluster; do [ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: pilots/$f.cp not fully proved"; done
+rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/pilots/RaftCluster.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla RaftCluster.cp rc"
+for x in tla cfg; do
+	cmp -s "$G/statemachine/RaftCluster.cp.$x" "$T/sm-tla/RaftCluster.$x" || bad "state-machines: extract-tla RaftCluster.cp: RaftCluster.$x differs"
+done
 echo "done"
 
 # --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля

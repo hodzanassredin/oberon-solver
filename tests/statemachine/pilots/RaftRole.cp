@@ -7,9 +7,10 @@ MODULE RaftRole;
 	Formal: машина Role (роли — константы ядра, переходы по диссертации Ongaro), поле Node.role проверяется по рёбрам у
 	каждой записи (F.StateField, 16.1); F.In — где роль ограничивает вход (BecomeLeader только кандидатом). Инвариант узла
 	Inv: лидер и кандидат голосовали за себя, лидер знает себя лидером, applied <= commit <= last — requires/ensures
-	входов (Tick, Step-обработчики, Advance). Итог: роли и инвариант доказаны везде, кроме одного FAIL — HandleAppend,
-	loop invariant preservation: commit <= last не сохраняется локально (Truncate(i - 1) при конфликте записи i <= commit);
-	в Raft это исключает глобальное свойство Leader Completeness, а не код узла (docs/discussion/state-machines.md, 7). *)
+	входов (Tick, Step-обработчики, Advance). Локально commit <= last в HandleAppend не сохраняется (Truncate(i - 1) при
+	конфликте записи i <= commit); это исключает свойство кластера: письмо лидера срока узла не расходится с журналом
+	узла до commit — требование HandleAppend, доказанное в модели кластера RaftCluster.cp (Leader Completeness + Log
+	Matching, SystemInv AppendSafe). С ним доказано всё (docs/discussion/state-machines.md, 7). *)
 
 	IMPORT F := Formal;
 
@@ -147,10 +148,13 @@ MODULE RaftRole;
 
 	PROCEDURE HandleAppend* (nd: Node; term, from, prev, pterm, n, eterm, mcommit: INTEGER);
 	(* одно письмо AppendEntries срока term с n записями срока eterm после prev (без снимков); m.term > nd.term — StepHigher *)
-		VAR k, i, lastNew, last0: INTEGER;
+		VAR k, i, lastNew, last0, j: INTEGER;
 	BEGIN
 		IF F.check THEN
 			F.Requires((nd # NIL) & (nd.id >= 0) & (nd.last >= 0) & (prev >= 0) & (n >= 0) & (prev + n < maxLog) & (nd.last < maxLog));
+			(* свойство кластера (RaftCluster.cp, Leader Completeness + Log Matching, доказано индуктивно): письмо лидера
+				текущего срока не расходится с журналом узла до его commit — записи письма с индексом <= commit совпадают *)
+			F.Requires((term # nd.term) OR F.AllInt(j, F.Implies((prev < j) & (j <= prev + n) & (j <= nd.commit) & (j <= nd.last), nd.termOf[j] = eterm)));
 			F.In(nd.role, "follower candidate leader preCandidate");
 			F.Requires(((nd.role # leader) OR (nd.leader = nd.id) & (nd.vote = nd.id)) & ((nd.role # candidate) OR (nd.vote = nd.id))
 				& (0 <= nd.applied) & (nd.applied <= nd.commit) & (nd.commit <= nd.last));
@@ -164,7 +168,8 @@ MODULE RaftRole;
 				k := 0; last0 := nd.last;
 				WHILE k < n DO
 					IF F.check THEN F.Invariant((k >= 0) & (k <= n) & (nd.last >= prev + k) & ((nd.last <= last0) OR (nd.last <= prev + k))
-						& (nd.applied <= nd.commit) & (0 <= nd.applied) & (nd.role = follower) & (nd.commit <= nd.last)); F.Decreases(n - k) END;
+						& (nd.applied <= nd.commit) & (0 <= nd.applied) & (nd.role = follower) & (nd.commit <= nd.last)
+						& F.AllInt(j, F.Implies((prev + k < j) & (j <= prev + n) & (j <= nd.commit) & (j <= nd.last), nd.termOf[j] = eterm))); F.Decreases(n - k) END;
 					i := prev + 1 + k;
 					IF i <= nd.last THEN
 						IF nd.termOf[i] # eterm THEN Truncate(nd, i - 1); INC(nd.last); nd.termOf[i] := eterm END

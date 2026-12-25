@@ -26,6 +26,7 @@ MODULE ObvTla;
 		WITH e: A.IntLit DO IF e.value < 0 THEN b.Char("("); b.Int(e.value); b.Char(")") ELSE b.Int(e.value) END
 		| e: A.BoolLit DO IF e.value THEN b.Add("TRUE") ELSE b.Add("FALSE") END
 		| e: A.Ident DO b.AddStr(e.name)
+		| e: A.Index DO Expr(e.base, b); b.Char("["); Expr(e.index, b); b.Char("]")
 		| e: A.BinOp DO
 			op := e.op; b.Char("("); Expr(e.left, b);
 			IF op^ = "&" THEN b.Add(" /\ ") ELSIF op^ = "OR" THEN b.Add(" \/ ") ELSIF op^ = "DIV" THEN b.Add(" \div ")
@@ -42,7 +43,11 @@ MODULE ObvTla;
 			END
 		| e: A.CallExpr DO
 			c := e; n := NIL; IF c.callee IS A.Ident THEN n := c.callee(A.Ident).name END;
-			IF (n # NIL) & (n^ = "ITE") & (c.args.len = 3) THEN
+			IF (n # NIL) & (n^ = "$EXCEPT") & (c.args.len = 3) THEN	(* a[i] := v (F.tlaArrays) *)
+				b.Char("["); Expr(c.args.Get(0)(A.Expr), b); b.Add(" EXCEPT !["); Expr(c.args.Get(1)(A.Expr), b); b.Add("] = ");
+				Expr(c.args.Get(2)(A.Expr), b); b.Char("]")
+			ELSIF (n # NIL) & (n^ = "$ARR") & (c.args.len = 1) THEN b.Add("[k \in 0.."); Expr(c.args.Get(0)(A.Expr), b); b.Add(" - 1 |-> 0]")
+			ELSIF (n # NIL) & (n^ = "ITE") & (c.args.len = 3) THEN
 				b.Add("(IF "); Expr(c.args.Get(0)(A.Expr), b); b.Add(" THEN "); Expr(c.args.Get(1)(A.Expr), b);
 				b.Add(" ELSE "); Expr(c.args.Get(2)(A.Expr), b); b.Char(")")
 			ELSIF (n # NIL) & (n^ = "ODD") & (c.args.len = 1) THEN b.Char("("); Expr(c.args.Get(0)(A.Expr), b); b.Add(" % 2 = 1)")
@@ -67,18 +72,26 @@ MODULE ObvTla;
 		b.Add(">>")
 	END VarList;
 
+	PROCEDURE^ Extract0 (m: A.Module; rel: Str; OUT tla, cfg: Str; OUT msg: Str): INTEGER;
+
 	PROCEDURE Extract* (text: Str; cp: BOOLEAN; rel: Str; OUT tla, cfg: Str; OUT msg: Str): INTEGER;
 	(** 0 — модель в tla/cfg; 2 — ошибка разбора; 3 — модуль не сводится к модели (msg) *)
-		VAR m: A.Module; err: ObvErrors.Error; saved: BOOLEAN; b, c: ObvStr.Builder; i, k: INTEGER; pd: A.ProcDecl;
-			g: A.Expr; vals: A.List; changed: A.Names; acts: A.Names; w: Str;
+		VAR m: A.Module; err: ObvErrors.Error; saved: BOOLEAN; b: ObvStr.Builder; k: INTEGER;
 	BEGIN
 		why := NIL; tla := NIL; cfg := NIL; msg := NIL;
 		saved := ObvO7Parse.cpDialect; ObvO7Parse.cpDialect := cp;
-		ObvO7Parse.ParseModule(text, m, err);
+		F.tlaArrays := TRUE; ObvO7Parse.ParseModule(text, m, err);
 		ObvO7Parse.cpDialect := saved;
-		IF err # NIL THEN
-			b := ObvStr.NewBuilder(); b.Int(err.line); b.Char(":"); b.Int(err.col); b.Add(": error: "); b.AddStr(err.msg); msg := b.Done(); RETURN 2
-		END;
+		IF err = NIL THEN k := Extract0(m, rel, tla, cfg, msg) ELSE k := 2 END;
+		F.tlaArrays := FALSE;
+		IF k # 2 THEN RETURN k END;
+		b := ObvStr.NewBuilder(); b.Int(err.line); b.Char(":"); b.Int(err.col); b.Add(": error: "); b.AddStr(err.msg); msg := b.Done(); RETURN 2
+	END Extract;
+
+	PROCEDURE Extract0 (m: A.Module; rel: Str; OUT tla, cfg: Str; OUT msg: Str): INTEGER;
+		VAR b, c: ObvStr.Builder; i, k, j: INTEGER; pd: A.ProcDecl;
+			g: A.Expr; vals: A.List; changed: A.Names; acts: A.Names; w: Str; cb: ObvStr.Builder;
+	BEGIN
 		IF (F.sysVars = NIL) OR (F.sysVars.len = 0) THEN msg := ObvStr.New("no Formal.SystemState in the module policy (TASK.md 16.3)"); RETURN 3 END;
 		b := ObvStr.NewBuilder();
 		b.Add("---- MODULE "); b.AddStr(m.name); b.Add(" ----"); b.Char(0AX);
@@ -93,6 +106,7 @@ MODULE ObvTla;
 		FOR k := 0 TO F.sysVars.len - 1 DO
 			b.Add("  /\ "); b.AddStr(F.sysVars.Get(k));
 			IF (vals # NIL) & (vals.Get(k) # NIL) THEN b.Add(" = "); Expr(F.FoldConsts(m, vals.Get(k)(A.Expr)), b)
+			ELSIF F.ArrLen(m, F.sysVars.Get(k)^) > 0 THEN b.Add(" \in [0.."); b.Int(F.ArrLen(m, F.sysVars.Get(k)^) - 1); b.Add(" -> -Bound..Bound]")
 			ELSE b.Add(" \in -Bound..Bound")
 			END;
 			b.Char(0AX)
@@ -106,8 +120,17 @@ MODULE ObvTla;
 				IF ~F.StepRel(m, pd, g, vals, w) THEN
 					c := ObvStr.NewBuilder(); c.Add("step "); c.AddStr(pd.name); c.Add(": "); c.AddStr(w); Fail(c.Done()^)
 				ELSE
-					acts.Add(pd.name);
-					b.AddStr(pd.name); b.Add(" =="); b.Char(0AX);
+					cb := ObvStr.NewBuilder(); b.AddStr(pd.name);
+					IF pd.params.len = 0 THEN cb.AddStr(pd.name)
+					ELSE	(* шаг с параметрами (F.tlaArrays): (\E p \in -Bound..Bound : P(p)) в Next *)
+						b.Char("("); cb.Add("(\E ");
+						FOR j := 0 TO pd.params.len - 1 DO IF j > 0 THEN b.Add(", "); cb.Add(", ") END; b.AddStr(pd.params.Get(j)(A.Param).name); cb.AddStr(pd.params.Get(j)(A.Param).name) END;
+						b.Char(")"); cb.Add(" \in -Bound..Bound : "); cb.AddStr(pd.name); cb.Char("(");
+						FOR j := 0 TO pd.params.len - 1 DO IF j > 0 THEN cb.Add(", ") END; cb.AddStr(pd.params.Get(j)(A.Param).name) END;
+						cb.Add("))")
+					END;
+					acts.Add(cb.Done());
+					b.Add(" =="); b.Char(0AX);
 					IF g # NIL THEN b.Add("  /\ "); Expr(F.FoldConsts(m, g), b); b.Char(0AX) END;
 					changed := A.NewNames();
 					FOR k := 0 TO F.sysVars.len - 1 DO
@@ -125,14 +148,20 @@ MODULE ObvTla;
 		b.Add("Next =="); FOR k := 0 TO acts.len - 1 DO IF k > 0 THEN b.Add(" \/") END; b.Char(" "); b.AddStr(acts.Get(k)) END; b.Char(0AX);
 		b.Add("Spec == Init /\ [][Next]_vars"); b.Char(0AX); b.Char(0AX);
 		b.Add("Inv == "); IF F.sysInv # NIL THEN Expr(F.FoldConsts(m, F.sysInv), b) ELSE b.Add("TRUE") END; b.Char(0AX);
-		b.Add("Small =="); FOR k := 0 TO F.sysVars.len - 1 DO b.Add(" /\ "); b.AddStr(F.sysVars.Get(k)); b.Add(" \in -Bound..Bound") END; b.Char(0AX);
+		b.Add("Small ==");
+		FOR k := 0 TO F.sysVars.len - 1 DO
+			IF F.ArrLen(m, F.sysVars.Get(k)^) > 0 THEN b.Add(" /\ (\A k \in DOMAIN "); b.AddStr(F.sysVars.Get(k)); b.Add(" : "); b.AddStr(F.sysVars.Get(k)); b.Add("[k] \in -Bound..Bound)")
+			ELSE b.Add(" /\ "); b.AddStr(F.sysVars.Get(k)); b.Add(" \in -Bound..Bound")
+			END
+		END;
+		b.Char(0AX);
 		b.Add("===="); b.Char(0AX);
 		IF why # NIL THEN msg := why; RETURN 3 END;
 		tla := b.Done();
 		c := ObvStr.NewBuilder(); c.Add("INIT Init"); c.Char(0AX); c.Add("NEXT Next"); c.Char(0AX); c.Add("INVARIANT Inv"); c.Char(0AX);
 		c.Add("CONSTRAINT Small"); c.Char(0AX); cfg := c.Done();
 		RETURN 0
-	END Extract;
+	END Extract0;
 
 	PROCEDURE GetPar (): Str;
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; b: ObvStr.Builder;

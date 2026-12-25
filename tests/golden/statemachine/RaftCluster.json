@@ -1,0 +1,928 @@
+{
+ "file": "tests/statemachine/pilots/RaftCluster.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 31,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 31,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 31,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 31,
+   "col": 65,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 31,
+   "col": 51,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #1 (exit of Timeout)"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #2 (exit of Timeout)"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #3 (exit of Timeout)"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #4 (exit of Timeout)"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #5 (exit of Timeout)"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #6 (exit of Timeout)"
+  },
+  {
+   "proc": "Timeout",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #7 (exit of Timeout)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 41,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 41,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 41,
+   "col": 44,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 41,
+   "col": 33,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 41,
+   "col": 53,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 42,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 42,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 42,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 42,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #1 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #2 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #3 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #4 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #5 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #6 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #7 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #1 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #2 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #3 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #4 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #5 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #6 (exit of Vote)"
+  },
+  {
+   "proc": "Vote",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #7 (exit of Vote)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 50,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 50,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 50,
+   "col": 62,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 50,
+   "col": 50,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 50,
+   "col": 45,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 51,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 51,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 51,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 51,
+   "col": 73,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 51,
+   "col": 54,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 51,
+   "col": 49,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #1 (exit of Win)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #2 (exit of Win)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #3 (exit of Win)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #4 (exit of Win)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #5 (exit of Win)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #6 (exit of Win)"
+  },
+  {
+   "proc": "Win",
+   "status": "proved",
+   "line": 45,
+   "col": 2,
+   "label": "global invariant #7 (exit of Win)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 55,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 96,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 69,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 84,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 64,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 123,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 111,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 57,
+   "col": 106,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #1 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #2 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #3 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #4 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #5 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #6 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 54,
+   "col": 2,
+   "label": "global invariant #7 (exit of Request)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 65,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 65,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 65,
+   "col": 27,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 66,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 66,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 66,
+   "col": 57,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 66,
+   "col": 39,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 66,
+   "col": 86,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 66,
+   "col": 75,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 67,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 67,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 67,
+   "col": 52,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 67,
+   "col": 39,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 67,
+   "col": 68,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 67,
+   "col": 59,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #1 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #2 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #3 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #4 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #5 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #6 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #7 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #1 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #2 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #3 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #4 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #5 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #6 (exit of Replicate)"
+  },
+  {
+   "proc": "Replicate",
+   "status": "proved",
+   "line": 60,
+   "col": 2,
+   "label": "global invariant #7 (exit of Replicate)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 76,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 76,
+   "col": 5,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 76,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 76,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 77,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 77,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 77,
+   "col": 54,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 77,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #1 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #2 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #3 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #4 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #5 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #6 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #7 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #1 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #2 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #3 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #4 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #5 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #6 (exit of Commit)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 70,
+   "col": 2,
+   "label": "global invariant #7 (exit of Commit)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #2 (module body)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #3 (module body)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #4 (module body)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #5 (module body)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #6 (module body)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #7 (module body)"
+  }
+ ],
+ "errors": []
+}
+0
