@@ -1,0 +1,39 @@
+{
+ "file": "tests/formal_rng/xmod/RecClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 11,
+   "col": 20,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 11,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 12,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 12,
+   "col": 54,
+   "label": "precondition #1 of L.Next"
+  }
+ ],
+ "errors": []
+}
+0

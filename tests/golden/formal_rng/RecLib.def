@@ -1,0 +1,17 @@
+DEFINITION RecLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb RecLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ range: Day 0 31 *)
+  (*@ range-struct: Date *)
+  (*@ range-struct: Week *)
+  TYPE
+    Day = INTEGER;
+    Date = RECORD day* : Day ; year* : INTEGER ; END;
+    Week = ARRAY 7 OF Day;
+    DatePtr = POINTER TO Date;
+    Plain = RECORD n* : INTEGER ; END;
+  PROCEDURE Next ( d : Day ) : Day;
+    (* RecLib.cp:15: Formal.Requires *)
+    (*@ requires: ((0 <= d) & (d <= 31)) *)
+    (* RecLib.cp:15: Formal.Ensures *)
+    (*@ ensures: ((0 <= result) & (result <= 31)) *)
+END RecLib.

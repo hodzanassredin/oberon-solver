@@ -653,6 +653,22 @@ for c in RngClient RngClientBad; do
 done
 [ "$(tail -1 "$T/rng-RngClient.json")" = 0 ] || bad "ranges: RngClient not proved"
 [ "$(grep -c '"status": "failed"' "$T/rng-RngClientBad.json")" = 4 ] || bad "ranges: RngClientBad: FAIL count != 4"
+# начальные значения импортных структурных типов: stubgen — (*@ range-struct: R [nozero] *), клиент — то же правило
+"$OBV" stubgen tests/formal_rng/xmod "$T/rng-stubs" RecLib 2>/dev/null
+cmp -s "$G/formal_rng/RecLib.def" "$T/rng-stubs/RecLib.def" || bad "ranges: stubgen RecLib.def differs"
+"$OBV" verify tests/formal_rng/xmod/RecClient.cp --stubs "$T/rng-stubs" >"$T/rng-RecClient.json" 2>/dev/null; echo "$?" >>"$T/rng-RecClient.json"
+cmp -s "$G/formal_rng/RecClient.json" "$T/rng-RecClient.json" || bad "ranges: verify RecClient.cp --stubs differs"
+[ "$(tail -n1 "$T/rng-RecClient.json")" = 0 ] || bad "ranges: RecClient not proved"
+for c in RecClientBadLocal RecClientBadArray; do
+	"$OBV" verify "tests/formal_rng/xmod/$c.cp" --stubs "$T/rng-stubs" >/dev/null 2>"$T/rng-$c.err"; rc=$?
+	[ $rc -eq 2 ] || bad "ranges: $c: rc $rc != 2"
+	grep -q "locals are not initialized" "$T/rng-$c.err" || bad "ranges: $c not rejected (imported structured local)"
+done
+for c in NzClientBadGlobal NzClientBadField; do
+	"$OBV" verify "tests/formal_rng/xmod/$c.cp" --stubs tests/formal_rng/xmod/nozero >/dev/null 2>"$T/rng-$c.err"; rc=$?
+	[ $rc -eq 2 ] || bad "ranges: $c: rc $rc != 2"
+	grep -q "imported type N.Date has a component of a ranged type that excludes 0" "$T/rng-$c.err" || bad "ranges: $c not rejected (imported zero storage)"
+done
 echo "done"
 
 # --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля

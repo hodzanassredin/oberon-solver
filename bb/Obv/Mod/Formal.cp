@@ -72,7 +72,9 @@ MODULE ObvFormal;
 		rngMod: A.Module;	(* модуль текущего анализа диапазонов *)
 		rngScopes: A.List;	(* of A.ProcDecl: текущая процедура и объемлющие (изнутри наружу) *)
 		rngIn: BOOLEAN;	(* в теле есть Formal.InRange *)
-		rngDef: A.Names;	(* локальные, которым уже есть присваивание раньше по тексту (инвариант цикла) *)
+		rngDef: A.Names;
+		rngS, rngSNZ: A.Names;	(* импортные структурные типы с диапазонной компонентой (из .def: (*@ range-struct: R [nozero] *)): "L.R";
+			rngSNZ — параллельно: "1" — есть компонента диапазона без 0 *)	(* локальные, которым уже есть присваивание раньше по тексту (инвариант цикла) *)
 		defMod: Str;	(* Formal.DefaultModifies политики модуля (рамка по умолчанию экспортных процедур); NIL — нет *)
 		defModLine, defModCol: INTEGER;
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
@@ -98,6 +100,7 @@ MODULE ObvFormal;
 		specs := A.NewNames(); typeSpecs := A.NewNames();
 		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
 		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE;
+		rngS := A.NewNames(); rngSNZ := A.NewNames();
 		defMod := NIL
 	END Reset;
 
@@ -2283,6 +2286,7 @@ MODULE ObvFormal;
 		IF (t = NIL) OR (depth > 16) THEN RETURN FALSE END;
 		IF RngIdx(t) >= 0 THEN RETURN TRUE END;
 		t := RngRes(t);
+		IF (t IS A.NamedType) & (rngS.Index(t(A.NamedType).name^) >= 0) THEN RETURN TRUE END;
 		IF t IS A.ArrayType THEN RETURN RngHas(t(A.ArrayType).elem, depth + 1)
 		ELSIF t IS A.RecordType THEN
 			FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
@@ -2293,6 +2297,24 @@ MODULE ObvFormal;
 		RETURN FALSE
 	END RngHas;
 
+	PROCEDURE RngNZ (t: A.TypeExpr; depth: INTEGER): BOOLEAN;
+	(* в значении типа t (без перехода по указателям) есть компонента диапазонного типа без 0 *)
+		VAR i, k: INTEGER; nt: A.NamedType;
+	BEGIN
+		IF (t = NIL) OR (depth > 16) THEN RETURN FALSE END;
+		IF RngNoZero(t, k) THEN RETURN TRUE END;
+		t := RngRes(t);
+		IF t IS A.NamedType THEN k := rngS.Index(t(A.NamedType).name^); RETURN (k >= 0) & (rngSNZ.Get(k)^ = "1") END;
+		IF t IS A.ArrayType THEN RETURN RngNZ(t(A.ArrayType).elem, depth + 1)
+		ELSIF t IS A.RecordType THEN
+			FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
+				IF RngNZ(t(A.RecordType).fields.Get(i)(A.FieldDecl).type, depth + 1) THEN RETURN TRUE END
+			END;
+			IF t(A.RecordType).base # NIL THEN NEW(nt); nt.name := t(A.RecordType).base; RETURN RngNZ(nt, depth + 1) END
+		END;
+		RETURN FALSE
+	END RngNZ;
+
 	PROCEDURE RngStore (t: A.TypeExpr; top: BOOLEAN; IN what: ARRAY OF CHAR; n: Str; line, col: INTEGER);
 	(* t на месте обнуляемой памяти (top = FALSE) или на месте синонима/указателя (top = TRUE) *)
 		VAR i, k: INTEGER; b: ObvStr.Builder;
@@ -2301,6 +2323,12 @@ MODULE ObvFormal;
 		IF ~top & RngNoZero(t, k) THEN
 			b := ObvStr.NewBuilder(); b.Add("Formal.Range: type "); b.AddStr(rngT.Get(k)); b.Add(" [");
 			b.Int(rngLo[k]); b.Add(", "); b.Int(rngHi[k]); b.Add("] excludes 0, but "); b.Add(what); b.Add(" ");
+			b.AddStr(n); b.Add(" is zero-initialized storage of it (allowed only for parameters, results and scalar locals)");
+			Fail(b.Done()^, line, col); RETURN
+		END;
+		IF ~top & (RngRes(t) IS A.NamedType) & RngNZ(t, 0) THEN	(* импортный структурный тип (range-struct ... nozero) *)
+			b := ObvStr.NewBuilder(); b.Add("Formal.Range: imported type "); b.AddStr(RngRes(t)(A.NamedType).name);
+			b.Add(" has a component of a ranged type that excludes 0, but "); b.Add(what); b.Add(" ");
 			b.AddStr(n); b.Add(" is zero-initialized storage of it (allowed only for parameters, results and scalar locals)");
 			Fail(b.Done()^, line, col); RETURN
 		END;
@@ -2335,11 +2363,27 @@ MODULE ObvFormal;
 		FOR i := 0 TO m.procs.len - 1 DO IF err = NIL THEN RngLocals(m.procs.Get(i)(A.ProcDecl)) END END
 	END RngStorage;
 
+	PROCEDURE RngStructs (m: A.Module);
+	(* для ObvStubGen: экспортные структурные типы (не указатели, не синонимы диапазонного) с диапазонной компонентой —
+		(*@ range-struct: R *) (nozero — компонента без 0): клиент применяет к ним правило начальных значений *)
+		VAR i: INTEGER; td: A.TypeDecl; r: Carried; s: ObvStr.Builder;
+	BEGIN
+		FOR i := 0 TO m.types.len - 1 DO
+			td := m.types.Get(i)(A.TypeDecl);
+			IF td.exported & (RngIdx(td.type) < 0) & ~(RngRes(td.type) IS A.PointerType) & RngHas(td.type, 0) THEN
+				s := ObvStr.NewBuilder(); s.AddStr(td.name); IF RngNZ(td.type, 0) THEN s.Add(" nozero") END;
+				r := Carry(ObvStr.New(""), "range-struct", td.line);
+				r.ann.Add(A.NewAnnotation(s.Done(), td.line, td.col))
+			END
+		END
+	END RngStructs;
+
 	PROCEDURE Ranges (m: A.Module);
 		VAR i: INTEGER;
 	BEGIN
 		rngMod := m; rngScopes := A.NewList();
 		RngStorage(m); IF err # NIL THEN RETURN END;
+		RngStructs(m);
 		FOR i := 0 TO m.procs.len - 1 DO IF err = NIL THEN RngProcDecl(m.procs.Get(i)(A.ProcDecl), TRUE) END END
 	END Ranges;
 
@@ -2576,6 +2620,14 @@ MODULE ObvFormal;
 				k := i + 3; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 				IF At(k, "range:") THEN	(* (*@ range: T lo hi *) — диапазон (13.11) *)
 					INC(k, 6); RangeAnn(a, ObvStr.Sub(text^, k, j - k))
+				ELSIF At(k, "range-struct:") THEN	(* (*@ range-struct: R [nozero] *) — структурный тип с диапазонной компонентой *)
+					INC(k, 13); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
+					IF (e > k) & (rngS.Index(Dot(a, ObvStr.Sub(text^, k, e - k))^) < 0) THEN
+						rngS.Add(Dot(a, ObvStr.Sub(text^, k, e - k)));
+						k := e; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+						IF At(k, "nozero") THEN rngSNZ.Add(ObvStr.New("1")) ELSE rngSNZ.Add(ObvStr.New("0")) END
+					END
 				ELSIF At(k, "ownership:") THEN
 					INC(k, 10); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;

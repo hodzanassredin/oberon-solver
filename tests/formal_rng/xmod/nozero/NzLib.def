@@ -1,0 +1,8 @@
+DEFINITION NzLib;
+  (* рукописная заглушка: тип Date с компонентой диапазона без 0 (Month [1, 12]) — клиент не может обнулять его память *)
+  (*@ range: Month 1 12 *)
+  (*@ range-struct: Date nozero *)
+  TYPE
+    Month = INTEGER;
+    Date = RECORD month: Month END;
+END NzLib.
