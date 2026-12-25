@@ -1,6 +1,8 @@
 DEFINITION Models;
   (* reduced, stubgen format (TASK.md 16.6 gate test) *)
   IMPORT Stores;
+  (*@ ghost field Model.obvScripts: spec *)
+  (*@ ghost field Model.obvMods: spec *)
   TYPE
     Model = POINTER TO ABSTRACT RECORD ( Stores . Store ) obvScripts- : INTEGER ; obvMods- : INTEGER ; END; (* bbfw typestate spec, scripts/bbfw/specstubs.py *)
   PROCEDURE BeginScript ( m : Model ; name : ARRAY OF CHAR ; OUT script : Stores . Operation );

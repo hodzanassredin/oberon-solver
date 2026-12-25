@@ -1,6 +1,8 @@
 DEFINITION Views;
   (* reduced, stubgen format (TASK.md 16.6 gate test) *)
   IMPORT Stores, Models;
+  (*@ ghost field View.obvScripts: spec *)
+  (*@ ghost field View.obvMods: spec *)
   TYPE
     View = POINTER TO ABSTRACT RECORD ( Stores . Store ) obvScripts- : INTEGER ; obvMods- : INTEGER ; END; (* bbfw typestate spec, scripts/bbfw/specstubs.py *)
   PROCEDURE BeginScript ( v : View ; name : ARRAY OF CHAR ; OUT script : Stores . Operation );

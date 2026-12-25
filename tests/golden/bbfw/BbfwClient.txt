@@ -1,9 +1,4 @@
 Safety check of tests/golden/bbfw/BbfwClient.cp (BbfwClient): parameters unconstrained
-  CallInside
-    UNKNOWN tests/golden/bbfw/BbfwClient.cp:22:3  precondition of callee
-       reason: counterexample found only through an over-approximation (call of Models.Do at line 21 (stub without contract)); it may be spurious
-    UNKNOWN tests/golden/bbfw/BbfwClient.cp:23:4  ASSERT may fail
-       reason: counterexample found only through an over-approximation (call of Models.Do at line 21 (stub without contract)); it may be spurious
   EarlyReturn
     FAIL    tests/golden/bbfw/BbfwClient.cp:44:15  ASSERT may fail
        input: (could not extract concrete values)
@@ -27,7 +22,7 @@ Safety check of tests/golden/bbfw/BbfwClient.cp (BbfwClient): parameters unconst
   ViewEarly
     FAIL    tests/golden/bbfw/BbfwClient.cp:93:15  ASSERT may fail
        input: (could not extract concrete values)
-  48 check(s): 38 proved, 8 failed, 2 unknown
+  54 check(s): 46 proved, 8 failed, 0 unknown
 
-Total: 38 proved, 8 failed, 2 unknown
+Total: 46 proved, 8 failed, 0 unknown
 1

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""TASK.md 16.6 stage 1: typestate spec of the BlackBox framework as a patch over stubgen output.
+"""TASK.md 16.6 stages 1-2: typestate spec of the BlackBox framework as a patch over stubgen output.
 
 specstubs.py GEN OUT -- copies GEN/*.def to OUT and adds to Models.def, Views.def, Stores.def:
   * per-object ghost counters: read-only fields `obvScripts-`, `obvMods-` of Models.Model and Views.View
     that exist only in the stub; BeginScript/BeginModification increment the counter of their model/view,
     EndScript/EndModification require it > 0 and decrement;
   * Stores.Reader/Writer protocol over the real exported field `rider-`: ConnectTo(f) ensures
-    (rider # NIL) = (f # NIL); Read*/Write*/SetPos/Pos/ReadStore/TurnIntoAlien require rider # NIL.
+    (rider # NIL) = (f # NIL) and requires (f = NIL) OR (rider = NIL) (the framework's ASSERT 20);
+    Read*/Write*/SetPos/Pos/ReadStore/TurnIntoAlien require rider # NIL;
+  * the counters are spec-only: `(*@ ghost field Model.obvScripts: spec *)` etc. (typestate.md 4.1), so foreign
+    code whose contract does not name them keeps them;
+  * every stub method Internalize/Externalize(2) of every module and Views.ReadView/WriteView/ReadFont/WriteFont
+    require and ensure rd.rider # NIL / wr.rider # NIL (a client override inherits it, formal-module.md 11).
 The layer `.ann` cannot carry this (no ghost variables, method contracts are not carried into `.def`),
 see docs/findings/bbfw_typestate.md."""
 import os, re, shutil, sys
@@ -28,6 +33,10 @@ def patch_counters(mod, typ, sarg, marg):
     s, n = re.subn(r"(\n    %s = POINTER TO ABSTRACT RECORD \( [^)]*\) [^\n]*?)END;" % typ,
                    r"\1obvScripts- : INTEGER ; obvMods- : INTEGER ; END; " + TAG, s)
     assert n == 1, (mod, typ)
+    # spec-only fields: foreign code (stubs without contract, methods by contract) keeps them unless its
+    # contract names them (typestate.md 4.1)
+    s, n = re.subn(r"\n  TYPE\n", "\n  (*@ ghost field %s.obvScripts: spec *)\n  (*@ ghost field %s.obvMods: spec *)\n  TYPE\n" % (typ, typ), s, count=1)
+    assert n == 1, (mod, "TYPE")
     def add(name, c):
         nonlocal s
         m = re.search(r"\n  PROCEDURE %s \([^\n]*\);\n" % name, s)
@@ -60,9 +69,8 @@ def patch_stores():
             continue
         kind, meth, v = m.groups()
         if meth == "ConnectTo":
-            # the framework's own precondition is ASSERT(rd.rider = NIL, 20) for f # NIL, but the verifier does
-            # not model that CP zeroes pointers in local variables (VAR rd: Stores.Reader), so every local
-            # reader would FAIL here; the requires is left out (docs/findings/bbfw_typestate.md)
+            # the framework's own precondition ASSERT(rd.rider = NIL, 20) for f # NIL (local CP pointers are NIL)
+            out.append("    (*@ requires: (f = NIL) OR (%s.rider = NIL) *)" % v)
             out.append("    (*@ ensures: (%s.rider # NIL) = (f # NIL) *)" % v)
         elif re.match(r"(Read|Write|SetPos|Pos|TurnIntoAlien)", meth):
             out.append("    (*@ requires: %s.rider # NIL *)" % v)
@@ -71,6 +79,28 @@ def patch_stores():
     s = s.replace("\n  TYPE\n", "\n  " + TAG + "\n  TYPE\n", 1)
     open(p, "w").write(s)
 
+def patch_internalize():
+    """the framework hands Internalize/Externalize (and Internalize2/Externalize2) a connected reader/writer; an
+    override in a client inherits the requires of the nearest imported ancestor (formal-module.md 11), so every
+    such stub method of every module gets it"""
+    for f in sorted(os.listdir(OUT)):
+        if not f.endswith(".def"):
+            continue
+        p = os.path.join(OUT, f)
+        lines = open(p).read().split("\n"); out = []; n = 0
+        for l in lines:
+            out.append(l)
+            m = re.match(r"  PROCEDURE \w+_(Internalize|Externalize)2? \( \w+ : \w+ ; VAR (\w+) : (Stores \. )?(Reader|Writer) \);", l)
+            if not m and f == "Views.def":	# Views.ReadView/WriteView/ReadFont/WriteFont read and write through rd/wr
+                m = re.match(r"  PROCEDURE ()(?:Read|Write)(?:View|Font) \( VAR (\w+) : (Stores \. )(Reader|Writer) ;", l)
+            if m and (m.group(3) or f == "Stores.def"):
+                # nothing but ConnectTo changes the rider: a super call (s.Internalize^(rd)) leaves it connected
+                out.append("    (*@ requires: %s.rider # NIL *)" % m.group(2))
+                out.append("    (*@ ensures: %s.rider # NIL *)" % m.group(2)); n += 1
+        if n:
+            open(p, "w").write("\n".join(out))
+
 patch_counters("Models", "Model", "m", "m")
 patch_counters("Views", "View", "v", "v")
 patch_stores()
+patch_internalize()

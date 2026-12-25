@@ -1,9 +1,9 @@
-# Typestate каркаса BlackBox на его клиентах (TASK.md 16.6, этап 1)
+# Typestate каркаса BlackBox на его клиентах (TASK.md 16.6, этапы 1–2)
 
 Протоколы каркаса BlackBox (active_bb `main-obx`, только чтение) записаны спецификацией
 заглушек и проверены на клиентах в `Text/`, `Std/`, `Form/`, `Dev/`.
 
-**Итог:** настоящих ошибок протокола в клиентах нет. Все FAIL и UNKNOWN по протоколу оказались
+**Итог (этапы 1–2):** настоящих ошибок протокола в клиентах нет; после этапа 2 протокол — 14 FAIL / 30 UNKNOWN, все артефакты (раздел «Замер»). Все FAIL и UNKNOWN по протоколу оказались
 артефактами модели. Почти все из них — рамка вызова: любой вызов между `Begin` и `End` теряет призрачный
 счётчик. Ручной разбор всех 52 мест `Begin*`
 подтверждает: нет ни одного `RETURN`/`EXIT` между `Begin` и `End`, все пары закрываются на
@@ -69,13 +69,12 @@
   Поэтому после любого вызова между `Begin` и `End` счётчик неизвестен. Результат — FAIL (вызов метода
   с контрактом) или UNKNOWN (заглушка без контракта) на `End*` и на проверке выхода. Каждый такой
   случай разобран вручную.
-- Требование `ConnectTo` (`rider = NIL` при `f # NIL`) **не включено**. Верификатор не знает, что CP
-  обнуляет указатели в локальных переменных (`VAR rd: Stores.Reader`; пробник: `VAR p: P;
-  ASSERT(p = NIL)` — FAIL), поэтому каждый локальный читатель давал бы FAIL.
-- Методы `Internalize(VAR rd)`/`Externalize(VAR wr)` не проверялись: читатель им приходит
-  подключённым от каркаса. Переопределение импортного метода у клиента не получает контракт базы
-  (formal-module.md, раздел 11), поэтому каждое `rd.ReadInt` в них было бы FAIL. В прогон вошли только
-  клиенты, которые сами подключают `Stores.Reader/Writer`: `Std/Coder`, `Std/Documents`, `Dev/Packer`.
+- Требование `ConnectTo` (`(f = NIL) OR (rider = NIL)`) **включено на этапе 2**: локальные указатели CP теперь `NIL`
+  (ограничение движка снято), локальные читатели его доказывают.
+- `Internalize`/`Externalize` (и `Internalize2`/`Externalize2`) проверяются с этапа 2: у каждой такой заглушки-метода
+  любого модуля `requires`/`ensures: rd.rider # NIL`, переопределение у клиента берёт контракт ближайшего импортного предка
+  (formal-module.md, раздел 11); `Views.ReadView/WriteView/ReadFont/WriteFont` — то же. Свои помощники с `VAR rd`
+  без контракта (`TextModels.ReadAttr/WriteAttr/WriteAttributes`) по-прежнему FAIL: им контракт не написать (active_bb только для чтения).
 - Жизненный цикл `Views.Frame` (открыт/закрыт) не выражен. Кадры создаёт и закрывает сам каркас
   (`Views`/`Windows`/`Containers`, `Ports.Frame.ConnectTo`); клиенты `Text`/`Std`/`Form`/`Dev` получают
   кадр параметром `Restore`/`HandleCtrlMsg` и не меняют его состояние. Клиентов протокола в этих каталогах нет.
@@ -83,6 +82,51 @@
   выхода не снабжается (`skip` в `.keys`): требование `End` проверяется, баланс на выходе — нет.
 
 ## Замер
+
+### Этап 2 (2026-12-25)
+
+Изменения спецификации (`specstubs.py`) и ядра:
+- счётчики — призрачные поля заглушки: `(*@ ghost field Model.obvScripts: spec *)`, `obvMods`, то же у `View`
+  (typestate.md 4.1): чужой код, чей контракт их не называет, их не хавочит;
+- `Reader/Writer.ConnectTo` требует `(f = NIL) OR (rider = NIL)` (трап 20 каркаса);
+- `Internalize/Externalize(2)` всех заглушек и `Views.Read/WriteView/Font` требуют и гарантируют подключённый читатель;
+- ядро (`ObvSema.ComputeEffects`, `ObvVc`): (а) приёмник-указатель и прочие параметры-значения вызова метода по
+  контракту не считаются записанными (раньше `text.Delete(...)` «писал» глобальную `text`); (б) обратный вызов из чужого
+  кода хавочит только свои глобальные, которые пишет код, доступный чужому (экспорт, методы, процедуры-значения,
+  транзитивно; не процедуры только тела модуля вроде `Init`) — `ModuleInfo.callbackGlobals`. Тест
+  `tests/typestate/engine/TsCallback.cp` (ворота `typestate-engine`): `Clear` доказан, `ClearOther` (переменную пишет
+  экспортированная `SetOther`) — FAIL.
+
+Прогон: `--work-budget 40`, 23 модуля, все проверены (`Std/Windows`, `Text/Controllers`, `Std/Documents` — с
+`--module-work-budget 900` после тайм-аута 3000 с). Подробности — `docs/findings/bbfw_typestate.tsv`.
+
+| | этап 1 | этап 2 |
+|---|---|---|
+| обязательств протокола FAIL / UNKNOWN | 49 / 37 (18 модулей при `--work-budget 40`: 38 / 35) | **14 / 30** |
+| из них «метод по контракту» | 18 FAIL | 10 FAIL |
+| «читатель от вызывающего» | 31 FAIL + 7 UNKNOWN | 4 FAIL + 7 UNKNOWN |
+| процедур с проверкой выхода | | 39; доказаны 10, бюджет/`SKIPPED` 14 |
+| **настоящих ошибок** | 0 | **0** |
+
+Разбор 44 оставшихся (каждое место просмотрено вручную):
+
+| класс | FAIL | UNKNOWN | что это |
+|---|---|---|---|
+| рамка: путь в куче, метод по контракту | 10 | — | объект пары — поле кучи (`c.form`, `c.text`, `layout.doc`), между `Begin` и `End` вызов метода (`c.form.Resize/Delete/Move`, `c.text.Delete/Insert`, `layout.doc.SetRect`, `wr.WriteView`). Счётчик теперь цел, но чужой код вправе переписать само поле `c.form` (обратный вызов), и `End` в модели идёт на другой объект. Каркас поле контроллера после `ConnectTo` не меняет. `Form/Cmds.Move`, `Form/Controllers.DeleteSelection/MoveRelativeLocalSel/Drop`, `Std/Cmds.SetLayout`, `Text/Controllers.DoEdit` |
+| рамка: путь в куче, заглушка без контракта | — | 9 | то же через `FormControllers.Focus`, `FormViews.RoundToGrid`, `Controllers.Forward`: `Form/Cmds.ForceToGrid/InsertAround`, `Form/Controllers.CopyLocalSelection`, `Text/Cmds.InsertParagraph/InsertRuler` |
+| чистота функции | — | 2 | `Dev/Cmds.SetDefaultButton/SetCancelButton`: `Begin(c.ThisView())` и `End(c.ThisView())` — два вызова |
+| бюджет | — | 12 | `work budget exhausted` / бюджет модуля (`Form/Cmds.SortViews`, `Form/Controllers`, `Std/Links.CreateTarget`, `Std/Documents.DocCopyOf/SetView`) |
+| читатель: цикл/бюджет | — | 7 | `Std/TabViews.View_Internalize/Externalize`: абстракция цикла и бюджет после `Views.Do` |
+| свой помощник без контракта | 4 | — | `TextModels.ReadAttr/WriteAttr/WriteAttributes(VAR rd/wr)`: зовутся только из `StdModel.Internalize/Externalize` с подключённым читателем |
+
+Ручной разбор классов «рамка»: поле `form`/`text` контроллера пишет только `ConnectTo`/`InitModel` каркаса, ни один
+вызов между `Begin` и `End` его не меняет; `End` на всех путях без трапа — на том же объекте и ровно один раз.
+Минимального воспроизведения ошибки нет: ошибок не найдено. Сделать эти места доказуемыми можно только ещё одним
+правилом рамки (экспорт только для чтения `form-` пишет лишь свой модуль, а он не зовётся обратно) или снимком
+объекта в инструментовке — в `instrument.py` не сделано, чтобы `End` проверялся на том же выражении, что в коде.
+
+### Этап 1
+
 
 В прогон вошли 22 модуля:
 - 20 клиентов `Begin*`/`End*` (52 вызова `Begin*`);
@@ -194,9 +238,9 @@ Kernel.trapCount THEN Reset(s) END` (`Std/Windows.cp` 1301–1441). `Reset` сб
 - `tests/bbfw/gen/` — уменьшенные заглушки в формате `stubgen`;
 - `specstubs.py` → `tests/golden/bbfw/spec/`;
 - `instrument.py tests/bbfw/BbfwClient.cp` → `tests/golden/bbfw/BbfwClient.cp` (+ `.keys`);
-- `verify --safety` → `tests/golden/bbfw/BbfwClient.txt`: **38 proved, 8 failed, 2 unknown**.
+- `verify --safety` → `tests/golden/bbfw/BbfwClient.txt`: **46 proved, 8 failed, 0 unknown**.
 
-Доказаны `Balanced`, `Nested`, `BranchBegin`, `ReadConnected`, `WriteConnected`.
+Доказаны `Balanced`, `Nested`, `BranchBegin`, `CallInside`, `ReadConnected`, `WriteConnected` (с требованием `ConnectTo`).
 
 FAIL:
 - `EarlyReturn` (151), `ViewEarly` (153), `OneBranchEnd` (152);
@@ -204,7 +248,7 @@ FAIL:
 - `OtherModel` (требование и 151);
 - `ReadUnconnected`, `ReadAfterClose` (требование `ReadInt`).
 
-UNKNOWN — `CallInside`: вызов `Models.Do` между `Begin` и `End` хавочит счётчик, это пробел рамки 4.
+`CallInside` (вызов `Models.Do` между `Begin` и `End`) с этапа 2 доказан: счётчик — призрачное поле заглушки.
 
 ## Воспроизвести
 

@@ -1,87 +1,45 @@
 module	line	procedure	status	obligation	class	reason
-Dev/Mod/Cmds.cp	142	SetDefaultButton	UNKNOWN	pre Views.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Containers.Focus at line 134 (stub without contract); call of Views.HandlePropMsg at li
-Dev/Mod/Cmds.cp	165	SetCancelButton	UNKNOWN	pre Views.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Containers.Focus at line 157 (stub without contract); call of Views.HandlePropMsg at li
-Dev/Mod/CPM.cp	549	InsertMarks	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of DevMarkers.Insert at line 547 (stub without contract); loop at line 538 abstracted afte
-Dev/Mod/CPM.cp	550	InsertMarks	UNKNOWN	pre Models.EndModification	frame: stub without contract	reason: counterexample found only through an over-approximation (call of DevMarkers.Insert at line 547 (stub without contract); loop at line 538 abstracted afte
-Dev/Mod/CPM.cp	551	InsertMarks	UNKNOWN	balance 152 obvMods(text)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of DevMarkers.Insert at line 547 (stub without contract); loop at line 538 abstracted afte
-Dev/Mod/CPM.cp	551	InsertMarks	UNKNOWN	balance 151 obvScripts(text)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of DevMarkers.Insert at line 547 (stub without contract); loop at line 538 abstracted afte
-Dev/Mod/Debug.cp	924	RefView_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Debug.cp	941	RefView_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	852	SubsystemList_Internalize	FAIL	pre Stores.ReadString	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	865	SubsystemList_Externalize	FAIL	pre Stores.WriteString	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	875	List_Internalize	FAIL	pre Stores.ReadString	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	886	List_Externalize	FAIL	pre Stores.WriteString	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	896	NameList_Internalize	FAIL	pre Stores.ReadString	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	903	NameList_Externalize	FAIL	pre Stores.WriteString	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	910	Subgraph_Internalize	FAIL	pre Stores.ReadBool	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	918	Subgraph_Externalize	FAIL	pre Stores.WriteBool	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	928	View_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	942	View_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Dependencies.cp	1103	ArrangeClick	UNKNOWN	pre Views.EndModification	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Controllers.FocusView at line 1095 (stub without contract); call of Views.Update at lin
-Dev/Mod/Dependencies.cp	1105	ArrangeClick	UNKNOWN	balance 154 obvMods(v)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Controllers.FocusView at line 1095 (stub without contract); call of Views.Update at lin
-Dev/Mod/Markers.cp	274	Insert	FAIL	pre Models.EndModification	frame: method call by contract	input: (could not extract concrete values)
-Dev/Mod/Markers.cp	275	Insert	FAIL	balance 152 obvMods(text)	frame: method call by contract	input: (could not extract concrete values)
-Dev/Mod/Markers.cp	341	UnmarkWithCareToCaret	FAIL	pre Models.EndScript	frame: method call by contract	input: (could not extract concrete values)
-Dev/Mod/Markers.cp	342	UnmarkWithCareToCaret	FAIL	pre Models.EndModification	frame: method call by contract	input: (could not extract concrete values)
-Dev/Mod/Markers.cp	343	UnmarkWithCareToCaret	FAIL	balance 152 obvMods(text)	frame: method call by contract	input: (could not extract concrete values)
-Dev/Mod/Markers.cp	343	UnmarkWithCareToCaret	FAIL	balance 151 obvScripts(text)	frame: method call by contract	input: (could not extract concrete values)
-Dev/Mod/Markers.cp	364	ToggleCurrent	UNKNOWN	pre Models.EndModification	frame: stub without contract	reason: counterexample found only through an over-approximation (call of TextControllers.Focus at line 355 (stub without contract); call of TextControllers.SetC
-Dev/Mod/Markers.cp	367	ToggleCurrent	UNKNOWN	balance 152 obvMods(t)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of TextControllers.Focus at line 355 (stub without contract); call of TextControllers.SetC
-Dev/Mod/Selectors.cp	355	Selector_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Dev/Mod/Selectors.cp	371	Selector_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Form/Mod/Cmds.cp	80	Move	FAIL	pre Models.EndScript	frame: method call by contract	input: (could not extract concrete values)
-Form/Mod/Cmds.cp	82	Move	FAIL	balance 151 obvScripts(c.form)	frame: method call by contract	input: (could not extract concrete values)
-Form/Mod/Cmds.cp	194	ForceToGrid	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 183 (stub without contract); call of FormViews.RoundToGri
-Form/Mod/Cmds.cp	197	ForceToGrid	UNKNOWN	balance 151 obvScripts(c.form)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 183 (stub without contract); call of FormViews.RoundToGri
+Dev/Mod/Cmds.cp	142	SetDefaultButton	UNKNOWN	pre Views.EndScript	two calls c.ThisView() (function purity)	reason: counterexample found only through an over-approximation (call of Containers.Focus at line 134 (stub without contract); call of Views.HandlePropMsg at li
+Dev/Mod/Cmds.cp	165	SetCancelButton	UNKNOWN	pre Views.EndScript	two calls c.ThisView() (function purity)	reason: counterexample found only through an over-approximation (call of Containers.Focus at line 157 (stub without contract); call of Views.HandlePropMsg at li
+Form/Mod/Cmds.cp	80	Move	FAIL	pre Models.EndScript	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Form/Mod/Cmds.cp	82	Move	FAIL	balance 151 obvScripts(c.form)	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Form/Mod/Cmds.cp	194	ForceToGrid	UNKNOWN	pre Models.EndScript	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 183 (stub without contract); call of FormViews.RoundToGri
+Form/Mod/Cmds.cp	197	ForceToGrid	UNKNOWN	balance 151 obvScripts(c.form)	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 183 (stub without contract); call of FormViews.RoundToGri
 Form/Mod/Cmds.cp	223	SortViews	UNKNOWN	pre Models.EndScript	budget	reason: work budget exhausted (--work-budget)
 Form/Mod/Cmds.cp	226	SortViews	UNKNOWN	balance 151 obvScripts(c.form)	budget	reason: work budget exhausted (--work-budget)
-Form/Mod/Cmds.cp	288	InsertAround	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 267 (stub without contract); call of FormViews.RoundToGri
-Form/Mod/Cmds.cp	293	InsertAround	UNKNOWN	balance 151 obvScripts(c.form)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 267 (stub without contract); call of FormViews.RoundToGri
-Form/Mod/Controllers.cp	66	Controller_Internalize2	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Form/Mod/Controllers.cp	71	Controller_Externalize2	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Form/Mod/Controllers.cp	383	StdController_DeleteSelection	FAIL	pre Models.EndScript	frame: method call by contract	input: (could not extract concrete values)
-Form/Mod/Controllers.cp	384	StdController_DeleteSelection	FAIL	balance 151 obvScripts(c.form)	frame: method call by contract	input: (could not extract concrete values)
-Form/Mod/Controllers.cp	401	MoveRelativeLocalSel	FAIL	pre Models.EndScript	frame: method call by contract	input: (could not extract concrete values)
+Form/Mod/Cmds.cp	288	InsertAround	UNKNOWN	pre Models.EndScript	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 267 (stub without contract); call of FormViews.RoundToGri
+Form/Mod/Cmds.cp	293	InsertAround	UNKNOWN	balance 151 obvScripts(c.form)	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of FormControllers.Focus at line 267 (stub without contract); call of FormViews.RoundToGri
+Form/Mod/Controllers.cp	383	StdController_DeleteSelection	FAIL	pre Models.EndScript	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Form/Mod/Controllers.cp	384	StdController_DeleteSelection	FAIL	balance 151 obvScripts(c.form)	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Form/Mod/Controllers.cp	401	MoveRelativeLocalSel	FAIL	pre Models.EndScript	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
 Form/Mod/Controllers.cp	404	MoveRelativeLocalSel	UNKNOWN	balance 151 obvScripts(c.form)	budget	reason: work budget exhausted (--work-budget)
-Form/Mod/Controllers.cp	426	StdController_CopyLocalSelection	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of FormViews.RoundToGrid at line 418 (stub without contract); loop at line 421 abstracted 
+Form/Mod/Controllers.cp	426	StdController_CopyLocalSelection	UNKNOWN	pre Models.EndScript	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of FormViews.RoundToGrid at line 418 (stub without contract); loop at line 421 abstracted 
 Form/Mod/Controllers.cp	429	StdController_CopyLocalSelection	UNKNOWN	balance 151 obvScripts(c.form)	budget	reason: work budget exhausted (--work-budget)
-Form/Mod/Controllers.cp	554	StdController_Drop	FAIL	pre Models.EndScript	frame: method call by contract	input: (could not extract concrete values)
+Form/Mod/Controllers.cp	554	StdController_Drop	FAIL	pre Models.EndScript	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
 Form/Mod/Controllers.cp	562	StdController_Drop	UNKNOWN	balance 151 obvScripts(c.form)	budget	reason: work budget exhausted (--work-budget)
-Std/Mod/Cmds.cp	911	SetLayout	FAIL	pre Views.EndScript	frame: method call by contract	input: (could not extract concrete values)
-Std/Mod/Cmds.cp	913	SetLayout	FAIL	balance 153 obvScripts(layout.doc)	frame: method call by contract	input: (could not extract concrete values)
-Std/Mod/Folds.cp	233	Fold_Flip	UNKNOWN	pre Views.EndModification	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Views.Do at line 230 (stub without contract); call of Views.Do at line 231 (stub withou
-Std/Mod/Folds.cp	235	Fold_Flip	UNKNOWN	balance 154 obvMods(fold)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Views.Do at line 230 (stub without contract); call of Views.Do at line 231 (stub withou
-Std/Mod/Folds.cp	458	Fold_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Std/Mod/Folds.cp	484	Fold_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Std/Mod/Folds.cp	750	Insert	UNKNOWN	pre Models.EndScript	check	reason: smt
-Std/Mod/Folds.cp	751	Insert	UNKNOWN	balance 151 obvScripts(text)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Stores.Join at line 739 (stub without contract); call of TextModels.CloneOf at line 739
-Std/Mod/Links.cp	363	Reveal	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of TextMappers.Formatter_ConnectTo at line 350 (stub without contract); call of TextMapper
-Std/Mod/Links.cp	364	Reveal	UNKNOWN	balance 151 obvScripts(t)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of TextMappers.Formatter_ConnectTo at line 350 (stub without contract); call of TextMapper
-Std/Mod/Links.cp	587	Target_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Std/Mod/Log.cp	198	Clear	FAIL	pre Models.EndModification	frame: method call by contract	input: (could not extract concrete values)
-Std/Mod/Log.cp	199	Clear	FAIL	balance 152 obvMods(text)	frame: method call by contract	input: (could not extract concrete values)
-Std/Mod/TabViews.cp	269	View_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Std/Mod/TabViews.cp	275	View_Externalize	UNKNOWN	pre Stores.WriteString	reader from caller	reason: counterexample found only through an over-approximation (call of Views.WriteView at line 275 (stub without contract)); it may be spurious
-Std/Mod/TabViews.cp	277	View_Externalize	UNKNOWN	pre Stores.WriteString	reader from caller	reason: counterexample found only through an over-approximation (call of Views.WriteView at line 275 (stub without contract); loop at line 273 abstracted after 
-Std/Mod/TabViews.cp	285	View_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Std/Mod/TabViews.cp	291	View_Internalize	UNKNOWN	pre Stores.ReadString	reader from caller	reason: counterexample found only through an over-approximation (call of Views.Do at line 229 (stub without contract); call of Views.ReadView at line 291 (stub 
-Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadString	reader from caller	reason: work budget exhausted (--work-budget)
-Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadInt	reader from caller	reason: work budget exhausted (--work-budget)
-Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadSet	reader from caller	reason: work budget exhausted (--work-budget)
-Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadInt	reader from caller	reason: work budget exhausted (--work-budget)
-Text/Mod/Cmds.cp	614	InsertParagraph	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.Forward at
-Text/Mod/Cmds.cp	616	InsertParagraph	UNKNOWN	balance 151 obvScripts(c.text)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.Forward at
-Text/Mod/Cmds.cp	640	InsertRuler	UNKNOWN	pre Models.EndScript	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.PasteView 
-Text/Mod/Cmds.cp	642	InsertRuler	UNKNOWN	balance 151 obvScripts(c.text)	frame: stub without contract	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.PasteView 
-Text/Mod/Controllers.cp	176	Controller_Internalize2	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Text/Mod/Controllers.cp	182	Controller_Externalize2	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Text/Mod/Controllers.cp	613	DoEdit	FAIL	pre Models.EndScript	frame: method call by contract	input: (could not extract concrete values)
-Text/Mod/Controllers.cp	616	DoEdit	FAIL	balance 151 obvScripts(c.text)	frame: method call by contract	input: (could not extract concrete values)
-Text/Mod/Models.cp	278	Model_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	284	Model_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	340	Attributes_Internalize	FAIL	pre Stores.ReadVersion	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	360	Attributes_Externalize	FAIL	pre Stores.WriteVersion	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	473	ReadAttr	FAIL	pre Stores.ReadStore	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	485	WriteAttr	FAIL	pre Stores.WriteStore	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	485	WriteAttr	FAIL	pre Stores.WriteStore	reader from caller	input: (could not extract concrete values)
-Text/Mod/Models.cp	1172	WriteAttributes	FAIL	pre Stores.WriteByte	reader from caller	input: (could not extract concrete values)
+Std/Mod/Cmds.cp	911	SetLayout	FAIL	pre Views.EndScript	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Std/Mod/Cmds.cp	913	SetLayout	FAIL	balance 153 obvScripts(layout.doc)	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Std/Mod/Links.cp	929	CreateTarget	UNKNOWN	pre Models.EndScript	budget	reason: work budget exhausted (--work-budget)
+Std/Mod/Links.cp	932	CreateTarget	UNKNOWN	balance 151 obvScripts(c.text)	budget	reason: work budget exhausted (--work-budget)
+Std/Mod/TabViews.cp	275	View_Externalize	UNKNOWN	pre Stores.WriteString	reader: loop abstraction / budget	reason: counterexample found only through an over-approximation (loop at line 273 abstracted after 3 unrolled iteration(s)); it may be spurious
+Std/Mod/TabViews.cp	277	View_Externalize	UNKNOWN	pre Stores.WriteString	reader: loop abstraction / budget	reason: counterexample found only through an over-approximation (loop at line 273 abstracted after 3 unrolled iteration(s)); it may be spurious
+Std/Mod/TabViews.cp	291	View_Internalize	UNKNOWN	pre Stores.ReadString	reader: loop abstraction / budget	reason: counterexample found only through an over-approximation (call of Views.Do at line 229 (stub without contract); call of Views.Update at line 183 (stub wi
+Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadString	reader: loop abstraction / budget	reason: work budget exhausted (--work-budget)
+Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadInt	reader: loop abstraction / budget	reason: work budget exhausted (--work-budget)
+Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadSet	reader: loop abstraction / budget	reason: work budget exhausted (--work-budget)
+Std/Mod/TabViews.cp	294	View_Internalize	UNKNOWN	pre Stores.ReadInt	reader: loop abstraction / budget	reason: work budget exhausted (--work-budget)
+Text/Mod/Cmds.cp	614	InsertParagraph	UNKNOWN	pre Models.EndScript	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.Forward at
+Text/Mod/Cmds.cp	616	InsertParagraph	UNKNOWN	balance 151 obvScripts(c.text)	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.Forward at
+Text/Mod/Cmds.cp	640	InsertRuler	UNKNOWN	pre Models.EndScript	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.PasteView 
+Text/Mod/Cmds.cp	642	InsertRuler	UNKNOWN	balance 151 obvScripts(c.text)	frame: heap path c.form/c.text (stub without contract)	reason: counterexample found only through an over-approximation (call of Controllers.Forward at line 600 (stub without contract); call of Controllers.PasteView 
+Text/Mod/Models.cp	473	ReadAttr	FAIL	pre Stores.ReadStore	own helper without contract (VAR wr/rd from Internalize/Externalize)	input: (could not extract concrete values)
+Text/Mod/Models.cp	485	WriteAttr	FAIL	pre Stores.WriteStore	own helper without contract (VAR wr/rd from Internalize/Externalize)	input: (could not extract concrete values)
+Text/Mod/Models.cp	485	WriteAttr	FAIL	pre Stores.WriteStore	own helper without contract (VAR wr/rd from Internalize/Externalize)	input: (could not extract concrete values)
+Text/Mod/Models.cp	1172	WriteAttributes	FAIL	pre Stores.WriteByte	own helper without contract (VAR wr/rd from Internalize/Externalize)	input: (could not extract concrete values)
+Std/Mod/Documents.cp	798	Document_DocCopyOf	UNKNOWN	pre Views.EndModification	budget	reason: work budget exhausted (--work-budget)
+Std/Mod/Documents.cp	799	Document_DocCopyOf	UNKNOWN	balance 154 obvMods(v)	budget	reason: work budget exhausted (--work-budget)
+Std/Mod/Documents.cp	800	Document_DocCopyOf	UNKNOWN	balance 154 obvMods(v)	budget	reason: work budget exhausted (--work-budget)
+Std/Mod/Documents.cp	922	Document_SetView	UNKNOWN	pre Views.EndModification	budget	reason: module budget exhausted (--module-query-budget/--module-work-budget)
+Std/Mod/Documents.cp	925	Document_SetView	UNKNOWN	balance 154 obvMods(d)	budget	reason: module budget exhausted (--module-query-budget/--module-work-budget)
+Text/Mod/Controllers.cp	613	DoEdit	FAIL	pre Models.EndScript	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)
+Text/Mod/Controllers.cp	616	DoEdit	FAIL	balance 151 obvScripts(c.text)	frame: heap path c.form/c.text/layout.doc (method by contract)	input: (could not extract concrete values)

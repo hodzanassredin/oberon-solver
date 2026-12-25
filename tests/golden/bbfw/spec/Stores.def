@@ -9,11 +9,13 @@ DEFINITION Stores;
     Reader = RECORD rider- : Files . Reader ; cancelled- : BOOLEAN ; readAlien- : BOOLEAN ; END;
     Writer = RECORD rider- : Files . Writer ; writtenStore- : Store ; END;
   PROCEDURE Reader_ConnectTo ( VAR rd : Reader ; f : Files . File );
+    (*@ requires: (f = NIL) OR (rd.rider = NIL) *)
     (*@ ensures: (rd.rider # NIL) = (f # NIL) *)
   PROCEDURE Reader_ReadInt ( VAR rd : Reader ; OUT x : INTEGER );
     (*@ requires: rd.rider # NIL *)
     (*@ ensures: rd.rider # NIL *)
   PROCEDURE Writer_ConnectTo ( VAR wr : Writer ; f : Files . File );
+    (*@ requires: (f = NIL) OR (wr.rider = NIL) *)
     (*@ ensures: (wr.rider # NIL) = (f # NIL) *)
   PROCEDURE Writer_WriteInt ( VAR wr : Writer ; x : INTEGER );
     (*@ requires: wr.rider # NIL *)

@@ -835,6 +835,14 @@ Oberon-07 + ASSERT/комментарии
           `ghost field Model.obvScripts/obvMods` в specstubs — 38 / 25 (UNKNOWN от заглушек без контракта
           22 → 11, `Std/Folds.Flip` и `Std/TabViews.Right` доказаны). Остаются 10 FAIL «метод по контракту»
           и 35 «читатель от вызывающего» (`ConnectTo` в спецификацию не включён).
+          **Этап 2 typestate — сделан** (2026-12-25, `docs/findings/bbfw_typestate.md` «Этап 2»): в specstubs —
+          `ghost field` счётчиков, требование `ConnectTo` (`(f = NIL) OR (rider = NIL)`), подключённый читатель у
+          `Internalize/Externalize(2)` всех заглушек и `Views.Read/WriteView/Font`; ядро — параметр-значение (приёмник)
+          метода по контракту не пишется, обратный вызов хавочит только глобальные, которые пишет доступный чужому код
+          (`ModuleInfo.callbackGlobals`, тест `TsCallback`). Замер 23 модулей: протокол 14 FAIL / 30 UNKNOWN, все
+          артефакты (10 + 9 — объект пары в поле кучи `c.form`/`c.text` за вызовом чужого кода; 12 бюджет; 7 цикл/бюджет
+          читателя `StdTabViews`; 4 свой помощник без контракта `TextModels.ReadAttr` и др.; 2 чистота `c.ThisView()`).
+          Настоящих ошибок нет.
     Пилоты: 16.1 — HTTP/2; 16.2–16.4 — протокол акторов active_bb (`ActorV` запрос-ответ с
     повтором или `VRemind`), затем Raft — перенос модели п. 18 (её инварианты — эталон) в `Formal`
     с уточнением кода `RaftCore`. Сломанные двойники дают FAIL с трассой.
