@@ -222,6 +222,9 @@ END Transition;
 PROCEDURE StateField*(machine, field: ARRAY OF CHAR);
 END StateField;
 
+PROCEDURE Tells*(proc, machine: ARRAY OF CHAR);
+END Tells;
+
 PROCEDURE In*(state: INTEGER; set: ARRAY OF CHAR);
 END In;
 

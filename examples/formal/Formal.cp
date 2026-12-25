@@ -357,6 +357,11 @@ MODULE Formal;
 	(** политика модуля: поле "T.f" — состояние машины; каждая его запись без To/Msg/Send/Recv — ребро машины или начальное *)
 	END StateField;
 
+	PROCEDURE Tells* (IN proc, machine: ARRAY OF CHAR);
+	(** политика модуля: proc(to, msg, ...) — отправка письма актору машины M; у каждого вызова msg — вид, который принимает
+		сторона M типа to (F.Recv), тип письма — с именем вида (16.4) *)
+	END Tells;
+
 	PROCEDURE In* (state: INTEGER; IN set: ARRAY OF CHAR);
 	(** контракт: на входе state — одно из состояний set ("[M:] s1 s2") *)
 	END In;

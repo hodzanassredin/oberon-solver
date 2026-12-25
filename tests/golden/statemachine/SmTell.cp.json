@@ -1,0 +1,158 @@
+{
+ "file": "tests/statemachine/SmTell.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 27,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Retried",
+   "status": "proved",
+   "line": 33,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Done",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Done",
+   "status": "proved",
+   "line": 38,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Refused",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Refused",
+   "status": "proved",
+   "line": 44,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 51,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 50,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Decline",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Decline",
+   "status": "proved",
+   "line": 56,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 64,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 64,
+   "col": 21,
+   "label": "machine: tell Chan: message to Server not accepted"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 64,
+   "col": 33,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 63,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 71,
+   "col": 11,
+   "label": "machine: tell Chan: message to Server not accepted"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 70,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 78,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 78,
+   "col": 32,
+   "label": "machine: tell Chan: message to Client not accepted"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 78,
+   "col": 56,
+   "label": "machine: tell Chan: message to Client not accepted"
+  },
+  {
+   "proc": "Forward",
+   "status": "proved",
+   "line": 84,
+   "col": 3,
+   "label": "machine: tell Chan: message to Server not accepted"
+  }
+ ],
+ "errors": []
+}
+0

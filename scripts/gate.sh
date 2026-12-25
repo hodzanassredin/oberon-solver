@@ -860,23 +860,24 @@ echo "done"
 section "state-machines"
 SM=tests/statemachine
 for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn \
-	SmEdge.cp SmEdgeBad.cp SmDualBad.cp; do
+	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp; do
+for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
 smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmToken.obn 1
 smfail SmQueueBad.cp 3; smfail SmQueue.obn 1; smfail SmDialogBad.cp 3; smfail SmDialog.obn 1
-smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2
+smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2; smfail SmTellBad.cp 3
 smlabel() { grep -A3 '"status": "failed"' "$T/sm-$1.json" | grep -qF "\"label\": \"$2\"" || bad "state-machines: $1: no FAIL \"$2\""; }
 smlabel SmTokenBad.cp "global invariant #1 (exit of Dup)"
 smlabel SmQueueBad.cp "machine: refines init"; smlabel SmQueueBad.cp "machine: refines step Clear"
 smlabel SmEdgeBad.cp "machine: edge Door (st)"
 smlabel SmDualBad.cp "machine: dual Chan: Client sends Retry, Server does not receive it"
 smlabel SmDualBad.cp "machine: dual Chan: Server sends Busy, Client does not receive it"
+smlabel SmTellBad.cp "machine: tell Chan: message to Client not accepted"; smlabel SmTellBad.cp "machine: tell Chan: message to Server not accepted"
 for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.SystemState" "SmBadState:no state ajar in the machine"; do
 	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"

@@ -113,6 +113,7 @@ MODULE ObvFormal;
 		refines, refInit: A.Expr; refLine, refCol, initLine, initCol: INTEGER;	(* Formal.Refines / Formal.RefinesInit (16.4) *)
 		specExpr*: PROCEDURE (text: Str; line: INTEGER): A.Expr;	(** ObvO7Parse: разбор выражения спецификации (NIL — ошибка) *)
 		refMod: Str; refModLine, refModCol: INTEGER; absN: A.Names; absE: A.List;	(* Formal.RefinesModule("A") / Formal.AbsVar("v", e) (16.4) *)
+		tellP, tellM: A.Names;	(* Formal.Tells("Tell", "M"): процедура отправки письма акторам машины M (16.4) *)
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
 
 	(* --- общее ---------------------------------------------------------- *)
@@ -141,7 +142,8 @@ MODULE ObvFormal;
 		rngS := A.NewNames(); rngSNZ := A.NewNames(); rngFK := A.NewNames(); rngFT := A.NewNames();
 		defMod := NIL;
 		machines := A.NewList(); pending := A.NewList(); sysVars := A.NewNames(); steps := A.NewNames();
-		refines := NIL; refInit := NIL; refMod := NIL; absN := A.NewNames(); absE := A.NewList(); sysInv := NIL
+		refines := NIL; refInit := NIL; refMod := NIL; absN := A.NewNames(); absE := A.NewList(); sysInv := NIL;
+		tellP := A.NewNames(); tellM := A.NewNames()
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -930,7 +932,7 @@ MODULE ObvFormal;
 					steps.Add(c.pr.name)
 				ELSIF IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState") OR IsF(callee, "SystemInv")
 					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
-					OR IsF(callee, "StateField") THEN
+					OR IsF(callee, "StateField") OR IsF(callee, "Tells") THEN
 					Fail("Formal.States/Transition/SystemState/SystemInv/Refines/RefinesInit/RefinesModule/AbsVar are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
@@ -3100,6 +3102,13 @@ MODULE ObvFormal;
 			mc := FindMachine(StrOf(Arg(args, 0)));
 			IF mc = NIL THEN FailN("Formal.StateField: no Formal.States for the machine ", StrOf(Arg(args, 0)), " before it", line, col); RETURN END;
 			mc.fields.Add(StrOf(Arg(args, 1)))
+		ELSIF IsF(callee, "Tells") THEN
+			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) OR (StrOf(Arg(args, 1)) = NIL) THEN
+				Fail('Formal.Tells expects a send procedure and a machine: Formal.Tells("Tell", "M")', line, col); RETURN
+			END;
+			IF FindMachine(StrOf(Arg(args, 1))) = NIL THEN FailN("Formal.Tells: no Formal.States for the machine ", StrOf(Arg(args, 1)), " before it", line, col); RETURN END;
+			IF tellP.Index(StrOf(Arg(args, 0))^) >= 0 THEN FailN("Formal.Tells: a second machine for the send procedure ", StrOf(Arg(args, 0)), "", line, col); RETURN END;
+			tellP.Add(StrOf(Arg(args, 0))); tellM.Add(StrOf(Arg(args, 1)))
 		ELSIF IsF(callee, "SystemState") THEN
 			IF (args.len # 1) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.SystemState expects a string: Formal.SystemState("v1, v2")', line, col); RETURN END;
 			i := 0; t := Tok(StrOf(Arg(args, 0)), i);
@@ -3559,6 +3568,86 @@ MODULE ObvFormal;
 		END
 	END EdgeProcs;
 
+	PROCEDURE HasType (m: A.Module; n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO m.types.len - 1 DO IF m.types.Get(i)(A.TypeDecl).name^ = n^ THEN RETURN TRUE END END;
+		RETURN FALSE
+	END HasType;
+
+	PROCEDURE^ TellList (pr: A.ProcDecl; l: A.List): A.List;
+
+	PROCEDURE TellStmts (pr: A.ProcDecl; s: ANYPTR);
+		VAR j: INTEGER;
+	BEGIN
+		WITH s: A.If DO
+			FOR j := 0 TO s.branches.len - 1 DO s.branches.Get(j)(A.IfBranch).body := TellList(pr, s.branches.Get(j)(A.IfBranch).body) END;
+			s.elseBody := TellList(pr, s.elseBody)
+		| s: A.While DO s.body := TellList(pr, s.body)
+		| s: A.Repeat DO s.body := TellList(pr, s.body)
+		| s: A.For DO s.body := TellList(pr, s.body)
+		| s: A.Loop DO s.body := TellList(pr, s.body)
+		| s: A.Case DO
+			FOR j := 0 TO s.branches.len - 1 DO s.branches.Get(j)(A.CaseBranch).body := TellList(pr, s.branches.Get(j)(A.CaseBranch).body) END;
+			s.elseBody := TellList(pr, s.elseBody)
+		| s: A.With DO
+			FOR j := 0 TO s.branches.len - 1 DO s.branches.Get(j)(A.WithBranch).body := TellList(pr, s.branches.Get(j)(A.WithBranch).body) END;
+			s.elseBody := TellList(pr, s.elseBody)
+		ELSE
+		END
+	END TellStmts;
+
+	PROCEDURE TellList (pr: A.ProcDecl; l: A.List): A.List;
+	(* 16.4: вызов Tell(to, msg, ...) процедуры отправки машины M (Formal.Tells) — призрачная проверка перед ним: письмо —
+		вид, который принимает сторона M типа to: (msg IS K1) OR ... по видам F.Recv этой стороны (вид — тип письма
+		с тем же именем); метка "machine: tell M: message to T not accepted" *)
+		VAR out: A.List; i, k, kind, j, q: INTEGER; x: ANYPTR; cs: A.CallStmt; mc: Machine; side, t: Str; e, msg: A.Expr;
+			pk: A.Assert; b: ObvStr.Builder; c: Ctx;
+	BEGIN
+		IF l = NIL THEN RETURN NIL END;
+		out := A.NewList();
+		FOR i := 0 TO l.len - 1 DO
+			x := l.Get(i);
+			IF (x IS A.CallStmt) & (x(A.CallStmt).callee IS A.Ident) & (tellP.Index(x(A.CallStmt).callee(A.Ident).name^) >= 0) THEN
+				cs := x(A.CallStmt); k := tellP.Index(cs.callee(A.Ident).name^); mc := FindMachine(tellM.Get(k));
+				IF (cs.args.len < 2) OR ~(cs.args.Get(0) IS A.Ident) THEN
+					FailN("Formal.Tells: a call of ", cs.callee(A.Ident).name, " needs an actor variable or parameter as the first argument and the message as the second", cs.line, cs.col); RETURN l
+				END;
+				side := DeclType(pr, cs.args.Get(0)(A.Ident).name, kind);
+				IF side = NIL THEN FailN("Formal.Tells: the type of the actor ", cs.args.Get(0)(A.Ident).name, " is not known", cs.line, cs.col); RETURN l END;
+				msg := cs.args.Get(1)(A.Expr);
+				IF HasCallE(msg) THEN Fail("Formal.Tells: the message is a call: assign it to a local first", cs.line, cs.col); RETURN l END;
+				e := NIL; j := mc.sides.Index(side^);
+				IF j >= 0 THEN
+					q := 0; t := Tok(mc.recvs.Get(j), q);
+					WHILE t # NIL DO
+						IF HasType(ownMod, t) THEN e := Or(e, A.NewBinOp(ObvStr.New("IS"), msg, A.NewIdent(t, cs.line, cs.col), cs.line, cs.col), cs.line, cs.col) END;
+						t := Tok(mc.recvs.Get(j), q)
+					END
+				END;
+				IF e = NIL THEN e := BoolL(FALSE, cs.line, cs.col) END;
+				c := NewCtx(pr); e := Clause(c, e, FALSE, FALSE); IF err # NIL THEN RETURN l END;
+				NEW(pk); pk.cond := e; pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, cs.line, cs.col);
+				b := ObvStr.NewBuilder(); b.Add("machine: tell "); b.AddStr(mc.name); b.Add(": message to "); b.AddStr(side); b.Add(" not accepted");
+				pk.tag := b.Done(); out.Add(pk)
+			ELSE TellStmts(pr, x)
+			END;
+			out.Add(x)
+		END;
+		RETURN out
+	END TellList;
+
+	PROCEDURE TellProcs (procs: A.List);
+		VAR i: INTEGER; pd: A.ProcDecl;
+	BEGIN
+		FOR i := 0 TO procs.len - 1 DO
+			pd := procs.Get(i)(A.ProcDecl);
+			IF pd.body # NIL THEN pd.body := TellList(pd, pd.body) END;
+			IF err # NIL THEN RETURN END;
+			IF pd.nested # NIL THEN TellProcs(pd.nested) END
+		END
+	END TellProcs;
+
 	PROCEDURE Dual (m: A.Module; mc: Machine);
 	(* 16.2: две стороны диалога машины mc (свои и из заглушек): что шлёт одна, принимает другая, и наоборот;
 		расхождение — призрачная проверка FALSE в конце тела модуля "machine: dual M: X sends Msg, Y does not receive it" *)
@@ -3827,6 +3916,9 @@ MODULE ObvFormal;
 		END;
 		IF refInit # NIL THEN InitCheck(m, refInit, initLine, initCol); IF err # NIL THEN RETURN END END;
 		IF refMod # NIL THEN RefinesModule(m); IF err # NIL THEN RETURN END END;
+		IF tellP.len > 0 THEN
+			TellProcs(m.procs); IF err # NIL THEN RETURN END
+		END;
 		FOR i := 0 TO machines.len - 1 DO Dual(m, machines.Get(i)(Machine)) END
 	END Machines;
 
@@ -3882,7 +3974,7 @@ MODULE ObvFormal;
 			x := body.Get(j);
 			IF CallOf(x, callee, args) & (IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState")
 				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
-				OR IsF(callee, "StateField")) THEN
+				OR IsF(callee, "StateField") OR IsF(callee, "Tells")) THEN
 				MachinePolicy(m, callee, args, x(A.Node).line, x(A.Node).col); IF err # NIL THEN RETURN END
 			ELSIF CallOf(x, callee, args) & (IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") OR IsF(callee, "SystemInv")) THEN
 				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc);
