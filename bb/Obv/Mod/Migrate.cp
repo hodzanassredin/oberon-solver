@@ -20,7 +20,7 @@ MODULE ObvMigrate;
 		P := ObvO7Parse;
 
 	CONST
-		kwWords = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|invariant|";
+		kwWords = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|invariant|function|definition|measure|lemma|lean|";
 
 	TYPE
 		Str = ObvStr.Str;
@@ -30,6 +30,7 @@ MODULE ObvMigrate;
 			pd: A.ProcDecl;	(* из разбора модуля (типы параметров и локальных); NIL — не найдена *)
 			calls: A.Names;	(* вызовы Formal верхнего блока *)
 			ghosts: A.Names;	(* призрачные переменные кванторов *)
+			bound: A.Names;	(* связанные переменные Formal.AllInt/ExistsInt (локальные без привязки) *)
 			hasVar: BOOLEAN;
 			declPos, declCol: INTEGER;	(* место объявления призрачных (перед первой вложенной процедурой или телом) *)
 			beginTok, noBeginTok: INTEGER;	(* лексема BEGIN; иначе RETURN/END, перед которой вставить BEGIN *)
@@ -52,6 +53,9 @@ MODULE ObvMigrate;
 		renFrom, renTo: ARRAY 64 OF Str; renN: INTEGER;	(* переименование связанных переменных кванторов *)
 		cur: Ctx;	(* текущая процедура выражения *)
 		curLine: INTEGER;
+		fnNames, fnKinds: A.Names;	(* функции спецификаций файла: имя -> "1" (INTEGER) | "2" (BOOLEAN) *)
+		specCtx: BOOLEAN;	(* выражение функции спецификаций или леммы: кванторы — Formal.AllInt/ExistsInt *)
+		specBound, specParams: A.Names;	(* связанные переменные и параметры текущей функции спецификаций *)
 
 	(* --- служебное ---------------------------------------------------------------------------------- *)
 
@@ -248,13 +252,25 @@ MODULE ObvMigrate;
 
 	PROCEDURE^ TypeOf (e: A.Expr): A.TypeExpr;
 
+	PROCEDURE CalleeName (e: A.Expr): Str;
+	(* имя вызываемого: Name или Mod.Name (SYSTEM.GET в выражении спецификаций — поле) *)
+		VAR b: ObvStr.Builder;
+	BEGIN
+		IF e IS A.Ident THEN RETURN e(A.Ident).name END;
+		IF (e IS A.Field) & (e(A.Field).base IS A.Ident) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(e(A.Field).base(A.Ident).name); b.Char("."); b.AddStr(e(A.Field).name); RETURN b.Done()
+		END;
+		RETURN ObvStr.New("")
+	END CalleeName;
+
 	PROCEDURE Kind0 (t: A.TypeExpr): INTEGER;
-	(* 1 — целое (INTEGER и меньше), 2 — BOOLEAN, 0 — иное *)
+	(* 1 — целое (INTEGER и меньше), 2 — BOOLEAN, 3 — CHAR, 0 — иное *)
 	BEGIN
 		t := Resolve(t);
 		IF (t # NIL) & (t IS A.NamedType) THEN
 			IF (t(A.NamedType).name^ = "INTEGER") OR (t(A.NamedType).name^ = "BYTE") OR (t(A.NamedType).name^ = "SHORTINT") THEN RETURN 1
 			ELSIF t(A.NamedType).name^ = "BOOLEAN" THEN RETURN 2
+			ELSIF t(A.NamedType).name^ = "CHAR" THEN RETURN 3
 			END
 		END;
 		RETURN 0
@@ -275,7 +291,22 @@ MODULE ObvMigrate;
 		| e: A.IntLit DO RETURN 1
 		| e: A.BoolLit DO RETURN 2
 		| e: A.QuantExpr DO RETURN 2
+		| e: A.CharLit DO RETURN 3
 		| e: A.OldExpr DO RETURN ExprKind(e.inner)
+		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) OR (e.callee IS A.Field) THEN
+				op := CalleeName(e.callee);
+				IF (op^ = "ITE") & (e.args.len = 3) THEN
+					IF ExprKind(e.args.Get(1)(A.Expr)) # 0 THEN RETURN ExprKind(e.args.Get(1)(A.Expr)) END;
+					RETURN ExprKind(e.args.Get(2)(A.Expr))
+				ELSIF (op^ = "COUNT") OR (op^ = "ListLen") OR (op^ = "SYSTEM.GET") THEN RETURN 1
+				ELSIF (op^ = "SYSTEM.VAL") & (e.args.len = 2) & (e.args.Get(0) IS A.Ident) THEN RETURN Kind0(Named(e.args.Get(0)(A.Ident).name^))
+				ELSIF (op^ = "PERM") OR (op^ = "Reach") THEN RETURN 2
+				ELSIF fnNames.Index(op^) >= 0 THEN
+					IF fnKinds.Get(fnNames.Index(op^))^ = "1" THEN RETURN 1 ELSE RETURN 2 END
+				END
+			END;
+			RETURN Kind0(TypeOf(e))
 		ELSE RETURN Kind0(TypeOf(e))
 		END;
 		RETURN 0
@@ -298,17 +329,18 @@ MODULE ObvMigrate;
 		| e: A.Field DO
 			t := Resolve(TypeOf(e.base));
 			IF (t # NIL) & (t IS A.PointerType) THEN t := Resolve(t(A.PointerType).target) END;
-			IF (t # NIL) & (t IS A.RecordType) THEN
+			WHILE (t # NIL) & (t IS A.RecordType) DO
 				FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
 					f := t(A.RecordType).fields.Get(i)(A.FieldDecl); IF f.name^ = e.name^ THEN RETURN f.type END
-				END
+				END;
+				IF t(A.RecordType).base # NIL THEN t := Resolve(Named(t(A.RecordType).base^)) ELSE t := NIL END
 			END
 		| e: A.Deref DO
 			t := Resolve(TypeOf(e.base));
 			IF (t # NIL) & (t IS A.PointerType) THEN RETURN t(A.PointerType).target END
 		| e: A.CallExpr DO
-			IF e.callee IS A.Ident THEN
-				n := e.callee(A.Ident).name;
+			IF (e.callee IS A.Ident) OR (e.callee IS A.Field) THEN
+				n := CalleeName(e.callee);
 				IF (n^ = "LEN") OR (n^ = "ORD") OR (n^ = "ABS") OR (n^ = "FLOOR") THEN RETURN Named("INTEGER")
 				ELSIF n^ = "ODD" THEN RETURN Named("BOOLEAN")
 				END
@@ -351,10 +383,21 @@ MODULE ObvMigrate;
 		ids.Add(n); RETURN n
 	END FreshName;
 
+	PROCEDURE BoundName (n: Str): Str;
+	(* связанная переменная AllInt/ExistsInt: локальная функции спецификаций (specBound) или процедуры (cur.bound);
+		имя сохраняется, если оно не занято в файле (и не параметр функции спецификаций) *)
+		VAR l: A.Names; r: Str;
+	BEGIN
+		IF specCtx THEN l := specBound ELSE l := cur.bound END;
+		IF l.Index(n^) >= 0 THEN RETURN n END;
+		IF (ids.Index(n^) >= 0) OR specCtx & (specParams.Index(n^) >= 0) THEN r := FreshName(n) ELSE r := n END;
+		l.Add(r); RETURN r
+	END BoundName;
+
 	PROCEDURE^ Emit (e: A.Expr; pos: BOOLEAN; need: INTEGER; b: ObvStr.Builder);
 
 	PROCEDURE EmitRaw (e: A.Expr; pos: BOOLEAN; b: ObvStr.Builder);
-		VAR i, p, k: INTEGER; se: A.SetElem; n0: INTEGER;
+		VAR i, p, k: INTEGER; se: A.SetElem; n0: INTEGER; n: Str;
 	BEGIN
 		WITH e: A.IntLit DO
 			IF e.value < 0 THEN b.Char("("); b.Int(e.value); b.Char(")") ELSE b.Int(e.value) END
@@ -369,6 +412,28 @@ MODULE ObvMigrate;
 		| e: A.TypeGuard DO Emit(e.base, FALSE, 4, b); b.Char("("); b.AddStr(e.typeName); b.Char(")")
 		| e: A.Deref DO Emit(e.base, FALSE, 4, b); b.Char("^")
 		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) OR (e.callee IS A.Field) THEN
+				n := CalleeName(e.callee);
+				IF (n^ = "ITE") & (e.args.len = 3) THEN
+					k := ExprKind(e);
+					IF k = 1 THEN b.Add("Formal.IteInt(") ELSIF k = 2 THEN b.Add("Formal.IteBool(")
+					ELSE Problem(curLine, "ITE of a type that is not INTEGER or BOOLEAN (or the type is not known)"); b.Add("(")
+					END
+				ELSIF (n^ = "PERM") OR (n^ = "COUNT") THEN
+					IF n^ = "PERM" THEN b.Add("Formal.Perm(") ELSE b.Add("Formal.Count(") END;
+					FOR i := 0 TO e.args.len - 1 DO
+						IF e.args.Get(i) IS A.OldExpr THEN Problem(curLine, "old of an array (PERM/COUNT): write a snapshot by hand") END
+					END
+				ELSIF n^ = "SYSTEM.GET" THEN b.Add("Formal.MemInt(")
+				ELSIF (n^ = "Reach") OR (n^ = "ListLen") THEN
+					Problem(curLine, "Reach/ListLen: declare a procedure with Formal.Reach(field)/Formal.ListLen(field) by hand"); b.Add("(")
+				ELSE n := NIL
+				END;
+				IF n # NIL THEN
+					FOR i := 0 TO e.args.len - 1 DO IF i > 0 THEN b.Add(", ") END; Emit(e.args.Get(i)(A.Expr), FALSE, 0, b) END;
+					b.Char(")"); RETURN
+				END
+			END;
 			Emit(e.callee, FALSE, 4, b); b.Char("(");
 			FOR i := 0 TO e.args.len - 1 DO IF i > 0 THEN b.Add(", ") END; Emit(e.args.Get(i)(A.Expr), FALSE, 0, b) END;
 			b.Char(")")
@@ -391,11 +456,19 @@ MODULE ObvMigrate;
 			ELSE ProblemS(curLine, "unsupported unary operator ", e.op)
 			END
 		| e: A.QuantExpr DO
-			IF (e.kind^ # "forall") OR ~pos THEN
-				IF e.kind^ # "forall" THEN Problem(curLine, "EXISTS has no Formal equivalent")
-				ELSE Problem(curLine, "FORALL in a negative position has no Formal equivalent (Formal.AnyInt quantifies the whole clause)")
+			IF specCtx OR (e.kind^ # "forall") OR ~pos THEN	(* Formal.AllInt/ExistsInt(x, Formal.Implies(D, B)), x — локальная *)
+				n0 := renN;
+				FOR k := 0 TO e.vars.len - 1 DO
+					IF renN < LEN(renFrom) THEN renFrom[renN] := e.vars.Get(k); renTo[renN] := BoundName(e.vars.Get(k)); INC(renN) END;
+					IF e.kind^ = "forall" THEN b.Add("Formal.AllInt(") ELSE b.Add("Formal.ExistsInt(") END;
+					b.AddStr(Rename(e.vars.Get(k))); b.Add(", ")
 				END;
-				b.Add("FALSE"); RETURN
+				IF (e.domain # NIL) & ~((e.domain IS A.BoolLit) & e.domain(A.BoolLit).value) THEN
+					b.Add("Formal.Implies("); Emit(e.domain, FALSE, 0, b); b.Add(", "); Emit(e.body, FALSE, 0, b); b.Char(")")
+				ELSE Emit(e.body, FALSE, 0, b)
+				END;
+				FOR k := 0 TO e.vars.len - 1 DO b.Char(")") END;
+				renN := n0; RETURN
 			END;
 			n0 := renN;
 			FOR k := 0 TO e.vars.len - 1 DO
@@ -410,7 +483,7 @@ MODULE ObvMigrate;
 			renN := n0
 		| e: A.OldExpr DO
 			k := ExprKind(e.inner);
-			IF k = 1 THEN b.Add("Formal.OldInt(") ELSIF k = 2 THEN b.Add("Formal.OldBool(")
+			IF k = 1 THEN b.Add("Formal.OldInt(") ELSIF k = 2 THEN b.Add("Formal.OldBool(") ELSIF k = 3 THEN b.Add("Formal.OldChar(")
 			ELSE Problem(curLine, "old(e) of an expression that is not INTEGER or BOOLEAN (Formal has OldInt/OldBool only)"); b.Add("(")
 			END;
 			Emit(e.inner, FALSE, 0, b); b.Char(")")
@@ -447,6 +520,173 @@ MODULE ObvMigrate;
 		RETURN b.Done()
 	END ExprCall;
 
+	(* --- функции спецификаций и леммы -> процедуры Formal.Pure / Formal.Lemma (этап 3) -------------------- *)
+
+	PROCEDURE HeadEnd (IN t: ARRAY OF CHAR): INTEGER;
+	(* "Name(...)...": позиция после парной ")" (или -1) *)
+		VAR i, d: INTEGER;
+	BEGIN
+		i := 0; WHILE (t[i] # 0X) & (t[i] # "(") DO INC(i) END;
+		IF t[i] = 0X THEN RETURN -1 END;
+		d := 0;
+		REPEAT IF t[i] = "(" THEN INC(d) ELSIF t[i] = ")" THEN DEC(d) END; INC(i) UNTIL (d = 0) OR (t[i] = 0X);
+		IF d # 0 THEN RETURN -1 END;
+		RETURN i
+	END HeadEnd;
+
+	PROCEDURE HeadName (t: Str): Str;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (t[i] # 0X) & (t[i] # "(") & (t[i] # ":") & ~ObvStr.IsSpace(t[i]) DO INC(i) END;
+		RETURN ObvStr.Sub(t^, 0, i)
+	END HeadName;
+
+	PROCEDURE After (t: Str; ch: CHAR): Str;
+	(* текст после головы Name(...) и знака ch; NIL — нет *)
+		VAR i: INTEGER;
+	BEGIN
+		i := HeadEnd(t^); IF i < 0 THEN RETURN NIL END;
+		WHILE ObvStr.IsSpace(t[i]) DO INC(i) END;
+		IF t[i] # ch THEN RETURN NIL END;
+		RETURN Strip(t^, i + 1, ObvStr.Len(t^))
+	END After;
+
+	PROCEDURE ParamNames (sig: Str): A.Names;
+	(* имена параметров "Name(a, b: T; c: U)..." *)
+		VAR r: A.Names; i, j, e: INTEGER; inType: BOOLEAN;
+	BEGIN
+		r := A.NewNames(); e := HeadEnd(sig^); IF e < 0 THEN RETURN r END;
+		i := 0; WHILE sig[i] # "(" DO INC(i) END; INC(i); inType := FALSE;
+		WHILE i < e - 1 DO
+			IF sig[i] = ":" THEN inType := TRUE; INC(i)
+			ELSIF sig[i] = ";" THEN inType := FALSE; INC(i)
+			ELSIF ~inType & (("a" <= ObvStr.Lower(sig[i])) & (ObvStr.Lower(sig[i]) <= "z")) THEN
+				j := i; WHILE (j < e - 1) & (ObvStr.IsSpace(sig[j]) = FALSE) & (sig[j] # ",") & (sig[j] # ":") DO INC(j) END;
+				IF ObvStr.Sub(sig^, i, j - i)^ # "VAR" THEN r.Add(ObvStr.Sub(sig^, i, j - i)) END;
+				i := j
+			ELSE INC(i)
+			END
+		END;
+		RETURN r
+	END ParamNames;
+
+	PROCEDURE SpecExpr (text: Str; line: INTEGER): Str;
+	(* выражение функции спецификаций/леммы -> текст Formal (кванторы — AllInt/ExistsInt в specBound) *)
+		VAR e: A.Expr; err: ObvErrors.Error; b: ObvStr.Builder; save: BOOLEAN;
+	BEGIN
+		curLine := line;
+		IF text = NIL THEN Problem(line, "malformed specification function or lemma"); RETURN ObvStr.New("") END;
+		P.ParseSpecExpression(text, line, e, err);
+		IF err # NIL THEN ProblemS(line, "cannot parse: ", text); RETURN ObvStr.New("") END;
+		save := specCtx; specCtx := TRUE; b := ObvStr.NewBuilder(); Emit(e, FALSE, 0, b); specCtx := save;
+		RETURN b.Done()
+	END SpecExpr;
+
+	PROCEDURE SpecProcs (l: A.List; ind: Str): Str;
+	(* предложения function/definition/measure/lemma/lean блока -> текст процедур; NIL — нет таких *)
+		VAR i: INTEGER; cl: Clause; out: ObvStr.Builder; name, kind: Str; any: BOOLEAN; done: A.Names;
+
+		PROCEDURE Find (IN kw: ARRAY OF CHAR; nm: Str): Clause;
+			VAR q: INTEGER; x: Clause;
+		BEGIN
+			FOR q := 0 TO l.len - 1 DO
+				x := l.Get(q)(Clause); IF (x.kw^ = kw) & (HeadName(x.text)^ = nm^) THEN RETURN x END
+			END;
+			RETURN NIL
+		END Find;
+
+		PROCEDURE Locals;
+			VAR k: INTEGER;
+		BEGIN
+			IF specBound.len > 0 THEN
+				out.AddStr(ind); out.Add("  VAR ");
+				FOR k := 0 TO specBound.len - 1 DO IF k > 0 THEN out.Add(", ") END; out.AddStr(specBound.Get(k)) END;
+				out.Add(": INTEGER;"); out.Char(0AX)
+			END
+		END Locals;
+
+		PROCEDURE Mentions (t: Str; nm: Str): BOOLEAN;
+		(* в t есть вызов nm( *)
+			VAR q, k, n: INTEGER;
+		BEGIN
+			n := ObvStr.Len(nm^);
+			FOR q := 0 TO ObvStr.Len(t^) - n - 1 DO
+				IF (t[q + n] = "(") & ((q = 0) OR ~(("a" <= ObvStr.Lower(t[q - 1])) & (ObvStr.Lower(t[q - 1]) <= "z") OR ("0" <= t[q - 1]) & (t[q - 1] <= "9"))) THEN
+					k := 0; WHILE (k < n) & (t[q + k] = nm[k]) DO INC(k) END;
+					IF k = n THEN RETURN TRUE END
+				END
+			END;
+			RETURN FALSE
+		END Mentions;
+
+		PROCEDURE Gen (cl: Clause);
+			VAR q, j, k: INTEGER; d, x: Clause; name, def, meas, f: Str;
+		BEGIN
+			IF ~((cl.kw^ = "function") OR (cl.kw^ = "lemma")) THEN RETURN END;
+			name := HeadName(cl.text);
+			IF done.Index(name^) >= 0 THEN RETURN END;
+			done.Add(name);
+			IF cl.kw^ = "function" THEN
+				d := Find("definition", name);
+				IF d # NIL THEN
+					FOR q := 0 TO l.len - 1 DO
+						x := l.Get(q)(Clause);
+						IF (x.kw^ = "function") & (x # cl) & Mentions(d.text, HeadName(x.text)) THEN Gen(x) END
+					END
+				END
+			END;
+			IF any THEN out.Char(0AX); out.Char(0AX); out.AddStr(ind) END;
+			any := TRUE; specBound := A.NewNames(); specParams := ParamNames(cl.text);
+			IF cl.kw^ = "function" THEN
+				d := Find("definition", name);
+				IF d = NIL THEN ProblemS(cl.line, "function without definition: ", name); def := ObvStr.New("")
+				ELSE def := SpecExpr(After(d.text, "="), d.line)
+				END;
+				d := Find("measure", name); meas := NIL; IF d # NIL THEN meas := SpecExpr(After(d.text, "="), d.line) END;
+				out.Add("PROCEDURE "); out.AddStr(cl.text); out.Char(";"); out.Char(0AX); Locals;
+				out.AddStr(ind); out.Add("BEGIN"); out.Char(0AX);
+				out.AddStr(ind); out.Add("  IF Formal.check THEN Formal.Pure");
+				IF meas # NIL THEN out.Add("; Formal.Decreases("); out.AddStr(meas); out.Char(")") END;
+				out.Add(" END"); IF P.cpDialect THEN out.Char(";") END; out.Char(0AX);
+				out.AddStr(ind); out.Add("  RETURN "); out.AddStr(def); out.Char(0AX)
+			ELSE
+				j := HeadEnd(cl.text^);
+				f := SpecExpr(After(cl.text, ":"), cl.line);
+				out.Add("PROCEDURE ");
+				IF j > 0 THEN out.AddStr(ObvStr.Sub(cl.text^, 0, j)) END;
+				out.Char(";"); out.Char(0AX); Locals;
+				out.AddStr(ind); out.Add("BEGIN"); out.Char(0AX);
+				out.AddStr(ind); out.Add("  IF Formal.check THEN"); out.Char(0AX);
+				out.AddStr(ind); out.Add("    Formal.Lemma;"); out.Char(0AX);
+				out.AddStr(ind); out.Add("    Formal.Ensures("); out.AddStr(f); out.Char(")");
+				d := Find("lean", name);
+				IF d # NIL THEN
+					def := Strip(d.text^, ObvStr.Len(name^), ObvStr.Len(d.text^));
+					IF (def^ # "") & (def[0] = ":") THEN def := Strip(def^, 1, ObvStr.Len(def^)) END;
+					FOR k := 0 TO ObvStr.Len(def^) - 1 DO IF def[k] = '"' THEN Problem(d.line, "lean tactics with a quote") END END;
+					out.Char(";"); out.Char(0AX); out.AddStr(ind); out.Add('    Formal.Lean("'); out.AddStr(def); out.Add('")')
+				END;
+				out.Char(0AX); out.AddStr(ind); out.Add("  END"); out.Char(0AX)
+			END;
+			out.AddStr(ind); out.Add("END "); out.AddStr(name); out.Char(";")
+		END Gen;
+
+	BEGIN
+		out := ObvStr.NewBuilder(); any := FALSE; done := A.NewNames();
+		FOR i := 0 TO l.len - 1 DO	(* типы функций — до выражений (рекурсия, взаимные ссылки) *)
+			cl := l.Get(i)(Clause);
+			IF cl.kw^ = "function" THEN
+				kind := After(cl.text, ":"); name := HeadName(cl.text);
+				IF (kind # NIL) & (kind^ = "BOOLEAN") THEN fnNames.Add(name); fnKinds.Add(ObvStr.New("2"))
+				ELSE fnNames.Add(name); fnKinds.Add(ObvStr.New("1"))
+				END
+			END
+		END;
+		FOR i := 0 TO l.len - 1 DO Gen(l.Get(i)(Clause)) END;
+		IF ~any THEN RETURN NIL END;
+		RETURN out.Done()
+	END SpecProcs;
+
 	(* --- блоки ---------------------------------------------------------------------------------------- *)
 
 	PROCEDURE BlockText (calls: A.Names; ind: Str; IN tail: ARRAY OF CHAR): Str;
@@ -470,14 +710,23 @@ MODULE ObvMigrate;
 
 	PROCEDURE ContractCalls (c: Ctx; t: S.Token; loop: BOOLEAN);
 	(* предложения аннотации t -> вызовы Formal в c.calls (процедура) или блок на месте t (цикл) *)
-		VAR l: A.List; i: INTEGER; cl: Clause; calls: A.Names; s: Str; b: ObvStr.Builder; kw: Str; ind: Str;
+		VAR l: A.List; i: INTEGER; cl: Clause; calls: A.Names; s: Str; b: ObvStr.Builder; kw: Str; ind: Str; spec: Str;
 	BEGIN
 		INC(nAnn);
 		l := A.NewList(); IF ~Split(t, l) THEN RETURN END;
 		IF loop OR (c = NIL) THEN calls := A.NewNames() ELSE calls := c.calls END;	(* c = NIL: уровень модуля (только инварианты модуля) *)
+		spec := NIL; IF ~loop THEN spec := SpecProcs(l, LineIndent(Off(t))) END;
 		FOR i := 0 TO l.len - 1 DO
 			cl := l.Get(i)(Clause); kw := cl.kw; s := NIL;
-			IF (kw^ = "requires") & ~loop THEN s := ExprCall("Requires", cl)
+			IF (kw^ = "definition") & ~loop & (c # NIL) & (c.pd # NIL) & (fnNames.Index(HeadName(cl.text)^) < 0) THEN
+				(* явное определение функции-помощника (код процедуры): Formal.DefinitionInt/DefinitionBool *)
+				specBound := c.bound; specParams := A.NewNames();
+				b := ObvStr.NewBuilder();
+				IF (c.pd.returnType # NIL) & (Kind0(c.pd.returnType) = 2) THEN b.Add("Formal.DefinitionBool(") ELSE b.Add("Formal.DefinitionInt(") END;
+				b.AddStr(SpecExpr(After(cl.text, "="), cl.line)); b.Char(")"); s := b.Done()
+			ELSIF (kw^ = "function") OR (kw^ = "definition") OR (kw^ = "measure") OR (kw^ = "lemma") OR (kw^ = "lean") THEN
+				IF loop THEN ProblemS(cl.line, "clause has no Formal equivalent here: ", kw) END
+			ELSIF (kw^ = "requires") & ~loop THEN s := ExprCall("Requires", cl)
 			ELSIF (kw^ = "ensures") & ~loop THEN s := ExprCall("Ensures", cl)
 			ELSIF (kw^ = "decreases") OR (kw^ = "variant") THEN s := ExprCall("Decreases", cl)
 			ELSIF (kw^ = "invariant") & loop THEN s := ExprCall("Invariant", cl)
@@ -497,6 +746,7 @@ MODULE ObvMigrate;
 			IF t.col - 1 > ObvStr.Len(LineIndent(Off(t))^) THEN b.Add("  ") END;	(* после DO на той же строке *)
 			ind := b.Done();
 			AddEdit(Off(t), EndOff(t) - Off(t), BlockText(calls, ind, ";"))
+		ELSIF spec # NIL THEN AddEdit(Off(t), EndOff(t) - Off(t), spec)
 		ELSE RemoveComment(t)
 		END
 	END ContractCalls;
@@ -613,7 +863,7 @@ MODULE ObvMigrate;
 		VAR c: Ctx; start, j, d, i, k: INTEGER; name: Str; bodyless: BOOLEAN; b: ObvStr.Builder; ind, s: Str; t: S.Token;
 			save: Ctx; calls: A.Names;
 	BEGIN
-		start := ti; NEW(c); c.calls := A.NewNames(); c.ghosts := A.NewNames(); c.declPos := -1;
+		start := ti; NEW(c); c.calls := A.NewNames(); c.ghosts := A.NewNames(); c.bound := A.NewNames(); c.declPos := -1;
 		c.beginTok := -1; c.noBeginTok := -1; c.procCol := Tok(start).col;
 		j := ti + 1; bodyless := FALSE;
 		IF Kind(j) = S.arrow THEN bodyless := TRUE; INC(j) END;
@@ -645,9 +895,10 @@ MODULE ObvMigrate;
 		IF Kind(ti) = S.end THEN INC(ti) END;
 		IF Kind(ti) = S.ident THEN INC(ti) END;
 		IF (c.ghosts.len > 0) OR (c.calls.len > 0) THEN
-			IF c.ghosts.len > 0 THEN
+			IF (c.ghosts.len > 0) OR (c.bound.len > 0) THEN
 				b := ObvStr.NewBuilder(); IF c.hasVar THEN b.Add("  ") ELSE b.Add("VAR ") END;
 				FOR i := 0 TO c.ghosts.len - 1 DO IF i > 0 THEN b.Add(", ") END; b.AddStr(c.ghosts.Get(i)) END;
+				FOR i := 0 TO c.bound.len - 1 DO IF (i > 0) OR (c.ghosts.len > 0) THEN b.Add(", ") END; b.AddStr(c.bound.Get(i)) END;
 				b.Add(": INTEGER;"); b.Char(0AX); s := LineIndent(c.declPos); b.AddStr(s);
 				(* вставка в начало строки лексемы declPos (отступ строки сохраняется) *)
 				AddEdit(c.declPos, 0, b.Done());
@@ -698,7 +949,7 @@ MODULE ObvMigrate;
 			impTok := ti;
 			i := ti; WHILE (Kind(i) # S.semicolon) & (Kind(i) # S.eof) DO IF IsId(i, "Formal") THEN hasFormal := TRUE END; INC(i) END
 		END;
-		NEW(modCtx); modCtx.calls := A.NewNames(); modCtx.ghosts := A.NewNames(); modCtx.declPos := 0;
+		NEW(modCtx); modCtx.calls := A.NewNames(); modCtx.ghosts := A.NewNames(); modCtx.bound := A.NewNames(); modCtx.declPos := 0;
 		cur := modCtx;
 		Decls(NIL);
 		IF Kind(ti) = S.begin THEN modCtx.beginTok := ti; INC(ti); Stmts(modCtx) ELSE modCtx.beginTok := -1; modCtx.noBeginTok := ti END;
@@ -755,6 +1006,7 @@ MODULE ObvMigrate;
 	BEGIN
 		out := NIL; src := text; problems := ObvStr.NewBuilder(); nProblems := 0; nAnn := 0; edits := A.NewList();
 		policy := A.NewNames(); renN := 0; fresh := 0; ids := A.NewNames();
+		fnNames := A.NewNames(); fnKinds := A.NewNames(); specCtx := FALSE; specBound := A.NewNames(); specParams := A.NewNames();
 		(* начала строк *)
 		nLines := 1; FOR i := 0 TO ObvStr.Len(src^) - 1 DO IF src[i] = 0AX THEN INC(nLines) END END;
 		NEW(lineStart, nLines + 2); lineStart[1] := 0; ln := 1;
@@ -771,24 +1023,34 @@ MODULE ObvMigrate;
 		out := Apply(); status := 0; msgs := ObvStr.New("")
 	END MigrateText;
 
-	PROCEDURE WarnSource* (text: Str; IN path: ARRAY OF CHAR; cp: BOOLEAN);
-	(** этап 2 TASK.md 17: (*@ ... *) в исходнике .obn/.cp (не .def/.ann) — предупреждение «obv: note: L:C: warning: ...»
-		(bin/obv переносит в stderr); вердикты не меняются *)
+	PROCEDURE SourceErr* (text: Str; IN path: ARRAY OF CHAR; cp: BOOLEAN): ObvErrors.Error;
+	(** этап 3 TASK.md 17: (*@ ... *) в исходнике .obn/.cp (не .def/.ann) — ошибка разбора на первом таком комментарии
+		(NIL — нет); вызывающий (verify/check) завершает с кодом 2. Исключение — входы тестов внутреннего формата
+		(флаг --internal-format) *)
 		VAR n, i, k: INTEGER; err: ObvErrors.Error; tk: S.Tokens; t, first: S.Token; b: ObvStr.Builder;
 	BEGIN
 		n := ObvStr.Len(path);
-		IF ~((n > 4) & (ObvStr.Sub(path, n - 4, 4)^ = ".obn") OR (n > 3) & (ObvStr.Sub(path, n - 3, 3)^ = ".cp")) THEN RETURN END;
+		IF ~((n > 4) & (ObvStr.Sub(path, n - 4, 4)^ = ".obn") OR (n > 3) & (ObvStr.Sub(path, n - 3, 3)^ = ".cp")) THEN RETURN NIL END;
 		S.cp := cp; S.Lex(text, 0, tk, err);
-		IF err # NIL THEN RETURN END;
+		IF err # NIL THEN RETURN NIL END;
 		k := 0; first := NIL;
 		FOR i := 0 TO tk.len - 1 DO t := tk.Get(i); IF t.kind = S.annotation THEN INC(k); IF first = NIL THEN first := t END END END;
-		IF k > 0 THEN
-			b := ObvStr.NewBuilder(); b.Int(first.line); b.Char(":"); b.Int(first.col); b.Add(": warning: "); b.Int(k);
-			b.Add(" contract comment(s) (*@ ... *) in a source file: write contracts with Formal (IF Formal.check THEN ... END;");
-			b.Add(" bin/obv migrate-formal); (*@ *) is the internal format of .def stubs and .ann layers (TASK.md 17)");
-			ObvRun.Note(b.Done()^)
-		END
-	END WarnSource;
+		IF k = 0 THEN RETURN NIL END;
+		b := ObvStr.NewBuilder(); b.Int(k);
+		b.Add(" contract comment(s) (*@ ... *) in a source file: write contracts with Formal (IF Formal.check THEN ... END;");
+		b.Add(" convert with bin/obv migrate-formal FILE); (*@ *) is only the internal format of .def stubs and .ann layers (TASK.md 17)");
+		RETURN ObvErrors.New(ObvErrors.parse, b.Done(), first.line, first.col)
+	END SourceErr;
+
+	PROCEDURE SourceError* (text: Str; IN path: ARRAY OF CHAR; cp: BOOLEAN): Str;
+	(** то же текстом «L:C: error: ...» (NIL — нет) *)
+		VAR e: ObvErrors.Error; b: ObvStr.Builder;
+	BEGIN
+		e := SourceErr(text, path, cp);
+		IF e = NIL THEN RETURN NIL END;
+		b := ObvStr.NewBuilder(); b.Int(e.line); b.Char(":"); b.Int(e.col); b.Add(": error: "); b.AddStr(e.msg);
+		RETURN b.Done()
+	END SourceError;
 
 	PROCEDURE GetPar (): Str;
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; b: ObvStr.Builder;

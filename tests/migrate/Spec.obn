@@ -1,0 +1,41 @@
+MODULE Spec;
+(* Migration fixture (TASK.md 17, stage 3): recursive specification function with
+   ITE and a measure, a quantified definition, a lemma, EXISTS and a FORALL in a
+   negative position. *)
+
+(*@ function: SumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER
+    definition: SumR(a, i) = ITE((i < 0) OR (i >= LEN(a)), 0, a[i] + SumR(a, i + 1))
+    measure: SumR(a, i) = LEN(a) - i
+    function: AllPos(a: ARRAY OF INTEGER): BOOLEAN
+    definition: AllPos(a) = FORALL k: (0 <= k) & (k < LEN(a)) -> (a[k] > 0)
+    lemma: Shift(i, j: INTEGER): (0 <= i) & (i <= j) -> (FORALL k: (j <= k) -> (i <= k)) *)
+
+PROCEDURE Sum*(a: ARRAY OF INTEGER): INTEGER;
+(*@ ensures: result = SumR(a, 0) *)
+VAR i, s: INTEGER;
+BEGIN
+  s := 0; i := LEN(a);
+  WHILE i > 0 DO
+    (*@ decreases: i
+        invariant: (0 <= i) & (i <= LEN(a)) & (s + SumR(a, i) = SumR(a, 0)) *)
+    i := i - 1; s := s + a[i]
+  END
+  RETURN s
+END Sum;
+
+PROCEDURE Find*(a: ARRAY OF INTEGER; x: INTEGER): BOOLEAN;
+(*@ ensures: result = (EXISTS k: (0 <= k) & (k < LEN(a)) -> (a[k] = x))
+    ensures: ~(FORALL k: (0 <= k) & (k < LEN(a)) -> (a[k] # x)) -> result *)
+VAR i: INTEGER; r: BOOLEAN;
+BEGIN
+  r := FALSE; i := 0;
+  WHILE (i < LEN(a)) & ~r DO
+    (*@ decreases: LEN(a) - i
+        invariant: (0 <= i) & (i <= LEN(a)) & (r -> (i > 0) & (a[i - 1] = x))
+        invariant: ~r -> (FORALL k: (0 <= k) & (k < i) -> (a[k] # x)) *)
+    r := a[i] = x; i := i + 1
+  END
+  RETURN r
+END Find;
+
+END Spec.

@@ -2,6 +2,8 @@
 # Миграция контрактов (*@ *) -> Formal со сверкой вердиктов (TASK.md 17, этап 1).
 #
 #   scripts/migrate_formal.sh [--apply] FILE...
+#   scripts/migrate_formal.sh --since REV FILE...   # ручная миграция (TASK.md 17, этап 3): FILE уже переписан на Formal,
+#                                                  # «до» — его версия в git REV; сравнение то же (вердикты, OBNC)
 #
 # Для каждого FILE (.obn/.cp): bin/obv verify до миграции, bin/obv migrate-formal на месте, verify после;
 # сравниваются код выхода и мультимножество (proc, status, label) обязательств (строки и столбцы не сравниваются:
@@ -20,6 +22,7 @@ if [ -f "$HOME/.local/include/gc.h" ]; then
 	export CFLAGS="${CFLAGS:-} -I$HOME/.local/include" LDFLAGS="${LDFLAGS:-} -L$HOME/.local/lib -Wl,-rpath,$HOME/.local/lib"
 fi
 apply=0; [ "${1:-}" = --apply ] && { apply=1; shift; }
+since=""; [ "${1:-}" = --since ] && { since="$2"; shift 2; }
 T="$(mktemp -d "${TMPDIR:-/tmp}/obv-migr.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 fail=0
 
@@ -54,10 +57,18 @@ for f in "$@"; do
 	rel="${f#$ROOT/}"
 	m="$(dirname "$f")/.mig_$(basename "$f")"
 	fl="$(flags_of "$f")"
-	"$OBV" verify "$f" $fl >"$T/before.json" 2>/dev/null; echo "exit=$?" >>"$T/before.json"
+	if [ -n "$since" ]; then	# до — версия REV рядом (те же каталог и --src-root), после — рабочая копия
+		o="$(dirname "$f")/.orig_$(basename "$f")"
+		git -C "$ROOT" show "$since:$rel" >"$o" 2>/dev/null || { echo "DIFF $rel (no $rel in $since)"; fail=1; rm -f "$o"; continue; }
+		"$OBV" verify "$o" $fl --internal-format >"$T/before.json" 2>/dev/null; echo "exit=$?" >>"$T/before.json"
+		ob=1; case "$f" in *.obn) obnc_ok "$o" && ob=0;; esac
+		rm -f "$o"; cp "$f" "$m"; mrc=0; : >"$T/migr.log"
+	else
+	"$OBV" verify "$f" $fl --internal-format >"$T/before.json" 2>/dev/null; echo "exit=$?" >>"$T/before.json"
 	ob=1; case "$f" in *.obn) obnc_ok "$f" && ob=0;; esac
 	cp "$f" "$m"
 	"$OBV" migrate-formal "$m" >"$T/migr.log" 2>&1; mrc=$?
+	fi
 	if [ $mrc -ne 0 ]; then
 		if grep -q '^unchanged' "$T/migr.log"; then echo "NONE $rel"
 		else echo "SKIP $rel ($(grep '^  ' "$T/migr.log" | sed 's/^ *//' | paste -sd ';' | cut -c1-400))"

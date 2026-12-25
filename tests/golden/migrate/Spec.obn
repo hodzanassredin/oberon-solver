@@ -1,0 +1,64 @@
+MODULE Spec; IMPORT Formal;
+(* Migration fixture (TASK.md 17, stage 3): recursive specification function with
+   ITE and a measure, a quantified definition, a lemma, EXISTS and a FORALL in a
+   negative position. *)
+
+PROCEDURE SumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(LEN(a) - i) END
+  RETURN Formal.IteInt((i < 0) OR (i >= LEN(a)), 0, a[i] + SumR(a, i + 1))
+END SumR;
+
+PROCEDURE AllPos(a: ARRAY OF INTEGER): BOOLEAN;
+  VAR k: INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN Formal.AllInt(k, Formal.Implies((0 <= k) & (k < LEN(a)), a[k] > 0))
+END AllPos;
+
+PROCEDURE Shift(i, j: INTEGER);
+  VAR k: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies((0 <= i) & (i <= j), Formal.AllInt(k, Formal.Implies(j <= k, i <= k))))
+  END
+END Shift;
+
+PROCEDURE Sum*(a: ARRAY OF INTEGER): INTEGER;
+VAR i, s: INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Ensures(Formal.ResultInt() = SumR(a, 0)) END;
+  s := 0; i := LEN(a);
+  WHILE i > 0 DO
+    IF Formal.check THEN
+      Formal.Decreases(i);
+      Formal.Invariant((0 <= i) & (i <= LEN(a)) & (s + SumR(a, i) = SumR(a, 0)))
+    END;
+    i := i - 1; s := s + a[i]
+  END
+  RETURN s
+END Sum;
+
+PROCEDURE Find*(a: ARRAY OF INTEGER; x: INTEGER): BOOLEAN;
+VAR i: INTEGER; r: BOOLEAN;
+  qk1, k: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk1 := Formal.AnyInt();
+    Formal.Ensures(Formal.ResultBool() = Formal.ExistsInt(k, Formal.Implies((0 <= k) & (k < LEN(a)), a[k] = x)));
+    Formal.Ensures(Formal.Implies(~Formal.AllInt(k, Formal.Implies((0 <= k) & (k < LEN(a)), a[k] # x)), Formal.ResultBool()))
+  END;
+  r := FALSE; i := 0;
+  WHILE (i < LEN(a)) & ~r DO
+    IF Formal.check THEN
+      Formal.Decreases(LEN(a) - i);
+      Formal.Invariant((0 <= i) & (i <= LEN(a)) & Formal.Implies(r, (i > 0) & (a[i - 1] = x)));
+      Formal.Invariant(Formal.Implies(~r, Formal.Implies((0 <= qk1) & (qk1 < i), a[qk1] # x)))
+    END;
+    r := a[i] = x; i := i + 1
+  END
+  RETURN r
+END Find;
+
+END Spec.
