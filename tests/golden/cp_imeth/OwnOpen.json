@@ -1,0 +1,200 @@
+{
+ "file": "tests/cp_imeth/OwnOpen.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "R_Hook",
+   "status": "proved",
+   "line": 15,
+   "col": 2,
+   "label": "global invariant #1 (exit of R_Hook)"
+  },
+  {
+   "proc": "R_Ext",
+   "status": "proved",
+   "line": 17,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "R_Ext",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "global invariant #1 (exit of R_Ext)"
+  },
+  {
+   "proc": "S_Get",
+   "status": "proved",
+   "line": 22,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "S_Get",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "global invariant #1 (exit of S_Get)"
+  },
+  {
+   "proc": "S_Hook",
+   "status": "proved",
+   "line": 27,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "S_Hook",
+   "status": "proved",
+   "line": 29,
+   "col": 9,
+   "label": "global invariant #1 (call of R_Hook)"
+  },
+  {
+   "proc": "S_Hook",
+   "status": "proved",
+   "line": 27,
+   "col": 2,
+   "label": "global invariant #1 (exit of S_Hook)"
+  },
+  {
+   "proc": "S_Hook",
+   "status": "proved",
+   "line": 27,
+   "col": 2,
+   "label": "global invariant #1 (exit of S_Hook)"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 36,
+   "col": 9,
+   "label": "global invariant #1 (call of R_Get_Contract)"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 36,
+   "col": 9,
+   "label": "precondition #1 of R_Get_Contract"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 36,
+   "col": 19,
+   "label": "global invariant #1 (call of R_Hook_Contract)"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 36,
+   "col": 19,
+   "label": "precondition #1 of R_Hook_Contract"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "global invariant #1 (call of R_Ext_Contract)"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "precondition #1 of R_Ext_Contract"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 37,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "global invariant #1 (exit of Use)"
+  },
+  {
+   "proc": "FrameBad",
+   "status": "proved",
+   "line": 44,
+   "col": 12,
+   "label": "global invariant #1 (call of R_Hook_Contract)"
+  },
+  {
+   "proc": "FrameBad",
+   "status": "proved",
+   "line": 44,
+   "col": 12,
+   "label": "precondition #1 of R_Hook_Contract"
+  },
+  {
+   "proc": "FrameBad",
+   "status": "failed",
+   "line": 44,
+   "col": 19,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "FrameBad",
+   "status": "proved",
+   "line": 41,
+   "col": 2,
+   "label": "global invariant #1 (exit of FrameBad)"
+  },
+  {
+   "proc": "NilBad",
+   "status": "proved",
+   "line": 50,
+   "col": 11,
+   "label": "global invariant #1 (call of R_Get_Contract)"
+  },
+  {
+   "proc": "NilBad",
+   "status": "failed",
+   "line": 50,
+   "col": 11,
+   "label": "precondition #1 of R_Get_Contract"
+  },
+  {
+   "proc": "NilBad",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "global invariant #1 (exit of NilBad)"
+  },
+  {
+   "proc": "InvBad",
+   "status": "failed",
+   "line": 56,
+   "col": 13,
+   "label": "global invariant #1 (call of R_Hook_Contract)"
+  },
+  {
+   "proc": "InvBad",
+   "status": "proved",
+   "line": 56,
+   "col": 13,
+   "label": "precondition #1 of R_Hook_Contract"
+  },
+  {
+   "proc": "InvBad",
+   "status": "proved",
+   "line": 53,
+   "col": 2,
+   "label": "global invariant #1 (exit of InvBad)"
+  }
+ ],
+ "errors": []
+}
+1

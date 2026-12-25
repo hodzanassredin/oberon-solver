@@ -1,0 +1,39 @@
+{
+ "file": "tests/cp_imeth/xmod/ChainClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Second",
+   "status": "proved",
+   "line": 10,
+   "col": 11,
+   "label": "precondition #1 of L.Node_Next"
+  },
+  {
+   "proc": "Second",
+   "status": "failed",
+   "line": 10,
+   "col": 18,
+   "label": "precondition #1 of L.Node_Val"
+  },
+  {
+   "proc": "Own",
+   "status": "proved",
+   "line": 17,
+   "col": 19,
+   "label": "precondition #1 of L.Node_Val"
+  },
+  {
+   "proc": "Own",
+   "status": "proved",
+   "line": 16,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+1

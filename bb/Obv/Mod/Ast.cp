@@ -108,6 +108,7 @@ MODULE ObvAst;
 			renameMap*: ANYPTR;	(** M3: ObvMap имя -> внутреннее имя (rename_map) *)
 			dynSpec*: BOOLEAN;	(** CP: T_M_Contract — спецификация динамически связанного метода T.M (тела нет; ObvCpLower.LinkContracts) *)
 			autoSpec*: BOOLEAN;	(** dynSpec, скопированная из контракта самого открытого метода T_M *)
+			havocSpec*: BOOLEAN;	(** dynSpec без предложений: открытый метод без контракта, вызов — неизвестный код *)
 			refines*: Str	(** CP: переопределение — имя спецификации T_M_Contract, которую оно должно уточнять *)
 		END;
 

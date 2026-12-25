@@ -200,14 +200,34 @@
    "line": 43,
    "col": 18,
    "label": "ASSERT"
-  }
- ],
- "skipped": [
+  },
   {
    "proc": "GetOpen",
-   "status": "skipped",
+   "status": "proved",
    "line": 50,
-   "reason": "method calls and imported function calls are not supported in the Phase-1 prototype"
+   "col": 9,
+   "label": "precondition #1 of Base_Get_Contract"
+  },
+  {
+   "proc": "GetOpen",
+   "status": "proved",
+   "line": 50,
+   "col": 17,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "GetOpen",
+   "status": "proved",
+   "line": 50,
+   "col": 9,
+   "label": "precondition #1 of Base_Get_Contract"
+  },
+  {
+   "proc": "GetOpen",
+   "status": "failed",
+   "line": 50,
+   "col": 17,
+   "label": "ASSERT"
   }
  ],
  "errors": []

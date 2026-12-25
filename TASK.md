@@ -577,6 +577,13 @@ Oberon-07 + ASSERT/комментарии
           HookClient 7/7 с заглушками и 7 FAIL без инварианта, HookClientBad 2 FAIL), раздел ворот `exported-invariant`.
           Замер на `active_bb` (копии `Os`, `ActorVOs` с `ModuleInvTrusted`, 18 клиентов): FAIL 431 → 375, FAIL на
           строках с `Os.hook`/`VOs.hook` 40 → 2 (оба — не крючок).
+          Этап 6: открытые методы своего модуля без контракта (ABSTRACT/EMPTY/EXTENSIBLE) — спецификация без
+          предложений (`ObvCpLower.LinkContracts`, `havocSpec`): вызов — неизвестный код (полная рамка, инвариант модуля),
+          а не пропуск процедуры; цепочки `f().M` на импортных типах (`c.ThisModel().NewReader(NIL)`,
+          `ObvSema.ResolveImportedMethods`). `tests/cp_imeth/OwnOpen.cp` (3 FAIL), `xmod/ChainClient` (FAIL приёмника на
+          результате без контракта). Выборка 30 модулей `active_bb` с пропусками «method calls» (`--safety`, бюджеты
+          прогона): пропусков «method calls» 99 → 0 (всего пропусков 379 → 381: больше процедур доходит до бюджета модуля,
+          31 → 104, и до «argument type» анонимных указателей, 86 → 97); обязательств доказано 2990 → 3002, FAIL 550 → 622.
           Осталось: подтипизация своих переопределений импортных методов; `F.DefaultModifies`; `&T` (дробные права);
           письма с указателями в модели акторов (`Tell` с `F.Give`; рантайм `ActorV`); политика в самих `Os`/`ActorVOs`
           `active_bb` (сейчас — только копии в тестах).

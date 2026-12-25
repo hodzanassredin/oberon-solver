@@ -2193,6 +2193,19 @@ MODULE ObvSema;
 		RETURN NIL
 	END MethodOf;
 
+	PROCEDURE^ (im: IMeth) E (e: A.Expr): A.Expr, NEW;
+
+	PROCEDURE (im: IMeth) CallRet (c: A.CallExpr): T.Type, NEW;
+	(* тип результата вызова процедуры по имени (своей или импортной, в том числе псевдопроцедуры метода L.T_M) *)
+		VAR x: ANYPTR;
+	BEGIN
+		IF ~(c.callee IS A.Ident) THEN RETURN NIL END;
+		x := im.imported.Get(c.callee(A.Ident).name^);
+		IF x = NIL THEN x := im.procs.Get(c.callee(A.Ident).name^) END;
+		IF (x # NIL) & (x IS C.ProcInfo) THEN RETURN x(C.ProcInfo).ret END;
+		RETURN NIL
+	END CallRet;
+
 	PROCEDURE (im: IMeth) Target (callee: A.Expr; OUT recv: A.Expr): Str, NEW;
 	(* x.M (привязка по статическому типу x) или x.M^ (вызов базового метода: от базы записи x) *)
 		VAR f: A.Field; t: T.Type; super: BOOLEAN; qn: Str; pi: C.ProcInfo; prm: T.Param; req: A.Expr; nl: A.NilLit;
@@ -2202,7 +2215,10 @@ MODULE ObvSema;
 		IF callee IS A.Deref THEN callee := callee(A.Deref).base; super := TRUE END;
 		IF ~(callee IS A.Field) THEN RETURN NIL END;
 		f := callee(A.Field);
-		t := DesignatorType(im.mi, im.p, f.base); IF ~Ok() THEN T.Reset(); RETURN NIL END;
+		IF f.base IS A.CallExpr THEN	(* f().M: приёмник — результат вызова (c.ThisModel().NewReader) *)
+			f.base := im.E(f.base); t := im.CallRet(f.base(A.CallExpr))
+		ELSE t := DesignatorType(im.mi, im.p, f.base); IF ~Ok() THEN T.Reset(); RETURN NIL END
+		END;
 		IF (t # NIL) & (t IS T.Pointer) THEN t := t(T.Pointer).target END;
 		IF (t = NIL) OR ~(t IS T.Record) THEN RETURN NIL END;
 		IF super THEN t := t(T.Record).base; IF t = NIL THEN RETURN NIL END END;

@@ -131,6 +131,38 @@ proc Mem_CasRef [exported] [entry]
   writes: heap
   assert 163:13 precondition
   assert 167:3 check
+proc Store_Put_Contract [imported]
+  param s: Store
+  param data: ARRAY OF BYTE
+  param len: INTEGER
+  param VAR id: ARRAY 32 OF BYTE
+  param VAR res: INTEGER
+  requires: (s # NIL)
+proc Store_Get_Contract [imported]
+  param s: Store
+  param id: ARRAY 32 OF BYTE
+  param VAR b: Block
+  param VAR res: INTEGER
+  requires: (s # NIL)
+proc Store_Has_Contract [imported]
+  param s: Store
+  param id: ARRAY 32 OF BYTE
+  result: BOOLEAN
+  requires: (s # NIL)
+proc Store_GetRef_Contract [imported]
+  param s: Store
+  param name: ARRAY OF CHAR
+  param VAR id: ARRAY 32 OF BYTE
+  param VAR res: INTEGER
+  requires: (s # NIL)
+proc Store_CasRef_Contract [imported]
+  param s: Store
+  param name: ARRAY OF CHAR
+  param old: ARRAY 32 OF BYTE
+  param new: ARRAY 32 OF BYTE
+  param VAR res: INTEGER
+  result: BOOLEAN
+  requires: (s # NIL)
 proc CasHash.Of [imported]
   param data: ARRAY OF BYTE
   param beg: INTEGER

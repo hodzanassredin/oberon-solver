@@ -3,7 +3,7 @@
  "flags": [
   "--dialect=cp"
  ],
- "exit": 4,
+ "exit": 0,
  "obligations": [
   {
    "proc": "SysClock_Now",
@@ -18,6 +18,27 @@
    "line": 16,
    "col": 3,
    "label": "global invariant #1 (exit of SysClock_Now)"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 21,
+   "col": 15,
+   "label": "global invariant #1 (call of Clock_Now_Contract)"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 21,
+   "col": 15,
+   "label": "precondition #1 of Clock_Now_Contract"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "global invariant #1 (exit of Now)"
   },
   {
    "proc": "SetClock",
@@ -48,14 +69,6 @@
    "label": "global invariant #1 (module body)"
   }
  ],
- "skipped": [
-  {
-   "proc": "Now",
-   "status": "skipped",
-   "line": 21,
-   "reason": "method calls and imported function calls are not supported in the Phase-1 prototype"
-  }
- ],
  "errors": []
 }
-4
+0

@@ -1,5 +1,5 @@
   C_Set
     FAIL    examples/cp/MethodBind.cp:20:12  INTEGER overflow
   GetOpen
-    UNKNOWN examples/cp/MethodBind.cp:50:17  ASSERT may fail
-Total: 18 proved, 1 failed, 1 unknown
+    FAIL    examples/cp/MethodBind.cp:50:17  ASSERT may fail
+Total: 18 proved, 2 failed, 0 unknown

@@ -55,3 +55,7 @@ proc GetOpen [exported] [entry]
   modifies: 
   writes: heap
   assert 50:17 check
+proc Base_Get_Contract [imported]
+  param b: Base
+  result: INTEGER
+  requires: (b # NIL)

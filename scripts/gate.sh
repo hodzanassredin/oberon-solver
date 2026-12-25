@@ -606,6 +606,23 @@ done
 # тип модуля, который клиент не импортирует (поле MethHold.Holder.c: MethLib.Counter)
 [ "$(grep -c '"status": "failed"' "$T/im-MethHoldClient.json")" = 1 ] || bad "imported-methods: MethHoldClient: FAIL count != 1"
 grep -A4 '"proc": "Bad"' "$T/im-MethHoldClient.json" | grep -q '"status": "failed"' || bad "imported-methods: MethHoldClient.Bad not FAIL"
+# цепочка f().M на импортном типе (TASK.md 13.10, этап 6): не пропуск, FAIL приёмника на результате без контракта
+"$OBV" stubgen tests/cp_imeth/xmod "$T/im-stubs" ChainLib 2>/dev/null
+cmp -s "$G/cp_imeth/ChainLib.def" "$T/im-stubs/ChainLib.def" || bad "imported-methods: stubgen ChainLib.def differs"
+"$OBV" verify tests/cp_imeth/xmod/ChainClient.cp --stubs "$T/im-stubs" >"$T/im-ChainClient.json" 2>/dev/null; echo "$?" >>"$T/im-ChainClient.json"
+cmp -s "$G/cp_imeth/ChainClient.json" "$T/im-ChainClient.json" || bad "imported-methods: verify ChainClient.cp --stubs differs"
+grep -q '"skipped"' "$T/im-ChainClient.json" && bad "imported-methods: ChainClient has skipped procedures"
+grep -B4 '"label": "precondition #1 of L.Node_Val"' "$T/im-ChainClient.json" | grep -A2 '"proc": "Second"' | grep -q '"status": "failed"' \
+	|| bad "imported-methods: ChainClient.Second (n.Next().Val()) not FAIL"
+# открытые методы своего модуля без контракта: неизвестный вызов, не пропуск
+"$OBV" verify tests/cp_imeth/OwnOpen.cp >"$T/im-OwnOpen.json" 2>/dev/null; echo "$?" >>"$T/im-OwnOpen.json"
+cmp -s "$G/cp_imeth/OwnOpen.json" "$T/im-OwnOpen.json" || bad "imported-methods: verify OwnOpen.cp differs"
+grep -q '"skipped"' "$T/im-OwnOpen.json" && bad "imported-methods: OwnOpen has skipped procedures"
+for p in FrameBad NilBad InvBad; do
+	grep -A4 "\"proc\": \"$p\"" "$T/im-OwnOpen.json" | grep -q '"status": "failed"' || bad "imported-methods: OwnOpen.$p not FAIL"
+done
+[ "$(grep -c '"status": "failed"' "$T/im-OwnOpen.json")" = 3 ] || bad "imported-methods: OwnOpen: FAIL count != 3"
+"$OBV" verify tests/cp_imeth/OwnOpen.cp --safety 2>&1 | grep -q "^Total: .* 3 failed, 0 unknown" || bad "imported-methods: OwnOpen --safety FAIL count != 3"
 echo "done"
 
 # --- диапазоны через Formal (TASK.md 13.11, formal-module.md раздел 16) ------------------------------------

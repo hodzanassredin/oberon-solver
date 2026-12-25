@@ -1,0 +1,11 @@
+DEFINITION ChainLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb ChainLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ method: closed Node_Next *)
+  (*@ method: closed Node_Val *)
+  TYPE
+    Node = POINTER TO RECORD v- : INTEGER ; END;
+  PROCEDURE Node_Next ( n : Node ) : Node;
+  PROCEDURE Node_Val ( n : Node ) : INTEGER;
+    (* ChainLib.cp:16: Formal.Ensures (Node_Val) *)
+    (*@ ensures: (result = n.v) *)
+END ChainLib.

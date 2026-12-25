@@ -32,6 +32,7 @@ MODULE ObvCpLower;
 			names, types, kinds, aliases: A.Names;
 			byKey: ObvMap.Map;	(* "R.M" (R — запись типа приёмника, RecName) -> индекс в names *)
 			specs: ObvMap.Map;	(* "T_M_Contract" -> A.ProcDecl (dynSpec): спецификации методов *)
+			havoc: ObvMap.Map;	(* "T_M_Contract" -> A.ProcDecl (dynSpec без предложений): открытый метод без спецификации (LinkContracts) *)
 			m: A.Module;
 			scope: Scope	(* объявления обрабатываемой процедуры и объемлющих (статический тип получателя) *)
 		END;
@@ -632,6 +633,12 @@ MODULE ObvCpLower;
 	PROCEDURE^ (ms: Methods) SpecFrom (rn, mname: Str; fromBase: BOOLEAN): Str, NEW;
 	PROCEDURE^ FindProc (m: A.Module; IN name: ARRAY OF CHAR): A.ProcDecl;
 
+	PROCEDURE SpecName (t, m: Str): Str;
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.AddStr(t); b.Char("_"); b.AddStr(m); b.Add("_Contract"); RETURN b.Done()
+	END SpecName;
+
 	PROCEDURE (ms: Methods) Target (callee: A.Expr; OUT base: A.Expr): Str, NEW;
 	(* x.M — привязка по статическому типу получателя (ADR 0012 п. 36): S — запись этого модуля, к которой
 		приводится тип x; от S вверх по базам этого модуля — первый тип T, где объявлен M; если M там "new"
@@ -663,6 +670,9 @@ MODULE ObvCpLower;
 				END;
 				IF ms.kinds.Get(k)^ = "open" THEN	(* динамическая привязка: вызов по спецификации T_M_Contract, если есть *)
 					b := ObvStr.NewBuilder(); b.AddStr(ms.SpecFrom(rn, f.name, FALSE));
+					IF (b.len = 0) & ms.havoc.Has(SpecName(ms.types.Get(k), f.name)^) THEN	(* спецификации нет: неизвестный вызов *)
+						b.AddStr(SpecName(ms.types.Get(k), f.name))
+					END;
 					IF b.len = 0 THEN RETURN NIL END;
 					base := f.base; RETURN b.Done()
 				END;
@@ -677,11 +687,6 @@ MODULE ObvCpLower;
 		RETURN NIL
 	END Target;
 
-	PROCEDURE SpecName (t, m: Str): Str;
-		VAR b: ObvStr.Builder;
-	BEGIN
-		b := ObvStr.NewBuilder(); b.AddStr(t); b.Char("_"); b.AddStr(m); b.Add("_Contract"); RETURN b.Done()
-	END SpecName;
 
 	PROCEDURE (ms: Methods) SpecFrom (rn, mname: Str; fromBase: BOOLEAN): Str, NEW;
 	(* ближайшая спецификация T_M_Contract метода mname: от записи rn (fromBase — от её базы) вверх по базам этого модуля *)
@@ -788,7 +793,7 @@ MODULE ObvCpLower;
 	BEGIN
 		NEW(ms); ms.names := names; ms.types := types; ms.kinds := kinds; ms.aliases := m.importAliases; ms.m := m; ms.scope := NIL;
 		IF ms.aliases = NIL THEN ms.aliases := A.NewNames() END;
-		ms.byKey := ObvMap.New(); ms.specs := ObvMap.New();
+		ms.byKey := ObvMap.New(); ms.specs := ObvMap.New(); ms.havoc := ObvMap.New();
 		FOR i := 0 TO names.len - 1 DO
 			rn := ms.RecName(NameT(types.Get(i)), 0);
 			IF rn # NIL THEN
@@ -796,7 +801,8 @@ MODULE ObvCpLower;
 			END
 		END;
 		FOR i := 0 TO m.procs.len - 1 DO
-			pd := m.procs.Get(i)(A.ProcDecl); IF pd.dynSpec THEN ms.specs.Put(pd.name^, pd) END
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF pd.dynSpec & pd.havocSpec THEN ms.havoc.Put(pd.name^, pd) ELSIF pd.dynSpec THEN ms.specs.Put(pd.name^, pd) END
 		END;
 		RETURN ms
 	END NewMethods;
@@ -825,12 +831,15 @@ MODULE ObvCpLower;
 		l := A.NewList(); l.Add(A.NewAnnotation(b.Done(), pd.line, pd.col)); l.AddAll(pd.annotations); pd.annotations := l
 	END RecvNotNil;
 
-	PROCEDURE LinkContracts* (m: A.Module; names, types, kinds: A.Names; OUT msg: Str; OUT line, col: INTEGER);
+	PROCEDURE LinkContracts* (m: A.Module; names, types, kinds: A.Names; absHeads: A.List; OUT msg: Str; OUT line, col: INTEGER);
 	(** Контракты динамически связанных методов (docs/discussion/formal-module.md, раздел 11). Спецификация метода T.M —
 		процедура T_M_Contract (dynSpec): из Formal.Contract (ObvFormal) или копия requires/ensures самого открытого
 		(EMPTY/EXTENSIBLE) метода T_M, если явной нет. Вызов x.M с открытой привязкой — вызов спецификации ближайшего
 		предка (ResolveMethods). Каждое переопределение U_M получает refines — ближайшую спецификацию выше U (или
-		явную U_M_Contract): ObvVc доказывает поведенческую подтипизацию. *)
+		явную U_M_Contract): ObvVc доказывает поведенческую подтипизацию. Открытый метод без контракта (ни явного, ни в
+		теле EMPTY/EXTENSIBLE, ABSTRACT — заголовок из absHeads) получает спецификацию без предложений (havocSpec, только
+		приёмник # NIL): вызов x.M без спецификации у предков — неизвестный вызов (вся рамка, инвариант модуля до и
+		после, как у dynSpec), а не пропуск процедуры; для refines она не считается. *)
 		VAR ms: Methods; i, k: INTEGER; pd, cp: A.ProcDecl; tm, sn, rn, t: Str; b: ObvStr.Builder; l: A.List; found: BOOLEAN;
 	BEGIN
 		msg := NIL; line := 0; col := 0;
@@ -867,6 +876,22 @@ MODULE ObvCpLower;
 						cp.nested := A.NewList(); cp.annotations := l; cp.dynSpec := TRUE; cp.autoSpec := TRUE;
 						RecvNotNil(cp); m.procs.Add(cp); ms.specs.Put(sn^, cp)
 					END
+				END
+			END
+		END;
+		FOR k := 0 TO names.len - 1 DO	(* открытый метод без контракта: спецификация без предложений *)
+			IF kinds.Get(k)^ = "open" THEN
+				sn := SpecName(types.Get(k), names.Get(k));
+				b := ObvStr.NewBuilder(); b.AddStr(types.Get(k)); b.Char("_"); b.AddStr(names.Get(k)); tm := b.Done();
+				pd := FindProc(m, tm^);
+				IF (pd = NIL) & (absHeads # NIL) THEN
+					FOR i := 0 TO absHeads.len - 1 DO IF absHeads.Get(i)(A.ProcDecl).name^ = tm^ THEN pd := absHeads.Get(i)(A.ProcDecl) END END
+				END;
+				IF ~ms.specs.Has(sn^) & ~ms.havoc.Has(sn^) & (pd # NIL) THEN
+					NEW(cp); A.SetPos(cp, pd.line, pd.col); cp.name := sn; cp.params := pd.params; cp.returnType := pd.returnType;
+					cp.consts := A.NewList(); cp.types := A.NewList(); cp.vars := A.NewList(); cp.body := A.NewList();
+					cp.nested := A.NewList(); cp.annotations := A.NewList(); cp.dynSpec := TRUE; cp.autoSpec := TRUE; cp.havocSpec := TRUE;
+					RecvNotNil(cp); m.procs.Add(cp); ms.havoc.Put(sn^, cp)
 				END
 			END
 		END;

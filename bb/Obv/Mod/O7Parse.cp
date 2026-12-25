@@ -32,6 +32,7 @@ MODULE ObvO7Parse;
 			aliases, mapAlias, mapReal: A.Names;
 			leftover: A.List;
 			methNames, methTypes, methKinds: A.Names;	(* --dialect cp: методы модуля (имя, тип приёмника) *)
+			absHeads: A.List;	(* --dialect cp: заголовки ABSTRACT-методов (ObvCpLower.LinkContracts: спецификация без контракта) *)
 			skipProc: BOOLEAN;
 			sysAlias: Str;	(* --dialect cp: IMPORT S := SYSTEM — S *)	(* --dialect cp: ABSTRACT или опережающее объявление — не в модуль *)
 			err: ObvErrors.Error
@@ -45,7 +46,7 @@ MODULE ObvO7Parse;
 		NEW(p); p.toks := toks; p.i := 0; p.spec := spec; p.interface := interface; p.isDef := FALSE;
 		p.aliases := A.NewNames(); p.mapAlias := A.NewNames(); p.mapReal := A.NewNames();
 		p.leftover := A.NewList(); p.err := NIL;
-		p.methNames := A.NewNames(); p.methTypes := A.NewNames(); p.methKinds := A.NewNames(); p.skipProc := FALSE; p.sysAlias := NIL;
+		p.methNames := A.NewNames(); p.methTypes := A.NewNames(); p.methKinds := A.NewNames(); p.absHeads := A.NewList(); p.skipProc := FALSE; p.sysAlias := NIL;
 		RETURN p
 	END NewParser;
 
@@ -1232,6 +1233,7 @@ MODULE ObvO7Parse;
 		END;
 		IF fwd OR abstract OR (attr # NIL) & (attr.s^ = "EMPTY") THEN
 			p.skipProc := fwd OR abstract;
+			IF abstract & ~fwd & (recv # NIL) THEN p.absHeads.Add(pr) END;
 			RETURN pr
 		END;
 		IF p.interface THEN
@@ -1438,7 +1440,7 @@ MODULE ObvO7Parse;
 			ObvFormal.Finish(m); IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
 		END;
 		IF cpDialect & p.Ok() THEN
-			ObvCpLower.LinkContracts(m, p.methNames, p.methTypes, p.methKinds, msg, line, col);
+			ObvCpLower.LinkContracts(m, p.methNames, p.methTypes, p.methKinds, p.absHeads, msg, line, col);
 			IF msg # NIL THEN p.FailS(msg^, line, col) END
 		END;
 		IF cpDialect & p.Ok() THEN ObvCpLower.LowerCom(m); ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
