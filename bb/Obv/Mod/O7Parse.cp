@@ -905,7 +905,7 @@ MODULE ObvO7Parse;
 		выражения, их повторное вычисление равносильно (вызовы функций в охранах
 		проверяет Sema так же, как в любом WHILE). *)
 		VAR s: A.While; t: Token; ifs: A.If; br: A.IfBranch; starts: POINTER TO ARRAY OF INTEGER;
-			n, i, save: INTEGER; nst: POINTER TO ARRAY OF INTEGER; cond: A.Expr;
+			n, i, save: INTEGER; nst: POINTER TO ARRAY OF INTEGER; cond: A.Expr; nb: A.List;
 	BEGIN
 		t := p.Expect(S.while); NEW(s); A.SetPos(s, t.line, t.col);
 		NEW(starts, 4); n := 0;
@@ -932,7 +932,15 @@ MODULE ObvO7Parse;
 				END;
 				p.i := save
 			END;
-			s.body := A.NewList(); s.body.Add(ifs)
+			s.body := A.NewList();
+			(* блоки Formal в начале первой ветви — голова цикла (Invariant/Decreases), до IF *)
+			br := ifs.branches.Get(0)(A.IfBranch);
+			IF p.mapAlias # NIL THEN ObvFormal.SetImports(p.mapAlias, p.mapReal) END;
+			WHILE (br.body.len > 0) & ObvFormal.IsBlock(br.body.Get(0)) DO
+				s.body.Add(br.body.Get(0)); cond := NIL;
+				nb := A.NewList(); FOR i := 1 TO br.body.len - 1 DO nb.Add(br.body.Get(i)) END; br.body := nb
+			END;
+			s.body.Add(ifs)
 		ELSE p.Need(S.end)
 		END;
 		RETURN s
@@ -1135,7 +1143,7 @@ MODULE ObvO7Parse;
 			names := A.NewList();
 			REPEAT
 				n := p.ExpectIdent(); NEW(v); v.name := n.s; A.SetPos(v, n.line, n.col);
-				v.exported := p.Accept(S.times); v.writable := v.exported;
+				v.exported := p.Accept(S.times); v.writable := v.exported & cpDialect;	(* Oberon-07: экспорт переменной — только для чтения *)
 				IF cpDialect & ~v.exported THEN v.exported := p.Accept(S.minus) END;	(* CP: экспорт только для чтения *)
 				names.Add(v)
 			UNTIL ~p.Ok() OR ~p.Accept(S.comma);

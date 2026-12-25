@@ -87,6 +87,60 @@ BEGIN
   RETURN x
 END OldBool;
 
+PROCEDURE OldChar*(x: CHAR): CHAR;
+(* OldInt/OldBool/OldChar: in Ensures and Invariant (value at procedure entry) *)
+BEGIN
+  opaque := TRUE
+  RETURN x
+END OldChar;
+
+(* Oberon-07 has no conditional expression: IteInt(c, a, b) = ITE(c, a, b);
+   at run time both a and b are evaluated. *)
+PROCEDURE IteInt*(c: BOOLEAN; a, b: INTEGER): INTEGER;
+BEGIN
+  IF ~c THEN a := b END
+  RETURN a
+END IteInt;
+
+PROCEDURE IteBool*(c, a, b: BOOLEAN): BOOLEAN;
+  RETURN c & a OR ~c & b
+END IteBool;
+
+(* Quantifiers over INTEGER: x is a local INTEGER variable (the bound variable).
+   AllInt(x, Implies(D, B)) = FORALL x: D -> B; AllInt(i, AllInt(j, P)) = FORALL i, j: P.
+   Not checked at run time. *)
+PROCEDURE AllInt*(VAR x: INTEGER; c: BOOLEAN): BOOLEAN;
+BEGIN
+  opaque := TRUE
+  RETURN c
+END AllInt;
+
+PROCEDURE ExistsInt*(VAR x: INTEGER; c: BOOLEAN): BOOLEAN;
+BEGIN
+  opaque := TRUE
+  RETURN c
+END ExistsInt;
+
+(* Multisets (built-in PERM/COUNT, TCB.md); not checked at run time. *)
+PROCEDURE Perm*(a, b: ARRAY OF INTEGER; lo, hi: INTEGER): BOOLEAN;
+BEGIN
+  opaque := TRUE
+  RETURN TRUE
+END Perm;
+
+PROCEDURE Count*(a: ARRAY OF INTEGER; v, lo, hi: INTEGER): INTEGER;
+BEGIN
+  opaque := TRUE
+  RETURN 0
+END Count;
+
+(* The memory word at adr (SYSTEM.GET(adr) of specifications); not checked at run time. *)
+PROCEDURE MemInt*(adr: INTEGER): INTEGER;
+BEGIN
+  opaque := TRUE
+  RETURN 0
+END MemInt;
+
 (* Specification functions and lemmas: the first statement of the body is a block
    with Pure or Lemma. *)
 
@@ -101,6 +155,33 @@ END Contract;
 
 PROCEDURE Lean*(tactics: ARRAY OF CHAR);
 END Lean;
+
+(* Explicit definition of a helper function (an ordinary side-effect free function,
+   top-level block): the verifier proves that the code agrees with it. *)
+PROCEDURE DefinitionInt*(v: INTEGER);
+END DefinitionInt;
+
+PROCEDURE DefinitionBool*(v: BOOLEAN);
+END DefinitionBool;
+
+(* Type invariant: PROCEDURE P(VAR x: T) of ASSERTs with TypeInv in the leading
+   block is the invariant of the record type T. *)
+PROCEDURE TypeInv*;
+END TypeInv;
+
+(* Object invariant: PROCEDURE Name(self: T): BOOLEAN with ObjectInv in the leading
+   block, body RETURN e (as Pure); removed from the module. *)
+PROCEDURE ObjectInv*;
+END ObjectInv;
+
+(* PROCEDURE Name(x, y: P): BOOLEAN with Reach("f") in the leading block: Name(x, y) in
+   a contract is the built-in Reach(x, y, f) (y reached from x along f); ListLen("f") on
+   an INTEGER procedure: ListLen(x, y, f). The body is a stub for the compiler. *)
+PROCEDURE Reach*(field: ARRAY OF CHAR);
+END Reach;
+
+PROCEDURE ListLen*(field: ARRAY OF CHAR);
+END ListLen;
 
 (* Module policy: the first IF Formal.check block of the module body. *)
 
@@ -124,6 +205,11 @@ END ModuleInvTrusted;
 
 PROCEDURE DefaultModifies*(what: ARRAY OF CHAR);
 END DefaultModifies;
+
+(* Ghost field: field of the record of pointer type type is declared for the compiler,
+   for the verifier it is ghost (code does not touch it; it changes along links and roots). *)
+PROCEDURE GhostField*(type, field, links, roots: ARRAY OF CHAR);
+END GhostField;
 
 BEGIN
   opaque := FALSE

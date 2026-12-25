@@ -36,6 +36,7 @@ MODULE ObvFormal;
 			used: A.Names;	(* универсальные переменные текущего предложения *)
 			body: A.List;	(* тело процедуры (до разбора блоков) *)
 			post, contract: BOOLEAN;	(* текущее предложение — ensures (result, old); requires/ensures (снимки -> old) *)
+			inv: BOOLEAN;	(* текущее предложение — инвариант цикла (old разрешён: значение на входе процедуры) *)
 			spec: BOOLEAN	(* процедура-контракт (Formal.Contract) *)
 		END;
 		Carried* = POINTER TO RECORD	(** для ObvStubGen: контракт или функция спецификаций, полученные из блоков *)
@@ -55,6 +56,9 @@ MODULE ObvFormal;
 		removed: A.Names;	(* процедуры-спецификации и леммы: из модуля удаляются *)
 		blocks: A.List;	(* аннотации function/definition/measure/lemma/lean *)
 		lemmas: A.List;	(* of Lemma *)
+		tinvT, tinvP: A.Names;	(* Formal.TypeInv: тип записи -> процедура инварианта (аннотация типа invariant: P, в Finish) *)
+		objInvs: A.List;	(* аннотации object invariant T: P из процедур Formal.ObjectInv (в модуль — в Finish) *)
+		aliasN, aliasB, aliasF: A.Names;	(* Formal.Reach("f")/Formal.ListLen("f"): процедура -> встроенная функция, поле *)
 		fresh: INTEGER;
 		carried*: A.List;	(** of Carried: контракты и функции спецификаций модуля (сбрасывается Reset) *)
 		specs: A.Names;	(* процедуры-контракты (Formal.Contract) *)
@@ -103,7 +107,8 @@ MODULE ObvFormal;
 	(** начало модуля *)
 	BEGIN
 		alias := NIL; err := NIL; errLine := 0; errCol := 0;
-		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList();
+		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); objInvs := A.NewList(); tinvT := A.NewNames(); tinvP := A.NewNames();
+		aliasN := A.NewNames(); aliasB := A.NewNames(); aliasF := A.NewNames(); fresh := 0; carried := A.NewList();
 		specs := A.NewNames(); typeSpecs := A.NewNames();
 		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
 		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE;
@@ -384,6 +389,49 @@ MODULE ObvFormal;
 		IF c.used.Index(n^) < 0 THEN c.used.Add(n) END
 	END AddUsed;
 
+	PROCEDURE ITE (cond, a, b: A.Expr): A.Expr;
+		VAR args: A.List;
+	BEGIN
+		args := A.NewList(); args.Add(cond); args.Add(a); args.Add(b);
+		RETURN NewCall("ITE", args, cond.line, cond.col)
+	END ITE;
+
+	PROCEDURE HasDot (n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (n[i] # 0X) & (n[i] # ".") DO INC(i) END; RETURN n[i] = "."
+	END HasDot;
+
+	PROCEDURE Quant (c: Ctx; e: A.CallExpr): A.Expr;
+	(* Formal.AllInt(x, P) / Formal.ExistsInt(x, P): FORALL x / EXISTS x; x — локальная INTEGER (связанная переменная);
+		P = Formal.Implies(D, B) — область D и тело B (как FORALL x: D -> B); вложенный квантор того же вида сразу
+		вторым аргументом — общий список переменных (AllInt(i, AllInt(j, ...)) = FORALL i, j: ...) *)
+		VAR q, inner: A.QuantExpr; t: A.BoolLit; b, x: A.Expr; i: INTEGER;
+	BEGIN
+		x := Arg(e.args, 0);
+		IF ~(x IS A.Ident) OR HasDot(x(A.Ident).name) THEN
+			Fail("Formal.AllInt/Formal.ExistsInt: the first argument is the bound variable (a local INTEGER variable)", e.line, e.col); RETURN e
+		END;
+		NEW(q); A.SetPos(q, e.line, e.col); q.vars := A.NewNames(); q.vars.Add(x(A.Ident).name);
+		IF IsF(e.callee, "AllInt") THEN q.kind := ObvStr.New("forall") ELSE q.kind := ObvStr.New("exists") END;
+		b := Arg(e.args, 1);
+		IF (b IS A.CallExpr) & (b(A.CallExpr).args.len = 2) & IsF(b(A.CallExpr).callee, "Implies") THEN
+			q.domain := Conv(c, Arg(b(A.CallExpr).args, 0)); q.body := Conv(c, Arg(b(A.CallExpr).args, 1))
+		ELSIF (b IS A.CallExpr) & (b(A.CallExpr).args.len = 2) & IsF(b(A.CallExpr).callee, "AllInt") & (q.kind^ = "forall")
+			OR (b IS A.CallExpr) & (b(A.CallExpr).args.len = 2) & IsF(b(A.CallExpr).callee, "ExistsInt") & (q.kind^ = "exists") THEN
+			b := Conv(c, b);
+			IF b IS A.QuantExpr THEN
+				inner := b(A.QuantExpr);
+				FOR i := 0 TO inner.vars.len - 1 DO q.vars.Add(inner.vars.Get(i)) END;
+				q.domain := inner.domain; q.body := inner.body
+			ELSE NEW(t); t.value := TRUE; A.SetPos(t, e.line, e.col); q.domain := t; q.body := b
+			END
+		ELSE
+			NEW(t); t.value := TRUE; A.SetPos(t, e.line, e.col); q.domain := t; q.body := Conv(c, b)
+		END;
+		RETURN q
+	END Quant;
+
 	PROCEDURE Conv (c: Ctx; e: A.Expr): A.Expr;
 	(* копия e: вызовы Formal — синтаксис спецификаций; универсальные переменные — в c.used *)
 		VAR x: A.Expr; f: A.Field; ix: A.Index; d: A.Deref; g: A.TypeGuard; ce: A.CallExpr; o: A.OldExpr;
@@ -428,11 +476,29 @@ MODULE ObvFormal;
 			ELSIF (IsF(e.callee, "ResultInt") OR IsF(e.callee, "ResultBool")) & (e.args.len = 0) THEN
 				IF ~c.post THEN Fail("Formal: ResultInt/ResultBool are allowed only in Formal.Ensures", e.line, e.col) END;
 				NEW(r); A.SetPos(r, e.line, e.col); RETURN r
-			ELSIF (IsF(e.callee, "OldInt") OR IsF(e.callee, "OldBool")) & (e.args.len = 1) THEN
-				IF ~c.post THEN Fail("Formal: OldInt/OldBool are allowed only in Formal.Ensures", e.line, e.col) END;
+			ELSIF (IsF(e.callee, "OldInt") OR IsF(e.callee, "OldBool") OR IsF(e.callee, "OldChar")) & (e.args.len = 1) THEN
+				IF ~c.post & ~c.inv THEN Fail("Formal: OldInt/OldBool/OldChar are allowed only in Formal.Ensures and Formal.Invariant", e.line, e.col) END;
 				NEW(o); o.inner := Conv(c, Arg(e.args, 0)); A.SetPos(o, e.line, e.col); RETURN o
 			ELSIF IsF(e.callee, "AnyInt") & (e.args.len = 0) THEN
 				n := NewNameS("fany"); AddUsed(c, n); RETURN A.NewIdent(n, e.line, e.col)
+			ELSIF (IsF(e.callee, "IteInt") OR IsF(e.callee, "IteBool")) & (e.args.len = 3) THEN	(* условное выражение: ITE(c, a, b) *)
+				RETURN ITE(Conv(c, Arg(e.args, 0)), Conv(c, Arg(e.args, 1)), Conv(c, Arg(e.args, 2)))
+			ELSIF (IsF(e.callee, "AllInt") OR IsF(e.callee, "ExistsInt")) & (e.args.len = 2) THEN
+				RETURN Quant(c, e)
+			ELSIF (IsF(e.callee, "Perm") & (e.args.len = 4)) OR (IsF(e.callee, "Count") & (e.args.len = 4)) THEN
+				(* перестановка и число вхождений (встроенные PERM/COUNT, TCB.md) *)
+				IF IsF(e.callee, "Perm") THEN ce := NewCall("PERM", ConvList(c, e.args), e.line, e.col)
+				ELSE ce := NewCall("COUNT", ConvList(c, e.args), e.line, e.col)
+				END;
+				RETURN ce
+			ELSIF IsF(e.callee, "MemInt") & (e.args.len = 1) THEN	(* слово памяти по адресу: SYSTEM.GET(adr) спецификаций *)
+				RETURN NewCall("SYSTEM.GET", ConvList(c, e.args), e.line, e.col)
+			ELSIF (e.callee IS A.Ident) & (aliasN.Index(e.callee(A.Ident).name^) >= 0) THEN
+				(* процедура с Formal.Reach("f")/Formal.ListLen("f"): встроенная Reach(x, y, f)/ListLen(x, y, f) *)
+				k := aliasN.Index(e.callee(A.Ident).name^);
+				ce := NewCall(aliasB.Get(k)^, ConvList(c, e.args), e.line, e.col);
+				ce.args.Add(A.NewIdent(aliasF.Get(k), e.line, e.col));
+				RETURN ce
 			ELSIF IsFQual(e.callee) THEN
 				FailN("Formal: ", e.callee(A.Ident).name, " is not allowed in a contract expression", e.line, e.col); RETURN e
 			END;
@@ -694,6 +760,7 @@ MODULE ObvFormal;
 		RETURN la
 	END LoopAnn;
 
+	PROCEDURE^ Signature (pr: A.ProcDecl; b: ObvStr.Builder; types: BOOLEAN);
 	PROCEDURE^ Body (c: Ctx; l: A.List; top: BOOLEAN; loop: A.Stmt): A.List;
 
 	PROCEDURE IsParam (pr: A.ProcDecl; n: Str): BOOLEAN;
@@ -712,7 +779,7 @@ MODULE ObvFormal;
 	PROCEDURE Block (c: Ctx; blk: ANYPTR; top, leading: BOOLEAN; loop: A.Stmt; out: A.List);
 	(* содержимое блока: контракты — в процедуру/цикл, призрачный код — в out *)
 		VAR body: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; e: A.Expr; la: A.LoopAnnotation;
-			lm: Lemma; line, col: INTEGER; pk: A.Assert; r: Carried;
+			lm: Lemma; line, col: INTEGER; pk: A.Assert; r: Carried; sb: ObvStr.Builder;
 	BEGIN
 		body := BlockBody(blk);
 		FOR j := 0 TO body.len - 1 DO
@@ -752,6 +819,12 @@ MODULE ObvFormal;
 				ELSIF IsF(callee, "Ensures") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Ensures is allowed only at the top level of a procedure body", line, col); RETURN END;
 					ContractClause(c, "ensures", Arg(args, 0), TRUE, line)
+				ELSIF (IsF(callee, "DefinitionInt") OR IsF(callee, "DefinitionBool")) & (args.len = 1) THEN
+					(* явное определение функции-помощника (обычная функция без побочных эффектов): (*@ definition: F(x) = e *);
+						верификатор проверяет, что код с ним согласен («code agrees with explicit definition») *)
+					IF ~top OR (c.pr.returnType = NIL) THEN Fail("Formal.DefinitionInt/DefinitionBool are allowed only at the top level of a function procedure", line, col); RETURN END;
+					sb := ObvStr.NewBuilder(); sb.Add("definition: "); Signature(c.pr, sb, FALSE); sb.Add(" = "); Text(Clause(c, Arg(args, 0), FALSE, FALSE), sb);
+					c.pr.annotations.Add(A.NewAnnotation(sb.Done(), line, col))
 				ELSIF IsF(callee, "NoCallback") & (args.len = 0) THEN
 					(* процедура синхронно не зовёт чужой код (formal-module.md, раздел 17): (*@ nocallback *); проверяет ObvVc
 						(CheckNoCallback), stubgen переносит в заглушку — клиент не проверяет инвариант перед вызовом *)
@@ -768,7 +841,7 @@ MODULE ObvFormal;
 					IF (loop = NIL) OR ~leading THEN
 						Fail("Formal.Invariant is allowed only in a block at the beginning of a WHILE/REPEAT/FOR body", line, col); RETURN
 					END;
-					la := LoopAnn(loop); e := Clause(c, Arg(args, 0), FALSE, FALSE); la.invariants.Add(e)
+					la := LoopAnn(loop); c.inv := TRUE; e := Clause(c, Arg(args, 0), FALSE, FALSE); c.inv := FALSE; la.invariants.Add(e)
 				ELSIF IsF(callee, "Decreases") & (args.len = 1) & top & (loop = NIL) THEN
 					(* мера рекурсии процедуры (TASK.md 13.9): (*@ decreases: e *); несколько — лексикографический кортеж.
 						В заглушки не переносится: цикл вызовов не выходит за модуль (импорт ацикличен) *)
@@ -932,13 +1005,6 @@ MODULE ObvFormal;
 		b.Char(")")
 	END Signature;
 
-	PROCEDURE ITE (cond, a, b: A.Expr): A.Expr;
-		VAR args: A.List;
-	BEGIN
-		args := A.NewList(); args.Add(cond); args.Add(a); args.Add(b);
-		RETURN NewCall("ITE", args, cond.line, cond.col)
-	END ITE;
-
 	PROCEDURE Rest (l: A.List; from: INTEGER; tail: A.List): A.List;
 	(* l[from..] ++ tail *)
 		VAR r: A.List; i: INTEGER;
@@ -982,7 +1048,7 @@ MODULE ObvFormal;
 	BEGIN
 		line := pr.line;
 		IF pr.returnType = NIL THEN Fail("Formal.Pure: a specification function must return INTEGER or BOOLEAN", pr.line, pr.col); RETURN END;
-		IF pr.vars.len > 0 THEN Fail("Formal.Pure: a specification function has no local variables", pr.line, pr.col); RETURN END;
+		(* локальные — только связанные переменные Formal.AllInt/Formal.ExistsInt (иначе имя в определении не связано: ошибка Sema) *)
 		meas := NIL; blk := BlockBody(body.Get(0));
 		FOR j := 0 TO blk.len - 1 DO
 			IF CallOf(blk.Get(j), callee, args) & IsF(callee, "Decreases") & (args.len = 1) THEN meas := Clause(c, Arg(args, 0), FALSE, FALSE)
@@ -1048,6 +1114,47 @@ MODULE ObvFormal;
 		removed.Add(pr.name)
 	END LemmaProc;
 
+	PROCEDURE ObjInvProc (c: Ctx; pr: A.ProcDecl; body: A.List);
+	(* PROCEDURE Name(self: T): BOOLEAN с Formal.ObjectInv — (*@ object invariant T: P *) (TCB.md, объекты): тело — как у Pure *)
+		VAR b: ObvStr.Builder; def: A.Expr; prm: A.Param; blk: A.List; j: INTEGER; callee: A.Expr; args: A.List;
+	BEGIN
+		IF (pr.params.len # 1) OR (pr.returnType = NIL) THEN
+			Fail("Formal.ObjectInv: an object invariant is PROCEDURE Name(self: T): BOOLEAN, T a pointer type of this module", pr.line, pr.col); RETURN
+		END;
+		prm := pr.params.Get(0)(A.Param);
+		IF (prm.name^ # "self") OR prm.byVar OR ~(prm.type IS A.NamedType) THEN
+			Fail("Formal.ObjectInv: the only parameter is a value parameter self of a named pointer type", prm.line, prm.col); RETURN
+		END;
+		blk := BlockBody(body.Get(0));
+		FOR j := 0 TO blk.len - 1 DO
+			IF ~(CallOf(blk.Get(j), callee, args) & IsF(callee, "ObjectInv")) THEN
+				Fail("Formal.ObjectInv: the leading block may contain only Formal.ObjectInv", blk.Get(j)(A.Node).line, blk.Get(j)(A.Node).col); RETURN
+			END
+		END;
+		def := PureExpr(c, Rest(body, 1, NIL), pr.line, pr.col); IF err # NIL THEN RETURN END;
+		b := ObvStr.NewBuilder(); b.Add("object invariant "); b.AddStr(prm.type(A.NamedType).name); b.Add(": "); Text(def, b);
+		objInvs.Add(A.NewAnnotation(b.Done(), pr.line, 1));
+		removed.Add(pr.name)
+	END ObjInvProc;
+
+	PROCEDURE AliasProc (pr: A.ProcDecl; body: A.List);
+	(* процедура с Formal.Reach("f") (BOOLEAN) или Formal.ListLen("f") (INTEGER) и двумя параметрами-указателями:
+		её вызовы в контрактах — встроенные Reach(x, y, f)/ListLen(x, y, f); тело не важно (заглушка для компилятора) *)
+		VAR blk: A.List; callee: A.Expr; args: A.List;
+	BEGIN
+		blk := BlockBody(body.Get(0));
+		IF (blk.len # 1) OR ~CallOf(blk.Get(0), callee, args) OR (args.len # 1) OR ~(Arg(args, 0) IS A.StrLit) THEN
+			Fail('Formal.Reach/Formal.ListLen: the leading block is only Formal.Reach("field") or Formal.ListLen("field")', pr.line, pr.col); RETURN
+		END;
+		IF (pr.params.len # 2) OR (pr.returnType = NIL) THEN
+			Fail("Formal.Reach/Formal.ListLen: the procedure has two pointer parameters (x, y) and a result", pr.line, pr.col); RETURN
+		END;
+		aliasN.Add(pr.name);
+		IF IsF(callee, "Reach") THEN aliasB.Add(ObvStr.New("Reach")) ELSE aliasB.Add(ObvStr.New("ListLen")) END;
+		aliasF.Add(Arg(args, 0)(A.StrLit).value);
+		removed.Add(pr.name)
+	END AliasProc;
+
 	(* --- вход ---------------------------------------------------------------- *)
 
 	PROCEDURE Proc* (pr: A.ProcDecl; VAR body: A.List; top: BOOLEAN);
@@ -1066,6 +1173,21 @@ MODULE ObvFormal;
 				RETURN
 			END;
 			c.spec := TRUE; specs.Add(pr.name)
+		END;
+		IF Marker(body, "TypeInv") THEN
+			(* процедура инварианта записи PROCEDURE P(VAR x: T) из ASSERT (formal-module.md, раздел 13): (*@ invariant: P *) у типа T *)
+			IF ~top OR (pr.params.len # 1) OR ~pr.params.Get(0)(A.Param).byVar OR ~(pr.params.Get(0)(A.Param).type IS A.NamedType) OR (pr.returnType # NIL) THEN
+				Fail("Formal.TypeInv: a type invariant is a module-level PROCEDURE P(VAR x: T) of ASSERTs, T a record type", pr.line, pr.col); RETURN
+			END;
+			IF (BlockBody(body.Get(0)).len # 1) THEN Fail("Formal.TypeInv: the leading block is only Formal.TypeInv", pr.line, pr.col); RETURN END;
+			tinvT.Add(pr.params.Get(0)(A.Param).type(A.NamedType).name); tinvP.Add(pr.name);
+			body := Rest(body, 1, NIL);
+			RETURN
+		END;
+		IF Marker(body, "ObjectInv") OR Marker(body, "Reach") OR Marker(body, "ListLen") THEN
+			IF ~top THEN Fail("Formal: object invariants and Reach/ListLen procedures must be declared at module level", pr.line, pr.col); RETURN END;
+			IF Marker(body, "ObjectInv") THEN ObjInvProc(c, pr, body) ELSE AliasProc(pr, body) END;
+			RETURN
 		END;
 		IF Marker(body, "Pure") OR Marker(body, "Lemma") THEN
 			IF ~top THEN Fail("Formal: specification functions and lemmas must be declared at module level", pr.line, pr.col); RETURN END;
@@ -1201,12 +1323,6 @@ MODULE ObvFormal;
 	BEGIN
 		RETURN (callee # NIL) & (i < callee.params.len) & (takes.Index(Dot(callee.name, callee.params.Get(i)(A.Param).name)^) >= 0)
 	END Takes;
-
-	PROCEDURE HasDot (n: Str): BOOLEAN;
-		VAR i: INTEGER;
-	BEGIN
-		i := 0; WHILE (n[i] # 0X) & (n[i] # ".") DO INC(i) END; RETURN n[i] = "."
-	END HasDot;
 
 	PROCEDURE IsAlias (n: Str): BOOLEAN;
 	BEGIN
@@ -2789,10 +2905,38 @@ MODULE ObvFormal;
 				END;
 				IF defMod # NIL THEN Fail("Formal.DefaultModifies: a second default frame in the module policy", x(A.Node).line, x(A.Node).col); RETURN END;
 				defMod := StrArg(0); defModLine := x(A.Node).line; defModCol := x(A.Node).col
+			ELSIF CallOf(x, callee, args) & IsF(callee, "GhostField") THEN
+				(* призрачное поле (TCB.md, владение объектов): Formal.GhostField("T", "f", "l1, l2", "r1") — поле f записи типа T
+					(указатель на запись этого модуля) объявлено в записи для компилятора, но верификатору оно призрачное:
+					из записи удаляется, вместо него — (*@ ghost field T.f: O links: l1, l2 roots: r1 *) (O — тип поля);
+					код его не читает и не пишет (ObvSema), меняется оно только автоматически (связи и корни) *)
+				IF (args.len # 4) OR (StrArg(0) = NIL) OR (StrArg(1) = NIL) OR (StrArg(2) = NIL) OR (StrArg(3) = NIL) THEN
+					Fail('Formal.GhostField expects four strings: Formal.GhostField("T", "field", "link1, link2", "root1, root2")', x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				td := Type(StrArg(0)); t := NIL;
+				IF (td # NIL) & (td.type IS A.PointerType) THEN
+					t := td.type(A.PointerType).target;
+					WHILE (t # NIL) & (t IS A.NamedType) & (Type(t(A.NamedType).name) # NIL) DO t := Type(t(A.NamedType).name).type END
+				END;
+				IF (t = NIL) OR ~(t IS A.RecordType) THEN
+					FailN("Formal.GhostField: ", StrArg(0), " is not a pointer-to-record type of this module", x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				ok := FALSE; rest := A.NewList();
+				FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
+					IF t(A.RecordType).fields.Get(i)(A.FieldDecl).name^ = StrArg(1)^ THEN
+						ok := TRUE; s := ObvStr.NewBuilder(); s.Add("ghost field "); s.AddStr(StrArg(0)); s.Char("."); s.AddStr(StrArg(1)); s.Add(": ");
+						TypeText(t(A.RecordType).fields.Get(i)(A.FieldDecl).type, s)
+					ELSE rest.Add(t(A.RecordType).fields.Get(i))
+					END
+				END;
+				IF ~ok THEN FailN("Formal.GhostField: no field ", StrArg(1), " in the record of the type", x(A.Node).line, x(A.Node).col); RETURN END;
+				t(A.RecordType).fields := rest;
+				s.Add(" links: "); s.AddStr(StrArg(2)); s.Add(" roots: "); s.AddStr(StrArg(3));
+				m.annotations.Add(A.NewAnnotation(s.Done(), x(A.Node).line, x(A.Node).col))
 			ELSIF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2)
 				OR IsF(callee, "Range") & (args.len = 3))
 				OR (StrArg(0) = NIL) OR (args.len = 2) & (StrArg(1) = NIL) THEN
-				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi), Formal.ModuleInv(cond), Formal.ModuleInvTrusted(cond, "reason") and Formal.DefaultModifies("frame")', x(A.Node).line, x(A.Node).col);
+				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi), Formal.ModuleInv(cond), Formal.ModuleInvTrusted(cond, "reason"), Formal.DefaultModifies("frame") and Formal.GhostField("T", "f", "links", "roots")', x(A.Node).line, x(A.Node).col);
 				RETURN
 			ELSE
 			td := Type(StrArg(0));
@@ -3069,7 +3213,7 @@ MODULE ObvFormal;
 
 	PROCEDURE Finish* (m: A.Module);
 	(** конец модуля: процедуры-спецификации и леммы — аннотации первой оставшейся процедуры; импорт Formal снят *)
-		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names;
+		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names; s: ObvStr.Builder;
 	BEGIN
 		IF (alias = NIL) & (m.importAliases # NIL) & (m.importReals # NIL) THEN SetImports(m.importAliases, m.importReals) END;
 		IF err # NIL THEN RETURN END;
@@ -3094,6 +3238,18 @@ MODULE ObvFormal;
 		IF defMod # NIL THEN DefaultModifies(m) END;
 		IF (linTypes.len > 0) OR (gives.len > 0) THEN Own(m); IF err # NIL THEN RETURN END END;
 		IF (rngT.len > 0) OR rngIn THEN Ranges(m); IF err # NIL THEN RETURN END END;
+		m.annotations.AddAll(objInvs);
+		FOR i := 0 TO tinvT.len - 1 DO
+			pd := NIL;
+			FOR k := 0 TO m.types.len - 1 DO
+				IF m.types.Get(k)(A.TypeDecl).name^ = tinvT.Get(i)^ THEN
+					s := ObvStr.NewBuilder(); s.Add("invariant: "); s.AddStr(tinvP.Get(i));
+					m.types.Get(k)(A.TypeDecl).annotations.Add(A.NewAnnotation(s.Done(), m.types.Get(k)(A.TypeDecl).line, m.types.Get(k)(A.TypeDecl).col));
+					pd := m.procs.Get(0)(A.ProcDecl)
+				END
+			END;
+			IF pd = NIL THEN FailN("Formal.TypeInv: no record type ", tinvT.Get(i), " in this module", m.line, m.col); RETURN END
+		END;
 		IF blocks.len > 0 THEN
 			IF keep.len = 0 THEN Fail("Formal: a module with specification functions or lemmas needs at least one ordinary procedure", m.line, m.col); RETURN END;
 			k := 0; WHILE (k < keep.len - 1) & keep.Get(k)(A.ProcDecl).dynSpec DO INC(k) END;

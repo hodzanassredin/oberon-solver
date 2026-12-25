@@ -1161,15 +1161,42 @@ stubgen без слоя, «после»: stubgen `--annotations=corpus_layer/act
 - `IN`-параметров нет — `Modifies(what: ARRAY OF CHAR)` и др. берут значение (для открытого массива это то же);
 - `ANYPTR`/`ANYREC`/`LONGINT` нет — нет `Unpack`/`Pack`, `Give`/`Unique`/`Shared`/`Fresh`, `Disjoint`; у `Range` и
   `InRange` границы — `INTEGER`. Владение в o7 — только политикой (`Linear`, `Owner`) и выводом передач;
-- функция в Oberon-07 кончается единственным `RETURN e`, условного выражения нет: функция `Pure` в o7 — только
-  нерекурсивная с телом `RETURN e` (рекурсивные определения `ITE(…)` и `FORALL` в определении через `Formal` не
-  записать — они остаются в `(*@ definition: … *)`, см. п. 17 TASK.md, список непереведённых файлов);
-- инвариантов записей (`(*@ invariant: P *)` перед типом, `object invariant`) в `Formal` нет ни в CP, ни в o7;
-- кванторы — только всеобщности в положительной позиции (`AnyInt` квантифицирует всё предложение), `EXISTS` нет;
-  `old`/`result` — только `INTEGER`/`BOOLEAN`.
+- функция в Oberon-07 кончается единственным `RETURN e`, условного выражения нет — его даёт `Formal.IteInt`/`IteBool`
+  (раздел 21), так что рекурсивные `Pure` пишутся и в o7;
+- экспорт переменной в Oberon-07 — только для чтения, поэтому `x*` под `Formal.ModuleInv` допустим (в CP — только `x-`).
 
 Миграция (TASK.md 17): `bin/obv migrate-formal [-o DIR] FILE...` переводит контракты `(*@ … *)` исходника в блоки
 `Formal` (контракт процедуры, голова цикла, инвариант модуля; `->`, `old`, `result`, `FORALL` в положительной позиции
 — через `Implies`, `OldInt`/`OldBool`, `ResultInt`/`ResultBool`, `AnyInt`), а что не переводится — перечисляет и
 оставляет файл как есть; `scripts/migrate_formal.sh` сверяет вердикты до и после. `(*@ *)` в исходнике `.obn`/`.cp`
-`verify` и `check` отмечают предупреждением; в заглушках `.def` и слоях `.ann` это штатный внутренний формат.
+`verify` и `check` отвергают (ошибка, код 2; этап 3 TASK.md 17); в заглушках `.def` и слоях `.ann` это штатный
+внутренний формат. Входы тестов самого внутреннего формата (`tests/parse_bad`, `tests/sema_bad`, часть
+`tests/instrument`, входы `tests/migrate`) проверяются с флагом `--internal-format`.
+
+## 21. Всё бывшее `(*@ *)` — в `Formal` (TASK.md 17, этап 3)
+
+Добавлено в оба диалекта (`examples/formal/Formal.cp`, `Formal.obn`), разбирает `ObvFormal`:
+
+| внутренний формат | `Formal` |
+|---|---|
+| `ITE(c, a, b)` | `Formal.IteInt(c, a, b)` / `Formal.IteBool(c, a, b)` (во время выполнения вычисляются обе ветви) |
+| `FORALL x: D -> B`, `EXISTS x: D -> B` в любой позиции | `Formal.AllInt(x, Formal.Implies(D, B))` / `Formal.ExistsInt(x, …)`; `x` — локальная `INTEGER` (связанная переменная), `AllInt(i, AllInt(j, …))` = `FORALL i, j` |
+| `function:`/`definition:`/`measure:` | процедура с `Formal.Pure` (и `Formal.Decreases`) — тело `RETURN e`, в CP ещё `IF/ELSIF/ELSE`; локальные — только связанные переменные кванторов |
+| `lemma:` + `lean:` | процедура с `Formal.Lemma`, `Formal.Ensures`, `Formal.Lean("тактики")` |
+| `definition:` у кода функции-помощника | `Formal.DefinitionInt(e)` / `Formal.DefinitionBool(e)` в её верхнем блоке («code agrees with explicit definition») |
+| `(*@ invariant: P *)` перед типом записи | `IF Formal.check THEN Formal.TypeInv END` первым в процедуре `P(VAR x: T)` из `ASSERT` |
+| `object invariant T: P` | `PROCEDURE Имя(self: T): BOOLEAN` с `Formal.ObjectInv` и `RETURN P` (процедура удаляется; несколько — по одной на инвариант, в порядке объявления) |
+| `ghost field T.f: O links: l roots: r` | поле `f: O` объявлено в записи (компилятору), политика модуля `Formal.GhostField("T", "f", "l", "r")`: верификатор убирает поле из записи и вводит его призрачным (код его не трогает — ошибка Sema) |
+| `Reach(x, y, f)`, `ListLen(x, y, f)` | процедура `Имя(x, y: P): BOOLEAN` с `Formal.Reach("f")` (`INTEGER` — `Formal.ListLen("f")`), тело — заглушка; её вызов в контракте — встроенный предикат (обобщённого указателя в o7 нет, поэтому тип задаёт сама процедура) |
+| `old e` (`CHAR`), `old` в инварианте цикла | `Formal.OldChar(e)`; `OldInt`/`OldBool`/`OldChar` допустимы и в `Formal.Invariant` |
+| `old` массива, записи, процедурного значения | снимок `x0 := e` в ведущем блоке (в `Ensures` — `old e`, в инварианте цикла — призрачная копия), поэлементно — `AllInt(k, … a[k] = OldInt(a[k]))` |
+| `PERM(a, b, lo, hi)`, `COUNT(a, v, lo, hi)` | `Formal.Perm`, `Formal.Count` (массивы `INTEGER`) |
+| `SYSTEM.GET(a)` в спецификации | `Formal.MemInt(a)` |
+| тег роли `ASSERT(c) (*@ requires/ensures/check *)` | не нужен: контракт — в `Formal.Requires`/`Ensures`, `ASSERT` остаётся проверкой времени выполнения (метка обязательства «ASSERT» вместо «ASSERT (requires)») |
+
+Цикл Дейкстры (`WHILE … DO … ELSIF … DO … END`): блок `Formal` в начале первой ветви — голова цикла.
+`bin/obv migrate-formal` переводит всё это автоматически, кроме инвариантов объектов, призрачных полей, `Reach`/
+`ListLen`, `old` составных значений и тегов ролей (их переписывают вручную; сверка — `scripts/migrate_formal.sh
+--since REV`). В `Formal` не записываются только диагностические случаи внутреннего формата: `old` указателя,
+`old result`, `LEN(old a)` открытого массива, равенство массивов/записей целиком (`r = old r`) — это входы тестов
+`bin/obv instrument` (`tests/instrument/{array_eq,bad_old_type,old_result,open_array,record_old}.obn`).

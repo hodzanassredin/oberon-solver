@@ -55,7 +55,7 @@ MODULE Formal;
 	END Ensures;
 
 	PROCEDURE Modifies* (IN what: ARRAY OF CHAR);
-	(** Рамка: список через запятую, как в (*@ modifies: ... *) — глобальные переменные (элемент или поле
+	(** Рамка: список через запятую, как в внутреннем «modifies: ...» — глобальные переменные (элемент или поле
 		обозначает всю переменную), объекты в куче (p^.f, p.f: на деле — вся куча, рамка кучи не делится по полям),
 		HEAP, MEMORY (память SYSTEM); "" — пустая рамка. Несколько вызовов — объединение. Строка, а не
 		обозначения: у CP нет параметра «переменная любого типа»; имена проверяет верификатор (не переменная
@@ -68,7 +68,7 @@ MODULE Formal;
 	(** Процедура синхронно не зовёт чужой код: ни процедурные значения (параметры, поля, переменные), ни методы без
 		статической привязки, ни импортные процедуры без NoCallback (свои процедуры — по тем же правилам, транзитивно);
 		переданную процедуру она может только сохранить. Верификатор проверяет это (FAIL иначе), stubgen переносит
-		(*@ nocallback *) в заглушку: клиент не проверяет перед вызовом инвариант модуля и сохраняет свои глобальные
+		«nocallback» в заглушку: клиент не проверяет перед вызовом инвариант модуля и сохраняет свои глобальные
 		(formal-module.md, раздел 17). Во время выполнения ничего не делает. *)
 	END NoCallback;
 
@@ -140,6 +140,56 @@ MODULE Formal;
 		opaque := TRUE; RETURN x
 	END OldBool;
 
+	PROCEDURE OldChar* (x: CHAR): CHAR;
+	(** Как OldInt для CHAR. OldInt/OldBool/OldChar допустимы в Ensures и Invariant (значение на входе процедуры). *)
+	BEGIN
+		opaque := TRUE; RETURN x
+	END OldChar;
+
+	PROCEDURE IteInt* (c: BOOLEAN; a, b: INTEGER): INTEGER;
+	(** Условное выражение ITE(c, a, b). Во время выполнения вычисляются оба a и b. *)
+	BEGIN
+		IF c THEN RETURN a ELSE RETURN b END
+	END IteInt;
+
+	PROCEDURE IteBool* (c, a, b: BOOLEAN): BOOLEAN;
+	BEGIN
+		IF c THEN RETURN a ELSE RETURN b END
+	END IteBool;
+
+	PROCEDURE AllInt* (VAR x: INTEGER; c: BOOLEAN): BOOLEAN;
+	(** Квантор всеобщности FORALL x: c, x — локальная INTEGER (связанная переменная); AllInt(x, Implies(D, B)) —
+		FORALL x: D -> B, AllInt(i, AllInt(j, ...)) — FORALL i, j: .... Во время выполнения не проверяется. *)
+	BEGIN
+		opaque := TRUE; RETURN c
+	END AllInt;
+
+	PROCEDURE ExistsInt* (VAR x: INTEGER; c: BOOLEAN): BOOLEAN;
+	(** Квантор существования EXISTS x: c (ExistsInt(x, Implies(D, B)) — EXISTS x: D -> B, как во внутреннем формате).
+		Во время выполнения не проверяется. *)
+	BEGIN
+		opaque := TRUE; RETURN c
+	END ExistsInt;
+
+	PROCEDURE Perm* (IN a, b: ARRAY OF INTEGER; lo, hi: INTEGER): BOOLEAN;
+	(** a[lo..hi) и b[lo..hi) — одно мультимножество (встроенная PERM, TCB.md). Во время выполнения не проверяется. *)
+	BEGIN
+		opaque := TRUE; RETURN TRUE
+	END Perm;
+
+	PROCEDURE Count* (IN a: ARRAY OF INTEGER; v, lo, hi: INTEGER): INTEGER;
+	(** Число k в [lo, hi) с a[k] = v (встроенная COUNT). Во время выполнения не проверяется. *)
+	BEGIN
+		opaque := TRUE; RETURN 0
+	END Count;
+
+	PROCEDURE MemInt* (adr: INTEGER): INTEGER;
+	(** Слово памяти по адресу adr (SYSTEM.GET(adr) спецификаций; модуль импортирует SYSTEM). Во время выполнения не
+		проверяется. *)
+	BEGIN
+		opaque := TRUE; RETURN 0
+	END MemInt;
+
 	(** Функции спецификаций и леммы: первый оператор тела — блок с Pure или Lemma. *)
 
 	PROCEDURE Pure*;
@@ -158,6 +208,35 @@ MODULE Formal;
 	PROCEDURE Lean* (IN tactics: ARRAY OF CHAR);
 	(** Доказательство леммы на Lean 4 (тактики; несколько вызовов склеиваются). *)
 	END Lean;
+
+	PROCEDURE DefinitionInt* (v: INTEGER);
+	(** Явное определение функции-помощника (обычная функция без побочных эффектов, верхний уровень тела): значение
+		результата v — выражение над параметрами; верификатор доказывает, что код с ним согласен. Во время выполнения
+		не проверяется. *)
+	END DefinitionInt;
+
+	PROCEDURE DefinitionBool* (v: BOOLEAN);
+	END DefinitionBool;
+
+	PROCEDURE TypeInv*;
+	(** Инвариант записи: процедура PROCEDURE P (VAR x: T) из ведущих ASSERT с TypeInv в ведущем блоке — инвариант типа T
+		(formal-module.md, раздел 13; в CP связь есть и по имени TInv). *)
+	END TypeInv;
+
+	PROCEDURE ObjectInv*;
+	(** Инвариант объекта: PROCEDURE Name (self: T): BOOLEAN с ObjectInv в ведущем блоке, тело — как у Pure;
+		держится для каждого размещённого объекта указательного типа T на входе и выходе каждой процедуры (TCB.md).
+		Из модуля удаляется (сама не вызывается). *)
+	END ObjectInv;
+
+	PROCEDURE Reach* (IN field: ARRAY OF CHAR);
+	(** PROCEDURE Name (x, y: P): BOOLEAN с Reach("f") в ведущем блоке: вызов Name(x, y) в контракте — встроенный
+		предикат «y достижим из x по полю f» (Reach(x, y, f)); тело — заглушка для компилятора, процедура удаляется. *)
+	END Reach;
+
+	PROCEDURE ListLen* (IN field: ARRAY OF CHAR);
+	(** PROCEDURE Name (x, y: P): INTEGER с ListLen("f"): Name(x, y) — число шагов по f от x до y (ListLen(x, y, f)). *)
+	END ListLen;
 
 	(** Владение в духе Rust (formal-module.md, раздел 15). Политика модуля — первым блоком IF Formal.check в BEGIN:
 		Linear("T"), Owner("R", "field") (имена строками: тип не передаётся аргументом). Give/Unique — в контракте
@@ -229,7 +308,7 @@ MODULE Formal;
 	END Range;
 
 	PROCEDURE ModuleInv* (cond: BOOLEAN);
-	(** инвариант модуля (политика модуля, formal-module.md, раздел 17): верификатору — (*@ module invariant: cond *);
+	(** инвариант модуля (политика модуля, formal-module.md, раздел 17): верификатору — «module invariant: cond»;
 		во время выполнения ничего не делает: блок политики исполняется в начале BEGIN, до инициализации, поэтому
 		cond не проверяется (и должен вычисляться без ловушек в нулевом состоянии модуля — например, h # NIL). *)
 	BEGIN
@@ -247,6 +326,13 @@ MODULE Formal;
 		Во время выполнения ничего не делает (как ModuleInv). *)
 	BEGIN
 	END ModuleInvTrusted;
+
+	PROCEDURE GhostField* (IN type, field, links, roots: ARRAY OF CHAR);
+	(** призрачное поле (политика модуля, formal-module.md, раздел 21): поле field записи указательного типа type объявлено
+		в записи (компилятору), верификатору оно призрачное: код его не трогает, меняется оно по связям links (поля через
+		запятую) и корням roots. Во время выполнения ничего не делает. *)
+	BEGIN
+	END GhostField;
 
 	PROCEDURE InRange* (IN type: ARRAY OF CHAR; v: LONGINT);
 	(** v в диапазоне типа type (Range); вне — трап 122; тип без Range — без проверки. *)
