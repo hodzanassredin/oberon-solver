@@ -1,0 +1,81 @@
+{
+ "file": "tests/typestate/engine/TsStrArg.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Fits",
+   "status": "proved",
+   "line": 20,
+   "col": 29,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "Fits",
+   "status": "proved",
+   "line": 20,
+   "col": 29,
+   "label": "string fits into array"
+  },
+  {
+   "proc": "Fits",
+   "status": "failed",
+   "line": 21,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Literal",
+   "status": "failed",
+   "line": 27,
+   "col": 22,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Literal",
+   "status": "failed",
+   "line": 28,
+   "col": 19,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "MayNotFit",
+   "status": "failed",
+   "line": 34,
+   "col": 15,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "MayNotFit",
+   "status": "failed",
+   "line": 34,
+   "col": 15,
+   "label": "string fits into array"
+  },
+  {
+   "proc": "TailUnknown",
+   "status": "proved",
+   "line": 41,
+   "col": 19,
+   "label": "string is 0X-terminated"
+  },
+  {
+   "proc": "TailUnknown",
+   "status": "proved",
+   "line": 41,
+   "col": 19,
+   "label": "string fits into array"
+  },
+  {
+   "proc": "TailUnknown",
+   "status": "failed",
+   "line": 41,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1

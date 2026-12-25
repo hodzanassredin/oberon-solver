@@ -1,0 +1,13 @@
+Safety check of tests/typestate/engine/TsStrArg.cp (TsStrArg): parameters unconstrained
+  MayNotFit
+    FAIL    tests/typestate/engine/TsStrArg.cp:34:15  string is 0X-terminated
+       input: s = ARRAY 1 OF CHAR "<1X>"
+    FAIL    tests/typestate/engine/TsStrArg.cp:34:15  destination array too short for assignment
+       input: s = ARRAY 47 OF CHAR "FJ<8FX><BAX>D<CEX><9CX><FBX><F4X>3{<A4X><8AX>pq<EBX><C1X><92X>CP<ECX><98X>b1<F6X><C9X><F5X><95X><AFX>QL<E4X>NIZ<E9X><D9X>g<D1X><F9X>...(7 more)"
+  TailUnknown
+    FAIL    tests/typestate/engine/TsStrArg.cp:41:3  ASSERT may fail
+       input: (no inputs)
+  10 check(s): 7 proved, 3 failed, 0 unknown
+
+Total: 7 proved, 3 failed, 0 unknown
+rc 1

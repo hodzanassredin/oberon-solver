@@ -2684,6 +2684,24 @@ MODULE ObvVc;
 		RETURN cpDialect & (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr # NIL)
 	END UntaggedArrPtr;
 
+	PROCEDURE (v: Verifier) StrArg (str: ArrVal; fa: T.Array; arg: A.Expr; asm: Names; emit: BOOLEAN): Value, NEW;
+	(* CP: s$ в параметр-значение ARRAY n OF CHAR (совместимость присваивания, правило 6: Te — String, LEN(e) < n;
+		иначе BlackBox трапит при копировании): обязательство «string fits into array», копия — знаки s до 0X
+		включительно, остаток неизвестен. str — значение s$ (EvalStrCopy: длина strlen + 1) *)
+		VAR fresh: Value; j: Str; b: Builder;
+	BEGIN
+		IF emit THEN
+			v.AddObligation(arg.line, arg.col, asm, Cat("(<= ", str.length^, " ", S.Int(fa.length)^, ")"), New("string fits into array"))
+		END;
+		asm.Add(Cat("(<= ", str.length^, " ", S.Int(fa.length)^, ")"));
+		fresh := v.Fresh(fa, Cat(v.p.name^, "_strarg", "", "", "")^, asm, NIL); j := v.FreshQ();
+		b := ObvStr.NewBuilder(); b.Add("(forall (("); b.AddStr(j); b.Add(" Int)) (=> (and (<= 0 "); b.AddStr(j); b.Add(") (< ");
+		b.AddStr(j); b.Char(" "); b.AddStr(str.length); b.Add(")) (= (select "); b.AddStr(TermOf(fresh)); b.Char(" "); b.AddStr(j);
+		b.Add(") (select "); b.AddStr(str.term); b.Char(" "); b.AddStr(j); b.Add("))))");
+		asm.Add(b.Done());
+		RETURN fresh
+	END StrArg;
+
 	PROCEDURE (v: Verifier) EvalArg (arg: A.Expr; ft: T.Type; env: Map; asm: Names; emit: BOOLEAN; consts: Map): Value, NEW;
 		VAR c: Ctx; val: Value; lit: A.StrLit; fa: T.Array; ch: ARRAY 2 OF CHAR;
 	BEGIN
@@ -2719,6 +2737,10 @@ MODULE ObvVc;
 		END;
 		c := Cx(emit); c.consts := consts;
 		val := v.Eval(arg, env, asm, c);
+		IF Ok() & cpDialect & (ft IS T.Array) & ~ft(T.Array).open & T.IsPrimKind(ft(T.Array).elem, T.char)
+			& (arg IS A.UnOp) & (arg(A.UnOp).op^ = "$") & (val IS ArrVal) & (val(ArrVal).cols = NIL) THEN
+			val := v.StrArg(val(ArrVal), ft(T.Array), arg, asm, emit)
+		END;
 		IF Ok() THEN val := v.Narrow(ft, val, arg.line, arg.col, asm, emit) END;
 		IF (ft IS T.Proc) & emit & Ok() THEN
 			v.CheckProcFlow(ft(T.Proc), val, arg);
