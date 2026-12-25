@@ -1,0 +1,1159 @@
+{
+ "file": "tests/formal_own/Take.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Touch",
+   "status": "proved",
+   "line": 16,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Touch",
+   "status": "proved",
+   "line": 16,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodClear",
+   "status": "proved",
+   "line": 24,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodClear",
+   "status": "proved",
+   "line": 24,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodClear",
+   "status": "proved",
+   "line": 24,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodClear",
+   "status": "proved",
+   "line": 24,
+   "col": 27,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "GoodSwap",
+   "status": "proved",
+   "line": 32,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSwap",
+   "status": "proved",
+   "line": 32,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSwap",
+   "status": "proved",
+   "line": 32,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodSwap",
+   "status": "proved",
+   "line": 32,
+   "col": 33,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodMove",
+   "status": "proved",
+   "line": 40,
+   "col": 34,
+   "label": "ownership: x is borrowed and cannot be moved into Arr.a"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 48,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 49,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 49,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 49,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 49,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "ownership: cpRes is borrowed and cannot be returned"
+  },
+  {
+   "proc": "GoodBranch",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "ownership: cpRes is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadNoClear",
+   "status": "proved",
+   "line": 58,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadNoClear",
+   "status": "failed",
+   "line": 58,
+   "col": 14,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 47,
+   "label": "ownership: x is borrowed and cannot be moved into Arr.a"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 47,
+   "label": "ownership: x is borrowed and cannot be moved into Arr.a"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 47,
+   "label": "ownership: x is borrowed and cannot be moved into Arr.a"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 47,
+   "label": "ownership: x is borrowed and cannot be moved into Arr.a"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 57,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "failed",
+   "line": 66,
+   "col": 57,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 57,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadTwice",
+   "status": "proved",
+   "line": 66,
+   "col": 57,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 19,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadOther",
+   "status": "proved",
+   "line": 74,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadOther",
+   "status": "failed",
+   "line": 74,
+   "col": 31,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadCall",
+   "status": "proved",
+   "line": 82,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCall",
+   "status": "proved",
+   "line": 82,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCall",
+   "status": "proved",
+   "line": 82,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCall",
+   "status": "proved",
+   "line": 82,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCall",
+   "status": "proved",
+   "line": 82,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadCall",
+   "status": "failed",
+   "line": 82,
+   "col": 41,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 39,
+   "label": "ownership: x is borrowed and cannot be moved into Box.it"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 39,
+   "label": "ownership: x is borrowed and cannot be moved into Box.it"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 39,
+   "label": "ownership: x is borrowed and cannot be moved into Box.it"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 39,
+   "label": "ownership: x is borrowed and cannot be moved into Box.it"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 49,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "failed",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadAgain",
+   "status": "proved",
+   "line": 90,
+   "col": 62,
+   "label": "ownership: y is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "proved",
+   "line": 98,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "proved",
+   "line": 99,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "proved",
+   "line": 99,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "proved",
+   "line": 99,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "proved",
+   "line": 99,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "proved",
+   "line": 100,
+   "col": 3,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadBranch",
+   "status": "failed",
+   "line": 100,
+   "col": 3,
+   "label": "ownership: x is borrowed and cannot be returned"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 108,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "proved",
+   "line": 109,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BadLoop",
+   "status": "failed",
+   "line": 110,
+   "col": 3,
+   "label": "ownership: x is borrowed and cannot be returned"
+  }
+ ],
+ "errors": []
+}
+1

@@ -663,8 +663,9 @@ MODULE ObvStubGen;
 				j := i + 5; WHILE (j < to) & ~Is(t.a[j], "END") DO INC(j) END;
 				i := j
 			ELSE
-				IF (t.a[i]^ = name^) & (i > 0) & ~Is(t.a[i - 1], ".") THEN	(* как Modified *)
-					IF StmtStart(t.a[i - 1]) THEN RETURN TRUE END;
+				IF (t.a[i]^ = name^) & (i > 0) & ~Is(t.a[i - 1], ".") THEN	(* как Modified, но b.f := e / b[i] := e / b^ := e
+						меняют не параметр, а объект: параметр — только b := e *)
+					IF StmtStart(t.a[i - 1]) & (i + 1 < to) & Is(t.a[i + 1], ":=") THEN RETURN TRUE END;
 					IF (Is(t.a[i - 1], "(") OR Is(t.a[i - 1], ",")) & (i + 1 < to) & (Is(t.a[i + 1], ")") OR Is(t.a[i + 1], ",")) THEN
 						RETURN TRUE
 					END
@@ -895,17 +896,18 @@ MODULE ObvStubGen;
 	END HasCarried;
 
 	PROCEDURE OwnershipPolicy (o: ObvStr.Builder);
-	(* политика владения модуля (Formal.Linear/Owner в BEGIN, TASK.md 13.10) и выведенные передачи параметров —
-		комментарием: клиенты пока не проверяются по ней (formal-module.md, раздел 15) *)
+	(* политика владения модуля (Formal.Linear/Owner в BEGIN, TASK.md 13.10), выведенные передачи параметров и
+		функции с линейным результатом — аннотациями модульного уровня (*@ ownership: ... *): их читает ObvFormal
+		клиента (formal-module.md, раздел 15) *)
 		VAR i: INTEGER; r: F.Carried;
 	BEGIN
 		IF fcar = NIL THEN RETURN END;
 		FOR i := 0 TO fcar.len - 1 DO
 			r := fcar.Get(i)(F.Carried);
 			IF Is(r.kw, "linear") OR Is(r.kw, "owner") THEN
-				o.Add("  (* Formal ownership policy: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
-			ELSIF Is(r.kw, "takes") THEN
-				o.Add("  (* Formal ownership: "); o.AddStr(r.params.Get(0)); Line(o, " is taken (moved to the callee) *)")
+				o.Add("  (*@ ownership: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
+			ELSIF Is(r.kw, "takes") OR Is(r.kw, "gives") THEN
+				o.Add("  (*@ ownership: "); o.AddStr(r.kw); o.Char(" "); o.AddStr(r.params.Get(0)); Line(o, " *)")
 			END
 		END
 	END OwnershipPolicy;

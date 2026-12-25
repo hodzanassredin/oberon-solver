@@ -1,9 +1,11 @@
 DEFINITION FormalBag;
   (* сгенерировано scripts/cp_stubgen.py из active_bb FormalBag.cp; без контрактов *)
-  (* Formal ownership policy: linear: Item *)
-  (* Formal ownership policy: owner: Bag.items *)
-  (* Formal ownership: Bag_Add.x is taken (moved to the callee) *)
-  (* Formal ownership: Bag_Put.x is taken (moved to the callee) *)
+  (*@ ownership: linear Item *)
+  (*@ ownership: owner Bag.items *)
+  (*@ ownership: takes Bag_Add.x #1 *)
+  (*@ ownership: takes Bag_Put.x #1 *)
+  (*@ ownership: gives Bag_Take *)
+  (*@ ownership: gives New *)
   CONST
     cap = 16;
   TYPE
@@ -12,13 +14,18 @@ DEFINITION FormalBag;
   PROCEDURE Bag_Put ( b : Bag ; x : Item );
     (* FormalBag.cp:19: Formal.Requires (Bag_Put) not carried: private field n *)
     (* FormalBag.cp:19: Formal.Ensures (Bag_Put) not carried: private field n *)
+  PROCEDURE Bag_Take ( b : Bag ) : Item;
+    (* FormalBag.cp:29: Formal.Requires (Bag_Take) not carried: private field n *)
+    (* FormalBag.cp:29: Formal.Ensures (Bag_Take) not carried: private field n *)
   PROCEDURE Show ( x : Item );
   PROCEDURE New ( v : INTEGER ) : Item;
   PROCEDURE Bag_Add ( b : Bag ; x : Item );
-    (* FormalBag.cp:39: Formal.Requires (Bag_Add) not carried: private field n *)
-    (* FormalBag.cp:39: Formal.Ensures (Bag_Add) not carried: private field n *)
+    (* FormalBag.cp:51: Formal.Requires (Bag_Add) not carried: private field n *)
+    (* FormalBag.cp:51: Formal.Ensures (Bag_Add) not carried: private field n *)
   PROCEDURE Fill ( b : Bag );
-    (* FormalBag.cp:47: Formal.Requires not carried: private field n *)
-  PROCEDURE Sum ( b : Bag ) : INTEGER;
     (* FormalBag.cp:59: Formal.Requires not carried: private field n *)
+  PROCEDURE Cycle ( b : Bag );
+    (* FormalBag.cp:71: Formal.Requires not carried: private field n *)
+  PROCEDURE Sum ( b : Bag ) : INTEGER;
+    (* FormalBag.cp:79: Formal.Requires not carried: private field n *)
 END FormalBag.

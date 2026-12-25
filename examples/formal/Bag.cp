@@ -20,6 +20,18 @@ MODULE FormalBag;
 		b.items[b.n] := x; INC(b.n)
 	END Put;
 
+	(* извлечение из контейнера: x := b.items[k] — заём слота; запись в тот же слот (очистка) делает его владеющим
+		(призрачное происхождение слота), RETURN — перемещение к вызывающему. F.Fresh — для проверки во время
+		выполнения: объект, отданный в Put/Add через F.Give, снова у владельца *)
+	PROCEDURE (b: Bag) Take* (): Item, NEW;
+		VAR x: Item;
+	BEGIN
+		IF F.check THEN F.Requires((b.n > 0) & (b.n <= cap)); F.Ensures(b.n = F.OldInt(b.n) - 1) END;
+		DEC(b.n); x := b.items[b.n]; b.items[b.n] := NIL;
+		IF F.check THEN F.Fresh(x) END;
+		RETURN x
+	END Take;
+
 	(* выведено: заём — читает, ссылку не сохраняет *)
 	PROCEDURE Show* (x: Item);
 	BEGIN
@@ -51,6 +63,14 @@ MODULE FormalBag;
 		b.Add(y);
 		NEW(x); b.Put(x)
 	END Fill;
+
+	(* взять и вернуть: Take отдаёт владеющую ссылку, Show одалживает, Put забирает *)
+	PROCEDURE Cycle* (b: Bag);
+		VAR x: Item;
+	BEGIN
+		IF F.check THEN F.Requires((b # NIL) & (b.n > 0) & (b.n <= cap)) END;
+		x := b.Take(); Show(x); b.Put(x)
+	END Cycle;
 
 	(* значение из поля владельца — заём: читать можно *)
 	PROCEDURE Sum* (b: Bag): INTEGER;

@@ -1,0 +1,34 @@
+DEFINITION OwnLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb OwnLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ ownership: linear Item *)
+  (*@ ownership: owner Bag.items *)
+  (*@ ownership: takes Put.x #1 *)
+  (*@ ownership: takes Drop.x #1 *)
+  (*@ ownership: gives New *)
+  (*@ ownership: gives Take *)
+  CONST
+    cap = 8;
+  TYPE
+    Item = POINTER TO RECORD val* : INTEGER ; END;
+    Bag = POINTER TO RECORD n- : INTEGER ; END;
+  VAR
+    total: INTEGER;
+  PROCEDURE New ( v : INTEGER ) : Item;
+  PROCEDURE Show ( x : Item );
+    (* OwnLib.cp:24: Formal.Modifies *)
+    (*@ modifies: total *)
+  PROCEDURE Put ( b : Bag ; x : Item );
+    (* OwnLib.cp:30: Formal.Requires *)
+    (*@ requires: (((b # NIL) & (b.n >= 0)) & (b.n < cap)) *)
+    (* OwnLib.cp:30: Formal.Ensures *)
+    (*@ ensures: (b.n = (old(b.n) + 1)) *)
+  PROCEDURE Take ( b : Bag ) : Item;
+    (* OwnLib.cp:37: Formal.Requires *)
+    (*@ requires: (((b # NIL) & (b.n > 0)) & (b.n <= cap)) *)
+    (* OwnLib.cp:37: Formal.Ensures *)
+    (*@ ensures: (b.n = (old(b.n) - 1)) *)
+  PROCEDURE Drop ( b : Bag ; x : Item );
+    (* OwnLib.cp:45: Formal.Requires *)
+    (*@ requires: (((b # NIL) & (b.n >= 0)) & (b.n < cap)) *)
+    (* OwnLib.cp:45: Formal.Ensures not carried: mentions state other than parameters/constants or a specification function that is not carried *)
+END OwnLib.

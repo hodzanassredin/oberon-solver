@@ -545,8 +545,13 @@ Oberon-07 + ASSERT/комментарии
           `F.Give(x)` / `F.Requires(F.Unique(x))`; рантайм при `check = TRUE` — побочная таблица в `Formal`
           (двойная передача — трап 120, `Unique` отданного — 121). Пилот: `examples/formal/Bag.cp` (доказан) +
           `BagBad.cp` (7 FAIL), `BagRun.cp` (трап 120), `tests/formal_own/`, раздел `ownership` в `gate.sh`.
-          Осталось: клиенты других модулей по политике из `.def` (сейчас вызов импортной — заём, передача в чужой
-          код не видна); извлечение из контейнера (призрачная карта слотов); `F.ModuleInv`, `F.DefaultModifies`;
+          Этап 2: извлечение из контейнера — призрачное происхождение заёма из слота (`x := b.items[i]`, затем
+          запись в тот же слот — `x` владеющая; слот отдаёт объект один раз; вызов между — снимает), `Bag.Take`,
+          `tests/formal_own/Take.cp`; клиенты других модулей — stubgen пишет в `.def` аннотации
+          `(*@ ownership: linear T | owner R.f | takes P.x #i | gives F *)`, `ObvFormal` клиента читает их из
+          `--stubs` (`tests/formal_own/xmod/`: клиент PROVED, плохой клиент 5 FAIL); рантайм — `Take` снимает
+          отметку `Give` (`Formal.Fresh`), `FormalBagRun.Recycle` без трапа.
+          Осталось: вызовы импортных методов (в режиме контрактов не поддержаны вообще); `F.ModuleInv`, `F.DefaultModifies`;
           `&T` (дробные права); письма с указателями в модели акторов (`Tell` с `F.Give`; рантайм `ActorV`).
     13.11. **[осталось] Диапазоны через `Formal`** (`docs/discussion/type-system-extensions.md`, раздел 5):
           `F.Range(T, lo, hi)` в политике модуля (секция `BEGIN`) для синонима целого типа; по объявленному типу —

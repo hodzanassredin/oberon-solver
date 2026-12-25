@@ -19,7 +19,7 @@ MODULE ObvFormal;
 		  ghost): верификатор предполагает его (ObvVc), сама лемма — отдельное обязательство.
 	Псевдоним импорта — любой (IMPORT F := Formal). *)
 
-	IMPORT ObvStr, A := ObvAst;
+	IMPORT ObvStr, ObvBuf, ObvJsonIo, A := ObvAst;
 
 	TYPE
 		Str = ObvStr.Str;
@@ -63,6 +63,11 @@ MODULE ObvFormal;
 		gives: A.Names;	(* явные Formal.Give(x) / Formal.Requires(Formal.Unique(x)): "P.x" *)
 		takes*: A.Names;	(** выведенные и явные передачи: "P.x" — процедура P забирает параметр x (для ObvStubGen) *)
 		ownMod: A.Module;	(* модуль текущего анализа владения *)
+		ownPtr: A.Names;	(* параллельно ownT: "1" — тип-владелец указательный (призрачное происхождение слота) *)
+		impTakes, impGives: A.Names;	(* владение импортных модулей (из .def): "L.P#i" — забирает параметр i; "L.F" — отдаёт результат *)
+		ownTracked: A.Names;	(* отслеживаемые текущей процедуры (OwnProc) *)
+		ownOrig: A.Names;	(* "x#k": в процедуре есть x := слот записи k (у x есть призрачное происхождение) *)
+		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -83,7 +88,8 @@ MODULE ObvFormal;
 		alias := NIL; err := NIL; errLine := 0; errCol := 0;
 		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList();
 		specs := A.NewNames(); typeSpecs := A.NewNames();
-		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames()
+		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
+		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames()
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -696,6 +702,7 @@ MODULE ObvFormal;
 					END;
 					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
 					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
+				ELSIF IsF(callee, "Fresh") & (args.len = 1) THEN	(* владение: только время выполнения (снять отметку Give) *)
 				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") THEN
 					Fail("Formal.Linear/Formal.Owner are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsF(callee, "Requires") & (args.len = 1) THEN
@@ -1066,6 +1073,13 @@ MODULE ObvFormal;
 		RETURN NIL
 	END FindPar;
 
+	PROCEDURE ParIdx (pr: A.ProcDecl; n: Str): INTEGER;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO pr.params.len - 1 DO IF pr.params.Get(i)(A.Param).name^ = n^ THEN RETURN i END END;
+		RETURN -1
+	END ParIdx;
+
 	PROCEDURE TName (t: A.TypeExpr): Str;
 	BEGIN
 		IF (t # NIL) & (t IS A.NamedType) THEN RETURN t(A.NamedType).name END;
@@ -1141,9 +1155,80 @@ MODULE ObvFormal;
 		RETURN (callee # NIL) & (i < callee.params.len) & (takes.Index(Dot(callee.name, callee.params.Get(i)(A.Param).name)^) >= 0)
 	END Takes;
 
+	PROCEDURE HasDot (n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (n[i] # 0X) & (n[i] # ".") DO INC(i) END; RETURN n[i] = "."
+	END HasDot;
+
+	PROCEDURE IsAlias (n: Str): BOOLEAN;
+	BEGIN
+		RETURN (ownMod.importAliases # NIL) & (ownMod.importAliases.Index(n^) >= 0)
+	END IsAlias;
+
+	PROCEDURE Callee (pr: A.ProcDecl; callee: A.Expr; OUT pd: A.ProcDecl; OUT off: INTEGER): Str;
+	(* вызываемая: процедура модуля (pd) или импортная "L.P" / метод "L.T_M" (pd = NIL, политика из .def); off = 1 —
+		приёмник — первый параметр *)
+		VAR r, b: A.Expr; t: Str; k: INTEGER; s: ObvStr.Builder;
+	BEGIN
+		pd := ProcOf(pr, callee, r); off := 0; IF r # NIL THEN off := 1 END;
+		IF pd # NIL THEN RETURN pd.name END;
+		IF (callee IS A.Ident) & HasDot(callee(A.Ident).name) THEN RETURN callee(A.Ident).name
+		ELSIF callee IS A.Field THEN
+			b := callee(A.Field).base;
+			IF (b IS A.Ident) & IsAlias(b(A.Ident).name) THEN off := 0; RETURN Dot(b(A.Ident).name, callee(A.Field).name) END;
+			IF b IS A.Deref THEN b := b(A.Deref).base END;
+			IF b IS A.Ident THEN
+				t := DeclType(pr, b(A.Ident).name, k);
+				IF (t # NIL) & HasDot(t) THEN
+					s := ObvStr.NewBuilder(); s.AddStr(t); s.Char("_"); s.AddStr(callee(A.Field).name); off := 1; RETURN s.Done()
+				END
+			END
+		END;
+		RETURN NIL
+	END Callee;
+
+	PROCEDURE TakesC (pd: A.ProcDecl; n: Str; i: INTEGER): BOOLEAN;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		IF pd # NIL THEN RETURN Takes(pd, i) END;
+		IF n = NIL THEN RETURN FALSE END;
+		s := ObvStr.NewBuilder(); s.AddStr(n); s.Char("#"); s.Int(i); RETURN impTakes.Index(s.Done()^) >= 0
+	END TakesC;
+
+	PROCEDURE GivesC (pd: A.ProcDecl; n: Str): BOOLEAN;
+	(* результат вызываемой — новая владеющая ссылка (функция с линейным результатом) *)
+	BEGIN
+		IF pd # NIL THEN RETURN IsLin(TName(pd.returnType)) END;
+		RETURN (n # NIL) & (impGives.Index(n^) >= 0)
+	END GivesC;
+
+	PROCEDURE HasCall (pr: A.ProcDecl; e: A.Expr): BOOLEAN;
+	(* e содержит вызов процедуры (не встроенной): она может менять кучу и слоты владельцев *)
+		VAR i, k: INTEGER; r: A.Expr; t: Str;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.CallExpr DO
+			IF e.callee IS A.Ident THEN
+				t := DeclType(pr, e.callee(A.Ident).name, k);
+				IF (ProcOf(pr, e.callee, r) # NIL) OR (k # 0) OR HasDot(e.callee(A.Ident).name) THEN RETURN TRUE END
+			ELSE RETURN TRUE
+			END;
+			FOR i := 0 TO e.args.len - 1 DO IF HasCall(pr, e.args.Get(i)(A.Expr)) THEN RETURN TRUE END END
+		| e: A.BinOp DO RETURN HasCall(pr, e.left) OR HasCall(pr, e.right)
+		| e: A.UnOp DO RETURN HasCall(pr, e.operand)
+		| e: A.Field DO RETURN HasCall(pr, e.base)
+		| e: A.Index DO RETURN HasCall(pr, e.base) OR HasCall(pr, e.index)
+		| e: A.Deref DO RETURN HasCall(pr, e.base)
+		| e: A.TypeGuard DO RETURN HasCall(pr, e.base)
+		ELSE
+		END;
+		RETURN FALSE
+	END HasCall;
+
 	PROCEDURE ValKind (pr: A.ProcDecl; e: A.Expr): INTEGER;
 	(* 1 — отслеживаемая x, 2 — заём (поле владельца, глобальная линейного типа), 3 — вызов, 4 — NIL, 0 — иное *)
-		VAR k: INTEGER; t, lbl: Str; r: A.Expr; pd: A.ProcDecl;
+		VAR k, off: INTEGER; t, lbl, n: Str; pd: A.ProcDecl;
 	BEGIN
 		IF e IS A.NilLit THEN RETURN 4
 		ELSIF e IS A.Ident THEN
@@ -1151,7 +1236,7 @@ MODULE ObvFormal;
 			t := DeclType(pr, e(A.Ident).name, k); IF (k >= 3) & IsLin(t) THEN RETURN 2 END
 		ELSIF OwnerField(pr, e, lbl) THEN RETURN 2
 		ELSIF e IS A.CallExpr THEN
-			pd := ProcOf(pr, e(A.CallExpr).callee, r); IF (pd # NIL) & IsLin(TName(pd.returnType)) THEN RETURN 3 END
+			n := Callee(pr, e(A.CallExpr).callee, pd, off); IF GivesC(pd, n) THEN RETURN 3 END
 		END;
 		RETURN 0
 	END ValKind;
@@ -1166,13 +1251,13 @@ MODULE ObvFormal;
 	END IsX;
 
 	PROCEDURE MovesE (pr: A.ProcDecl; e: A.Expr; x: Str): BOOLEAN;
-		VAR i, off: INTEGER; pd: A.ProcDecl; r: A.Expr;
+		VAR i, off: INTEGER; pd: A.ProcDecl; n: Str;
 	BEGIN
 		IF e = NIL THEN RETURN FALSE END;
 		WITH e: A.CallExpr DO
-			pd := ProcOf(pr, e.callee, r); IF r # NIL THEN off := 1 ELSE off := 0 END;
+			n := Callee(pr, e.callee, pd, off);
 			FOR i := 0 TO e.args.len - 1 DO
-				IF IsX(e.args.Get(i)(A.Expr), x) & Takes(pd, i + off) THEN RETURN TRUE END;
+				IF IsX(e.args.Get(i)(A.Expr), x) & TakesC(pd, n, i + off) THEN RETURN TRUE END;
 				IF MovesE(pr, e.args.Get(i)(A.Expr), x) THEN RETURN TRUE END
 			END
 		| e: A.BinOp DO RETURN MovesE(pr, e.left, x) OR MovesE(pr, e.right, x)
@@ -1300,13 +1385,12 @@ MODULE ObvFormal;
 
 	PROCEDURE GivesArgs (pr: A.ProcDecl; callee: A.Expr; args: A.List; pre, post: A.List; line, col: INTEGER);
 	(* аргументы вызова: в забираемый параметр — только владеющая живая ссылка; после вызова она мертва *)
-		VAR i, off, k: INTEGER; pd: A.ProcDecl; r, a: A.Expr; nm: Str;
+		VAR i, off, k: INTEGER; pd: A.ProcDecl; a: A.Expr; nm: Str;
 	BEGIN
-		pd := ProcOf(pr, callee, r); IF r # NIL THEN off := 1 ELSE off := 0 END;
-		IF pd # NIL THEN nm := pd.name ELSE nm := NIL END;
+		nm := Callee(pr, callee, pd, off);
 		FOR i := 0 TO args.len - 1 DO
 			a := args.Get(i)(A.Expr);
-			IF Takes(pd, i + off) THEN
+			IF TakesC(pd, nm, i + off) THEN
 				k := ValKind(pr, a);
 				IF k = 1 THEN
 					GChk(GId(a(A.Ident).name, "__mov", a.line, a.col), "", a(A.Ident).name, " is borrowed and cannot be given away", pre, a.line, a.col);
@@ -1331,9 +1415,154 @@ MODULE ObvFormal;
 		END
 	END GivesE;
 
+	(* извлечение из контейнера: призрачное происхождение заёма. x := r.f[i] (r — переменная указательного
+		типа-владельца, запись k политики) запоминает x__o<k> := TRUE, x__p<k> := r, x__i<k> := i. Запись в тот же слот
+		(r.f[i] := v, сравнение по значениям r и i) делает первый такой заём владеющим (x__mov := TRUE: объект вынут,
+		слот очищен или перезаписан) и снимает происхождение у всех заёмов этого слота: слот отдаёт объект один раз.
+		Вызов процедуры (может вынуть объект из слота сам), запись в поле владельца, не распознанная как слот, и цикл
+		(в начале тела и после него) снимают все происхождения. *)
+
+	PROCEDURE SlotOf (pr: A.ProcDecl; e: A.Expr; OUT recv, idx: A.Expr; OUT k: INTEGER): BOOLEAN;
+	(* e — r.f, r^.f или r.f[i] (один индекс без вызовов), r — переменная указательного типа-владельца, f — поле записи k *)
+		VAR b: A.Expr; t: Str; kind, i: INTEGER;
+	BEGIN
+		recv := NIL; idx := NIL; k := -1; b := e;
+		IF b IS A.Index THEN idx := b(A.Index).index; b := b(A.Index).base END;
+		IF ~(b IS A.Field) THEN RETURN FALSE END;
+		recv := b(A.Field).base; IF recv IS A.Deref THEN recv := recv(A.Deref).base END;
+		IF ~(recv IS A.Ident) THEN RETURN FALSE END;
+		t := DeclType(pr, recv(A.Ident).name, kind); IF t = NIL THEN RETURN FALSE END;
+		FOR i := 0 TO ownT.len - 1 DO
+			IF (ownT.Get(i)^ = t^) & (ownF.Get(i)^ = b(A.Field).name^) & (ownPtr.Get(i)^ = "1") THEN k := i END
+		END;
+		RETURN (k >= 0) & ((idx = NIL) OR ~HasCall(pr, idx))
+	END SlotOf;
+
+	PROCEDURE OwnFieldStore (e: A.Expr): BOOLEAN;
+	(* запись в e может менять поле владения: e^ целиком или цепочка через поле с именем поля владения *)
+	BEGIN
+		IF e IS A.Deref THEN RETURN TRUE END;
+		WHILE (e IS A.Index) OR (e IS A.Field) OR (e IS A.TypeGuard) OR (e IS A.Deref) DO
+			IF e IS A.Index THEN e := e(A.Index).base
+			ELSIF e IS A.Field THEN IF ownF.Index(e(A.Field).name^) >= 0 THEN RETURN TRUE END; e := e(A.Field).base
+			ELSIF e IS A.TypeGuard THEN e := e(A.TypeGuard).base
+			ELSE e := e(A.Deref).base
+			END
+		END;
+		RETURN FALSE
+	END OwnFieldStore;
+
+	PROCEDURE Mentions (e: A.Expr; n: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.Ident DO RETURN e.name^ = n^
+		| e: A.Field DO RETURN Mentions(e.base, n)
+		| e: A.Index DO RETURN Mentions(e.base, n) OR Mentions(e.index, n)
+		| e: A.Deref DO RETURN Mentions(e.base, n)
+		| e: A.TypeGuard DO RETURN Mentions(e.base, n)
+		| e: A.BinOp DO RETURN Mentions(e.left, n) OR Mentions(e.right, n)
+		| e: A.UnOp DO RETURN Mentions(e.operand, n)
+		| e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO IF Mentions(e.args.Get(i)(A.Expr), n) THEN RETURN TRUE END END
+		ELSE
+		END;
+		RETURN FALSE
+	END Mentions;
+
+	PROCEDURE SufK (x: Str; IN suf: ARRAY OF CHAR; k: INTEGER): Str;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.AddStr(x); s.Add(suf); s.Int(k); RETURN s.Done()
+	END SufK;
+
+	PROCEDURE IdxOr0 (idx: A.Expr; line, col: INTEGER): A.Expr;
+		VAR il: A.IntLit;
+	BEGIN
+		IF idx # NIL THEN RETURN idx END;
+		NEW(il); il.value := 0; A.SetPos(il, line, col); RETURN il
+	END IdxOr0;
+
+	PROCEDURE SetK (x: Str; IN suf: ARRAY OF CHAR; k: INTEGER; v: A.Expr; out: A.List; line, col: INTEGER);
+		VAR a: A.Assign;
+	BEGIN
+		NEW(a); a.target := A.NewIdent(SufK(x, suf, k), line, col); a.value := v; A.SetPos(a, line, col); out.Add(a)
+	END SetK;
+
+	PROCEDURE HasOrig (x: Str; k: INTEGER): BOOLEAN;
+	BEGIN
+		RETURN (ownOrig # NIL) & (ownOrig.Index(SufK(x, "#", k)^) >= 0)
+	END HasOrig;
+
+	PROCEDURE ClearOrig (x: Str; out: A.List; line, col: INTEGER);
+		VAR k: INTEGER;
+	BEGIN
+		FOR k := 0 TO ownT.len - 1 DO IF HasOrig(x, k) THEN SetK(x, "__o", k, BoolL(FALSE, line, col), out, line, col) END END
+	END ClearOrig;
+
+	PROCEDURE OrigScan (pr: A.ProcDecl; l: A.List);
+	(* ownOrig: x := r.f[i] с отслеживаемой x и слотом записи k *)
+		VAR i, j, k: INTEGER; s: ANYPTR; r, idx: A.Expr;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i);
+			WITH s: A.Assign DO
+				IF (s.target IS A.Ident) & Tracked(pr, s.target(A.Ident).name) & SlotOf(pr, s.value, r, idx, k) THEN
+					ownOrig.Add(SufK(s.target(A.Ident).name, "#", k))
+				END
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO OrigScan(pr, s.branches.Get(j)(A.IfBranch).body) END;
+				OrigScan(pr, s.elseBody)
+			| s: A.While DO OrigScan(pr, s.body)
+			| s: A.Repeat DO OrigScan(pr, s.body)
+			| s: A.For DO OrigScan(pr, s.body)
+			| s: A.Case DO
+				FOR j := 0 TO s.branches.len - 1 DO OrigScan(pr, s.branches.Get(j)(A.CaseBranch).body) END;
+				OrigScan(pr, s.elseBody)
+			ELSE
+			END
+		END
+	END OrigScan;
+
+	PROCEDURE ClearAll (out: A.List; line, col: INTEGER);
+		VAR i: INTEGER;
+	BEGIN
+		IF ownTracked # NIL THEN FOR i := 0 TO ownTracked.len - 1 DO ClearOrig(ownTracked.Get(i), out, line, col) END END
+	END ClearAll;
+
+	PROCEDURE SlotEq (x: Str; k: INTEGER; recv, idx: A.Expr; line, col: INTEGER): A.Expr;
+	(* x__o<k> & (x__p<k> = r) & (x__i<k> = i) *)
+		VAR a, b: A.Expr;
+	BEGIN
+		a := A.NewBinOp(ObvStr.New("="), A.NewIdent(SufK(x, "__p", k), line, col), A.NewIdent(recv(A.Ident).name, line, col), line, col);
+		b := A.NewBinOp(ObvStr.New("="), A.NewIdent(SufK(x, "__i", k), line, col), IdxOr0(idx, line, col), line, col);
+		RETURN A.NewBinOp(ObvStr.New("&"), A.NewIdent(SufK(x, "__o", k), line, col), A.NewBinOp(ObvStr.New("&"), a, b, line, col), line, col)
+	END SlotEq;
+
+	PROCEDURE TakeSlot (k: INTEGER; recv, idx: A.Expr; out: A.List; line, col: INTEGER);
+	(* запись в слот r.f[i] записи k: первый живой заём из этого слота становится владеющим; происхождения слота сняты *)
+		VAR ifs: A.If; br: A.IfBranch; i: INTEGER; x: Str;
+	BEGIN
+		IF ownTracked = NIL THEN RETURN END;
+		NEW(ifs); ifs.branches := A.NewList(); ifs.elseBody := A.NewList(); A.SetPos(ifs, line, col);
+		FOR i := 0 TO ownTracked.len - 1 DO
+			x := ownTracked.Get(i);
+			IF HasOrig(x, k) THEN NEW(br); br.body := A.NewList();
+			br.cond := A.NewBinOp(ObvStr.New("&"), GId(x, "__live", line, col), SlotEq(x, k, recv, idx, line, col), line, col);
+			GSet(x, "__mov", BoolL(TRUE, line, col), br.body, line, col); ifs.branches.Add(br) END
+		END;
+		IF ifs.branches.len = 0 THEN RETURN END;
+		out.Add(ifs);
+		FOR i := 0 TO ownTracked.len - 1 DO
+			x := ownTracked.Get(i);
+			IF HasOrig(x, k) THEN SetK(x, "__o", k, A.NewBinOp(ObvStr.New("&"), A.NewIdent(SufK(x, "__o", k), line, col),
+				A.NewUnOp(ObvStr.New("~"), SlotEq(x, k, recv, idx, line, col), line, col), line, col), out, line, col) END
+		END
+	END TakeSlot;
+
 	PROCEDURE StoreOut (pr: A.ProcDecl; target, value: A.Expr; out: A.List);
 	(* присваивание target := value для линейного значения *)
-		VAR k, tk: INTEGER; lbl, t, x: Str; line, col: INTEGER; ifs: A.If; br: A.IfBranch;
+		VAR k, tk, j: INTEGER; lbl, t, x: Str; line, col: INTEGER; ifs: A.If; br: A.IfBranch; r, idx: A.Expr;
 	BEGIN
 		line := target.line; col := target.col; k := ValKind(pr, value); x := NIL;
 		IF k = 1 THEN x := value(A.Ident).name END;
@@ -1350,6 +1579,12 @@ MODULE ObvFormal;
 			ELSE
 				GSet(t, "__live", BoolL(TRUE, line, col), out, line, col);
 				GSet(t, "__mov", BoolL(k # 2, line, col), out, line, col)
+			END;
+			IF (x = NIL) OR (x^ # t^) THEN ClearOrig(t, out, line, col) END;
+			IF (k = 2) & SlotOf(pr, value, r, idx, j) & ~Mentions(r, t) & ~Mentions(idx, t) THEN
+				SetK(t, "__o", j, BoolL(TRUE, line, col), out, line, col);
+				SetK(t, "__p", j, A.NewIdent(r(A.Ident).name, line, col), out, line, col);
+				SetK(t, "__i", j, IdxOr0(idx, line, col), out, line, col)
 			END
 		ELSIF OwnerField(pr, target, lbl) OR ((target IS A.Ident) & (DeclType(pr, target(A.Ident).name, tk) # NIL) & (tk = 3)) THEN
 			IF lbl = NIL THEN lbl := target(A.Ident).name END;
@@ -1423,25 +1658,53 @@ MODULE ObvFormal;
 		END
 	END LoopFlags;
 
+	PROCEDURE ClearFirst (l: A.List; line, col: INTEGER): A.List;
+	(* l с ClearAll в начале *)
+		VAR r: A.List;
+	BEGIN
+		r := A.NewList(); ClearAll(r, line, col); r.AddAll(l); RETURN r
+	END ClearFirst;
+
+	PROCEDURE SlotStore (pr: A.ProcDecl; target: A.Expr; out: A.List; line, col: INTEGER);
+	(* запись в target: слот владельца — извлечение (TakeSlot); иное поле владения — все происхождения сняты *)
+		VAR r, idx: A.Expr; k: INTEGER;
+	BEGIN
+		IF SlotOf(pr, target, r, idx, k) THEN TakeSlot(k, r, idx, out, line, col)
+		ELSIF OwnFieldStore(target) THEN ClearAll(out, line, col)
+		END
+	END SlotStore;
+
 	PROCEDURE OwnStmt (pr: A.ProcDecl; s: ANYPTR; out: A.List);
 		VAR seen: A.Names; post: A.List; i, k: INTEGER; br: A.IfBranch; ce: A.CallExpr; line, col: INTEGER; snap: A.List;
+			call: BOOLEAN;
 	BEGIN
 		seen := A.NewNames(); post := A.NewList(); line := s(A.Node).line; col := s(A.Node).col;
 		WITH s: A.Assign DO
+			call := HasCall(pr, s.value) OR HasCall(pr, s.target);
+			IF call THEN ClearAll(out, line, col) END;
 			UsesE(pr, s.value, seen, out);
 			IF ~(s.target IS A.Ident) THEN UsesE(pr, s.target, seen, out) END;
 			GivesE(pr, s.value, out, post);
+			IF ~call & ~(s.target IS A.Ident) THEN SlotStore(pr, s.target, out, line, col) END;
 			StoreOut(pr, s.target, s.value, post);
-			out.Add(s); out.AddAll(post)
+			out.Add(s); out.AddAll(post);
+			IF call THEN ClearAll(out, line, col) END
 		| s: A.CallStmt DO
 			IF (s.callee IS A.Ident) & (s.callee(A.Ident).name^ = "NEW") & (s.args.len >= 1) & (s.args.Get(0) IS A.Ident)
 				& Tracked(pr, s.args.Get(0)(A.Ident).name) THEN
 				out.Add(s);
 				GSet(s.args.Get(0)(A.Ident).name, "__live", BoolL(TRUE, line, col), out, line, col);
-				GSet(s.args.Get(0)(A.Ident).name, "__mov", BoolL(TRUE, line, col), out, line, col)
+				GSet(s.args.Get(0)(A.Ident).name, "__mov", BoolL(TRUE, line, col), out, line, col);
+				ClearOrig(s.args.Get(0)(A.Ident).name, out, line, col)
 			ELSE
 				NEW(ce); ce.callee := s.callee; ce.args := s.args; A.SetPos(ce, line, col);
-				UsesE(pr, ce, seen, out); GivesE(pr, ce, out, post); out.Add(s); out.AddAll(post)
+				call := HasCall(pr, ce) OR (s.callee IS A.Field);
+				IF call THEN ClearAll(out, line, col) END;
+				IF (s.callee IS A.Ident) & (s.callee(A.Ident).name^ = "NEW") & (s.args.len >= 1) & ~(s.args.Get(0) IS A.Ident) THEN
+					SlotStore(pr, s.args.Get(0)(A.Expr), out, line, col)
+				END;
+				UsesE(pr, ce, seen, out); GivesE(pr, ce, out, post); out.Add(s); out.AddAll(post);
+				IF call THEN ClearAll(out, line, col) END
 			END
 		| s: A.Return DO
 			UsesE(pr, s.value, seen, out); GivesE(pr, s.value, out, post);
@@ -1455,36 +1718,42 @@ MODULE ObvFormal;
 			END;
 			out.Add(s)
 		| s: A.If DO
+			call := FALSE;
+			FOR i := 0 TO s.branches.len - 1 DO IF HasCall(pr, s.branches.Get(i)(A.IfBranch).cond) THEN call := TRUE END END;
+			IF call THEN ClearAll(out, line, col) END;
 			FOR i := 0 TO s.branches.len - 1 DO
 				br := s.branches.Get(i)(A.IfBranch); UsesE(pr, br.cond, seen, out); GivesE(pr, br.cond, out, post);
-				br.body := OwnList(pr, br.body)
+				br.body := OwnList(pr, br.body);
+				IF call THEN br.body := ClearFirst(br.body, line, col) END
 			END;
 			s.elseBody := OwnList(pr, s.elseBody);
+			IF call THEN s.elseBody := ClearFirst(s.elseBody, line, col) END;
 			out.AddAll(post); out.Add(s)
 		| s: A.While DO
 			UsesE(pr, s.cond, seen, out); snap := A.NewList();
-			s.body := OwnList(pr, s.body);
+			s.body := ClearFirst(OwnList(pr, s.body), line, col);
 			UsesE(pr, s.cond, A.NewNames(), s.body);
 			GivesE(pr, s.cond, snap, post);
 			IF post.len > 0 THEN Fail("Formal: giving a linear reference in a loop condition is not supported", line, col); RETURN END;
-			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.AddAll(snap); out.Add(s)
+			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.AddAll(snap); out.Add(s); ClearAll(out, line, col)
 		| s: A.Repeat DO
-			s.body := OwnList(pr, s.body);
+			s.body := ClearFirst(OwnList(pr, s.body), line, col);
 			UsesE(pr, s.cond, seen, s.body); GivesE(pr, s.cond, s.body, post);
 			IF post.len > 0 THEN Fail("Formal: giving a linear reference in a loop condition is not supported", line, col); RETURN END;
-			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.Add(s)
+			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.Add(s); ClearAll(out, line, col)
 		| s: A.For DO
 			UsesE(pr, s.start, seen, out); UsesE(pr, s.end, seen, out);
-			s.body := OwnList(pr, s.body);
-			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.Add(s)
+			s.body := ClearFirst(OwnList(pr, s.body), line, col);
+			LoopFlags(pr, s, s.body, s.loopAnnotation, out); out.Add(s); ClearAll(out, line, col)
 		| s: A.Case DO
+			IF HasCall(pr, s.expr) THEN ClearAll(out, line, col) END;
 			UsesE(pr, s.expr, seen, out);
 			FOR i := 0 TO s.branches.len - 1 DO
 				s.branches.Get(i)(A.CaseBranch).body := OwnList(pr, s.branches.Get(i)(A.CaseBranch).body)
 			END;
 			s.elseBody := OwnList(pr, s.elseBody); out.Add(s)
 		| s: A.Assert DO
-			IF ~s.ghost THEN UsesE(pr, s.cond, seen, out) END; out.Add(s)
+			IF ~s.ghost THEN IF HasCall(pr, s.cond) THEN ClearAll(out, line, col) END; UsesE(pr, s.cond, seen, out) END; out.Add(s)
 		ELSE out.Add(s)
 		END
 	END OwnStmt;
@@ -1513,6 +1782,20 @@ MODULE ObvFormal;
 				NEW(nt); nt.name := ObvStr.New("BOOLEAN"); A.SetPos(nt, line, col); v.type := nt; pr.vars.Add(v)
 			END
 		END;
+		ownOrig := A.NewNames(); OrigScan(pr, pr.body);
+		FOR i := 0 TO tracked.len - 1 DO
+			FOR k := 0 TO ownT.len - 1 DO
+				IF HasOrig(tracked.Get(i), k) THEN
+					NEW(v); A.SetPos(v, line, col); v.exported := FALSE; v.writable := FALSE; v.name := SufK(tracked.Get(i), "__o", k);
+					NEW(nt); nt.name := ObvStr.New("BOOLEAN"); A.SetPos(nt, line, col); v.type := nt; pr.vars.Add(v);
+					NEW(v); A.SetPos(v, line, col); v.exported := FALSE; v.writable := FALSE; v.name := SufK(tracked.Get(i), "__p", k);
+					NEW(nt); nt.name := ownT.Get(k); A.SetPos(nt, line, col); v.type := nt; pr.vars.Add(v);
+					NEW(v); A.SetPos(v, line, col); v.exported := FALSE; v.writable := FALSE; v.name := SufK(tracked.Get(i), "__i", k);
+					NEW(nt); nt.name := ObvStr.New("INTEGER"); A.SetPos(nt, line, col); v.type := nt; pr.vars.Add(v)
+				END
+			END
+		END;
+		ownTracked := tracked;
 		body := OwnList(pr, pr.body);
 		(* вход: все отслеживаемые живы и владеющие (параметр-значение: забираемый — передан, иначе заём вызывающего,
 			который вызываемая не может сохранить); после ведущих ASSERT (предусловия CP) *)
@@ -1520,7 +1803,8 @@ MODULE ObvFormal;
 		WHILE (i < body.len) & (body.Get(i) IS A.Assert) & ~body.Get(i)(A.Assert).ghost DO init.Add(body.Get(i)); INC(i) END;
 		FOR k := 0 TO tracked.len - 1 DO
 			GSet(tracked.Get(k), "__live", BoolL(TRUE, line, col), init, line, col);
-			GSet(tracked.Get(k), "__mov", BoolL(TRUE, line, col), init, line, col)
+			GSet(tracked.Get(k), "__mov", BoolL(TRUE, line, col), init, line, col);
+			ClearOrig(tracked.Get(k), init, line, col)
 		END;
 		WHILE i < body.len DO init.Add(body.Get(i)); INC(i) END;
 		pr.body := init
@@ -1563,7 +1847,7 @@ MODULE ObvFormal;
 					FailN("Formal.Linear: ", StrArg(0), " is not a pointer type", x(A.Node).line, x(A.Node).col); RETURN
 				END;
 				linTypes.Add(StrArg(0)); r := Carry(ObvStr.New(""), "linear", x(A.Node).line);
-				s := ObvStr.NewBuilder(); s.Add("linear: "); s.AddStr(StrArg(0))
+				s := ObvStr.NewBuilder(); s.Add("linear "); s.AddStr(StrArg(0))
 			ELSE
 				t := td.type; IF t IS A.PointerType THEN t := t(A.PointerType).target END;
 				WHILE (t # NIL) & (t IS A.NamedType) & (Type(t(A.NamedType).name) # NIL) DO t := Type(t(A.NamedType).name).type END;
@@ -1575,7 +1859,8 @@ MODULE ObvFormal;
 				END;
 				IF ~ok THEN FailN("Formal.Owner: no field ", StrArg(1), " in the record of the owner type", x(A.Node).line, x(A.Node).col); RETURN END;
 				ownT.Add(StrArg(0)); ownF.Add(StrArg(1)); r := Carry(ObvStr.New(""), "owner", x(A.Node).line);
-				s := ObvStr.NewBuilder(); s.Add("owner: "); s.AddStr(StrArg(0)); s.Char("."); s.AddStr(StrArg(1))
+				IF td.type IS A.PointerType THEN ownPtr.Add(ObvStr.New("1")) ELSE ownPtr.Add(ObvStr.New("0")) END;
+				s := ObvStr.NewBuilder(); s.Add("owner "); s.AddStr(StrArg(0)); s.Char("."); s.AddStr(StrArg(1))
 			END;
 			an := A.NewAnnotation(s.Done(), x(A.Node).line, x(A.Node).col); r.ann.Add(an)
 		END;
@@ -1583,12 +1868,90 @@ MODULE ObvFormal;
 		m.body := rest
 	END Policy;
 
+	PROCEDURE ScanPolicy (a, text: Str);
+	(* (*@ ownership: linear T | takes P.x #i | gives F | owner R.f *) в тексте .def модуля с псевдонимом a *)
+		VAR i, j, n, e, k, v: INTEGER; c, w, arg: Str;
+
+		PROCEDURE At (p: INTEGER; IN pat: ARRAY OF CHAR): BOOLEAN;
+			VAR q: INTEGER;
+		BEGIN
+			q := 0; WHILE (pat[q] # 0X) & (p + q < n) & (text[p + q] = pat[q]) DO INC(q) END;
+			RETURN pat[q] = 0X
+		END At;
+
+	BEGIN
+		n := ObvStr.Len(text^); i := 0;
+		WHILE i < n DO
+			IF At(i, "(*@") THEN
+				j := i + 3; WHILE (j < n) & ~At(j, "*)") DO INC(j) END;
+				k := i + 3; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+				IF At(k, "ownership:") THEN
+					INC(k, 10); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
+					w := ObvStr.Sub(text^, k, e - k);
+					k := e; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
+					arg := ObvStr.Sub(text^, k, e - k);
+					IF (w^ = "linear") & (arg^ # "") THEN linTypes.Add(Dot(a, arg))
+					ELSIF (w^ = "gives") & (arg^ # "") THEN impGives.Add(Dot(a, arg))
+					ELSIF w^ = "takes" THEN
+						(* arg = P.x; затем #i *)
+						v := 0; WHILE (arg[v] # 0X) & (arg[v] # ".") DO INC(v) END;
+						c := ObvStr.Sub(arg^, 0, v);
+						k := e; WHILE (k < j) & (text[k] # "#") DO INC(k) END;
+						IF k < j THEN
+							INC(k); v := 0; WHILE (k < j) & (text[k] >= "0") & (text[k] <= "9") DO v := v * 10 + ORD(text[k]) - ORD("0"); INC(k) END;
+							w := Dot(a, c); arg := SufK(w, "#", v); impTakes.Add(arg)
+						END
+					END
+				END;
+				i := j + 2
+			ELSE INC(i)
+			END
+		END
+	END ScanPolicy;
+
+	PROCEDURE ImportPolicies (m: A.Module);
+	(* политика владения импортных модулей: аннотации (*@ ownership: ... *) их заглушек M.def в каталогах --stubs *)
+		VAR i, d, n: INTEGER; r, dir: Str; raw: ObvBuf.Buffer; found: BOOLEAN; b: ObvStr.Builder;
+	BEGIN
+		IF (stubDirs = NIL) OR (m.importAliases = NIL) OR (m.importReals = NIL) OR m.isDefinition THEN RETURN END;
+		FOR i := 0 TO m.importAliases.len - 1 DO
+			r := m.importReals.Get(i);
+			IF r^ # "Formal" THEN
+				found := FALSE; d := 0;
+				WHILE ~found & (d < stubDirs.len) DO
+					dir := stubDirs.Get(d); n := ObvStr.Len(dir^);
+					b := ObvStr.NewBuilder(); b.AddStr(dir); IF (n > 0) & (dir[n - 1] # "/") THEN b.Char("/") END; b.AddStr(r); b.Add(".def");
+					raw := ObvBuf.New();
+					IF ObvJsonIo.ReadFile(b.Done()^, raw) THEN found := TRUE; ScanPolicy(m.importAliases.Get(i), ObvStr.Decode(raw, TRUE)) END;
+					INC(d)
+				END
+			END
+		END
+	END ImportPolicies;
+
 	PROCEDURE Own (m: A.Module);
-		VAR i: INTEGER; pd: A.ProcDecl; r: Carried;
+		VAR i, k, j: INTEGER; pd: A.ProcDecl; r: Carried; n: Str; s: ObvStr.Builder;
 	BEGIN
 		ownMod := m;
 		InferTakes(m);
-		FOR i := 0 TO takes.len - 1 DO r := Carry(ObvStr.New(""), "takes", 0); r.params.Add(takes.Get(i)) END;
+		(* для ObvStubGen: "P.x #i" (i — номер параметра, приёмник — 0) и функции с линейным результатом *)
+		FOR i := 0 TO takes.len - 1 DO
+			n := takes.Get(i); s := ObvStr.NewBuilder(); s.AddStr(n);
+			j := 0; WHILE (n[j] # 0X) & (n[j] # ".") DO INC(j) END;
+			FOR k := 0 TO m.procs.len - 1 DO
+				pd := m.procs.Get(k)(A.ProcDecl);
+				IF (n[j] = ".") & (pd.name^ = ObvStr.Sub(n^, 0, j)^) & (ParIdx(pd, ObvStr.Sub(n^, j + 1, ObvStr.Len(n^) - j - 1)) >= 0) THEN
+					s.Add(" #"); s.Int(ParIdx(pd, ObvStr.Sub(n^, j + 1, ObvStr.Len(n^) - j - 1)))
+				END
+			END;
+			r := Carry(ObvStr.New(""), "takes", 0); r.params.Add(s.Done())
+		END;
+		FOR k := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(k)(A.ProcDecl); n := TName(pd.returnType);
+			IF IsLin(n) & ~HasDot(n) THEN r := Carry(ObvStr.New(""), "gives", 0); r.params.Add(pd.name) END
+		END;
 		IF linTypes.len = 0 THEN RETURN END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
@@ -1647,8 +2010,13 @@ MODULE ObvFormal;
 		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names;
 	BEGIN
 		IF (alias = NIL) & (m.importAliases # NIL) & (m.importReals # NIL) THEN SetImports(m.importAliases, m.importReals) END;
-		IF (alias = NIL) OR (err # NIL) THEN RETURN END;
+		IF err # NIL THEN RETURN END;
+		IF alias = NIL THEN	(* клиент без Formal: политика владения импортных модулей (13.10) *)
+			ImportPolicies(m); IF linTypes.len > 0 THEN Own(m) END;
+			RETURN
+		END;
 		Policy(m); IF err # NIL THEN RETURN END;
+		ImportPolicies(m);
 		Specs(m); IF err # NIL THEN RETURN END;
 		FOR i := 0 TO removed.len - 1 DO
 			pd := NIL;

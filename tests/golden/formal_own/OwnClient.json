@@ -1,0 +1,32 @@
+{
+ "file": "tests/formal_own/xmod/OwnClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 12,
+   "col": 14,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 13,
+   "col": 8,
+   "label": "precondition #1 of L.Take"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 13,
+   "col": 30,
+   "label": "precondition #1 of L.Drop"
+  }
+ ],
+ "errors": []
+}
+0

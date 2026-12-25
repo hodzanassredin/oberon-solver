@@ -507,7 +507,7 @@ echo "done"
 
 # --- владение в духе Rust (TASK.md 13.10, formal-module.md раздел 15) ------------------------------------
 section "ownership"
-for f in examples/formal/Bag examples/formal/BagBad tests/formal_own/Loops; do
+for f in examples/formal/Bag examples/formal/BagBad tests/formal_own/Loops tests/formal_own/Take; do
 	stem="$(basename "$f")"
 	"$OBV" verify "$f.cp" >"$T/own-$stem.json" 2>/dev/null; echo "$?" >>"$T/own-$stem.json"
 	cmp -s "$G/formal_own/$stem.json" "$T/own-$stem.json" || bad "ownership: verify $f.cp differs"
@@ -527,6 +527,27 @@ grep -q "is not a pointer type" "$T/own-PolicyBad.err" || bad "ownership: Formal
 rm -rf "$T/own-root" "$T/own-stubs"; mkdir -p "$T/own-root" "$T/own-stubs"; cp examples/formal/Bag.cp "$T/own-root/FormalBag.cp"
 "$OBV" stubgen "$T/own-root" "$T/own-stubs" FormalBag 2>/dev/null
 cmp -s "$G/formal_own/FormalBag.def" "$T/own-stubs/FormalBag.def" || bad "ownership: stubgen does not carry the module policy (FormalBag.def differs)"
+# извлечение из контейнера: Good* доказаны, Bad* — FAIL по обязательству ownership:
+[ "$(tail -1 "$T/own-Take.json")" = 1 ] || bad "ownership: Take.cp passes"
+for p in GoodClear GoodSwap GoodMove GoodBranch; do
+	grep -A4 "\"proc\": \"$p\"" "$T/own-Take.json" | grep -q '"status": "failed"' && bad "ownership: Take.$p FAIL"
+done
+for p in BadNoClear BadTwice BadOther BadCall BadAgain BadBranch BadLoop; do
+	grep -A4 "\"proc\": \"$p\"" "$T/own-Take.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ownership:' || bad "ownership: Take.$p not FAIL (ownership)"
+done
+# клиенты другого модуля по аннотациям (*@ ownership: ... *) в .def (stubgen)
+"$OBV" stubgen tests/formal_own/xmod "$T/own-stubs" OwnLib 2>/dev/null
+cmp -s "$G/formal_own/OwnLib.def" "$T/own-stubs/OwnLib.def" || bad "ownership: stubgen OwnLib.def differs"
+"$OBV" verify tests/formal_own/xmod/OwnLib.cp >/dev/null 2>&1 || bad "ownership: OwnLib not proved"
+for c in OwnClient OwnClientBad; do
+	"$OBV" verify "tests/formal_own/xmod/$c.cp" --stubs "$T/own-stubs" >"$T/own-$c.json" 2>/dev/null; echo "$?" >>"$T/own-$c.json"
+	cmp -s "$G/formal_own/$c.json" "$T/own-$c.json" || bad "ownership: verify $c.cp --stubs differs"
+done
+[ "$(tail -1 "$T/own-OwnClient.json")" = 0 ] || bad "ownership: OwnClient not proved"
+for p in UseAfterPut DoublePut AliasPut Keep PutTwice; do
+	grep -A4 "\"proc\": \"$p\"" "$T/own-OwnClientBad.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ownership:' || bad "ownership: OwnClientBad.$p not FAIL (ownership)"
+done
+[ "$(grep -c '"status": "failed"' "$T/own-OwnClientBad.json")" = 5 ] || bad "ownership: OwnClientBad: FAIL count != 5"
 echo "done"
 
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка

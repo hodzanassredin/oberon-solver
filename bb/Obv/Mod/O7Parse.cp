@@ -227,6 +227,7 @@ MODULE ObvO7Parse;
 			ok := SkipWs(c, i) & Word(c, i, "invariant")
 		ELSIF Word(c, i, "object") THEN
 			ok := SkipWs(c, i) & Word(c, i, "invariant") & SkipWs(c, i) & Name(c, i)
+		ELSIF Word(c, i, "ownership") THEN ok := TRUE	(* политика владения в заглушке (ObvStubGen, TASK.md 13.10) *)
 		ELSIF Word(c, i, "ghost") THEN
 			ok := SkipWs(c, i) & Word(c, i, "field") & SkipWs(c, i) & Name(c, i);
 			IF ok THEN ok := c[i] = "."; INC(i); ok := ok & Name(c, i) END

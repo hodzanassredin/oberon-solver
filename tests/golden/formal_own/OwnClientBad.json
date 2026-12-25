@@ -1,0 +1,109 @@
+{
+ "file": "tests/formal_own/xmod/OwnClientBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "UseAfterPut",
+   "status": "proved",
+   "line": 13,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "UseAfterPut",
+   "status": "failed",
+   "line": 13,
+   "col": 16,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "UseAfterPut",
+   "status": "proved",
+   "line": 13,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "failed",
+   "line": 20,
+   "col": 25,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "proved",
+   "line": 20,
+   "col": 16,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "AliasPut",
+   "status": "proved",
+   "line": 28,
+   "col": 11,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "AliasPut",
+   "status": "proved",
+   "line": 28,
+   "col": 11,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "AliasPut",
+   "status": "failed",
+   "line": 28,
+   "col": 31,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "Keep",
+   "status": "failed",
+   "line": 34,
+   "col": 3,
+   "label": "ownership: a linear reference is stored outside an owner (global variable or non-owner field)"
+  },
+  {
+   "proc": "PutTwice",
+   "status": "proved",
+   "line": 42,
+   "col": 8,
+   "label": "precondition #1 of L.Take"
+  },
+  {
+   "proc": "PutTwice",
+   "status": "proved",
+   "line": 42,
+   "col": 19,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "PutTwice",
+   "status": "failed",
+   "line": 42,
+   "col": 42,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "PutTwice",
+   "status": "proved",
+   "line": 42,
+   "col": 32,
+   "label": "precondition #1 of L.Drop"
+  }
+ ],
+ "errors": []
+}
+1

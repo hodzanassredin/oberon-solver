@@ -21,7 +21,7 @@ MODULE ObvCli;
 	"skipped" JSON / строки SKIPPED текста и статус 4, если иначе был бы 0
 	(--allow-skipped — 0); 1 и 2 старше 4. *)
 
-	IMPORT DevCommanders, TextModels, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
+	IMPORT DevCommanders, TextModels, ObvFormal, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
 		ObvAgent, ObvCertify, ObvSemCore, ObvCpLower, ObvLean;
 
@@ -182,7 +182,7 @@ MODULE ObvCli;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath);
 		IF (in = "") OR (outPath = "") THEN ObvRun.SetStatus(2); RETURN END;
-		stubs := ObvAst.NewNames(); layers := ObvAst.NewNames(); pure := FALSE; SetDialect(FALSE);
+		stubs := ObvAst.NewNames(); ObvFormal.stubDirs := stubs; layers := ObvAst.NewNames(); pure := FALSE; SetDialect(FALSE);
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--pure" THEN pure := TRUE
@@ -822,7 +822,7 @@ MODULE ObvCli;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
-		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); layers := ObvAst.NewNames();
+		overflow := FALSE; smt := FALSE; pure := FALSE; stubs := ObvAst.NewNames(); ObvFormal.stubDirs := stubs; layers := ObvAst.NewNames();
 		ObvSmt.unfoldDepth := 4;	(* TASK.md 13.8: --unfold-depth *)
 		safety := FALSE; confirm := TRUE; assumeTerm := FALSE; keepGoing := FALSE; showProved := FALSE; unroll := 3;
 		allowSkipped := FALSE; agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;

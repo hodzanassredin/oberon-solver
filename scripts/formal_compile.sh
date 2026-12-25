@@ -64,6 +64,9 @@ out="$(bb "FormalRun.Do")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run
 printf '%s\n' "$out" | grep -q 'TRAP' && rc=1
 out="$(bb "FormalBagRun.Do")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run: /'
 printf '%s\n' "$out" | grep -q 'TRAP' && rc=1
+# Take возвращает объект владельцу (Formal.Fresh): повторная передача взятого обратно — без трапа
+out="$(bb "FormalBagRun.Recycle")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run: /'
+printf '%s\n' "$out" | grep -q 'TRAP' && { echo "  recycle: trap (Take did not clear the give mark)"; rc=1; }
 # двойная передача: трап 120 из побочной таблицы Formal.Give
 out="$(bb "FormalBagRun.DoubleGive")"
 if printf '%s\n' "$out" | grep -q 'TRAP' && printf '%s\n' "$out" | grep -q '120'; then echo "  double give: trap 120 (ownership side table)"
