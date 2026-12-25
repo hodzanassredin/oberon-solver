@@ -1277,8 +1277,15 @@ MODULE ObvSema;
 
 		PROCEDURE ArgType (pn: Str; actual: A.Expr): T.Type;
 		(* статический тип фактического параметра-обозначения; ошибка разбора типа — NIL *)
-			VAR saved: ObvErrors.Error; at: T.Type;
+			VAR saved: ObvErrors.Error; at: T.Type; x: ANYPTR; cn: Str;
 		BEGIN
+			IF (actual IS A.CallExpr) & (actual(A.CallExpr).callee IS A.Ident) THEN	(* результат своей или импортной функции *)
+				cn := actual(A.CallExpr).callee(A.Ident).name;
+				IF VariableType(m, ProcOf(pn), cn) # NIL THEN RETURN NIL END;	(* охрана типа v(T) *)
+				x := m.procs.Get(cn^);
+				IF (x # NIL) & (x IS C.ProcInfo) THEN RETURN x(C.ProcInfo).ret END;
+				RETURN NIL
+			END;
 			IF RootIdent(actual) = NIL THEN RETURN NIL END;
 			saved := T.err; at := DesignatorType(m, ProcOf(pn), actual);
 			IF ~Ok() THEN T.SetErr(saved); at := NIL END;

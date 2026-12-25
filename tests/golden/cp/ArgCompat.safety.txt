@@ -1,14 +1,16 @@
   PadBad
-    FAIL    tests/cp_argcompat/ArgCompat.cp:41:19  ASSERT may fail
+    FAIL    tests/cp_argcompat/ArgCompat.cp:42:19  ASSERT may fail
   DerefBad
-    FAIL    tests/cp_argcompat/ArgCompat.cp:63:17  NIL dereference
+    FAIL    tests/cp_argcompat/ArgCompat.cp:64:17  NIL dereference
   AdrBad
-    UNKNOWN tests/cp_argcompat/ArgCompat.cp:77:3  ASSERT may fail
+    UNKNOWN tests/cp_argcompat/ArgCompat.cp:78:3  ASSERT may fail
   AdrGlobBad
-    UNKNOWN tests/cp_argcompat/ArgCompat.cp:88:3  ASSERT may fail
+    UNKNOWN tests/cp_argcompat/ArgCompat.cp:89:3  ASSERT may fail
   PtrAliasBad
-    FAIL    tests/cp_argcompat/ArgCompat.cp:105:4  ASSERT may fail
-  SKIPPED SkipNotGuid: argument type: formal IN ARRAY 16 OF BYTE, actual ARRAY 38 OF CHAR (line 22)
-  SKIPPED SkipTooLong: argument type: formal ARRAY 16 OF CHAR, actual ARRAY 17 OF CHAR (line 46)
-  SKIPPED SkipCallVar: a VAR argument must be a variable designator (line 111)
-Total: 37 proved, 3 failed, 2 unknown
+    FAIL    tests/cp_argcompat/ArgCompat.cp:106:4  ASSERT may fail
+  FuncDerefBad
+    UNKNOWN tests/cp_argcompat/ArgCompat.cp:117:18  NIL dereference
+  SKIPPED SkipNotGuid: argument type: formal IN ARRAY 16 OF BYTE, actual ARRAY 38 OF CHAR (line 23)
+  SKIPPED SkipTooLong: argument type: formal ARRAY 16 OF CHAR, actual ARRAY 17 OF CHAR (line 47)
+  SKIPPED SkipCallVar: a VAR argument must be a variable designator (line 112)
+Total: 37 proved, 3 failed, 3 unknown

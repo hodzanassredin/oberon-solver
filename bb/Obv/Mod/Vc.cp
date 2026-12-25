@@ -2107,6 +2107,9 @@ MODULE ObvVc;
 				la := 1 считалась бы INTEGER: 32-битные проверки переполнения, SHORT как к SHORTINT; TASK.md 10.5) *)
 			RETURN NewScalar(val(Scalar).term, T.longT)
 		END;
+		IF cpDialect & T.IsPrimKind(ty, T.real) & (val # NIL) & (val IS Scalar) & T.IsPrimKind(val.type, T.int) THEN
+			RETURN v.OpaqueReal()	(* целое в место REAL (совместимость присваивания CP): REAL не моделируется *)
+		END;
 		IF ~cpDialect OR ~((ty = T.byteT) OR (ty = T.shortT)) OR (val = NIL) OR ~(val IS Scalar)
 			OR ~T.IsPrimKind(val.type, T.int) OR (val.type = ty) OR (val.type = T.byteT) THEN RETURN val
 		END;
