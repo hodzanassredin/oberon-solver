@@ -1,1 +1,1 @@
-4:44: error: Formal: OldInt/OldBool are allowed only in Formal.Ensures
+4:44: error: Formal: OldInt/OldBool/OldChar are allowed only in Formal.Ensures and Formal.Invariant

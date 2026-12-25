@@ -1,4 +1,4 @@
-MODULE PieceRing;
+MODULE PieceRing; IMPORT Formal;
 (* A cyclic doubly linked piece list with a sentinel, in the style of the
    Project Oberon Texts piece list (T.trailer).  The module invariant says
    that the ring closes: following next from trailer.next reaches the
@@ -12,7 +12,20 @@ MODULE PieceRing;
 
   VAR trailer: Piece;
 
-(*@ module invariant: (trailer # NIL) & Reach(trailer.next, trailer, next) *)
+
+  (* ReachNext(x, y): y is reached from x along next; LenNext(x, y): the number of steps
+     (the verifier's Reach(x, y, next) and ListLen(x, y, next)). *)
+  PROCEDURE ReachNext(x, y: Piece): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.Reach("next") END
+    RETURN FALSE
+  END ReachNext;
+
+  PROCEDURE LenNext(x, y: Piece): INTEGER;
+  BEGIN
+    IF Formal.check THEN Formal.ListLen("next") END
+    RETURN 0
+  END LenNext;
 
   (* Insert a piece of length len at the front. *)
   PROCEDURE Insert*(len: INTEGER);
@@ -36,8 +49,10 @@ MODULE PieceRing;
     VAR p: Piece; n: INTEGER;
   BEGIN
     n := 0; p := trailer.next;
-    WHILE p # trailer DO (*@ decreases: ListLen(p, trailer, next)
-                            invariant: Reach(p, trailer, next) *)
+    WHILE p # trailer DO IF Formal.check THEN
+        Formal.Decreases(LenNext(p, trailer));
+        Formal.Invariant(ReachNext(p, trailer))
+      END;
       INC(n); p := p.next
     END
     RETURN n
@@ -49,13 +64,16 @@ MODULE PieceRing;
     VAR p: Piece;
   BEGIN
     p := trailer.next; org := 0;
-    WHILE (p # trailer) & (org + p.len <= pos) DO (*@ decreases: ListLen(p, trailer, next)
-                                                     invariant: Reach(p, trailer, next) *)
+    WHILE (p # trailer) & (org + p.len <= pos) DO IF Formal.check THEN
+        Formal.Decreases(LenNext(p, trailer));
+        Formal.Invariant(ReachNext(p, trailer))
+      END;
       org := org + p.len; p := p.next
     END
     RETURN p
   END FindPiece;
 
 BEGIN
+  IF Formal.check THEN Formal.ModuleInv((trailer # NIL) & ReachNext(trailer.next, trailer)) END;
   NEW(trailer); trailer.len := 0; trailer.next := trailer; trailer.prev := trailer
 END PieceRing.

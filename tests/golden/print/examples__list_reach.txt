@@ -1,5 +1,5 @@
 MODULE ListReach;
-(*@ module invariant: Reach(head, NIL, next) *)
+(*@global invariant: Reach(head, NIL, next)*)
 TYPE
   Node* = POINTER TO NodeDesc;
   NodeDesc* = RECORD

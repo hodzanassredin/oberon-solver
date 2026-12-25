@@ -8,112 +8,63 @@
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 20,
-   "col": 40,
+   "line": 27,
+   "col": 61,
    "label": "loop invariant entry"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 21,
-   "col": 17,
+   "line": 28,
+   "col": 22,
    "label": "loop invariant entry"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 22,
-   "col": 1,
+   "line": 29,
+   "col": 22,
    "label": "loop invariant entry"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 23,
-   "col": 1,
+   "line": 30,
+   "col": 22,
    "label": "loop invariant entry"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 18,
+   "line": 24,
    "col": 16,
    "label": "integer overflow"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 18,
+   "line": 24,
    "col": 36,
    "label": "integer overflow"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 18,
+   "line": 24,
    "col": 34,
-   "label": "array bounds"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 18,
-   "col": 43,
-   "label": "array bounds"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 25,
-   "col": 16,
-   "label": "integer overflow"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 19,
-   "col": 3,
-   "label": "loop variant non-negative"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 18,
-   "col": 16,
-   "label": "integer overflow"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 18,
-   "col": 36,
-   "label": "integer overflow"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 18,
-   "col": 34,
-   "label": "array bounds"
-  },
-  {
-   "proc": "Straight2",
-   "status": "proved",
-   "line": 18,
-   "col": 43,
    "label": "array bounds"
   },
   {
    "proc": "Straight2",
    "status": "proved",
    "line": 24,
-   "col": 5,
-   "label": "integer overflow"
+   "col": 43,
+   "label": "array bounds"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 25,
+   "line": 33,
    "col": 16,
    "label": "integer overflow"
   },
@@ -122,132 +73,181 @@
    "status": "proved",
    "line": 26,
    "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 24,
+   "col": 16,
    "label": "integer overflow"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 20,
-   "col": 40,
+   "line": 24,
+   "col": 36,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 24,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 24,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 32,
+   "col": 5,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 33,
+   "col": 16,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 34,
+   "col": 5,
+   "label": "integer overflow"
+  },
+  {
+   "proc": "Straight2",
+   "status": "proved",
+   "line": 27,
+   "col": 61,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 21,
-   "col": 17,
+   "line": 28,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 22,
-   "col": 1,
+   "line": 29,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 23,
-   "col": 1,
+   "line": 30,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 19,
-   "col": 3,
+   "line": 26,
+   "col": 5,
    "label": "loop variant decreases"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 20,
-   "col": 40,
+   "line": 27,
+   "col": 61,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 21,
-   "col": 17,
+   "line": 28,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 22,
-   "col": 1,
+   "line": 29,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 23,
-   "col": 1,
+   "line": 30,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 19,
-   "col": 3,
+   "line": 26,
+   "col": 5,
    "label": "loop variant decreases"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 20,
-   "col": 40,
+   "line": 27,
+   "col": 61,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 21,
-   "col": 17,
+   "line": 28,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 22,
-   "col": 1,
+   "line": 29,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 23,
-   "col": 1,
+   "line": 30,
+   "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 19,
-   "col": 3,
+   "line": 26,
+   "col": 5,
    "label": "loop variant decreases"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 11,
-   "col": 15,
+   "line": 19,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 12,
-   "col": 1,
+   "line": 20,
+   "col": 2,
    "label": "postcondition #2"
   },
   {
    "proc": "Straight2",
    "status": "proved",
-   "line": 14,
-   "col": 19,
+   "line": 21,
+   "col": 2,
    "label": "postcondition #3"
   }
  ],

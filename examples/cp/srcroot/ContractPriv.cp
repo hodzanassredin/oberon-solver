@@ -1,4 +1,4 @@
-MODULE ContractPriv;
+MODULE ContractPriv; IMPORT Formal;
 (* Регрессия 64a2ec7 (вторая грань): условия о закрытых полях записей (f.state) в заглушку не переносятся — в .def
 	этих полей нет; остальные предложения переносятся и проверяются у клиента, процедуры клиента не пропадают. *)
 
@@ -17,16 +17,17 @@ MODULE ContractPriv;
 	END Open;
 
 	PROCEDURE Get* (f: Frame): INTEGER;
-	(*@ requires: (f # NIL) & (f.state > 0) *)
-	(*@ ensures: result = f.state *)
 	BEGIN
+		IF Formal.check THEN
+		  Formal.Requires((f # NIL) & (f.state > 0));
+		  Formal.Ensures(Formal.ResultInt() = f.state)
+		END;
 		RETURN f.state
 	END Get;
 
 	PROCEDURE X* (f: Frame): INTEGER;
-	(*@ requires: f # NIL *)
-	(*@ ensures: result = f.x *)
 	BEGIN
+		IF Formal.check THEN Formal.Requires(f # NIL); Formal.Ensures(Formal.ResultInt() = f.x) END;
 		RETURN f.x
 	END X;
 

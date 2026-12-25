@@ -1,11 +1,11 @@
-;; Count 92:5 loop invariant entry
+;; Count 124:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_ls_len Int)
 (assert (and (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647)))
 (assert (not (and (and (and (<= 0 0) (<= 0 v_Count_ls_len)) (<= 0 0)) (<= 0 0))))
 (check-sat)
-;; Count 91:22 loop invariant entry
+;; Count 122:45 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_ls (Array Int Int))
@@ -15,7 +15,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647)))
 (assert (not (= (+ 0 (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0))))
 (check-sat)
-;; Count 90:5 loop variant non-negative
+;; Count 121:7 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -27,7 +27,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len)))
 (assert (not (>= (- v_Count_ls_len v_Count_i_loop) 0)))
 (check-sat)
-;; Count 93:10 array bounds
+;; Count 125:10 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -39,7 +39,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len)))
 (assert (not (and (>= v_Count_i_loop 0) (< v_Count_i_loop v_Count_ls_len))))
 (check-sat)
-;; Count 93:30 integer overflow
+;; Count 125:30 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -51,7 +51,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (= (select v_Count_ls v_Count_i_loop) v_Count_n)))
 (assert (not (and (<= (- 2147483648) (+ v_Count_c_loop 1)) (<= (+ v_Count_c_loop 1) 2147483647))))
 (check-sat)
-;; Count 94:12 integer overflow
+;; Count 126:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -63,7 +63,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (= (select v_Count_ls v_Count_i_loop) v_Count_n)))
 (assert (not (and (<= (- 2147483648) (+ v_Count_i_loop 1)) (<= (+ v_Count_i_loop 1) 2147483647))))
 (check-sat)
-;; Count 94:12 integer overflow
+;; Count 126:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -75,7 +75,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (not (= (select v_Count_ls v_Count_i_loop) v_Count_n))))
 (assert (not (and (<= (- 2147483648) (+ v_Count_i_loop 1)) (<= (+ v_Count_i_loop 1) 2147483647))))
 (check-sat)
-;; Count 92:5 loop invariant preservation
+;; Count 124:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -87,7 +87,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (= (select v_Count_ls v_Count_i_loop) v_Count_n)))
 (assert (not (and (and (and (<= 0 (+ v_Count_i_loop 1)) (<= (+ v_Count_i_loop 1) v_Count_ls_len)) (<= 0 (+ v_Count_c_loop 1))) (<= (+ v_Count_c_loop 1) (+ v_Count_i_loop 1)))))
 (check-sat)
-;; Count 91:22 loop invariant preservation
+;; Count 122:45 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -99,7 +99,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (= (select v_Count_ls v_Count_i_loop) v_Count_n)))
 (assert (not (= (+ (+ v_Count_c_loop 1) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n (+ v_Count_i_loop 1))) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0))))
 (check-sat)
-;; Count 90:5 loop variant decreases
+;; Count 121:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -111,7 +111,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (= (select v_Count_ls v_Count_i_loop) v_Count_n)))
 (assert (not (< (- v_Count_ls_len (+ v_Count_i_loop 1)) (- v_Count_ls_len v_Count_i_loop))))
 (check-sat)
-;; Count 92:5 loop invariant preservation
+;; Count 124:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -123,7 +123,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (not (= (select v_Count_ls v_Count_i_loop) v_Count_n))))
 (assert (not (and (and (and (<= 0 (+ v_Count_i_loop 1)) (<= (+ v_Count_i_loop 1) v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop (+ v_Count_i_loop 1)))))
 (check-sat)
-;; Count 91:22 loop invariant preservation
+;; Count 122:45 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -135,7 +135,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (not (= (select v_Count_ls v_Count_i_loop) v_Count_n))))
 (assert (not (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n (+ v_Count_i_loop 1))) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0))))
 (check-sat)
-;; Count 90:5 loop variant decreases
+;; Count 121:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -147,7 +147,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (< v_Count_i_loop v_Count_ls_len) (and (<= (- 2147483648) (select v_Count_ls v_Count_i_loop)) (<= (select v_Count_ls v_Count_i_loop) 2147483647)) (not (= (select v_Count_ls v_Count_i_loop) v_Count_n))))
 (assert (not (< (- v_Count_ls_len (+ v_Count_i_loop 1)) (- v_Count_ls_len v_Count_i_loop))))
 (check-sat)
-;; Count 84:8 postcondition #1
+;; Count 115:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -159,7 +159,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (not (< v_Count_i_loop v_Count_ls_len))))
 (assert (not (= v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0))))
 (check-sat)
-;; Count 85:15 postcondition #2
+;; Count 116:16 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Count_c_loop Int)
@@ -171,7 +171,7 @@
 (assert (and (and (<= (- 2147483648) v_Count_i_loop) (<= v_Count_i_loop 2147483647)) (and (<= (- 2147483648) v_Count_c_loop) (<= v_Count_c_loop 2147483647)) (and (<= (- 2147483648) v_Count_n) (<= v_Count_n 2147483647)) (>= v_Count_ls_len 0) (<= v_Count_ls_len 2147483647) (and (and (and (<= 0 v_Count_i_loop) (<= v_Count_i_loop v_Count_ls_len)) (<= 0 v_Count_c_loop)) (<= v_Count_c_loop v_Count_i_loop)) (= (+ v_Count_c_loop (sf_CountR v_Count_ls v_Count_ls_len v_Count_n v_Count_i_loop)) (sf_CountR v_Count_ls v_Count_ls_len v_Count_n 0)) (not (< v_Count_i_loop v_Count_ls_len))))
 (assert (not (and (<= 0 v_Count_c_loop) (<= v_Count_c_loop v_Count_ls_len))))
 (check-sat)
-;; BlCount 101:8 postcondition #1
+;; BlCount 136:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_BlCount_Count_expr_result Int)
@@ -182,7 +182,7 @@
 (assert (and (and (<= (- 2147483648) v_BlCount_Count_expr_result) (<= v_BlCount_Count_expr_result 2147483647)) (and (<= (- 2147483648) v_BlCount_b) (<= v_BlCount_b 2147483647)) (>= v_BlCount_ls_len 0) (<= v_BlCount_ls_len 2147483647) (= v_BlCount_Count_expr_result (sf_CountR v_BlCount_ls v_BlCount_ls_len v_BlCount_b 0)) (and (<= 0 v_BlCount_Count_expr_result) (<= v_BlCount_Count_expr_result v_BlCount_ls_len))))
 (assert (not (= v_BlCount_Count_expr_result (ite (= v_BlCount_b 0) 0 (sf_CountR v_BlCount_ls v_BlCount_ls_len v_BlCount_b 0)))))
 (check-sat)
-;; BlCount 102:15 postcondition #2
+;; BlCount 137:16 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_BlCount_Count_expr_result Int)
@@ -193,7 +193,7 @@
 (assert (and (and (<= (- 2147483648) v_BlCount_Count_expr_result) (<= v_BlCount_Count_expr_result 2147483647)) (and (<= (- 2147483648) v_BlCount_b) (<= v_BlCount_b 2147483647)) (>= v_BlCount_ls_len 0) (<= v_BlCount_ls_len 2147483647) (= v_BlCount_Count_expr_result (sf_CountR v_BlCount_ls v_BlCount_ls_len v_BlCount_b 0)) (and (<= 0 v_BlCount_Count_expr_result) (<= v_BlCount_Count_expr_result v_BlCount_ls_len))))
 (assert (not (and (<= 0 v_BlCount_Count_expr_result) (<= v_BlCount_Count_expr_result v_BlCount_ls_len))))
 (check-sat)
-;; NextCode 120:5 loop invariant entry
+;; NextCode 155:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_len Int)
@@ -201,7 +201,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15))))
 (assert (not (and (and (and (<= 0 0) (<= 0 v_NextCode_len)) (<= 0 0)) (<= 0 (* 640 (- 1 1))))))
 (check-sat)
-;; NextCode 119:6 loop invariant entry
+;; NextCode 154:75 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_len Int)
@@ -212,7 +212,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15))))
 (assert (not (= 0 (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len 0))))
 (check-sat)
-;; NextCode 118:5 loop variant non-negative
+;; NextCode 154:26 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_b_loop Int)
@@ -225,7 +225,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len)))
 (assert (not (>= (- v_NextCode_len v_NextCode_b_loop) 0)))
 (check-sat)
-;; NextCode 121:19 integer overflow
+;; NextCode 156:19 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_BlCount_expr_result Int)
@@ -239,7 +239,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len) (= v_NextCode_BlCount_expr_result (ite (= v_NextCode_b_loop 0) 0 (sf_CountR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop 0))) (and (<= 0 v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result v_NextCode_ls_len))))
 (assert (not (and (<= (- 2147483648) (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result)) (<= (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result) 2147483647))))
 (check-sat)
-;; NextCode 121:37 integer overflow
+;; NextCode 156:37 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_BlCount_expr_result Int)
@@ -253,7 +253,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len) (= v_NextCode_BlCount_expr_result (ite (= v_NextCode_b_loop 0) 0 (sf_CountR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop 0))) (and (<= 0 v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result v_NextCode_ls_len))))
 (assert (not (and (<= (- 2147483648) (* (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result) 2)) (<= (* (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result) 2) 2147483647))))
 (check-sat)
-;; NextCode 122:12 integer overflow
+;; NextCode 157:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_BlCount_expr_result Int)
@@ -267,7 +267,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len) (= v_NextCode_BlCount_expr_result (ite (= v_NextCode_b_loop 0) 0 (sf_CountR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop 0))) (and (<= 0 v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result v_NextCode_ls_len))))
 (assert (not (and (<= (- 2147483648) (+ v_NextCode_b_loop 1)) (<= (+ v_NextCode_b_loop 1) 2147483647))))
 (check-sat)
-;; NextCode 120:5 loop invariant preservation
+;; NextCode 155:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_BlCount_expr_result Int)
@@ -281,7 +281,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len) (= v_NextCode_BlCount_expr_result (ite (= v_NextCode_b_loop 0) 0 (sf_CountR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop 0))) (and (<= 0 v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result v_NextCode_ls_len))))
 (assert (not (and (and (and (<= 0 (+ v_NextCode_b_loop 1)) (<= (+ v_NextCode_b_loop 1) v_NextCode_len)) (<= 0 (* (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result) 2))) (<= (* (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result) 2) (* 640 (- (ite (= (+ v_NextCode_b_loop 1) 0) 1 (ite (= (+ v_NextCode_b_loop 1) 1) (* 1 2) (ite (= (+ v_NextCode_b_loop 1) 2) (* 1 4) (ite (= (+ v_NextCode_b_loop 1) 3) (* 1 8) (ite (= (+ v_NextCode_b_loop 1) 4) (* 1 16) (ite (= (+ v_NextCode_b_loop 1) 5) (* 1 32) (ite (= (+ v_NextCode_b_loop 1) 6) (* 1 64) (ite (= (+ v_NextCode_b_loop 1) 7) (* 1 128) (ite (= (+ v_NextCode_b_loop 1) 8) (* 1 256) (ite (= (+ v_NextCode_b_loop 1) 9) (* 1 512) (ite (= (+ v_NextCode_b_loop 1) 10) (* 1 1024) (ite (= (+ v_NextCode_b_loop 1) 11) (* 1 2048) (ite (= (+ v_NextCode_b_loop 1) 12) (* 1 4096) (ite (= (+ v_NextCode_b_loop 1) 13) (* 1 8192) (ite (= (+ v_NextCode_b_loop 1) 14) (* 1 16384) (ite (= (+ v_NextCode_b_loop 1) 15) (* 1 32768) (ite (= (+ v_NextCode_b_loop 1) 16) (* 1 65536) (ite (= (+ v_NextCode_b_loop 1) 17) (* 1 131072) (ite (= (+ v_NextCode_b_loop 1) 18) (* 1 262144) (ite (= (+ v_NextCode_b_loop 1) 19) (* 1 524288) (ite (= (+ v_NextCode_b_loop 1) 20) (* 1 1048576) (ite (= (+ v_NextCode_b_loop 1) 21) (* 1 2097152) (ite (= (+ v_NextCode_b_loop 1) 22) (* 1 4194304) (ite (= (+ v_NextCode_b_loop 1) 23) (* 1 8388608) (ite (= (+ v_NextCode_b_loop 1) 24) (* 1 16777216) (ite (= (+ v_NextCode_b_loop 1) 25) (* 1 33554432) (ite (= (+ v_NextCode_b_loop 1) 26) (* 1 67108864) (ite (= (+ v_NextCode_b_loop 1) 27) (* 1 134217728) (ite (= (+ v_NextCode_b_loop 1) 28) (* 1 268435456) (ite (= (+ v_NextCode_b_loop 1) 29) (* 1 536870912) (ite (= (+ v_NextCode_b_loop 1) 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1))))))
 (check-sat)
-;; NextCode 119:6 loop invariant preservation
+;; NextCode 154:75 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_BlCount_expr_result Int)
@@ -295,7 +295,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len) (= v_NextCode_BlCount_expr_result (ite (= v_NextCode_b_loop 0) 0 (sf_CountR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop 0))) (and (<= 0 v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result v_NextCode_ls_len))))
 (assert (not (= (* (+ v_NextCode_code_loop v_NextCode_BlCount_expr_result) 2) (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len (+ v_NextCode_b_loop 1)))))
 (check-sat)
-;; NextCode 118:5 loop variant decreases
+;; NextCode 154:26 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_BlCount_expr_result Int)
@@ -309,7 +309,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (< v_NextCode_b_loop v_NextCode_len) (= v_NextCode_BlCount_expr_result (ite (= v_NextCode_b_loop 0) 0 (sf_CountR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop 0))) (and (<= 0 v_NextCode_BlCount_expr_result) (<= v_NextCode_BlCount_expr_result v_NextCode_ls_len))))
 (assert (not (< (- v_NextCode_len (+ v_NextCode_b_loop 1)) (- v_NextCode_len v_NextCode_b_loop))))
 (check-sat)
-;; NextCode 112:8 postcondition #1
+;; NextCode 149:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_b_loop Int)
@@ -322,7 +322,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (not (< v_NextCode_b_loop v_NextCode_len))))
 (assert (not (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_len))))
 (check-sat)
-;; NextCode 113:15 postcondition #2
+;; NextCode 150:16 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCode_b_loop Int)
@@ -335,7 +335,7 @@
 (assert (and (and (<= (- 2147483648) v_NextCode_len) (<= v_NextCode_len 2147483647)) (and (<= (- 2147483648) v_NextCode_b_loop) (<= v_NextCode_b_loop 2147483647)) (and (<= (- 2147483648) v_NextCode_code_loop) (<= v_NextCode_code_loop 2147483647)) (>= v_NextCode_ls_len 0) (<= v_NextCode_ls_len 2147483647) (and (and (<= v_NextCode_ls_len 320) (<= 0 v_NextCode_len)) (<= v_NextCode_len 15)) (and (and (and (<= 0 v_NextCode_b_loop) (<= v_NextCode_b_loop v_NextCode_len)) (<= 0 v_NextCode_code_loop)) (<= v_NextCode_code_loop (* 640 (- (ite (= v_NextCode_b_loop 0) 1 (ite (= v_NextCode_b_loop 1) (* 1 2) (ite (= v_NextCode_b_loop 2) (* 1 4) (ite (= v_NextCode_b_loop 3) (* 1 8) (ite (= v_NextCode_b_loop 4) (* 1 16) (ite (= v_NextCode_b_loop 5) (* 1 32) (ite (= v_NextCode_b_loop 6) (* 1 64) (ite (= v_NextCode_b_loop 7) (* 1 128) (ite (= v_NextCode_b_loop 8) (* 1 256) (ite (= v_NextCode_b_loop 9) (* 1 512) (ite (= v_NextCode_b_loop 10) (* 1 1024) (ite (= v_NextCode_b_loop 11) (* 1 2048) (ite (= v_NextCode_b_loop 12) (* 1 4096) (ite (= v_NextCode_b_loop 13) (* 1 8192) (ite (= v_NextCode_b_loop 14) (* 1 16384) (ite (= v_NextCode_b_loop 15) (* 1 32768) (ite (= v_NextCode_b_loop 16) (* 1 65536) (ite (= v_NextCode_b_loop 17) (* 1 131072) (ite (= v_NextCode_b_loop 18) (* 1 262144) (ite (= v_NextCode_b_loop 19) (* 1 524288) (ite (= v_NextCode_b_loop 20) (* 1 1048576) (ite (= v_NextCode_b_loop 21) (* 1 2097152) (ite (= v_NextCode_b_loop 22) (* 1 4194304) (ite (= v_NextCode_b_loop 23) (* 1 8388608) (ite (= v_NextCode_b_loop 24) (* 1 16777216) (ite (= v_NextCode_b_loop 25) (* 1 33554432) (ite (= v_NextCode_b_loop 26) (* 1 67108864) (ite (= v_NextCode_b_loop 27) (* 1 134217728) (ite (= v_NextCode_b_loop 28) (* 1 268435456) (ite (= v_NextCode_b_loop 29) (* 1 536870912) (ite (= v_NextCode_b_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))) 1)))) (= v_NextCode_code_loop (sf_NextCodeR v_NextCode_ls v_NextCode_ls_len v_NextCode_b_loop)) (not (< v_NextCode_b_loop v_NextCode_len))))
 (assert (not (and (<= 0 v_NextCode_code_loop) (<= v_NextCode_code_loop (* 640 32767)))))
 (check-sat)
-;; CodeOf 134:23 array bounds
+;; CodeOf 171:23 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_ls (Array Int Int))
@@ -344,7 +344,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15))))
 (assert (not (and (>= v_CodeOf_n 0) (< v_CodeOf_n v_CodeOf_ls_len))))
 (check-sat)
-;; CodeOf 134:8 precondition #1 of NextCode
+;; CodeOf 171:8 precondition #1 of NextCode
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_ls (Array Int Int))
@@ -353,7 +353,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647))))
 (assert (not (and (and (<= v_CodeOf_ls_len 320) (<= 0 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15))))
 (check-sat)
-;; CodeOf 138:5 loop invariant entry
+;; CodeOf 177:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -365,7 +365,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767)))))
 (assert (not (and (and (and (<= 0 0) (<= 0 v_CodeOf_n)) (<= 0 v_CodeOf_NextCode_expr_result)) (<= v_CodeOf_NextCode_expr_result (+ (* 640 32767) 0)))))
 (check-sat)
-;; CodeOf 137:3 loop invariant entry
+;; CodeOf 175:26 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -378,7 +378,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767)))))
 (assert (not (= v_CodeOf_NextCode_expr_result (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) 0)))))
 (check-sat)
-;; CodeOf 136:5 loop variant non-negative
+;; CodeOf 174:7 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -393,7 +393,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n)))
 (assert (not (>= (- v_CodeOf_n v_CodeOf_i_loop) 0)))
 (check-sat)
-;; CodeOf 139:10 array bounds
+;; CodeOf 178:10 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -408,7 +408,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n)))
 (assert (not (and (>= v_CodeOf_i_loop 0) (< v_CodeOf_i_loop v_CodeOf_ls_len))))
 (check-sat)
-;; CodeOf 139:18 array bounds
+;; CodeOf 178:18 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -423,7 +423,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647))))
 (assert (not (and (>= v_CodeOf_n 0) (< v_CodeOf_n v_CodeOf_ls_len))))
 (check-sat)
-;; CodeOf 139:34 integer overflow
+;; CodeOf 178:34 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -438,7 +438,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n))))
 (assert (not (and (<= (- 2147483648) (+ v_CodeOf_c_loop 1)) (<= (+ v_CodeOf_c_loop 1) 2147483647))))
 (check-sat)
-;; CodeOf 140:12 integer overflow
+;; CodeOf 179:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -453,7 +453,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n))))
 (assert (not (and (<= (- 2147483648) (+ v_CodeOf_i_loop 1)) (<= (+ v_CodeOf_i_loop 1) 2147483647))))
 (check-sat)
-;; CodeOf 140:12 integer overflow
+;; CodeOf 179:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -468,7 +468,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (not (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n)))))
 (assert (not (and (<= (- 2147483648) (+ v_CodeOf_i_loop 1)) (<= (+ v_CodeOf_i_loop 1) 2147483647))))
 (check-sat)
-;; CodeOf 138:5 loop invariant preservation
+;; CodeOf 177:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -483,7 +483,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n))))
 (assert (not (and (and (and (<= 0 (+ v_CodeOf_i_loop 1)) (<= (+ v_CodeOf_i_loop 1) v_CodeOf_n)) (<= 0 (+ v_CodeOf_c_loop 1))) (<= (+ v_CodeOf_c_loop 1) (+ (* 640 32767) (+ v_CodeOf_i_loop 1))))))
 (check-sat)
-;; CodeOf 137:3 loop invariant preservation
+;; CodeOf 175:26 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -498,7 +498,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n))))
 (assert (not (= (+ v_CodeOf_c_loop 1) (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) (+ v_CodeOf_i_loop 1))))))
 (check-sat)
-;; CodeOf 136:5 loop variant decreases
+;; CodeOf 174:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -513,7 +513,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n))))
 (assert (not (< (- v_CodeOf_n (+ v_CodeOf_i_loop 1)) (- v_CodeOf_n v_CodeOf_i_loop))))
 (check-sat)
-;; CodeOf 138:5 loop invariant preservation
+;; CodeOf 177:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -528,7 +528,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (not (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n)))))
 (assert (not (and (and (and (<= 0 (+ v_CodeOf_i_loop 1)) (<= (+ v_CodeOf_i_loop 1) v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) (+ v_CodeOf_i_loop 1))))))
 (check-sat)
-;; CodeOf 137:3 loop invariant preservation
+;; CodeOf 175:26 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -543,7 +543,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (not (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n)))))
 (assert (not (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) (+ v_CodeOf_i_loop 1))))))
 (check-sat)
-;; CodeOf 136:5 loop variant decreases
+;; CodeOf 174:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -558,7 +558,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (< v_CodeOf_i_loop v_CodeOf_n) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_i_loop)) (<= (select v_CodeOf_ls v_CodeOf_i_loop) 2147483647)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (not (= (select v_CodeOf_ls v_CodeOf_i_loop) (select v_CodeOf_ls v_CodeOf_n)))))
 (assert (not (< (- v_CodeOf_n (+ v_CodeOf_i_loop 1)) (- v_CodeOf_n v_CodeOf_i_loop))))
 (check-sat)
-;; CodeOf 130:8 postcondition #1
+;; CodeOf 168:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -573,7 +573,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (not (< v_CodeOf_i_loop v_CodeOf_n))))
 (assert (not (= v_CodeOf_c_loop (ite (or (< v_CodeOf_n 0) (>= v_CodeOf_n v_CodeOf_ls_len)) 0 (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_n))))))
 (check-sat)
-;; CodeOf 131:15 postcondition #2
+;; CodeOf 169:16 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CodeOf_NextCode_expr_result Int)
@@ -588,7 +588,7 @@
 (assert (and (and (<= (- 2147483648) v_CodeOf_n) (<= v_CodeOf_n 2147483647)) (and (<= (- 2147483648) v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result 2147483647)) (and (<= (- 2147483648) v_CodeOf_i_loop) (<= v_CodeOf_i_loop 2147483647)) (and (<= (- 2147483648) v_CodeOf_c_loop) (<= v_CodeOf_c_loop 2147483647)) (>= v_CodeOf_ls_len 0) (<= v_CodeOf_ls_len 2147483647) (and (and (and (and (<= v_CodeOf_ls_len 320) (<= 0 v_CodeOf_n)) (< v_CodeOf_n v_CodeOf_ls_len)) (<= 1 (select v_CodeOf_ls v_CodeOf_n))) (<= (select v_CodeOf_ls v_CodeOf_n) 15)) (and (<= (- 2147483648) (select v_CodeOf_ls v_CodeOf_n)) (<= (select v_CodeOf_ls v_CodeOf_n) 2147483647)) (= v_CodeOf_NextCode_expr_result (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n))) (and (<= 0 v_CodeOf_NextCode_expr_result) (<= v_CodeOf_NextCode_expr_result (* 640 32767))) (and (and (and (<= 0 v_CodeOf_i_loop) (<= v_CodeOf_i_loop v_CodeOf_n)) (<= 0 v_CodeOf_c_loop)) (<= v_CodeOf_c_loop (+ (* 640 32767) v_CodeOf_i_loop))) (= v_CodeOf_c_loop (+ (sf_NextCodeR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n)) (sf_BelowR v_CodeOf_ls v_CodeOf_ls_len (select v_CodeOf_ls v_CodeOf_n) v_CodeOf_i_loop))) (not (< v_CodeOf_i_loop v_CodeOf_n))))
 (assert (not (and (<= 0 v_CodeOf_c_loop) (<= v_CodeOf_c_loop (+ (* 640 32767) 320)))))
 (check-sat)
-;; WordBit 153:8 precondition #1 of CodeOf
+;; WordBit 194:8 precondition #1 of CodeOf
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_j Int)
@@ -598,7 +598,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n)))))
 (assert (not (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15))))
 (check-sat)
-;; WordBit 157:5 loop invariant entry
+;; WordBit 200:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -612,7 +612,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320)))))
 (assert (not (and (and (<= 0 0) (<= 0 (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_CodeOf_expr_result))))
 (check-sat)
-;; WordBit 156:3 loop invariant entry
+;; WordBit 198:26 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -627,7 +627,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320)))))
 (assert (not (= v_WordBit_CodeOf_expr_result (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) 0))))
 (check-sat)
-;; WordBit 154:15 array bounds
+;; WordBit 195:15 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -644,7 +644,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647))))
 (assert (not (and (>= v_WordBit_n 0) (< v_WordBit_n v_WordBit_ls_len))))
 (check-sat)
-;; WordBit 154:19 integer overflow
+;; WordBit 195:19 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -661,7 +661,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647))))
 (assert (not (and (<= (- 2147483648) (- (select v_WordBit_ls v_WordBit_n) 1)) (<= (- (select v_WordBit_ls v_WordBit_n) 1) 2147483647))))
 (check-sat)
-;; WordBit 154:23 integer overflow
+;; WordBit 195:23 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -678,7 +678,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647))))
 (assert (not (and (<= (- 2147483648) (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j)) (<= (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j) 2147483647))))
 (check-sat)
-;; WordBit 155:5 loop variant non-negative
+;; WordBit 197:7 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -695,7 +695,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (< v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))))
 (assert (not (>= (- (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j) v_WordBit_k_loop) 0)))
 (check-sat)
-;; WordBit 159:12 integer overflow
+;; WordBit 202:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -712,7 +712,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (< v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))))
 (assert (not (and (<= (- 2147483648) (+ v_WordBit_k_loop 1)) (<= (+ v_WordBit_k_loop 1) 2147483647))))
 (check-sat)
-;; WordBit 157:5 loop invariant preservation
+;; WordBit 200:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -729,7 +729,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (< v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))))
 (assert (not (and (and (<= 0 (+ v_WordBit_k_loop 1)) (<= (+ v_WordBit_k_loop 1) (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 (div v_WordBit_x_loop 2)))))
 (check-sat)
-;; WordBit 156:3 loop invariant preservation
+;; WordBit 198:26 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -746,7 +746,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (< v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))))
 (assert (not (= (div v_WordBit_x_loop 2) (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) (+ v_WordBit_k_loop 1)))))
 (check-sat)
-;; WordBit 155:5 loop variant decreases
+;; WordBit 197:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -763,7 +763,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (< v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647))))
 (assert (not (< (- (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j) (+ v_WordBit_k_loop 1)) (- (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j) v_WordBit_k_loop))))
 (check-sat)
-;; WordBit 150:8 postcondition #1
+;; WordBit 192:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_WordBit_CodeOf_expr_result Int)
@@ -780,7 +780,7 @@
 (assert (and (and (<= (- 2147483648) v_WordBit_n) (<= v_WordBit_n 2147483647)) (and (<= (- 2147483648) v_WordBit_j) (<= v_WordBit_j 2147483647)) (and (<= (- 2147483648) v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result 2147483647)) (and (<= (- 2147483648) v_WordBit_k_loop) (<= v_WordBit_k_loop 2147483647)) (and (<= (- 2147483648) v_WordBit_x_loop) (<= v_WordBit_x_loop 2147483647)) (>= v_WordBit_ls_len 0) (<= v_WordBit_ls_len 2147483647) (and (and (and (and (<= v_WordBit_ls_len 320) (<= 0 v_WordBit_n)) (< v_WordBit_n v_WordBit_ls_len)) (<= 1 (select v_WordBit_ls v_WordBit_n))) (<= (select v_WordBit_ls v_WordBit_n) 15)) (and (<= 0 v_WordBit_j) (< v_WordBit_j (select v_WordBit_ls v_WordBit_n))) (= v_WordBit_CodeOf_expr_result (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n)))) (and (<= 0 v_WordBit_CodeOf_expr_result) (<= v_WordBit_CodeOf_expr_result (+ (* 640 32767) 320))) (and (and (<= 0 v_WordBit_k_loop) (<= v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j))) (<= 0 v_WordBit_x_loop)) (= v_WordBit_x_loop (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) v_WordBit_k_loop)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (and (<= (- 2147483648) (select v_WordBit_ls v_WordBit_n)) (<= (select v_WordBit_ls v_WordBit_n) 2147483647)) (not (< v_WordBit_k_loop (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j)))))
 (assert (not (= (mod v_WordBit_x_loop 2) (mod (sf_ShiftR (ite (or (< v_WordBit_n 0) (>= v_WordBit_n v_WordBit_ls_len)) 0 (+ (sf_NextCodeR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n)) (sf_BelowR v_WordBit_ls v_WordBit_ls_len (select v_WordBit_ls v_WordBit_n) v_WordBit_n))) (- (- (select v_WordBit_ls v_WordBit_n) 1) v_WordBit_j)) 2))))
 (check-sat)
-;; Symbol 179:5 loop invariant entry
+;; Symbol 226:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_l Int)
@@ -788,7 +788,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15))))
 (assert (not (and (<= 0 0) (<= 0 v_Symbol_ls_len))))
 (check-sat)
-;; Symbol 176:10 loop invariant entry
+;; Symbol 222:35 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -801,7 +801,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15))))
 (assert (not (or (= (- 1) (- 1)) (and (and (and (and (= (- 1) (- 0 1)) (<= 0 (- 1))) (< (- 1) v_Symbol_ls_len)) (= (select v_Symbol_ls (- 1)) v_Symbol_l)) (= (ite (or (< (- 1) 0) (>= (- 1) v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls (- 1))) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls (- 1)) (- 1)))) v_Symbol_c)))))
 (check-sat)
-;; Symbol 177:10 loop invariant entry
+;; Symbol 223:35 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -815,7 +815,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15))))
 (assert (not (or (not (= (- 1) (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c 0))))
 (check-sat)
-;; Symbol 178:10 loop invariant entry
+;; Symbol 224:35 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -829,7 +829,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15))))
 (assert (not (or (= (- 1) (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c (- 1)))))
 (check-sat)
-;; Symbol 175:5 loop variant non-negative
+;; Symbol 221:7 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -845,7 +845,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len))))
 (assert (not (>= (- v_Symbol_ls_len v_Symbol_i_loop) 0)))
 (check-sat)
-;; Symbol 180:11 array bounds
+;; Symbol 227:11 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -861,7 +861,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len))))
 (assert (not (and (>= v_Symbol_i_loop 0) (< v_Symbol_i_loop v_Symbol_ls_len))))
 (check-sat)
-;; Symbol 180:23 precondition #1 of CodeOf
+;; Symbol 227:23 precondition #1 of CodeOf
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -877,7 +877,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l)))
 (assert (not (and (and (and (and (<= v_Symbol_ls_len 320) (<= 0 v_Symbol_i_loop)) (< v_Symbol_i_loop v_Symbol_ls_len)) (<= 1 (select v_Symbol_ls v_Symbol_i_loop))) (<= (select v_Symbol_ls v_Symbol_i_loop) 15))))
 (check-sat)
-;; Symbol 181:12 integer overflow
+;; Symbol 228:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -894,7 +894,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c))))
 (assert (not (and (<= (- 2147483648) (+ v_Symbol_i_loop 1)) (<= (+ v_Symbol_i_loop 1) 2147483647))))
 (check-sat)
-;; Symbol 181:12 integer overflow
+;; Symbol 228:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -911,7 +911,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (not (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c)))))
 (assert (not (and (<= (- 2147483648) (+ v_Symbol_i_loop 1)) (<= (+ v_Symbol_i_loop 1) 2147483647))))
 (check-sat)
-;; Symbol 179:5 loop invariant preservation
+;; Symbol 226:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -928,7 +928,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c))))
 (assert (not (and (<= 0 (+ v_Symbol_i_loop 1)) (<= (+ v_Symbol_i_loop 1) v_Symbol_ls_len))))
 (check-sat)
-;; Symbol 176:10 loop invariant preservation
+;; Symbol 222:35 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -945,7 +945,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c))))
 (assert (not (or (= v_Symbol_i_loop (- 1)) (and (and (and (and (= v_Symbol_i_loop (- (+ v_Symbol_i_loop 1) 1)) (<= 0 v_Symbol_i_loop)) (< v_Symbol_i_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop))) v_Symbol_c)))))
 (check-sat)
-;; Symbol 177:10 loop invariant preservation
+;; Symbol 223:35 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -962,7 +962,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c))))
 (assert (not (or (not (= v_Symbol_i_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c (+ v_Symbol_i_loop 1)))))
 (check-sat)
-;; Symbol 178:10 loop invariant preservation
+;; Symbol 224:35 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -979,7 +979,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c))))
 (assert (not (or (= v_Symbol_i_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop))))
 (check-sat)
-;; Symbol 175:5 loop variant decreases
+;; Symbol 221:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -996,7 +996,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c))))
 (assert (not (< (- v_Symbol_ls_len (+ v_Symbol_i_loop 1)) (- v_Symbol_ls_len v_Symbol_i_loop))))
 (check-sat)
-;; Symbol 179:5 loop invariant preservation
+;; Symbol 226:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -1013,7 +1013,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (not (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c)))))
 (assert (not (and (<= 0 (+ v_Symbol_i_loop 1)) (<= (+ v_Symbol_i_loop 1) v_Symbol_ls_len))))
 (check-sat)
-;; Symbol 176:10 loop invariant preservation
+;; Symbol 222:35 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -1030,7 +1030,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (not (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c)))))
 (assert (not (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- (+ v_Symbol_i_loop 1) 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c)))))
 (check-sat)
-;; Symbol 177:10 loop invariant preservation
+;; Symbol 223:35 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -1047,7 +1047,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (not (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c)))))
 (assert (not (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c (+ v_Symbol_i_loop 1)))))
 (check-sat)
-;; Symbol 178:10 loop invariant preservation
+;; Symbol 224:35 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -1064,7 +1064,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (not (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c)))))
 (assert (not (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop))))
 (check-sat)
-;; Symbol 175:5 loop variant decreases
+;; Symbol 221:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_CodeOf_expr_result Int)
@@ -1081,7 +1081,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (and (<= (- 2147483648) v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)) (and (<= (- 2147483648) (select v_Symbol_ls v_Symbol_i_loop)) (<= (select v_Symbol_ls v_Symbol_i_loop) 2147483647)) (=> (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (and (= v_Symbol_CodeOf_expr_result (ite (or (< v_Symbol_i_loop 0) (>= v_Symbol_i_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_i_loop)))) (and (<= 0 v_Symbol_CodeOf_expr_result) (<= v_Symbol_CodeOf_expr_result (+ (* 640 32767) 320))))) (not (and (= (select v_Symbol_ls v_Symbol_i_loop) v_Symbol_l) (= v_Symbol_CodeOf_expr_result v_Symbol_c)))))
 (assert (not (< (- v_Symbol_ls_len (+ v_Symbol_i_loop 1)) (- v_Symbol_ls_len v_Symbol_i_loop))))
 (check-sat)
-;; Symbol 168:15 postcondition #1
+;; Symbol 214:20 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -1097,7 +1097,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (not (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)))))
 (assert (not (or (= v_Symbol_r_loop (- 1)) (and (and (and (<= 0 v_Symbol_r_loop) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c)))))
 (check-sat)
-;; Symbol 169:15 postcondition #2
+;; Symbol 215:20 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -1113,7 +1113,7 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (not (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)))))
 (assert (not (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_ls_len))))
 (check-sat)
-;; Symbol 170:15 postcondition #3
+;; Symbol 216:20 postcondition #3
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Symbol_c Int)
@@ -1129,14 +1129,14 @@
 (assert (and (and (<= (- 2147483648) v_Symbol_l) (<= v_Symbol_l 2147483647)) (and (<= (- 2147483648) v_Symbol_i_loop) (<= v_Symbol_i_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_r_loop) (<= v_Symbol_r_loop 2147483647)) (and (<= (- 2147483648) v_Symbol_c) (<= v_Symbol_c 2147483647)) (>= v_Symbol_ls_len 0) (<= v_Symbol_ls_len 2147483647) (and (and (<= v_Symbol_ls_len 320) (<= 1 v_Symbol_l)) (<= v_Symbol_l 15)) (and (<= 0 v_Symbol_i_loop) (<= v_Symbol_i_loop v_Symbol_ls_len)) (or (= v_Symbol_r_loop (- 1)) (and (and (and (and (= v_Symbol_r_loop (- v_Symbol_i_loop 1)) (<= 0 v_Symbol_r_loop)) (< v_Symbol_r_loop v_Symbol_ls_len)) (= (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_l)) (= (ite (or (< v_Symbol_r_loop 0) (>= v_Symbol_r_loop v_Symbol_ls_len)) 0 (+ (sf_NextCodeR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop)) (sf_BelowR v_Symbol_ls v_Symbol_ls_len (select v_Symbol_ls v_Symbol_r_loop) v_Symbol_r_loop))) v_Symbol_c))) (or (not (= v_Symbol_r_loop (- 1))) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_i_loop)) (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop)) (not (and (= v_Symbol_r_loop (- 1)) (< v_Symbol_i_loop v_Symbol_ls_len)))))
 (assert (not (or (= v_Symbol_r_loop (- 1)) (sf_NoneBelowR v_Symbol_ls v_Symbol_ls_len v_Symbol_l v_Symbol_c v_Symbol_r_loop))))
 (check-sat)
-;; Weight 197:5 loop invariant entry
+;; Weight 245:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_len Int)
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15))))
 (assert (not (and (and (and (<= 0 0) (<= 0 (- 15 v_Weight_len))) (<= 1 1)) (<= 1 1))))
 (check-sat)
-;; Weight 196:3 loop invariant entry
+;; Weight 244:82 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_len Int)
@@ -1144,7 +1144,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15))))
 (assert (not (= 1 (sf_Pow2R 0))))
 (check-sat)
-;; Weight 194:21 integer overflow
+;; Weight 243:21 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1154,7 +1154,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop))))
 (assert (not (and (<= (- 2147483648) (- 15 v_Weight_len)) (<= (- 15 v_Weight_len) 2147483647))))
 (check-sat)
-;; Weight 195:5 loop variant non-negative
+;; Weight 244:26 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1164,7 +1164,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (< v_Weight_k_loop (- 15 v_Weight_len))))
 (assert (not (>= (- (- 15 v_Weight_len) v_Weight_k_loop) 0)))
 (check-sat)
-;; Weight 198:12 integer overflow
+;; Weight 246:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1174,7 +1174,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (< v_Weight_k_loop (- 15 v_Weight_len))))
 (assert (not (and (<= (- 2147483648) (* v_Weight_p_loop 2)) (<= (* v_Weight_p_loop 2) 2147483647))))
 (check-sat)
-;; Weight 199:12 integer overflow
+;; Weight 247:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1184,7 +1184,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (< v_Weight_k_loop (- 15 v_Weight_len))))
 (assert (not (and (<= (- 2147483648) (+ v_Weight_k_loop 1)) (<= (+ v_Weight_k_loop 1) 2147483647))))
 (check-sat)
-;; Weight 197:5 loop invariant preservation
+;; Weight 245:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1194,7 +1194,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (< v_Weight_k_loop (- 15 v_Weight_len))))
 (assert (not (and (and (and (<= 0 (+ v_Weight_k_loop 1)) (<= (+ v_Weight_k_loop 1) (- 15 v_Weight_len))) (<= 1 (* v_Weight_p_loop 2))) (<= (* v_Weight_p_loop 2) (ite (= (+ v_Weight_k_loop 1) 0) 1 (ite (= (+ v_Weight_k_loop 1) 1) (* 1 2) (ite (= (+ v_Weight_k_loop 1) 2) (* 1 4) (ite (= (+ v_Weight_k_loop 1) 3) (* 1 8) (ite (= (+ v_Weight_k_loop 1) 4) (* 1 16) (ite (= (+ v_Weight_k_loop 1) 5) (* 1 32) (ite (= (+ v_Weight_k_loop 1) 6) (* 1 64) (ite (= (+ v_Weight_k_loop 1) 7) (* 1 128) (ite (= (+ v_Weight_k_loop 1) 8) (* 1 256) (ite (= (+ v_Weight_k_loop 1) 9) (* 1 512) (ite (= (+ v_Weight_k_loop 1) 10) (* 1 1024) (ite (= (+ v_Weight_k_loop 1) 11) (* 1 2048) (ite (= (+ v_Weight_k_loop 1) 12) (* 1 4096) (ite (= (+ v_Weight_k_loop 1) 13) (* 1 8192) (ite (= (+ v_Weight_k_loop 1) 14) (* 1 16384) (ite (= (+ v_Weight_k_loop 1) 15) (* 1 32768) (ite (= (+ v_Weight_k_loop 1) 16) (* 1 65536) (ite (= (+ v_Weight_k_loop 1) 17) (* 1 131072) (ite (= (+ v_Weight_k_loop 1) 18) (* 1 262144) (ite (= (+ v_Weight_k_loop 1) 19) (* 1 524288) (ite (= (+ v_Weight_k_loop 1) 20) (* 1 1048576) (ite (= (+ v_Weight_k_loop 1) 21) (* 1 2097152) (ite (= (+ v_Weight_k_loop 1) 22) (* 1 4194304) (ite (= (+ v_Weight_k_loop 1) 23) (* 1 8388608) (ite (= (+ v_Weight_k_loop 1) 24) (* 1 16777216) (ite (= (+ v_Weight_k_loop 1) 25) (* 1 33554432) (ite (= (+ v_Weight_k_loop 1) 26) (* 1 67108864) (ite (= (+ v_Weight_k_loop 1) 27) (* 1 134217728) (ite (= (+ v_Weight_k_loop 1) 28) (* 1 268435456) (ite (= (+ v_Weight_k_loop 1) 29) (* 1 536870912) (ite (= (+ v_Weight_k_loop 1) 30) (* 1 1073741824) (* 1 2147483648))))))))))))))))))))))))))))))))))))
 (check-sat)
-;; Weight 196:3 loop invariant preservation
+;; Weight 244:82 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1204,7 +1204,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (< v_Weight_k_loop (- 15 v_Weight_len))))
 (assert (not (= (* v_Weight_p_loop 2) (sf_Pow2R (+ v_Weight_k_loop 1)))))
 (check-sat)
-;; Weight 195:5 loop variant decreases
+;; Weight 244:26 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1214,7 +1214,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (< v_Weight_k_loop (- 15 v_Weight_len))))
 (assert (not (< (- (- 15 v_Weight_len) (+ v_Weight_k_loop 1)) (- (- 15 v_Weight_len) v_Weight_k_loop))))
 (check-sat)
-;; Weight 189:8 postcondition #1
+;; Weight 239:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1224,7 +1224,7 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (not (< v_Weight_k_loop (- 15 v_Weight_len)))))
 (assert (not (= v_Weight_p_loop (sf_Pow2R (- 15 v_Weight_len)))))
 (check-sat)
-;; Weight 190:15 postcondition #2
+;; Weight 240:16 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Weight_k_loop Int)
@@ -1234,14 +1234,14 @@
 (assert (and (and (<= (- 2147483648) v_Weight_len) (<= v_Weight_len 2147483647)) (and (<= (- 2147483648) v_Weight_k_loop) (<= v_Weight_k_loop 2147483647)) (and (<= (- 2147483648) v_Weight_p_loop) (<= v_Weight_p_loop 2147483647)) (and (<= 1 v_Weight_len) (<= v_Weight_len 15)) (and (and (and (<= 0 v_Weight_k_loop) (<= v_Weight_k_loop (- 15 v_Weight_len))) (<= 1 v_Weight_p_loop)) (<= v_Weight_p_loop (ite (= v_Weight_k_loop 0) 1 (ite (= v_Weight_k_loop 1) (* 1 2) (ite (= v_Weight_k_loop 2) (* 1 4) (ite (= v_Weight_k_loop 3) (* 1 8) (ite (= v_Weight_k_loop 4) (* 1 16) (ite (= v_Weight_k_loop 5) (* 1 32) (ite (= v_Weight_k_loop 6) (* 1 64) (ite (= v_Weight_k_loop 7) (* 1 128) (ite (= v_Weight_k_loop 8) (* 1 256) (ite (= v_Weight_k_loop 9) (* 1 512) (ite (= v_Weight_k_loop 10) (* 1 1024) (ite (= v_Weight_k_loop 11) (* 1 2048) (ite (= v_Weight_k_loop 12) (* 1 4096) (ite (= v_Weight_k_loop 13) (* 1 8192) (ite (= v_Weight_k_loop 14) (* 1 16384) (ite (= v_Weight_k_loop 15) (* 1 32768) (ite (= v_Weight_k_loop 16) (* 1 65536) (ite (= v_Weight_k_loop 17) (* 1 131072) (ite (= v_Weight_k_loop 18) (* 1 262144) (ite (= v_Weight_k_loop 19) (* 1 524288) (ite (= v_Weight_k_loop 20) (* 1 1048576) (ite (= v_Weight_k_loop 21) (* 1 2097152) (ite (= v_Weight_k_loop 22) (* 1 4194304) (ite (= v_Weight_k_loop 23) (* 1 8388608) (ite (= v_Weight_k_loop 24) (* 1 16777216) (ite (= v_Weight_k_loop 25) (* 1 33554432) (ite (= v_Weight_k_loop 26) (* 1 67108864) (ite (= v_Weight_k_loop 27) (* 1 134217728) (ite (= v_Weight_k_loop 28) (* 1 268435456) (ite (= v_Weight_k_loop 29) (* 1 536870912) (ite (= v_Weight_k_loop 30) (* 1 1073741824) (* 1 2147483648)))))))))))))))))))))))))))))))))) (= v_Weight_p_loop (sf_Pow2R v_Weight_k_loop)) (not (< v_Weight_k_loop (- 15 v_Weight_len)))))
 (assert (not (and (<= 1 v_Weight_p_loop) (<= v_Weight_p_loop 16384))))
 (check-sat)
-;; Used 215:5 loop invariant entry
+;; Used 267:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_ls_len Int)
 (assert (and (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320)))
 (assert (not (and (and (and (<= 0 0) (<= 0 v_Used_ls_len)) (<= 0 0)) (<= 0 (* 16384 0)))))
 (check-sat)
-;; Used 214:19 loop invariant entry
+;; Used 265:42 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_ls (Array Int Int))
@@ -1251,7 +1251,7 @@
 (assert (and (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320)))
 (assert (not (= (+ 0 (sf_KraftR v_Used_ls v_Used_ls_len 0)) (sf_KraftR v_Used_ls v_Used_ls_len 0))))
 (check-sat)
-;; Used 213:5 loop variant non-negative
+;; Used 264:7 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1263,7 +1263,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len)))
 (assert (not (>= (- v_Used_ls_len v_Used_i_loop) 0)))
 (check-sat)
-;; Used 216:16 array bounds
+;; Used 268:16 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1275,7 +1275,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len)))
 (assert (not (and (>= v_Used_i_loop 0) (< v_Used_i_loop v_Used_ls_len))))
 (check-sat)
-;; Used 216:26 array bounds
+;; Used 268:26 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1287,7 +1287,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (<= 1 (select v_Used_ls v_Used_i_loop))))
 (assert (not (and (>= v_Used_i_loop 0) (< v_Used_i_loop v_Used_ls_len))))
 (check-sat)
-;; Used 216:65 array bounds
+;; Used 268:65 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1299,7 +1299,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15))))
 (assert (not (and (>= v_Used_i_loop 0) (< v_Used_i_loop v_Used_ls_len))))
 (check-sat)
-;; Used 216:56 precondition #1 of Weight
+;; Used 268:56 precondition #1 of Weight
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1311,7 +1311,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))))
 (assert (not (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15))))
 (check-sat)
-;; Used 216:54 integer overflow
+;; Used 268:54 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_Weight_expr_result Int)
@@ -1324,7 +1324,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (and (<= (- 2147483648) v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (= v_Used_Weight_expr_result (sf_Pow2R (- 15 (select v_Used_ls v_Used_i_loop)))) (and (<= 1 v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 16384))))
 (assert (not (and (<= (- 2147483648) (+ v_Used_u_loop v_Used_Weight_expr_result)) (<= (+ v_Used_u_loop v_Used_Weight_expr_result) 2147483647))))
 (check-sat)
-;; Used 217:12 integer overflow
+;; Used 269:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_Weight_expr_result Int)
@@ -1337,7 +1337,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (and (<= (- 2147483648) v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (= v_Used_Weight_expr_result (sf_Pow2R (- 15 (select v_Used_ls v_Used_i_loop)))) (and (<= 1 v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 16384))))
 (assert (not (and (<= (- 2147483648) (+ v_Used_i_loop 1)) (<= (+ v_Used_i_loop 1) 2147483647))))
 (check-sat)
-;; Used 217:12 integer overflow
+;; Used 269:12 integer overflow
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1349,7 +1349,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (not (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)))))
 (assert (not (and (<= (- 2147483648) (+ v_Used_i_loop 1)) (<= (+ v_Used_i_loop 1) 2147483647))))
 (check-sat)
-;; Used 215:5 loop invariant preservation
+;; Used 267:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_Weight_expr_result Int)
@@ -1362,7 +1362,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (and (<= (- 2147483648) v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (= v_Used_Weight_expr_result (sf_Pow2R (- 15 (select v_Used_ls v_Used_i_loop)))) (and (<= 1 v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 16384))))
 (assert (not (and (and (and (<= 0 (+ v_Used_i_loop 1)) (<= (+ v_Used_i_loop 1) v_Used_ls_len)) (<= 0 (+ v_Used_u_loop v_Used_Weight_expr_result))) (<= (+ v_Used_u_loop v_Used_Weight_expr_result) (* 16384 (+ v_Used_i_loop 1))))))
 (check-sat)
-;; Used 214:19 loop invariant preservation
+;; Used 265:42 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_Weight_expr_result Int)
@@ -1375,7 +1375,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (and (<= (- 2147483648) v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (= v_Used_Weight_expr_result (sf_Pow2R (- 15 (select v_Used_ls v_Used_i_loop)))) (and (<= 1 v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 16384))))
 (assert (not (= (+ (+ v_Used_u_loop v_Used_Weight_expr_result) (sf_KraftR v_Used_ls v_Used_ls_len (+ v_Used_i_loop 1))) (sf_KraftR v_Used_ls v_Used_ls_len 0))))
 (check-sat)
-;; Used 213:5 loop variant decreases
+;; Used 264:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_Weight_expr_result Int)
@@ -1388,7 +1388,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (and (<= (- 2147483648) v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (= v_Used_Weight_expr_result (sf_Pow2R (- 15 (select v_Used_ls v_Used_i_loop)))) (and (<= 1 v_Used_Weight_expr_result) (<= v_Used_Weight_expr_result 16384))))
 (assert (not (< (- v_Used_ls_len (+ v_Used_i_loop 1)) (- v_Used_ls_len v_Used_i_loop))))
 (check-sat)
-;; Used 215:5 loop invariant preservation
+;; Used 267:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1400,7 +1400,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (not (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)))))
 (assert (not (and (and (and (<= 0 (+ v_Used_i_loop 1)) (<= (+ v_Used_i_loop 1) v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 (+ v_Used_i_loop 1))))))
 (check-sat)
-;; Used 214:19 loop invariant preservation
+;; Used 265:42 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1412,7 +1412,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (not (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)))))
 (assert (not (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len (+ v_Used_i_loop 1))) (sf_KraftR v_Used_ls v_Used_ls_len 0))))
 (check-sat)
-;; Used 213:5 loop variant decreases
+;; Used 264:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1424,7 +1424,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (< v_Used_i_loop v_Used_ls_len) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647)) (=> (<= 1 (select v_Used_ls v_Used_i_loop)) (and (<= (- 2147483648) (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 2147483647))) (not (and (<= 1 (select v_Used_ls v_Used_i_loop)) (<= (select v_Used_ls v_Used_i_loop) 15)))))
 (assert (not (< (- v_Used_ls_len (+ v_Used_i_loop 1)) (- v_Used_ls_len v_Used_i_loop))))
 (check-sat)
-;; Used 207:8 postcondition #1
+;; Used 258:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1436,7 +1436,7 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (not (< v_Used_i_loop v_Used_ls_len))))
 (assert (not (= v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len 0))))
 (check-sat)
-;; Used 208:15 postcondition #2
+;; Used 259:16 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Used_i_loop Int)
@@ -1448,14 +1448,14 @@
 (assert (and (and (<= (- 2147483648) v_Used_i_loop) (<= v_Used_i_loop 2147483647)) (and (<= (- 2147483648) v_Used_u_loop) (<= v_Used_u_loop 2147483647)) (>= v_Used_ls_len 0) (<= v_Used_ls_len 2147483647) (<= v_Used_ls_len 320) (and (and (and (<= 0 v_Used_i_loop) (<= v_Used_i_loop v_Used_ls_len)) (<= 0 v_Used_u_loop)) (<= v_Used_u_loop (* 16384 v_Used_i_loop))) (= (+ v_Used_u_loop (sf_KraftR v_Used_ls v_Used_ls_len v_Used_i_loop)) (sf_KraftR v_Used_ls v_Used_ls_len 0)) (not (< v_Used_i_loop v_Used_ls_len))))
 (assert (not (and (<= 0 v_Used_u_loop) (<= v_Used_u_loop (* 16384 320)))))
 (check-sat)
-;; IsComplete 228:10 precondition #1 of Used
+;; IsComplete 282:10 precondition #1 of Used
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_IsComplete_ls_len Int)
 (assert (and (>= v_IsComplete_ls_len 0) (<= v_IsComplete_ls_len 2147483647) (<= v_IsComplete_ls_len 320)))
 (assert (not (<= v_IsComplete_ls_len 320)))
 (check-sat)
-;; IsComplete 226:8 postcondition #1
+;; IsComplete 280:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_IsComplete_Used_expr_result Int)
@@ -1466,7 +1466,7 @@
 (assert (and (and (<= (- 2147483648) v_IsComplete_Used_expr_result) (<= v_IsComplete_Used_expr_result 2147483647)) (>= v_IsComplete_ls_len 0) (<= v_IsComplete_ls_len 2147483647) (<= v_IsComplete_ls_len 320) (= v_IsComplete_Used_expr_result (sf_KraftR v_IsComplete_ls v_IsComplete_ls_len 0)) (and (<= 0 v_IsComplete_Used_expr_result) (<= v_IsComplete_Used_expr_result (* 16384 320)))))
 (assert (not (= (= v_IsComplete_Used_expr_result 32768) (= (sf_KraftR v_IsComplete_ls v_IsComplete_ls_len 0) 32768))))
 (check-sat)
-;; BelowR 65:54 definition measure non-negative
+;; BelowR 74:57 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_BelowR_n Int)
@@ -1474,7 +1474,7 @@
 (assert (not (or (<= v_BelowR_n 0) (> v_BelowR_n v_v_BelowR_ls_len))))
 (assert (not (<= 0 v_BelowR_n)))
 (check-sat)
-;; BelowR 65:54 definition measure decreases
+;; BelowR 74:57 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_BelowR_n Int)
@@ -1482,7 +1482,7 @@
 (assert (not (or (<= v_BelowR_n 0) (> v_BelowR_n v_v_BelowR_ls_len))))
 (assert (not (< (- v_BelowR_n 1) v_BelowR_n)))
 (check-sat)
-;; CountR 57:77 definition measure non-negative
+;; CountR 56:82 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountR_i Int)
@@ -1490,7 +1490,7 @@
 (assert (not (or (< v_CountR_i 0) (>= v_CountR_i v_v_CountR_ls_len))))
 (assert (not (<= 0 (- v_v_CountR_ls_len v_CountR_i))))
 (check-sat)
-;; CountR 57:77 definition measure decreases
+;; CountR 56:82 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountR_i Int)
@@ -1498,7 +1498,7 @@
 (assert (not (or (< v_CountR_i 0) (>= v_CountR_i v_v_CountR_ls_len))))
 (assert (not (< (- v_v_CountR_ls_len (+ v_CountR_i 1)) (- v_v_CountR_ls_len v_CountR_i))))
 (check-sat)
-;; KraftR 79:119 definition measure non-negative
+;; KraftR 104:126 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_KraftR_i Int)
@@ -1506,7 +1506,7 @@
 (assert (not (or (< v_KraftR_i 0) (>= v_KraftR_i v_v_KraftR_ls_len))))
 (assert (not (<= 0 (- v_v_KraftR_ls_len v_KraftR_i))))
 (check-sat)
-;; KraftR 79:119 definition measure decreases
+;; KraftR 104:126 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_KraftR_i Int)
@@ -1514,21 +1514,21 @@
 (assert (not (or (< v_KraftR_i 0) (>= v_KraftR_i v_v_KraftR_ls_len))))
 (assert (not (< (- v_v_KraftR_ls_len (+ v_KraftR_i 1)) (- v_v_KraftR_ls_len v_KraftR_i))))
 (check-sat)
-;; NextCodeR 62:36 definition measure non-negative
+;; NextCodeR 68:39 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCodeR_b Int)
 (assert (not (<= v_NextCodeR_b 0)))
 (assert (not (<= 0 v_NextCodeR_b)))
 (check-sat)
-;; NextCodeR 62:36 definition measure decreases
+;; NextCodeR 68:39 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NextCodeR_b Int)
 (assert (not (<= v_NextCodeR_b 0)))
 (assert (not (< (- v_NextCodeR_b 1) v_NextCodeR_b)))
 (check-sat)
-;; NoneBelowR 73:91 definition measure non-negative
+;; NoneBelowR 92:102 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NoneBelowR_c Int)
@@ -1542,7 +1542,7 @@
 (assert (and (not (<= v_NoneBelowR_k 0)) (not (and (= (select v_NoneBelowR_ls (- v_NoneBelowR_k 1)) v_NoneBelowR_l) (= v_NoneBelowR_c (ite (or (< (- v_NoneBelowR_k 1) 0) (>= (- v_NoneBelowR_k 1) v_v_NoneBelowR_ls_len)) 0 (+ (sf_NextCodeR v_NoneBelowR_ls v_v_NoneBelowR_ls_len (select v_NoneBelowR_ls (- v_NoneBelowR_k 1))) (sf_BelowR v_NoneBelowR_ls v_v_NoneBelowR_ls_len (select v_NoneBelowR_ls (- v_NoneBelowR_k 1)) (- v_NoneBelowR_k 1)))))))))
 (assert (not (<= 0 v_NoneBelowR_k)))
 (check-sat)
-;; NoneBelowR 73:91 definition measure decreases
+;; NoneBelowR 92:102 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_NoneBelowR_c Int)
@@ -1556,28 +1556,28 @@
 (assert (and (not (<= v_NoneBelowR_k 0)) (not (and (= (select v_NoneBelowR_ls (- v_NoneBelowR_k 1)) v_NoneBelowR_l) (= v_NoneBelowR_c (ite (or (< (- v_NoneBelowR_k 1) 0) (>= (- v_NoneBelowR_k 1) v_v_NoneBelowR_ls_len)) 0 (+ (sf_NextCodeR v_NoneBelowR_ls v_v_NoneBelowR_ls_len (select v_NoneBelowR_ls (- v_NoneBelowR_k 1))) (sf_BelowR v_NoneBelowR_ls v_v_NoneBelowR_ls_len (select v_NoneBelowR_ls (- v_NoneBelowR_k 1)) (- v_NoneBelowR_k 1)))))))))
 (assert (not (< (- v_NoneBelowR_k 1) v_NoneBelowR_k)))
 (check-sat)
-;; Pow2R 76:31 definition measure non-negative
+;; Pow2R 98:34 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pow2R_k Int)
 (assert (not (<= v_Pow2R_k 0)))
 (assert (not (<= 0 v_Pow2R_k)))
 (check-sat)
-;; Pow2R 76:31 definition measure decreases
+;; Pow2R 98:34 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pow2R_k Int)
 (assert (not (<= v_Pow2R_k 0)))
 (assert (not (< (- v_Pow2R_k 1) v_Pow2R_k)))
 (check-sat)
-;; ShiftR 70:31 definition measure non-negative
+;; ShiftR 86:34 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_ShiftR_e Int)
 (assert (not (<= v_ShiftR_e 0)))
 (assert (not (<= 0 v_ShiftR_e)))
 (check-sat)
-;; ShiftR 70:31 definition measure decreases
+;; ShiftR 86:34 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_ShiftR_e Int)

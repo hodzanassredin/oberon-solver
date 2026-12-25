@@ -1,4 +1,4 @@
-MODULE BinarySearchSpec;
+MODULE BinarySearchSpec; IMPORT Formal;
 
 (* IsSorted and AllLess are ordinary Oberon-07 function procedures: the module
    compiles and the ASSERT below is checked at run time.  The verifier checks
@@ -6,14 +6,21 @@ MODULE BinarySearchSpec;
    proves that the code agrees with the explicit FORALL definitions. *)
 
 PROCEDURE IsSorted*(a: ARRAY OF INTEGER): BOOLEAN;
-(*@ definition: IsSorted(a) = FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j] *)
 VAR k: INTEGER; ok: BOOLEAN;
+  qi2, qj3, qi1, j: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qi2 := Formal.AnyInt();
+    qj3 := Formal.AnyInt();
+    Formal.DefinitionBool(Formal.AllInt(qi1, Formal.AllInt(j, Formal.Implies((0 <= qi1) & (qi1 < j) & (j < LEN(a)), a[qi1] <= a[j]))))
+  END;
   ok := TRUE; k := 1;
   WHILE ok & (k < LEN(a)) DO
-    (*@ decreases: LEN(a) - k
-        invariant: ok -> (FORALL i, j: (0 <= i) & (i < j) & (j < k) & (j < LEN(a)) -> a[i] <= a[j])
-        invariant: ~ok -> (2 <= k) & (k <= LEN(a)) & (a[k - 2] > a[k - 1]) *)
+    IF Formal.check THEN
+      Formal.Decreases(LEN(a) - k);
+      Formal.Invariant(Formal.Implies(ok, Formal.Implies((0 <= qi2) & (qi2 < qj3) & (qj3 < k) & (qj3 < LEN(a)), a[qi2] <= a[qj3])));
+      Formal.Invariant(Formal.Implies(~ok, (2 <= k) & (k <= LEN(a)) & (a[k - 2] > a[k - 1])))
+    END;
     ASSERT(k >= 1);
     ok := a[k - 1] <= a[k];
     k := k + 1
@@ -22,14 +29,20 @@ BEGIN
 END IsSorted;
 
 PROCEDURE AllLess*(a: ARRAY OF INTEGER; lo, key: INTEGER): BOOLEAN;
-(*@ definition: AllLess(a, lo, key) = FORALL i: (lo <= i) & (0 <= i) & (i < LEN(a)) -> a[i] < key *)
 VAR i: INTEGER; ok: BOOLEAN;
+  qj5, qi4: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qj5 := Formal.AnyInt();
+    Formal.DefinitionBool(Formal.AllInt(qi4, Formal.Implies((lo <= qi4) & (0 <= qi4) & (qi4 < LEN(a)), a[qi4] < key)))
+  END;
   ok := TRUE; i := LEN(a) - 1;
   WHILE ok & (i >= lo) & (i >= 0) DO
-    (*@ decreases: i + 1
-        invariant: ok -> (FORALL j: (i < j) & (lo <= j) & (0 <= j) & (j < LEN(a)) -> a[j] < key)
-        invariant: ~ok -> (lo <= i + 1) & (0 <= i + 1) & (i + 1 < LEN(a)) & (a[i + 1] >= key) *)
+    IF Formal.check THEN
+      Formal.Decreases(i + 1);
+      Formal.Invariant(Formal.Implies(ok, Formal.Implies((i < qj5) & (lo <= qj5) & (0 <= qj5) & (qj5 < LEN(a)), a[qj5] < key)));
+      Formal.Invariant(Formal.Implies(~ok, (lo <= i + 1) & (0 <= i + 1) & (i + 1 < LEN(a)) & (a[i + 1] >= key)))
+    END;
     ASSERT(i < LEN(a));
     ok := a[i] < key;
     i := i - 1
@@ -38,10 +51,11 @@ BEGIN
 END AllLess;
 
 PROCEDURE BinarySearchStep*(a: ARRAY OF INTEGER; lo, mid, hi, key: INTEGER);
-(*@ requires: (0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) &
-              IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key)
-    ensures:  TRUE *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) & IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key));
+    Formal.Ensures(TRUE)
+  END;
   ASSERT(AllLess(a, mid + 1, key))
 END BinarySearchStep;
 

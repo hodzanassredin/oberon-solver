@@ -6,113 +6,113 @@
   {
    "proc": "AddOne",
    "status": "proved",
-   "line": 19,
-   "col": 8,
+   "line": 30,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "AddSome",
    "status": "proved",
-   "line": 26,
-   "col": 14,
+   "line": 37,
+   "col": 15,
    "label": "postcondition #1"
   },
   {
    "proc": "AddSome",
    "status": "proved",
-   "line": 26,
-   "col": 14,
+   "line": 37,
+   "col": 15,
    "label": "postcondition #1"
   },
   {
    "proc": "Init",
    "status": "proved",
-   "line": 37,
+   "line": 46,
    "col": 26,
    "label": "precondition #1 of AddSome follows from the contract of Step"
   },
   {
    "proc": "Init",
    "status": "proved",
-   "line": 37,
+   "line": 46,
    "col": 26,
    "label": "postcondition #1 of Step follows from the contract of AddSome"
   },
   {
    "proc": "Init",
    "status": "proved",
-   "line": 37,
+   "line": 46,
    "col": 49,
    "label": "postcondition #1 of Step follows from the contract of AddOne"
   },
   {
    "proc": "Init",
    "status": "proved",
-   "line": 34,
-   "col": 15,
+   "line": 44,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Init",
    "status": "proved",
-   "line": 34,
-   "col": 15,
+   "line": 44,
+   "col": 16,
    "label": "postcondition #1"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 45,
+   "line": 58,
    "col": 15,
    "label": "procedure variable is not NIL"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 45,
+   "line": 58,
    "col": 15,
    "label": "precondition #1 of Step"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 42,
-   "col": 26,
+   "line": 55,
+   "col": 28,
    "label": "postcondition #1"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 43,
-   "col": 8,
+   "line": 56,
+   "col": 9,
    "label": "postcondition #2"
   },
   {
    "proc": "Run",
    "status": "proved",
-   "line": 53,
+   "line": 66,
    "col": 3,
    "label": "precondition #1 of Advance"
   },
   {
    "proc": "Run",
    "status": "proved",
-   "line": 54,
+   "line": 67,
    "col": 3,
    "label": "precondition #1 of Advance"
   },
   {
    "proc": "Run",
    "status": "proved",
-   "line": 55,
+   "line": 68,
    "col": 3,
    "label": "precondition #1 of Advance"
   },
   {
    "proc": "Run",
    "status": "proved",
-   "line": 49,
-   "col": 15,
+   "line": 64,
+   "col": 16,
    "label": "postcondition #1"
   }
  ],

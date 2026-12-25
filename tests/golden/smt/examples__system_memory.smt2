@@ -1,4 +1,4 @@
-;; Put 12:17 postcondition #1
+;; Put 12:18 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Put_adr Int)
@@ -6,7 +6,7 @@
 (declare-const v_Put_x Int)
 (assert (not (= (select (store v_Put_memory v_Put_adr v_Put_x) v_Put_adr) v_Put_x)))
 (check-sat)
-;; UsePut 19:17 postcondition #1
+;; UsePut 18:18 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_UsePut_adr Int)
@@ -15,7 +15,7 @@
 (assert (= (select v_UsePut_memory_post_Put v_UsePut_adr) v_UsePut_x))
 (assert (not (= (select v_UsePut_memory_post_Put v_UsePut_adr) v_UsePut_x)))
 (check-sat)
-;; RoundTrip 31:3 ASSERT
+;; RoundTrip 28:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_RoundTrip_adr Int)
@@ -23,7 +23,7 @@
 (declare-const v_RoundTrip_x Int)
 (assert (not (= (select (store v_RoundTrip_memory v_RoundTrip_adr v_RoundTrip_x) v_RoundTrip_adr) v_RoundTrip_x)))
 (check-sat)
-;; RoundTrip 26:17 postcondition #1
+;; RoundTrip 25:18 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_RoundTrip_adr Int)
@@ -31,7 +31,7 @@
 (declare-const v_RoundTrip_x Int)
 (assert (not (= (select (store v_RoundTrip_memory v_RoundTrip_adr v_RoundTrip_x) v_RoundTrip_adr) v_RoundTrip_x)))
 (check-sat)
-;; MoveCopy 36:17 postcondition #1
+;; MoveCopy 35:18 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_MoveCopy_dst Int)
@@ -39,7 +39,7 @@
 (declare-const v_MoveCopy_src Int)
 (assert (not (= (select (store (store v_MoveCopy_memory v_MoveCopy_dst (select v_MoveCopy_memory v_MoveCopy_src)) (+ v_MoveCopy_dst 1) (select v_MoveCopy_memory (+ v_MoveCopy_src 1))) v_MoveCopy_dst) (select v_MoveCopy_memory v_MoveCopy_src))))
 (check-sat)
-;; MoveCopy 37:21 postcondition #2
+;; MoveCopy 36:24 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_MoveCopy_dst Int)
@@ -47,27 +47,27 @@
 (declare-const v_MoveCopy_src Int)
 (assert (not (= (select (store (store v_MoveCopy_memory v_MoveCopy_dst (select v_MoveCopy_memory v_MoveCopy_src)) (+ v_MoveCopy_dst 1) (select v_MoveCopy_memory (+ v_MoveCopy_src 1))) (+ v_MoveCopy_dst 1)) (select v_MoveCopy_memory (+ v_MoveCopy_src 1)))))
 (check-sat)
-;; SizeAndVal 46:3 ASSERT
+;; SizeAndVal 44:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not (= 1 1)))
 (check-sat)
-;; SizeAndVal 47:3 ASSERT
+;; SizeAndVal 45:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not (= 2 2)))
 (check-sat)
-;; SizeAndVal 48:3 ASSERT
+;; SizeAndVal 46:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not (= (ite true 1 0) 1)))
 (check-sat)
-;; SizeAndVal 49:3 ASSERT
+;; SizeAndVal 47:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not (= (not (= 0 0)) false)))
 (check-sat)
-;; AddressRoundTrip 59:3 ASSERT
+;; AddressRoundTrip 56:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AddressRoundTrip_memory (Array Int Int))
@@ -76,12 +76,12 @@
 (assert (>= v_addr_x 0))
 (assert (not (= (select (store v_AddressRoundTrip_memory v_addr_x v_AddressRoundTrip_x) v_addr_x) v_AddressRoundTrip_x)))
 (check-sat)
-;; LoopPut 69:5 loop invariant entry
+;; LoopPut 65:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (assert (not (>= 0 0)))
 (check-sat)
-;; LoopPut 69:5 loop invariant preservation
+;; LoopPut 65:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_LoopPut_i_loop Int)

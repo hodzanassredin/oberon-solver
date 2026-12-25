@@ -6,784 +6,784 @@
   {
    "proc": "Open",
    "status": "proved",
-   "line": 31,
+   "line": 57,
    "col": 29,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 31,
+   "line": 57,
    "col": 41,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 31,
+   "line": 57,
    "col": 54,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 28,
+   "line": 54,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 28,
+   "line": 54,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 28,
+   "line": 54,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 28,
+   "line": 54,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Open)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 39,
+   "line": 65,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 39,
+   "line": 65,
    "col": 35,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 39,
+   "line": 65,
    "col": 49,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 39,
+   "line": 65,
    "col": 62,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 39,
+   "line": 65,
    "col": 75,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 35,
+   "line": 61,
    "col": 3,
    "label": "object invariant #1 of Text (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 35,
+   "line": 61,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 35,
+   "line": 61,
    "col": 3,
    "label": "object invariant #1 of Text (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 35,
+   "line": 61,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of OpenWith)"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 47,
+   "line": 73,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 48,
+   "line": 74,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 48,
+   "line": 74,
    "col": 13,
    "label": "NIL dereference"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 50,
-   "col": 1,
+   "line": 77,
+   "col": 28,
    "label": "loop invariant entry"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 49,
+   "line": 75,
    "col": 17,
    "label": "NIL dereference"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 49,
-   "col": 30,
+   "line": 76,
+   "col": 11,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 51,
+   "line": 79,
    "col": 43,
    "label": "NIL dereference"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 51,
+   "line": 79,
    "col": 43,
    "label": "NIL dereference"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 50,
-   "col": 1,
+   "line": 77,
+   "col": 28,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 49,
-   "col": 30,
+   "line": 76,
+   "col": 11,
    "label": "loop variant decreases"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 50,
-   "col": 1,
+   "line": 77,
+   "col": 28,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 49,
-   "col": 30,
+   "line": 76,
+   "col": 11,
    "label": "loop variant decreases"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 54,
+   "line": 82,
    "col": 5,
    "label": "object invariant #1 of Text (exit of Count)"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 54,
+   "line": 82,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of Count)"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 54,
+   "line": 82,
    "col": 5,
    "label": "object invariant #1 of Text (exit of Count)"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 54,
+   "line": 82,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of Count)"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 61,
+   "line": 89,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 62,
+   "line": 90,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 62,
+   "line": 90,
    "col": 13,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 65,
-   "col": 27,
+   "line": 94,
+   "col": 52,
    "label": "loop invariant entry"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 63,
+   "line": 91,
    "col": 18,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 63,
+   "line": 91,
    "col": 32,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 63,
+   "line": 91,
    "col": 60,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 64,
-   "col": 9,
+   "line": 93,
+   "col": 11,
    "label": "loop variant non-negative"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 66,
+   "line": 96,
    "col": 22,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 66,
+   "line": 96,
    "col": 34,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 65,
-   "col": 27,
+   "line": 94,
+   "col": 52,
    "label": "loop invariant preservation"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 64,
-   "col": 9,
+   "line": 93,
+   "col": 11,
    "label": "loop variant decreases"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 68,
+   "line": 98,
    "col": 14,
    "label": "NIL dereference"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 70,
+   "line": 100,
    "col": 5,
    "label": "object invariant #1 of Text (exit of FindPiece)"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 70,
+   "line": 100,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of FindPiece)"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 70,
+   "line": 100,
    "col": 5,
    "label": "object invariant #1 of Text (exit of FindPiece)"
   },
   {
    "proc": "FindPiece",
    "status": "proved",
-   "line": 70,
+   "line": 100,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of FindPiece)"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 74,
+   "line": 104,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 74,
+   "line": 104,
    "col": 47,
    "label": "NIL dereference"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 74,
+   "line": 104,
    "col": 48,
    "label": "NIL dereference"
   },
   {
    "proc": "Cut",
    "status": "failed",
-   "line": 73,
+   "line": 103,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Cut)"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 73,
+   "line": 103,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Cut)"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 73,
+   "line": 103,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Cut)"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 73,
+   "line": 103,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Cut)"
   },
   {
    "proc": "OpenOpen",
    "status": "proved",
-   "line": 79,
+   "line": 109,
    "col": 33,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenOpen",
    "status": "proved",
-   "line": 79,
+   "line": 109,
    "col": 45,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenOpen",
    "status": "failed",
-   "line": 77,
+   "line": 107,
    "col": 3,
    "label": "object invariant #1 of Text (exit of OpenOpen)"
   },
   {
    "proc": "OpenOpen",
    "status": "proved",
-   "line": 77,
+   "line": 107,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of OpenOpen)"
   },
   {
    "proc": "OpenOpen",
    "status": "proved",
-   "line": 77,
+   "line": 107,
    "col": 3,
    "label": "object invariant #1 of Text (exit of OpenOpen)"
   },
   {
    "proc": "OpenOpen",
    "status": "proved",
-   "line": 77,
+   "line": 107,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of OpenOpen)"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 84,
+   "line": 114,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 84,
+   "line": 114,
    "col": 55,
    "label": "NIL dereference"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 84,
+   "line": 114,
    "col": 68,
    "label": "NIL dereference"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 84,
+   "line": 114,
    "col": 69,
    "label": "NIL dereference"
   },
   {
    "proc": "Detach",
    "status": "unknown",
-   "line": 82,
+   "line": 112,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Detach)"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 82,
+   "line": 112,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Detach)"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 82,
+   "line": 112,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Detach)"
   },
   {
    "proc": "Detach",
    "status": "proved",
-   "line": 82,
+   "line": 112,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Detach)"
   },
   {
    "proc": "Leak",
    "status": "proved",
-   "line": 89,
+   "line": 119,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "Leak",
    "status": "failed",
-   "line": 90,
+   "line": 120,
    "col": 5,
    "label": "object invariant #1 of Text (exit of Leak)"
   },
   {
    "proc": "Leak",
    "status": "proved",
-   "line": 90,
+   "line": 120,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of Leak)"
   },
   {
    "proc": "DecBad",
    "status": "proved",
-   "line": 94,
+   "line": 124,
    "col": 29,
    "label": "NIL dereference"
   },
   {
    "proc": "DecBad",
    "status": "proved",
-   "line": 94,
+   "line": 124,
    "col": 29,
    "label": "NIL dereference"
   },
   {
    "proc": "DecBad",
    "status": "proved",
-   "line": 93,
+   "line": 123,
    "col": 3,
    "label": "object invariant #1 of Text (exit of DecBad)"
   },
   {
    "proc": "DecBad",
    "status": "failed",
-   "line": 93,
+   "line": 123,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of DecBad)"
   },
   {
    "proc": "DecBad",
    "status": "proved",
-   "line": 93,
+   "line": 123,
    "col": 3,
    "label": "object invariant #1 of Text (exit of DecBad)"
   },
   {
    "proc": "DecBad",
    "status": "proved",
-   "line": 93,
+   "line": 123,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of DecBad)"
   },
   {
    "proc": "DownBad",
    "status": "proved",
-   "line": 98,
+   "line": 128,
    "col": 9,
    "label": "object invariant #1 of Text (call of DecBad)"
   },
   {
    "proc": "DownBad",
    "status": "proved",
-   "line": 98,
+   "line": 128,
    "col": 9,
    "label": "object invariant #2 of Counter (call of DecBad)"
   },
   {
    "proc": "DownBad",
    "status": "proved",
-   "line": 97,
+   "line": 127,
    "col": 3,
    "label": "object invariant #1 of Text (exit of DownBad)"
   },
   {
    "proc": "DownBad",
    "status": "proved",
-   "line": 97,
+   "line": 127,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of DownBad)"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 103,
+   "line": 133,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 103,
+   "line": 133,
    "col": 42,
    "label": "NIL dereference"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 103,
+   "line": 133,
    "col": 42,
    "label": "NIL dereference"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 101,
+   "line": 131,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Inc)"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 101,
+   "line": 131,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Inc)"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 101,
+   "line": 131,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Inc)"
   },
   {
    "proc": "Inc",
    "status": "proved",
-   "line": 101,
+   "line": 131,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Inc)"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 108,
+   "line": 138,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 108,
+   "line": 138,
    "col": 39,
    "label": "NIL dereference"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 108,
+   "line": 138,
    "col": 39,
    "label": "NIL dereference"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 106,
+   "line": 136,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Dec)"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 106,
+   "line": 136,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Dec)"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 106,
+   "line": 136,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Dec)"
   },
   {
    "proc": "Dec",
    "status": "proved",
-   "line": 106,
+   "line": 136,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Dec)"
   },
   {
    "proc": "Up",
    "status": "proved",
-   "line": 112,
+   "line": 142,
    "col": 9,
    "label": "object invariant #1 of Text (call of Inc)"
   },
   {
    "proc": "Up",
    "status": "proved",
-   "line": 112,
+   "line": 142,
    "col": 9,
    "label": "object invariant #2 of Counter (call of Inc)"
   },
   {
    "proc": "Up",
    "status": "proved",
-   "line": 111,
+   "line": 141,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Up)"
   },
   {
    "proc": "Up",
    "status": "proved",
-   "line": 111,
+   "line": 141,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Up)"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 116,
+   "line": 146,
    "col": 9,
    "label": "object invariant #1 of Text (call of Dec)"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 116,
+   "line": 146,
    "col": 9,
    "label": "object invariant #2 of Counter (call of Dec)"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 115,
+   "line": 145,
    "col": 3,
    "label": "object invariant #1 of Text (exit of Down)"
   },
   {
    "proc": "Down",
    "status": "proved",
-   "line": 115,
+   "line": 145,
    "col": 3,
    "label": "object invariant #2 of Counter (exit of Down)"
   },
   {
    "proc": "Value",
    "status": "proved",
-   "line": 122,
+   "line": 152,
    "col": 30,
    "label": "NIL dereference"
   },
   {
    "proc": "Value",
    "status": "proved",
-   "line": 123,
+   "line": 153,
    "col": 5,
    "label": "object invariant #1 of Text (exit of Value)"
   },
   {
    "proc": "Value",
    "status": "proved",
-   "line": 123,
+   "line": 153,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of Value)"
   },
   {
    "proc": "Value",
    "status": "proved",
-   "line": 123,
+   "line": 153,
    "col": 5,
    "label": "object invariant #1 of Text (exit of Value)"
   },
   {
    "proc": "Value",
    "status": "proved",
-   "line": 123,
+   "line": 153,
    "col": 5,
    "label": "object invariant #2 of Counter (exit of Value)"
   },
   {
    "proc": "module body",
    "status": "proved",
-   "line": 19,
-   "col": 5,
+   "line": 41,
+   "col": 1,
    "label": "object invariant #1 of Text (new object)"
   },
   {
    "proc": "module body",
    "status": "proved",
-   "line": 127,
+   "line": 157,
    "col": 15,
    "label": "NIL dereference"
   },

@@ -6,149 +6,149 @@
   {
    "proc": "Push",
    "status": "proved",
-   "line": 19,
+   "line": 32,
    "col": 13,
    "label": "NIL dereference"
   },
   {
    "proc": "Push",
    "status": "proved",
-   "line": 19,
+   "line": 32,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "Push",
    "status": "proved",
-   "line": 16,
+   "line": 29,
    "col": 3,
-   "label": "module invariant #1 (exit of Push)"
+   "label": "global invariant #1 (exit of Push)"
   },
   {
    "proc": "Length",
    "status": "proved",
-   "line": 27,
-   "col": 1,
+   "line": 39,
+   "col": 95,
    "label": "loop invariant entry"
   },
   {
    "proc": "Length",
    "status": "proved",
-   "line": 26,
-   "col": 22,
+   "line": 39,
+   "col": 43,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Length",
    "status": "proved",
-   "line": 28,
+   "line": 40,
    "col": 20,
    "label": "NIL dereference"
   },
   {
    "proc": "Length",
    "status": "proved",
-   "line": 27,
-   "col": 1,
+   "line": 39,
+   "col": 95,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Length",
    "status": "proved",
-   "line": 26,
-   "col": 22,
+   "line": 39,
+   "col": 43,
    "label": "loop variant decreases"
   },
   {
    "proc": "Length",
    "status": "proved",
-   "line": 30,
+   "line": 42,
    "col": 5,
-   "label": "module invariant #1 (exit of Length)"
+   "label": "global invariant #1 (exit of Length)"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 38,
-   "col": 1,
+   "line": 49,
+   "col": 111,
    "label": "loop invariant entry"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 37,
+   "line": 49,
    "col": 24,
    "label": "NIL dereference"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 37,
-   "col": 38,
+   "line": 49,
+   "col": 59,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 39,
+   "line": 50,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 38,
-   "col": 1,
+   "line": 49,
+   "col": 111,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 37,
-   "col": 38,
+   "line": 49,
+   "col": 59,
    "label": "loop variant decreases"
   },
   {
    "proc": "Find",
    "status": "proved",
-   "line": 41,
+   "line": 52,
    "col": 5,
-   "label": "module invariant #1 (exit of Find)"
+   "label": "global invariant #1 (exit of Find)"
   },
   {
    "proc": "Pop",
    "status": "proved",
-   "line": 48,
+   "line": 59,
    "col": 29,
    "label": "NIL dereference"
   },
   {
    "proc": "Pop",
    "status": "proved",
-   "line": 48,
+   "line": 59,
    "col": 47,
    "label": "NIL dereference"
   },
   {
    "proc": "Pop",
    "status": "proved",
-   "line": 49,
+   "line": 60,
    "col": 5,
-   "label": "module invariant #1 (exit of Pop)"
+   "label": "global invariant #1 (exit of Pop)"
   },
   {
    "proc": "Pop",
    "status": "proved",
-   "line": 49,
+   "line": 60,
    "col": 5,
-   "label": "module invariant #1 (exit of Pop)"
+   "label": "global invariant #1 (exit of Pop)"
   },
   {
    "proc": "module body",
    "status": "proved",
    "line": 1,
    "col": 1,
-   "label": "module invariant #1 (module body)"
+   "label": "global invariant #1 (module body)"
   }
  ],
  "errors": []

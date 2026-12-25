@@ -5,10 +5,10 @@ DEFINITION FrSrc;
   VAR
     hits, misses: INTEGER;
   PROCEDURE Hit ;
-    (* FrSrc.cp:11 *)
+    (* FrSrc.cp:12: Formal.Modifies *)
     (*@ modifies: hits, secret *)
   PROCEDURE Set ( n : Node );
-    (* FrSrc.cp:17 *)
+    (* FrSrc.cp:18: Formal.Modifies *)
     (*@ modifies: n^.val *)
   PROCEDURE Plain ;
 END FrSrc.

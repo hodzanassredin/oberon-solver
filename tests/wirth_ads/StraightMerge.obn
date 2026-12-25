@@ -1,4 +1,4 @@
-MODULE StraightMerge;
+MODULE StraightMerge; IMPORT Formal;
 (* N. Wirth, Algorithms and Data Structures, Oberon version, sect. 2.4.1,
    p. 75 (ADenS24_MergeSorts).  Global a: ARRAY 2*n OF item is the module
    array a with 2*n <= LEN(a) (requires).  Text verbatim; the procedure is
@@ -7,10 +7,10 @@ CONST NMAX = 1000;
 VAR a: ARRAY 2*NMAX OF INTEGER; n: INTEGER;
 
 PROCEDURE Sort*;
-(*@ requires: (1 <= n) & (2*n <= LEN(a)) *)
   VAR i, j, k, L, t: INTEGER; (*index range of a is 0 .. 2*n-1 *)
     h, m, p, q, r: INTEGER; up: BOOLEAN;
 BEGIN
+  IF Formal.check THEN Formal.Requires((1 <= n) & (2 * n <= LEN(a))) END;
   up := TRUE; p := 1;
   REPEAT
     h := 1; m := n;

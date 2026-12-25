@@ -1,4 +1,4 @@
-MODULE Adler32;
+MODULE Adler32; IMPORT Formal;
 
 (* Adler-32 (RFC 1950, 2.2 and 9), ported from Rattle's
    examples/zlib/format/src/adler32.rt.
@@ -16,23 +16,32 @@ MODULE Adler32;
 
 CONST M = 65521;
 
-(*@ function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
-    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
-    measure: SA(s, n) = n
-    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
-    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
-    measure: SB(s, n) = n *)
+PROCEDURE SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
+END SA;
+
+PROCEDURE SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
+END SB;
 
 PROCEDURE Checksum*(s: ARRAY OF CHAR; VAR a, b: INTEGER);
-(*@ ensures: a = SA(s, LEN(s))
-    ensures: b = SB(s, LEN(s))
-    ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Ensures(a = SA(s, LEN(s)));
+    Formal.Ensures(b = SB(s, LEN(s)));
+    Formal.Ensures((0 <= a) & (a < M) & (0 <= b) & (b < M))
+  END;
   a := 1; b := 0; i := 0;
   WHILE i < LEN(s) DO
-    (*@ decreases: LEN(s) - i
-        invariant: (a = SA(s, i)) & (b = SB(s, i)) *)
+    IF Formal.check THEN
+      Formal.Decreases(LEN(s) - i);
+      Formal.Invariant((a = SA(s, i)) & (b = SB(s, i)))
+    END;
     ASSERT((0 <= i) & (i <= LEN(s)) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
     a := (a + ORD(s[i])) MOD M;
     b := (b + a) MOD M;
@@ -48,22 +57,28 @@ END Checksum;
    4096 needs 64-bit sums: examples/formal/Adler32Long.cp (LONGINT); the
    signed 32-bit twin with Block = 4096 is adler32_block_bad.obn. *)
 PROCEDURE ChecksumBlocked*(s: ARRAY OF CHAR; VAR a, b: INTEGER);
-(*@ ensures: a = SA(s, LEN(s))
-    ensures: b = SB(s, LEN(s))
-    ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 CONST Block = 2048;
 VAR i, start, stop: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Ensures(a = SA(s, LEN(s)));
+    Formal.Ensures(b = SB(s, LEN(s)));
+    Formal.Ensures((0 <= a) & (a < M) & (0 <= b) & (b < M))
+  END;
   a := 1; b := 0; i := 0;
   WHILE i < LEN(s) DO
-    (*@ decreases: LEN(s) - i
-        invariant: (a = SA(s, i)) & (b = SB(s, i)) *)
+    IF Formal.check THEN
+      Formal.Decreases(LEN(s) - i);
+      Formal.Invariant((a = SA(s, i)) & (b = SB(s, i)))
+    END;
     ASSERT((0 <= i) & (i <= LEN(s)) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
     start := i;
     IF LEN(s) - i < Block THEN stop := LEN(s) ELSE stop := i + Block END;
     WHILE i < stop DO
-      (*@ decreases: stop - i
-          invariant: (a MOD M = SA(s, i)) & (b MOD M = SB(s, i)) *)
+      IF Formal.check THEN
+        Formal.Decreases(stop - i);
+        Formal.Invariant((a MOD M = SA(s, i)) & (b MOD M = SB(s, i)))
+      END;
       ASSERT((start <= i) & (i <= stop) & (stop <= LEN(s)) & (stop - start <= Block));
       ASSERT((0 <= a) & (a <= M - 1 + 255 * (i - start)));
       ASSERT((0 <= b) & (b <= M - 1 + (i - start) * (M - 1 + 255 * Block)));

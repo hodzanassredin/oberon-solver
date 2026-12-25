@@ -1,9 +1,11 @@
 MODULE M;
-IMPORT SYSTEM;
+IMPORT Formal, SYSTEM;
 PROCEDURE Q*(a: INTEGER): INTEGER;
-(*@ requires: a > 0
-    ensures: result = old SYSTEM.VAL(INTEGER, a) + SYSTEM.SIZE(INTEGER) - SYSTEM.SIZE(INTEGER) *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(a > 0);
+    Formal.Ensures(Formal.ResultInt() = Formal.OldInt(SYSTEM.VAL(INTEGER, a)) + SYSTEM.SIZE(INTEGER) - SYSTEM.SIZE(INTEGER))
+  END;
   RETURN a
 END Q;
 END M.

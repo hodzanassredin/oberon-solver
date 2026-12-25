@@ -8,22 +8,22 @@
   {
    "proc": "Push [b: Bounded]",
    "status": "proved",
-   "line": 34,
+   "line": 36,
    "col": 9,
    "label": "array bounds"
   },
   {
    "proc": "Push [b: Bounded]",
    "status": "proved",
-   "line": 31,
-   "col": 7,
+   "line": 33,
+   "col": 8,
    "label": "postcondition #1"
   },
   {
    "proc": "Push [b: Bounded]",
    "status": "proved",
-   "line": 32,
-   "col": 19,
+   "line": 34,
+   "col": 21,
    "label": "postcondition #2"
   },
   {
@@ -43,22 +43,22 @@
   {
    "proc": "Push",
    "status": "proved",
-   "line": 34,
+   "line": 36,
    "col": 9,
    "label": "array bounds"
   },
   {
    "proc": "Push",
    "status": "proved",
-   "line": 31,
-   "col": 7,
+   "line": 33,
+   "col": 8,
    "label": "postcondition #1"
   },
   {
    "proc": "Push",
    "status": "proved",
-   "line": 32,
-   "col": 19,
+   "line": 34,
+   "col": 21,
    "label": "postcondition #2"
   },
   {
@@ -71,42 +71,42 @@
   {
    "proc": "PushBounded",
    "status": "proved",
-   "line": 43,
+   "line": 47,
    "col": 9,
    "label": "array bounds"
   },
   {
    "proc": "PushBounded",
    "status": "proved",
-   "line": 40,
-   "col": 7,
+   "line": 44,
+   "col": 8,
    "label": "postcondition #1"
   },
   {
    "proc": "PushBounded",
    "status": "proved",
-   "line": 41,
-   "col": 19,
+   "line": 45,
+   "col": 21,
    "label": "postcondition #2"
   },
   {
    "proc": "PushBounded",
    "status": "proved",
-   "line": 38,
+   "line": 40,
    "col": 1,
    "label": "type invariant Bounded"
   },
   {
    "proc": "PushBounded",
    "status": "proved",
-   "line": 38,
+   "line": 40,
    "col": 1,
    "label": "type invariant Bounded"
   },
   {
    "proc": "Bounded invariant strengthening (BoundedInvariant)",
    "status": "proved",
-   "line": 23,
+   "line": 22,
    "col": 1,
    "label": "Bounded invariant implies Buffer invariant"
   }

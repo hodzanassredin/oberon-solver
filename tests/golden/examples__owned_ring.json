@@ -6,617 +6,617 @@
   {
    "proc": "Open",
    "status": "proved",
-   "line": 37,
+   "line": 56,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 37,
+   "line": 56,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 37,
+   "line": 56,
    "col": 40,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 37,
+   "line": 56,
    "col": 53,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 37,
+   "line": 56,
    "col": 69,
    "label": "NIL dereference"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 33,
+   "line": 52,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 33,
+   "line": 52,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 33,
+   "line": 52,
    "col": 3,
    "label": "object invariant #3 of Text (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 33,
+   "line": 52,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 33,
+   "line": 52,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of Open)"
   },
   {
    "proc": "Open",
    "status": "proved",
-   "line": 33,
+   "line": 52,
    "col": 3,
    "label": "object invariant #3 of Text (exit of Open)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 46,
+   "line": 65,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 46,
+   "line": 65,
    "col": 35,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 47,
+   "line": 66,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 47,
+   "line": 66,
    "col": 20,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 47,
+   "line": 66,
    "col": 33,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 47,
+   "line": 66,
    "col": 46,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 48,
+   "line": 67,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 48,
+   "line": 67,
    "col": 23,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 42,
+   "line": 61,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 42,
+   "line": 61,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 42,
+   "line": 61,
    "col": 3,
    "label": "object invariant #3 of Text (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 42,
+   "line": 61,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 42,
+   "line": 61,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of OpenWith)"
   },
   {
    "proc": "OpenWith",
    "status": "proved",
-   "line": 42,
+   "line": 61,
    "col": 3,
    "label": "object invariant #3 of Text (exit of OpenWith)"
   },
   {
    "proc": "Move",
    "status": "proved",
-   "line": 57,
+   "line": 76,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "Move",
    "status": "proved",
-   "line": 58,
+   "line": 77,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "Move",
    "status": "proved",
-   "line": 60,
-   "col": 27,
+   "line": 80,
+   "col": 56,
    "label": "loop invariant entry"
   },
   {
    "proc": "Move",
    "status": "proved",
-   "line": 61,
-   "col": 24,
+   "line": 81,
+   "col": 13,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Move",
    "status": "proved",
-   "line": 62,
+   "line": 83,
    "col": 16,
    "label": "NIL dereference"
   },
   {
    "proc": "Move",
-   "status": "proved",
-   "line": 60,
-   "col": 27,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 61,
-   "col": 24,
-   "label": "loop variant decreases"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 65,
-   "col": 27,
-   "label": "loop invariant entry"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 66,
-   "col": 24,
-   "label": "loop variant non-negative"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 67,
-   "col": 16,
-   "label": "NIL dereference"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 65,
-   "col": 27,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 66,
-   "col": 24,
-   "label": "loop variant decreases"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 70,
-   "col": 7,
-   "label": "NIL dereference"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 70,
-   "col": 7,
-   "label": "NIL dereference"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #1 of Piece (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #2 of Piece (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #3 of Text (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #1 of Piece (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #2 of Piece (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #3 of Text (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #1 of Piece (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #2 of Piece (exit of Move)"
-  },
-  {
-   "proc": "Move",
-   "status": "proved",
-   "line": 54,
-   "col": 3,
-   "label": "object invariant #3 of Text (exit of Move)"
-  },
-  {
-   "proc": "Split",
    "status": "proved",
    "line": 80,
+   "col": 56,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 81,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 87,
+   "col": 56,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 88,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 90,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 87,
+   "col": 56,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 88,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 93,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 93,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #1 of Piece (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #2 of Piece (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #3 of Text (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #1 of Piece (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #2 of Piece (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #3 of Text (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #1 of Piece (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #2 of Piece (exit of Move)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 73,
+   "col": 3,
+   "label": "object invariant #3 of Text (exit of Move)"
+  },
+  {
+   "proc": "Split",
+   "status": "proved",
+   "line": 103,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 81,
+   "line": 104,
    "col": 24,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 81,
+   "line": 104,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 81,
+   "line": 104,
    "col": 37,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 82,
+   "line": 105,
    "col": 17,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 82,
+   "line": 105,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 82,
+   "line": 105,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 83,
+   "line": 106,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 83,
+   "line": 106,
    "col": 20,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 83,
+   "line": 106,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 76,
+   "line": 99,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of Split)"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 76,
+   "line": 99,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of Split)"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 76,
+   "line": 99,
    "col": 3,
    "label": "object invariant #3 of Text (exit of Split)"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 76,
+   "line": 99,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of Split)"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 76,
+   "line": 99,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of Split)"
   },
   {
    "proc": "Split",
    "status": "proved",
-   "line": 76,
+   "line": 99,
    "col": 3,
    "label": "object invariant #3 of Text (exit of Split)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 90,
+   "line": 113,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 90,
+   "line": 113,
    "col": 49,
    "label": "NIL dereference"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 90,
+   "line": 113,
    "col": 43,
    "label": "object invariant #1 of Piece (call of Split)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 90,
+   "line": 113,
    "col": 43,
    "label": "object invariant #2 of Piece (call of Split)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 90,
+   "line": 113,
    "col": 43,
    "label": "object invariant #3 of Text (call of Split)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 90,
+   "line": 113,
    "col": 43,
    "label": "precondition #1 of Split"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 88,
+   "line": 111,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of SplitCache)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 88,
+   "line": 111,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of SplitCache)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 88,
+   "line": 111,
    "col": 3,
    "label": "object invariant #3 of Text (exit of SplitCache)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 88,
+   "line": 111,
    "col": 3,
    "label": "object invariant #1 of Piece (exit of SplitCache)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 88,
+   "line": 111,
    "col": 3,
    "label": "object invariant #2 of Piece (exit of SplitCache)"
   },
   {
    "proc": "SplitCache",
    "status": "proved",
-   "line": 88,
+   "line": 111,
    "col": 3,
    "label": "object invariant #3 of Text (exit of SplitCache)"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 97,
+   "line": 120,
    "col": 21,
    "label": "NIL dereference"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 97,
+   "line": 120,
    "col": 48,
    "label": "NIL dereference"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 97,
+   "line": 120,
    "col": 49,
    "label": "NIL dereference"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 97,
+   "line": 120,
    "col": 53,
    "label": "NIL dereference"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 97,
+   "line": 120,
    "col": 58,
    "label": "NIL dereference"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 98,
+   "line": 121,
    "col": 5,
    "label": "object invariant #1 of Piece (exit of CacheLen)"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 98,
+   "line": 121,
    "col": 5,
    "label": "object invariant #2 of Piece (exit of CacheLen)"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 98,
+   "line": 121,
    "col": 5,
    "label": "object invariant #3 of Text (exit of CacheLen)"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 98,
+   "line": 121,
    "col": 5,
    "label": "object invariant #1 of Piece (exit of CacheLen)"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 98,
+   "line": 121,
    "col": 5,
    "label": "object invariant #2 of Piece (exit of CacheLen)"
   },
   {
    "proc": "CacheLen",
    "status": "proved",
-   "line": 98,
+   "line": 121,
    "col": 5,
    "label": "object invariant #3 of Text (exit of CacheLen)"
   },
   {
    "proc": "module body",
    "status": "proved",
-   "line": 29,
-   "col": 5,
+   "line": 44,
+   "col": 1,
    "label": "object invariant #3 of Text (new object)"
   }
  ],

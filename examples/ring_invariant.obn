@@ -1,10 +1,9 @@
-MODULE RingInvariant;
+MODULE RingInvariant; IMPORT Formal;
 
 CONST
   Size = 16;
 
 TYPE
-  (*@ invariant: RingInvariant *)
   Ring* = RECORD
     data*: ARRAY Size OF INTEGER;
     head*: INTEGER;
@@ -13,19 +12,22 @@ TYPE
 
 PROCEDURE RingInvariant*(VAR r: Ring);
 BEGIN
+  IF Formal.check THEN Formal.TypeInv END;
   ASSERT((r.count >= 0) & (r.count <= Size));
   ASSERT((r.head >= 0) & (r.head < Size))
 END RingInvariant;
 
 PROCEDURE Push*(VAR r: Ring; x: INTEGER);
-(*@ requires: r.count < Size
-    ensures:  r.count = old r.count + 1
-    ensures:  r.head  = old r.head
-    ensures:  r.data[(old r.head + old r.count) MOD Size] = x *)
 VAR
   tail, oldCount, oldHead: INTEGER;
 BEGIN
-  ASSERT(r.count < Size) (*@ requires *);
+  IF Formal.check THEN
+    Formal.Requires(r.count < Size);
+    Formal.Ensures(r.count = Formal.OldInt(r.count) + 1);
+    Formal.Ensures(r.head = Formal.OldInt(r.head));
+    Formal.Ensures(r.data[(Formal.OldInt(r.head) + Formal.OldInt(r.count)) MOD Size] = x)
+  END;
+  ASSERT(r.count < Size);
   RingInvariant(r);
   oldCount := r.count;
   oldHead := r.head;
@@ -34,21 +36,25 @@ BEGIN
   r.data[tail] := x;
   r.count := r.count + 1;
   RingInvariant(r);
-  ASSERT(r.count = oldCount + 1) (*@ ensures *);
-  ASSERT(r.head = oldHead) (*@ ensures *);
-  ASSERT(r.data[(oldHead + oldCount) MOD Size] = x) (*@ ensures *)
+  ASSERT(r.count = oldCount + 1);
+  ASSERT(r.head = oldHead);
+  ASSERT(r.data[(oldHead + oldCount) MOD Size] = x)
 END Push;
 
 PROCEDURE Pop*(VAR r: Ring; VAR x: INTEGER);
-(*@ requires: r.count > 0
-    ensures:  r.count = old r.count - 1
-    ensures:  r.head = (old r.head + 1) MOD Size
-    ensures:  x = old r.data[old r.head]
-    ensures:  r.data = old r.data *)
 VAR
   oldHead, oldCount: INTEGER;
+  qk1: INTEGER;
 BEGIN
-  ASSERT(r.count > 0) (*@ requires *);
+  IF Formal.check THEN
+    qk1 := Formal.AnyInt();
+    Formal.Requires(r.count > 0);
+    Formal.Ensures(r.count = Formal.OldInt(r.count) - 1);
+    Formal.Ensures(r.head = (Formal.OldInt(r.head) + 1) MOD Size);
+    Formal.Ensures(x = Formal.OldInt(r.data[Formal.OldInt(r.head)]));
+    Formal.Ensures(Formal.Implies((0 <= qk1) & (qk1 < Size), r.data[qk1] = Formal.OldInt(r.data[qk1])))
+  END;
+  ASSERT(r.count > 0);
   RingInvariant(r);
   oldHead := r.head;
   oldCount := r.count;
@@ -56,8 +62,8 @@ BEGIN
   r.head := (r.head + 1) MOD Size;
   r.count := r.count - 1;
   RingInvariant(r);
-  ASSERT(r.count = oldCount - 1) (*@ ensures *);
-  ASSERT(r.head = (oldHead + 1) MOD Size) (*@ ensures *)
+  ASSERT(r.count = oldCount - 1);
+  ASSERT(r.head = (oldHead + 1) MOD Size)
 END Pop;
 
 END RingInvariant.

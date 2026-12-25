@@ -6,127 +6,127 @@
   {
    "proc": "CloseSafe",
    "status": "proved",
-   "line": 9,
+   "line": 22,
    "col": 44,
    "label": "NIL dereference"
   },
   {
    "proc": "CloseSafe",
    "status": "proved",
-   "line": 8,
+   "line": 21,
    "col": 3,
    "label": "global invariant #1 (exit of CloseSafe)"
   },
   {
    "proc": "CloseSafe",
    "status": "proved",
-   "line": 8,
+   "line": 21,
    "col": 3,
    "label": "global invariant #1 (exit of CloseSafe)"
   },
   {
    "proc": "OpenScope",
    "status": "proved",
-   "line": 14,
+   "line": 27,
    "col": 17,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenScope",
    "status": "proved",
-   "line": 14,
+   "line": 27,
    "col": 36,
    "label": "NIL dereference"
   },
   {
    "proc": "OpenScope",
    "status": "proved",
-   "line": 12,
+   "line": 25,
    "col": 3,
    "label": "global invariant #1 (exit of OpenScope)"
   },
   {
    "proc": "Loop",
    "status": "proved",
-   "line": 19,
+   "line": 32,
    "col": 32,
    "label": "NIL dereference"
   },
   {
    "proc": "Loop",
    "status": "unknown",
-   "line": 18,
+   "line": 31,
    "col": 3,
    "label": "global invariant #1 (exit of Loop)"
   },
   {
    "proc": "Loop",
    "status": "proved",
-   "line": 18,
+   "line": 31,
    "col": 3,
    "label": "global invariant #1 (exit of Loop)"
   },
   {
    "proc": "Loop2",
    "status": "proved",
-   "line": 24,
+   "line": 37,
    "col": 32,
    "label": "NIL dereference"
   },
   {
    "proc": "Loop2",
    "status": "proved",
-   "line": 24,
+   "line": 37,
    "col": 57,
    "label": "NIL dereference"
   },
   {
    "proc": "Loop2",
    "status": "proved",
-   "line": 24,
+   "line": 37,
    "col": 65,
    "label": "NIL dereference"
   },
   {
    "proc": "Loop2",
    "status": "unknown",
-   "line": 23,
+   "line": 36,
    "col": 3,
    "label": "global invariant #1 (exit of Loop2)"
   },
   {
    "proc": "Loop2",
    "status": "proved",
-   "line": 23,
+   "line": 36,
    "col": 3,
    "label": "global invariant #1 (exit of Loop2)"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 29,
+   "line": 42,
    "col": 32,
    "label": "NIL dereference"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 28,
+   "line": 41,
    "col": 3,
    "label": "global invariant #1 (exit of Cut)"
   },
   {
    "proc": "Cut",
    "status": "proved",
-   "line": 28,
+   "line": 41,
    "col": 3,
    "label": "global invariant #1 (exit of Cut)"
   },
   {
    "proc": "module body",
    "status": "proved",
-   "line": 31,
-   "col": 24,
+   "line": 45,
+   "col": 88,
    "label": "global invariant #1 (call of OpenScope)"
   },
   {

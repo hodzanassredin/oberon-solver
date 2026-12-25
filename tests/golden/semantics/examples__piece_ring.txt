@@ -15,7 +15,7 @@ proc Count [exported] [entry]
   local p: Piece
   local n: INTEGER
   modifies: 
-  loop WHILE 39:5 invariants 1 decreases ListLen(p, trailer, next)
+  loop WHILE 52:5 invariants 1 decreases ListLen(p, trailer, next)
     ghost invariant Reach(p, trailer, next)
 proc FindPiece [exported] [entry]
   param pos: INTEGER
@@ -23,6 +23,6 @@ proc FindPiece [exported] [entry]
   result: Piece
   local p: Piece
   modifies: 
-  loop WHILE 52:5 invariants 1 decreases ListLen(p, trailer, next)
+  loop WHILE 67:5 invariants 1 decreases ListLen(p, trailer, next)
     ghost invariant Reach(p, trailer, next)
-module invariant: ((trailer # NIL) & Reach(trailer.next, trailer, next))
+global invariant: ((trailer # NIL) & Reach(trailer.next, trailer, next))

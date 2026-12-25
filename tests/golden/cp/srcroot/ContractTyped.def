@@ -2,10 +2,10 @@ DEFINITION ContractTyped;
   (* сгенерировано scripts/cp_stubgen.py из active_bb ContractTyped.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
   IMPORT B := ContractBase;
   PROCEDURE Typed ( p : ANYPTR ; x : INTEGER );
-    (* ContractTyped.cp:10 *)
-    (*@ requires: x IS B.T *)
-    (* ContractTyped.cp:11 *)
-    (*@ requires: p IS B.T *)
-    (* ContractTyped.cp:13: ASSERT code 22 *)
+    (* ContractTyped.cp:11: ASSERT code 22 *)
     (*@ requires: x > B . lim *)
+    (* ContractTyped.cp:12: Formal.Requires *)
+    (*@ requires: (x IS B.T) *)
+    (* ContractTyped.cp:12: Formal.Requires *)
+    (*@ requires: (p IS B.T) *)
 END ContractTyped.

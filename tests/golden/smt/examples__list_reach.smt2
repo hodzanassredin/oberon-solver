@@ -1,4 +1,4 @@
-;; Push 19:13 NIL dereference
+;; Push 32:13 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_head Int)
@@ -21,7 +21,7 @@
 (assert (and (>= v_Push_head 0) (> v_Push_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Push_head 0) (< v_Push_head v_Push_heap_top) (=> (not (= v_Push_head 0)) (select v_ext_NodeDesc (select v_Push_tag v_Push_head))) (= (reach_ll v_Push_heap_NodeDesc_1_next v_Push_head 0) (or (= v_Push_head 0) (and (not (= v_Push_head 0)) (reach_ll v_Push_heap_NodeDesc_1_next (select v_Push_heap_NodeDesc_1_next v_Push_head) 0)))) (reach_ll v_Push_heap_NodeDesc_1_next v_Push_head 0) (closed_ll v_Push_heap_NodeDesc_1_next v_Push_heap_top)))
 (assert (not (not (= (+ v_Push_heap_top 0) 0))))
 (check-sat)
-;; Push 19:25 NIL dereference
+;; Push 32:25 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_head Int)
@@ -44,7 +44,7 @@
 (assert (and (>= v_Push_head 0) (> v_Push_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Push_head 0) (< v_Push_head v_Push_heap_top) (=> (not (= v_Push_head 0)) (select v_ext_NodeDesc (select v_Push_tag v_Push_head))) (= (reach_ll v_Push_heap_NodeDesc_1_next v_Push_head 0) (or (= v_Push_head 0) (and (not (= v_Push_head 0)) (reach_ll v_Push_heap_NodeDesc_1_next (select v_Push_heap_NodeDesc_1_next v_Push_head) 0)))) (reach_ll v_Push_heap_NodeDesc_1_next v_Push_head 0) (closed_ll v_Push_heap_NodeDesc_1_next v_Push_heap_top)))
 (assert (not (not (= (+ v_Push_heap_top 0) 0))))
 (check-sat)
-;; Push 16:3 module invariant #1 (exit of Push)
+;; Push 29:3 global invariant #1 (exit of Push)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_head Int)
@@ -67,7 +67,7 @@
 (assert (and (>= v_Push_head 0) (> v_Push_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Push_head 0) (< v_Push_head v_Push_heap_top) (=> (not (= v_Push_head 0)) (select v_ext_NodeDesc (select v_Push_tag v_Push_head))) (= (reach_ll v_Push_heap_NodeDesc_1_next v_Push_head 0) (or (= v_Push_head 0) (and (not (= v_Push_head 0)) (reach_ll v_Push_heap_NodeDesc_1_next (select v_Push_heap_NodeDesc_1_next v_Push_head) 0)))) (reach_ll v_Push_heap_NodeDesc_1_next v_Push_head 0) (and (>= (select v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0)) 0) (< (select v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0)) v_Push_heap_top)) (>= (select (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (+ v_Push_heap_top 0)) 0) (=> (not (= (select (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (+ v_Push_heap_top 0)) 0)) (select v_ext_NodeDesc (select (store v_Push_tag (+ v_Push_heap_top 0) 1) (select (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (+ v_Push_heap_top 0))))) (= (reach_ll (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (+ v_Push_heap_top 0) 0) (or (= (+ v_Push_heap_top 0) 0) (and (not (= (+ v_Push_heap_top 0) 0)) (reach_ll (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (select (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (+ v_Push_heap_top 0)) 0)))) (closed_ll v_Push_heap_NodeDesc_1_next v_Push_heap_top)))
 (assert (not (reach_ll (store (store v_Push_heap_NodeDesc_1_next (+ v_Push_heap_top 0) 0) (+ v_Push_heap_top 0) v_Push_head) (+ v_Push_heap_top 0) 0)))
 (check-sat)
-;; Length 27:1 loop invariant entry
+;; Length 39:95 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Length_head Int)
@@ -90,7 +90,7 @@
 (assert (and (>= v_Length_head 0) (> v_Length_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Length_head 0) (< v_Length_head v_Length_heap_top) (=> (not (= v_Length_head 0)) (select v_ext_NodeDesc (select v_Length_tag v_Length_head))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (closed_ll v_Length_heap_NodeDesc_1_next v_Length_heap_top)))
 (assert (not (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0)))
 (check-sat)
-;; Length 26:22 loop variant non-negative
+;; Length 39:43 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Length_head Int)
@@ -114,7 +114,7 @@
 (assert (and (>= v_Length_head 0) (> v_Length_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Length_p_loop 0) (>= v_Length_head 0) (< v_Length_head v_Length_heap_top) (=> (not (= v_Length_head 0)) (select v_ext_NodeDesc (select v_Length_tag v_Length_head))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (or (= v_Length_p_loop 0) (and (not (= v_Length_p_loop 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (=> (and (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (not (= v_Length_p_loop 0))) (= (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (+ 1 (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (not (= v_Length_p_loop 0)) (closed_ll v_Length_heap_NodeDesc_1_next v_Length_heap_top)))
 (assert (not (>= (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) 0)))
 (check-sat)
-;; Length 28:20 NIL dereference
+;; Length 40:20 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Length_head Int)
@@ -138,7 +138,7 @@
 (assert (and (>= v_Length_head 0) (> v_Length_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Length_p_loop 0) (>= v_Length_head 0) (< v_Length_head v_Length_heap_top) (=> (not (= v_Length_head 0)) (select v_ext_NodeDesc (select v_Length_tag v_Length_head))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (or (= v_Length_p_loop 0) (and (not (= v_Length_p_loop 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (=> (and (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (not (= v_Length_p_loop 0))) (= (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (+ 1 (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (not (= v_Length_p_loop 0)) (closed_ll v_Length_heap_NodeDesc_1_next v_Length_heap_top)))
 (assert (not (not (= v_Length_p_loop 0))))
 (check-sat)
-;; Length 27:1 loop invariant preservation
+;; Length 39:95 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Length_head Int)
@@ -162,7 +162,7 @@
 (assert (and (>= v_Length_head 0) (> v_Length_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Length_p_loop 0) (>= v_Length_head 0) (< v_Length_head v_Length_heap_top) (=> (not (= v_Length_head 0)) (select v_ext_NodeDesc (select v_Length_tag v_Length_head))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (or (= v_Length_p_loop 0) (and (not (= v_Length_p_loop 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (=> (and (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (not (= v_Length_p_loop 0))) (= (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (+ 1 (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (not (= v_Length_p_loop 0)) (and (>= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (< (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) v_Length_heap_top)) (>= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (=> (not (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)) (select v_ext_NodeDesc (select v_Length_tag (select v_Length_heap_NodeDesc_1_next v_Length_p_loop)))) (= (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (or (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (and (not (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop)) 0)))) (closed_ll v_Length_heap_NodeDesc_1_next v_Length_heap_top)))
 (assert (not (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))
 (check-sat)
-;; Length 26:22 loop variant decreases
+;; Length 39:43 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Length_head Int)
@@ -186,7 +186,7 @@
 (assert (and (>= v_Length_head 0) (> v_Length_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Length_p_loop 0) (>= v_Length_head 0) (< v_Length_head v_Length_heap_top) (=> (not (= v_Length_head 0)) (select v_ext_NodeDesc (select v_Length_tag v_Length_head))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (or (= v_Length_p_loop 0) (and (not (= v_Length_p_loop 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (=> (and (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (not (= v_Length_p_loop 0))) (= (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (+ 1 (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (not (= v_Length_p_loop 0)) (and (>= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (< (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) v_Length_heap_top)) (>= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (=> (not (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)) (select v_ext_NodeDesc (select v_Length_tag (select v_Length_heap_NodeDesc_1_next v_Length_p_loop)))) (= (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (or (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (and (not (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop)) 0)))) (=> (and (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (not (= (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0))) (= (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (+ 1 (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop)) 0)))) (closed_ll v_Length_heap_NodeDesc_1_next v_Length_heap_top)))
 (assert (not (< (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0) (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0))))
 (check-sat)
-;; Length 30:5 module invariant #1 (exit of Length)
+;; Length 42:5 global invariant #1 (exit of Length)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Length_head Int)
@@ -210,7 +210,7 @@
 (assert (and (>= v_Length_head 0) (> v_Length_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Length_p_loop 0) (>= v_Length_head 0) (< v_Length_head v_Length_heap_top) (=> (not (= v_Length_head 0)) (select v_ext_NodeDesc (select v_Length_tag v_Length_head))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (or (= v_Length_p_loop 0) (and (not (= v_Length_p_loop 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (=> (and (reach_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (not (= v_Length_p_loop 0))) (= (llen_ll v_Length_heap_NodeDesc_1_next v_Length_p_loop 0) (+ 1 (llen_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_p_loop) 0)))) (not (not (= v_Length_p_loop 0))) (= (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0) (or (= v_Length_head 0) (and (not (= v_Length_head 0)) (reach_ll v_Length_heap_NodeDesc_1_next (select v_Length_heap_NodeDesc_1_next v_Length_head) 0)))) (closed_ll v_Length_heap_NodeDesc_1_next v_Length_heap_top)))
 (assert (not (reach_ll v_Length_heap_NodeDesc_1_next v_Length_head 0)))
 (check-sat)
-;; Find 38:1 loop invariant entry
+;; Find 49:111 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -233,7 +233,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0)))
 (check-sat)
-;; Find 37:24 NIL dereference
+;; Find 49:24 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -257,7 +257,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_p_loop 0) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (or (= v_Find_p_loop 0) (and (not (= v_Find_p_loop 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (not (= v_Find_p_loop 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (not (= v_Find_p_loop 0)) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (not (= v_Find_p_loop 0))))
 (check-sat)
-;; Find 37:38 loop variant non-negative
+;; Find 49:59 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -283,7 +283,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_p_loop 0) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (or (= v_Find_p_loop 0) (and (not (= v_Find_p_loop 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (not (= v_Find_p_loop 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (and (not (= v_Find_p_loop 0)) (not (= (select v_Find_heap_NodeDesc_1_val v_Find_p_loop) v_Find_v))) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (>= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) 0)))
 (check-sat)
-;; Find 39:12 NIL dereference
+;; Find 50:12 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -309,7 +309,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_p_loop 0) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (or (= v_Find_p_loop 0) (and (not (= v_Find_p_loop 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (not (= v_Find_p_loop 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (and (not (= v_Find_p_loop 0)) (not (= (select v_Find_heap_NodeDesc_1_val v_Find_p_loop) v_Find_v))) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (not (= v_Find_p_loop 0))))
 (check-sat)
-;; Find 38:1 loop invariant preservation
+;; Find 49:111 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -335,7 +335,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_p_loop 0) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (or (= v_Find_p_loop 0) (and (not (= v_Find_p_loop 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (not (= v_Find_p_loop 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (and (not (= v_Find_p_loop 0)) (not (= (select v_Find_heap_NodeDesc_1_val v_Find_p_loop) v_Find_v))) (and (>= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (< (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) v_Find_heap_top)) (>= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (=> (not (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)) (select v_ext_NodeDesc (select v_Find_tag (select v_Find_heap_NodeDesc_1_next v_Find_p_loop)))) (= (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (or (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (and (not (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop)) 0)))) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))
 (check-sat)
-;; Find 37:38 loop variant decreases
+;; Find 49:59 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -361,7 +361,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_p_loop 0) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (or (= v_Find_p_loop 0) (and (not (= v_Find_p_loop 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (not (= v_Find_p_loop 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (and (not (= v_Find_p_loop 0)) (not (= (select v_Find_heap_NodeDesc_1_val v_Find_p_loop) v_Find_v))) (and (>= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (< (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) v_Find_heap_top)) (>= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (=> (not (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)) (select v_ext_NodeDesc (select v_Find_tag (select v_Find_heap_NodeDesc_1_next v_Find_p_loop)))) (= (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (or (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (and (not (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop)) 0)))) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (not (= (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop)) 0)))) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (< (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0) (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0))))
 (check-sat)
-;; Find 41:5 module invariant #1 (exit of Find)
+;; Find 52:5 global invariant #1 (exit of Find)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Find_head Int)
@@ -387,7 +387,7 @@
 (assert (and (>= v_Find_head 0) (> v_Find_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Find_p_loop 0) (>= v_Find_head 0) (< v_Find_head v_Find_heap_top) (=> (not (= v_Find_head 0)) (select v_ext_NodeDesc (select v_Find_tag v_Find_head))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (or (= v_Find_p_loop 0) (and (not (= v_Find_p_loop 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (=> (and (reach_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (not (= v_Find_p_loop 0))) (= (llen_ll v_Find_heap_NodeDesc_1_next v_Find_p_loop 0) (+ 1 (llen_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_p_loop) 0)))) (not (and (not (= v_Find_p_loop 0)) (not (= (select v_Find_heap_NodeDesc_1_val v_Find_p_loop) v_Find_v)))) (= (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0) (or (= v_Find_head 0) (and (not (= v_Find_head 0)) (reach_ll v_Find_heap_NodeDesc_1_next (select v_Find_heap_NodeDesc_1_next v_Find_head) 0)))) (closed_ll v_Find_heap_NodeDesc_1_next v_Find_heap_top)))
 (assert (not (reach_ll v_Find_heap_NodeDesc_1_next v_Find_head 0)))
 (check-sat)
-;; Pop 48:29 NIL dereference
+;; Pop 59:29 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_head Int)
@@ -410,7 +410,7 @@
 (assert (and (>= v_Pop_head 0) (> v_Pop_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Pop_head 0) (< v_Pop_head v_Pop_heap_top) (=> (not (= v_Pop_head 0)) (select v_ext_NodeDesc (select v_Pop_tag v_Pop_head))) (= (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (or (= v_Pop_head 0) (and (not (= v_Pop_head 0)) (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)))) (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (not (= v_Pop_head 0)) (closed_ll v_Pop_heap_NodeDesc_1_next v_Pop_heap_top)))
 (assert (not (not (= v_Pop_head 0))))
 (check-sat)
-;; Pop 48:47 NIL dereference
+;; Pop 59:47 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_head Int)
@@ -433,7 +433,7 @@
 (assert (and (>= v_Pop_head 0) (> v_Pop_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Pop_head 0) (< v_Pop_head v_Pop_heap_top) (=> (not (= v_Pop_head 0)) (select v_ext_NodeDesc (select v_Pop_tag v_Pop_head))) (= (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (or (= v_Pop_head 0) (and (not (= v_Pop_head 0)) (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)))) (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (not (= v_Pop_head 0)) (closed_ll v_Pop_heap_NodeDesc_1_next v_Pop_heap_top)))
 (assert (not (not (= v_Pop_head 0))))
 (check-sat)
-;; Pop 49:5 module invariant #1 (exit of Pop)
+;; Pop 60:5 global invariant #1 (exit of Pop)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_head Int)
@@ -456,7 +456,7 @@
 (assert (and (>= v_Pop_head 0) (> v_Pop_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Pop_head 0) (< v_Pop_head v_Pop_heap_top) (=> (not (= v_Pop_head 0)) (select v_ext_NodeDesc (select v_Pop_tag v_Pop_head))) (= (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (or (= v_Pop_head 0) (and (not (= v_Pop_head 0)) (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)))) (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (not (= v_Pop_head 0)) (and (>= (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0) (< (select v_Pop_heap_NodeDesc_1_next v_Pop_head) v_Pop_heap_top)) (>= (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0) (=> (not (= (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)) (select v_ext_NodeDesc (select v_Pop_tag (select v_Pop_heap_NodeDesc_1_next v_Pop_head)))) (= (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0) (or (= (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0) (and (not (= (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)) (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head)) 0)))) (closed_ll v_Pop_heap_NodeDesc_1_next v_Pop_heap_top)))
 (assert (not (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)))
 (check-sat)
-;; Pop 49:5 module invariant #1 (exit of Pop)
+;; Pop 60:5 global invariant #1 (exit of Pop)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_head Int)
@@ -479,7 +479,7 @@
 (assert (and (>= v_Pop_head 0) (> v_Pop_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_Pop_head 0) (< v_Pop_head v_Pop_heap_top) (=> (not (= v_Pop_head 0)) (select v_ext_NodeDesc (select v_Pop_tag v_Pop_head))) (= (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (or (= v_Pop_head 0) (and (not (= v_Pop_head 0)) (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)))) (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (not (not (= v_Pop_head 0))) (= (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0) (or (= v_Pop_head 0) (and (not (= v_Pop_head 0)) (reach_ll v_Pop_heap_NodeDesc_1_next (select v_Pop_heap_NodeDesc_1_next v_Pop_head) 0)))) (closed_ll v_Pop_heap_NodeDesc_1_next v_Pop_heap_top)))
 (assert (not (reach_ll v_Pop_heap_NodeDesc_1_next v_Pop_head 0)))
 (check-sat)
-;; <module> 1:1 module invariant #1 (module body)
+;; <module> 1:1 global invariant #1 (module body)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_ext_NodeDesc (Array Int Bool))
@@ -499,6 +499,6 @@
 (assert (forall ((m (Array Int Int)) (a Int) (v Int) (x Int) (y Int)) (! (=> (and (reach_ll m x y) (not (and (reach_ll m x a) (< (llen_ll m x a) (llen_ll m x y))))) (and (reach_ll (store m a v) x y) (= (llen_ll (store m a v) x y) (llen_ll m x y)))) :pattern ((reach_ll (store m a v) x y)) :pattern ((llen_ll (store m a v) x y)) :qid ax.reach_ll/4)))
 (assert (forall ((m (Array Int Int)) (a Int) (v Int) (x Int) (y Int) (b Int)) (! (=> (and (reach_ll m x y) (closed_ll m b) (<= 0 x) (< x b) (>= a b)) (and (reach_ll (store m a v) x y) (= (llen_ll (store m a v) x y) (llen_ll m x y)))) :pattern ((reach_ll (store m a v) x y) (closed_ll m b)) :pattern ((reach_ll m x y) (store m a v) (closed_ll m b)) :qid ax.reach_ll/5)))
 (assert (forall ((m (Array Int Int)) (v Int) (x Int) (y Int)) (! (=> (and (reach_ll m v x) (reach_ll m x y)) (and (reach_ll m v y) (=> (< (llen_ll m v x) (llen_ll m v y)) (= (llen_ll m v y) (+ (llen_ll m v x) (llen_ll m x y)))))) :pattern ((reach_ll m v x) (reach_ll m x y)) :qid ax.reach_ll/6)))
-(assert (and (>= v_module_head 0) (> v_module_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_module_head 0) (< v_module_head v_module_heap_top) (=> (not (= v_module_head 0)) (select v_ext_NodeDesc (select v_module_tag v_module_head))) (= (reach_ll v_module_heap_NodeDesc_1_next 0 0) (or (= 0 0) (and (not (= 0 0)) (reach_ll v_module_heap_NodeDesc_1_next (select v_module_heap_NodeDesc_1_next 0) 0)))) (closed_ll v_module_heap_NodeDesc_1_next v_module_heap_top)))
+(assert (and (>= v_module_head 0) (> v_module_heap_top 0) (= (select v_ext_NodeDesc 1) true) (>= v_module_head 0) (< v_module_head v_module_heap_top) (=> (not (= v_module_head 0)) (select v_ext_NodeDesc (select v_module_tag v_module_head))) (= v_module_head 0) (= (reach_ll v_module_heap_NodeDesc_1_next 0 0) (or (= 0 0) (and (not (= 0 0)) (reach_ll v_module_heap_NodeDesc_1_next (select v_module_heap_NodeDesc_1_next 0) 0)))) (closed_ll v_module_heap_NodeDesc_1_next v_module_heap_top)))
 (assert (not (reach_ll v_module_heap_NodeDesc_1_next 0 0)))
 (check-sat)

@@ -7,43 +7,57 @@
    "proc": "Put",
    "status": "proved",
    "line": 12,
-   "col": 17,
+   "col": 18,
    "label": "postcondition #1"
   },
   {
    "proc": "UsePut",
    "status": "proved",
-   "line": 19,
-   "col": 17,
+   "line": 18,
+   "col": 18,
    "label": "postcondition #1"
   },
   {
    "proc": "RoundTrip",
    "status": "proved",
-   "line": 31,
+   "line": 28,
    "col": 3,
    "label": "ASSERT"
   },
   {
    "proc": "RoundTrip",
    "status": "proved",
-   "line": 26,
-   "col": 17,
+   "line": 25,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "MoveCopy",
+   "status": "proved",
+   "line": 35,
+   "col": 18,
    "label": "postcondition #1"
   },
   {
    "proc": "MoveCopy",
    "status": "proved",
    "line": 36,
-   "col": 17,
-   "label": "postcondition #1"
+   "col": 24,
+   "label": "postcondition #2"
   },
   {
-   "proc": "MoveCopy",
+   "proc": "SizeAndVal",
    "status": "proved",
-   "line": 37,
-   "col": 21,
-   "label": "postcondition #2"
+   "line": 44,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SizeAndVal",
+   "status": "proved",
+   "line": 45,
+   "col": 3,
+   "label": "ASSERT"
   },
   {
    "proc": "SizeAndVal",
@@ -60,37 +74,23 @@
    "label": "ASSERT"
   },
   {
-   "proc": "SizeAndVal",
-   "status": "proved",
-   "line": 48,
-   "col": 3,
-   "label": "ASSERT"
-  },
-  {
-   "proc": "SizeAndVal",
-   "status": "proved",
-   "line": 49,
-   "col": 3,
-   "label": "ASSERT"
-  },
-  {
    "proc": "AddressRoundTrip",
    "status": "proved",
-   "line": 59,
+   "line": 56,
    "col": 3,
    "label": "ASSERT"
   },
   {
    "proc": "LoopPut",
    "status": "proved",
-   "line": 69,
+   "line": 65,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "LoopPut",
    "status": "proved",
-   "line": 69,
+   "line": 65,
    "col": 5,
    "label": "loop invariant preservation"
   }

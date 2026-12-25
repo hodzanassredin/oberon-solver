@@ -1,19 +1,16 @@
 MODULE OwnedRing;
-(*@ ghost field Piece.owner: Text links: next, prev roots: trailer *)
-(*@ object invariant Piece: (self.owner # NIL) ->
-          ((self.next # NIL) & (self.next.prev = self) & (self.next.owner = self.owner)) *)
-(*@ object invariant Piece: (self.owner # NIL) ->
-          ((self.prev # NIL) & (self.prev.next = self) & (self.prev.owner = self.owner)) *)
-(*@ object invariant Text: (self.trailer # NIL) ->
-          ((self.trailer.owner = self) & (self.pce # NIL) & (self.pce.owner = self)) *)
+(*@ghost field Piece.owner: Text links: next, prev roots: trailer*)
+(*@object invariant Piece: ((self.owner # NIL) -> (((self.next # NIL) & (self.next.prev = self)) & (self.next.owner = self.owner)))*)
+(*@object invariant Piece: ((self.owner # NIL) -> (((self.prev # NIL) & (self.prev.next = self)) & (self.prev.owner = self.owner)))*)
+(*@object invariant Text: ((self.trailer # NIL) -> (((self.trailer.owner = self) & (self.pce # NIL)) & (self.pce.owner = self)))*)
 TYPE
   Piece = POINTER TO PieceDesc;
+  Text* = POINTER TO TextDesc;
   PieceDesc = RECORD
   len: INTEGER;
   prev: Piece;
   next: Piece
 END;
-  Text* = POINTER TO TextDesc;
   TextDesc* = RECORD
   trailer: Piece;
   pce: Piece
@@ -73,7 +70,7 @@ BEGIN
     T.pce := p;
   END;
 END Move;
-(*@ requires: (p # NIL) & (p.owner # NIL) *)
+(*@requires: ((p # NIL) & (p.owner # NIL))*)
 PROCEDURE Split(p: Piece; off: INTEGER);
 VAR
   q: Piece;

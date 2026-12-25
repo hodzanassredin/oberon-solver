@@ -29,14 +29,14 @@ BEGIN
   END;
   RETURN rtResult1
 END rtSumR;
-(*@ function: SumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER
-    definition: SumR(a, i) = ITE((i < 0) OR (i >= LEN(a)), 0, a[i] + SumR(a, i + 1))
-    measure: SumR(a, i) = LEN(a) - i
-    function: AllPosR(a: ARRAY OF INTEGER; i: INTEGER): BOOLEAN
-    definition: AllPosR(a, i) = (i >= LEN(a)) OR ((0 <= i) & ITE(a[i] > 0, AllPosR(a, i + 1), FALSE))
-    measure: AllPosR(a, i) = LEN(a) - i *)
-(*@ requires: AllPosR(a, 0)
-    ensures: result = SumR(a, 0) *)
+(*@requires: AllPosR(a, 0)*)
+(*@ensures: (result = SumR(a, 0))*)
+(*@function: SumR(a: ARRAY OF INTEGER; i: INTEGER): INTEGER*)
+(*@definition: SumR(a, i) = ITE(((i < 0) OR (i >= LEN(a))), 0, (a[i] + SumR(a, (i + 1))))*)
+(*@measure: SumR(a, i) = (LEN(a) - i)*)
+(*@function: AllPosR(a: ARRAY OF INTEGER; i: INTEGER): BOOLEAN*)
+(*@definition: AllPosR(a, i) = ((i >= LEN(a)) OR ((0 <= i) & ITE((a[i] > 0), AllPosR(a, (i + 1)), FALSE)))*)
+(*@measure: AllPosR(a, i) = (LEN(a) - i)*)
 PROCEDURE Sum*(a: ARRAY OF INTEGER): INTEGER;
 VAR
   i: INTEGER;

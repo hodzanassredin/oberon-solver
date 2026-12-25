@@ -1,7 +1,7 @@
 MODULE M;
 IMPORT SYSTEM;
-(*@ requires: a > 0
-    ensures: result = old SYSTEM.VAL(INTEGER, a) + SYSTEM.SIZE(INTEGER) - SYSTEM.SIZE(INTEGER) *)
+(*@requires: (a > 0)*)
+(*@ensures: (result = ((old(SYSTEM.VAL(INTEGER, a)) + SYSTEM.SIZE(INTEGER)) - SYSTEM.SIZE(INTEGER)))*)
 PROCEDURE Q*(a: INTEGER): INTEGER;
 VAR
   rtOld1: INTEGER;

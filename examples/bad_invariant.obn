@@ -1,13 +1,14 @@
 MODULE BadInvariant;
+IMPORT Formal;
 
 TYPE
-  (*@ invariant: CounterInvariant *)
   Counter = RECORD
     v: INTEGER
   END;
 
 PROCEDURE CounterInvariant(VAR c: Counter);
 BEGIN
+  IF Formal.check THEN Formal.TypeInv END;
   ASSERT(c.v >= 0)
 END CounterInvariant;
 

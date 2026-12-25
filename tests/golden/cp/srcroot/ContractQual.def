@@ -5,11 +5,11 @@ DEFINITION ContractQual;
     (* ContractQual.cp:10: ASSERT code 20 *)
     (*@ requires: x > B . lim *)
   PROCEDURE Above ( x : INTEGER ) : INTEGER;
-    (* ContractQual.cp:15 *)
-    (*@ requires: (x >= B.lim) & (x < 100) *)
-    (* ContractQual.cp:16 *)
-    (*@ ensures: result > B.lim *)
+    (* ContractQual.cp:17: Formal.Requires *)
+    (*@ requires: ((x >= B.lim) & (x < 100)) *)
+    (* ContractQual.cp:18: Formal.Ensures *)
+    (*@ ensures: (result > B.lim) *)
   PROCEDURE Kind ( p : ANYPTR );
-    (* ContractQual.cp:23: ASSERT code 21 *)
+    (* ContractQual.cp:25: ASSERT code 21 *)
     (*@ requires: p IS B . T *)
 END ContractQual.

@@ -6,392 +6,392 @@
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 23,
+   "line": 29,
    "col": 9,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 23,
+   "line": 29,
    "col": 23,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 23,
+   "line": 29,
    "col": 15,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 23,
+   "line": 29,
    "col": 29,
    "label": "array bounds"
   },
   {
    "proc": "Swap",
    "status": "proved",
-   "line": 20,
+   "line": 27,
    "col": 1,
    "label": "postcondition #1"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 31,
+   "line": 40,
    "col": 3,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 32,
-   "col": 1,
+   "line": 41,
+   "col": 43,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 33,
+   "line": 42,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 36,
-   "col": 10,
+   "line": 46,
+   "col": 35,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 37,
-   "col": 1,
+   "line": 47,
+   "col": 26,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 34,
+   "line": 43,
    "col": 27,
    "label": "array bounds"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 35,
-   "col": 5,
+   "line": 45,
+   "col": 9,
    "label": "loop variant non-negative"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 38,
-   "col": 17,
+   "line": 49,
+   "col": 16,
    "label": "array bounds"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 38,
+   "line": 49,
+   "col": 8,
+   "label": "array bounds"
+  },
+  {
+   "proc": "StraightInsertion",
+   "status": "proved",
+   "line": 46,
+   "col": 35,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "StraightInsertion",
+   "status": "proved",
+   "line": 47,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "StraightInsertion",
+   "status": "proved",
+   "line": 45,
    "col": 9,
-   "label": "array bounds"
-  },
-  {
-   "proc": "StraightInsertion",
-   "status": "proved",
-   "line": 36,
-   "col": 10,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "StraightInsertion",
-   "status": "proved",
-   "line": 37,
-   "col": 1,
-   "label": "loop invariant preservation"
-  },
-  {
-   "proc": "StraightInsertion",
-   "status": "proved",
-   "line": 35,
-   "col": 5,
    "label": "loop variant decreases"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 40,
+   "line": 51,
    "col": 6,
    "label": "array bounds"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 31,
+   "line": 40,
    "col": 3,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 32,
-   "col": 1,
+   "line": 41,
+   "col": 43,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightInsertion",
    "status": "proved",
-   "line": 28,
+   "line": 38,
    "col": 1,
    "label": "postcondition #1"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 49,
+   "line": 63,
    "col": 3,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 50,
-   "col": 1,
+   "line": 64,
+   "col": 43,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 51,
+   "line": 65,
    "col": 19,
    "label": "array bounds"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 52,
+   "line": 66,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 53,
-   "col": 20,
+   "line": 67,
+   "col": 64,
    "label": "loop invariant entry"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 54,
-   "col": 12,
+   "line": 68,
+   "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 54,
-   "col": 39,
+   "line": 68,
+   "col": 38,
    "label": "array bounds"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 52,
+   "line": 66,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 53,
-   "col": 20,
+   "line": 67,
+   "col": 64,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 52,
+   "line": 66,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 53,
-   "col": 20,
+   "line": 67,
+   "col": 64,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 56,
+   "line": 70,
    "col": 14,
    "label": "array bounds"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 56,
+   "line": 70,
    "col": 6,
    "label": "array bounds"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 56,
+   "line": 70,
    "col": 20,
    "label": "array bounds"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 49,
+   "line": 63,
    "col": 3,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 50,
-   "col": 1,
+   "line": 64,
+   "col": 43,
    "label": "loop invariant preservation"
   },
   {
    "proc": "StraightSelection",
    "status": "proved",
-   "line": 46,
+   "line": 61,
    "col": 1,
    "label": "postcondition #1"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 65,
+   "line": 82,
    "col": 3,
    "label": "loop invariant entry"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 66,
-   "col": 1,
+   "line": 83,
+   "col": 43,
    "label": "loop invariant entry"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 67,
+   "line": 84,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 68,
-   "col": 1,
+   "line": 85,
+   "col": 45,
    "label": "loop invariant entry"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 69,
+   "line": 86,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 69,
+   "line": 86,
    "col": 20,
    "label": "array bounds"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 70,
+   "line": 87,
    "col": 16,
    "label": "array bounds"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 70,
+   "line": 87,
    "col": 34,
    "label": "array bounds"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 70,
+   "line": 87,
    "col": 24,
    "label": "array bounds"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 70,
+   "line": 87,
    "col": 40,
    "label": "array bounds"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 67,
+   "line": 84,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 68,
-   "col": 1,
+   "line": 85,
+   "col": 45,
    "label": "loop invariant preservation"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 67,
+   "line": 84,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 68,
-   "col": 1,
+   "line": 85,
+   "col": 45,
    "label": "loop invariant preservation"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 65,
+   "line": 82,
    "col": 3,
    "label": "loop invariant preservation"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 66,
-   "col": 1,
+   "line": 83,
+   "col": 43,
    "label": "loop invariant preservation"
   },
   {
    "proc": "BubbleSort",
    "status": "proved",
-   "line": 62,
+   "line": 80,
    "col": 1,
    "label": "postcondition #1"
   },
   {
    "proc": "Bad",
    "status": "failed",
-   "line": 78,
+   "line": 99,
    "col": 1,
    "label": "postcondition #1"
   }

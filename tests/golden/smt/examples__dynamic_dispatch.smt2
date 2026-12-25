@@ -1,31 +1,31 @@
-;; AddOne 19:8 postcondition #1
+;; AddOne 30:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AddOne_x Int)
 (assert (not (= (+ v_AddOne_x 1) (+ v_AddOne_x 1))))
 (check-sat)
-;; AddSome 26:14 postcondition #1
+;; AddSome 37:15 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AddSome_x Int)
 (assert (and (>= v_AddSome_x 0) (= (mod v_AddSome_x 2) 0)))
 (assert (not (and (> (+ v_AddSome_x 2) v_AddSome_x) (<= (+ v_AddSome_x 2) (+ v_AddSome_x 3)))))
 (check-sat)
-;; AddSome 26:14 postcondition #1
+;; AddSome 37:15 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AddSome_x Int)
 (assert (and (>= v_AddSome_x 0) (not (= (mod v_AddSome_x 2) 0))))
 (assert (not (and (> (+ v_AddSome_x 3) v_AddSome_x) (<= (+ v_AddSome_x 3) (+ v_AddSome_x 3)))))
 (check-sat)
-;; Init 37:26 precondition #1 of AddSome follows from the contract of Step
+;; Init 46:26 precondition #1 of AddSome follows from the contract of Step
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Init_ref1_x Int)
 (assert (>= v_Init_ref1_x 0))
 (assert (not (>= v_Init_ref1_x 0)))
 (check-sat)
-;; Init 37:26 postcondition #1 of Step follows from the contract of AddSome
+;; Init 46:26 postcondition #1 of Step follows from the contract of AddSome
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Init_ref1_result Int)
@@ -33,7 +33,7 @@
 (assert (and (>= v_Init_ref1_x 0) (>= v_Init_ref1_x 0) (and (> v_Init_ref1_result v_Init_ref1_x) (<= v_Init_ref1_result (+ v_Init_ref1_x 3)))))
 (assert (not (and (>= v_Init_ref1_result v_Init_ref1_x) (<= v_Init_ref1_result (+ v_Init_ref1_x 10)))))
 (check-sat)
-;; Init 37:49 postcondition #1 of Step follows from the contract of AddOne
+;; Init 46:49 postcondition #1 of Step follows from the contract of AddOne
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Init_ref2_result Int)
@@ -41,21 +41,21 @@
 (assert (and (>= v_Init_ref2_x 0) (= v_Init_ref2_result (+ v_Init_ref2_x 1))))
 (assert (not (and (>= v_Init_ref2_result v_Init_ref2_x) (<= v_Init_ref2_result (+ v_Init_ref2_x 10)))))
 (check-sat)
-;; Init 34:15 postcondition #1
+;; Init 44:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Init_fast Bool)
 (assert v_Init_fast)
 (assert (not (and (= 0 0) (not (= 2 0)))))
 (check-sat)
-;; Init 34:15 postcondition #1
+;; Init 44:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Init_fast Bool)
 (assert (not v_Init_fast))
 (assert (not (and (= 0 0) (not (= 1 0)))))
 (check-sat)
-;; Advance 45:15 procedure variable is not NIL
+;; Advance 58:15 procedure variable is not NIL
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Advance_c_step Int)
@@ -63,7 +63,7 @@
 (assert (and (>= v_Advance_c_step 0) (and (>= v_Advance_c_value 0) (not (= v_Advance_c_step 0)))))
 (assert (not (not (= v_Advance_c_step 0))))
 (check-sat)
-;; Advance 45:15 precondition #1 of Step
+;; Advance 58:15 precondition #1 of Step
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Advance_c_step Int)
@@ -71,7 +71,7 @@
 (assert (and (>= v_Advance_c_step 0) (and (>= v_Advance_c_value 0) (not (= v_Advance_c_step 0))) (not (= v_Advance_c_step 0))))
 (assert (not (>= v_Advance_c_value 0)))
 (check-sat)
-;; Advance 42:26 postcondition #1
+;; Advance 55:28 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Advance_c_step Int)
@@ -80,7 +80,7 @@
 (assert (and (>= v_Advance_c_step 0) (and (>= v_Advance_c_value 0) (not (= v_Advance_c_step 0))) (not (= v_Advance_c_step 0)) (and (>= v_Advance_ind_result v_Advance_c_value) (<= v_Advance_ind_result (+ v_Advance_c_value 10)))))
 (assert (not (and (>= v_Advance_ind_result v_Advance_c_value) (<= v_Advance_ind_result (+ v_Advance_c_value 10)))))
 (check-sat)
-;; Advance 43:8 postcondition #2
+;; Advance 56:9 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Advance_c_step Int)
@@ -89,7 +89,7 @@
 (assert (and (>= v_Advance_c_step 0) (and (>= v_Advance_c_value 0) (not (= v_Advance_c_step 0))) (not (= v_Advance_c_step 0)) (and (>= v_Advance_ind_result v_Advance_c_value) (<= v_Advance_ind_result (+ v_Advance_c_value 10)))))
 (assert (not (= v_Advance_c_step v_Advance_c_step)))
 (check-sat)
-;; Run 53:3 precondition #1 of Advance
+;; Run 66:3 precondition #1 of Advance
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Run_c_post_Init_step Int)
@@ -97,7 +97,7 @@
 (assert (and (>= v_Run_c_post_Init_step 0) (and (= v_Run_c_post_Init_value 0) (not (= v_Run_c_post_Init_step 0)))))
 (assert (not (and (>= v_Run_c_post_Init_value 0) (not (= v_Run_c_post_Init_step 0)))))
 (check-sat)
-;; Run 54:3 precondition #1 of Advance
+;; Run 67:3 precondition #1 of Advance
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Run_c_post_Advance_step Int)
@@ -107,7 +107,7 @@
 (assert (and (>= v_Run_c_post_Init_step 0) (>= v_Run_c_post_Advance_step 0) (and (= v_Run_c_post_Init_value 0) (not (= v_Run_c_post_Init_step 0))) (and (>= v_Run_c_post_Advance_value v_Run_c_post_Init_value) (<= v_Run_c_post_Advance_value (+ v_Run_c_post_Init_value 10))) (= v_Run_c_post_Advance_step v_Run_c_post_Init_step)))
 (assert (not (and (>= v_Run_c_post_Advance_value 0) (not (= v_Run_c_post_Advance_step 0)))))
 (check-sat)
-;; Run 55:3 precondition #1 of Advance
+;; Run 68:3 precondition #1 of Advance
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Run_c_post_Advance_step Int)
@@ -119,7 +119,7 @@
 (assert (and (>= v_Run_c_post_Init_step 0) (>= v_Run_c_post_Advance_step 0) (>= v_Run_c_post_Advance_step_2 0) (and (= v_Run_c_post_Init_value 0) (not (= v_Run_c_post_Init_step 0))) (and (>= v_Run_c_post_Advance_value v_Run_c_post_Init_value) (<= v_Run_c_post_Advance_value (+ v_Run_c_post_Init_value 10))) (= v_Run_c_post_Advance_step v_Run_c_post_Init_step) (and (>= v_Run_c_post_Advance_value_1 v_Run_c_post_Advance_value) (<= v_Run_c_post_Advance_value_1 (+ v_Run_c_post_Advance_value 10))) (= v_Run_c_post_Advance_step_2 v_Run_c_post_Advance_step)))
 (assert (not (and (>= v_Run_c_post_Advance_value_1 0) (not (= v_Run_c_post_Advance_step_2 0)))))
 (check-sat)
-;; Run 49:15 postcondition #1
+;; Run 64:16 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Run_c_post_Advance_step Int)

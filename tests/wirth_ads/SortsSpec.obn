@@ -1,4 +1,4 @@
-MODULE SortsSpec;
+MODULE SortsSpec; IMPORT Formal;
 (* Contract versions of the simple sorts from Sorts.obn (Wirth, AD,
    sect. 2.2, pp. 53-58).  The book gives no formal invariants for these
    sorts; the invariants below are the standard ones implied by the text
@@ -12,20 +12,38 @@ TYPE Item = INTEGER;
 VAR a: ARRAY NMAX OF Item; n: INTEGER;
 
 PROCEDURE StraightInsertion*;
-(*@ requires: (0 <= n) & (n <= LEN(a))
-    ensures: FORALL p, q: (0 <= p) & (p <= q) & (q < n) -> (a[p] <= a[q]) *)
   VAR i, j: INTEGER; x: Item;
+  qp1, qq2, qp3, qq4, qp5, qq6, qp7, qq8, qp9, qq10, qq11: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qp1 := Formal.AnyInt();
+    qq2 := Formal.AnyInt();
+    qp3 := Formal.AnyInt();
+    qq4 := Formal.AnyInt();
+    qp5 := Formal.AnyInt();
+    qq6 := Formal.AnyInt();
+    qp7 := Formal.AnyInt();
+    qq8 := Formal.AnyInt();
+    qp9 := Formal.AnyInt();
+    qq10 := Formal.AnyInt();
+    qq11 := Formal.AnyInt();
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.Implies((0 <= qp1) & (qp1 <= qq2) & (qq2 < n), a[qp1] <= a[qq2]))
+  END;
   FOR i := 1 TO n-1 DO
-  (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i) & (q < n) -> (a[p] <= a[q]) *)
+  IF Formal.check THEN
+    Formal.Invariant(Formal.Implies((0 <= qp3) & (qp3 <= qq4) & (qq4 < i) & (qq4 < n), a[qp3] <= a[qq4]))
+  END;
     x := a[i]; j := i;
     WHILE (j > 0) & (x < a[j-1]) DO
-    (*@ decreases: j
-        invariant: (0 <= j) & (j <= i)
-        invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < j) -> (a[p] <= a[q])
-        invariant: FORALL p, q: (j < p) & (p <= q) & (q <= i) -> (a[p] <= a[q])
-        invariant: FORALL p, q: (0 <= p) & (p < j) & (j < q) & (q <= i) -> (a[p] <= a[q])
-        invariant: FORALL q: (j < q) & (q <= i) -> (x < a[q]) *)
+    IF Formal.check THEN
+      Formal.Decreases(j);
+      Formal.Invariant((0 <= j) & (j <= i));
+      Formal.Invariant(Formal.Implies((0 <= qp5) & (qp5 <= qq6) & (qq6 < j), a[qp5] <= a[qq6]));
+      Formal.Invariant(Formal.Implies((j < qp7) & (qp7 <= qq8) & (qq8 <= i), a[qp7] <= a[qq8]));
+      Formal.Invariant(Formal.Implies((0 <= qp9) & (qp9 < j) & (j < qq10) & (qq10 <= i), a[qp9] <= a[qq10]));
+      Formal.Invariant(Formal.Implies((j < qq11) & (qq11 <= i), x < a[qq11]))
+    END;
        a[j] := a[j-1]; DEC(j)
     END;
     a[j] := x
@@ -33,17 +51,31 @@ BEGIN
 END StraightInsertion;
 
 PROCEDURE StraightSelection*;
-(*@ requires: (0 <= n) & (n <= LEN(a))
-    ensures: FORALL p, q: (0 <= p) & (p <= q) & (q < n) -> (a[p] <= a[q]) *)
   VAR i, j, k: INTEGER; x: Item;
+  qp12, qq13, qp14, qq15, qp16, qq17, qq18: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qp12 := Formal.AnyInt();
+    qq13 := Formal.AnyInt();
+    qp14 := Formal.AnyInt();
+    qq15 := Formal.AnyInt();
+    qp16 := Formal.AnyInt();
+    qq17 := Formal.AnyInt();
+    qq18 := Formal.AnyInt();
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.Implies((0 <= qp12) & (qp12 <= qq13) & (qq13 < n), a[qp12] <= a[qq13]))
+  END;
   FOR i := 0 TO n-2 DO
-  (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i) -> (a[p] <= a[q])
-      invariant: FORALL p, q: (0 <= p) & (p < i) & (i <= q) & (q < n) -> (a[p] <= a[q]) *)
+  IF Formal.check THEN
+    Formal.Invariant(Formal.Implies((0 <= qp14) & (qp14 <= qq15) & (qq15 < i), a[qp14] <= a[qq15]));
+    Formal.Invariant(Formal.Implies((0 <= qp16) & (qp16 < i) & (i <= qq17) & (qq17 < n), a[qp16] <= a[qq17]))
+  END;
     k := i; x := a[i];
     FOR j := i+1 TO n-1 DO
-    (*@ invariant: (i <= k) & (k < j) & (x = a[k])
-        invariant: FORALL q: (i <= q) & (q < j) -> (x <= a[q]) *)
+    IF Formal.check THEN
+      Formal.Invariant((i <= k) & (k < j) & (x = a[k]));
+      Formal.Invariant(Formal.Implies((i <= qq18) & (qq18 < j), x <= a[qq18]))
+    END;
        IF a[j] < x THEN k := j; x := a[k] END
     END;
     a[k] := a[i]; a[i] := x
@@ -51,17 +83,35 @@ BEGIN
 END StraightSelection;
 
 PROCEDURE BubbleSort*;
-(*@ requires: (0 <= n) & (n <= LEN(a))
-    ensures: FORALL p, q: (0 <= p) & (p <= q) & (q < n) -> (a[p] <= a[q]) *)
   VAR i, j: INTEGER; x: Item;
+  qp19, qq20, qp21, qq22, qp23, qq24, qp25, qq26, qp27, qq28, qq29: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qp19 := Formal.AnyInt();
+    qq20 := Formal.AnyInt();
+    qp21 := Formal.AnyInt();
+    qq22 := Formal.AnyInt();
+    qp23 := Formal.AnyInt();
+    qq24 := Formal.AnyInt();
+    qp25 := Formal.AnyInt();
+    qq26 := Formal.AnyInt();
+    qp27 := Formal.AnyInt();
+    qq28 := Formal.AnyInt();
+    qq29 := Formal.AnyInt();
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.Implies((0 <= qp19) & (qp19 <= qq20) & (qq20 < n), a[qp19] <= a[qq20]))
+  END;
   FOR i := 1 TO n-1 DO
-  (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i-1) -> (a[p] <= a[q])
-      invariant: FORALL p, q: (0 <= p) & (p < i-1) & (i-1 <= q) & (q < n) -> (a[p] <= a[q]) *)
+  IF Formal.check THEN
+    Formal.Invariant(Formal.Implies((0 <= qp21) & (qp21 <= qq22) & (qq22 < i - 1), a[qp21] <= a[qq22]));
+    Formal.Invariant(Formal.Implies((0 <= qp23) & (qp23 < i - 1) & (i - 1 <= qq24) & (qq24 < n), a[qp23] <= a[qq24]))
+  END;
     FOR j := n-1 TO i BY -1 DO
-    (*@ invariant: FORALL p, q: (0 <= p) & (p <= q) & (q < i-1) -> (a[p] <= a[q])
-        invariant: FORALL p, q: (0 <= p) & (p < i-1) & (i-1 <= q) & (q < n) -> (a[p] <= a[q])
-        invariant: FORALL q: (j <= q) & (q < n) -> (a[j] <= a[q]) *)
+    IF Formal.check THEN
+      Formal.Invariant(Formal.Implies((0 <= qp25) & (qp25 <= qq26) & (qq26 < i - 1), a[qp25] <= a[qq26]));
+      Formal.Invariant(Formal.Implies((0 <= qp27) & (qp27 < i - 1) & (i - 1 <= qq28) & (qq28 < n), a[qp27] <= a[qq28]));
+      Formal.Invariant(Formal.Implies((j <= qq29) & (qq29 < n), a[j] <= a[qq29]))
+    END;
       IF a[j-1] > a[j] THEN
          x := a[j-1]; a[j-1] := a[j]; a[j] := x
       END

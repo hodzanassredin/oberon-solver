@@ -4,13 +4,12 @@ MODULE ContractTyped;
 	процедура и её остальные предложения остаются; p IS B.T (тип импорта) загружается и проверяется у клиента. Сам
 	модуль не проверяется. *)
 
-	IMPORT B := ContractBase;
+	IMPORT Formal, B := ContractBase;
 
 	PROCEDURE Typed* (p: ANYPTR; x: INTEGER);
-	(*@ requires: x IS B.T *)
-	(*@ requires: p IS B.T *)
 	BEGIN
-		ASSERT(x > B.lim, 22)
+		ASSERT(x > B.lim, 22);
+		IF Formal.check THEN Formal.Requires(x IS B.T); Formal.Requires(p IS B.T) END
 	END Typed;
 
 END ContractTyped.

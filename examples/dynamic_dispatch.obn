@@ -4,10 +4,9 @@
    the assignment), and calls through the field use only the type's
    contract. *)
 MODULE DynamicDispatch;
+IMPORT Formal;
 
 TYPE
-  (*@ requires: x >= 0
-      ensures:  (result >= x) & (result <= x + 10) *)
   Step* = PROCEDURE (x: INTEGER): INTEGER;
 
   Counter* = RECORD
@@ -15,40 +14,54 @@ TYPE
     step*: Step
   END;
 
-PROCEDURE AddOne*(x: INTEGER): INTEGER;
-(*@ ensures: result = x + 1 *)
+(* The contract of the procedure type Step (Formal.Contract). *)
+PROCEDURE Step_Contract(x: INTEGER): INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Contract;
+    Formal.Requires(x >= 0);
+    Formal.Ensures((Formal.ResultInt() >= x) & (Formal.ResultInt() <= x + 10))
+  END
+  RETURN 0
+END Step_Contract;
+
+PROCEDURE AddOne*(x: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Ensures(Formal.ResultInt() = x + 1) END;
   RETURN x + 1
 END AddOne;
 
 PROCEDURE AddSome*(x: INTEGER): INTEGER;
-(*@ requires: x >= 0
-    ensures:  (result > x) & (result <= x + 3) *)
 VAR r: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires(x >= 0); Formal.Ensures((Formal.ResultInt() > x) & (Formal.ResultInt() <= x + 3)) END;
   IF x MOD 2 = 0 THEN r := x + 2 ELSE r := x + 3 END
   RETURN r
 END AddSome;
 
 PROCEDURE Init*(VAR c: Counter; fast: BOOLEAN);
-(*@ ensures: (c.value = 0) & (c.step # NIL) *)
 BEGIN
+  IF Formal.check THEN Formal.Ensures((c.value = 0) & (c.step # NIL)) END;
   c.value := 0;
   IF fast THEN c.step := AddSome ELSE c.step := AddOne END
 END Init;
 
 PROCEDURE Advance*(VAR c: Counter);
-(*@ requires: (c.value >= 0) & (c.step # NIL)
-    ensures:  (c.value >= old c.value) & (c.value <= old c.value + 10)
-    ensures:  c.step = old c.step *)
+  VAR s0: Step;
 BEGIN
+  IF Formal.check THEN
+    s0 := c.step;  (* snapshot: s0 in Ensures is old c.step *)
+    Formal.Requires((c.value >= 0) & (c.step # NIL));
+    Formal.Ensures((c.value >= Formal.OldInt(c.value)) & (c.value <= Formal.OldInt(c.value) + 10));
+    Formal.Ensures(c.step = s0)
+  END;
   c.value := c.step(c.value)
 END Advance;
 
 PROCEDURE Run*(fast: BOOLEAN): INTEGER;
-(*@ ensures: (result >= 0) & (result <= 30) *)
 VAR c: Counter;
 BEGIN
+  IF Formal.check THEN Formal.Ensures((Formal.ResultInt() >= 0) & (Formal.ResultInt() <= 30)) END;
   Init(c, fast);
   Advance(c);
   Advance(c);

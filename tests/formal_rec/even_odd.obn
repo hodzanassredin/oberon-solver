@@ -1,5 +1,5 @@
 MODULE EvenOdd; IMPORT Formal;
-(* o7: мера рекурсии процедуры — (*@ decreases: e *) рядом с requires (TASK.md 13.9) *)
+(* o7: мера рекурсии процедуры — Formal.Decreases(e) рядом с Formal.Requires (TASK.md 13.9) *)
 
 PROCEDURE IsEven*(n: INTEGER): BOOLEAN;
 VAR r: BOOLEAN;

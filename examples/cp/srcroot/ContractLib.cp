@@ -1,4 +1,4 @@
-MODULE ContractLib;
+MODULE ContractLib; IMPORT Formal;
 (* Модуль A примера «контракты только в исходнике» (TASK.md п. 11, ADR 0012 п. 58): контракты экспортных
 	процедур — комментарий-аннотация и ASSERT с кодами BlackBox. bin/obv stubgen переносит их в заглушку
 	DEFINITION, а bin/obv verify --src-root собирает её на лету для модулей, импортирующих этот (ContractUse). *)
@@ -6,9 +6,9 @@ MODULE ContractLib;
 	CONST max* = 100;
 
 	PROCEDURE Clamp* (x: INTEGER): INTEGER;
-	(*@ ensures: (0 <= result) & (result <= max) *)
 		VAR r: INTEGER;
 	BEGIN
+		IF Formal.check THEN Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= max)) END;
 		IF x < 0 THEN r := 0 ELSIF x > max THEN r := max ELSE r := x END;
 		RETURN r
 	END Clamp;

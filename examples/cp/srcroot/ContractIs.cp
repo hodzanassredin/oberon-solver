@@ -3,7 +3,7 @@ MODULE ContractIs;
 	заглушек разрешает имя типа в контексте заглушки (ObvSemCore.FoldIs), так что клиент, не импортирующий
 	ContractBase, всё равно проверяется против requires с B.T. *)
 
-	IMPORT B := ContractBase;
+	IMPORT Formal, B := ContractBase;
 
 	TYPE
 		Node* = POINTER TO NodeDesc;
@@ -26,8 +26,8 @@ MODULE ContractIs;
 	END Imp;
 
 	PROCEDURE NotImp* (p: ANYPTR);
-	(*@ requires: ~(p IS B.T) *)
 	BEGIN
+	  IF Formal.check THEN Formal.Requires(~(p IS B.T)) END;
 	END NotImp;
 
 END ContractIs.

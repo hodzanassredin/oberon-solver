@@ -6,8 +6,8 @@ proc AllEq [exported] [entry]
   local i: INTEGER
   ensures: (result = (CountR(ls, n, 0) = LEN(ls)))
   modifies: 
-  loop WHILE 36:3 invariants 2 decreases (LEN(ls) - i)
-    assert 39:5 loop invariant
+  loop WHILE 45:3 invariants 2 decreases (LEN(ls) - i)
+    assert 50:5 loop invariant
     ghost invariant (CountR(ls, n, 0) = (i + CountR(ls, n, i)))
 spec function CountR ghost(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): INTEGER
   body: ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE((ls[i] = n), 1, 0) + CountR(ls, n, (i + 1))))

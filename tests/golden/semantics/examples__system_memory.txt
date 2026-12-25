@@ -23,7 +23,7 @@ proc RoundTrip [exported] [entry]
   ensures: (SYSTEM.GET(adr) = x)
   modifies: 
   writes: memory
-  assert 31:3 check
+  assert 28:3 check
 proc MoveCopy [exported] [entry]
   param src: INTEGER
   param dst: INTEGER
@@ -36,10 +36,10 @@ proc SizeAndVal [exported] [entry]
   requires: TRUE
   ensures: TRUE
   modifies: 
+  assert 44:3 check
+  assert 45:3 check
   assert 46:3 check
   assert 47:3 check
-  assert 48:3 check
-  assert 49:3 check
 proc AddressRoundTrip [exported] [entry]
   param x: INTEGER
   local y: INTEGER
@@ -47,7 +47,7 @@ proc AddressRoundTrip [exported] [entry]
   ensures: TRUE
   modifies: 
   writes: memory
-  assert 59:3 check
+  assert 56:3 check
 proc LoopPut [exported] [entry]
   param adr: INTEGER
   local i: INTEGER
@@ -55,5 +55,5 @@ proc LoopPut [exported] [entry]
   ensures: TRUE
   modifies: 
   writes: memory
-  loop WHILE 68:3 invariants 1
-    assert 69:5 loop invariant
+  loop WHILE 64:3 invariants 1
+    assert 65:5 loop invariant

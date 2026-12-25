@@ -5,24 +5,24 @@ TYPE
   a*: INTEGER;
   b*: INTEGER
 END;
-(*@ requires: TRUE
-    ensures:  SYSTEM.GET(adr) = x *)
+(*@requires: TRUE*)
+(*@ensures: (SYSTEM.GET(adr) = x)*)
 PROCEDURE Put*(adr: INTEGER; x: INTEGER);
 BEGIN
   ASSERT(TRUE) (*@ requires #1 *);
   SYSTEM.PUT(adr, x);
   ASSERT((SYSTEM.GET(adr) = x)) (*@ ensures #1 *);
 END Put;
-(*@ requires: TRUE
-    ensures:  SYSTEM.GET(adr) = x *)
+(*@requires: TRUE*)
+(*@ensures: (SYSTEM.GET(adr) = x)*)
 PROCEDURE UsePut*(adr: INTEGER; x: INTEGER);
 BEGIN
   ASSERT(TRUE) (*@ requires #1 *);
   Put(adr, x);
   ASSERT((SYSTEM.GET(adr) = x)) (*@ ensures #1 *);
 END UsePut;
-(*@ requires: TRUE
-    ensures:  SYSTEM.GET(adr) = x *)
+(*@requires: TRUE*)
+(*@ensures: (SYSTEM.GET(adr) = x)*)
 PROCEDURE RoundTrip*(adr: INTEGER; x: INTEGER);
 VAR
   y: INTEGER;
@@ -33,9 +33,9 @@ BEGIN
   ASSERT((y = x));
   ASSERT((SYSTEM.GET(adr) = x)) (*@ ensures #1 *);
 END RoundTrip;
-(*@ requires: TRUE
-    ensures:  SYSTEM.GET(dst) = old SYSTEM.GET(src)
-    ensures:  SYSTEM.GET(dst + 1) = old SYSTEM.GET(src + 1) *)
+(*@requires: TRUE*)
+(*@ensures: (SYSTEM.GET(dst) = old(SYSTEM.GET(src)))*)
+(*@ensures: (SYSTEM.GET((dst + 1)) = old(SYSTEM.GET((src + 1))))*)
 PROCEDURE MoveCopy*(src: INTEGER; dst: INTEGER);
 VAR
   rtOld1: INTEGER;
@@ -48,8 +48,8 @@ BEGIN
   ASSERT((SYSTEM.GET(dst) = rtOld1)) (*@ ensures #1 *);
   ASSERT((SYSTEM.GET((dst + 1)) = rtOld2)) (*@ ensures #2 *);
 END MoveCopy;
-(*@ requires: TRUE
-    ensures:  TRUE *)
+(*@requires: TRUE*)
+(*@ensures: TRUE*)
 PROCEDURE SizeAndVal*;
 BEGIN
   ASSERT(TRUE) (*@ requires #1 *);
@@ -59,8 +59,8 @@ BEGIN
   ASSERT((SYSTEM.VAL(BOOLEAN, 0) = FALSE));
   ASSERT(TRUE) (*@ ensures #1 *);
 END SizeAndVal;
-(*@ requires: TRUE
-    ensures:  TRUE *)
+(*@requires: TRUE*)
+(*@ensures: TRUE*)
 PROCEDURE AddressRoundTrip*(x: INTEGER);
 VAR
   y: INTEGER;
@@ -71,8 +71,8 @@ BEGIN
   ASSERT((y = x));
   ASSERT(TRUE) (*@ ensures #1 *);
 END AddressRoundTrip;
-(*@ requires: TRUE
-    ensures:  TRUE *)
+(*@requires: TRUE*)
+(*@ensures: TRUE*)
 PROCEDURE LoopPut*(adr: INTEGER);
 VAR
   i: INTEGER;

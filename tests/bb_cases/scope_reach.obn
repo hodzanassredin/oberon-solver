@@ -1,9 +1,22 @@
-MODULE ScopeReach;
+MODULE ScopeReach; IMPORT Formal;
   TYPE
     Object* = POINTER TO ObjDesc;
     ObjDesc* = RECORD lev*: INTEGER; next, dsc: Object END;
   VAR topScope*: Object;
-(*@ global invariant: Reach(topScope, NIL, dsc) *)
+
+  (* ReachDsc(x, y): y is reached from x along dsc; LenDsc(x, y): the number of steps
+     (the verifier's Reach(x, y, dsc) and ListLen(x, y, dsc)). *)
+  PROCEDURE ReachDsc(x, y: Object): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.Reach("dsc") END
+    RETURN FALSE
+  END ReachDsc;
+
+  PROCEDURE LenDsc(x, y: Object): INTEGER;
+  BEGIN
+    IF Formal.check THEN Formal.ListLen("dsc") END
+    RETURN 0
+  END LenDsc;
 
   PROCEDURE CloseSafe*;
   BEGIN IF topScope # NIL THEN topScope := topScope.dsc END
@@ -28,5 +41,6 @@ MODULE ScopeReach;
   PROCEDURE Cut*;
   BEGIN IF topScope # NIL THEN topScope.dsc := NIL END
   END Cut;
-BEGIN topScope := NIL; OpenScope
+BEGIN
+  IF Formal.check THEN Formal.ModuleInv(ReachDsc(topScope, NIL)) END; topScope := NIL; OpenScope
 END ScopeReach.

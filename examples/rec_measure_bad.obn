@@ -1,4 +1,4 @@
-MODULE RecMeasureBad;
+MODULE RecMeasureBad; IMPORT Formal;
 
 (* A recursive specification function whose measure does not decrease
    (TASK.md 10.2).  Loop(i) = Loop(i) + 1 has no solution, so Z3 could
@@ -6,19 +6,21 @@ MODULE RecMeasureBad;
    measure obligations of Loop as FAIL and every obligation that uses Loop
    as UNKNOWN (never PROVED); obligations that do not use Loop are kept. *)
 
-(*@ function: Loop(i: INTEGER): INTEGER
-    definition: Loop(i) = Loop(i) + 1
-    measure: Loop(i) = i *)
+PROCEDURE Loop(i: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(i) END
+  RETURN Loop(i) + 1
+END Loop;
 
 PROCEDURE UsesLoop*(x: INTEGER): INTEGER;
-(*@ ensures: result = Loop(x) *)
 BEGIN
+  IF Formal.check THEN Formal.Ensures(Formal.ResultInt() = Loop(x)) END;
   RETURN x
 END UsesLoop;
 
 PROCEDURE Plain*(x: INTEGER): INTEGER;
-(*@ ensures: result = x *)
 BEGIN
+  IF Formal.check THEN Formal.Ensures(Formal.ResultInt() = x) END;
   RETURN x
 END Plain;
 

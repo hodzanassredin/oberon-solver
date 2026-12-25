@@ -1,45 +1,49 @@
-MODULE BoundedBuffer;
+MODULE BoundedBuffer; IMPORT Formal;
 
 CONST
   Limit = 16;
 
 TYPE
-  (*@ invariant: BufferInvariant *)
   Buffer* = RECORD
     data*: ARRAY Limit OF INTEGER;
     len*, cap*: INTEGER
   END;
 
-  (*@ invariant: BoundedInvariant *)
   Bounded* = RECORD (Buffer)
     bound*: INTEGER
   END;
 
 PROCEDURE BufferInvariant*(VAR b: Buffer);
 BEGIN
+  IF Formal.check THEN Formal.TypeInv END;
   ASSERT((b.len >= 0) & (b.len <= b.cap) & (b.cap <= Limit))
 END BufferInvariant;
 
 PROCEDURE BoundedInvariant*(VAR b: Bounded);
 BEGIN
+  IF Formal.check THEN Formal.TypeInv END;
   ASSERT((b.len >= 0) & (b.len <= b.cap) & (b.cap <= b.bound));
   ASSERT((b.bound >= 0) & (b.bound <= Limit))
 END BoundedInvariant;
 
 PROCEDURE Push*(VAR b: Buffer; x: INTEGER);
-(*@ requires: b.len < b.cap
-    ensures:  b.len = old b.len + 1
-    ensures:  b.data[old b.len] = x *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(b.len < b.cap);
+    Formal.Ensures(b.len = Formal.OldInt(b.len) + 1);
+    Formal.Ensures(b.data[Formal.OldInt(b.len)] = x)
+  END;
   b.data[b.len] := x;
   b.len := b.len + 1
 END Push;
 
 PROCEDURE PushBounded*(VAR b: Bounded; x: INTEGER);
-(*@ requires: b.len < b.cap
-    ensures:  b.len = old b.len + 1
-    ensures:  b.data[old b.len] = x *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(b.len < b.cap);
+    Formal.Ensures(b.len = Formal.OldInt(b.len) + 1);
+    Formal.Ensures(b.data[Formal.OldInt(b.len)] = x)
+  END;
   b.data[b.len] := x;
   b.len := b.len + 1
 END PushBounded;

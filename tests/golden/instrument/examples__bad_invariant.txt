@@ -1,6 +1,6 @@
 MODULE BadInvariant;
 TYPE
-  (*@ invariant: CounterInvariant *)
+  (*@invariant: CounterInvariant*)
   Counter = RECORD
   v: INTEGER
 END;

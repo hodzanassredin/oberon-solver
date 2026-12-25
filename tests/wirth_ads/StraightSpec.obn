@@ -1,4 +1,4 @@
-MODULE StraightSpec;
+MODULE StraightSpec; IMPORT Formal;
 (* Contract version of the straight string search with the Dijkstra loop
    (Wirth, AD, sect. 1.9.1, p. 41).  Invariant from the book: Q(i) & P(i, j),
      P(i, j) = Ak: 0 <= k < j : s[i+k] = p[k]
@@ -7,20 +7,28 @@ MODULE StraightSpec;
    is kept as in the book; the loop-head annotation follows the first DO. *)
 
 PROCEDURE Straight2*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER): INTEGER;
-(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))
-    ensures: (0 <= result) & (result <= N - M + 1)
-    ensures: FORALL k: (0 <= k) & (k < result) & (k <= N - M) ->
-               (EXISTS h: (0 <= h) & (h < M) -> (s[k+h] # p[h]))
-    ensures: (result <= N - M) -> (FORALL h: (0 <= h) & (h < M) -> (s[result+h] = p[h])) *)
 VAR i, j: INTEGER;
+  qk1, qh2, qk3, qk4, h: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qk1 := Formal.AnyInt();
+    qh2 := Formal.AnyInt();
+    qk3 := Formal.AnyInt();
+    qk4 := Formal.AnyInt();
+    Formal.Requires((0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p)));
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= N - M + 1));
+    Formal.Ensures(Formal.Implies((0 <= qk1) & (qk1 < Formal.ResultInt()) & (qk1 <= N - M), Formal.ExistsInt(h, Formal.Implies((0 <= h) & (h < M), s[qk1 + h] # p[h]))));
+    Formal.Ensures(Formal.Implies(Formal.ResultInt() <= N - M, Formal.Implies((0 <= qh2) & (qh2 < M), s[Formal.ResultInt() + qh2] = p[qh2])))
+  END;
   i := 0; j := 0;
   WHILE (i <= N-M) & (j < M) & (s[i+j] = p[j]) DO
-  (*@ decreases: (N - M + 1 - i) * (M + 1) + M - j
-      invariant: (0 <= i) & (i <= N - M + 1) & (0 <= j) & (j <= M)
-      invariant: (i = N - M + 1) -> (j = 0)
-      invariant: FORALL k: (0 <= k) & (k < i) -> (EXISTS h: (0 <= h) & (h < M) -> (s[k+h] # p[h]))
-      invariant: FORALL k: (0 <= k) & (k < j) -> (s[i+k] = p[k]) *)
+  IF Formal.check THEN
+    Formal.Decreases((N - M + 1 - i) * (M + 1) + M - j);
+    Formal.Invariant((0 <= i) & (i <= N - M + 1) & (0 <= j) & (j <= M));
+    Formal.Invariant(Formal.Implies(i = N - M + 1, j = 0));
+    Formal.Invariant(Formal.Implies((0 <= qk3) & (qk3 < i), Formal.ExistsInt(h, Formal.Implies((0 <= h) & (h < M), s[qk3 + h] # p[h]))));
+    Formal.Invariant(Formal.Implies((0 <= qk4) & (qk4 < j), s[i + qk4] = p[qk4]))
+  END;
     INC( j )
   ELSIF (i <= N-M) & (j < M) DO
     INC( i ); j := 0

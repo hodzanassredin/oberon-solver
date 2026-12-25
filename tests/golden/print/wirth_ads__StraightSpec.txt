@@ -1,13 +1,17 @@
 MODULE StraightSpec;
-(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))
-    ensures: (0 <= result) & (result <= N - M + 1)
-    ensures: FORALL k: (0 <= k) & (k < result) & (k <= N - M) ->
-               (EXISTS h: (0 <= h) & (h < M) -> (s[k+h] # p[h]))
-    ensures: (result <= N - M) -> (FORALL h: (0 <= h) & (h < M) -> (s[result+h] = p[h])) *)
+(*@requires: ((((0 < M) & (M < N)) & (N <= LEN(s))) & (M <= LEN(p)))*)
+(*@ensures: ((0 <= result) & (result <= ((N - M) + 1)))*)
+(*@ensures: (FORALL qk1: TRUE -> ((((0 <= qk1) & (qk1 < result)) & (qk1 <= (N - M))) -> (EXISTS h: ((0 <= h) & (h < M)) -> (s[(qk1 + h)] # p[h]))))*)
+(*@ensures: (FORALL qh2: TRUE -> ((result <= (N - M)) -> (((0 <= qh2) & (qh2 < M)) -> (s[(result + qh2)] = p[qh2]))))*)
 PROCEDURE Straight2*(VAR p: ARRAY OF CHAR; VAR s: ARRAY OF CHAR; M: INTEGER; N: INTEGER): INTEGER;
 VAR
   i: INTEGER;
   j: INTEGER;
+  qk1: INTEGER;
+  qh2: INTEGER;
+  qk3: INTEGER;
+  qk4: INTEGER;
+  h: INTEGER;
 BEGIN
   i := 0;
   j := 0;
@@ -15,8 +19,8 @@ BEGIN
     (*@ decreases: ((((((N - M) + 1) - i) * (M + 1)) + M) - j)
         invariant: ((((0 <= i) & (i <= ((N - M) + 1))) & (0 <= j)) & (j <= M))
         invariant: (~((i = ((N - M) + 1))) OR ((j = 0)))
-        invariant: (FORALL k: ((0 <= k) & (k < i)) -> (EXISTS h: ((0 <= h) & (h < M)) -> (s[(k + h)] # p[h])))
-        invariant: (FORALL k: ((0 <= k) & (k < j)) -> (s[(i + k)] = p[k])) *)
+        invariant: (FORALL qk3: TRUE -> (~(((0 <= qk3) & (qk3 < i))) OR ((EXISTS h: ((0 <= h) & (h < M)) -> (s[(qk3 + h)] # p[h])))))
+        invariant: (FORALL qk4: TRUE -> (~(((0 <= qk4) & (qk4 < j))) OR ((s[(i + qk4)] = p[qk4])))) *)
     IF (((i <= (N - M)) & (j < M)) & (s[(i + j)] = p[j])) THEN
       INC(j);
     ELSIF ((i <= (N - M)) & (j < M)) THEN

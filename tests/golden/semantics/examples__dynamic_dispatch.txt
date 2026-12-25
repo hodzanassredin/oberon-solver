@@ -20,6 +20,7 @@ proc Init [exported] [entry]
   modifies: 
 proc Advance [exported] [entry]
   param VAR c: Counter
+  local s0: Step
   requires: ((c.value >= 0) & (c.step # NIL))
   ensures: ((c.value >= old(c.value)) & (c.value <= (old(c.value) + 10)))
   ensures: (c.step = old(c.step))

@@ -8,890 +8,890 @@
   {
    "proc": "Count",
    "status": "proved",
-   "line": 88,
+   "line": 120,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 87,
-   "col": 22,
+   "line": 118,
+   "col": 45,
    "label": "loop invariant entry"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 86,
-   "col": 5,
+   "line": 117,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 89,
+   "line": 121,
    "col": 10,
    "label": "array bounds"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 89,
+   "line": 121,
    "col": 30,
    "label": "integer overflow"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 90,
+   "line": 122,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 90,
+   "line": 122,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 88,
+   "line": 120,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 87,
-   "col": 22,
+   "line": 118,
+   "col": 45,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 86,
-   "col": 5,
+   "line": 117,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 88,
+   "line": 120,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 87,
-   "col": 22,
+   "line": 118,
+   "col": 45,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 86,
-   "col": 5,
+   "line": 117,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 80,
-   "col": 8,
+   "line": 111,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Count",
    "status": "proved",
-   "line": 81,
-   "col": 15,
+   "line": 112,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "BlCount",
    "status": "proved",
-   "line": 97,
-   "col": 8,
+   "line": 132,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "BlCount",
    "status": "proved",
-   "line": 98,
-   "col": 15,
+   "line": 133,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "BlCount",
    "status": "proved",
-   "line": 97,
-   "col": 8,
+   "line": 132,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "BlCount",
    "status": "proved",
-   "line": 98,
-   "col": 15,
+   "line": 133,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 116,
+   "line": 151,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 115,
-   "col": 6,
+   "line": 150,
+   "col": 75,
    "label": "loop invariant entry"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 114,
-   "col": 5,
+   "line": 150,
+   "col": 26,
    "label": "loop variant non-negative"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 117,
+   "line": 152,
    "col": 19,
    "label": "integer overflow"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 117,
+   "line": 152,
    "col": 37,
    "label": "integer overflow"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 118,
+   "line": 153,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 116,
+   "line": 151,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 115,
-   "col": 6,
+   "line": 150,
+   "col": 75,
    "label": "loop invariant preservation"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 114,
-   "col": 5,
+   "line": 150,
+   "col": 26,
    "label": "loop variant decreases"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 108,
-   "col": 8,
+   "line": 145,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "NextCode",
    "status": "proved",
-   "line": 109,
-   "col": 15,
+   "line": 146,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 130,
+   "line": 167,
    "col": 23,
    "label": "array bounds"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 130,
+   "line": 167,
    "col": 8,
    "label": "precondition #1 of NextCode"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 134,
+   "line": 173,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 133,
-   "col": 3,
+   "line": 171,
+   "col": 26,
    "label": "loop invariant entry"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 132,
-   "col": 5,
+   "line": 170,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 135,
+   "line": 174,
    "col": 10,
    "label": "array bounds"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 135,
+   "line": 174,
    "col": 18,
    "label": "array bounds"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 135,
+   "line": 174,
    "col": 34,
    "label": "integer overflow"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 136,
+   "line": 175,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 136,
+   "line": 175,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 134,
+   "line": 173,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 133,
-   "col": 3,
+   "line": 171,
+   "col": 26,
    "label": "loop invariant preservation"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 132,
-   "col": 5,
+   "line": 170,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 134,
+   "line": 173,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 133,
-   "col": 3,
+   "line": 171,
+   "col": 26,
    "label": "loop invariant preservation"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 132,
-   "col": 5,
+   "line": 170,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 126,
-   "col": 8,
+   "line": 164,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "CodeOf",
    "status": "proved",
-   "line": 127,
-   "col": 15,
+   "line": 165,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 149,
+   "line": 190,
    "col": 8,
    "label": "precondition #1 of CodeOf"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 153,
+   "line": 196,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 152,
-   "col": 3,
+   "line": 194,
+   "col": 26,
    "label": "loop invariant entry"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 150,
+   "line": 191,
    "col": 15,
    "label": "array bounds"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 150,
+   "line": 191,
    "col": 19,
    "label": "integer overflow"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 150,
+   "line": 191,
    "col": 23,
    "label": "integer overflow"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 151,
-   "col": 5,
+   "line": 193,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 155,
+   "line": 198,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 153,
+   "line": 196,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 152,
-   "col": 3,
+   "line": 194,
+   "col": 26,
    "label": "loop invariant preservation"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 151,
-   "col": 5,
+   "line": 193,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "WordBit",
    "status": "proved",
-   "line": 146,
-   "col": 8,
+   "line": 188,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 175,
+   "line": 222,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 172,
-   "col": 10,
+   "line": 218,
+   "col": 35,
    "label": "loop invariant entry"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 173,
-   "col": 10,
+   "line": 219,
+   "col": 35,
    "label": "loop invariant entry"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 174,
-   "col": 10,
+   "line": 220,
+   "col": 35,
    "label": "loop invariant entry"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 171,
-   "col": 5,
+   "line": 217,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 176,
+   "line": 223,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 176,
+   "line": 223,
    "col": 23,
    "label": "precondition #1 of CodeOf"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 177,
+   "line": 224,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 177,
+   "line": 224,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 175,
+   "line": 222,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 172,
-   "col": 10,
+   "line": 218,
+   "col": 35,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 173,
-   "col": 10,
+   "line": 219,
+   "col": 35,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 174,
-   "col": 10,
+   "line": 220,
+   "col": 35,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 171,
-   "col": 5,
+   "line": 217,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 175,
+   "line": 222,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 172,
-   "col": 10,
+   "line": 218,
+   "col": 35,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 173,
-   "col": 10,
+   "line": 219,
+   "col": 35,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 174,
-   "col": 10,
+   "line": 220,
+   "col": 35,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 171,
-   "col": 5,
+   "line": 217,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 164,
-   "col": 15,
+   "line": 210,
+   "col": 20,
    "label": "postcondition #1"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 165,
-   "col": 15,
+   "line": 211,
+   "col": 20,
    "label": "postcondition #2"
   },
   {
    "proc": "Symbol",
    "status": "proved",
-   "line": 166,
-   "col": 15,
+   "line": 212,
+   "col": 20,
    "label": "postcondition #3"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 193,
+   "line": 241,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 192,
-   "col": 3,
+   "line": 240,
+   "col": 82,
    "label": "loop invariant entry"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 190,
+   "line": 239,
    "col": 21,
    "label": "integer overflow"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 191,
-   "col": 5,
+   "line": 240,
+   "col": 26,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 194,
+   "line": 242,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 195,
+   "line": 243,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 193,
+   "line": 241,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 192,
-   "col": 3,
+   "line": 240,
+   "col": 82,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 191,
-   "col": 5,
+   "line": 240,
+   "col": 26,
    "label": "loop variant decreases"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 185,
-   "col": 8,
+   "line": 235,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Weight",
    "status": "proved",
-   "line": 186,
-   "col": 15,
+   "line": 236,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 211,
+   "line": 263,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 210,
-   "col": 19,
+   "line": 261,
+   "col": 42,
    "label": "loop invariant entry"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 209,
-   "col": 5,
+   "line": 260,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 212,
+   "line": 264,
    "col": 16,
    "label": "array bounds"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 212,
+   "line": 264,
    "col": 26,
    "label": "array bounds"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 212,
+   "line": 264,
    "col": 65,
    "label": "array bounds"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 212,
+   "line": 264,
    "col": 56,
    "label": "precondition #1 of Weight"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 212,
+   "line": 264,
    "col": 54,
    "label": "integer overflow"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 213,
+   "line": 265,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 213,
+   "line": 265,
    "col": 12,
    "label": "integer overflow"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 211,
+   "line": 263,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 210,
-   "col": 19,
+   "line": 261,
+   "col": 42,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 209,
-   "col": 5,
+   "line": 260,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 211,
+   "line": 263,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 210,
-   "col": 19,
+   "line": 261,
+   "col": 42,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 209,
-   "col": 5,
+   "line": 260,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 203,
-   "col": 8,
+   "line": 254,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Used",
    "status": "proved",
-   "line": 204,
-   "col": 15,
+   "line": 255,
+   "col": 16,
    "label": "postcondition #2"
   },
   {
    "proc": "IsComplete",
    "status": "proved",
-   "line": 224,
+   "line": 278,
    "col": 10,
    "label": "precondition #1 of Used"
   },
   {
    "proc": "IsComplete",
    "status": "proved",
-   "line": 222,
-   "col": 8,
+   "line": 276,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "BelowR",
    "status": "proved",
-   "line": 61,
-   "col": 54,
+   "line": 70,
+   "col": 57,
    "label": "definition measure non-negative"
   },
   {
    "proc": "BelowR",
    "status": "proved",
-   "line": 61,
-   "col": 54,
+   "line": 70,
+   "col": 57,
    "label": "definition measure decreases"
   },
   {
    "proc": "CountR",
    "status": "proved",
-   "line": 53,
-   "col": 77,
+   "line": 52,
+   "col": 82,
    "label": "definition measure non-negative"
   },
   {
    "proc": "CountR",
    "status": "proved",
-   "line": 53,
-   "col": 77,
+   "line": 52,
+   "col": 82,
    "label": "definition measure decreases"
   },
   {
    "proc": "KraftR",
    "status": "proved",
-   "line": 75,
-   "col": 119,
+   "line": 100,
+   "col": 126,
    "label": "definition measure non-negative"
   },
   {
    "proc": "KraftR",
    "status": "proved",
-   "line": 75,
-   "col": 119,
+   "line": 100,
+   "col": 126,
    "label": "definition measure decreases"
   },
   {
    "proc": "NextCodeR",
    "status": "proved",
-   "line": 58,
-   "col": 36,
+   "line": 64,
+   "col": 39,
    "label": "definition measure non-negative"
   },
   {
    "proc": "NextCodeR",
    "status": "proved",
-   "line": 58,
-   "col": 36,
+   "line": 64,
+   "col": 39,
    "label": "definition measure decreases"
   },
   {
    "proc": "NoneBelowR",
    "status": "proved",
-   "line": 69,
-   "col": 91,
+   "line": 88,
+   "col": 102,
    "label": "definition measure non-negative"
   },
   {
    "proc": "NoneBelowR",
    "status": "proved",
-   "line": 69,
-   "col": 91,
+   "line": 88,
+   "col": 102,
    "label": "definition measure decreases"
   },
   {
    "proc": "Pow2R",
    "status": "proved",
-   "line": 72,
-   "col": 31,
+   "line": 94,
+   "col": 34,
    "label": "definition measure non-negative"
   },
   {
    "proc": "Pow2R",
    "status": "proved",
-   "line": 72,
-   "col": 31,
+   "line": 94,
+   "col": 34,
    "label": "definition measure decreases"
   },
   {
    "proc": "ShiftR",
    "status": "proved",
-   "line": 66,
-   "col": 31,
+   "line": 82,
+   "col": 34,
    "label": "definition measure non-negative"
   },
   {
    "proc": "ShiftR",
    "status": "proved",
-   "line": 66,
-   "col": 31,
+   "line": 82,
+   "col": 34,
    "label": "definition measure decreases"
   }
  ],

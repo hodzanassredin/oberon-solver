@@ -1,1 +1,1 @@
-77:6: error: cannot translate expression NilLit(pos=Pos(line=77, col=6)) into runtime code
+102:7: error: cannot translate expression NilLit(pos=Pos(line=102, col=7)) into runtime code

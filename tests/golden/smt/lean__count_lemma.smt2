@@ -1,22 +1,22 @@
-;; AllEq 34:5 loop invariant entry
+;; AllEq 45:5 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_ls_len Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L34/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L45/lemma.CountRange/1))))
 (assert (not (and (<= 0 0) (<= 0 v_AllEq_ls_len))))
 (check-sat)
-;; AllEq 33:18 loop invariant entry
+;; AllEq 43:41 loop invariant entry
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_ls (Array Int Int))
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L33/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L43/lemma.CountRange/1))))
 (assert (not (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ 0 (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0)))))
 (check-sat)
-;; AllEq 31:28 array bounds
+;; AllEq 40:28 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_i_loop Int)
@@ -24,10 +24,10 @@
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (< v_AllEq_i_loop v_AllEq_ls_len) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L31/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (< v_AllEq_i_loop v_AllEq_ls_len) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L40/lemma.CountRange/1))))
 (assert (not (and (>= v_AllEq_i_loop 0) (< v_AllEq_i_loop v_AllEq_ls_len))))
 (check-sat)
-;; AllEq 32:5 loop variant non-negative
+;; AllEq 42:7 loop variant non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_i_loop Int)
@@ -35,10 +35,10 @@
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L32/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L42/lemma.CountRange/1))))
 (assert (not (>= (- v_AllEq_ls_len v_AllEq_i_loop) 0)))
 (check-sat)
-;; AllEq 34:5 loop invariant preservation
+;; AllEq 45:5 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_i_loop Int)
@@ -46,10 +46,10 @@
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L34/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L45/lemma.CountRange/1))))
 (assert (not (and (<= 0 (+ v_AllEq_i_loop 1)) (<= (+ v_AllEq_i_loop 1) v_AllEq_ls_len))))
 (check-sat)
-;; AllEq 33:18 loop invariant preservation
+;; AllEq 43:41 loop invariant preservation
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_i_loop Int)
@@ -57,10 +57,10 @@
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L33/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L43/lemma.CountRange/1))))
 (assert (not (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ (+ v_AllEq_i_loop 1) (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n (+ v_AllEq_i_loop 1))))))
 (check-sat)
-;; AllEq 32:5 loop variant decreases
+;; AllEq 42:7 loop variant decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_i_loop Int)
@@ -68,10 +68,10 @@
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L32/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n)) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L42/lemma.CountRange/1))))
 (assert (not (< (- v_AllEq_ls_len (+ v_AllEq_i_loop 1)) (- v_AllEq_ls_len v_AllEq_i_loop))))
 (check-sat)
-;; AllEq 27:8 postcondition #1
+;; AllEq 38:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_AllEq_i_loop Int)
@@ -79,10 +79,10 @@
 (declare-const v_AllEq_ls_len Int)
 (declare-const v_AllEq_n Int)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (not (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n))) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L27/lemma.CountRange/1))))
+(assert (and (>= v_AllEq_ls_len 0) (and (<= 0 v_AllEq_i_loop) (<= v_AllEq_i_loop v_AllEq_ls_len)) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) (+ v_AllEq_i_loop (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n v_AllEq_i_loop))) (not (and (< v_AllEq_i_loop v_AllEq_ls_len) (= (select v_AllEq_ls v_AllEq_i_loop) v_AllEq_n))) (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.AllEq.L38/lemma.CountRange/1))))
 (assert (not (= (= v_AllEq_i_loop v_AllEq_ls_len) (= (sf_CountR v_AllEq_ls v_AllEq_ls_len v_AllEq_n 0) v_AllEq_ls_len))))
 (check-sat)
-;; CountR 20:77 definition measure non-negative
+;; CountR 19:82 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountR_i Int)
@@ -90,7 +90,7 @@
 (assert (not (or (< v_CountR_i 0) (>= v_CountR_i v_v_CountR_ls_len))))
 (assert (not (<= 0 (- v_v_CountR_ls_len v_CountR_i))))
 (check-sat)
-;; CountR 20:77 definition measure decreases
+;; CountR 19:82 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CountR_i Int)
@@ -98,9 +98,9 @@
 (assert (not (or (< v_CountR_i 0) (>= v_CountR_i v_v_CountR_ls_len))))
 (assert (not (< (- v_v_CountR_ls_len (+ v_CountR_i 1)) (- v_v_CountR_ls_len v_CountR_i))))
 (check-sat)
-;; CountRange 22:1 lemma
+;; CountRange 25:1 lemma
 (set-logic ALL)
 (set-option :produce-models true)
 (define-fun-rec sf_CountR ((sf_CountR_ls (Array Int Int)) (sf_CountR_ls_len Int) (sf_CountR_n Int) (sf_CountR_i Int)) Int (ite (or (< sf_CountR_i 0) (>= sf_CountR_i sf_CountR_ls_len)) 0 (+ (ite (= (select sf_CountR_ls sf_CountR_i) sf_CountR_n) 1 0) (sf_CountR sf_CountR_ls sf_CountR_ls_len sf_CountR_n (+ sf_CountR_i 1)))))
-(assert (not (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.CountRange.L22/lemma.CountRange/1))))
+(assert (not (forall ((lm_CountRange_ls (Array Int Int)) (lm_CountRange_ls_len Int) (lm_CountRange_n Int) (lm_CountRange_i Int)) (! (=> (<= 0 lm_CountRange_ls_len) (or (not (and (<= 0 lm_CountRange_i) (<= lm_CountRange_i lm_CountRange_ls_len))) (and (<= 0 (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i)) (<= (sf_CountR lm_CountRange_ls lm_CountRange_ls_len lm_CountRange_n lm_CountRange_i) (- lm_CountRange_ls_len lm_CountRange_i))))) :qid count_lemma.CountRange.L25/lemma.CountRange/1))))
 (check-sat)

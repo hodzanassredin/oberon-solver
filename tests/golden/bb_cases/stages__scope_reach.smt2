@@ -1,4 +1,4 @@
-;; CloseSafe 9:44 NIL dereference
+;; CloseSafe 22:44 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CloseSafe_heap_ObjDesc_1_dsc (Array Int Int))
@@ -22,7 +22,7 @@
 (assert (and (>= v_CloseSafe_topScope 0) (> v_CloseSafe_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_CloseSafe_topScope 0) (< v_CloseSafe_topScope v_CloseSafe_heap_top) (=> (not (= v_CloseSafe_topScope 0)) (select v_ext_ObjDesc (select v_CloseSafe_tag v_CloseSafe_topScope))) (= (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (or (= v_CloseSafe_topScope 0) (and (not (= v_CloseSafe_topScope 0)) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)))) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (not (= v_CloseSafe_topScope 0)) (closed_ll v_CloseSafe_heap_ObjDesc_1_next v_CloseSafe_heap_top) (closed_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_heap_top)))
 (assert (not (not (= v_CloseSafe_topScope 0))))
 (check-sat)
-;; CloseSafe 8:3 global invariant #1 (exit of CloseSafe)
+;; CloseSafe 21:3 global invariant #1 (exit of CloseSafe)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CloseSafe_heap_ObjDesc_1_dsc (Array Int Int))
@@ -46,7 +46,7 @@
 (assert (and (>= v_CloseSafe_topScope 0) (> v_CloseSafe_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_CloseSafe_topScope 0) (< v_CloseSafe_topScope v_CloseSafe_heap_top) (=> (not (= v_CloseSafe_topScope 0)) (select v_ext_ObjDesc (select v_CloseSafe_tag v_CloseSafe_topScope))) (= (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (or (= v_CloseSafe_topScope 0) (and (not (= v_CloseSafe_topScope 0)) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)))) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (not (= v_CloseSafe_topScope 0)) (and (>= (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0) (< (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) v_CloseSafe_heap_top)) (>= (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0) (=> (not (= (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)) (select v_ext_ObjDesc (select v_CloseSafe_tag (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope)))) (= (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0) (or (= (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0) (and (not (= (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope)) 0)))) (closed_ll v_CloseSafe_heap_ObjDesc_1_next v_CloseSafe_heap_top) (closed_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_heap_top)))
 (assert (not (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)))
 (check-sat)
-;; CloseSafe 8:3 global invariant #1 (exit of CloseSafe)
+;; CloseSafe 21:3 global invariant #1 (exit of CloseSafe)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_CloseSafe_heap_ObjDesc_1_dsc (Array Int Int))
@@ -70,7 +70,7 @@
 (assert (and (>= v_CloseSafe_topScope 0) (> v_CloseSafe_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_CloseSafe_topScope 0) (< v_CloseSafe_topScope v_CloseSafe_heap_top) (=> (not (= v_CloseSafe_topScope 0)) (select v_ext_ObjDesc (select v_CloseSafe_tag v_CloseSafe_topScope))) (= (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (or (= v_CloseSafe_topScope 0) (and (not (= v_CloseSafe_topScope 0)) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)))) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (not (not (= v_CloseSafe_topScope 0))) (= (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0) (or (= v_CloseSafe_topScope 0) (and (not (= v_CloseSafe_topScope 0)) (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc (select v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope) 0)))) (closed_ll v_CloseSafe_heap_ObjDesc_1_next v_CloseSafe_heap_top) (closed_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_heap_top)))
 (assert (not (reach_ll v_CloseSafe_heap_ObjDesc_1_dsc v_CloseSafe_topScope 0)))
 (check-sat)
-;; OpenScope 14:17 NIL dereference
+;; OpenScope 27:17 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_OpenScope_heap_ObjDesc_1_dsc (Array Int Int))
@@ -94,7 +94,7 @@
 (assert (and (>= v_OpenScope_topScope 0) (> v_OpenScope_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_OpenScope_topScope 0) (< v_OpenScope_topScope v_OpenScope_heap_top) (=> (not (= v_OpenScope_topScope 0)) (select v_ext_ObjDesc (select v_OpenScope_tag v_OpenScope_topScope))) (= (reach_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope 0) (or (= v_OpenScope_topScope 0) (and (not (= v_OpenScope_topScope 0)) (reach_ll v_OpenScope_heap_ObjDesc_1_dsc (select v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope) 0)))) (reach_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope 0) (closed_ll v_OpenScope_heap_ObjDesc_1_next v_OpenScope_heap_top) (closed_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_heap_top)))
 (assert (not (not (= (+ v_OpenScope_heap_top 0) 0))))
 (check-sat)
-;; OpenScope 14:36 NIL dereference
+;; OpenScope 27:36 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_OpenScope_heap_ObjDesc_1_dsc (Array Int Int))
@@ -118,7 +118,7 @@
 (assert (and (>= v_OpenScope_topScope 0) (> v_OpenScope_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_OpenScope_topScope 0) (< v_OpenScope_topScope v_OpenScope_heap_top) (=> (not (= v_OpenScope_topScope 0)) (select v_ext_ObjDesc (select v_OpenScope_tag v_OpenScope_topScope))) (= (reach_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope 0) (or (= v_OpenScope_topScope 0) (and (not (= v_OpenScope_topScope 0)) (reach_ll v_OpenScope_heap_ObjDesc_1_dsc (select v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope) 0)))) (reach_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope 0) (and (>= (select v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0)) 0) (< (select v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0)) v_OpenScope_heap_top)) (>= (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0)) 0) (=> (not (= (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0)) 0)) (select v_ext_ObjDesc (select (store v_OpenScope_tag (+ v_OpenScope_heap_top 0) 1) (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0))))) (closed_ll v_OpenScope_heap_ObjDesc_1_next v_OpenScope_heap_top) (closed_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_heap_top)))
 (assert (not (not (= (+ v_OpenScope_heap_top 0) 0))))
 (check-sat)
-;; OpenScope 12:3 global invariant #1 (exit of OpenScope)
+;; OpenScope 25:3 global invariant #1 (exit of OpenScope)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_OpenScope_heap_ObjDesc_1_dsc (Array Int Int))
@@ -142,7 +142,7 @@
 (assert (and (>= v_OpenScope_topScope 0) (> v_OpenScope_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_OpenScope_topScope 0) (< v_OpenScope_topScope v_OpenScope_heap_top) (=> (not (= v_OpenScope_topScope 0)) (select v_ext_ObjDesc (select v_OpenScope_tag v_OpenScope_topScope))) (= (reach_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope 0) (or (= v_OpenScope_topScope 0) (and (not (= v_OpenScope_topScope 0)) (reach_ll v_OpenScope_heap_ObjDesc_1_dsc (select v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope) 0)))) (reach_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_topScope 0) (and (>= (select v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0)) 0) (< (select v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0)) v_OpenScope_heap_top)) (>= (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0)) 0) (=> (not (= (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0)) 0)) (select v_ext_ObjDesc (select (store v_OpenScope_tag (+ v_OpenScope_heap_top 0) 1) (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0))))) (and (>= (select v_OpenScope_heap_ObjDesc_1_next (+ v_OpenScope_heap_top 0)) 0) (< (select v_OpenScope_heap_ObjDesc_1_next (+ v_OpenScope_heap_top 0)) v_OpenScope_heap_top)) (>= (select (store (store v_OpenScope_heap_ObjDesc_1_next (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0)) 0) (=> (not (= (select (store (store v_OpenScope_heap_ObjDesc_1_next (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0)) 0)) (select v_ext_ObjDesc (select (store v_OpenScope_tag (+ v_OpenScope_heap_top 0) 1) (select (store (store v_OpenScope_heap_ObjDesc_1_next (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0))))) (= (reach_ll (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0) 0) (or (= (+ v_OpenScope_heap_top 0) 0) (and (not (= (+ v_OpenScope_heap_top 0) 0)) (reach_ll (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (select (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0)) 0)))) (closed_ll v_OpenScope_heap_ObjDesc_1_next v_OpenScope_heap_top) (closed_ll v_OpenScope_heap_ObjDesc_1_dsc v_OpenScope_heap_top)))
 (assert (not (reach_ll (store (store v_OpenScope_heap_ObjDesc_1_dsc (+ v_OpenScope_heap_top 0) 0) (+ v_OpenScope_heap_top 0) v_OpenScope_topScope) (+ v_OpenScope_heap_top 0) 0)))
 (check-sat)
-;; Loop 19:32 NIL dereference
+;; Loop 32:32 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop_heap_ObjDesc_1_dsc (Array Int Int))
@@ -166,7 +166,7 @@
 (assert (and (>= v_Loop_topScope 0) (> v_Loop_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop_topScope 0) (< v_Loop_topScope v_Loop_heap_top) (=> (not (= v_Loop_topScope 0)) (select v_ext_ObjDesc (select v_Loop_tag v_Loop_topScope))) (= (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (or (= v_Loop_topScope 0) (and (not (= v_Loop_topScope 0)) (reach_ll v_Loop_heap_ObjDesc_1_dsc (select v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope) 0)))) (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (not (= v_Loop_topScope 0)) (closed_ll v_Loop_heap_ObjDesc_1_next v_Loop_heap_top) (closed_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_heap_top)))
 (assert (not (not (= v_Loop_topScope 0))))
 (check-sat)
-;; Loop 18:3 global invariant #1 (exit of Loop)
+;; Loop 31:3 global invariant #1 (exit of Loop)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop_heap_ObjDesc_1_dsc (Array Int Int))
@@ -190,7 +190,7 @@
 (assert (and (>= v_Loop_topScope 0) (> v_Loop_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop_topScope 0) (< v_Loop_topScope v_Loop_heap_top) (=> (not (= v_Loop_topScope 0)) (select v_ext_ObjDesc (select v_Loop_tag v_Loop_topScope))) (= (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (or (= v_Loop_topScope 0) (and (not (= v_Loop_topScope 0)) (reach_ll v_Loop_heap_ObjDesc_1_dsc (select v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope) 0)))) (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (not (= v_Loop_topScope 0)) (and (>= (select v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope) 0) (< (select v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope) v_Loop_heap_top)) (>= (select (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) v_Loop_topScope) 0) (=> (not (= (select (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) v_Loop_topScope) 0)) (select v_ext_ObjDesc (select v_Loop_tag (select (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) v_Loop_topScope)))) (= (reach_ll (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) v_Loop_topScope 0) (or (= v_Loop_topScope 0) (and (not (= v_Loop_topScope 0)) (reach_ll (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) (select (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) v_Loop_topScope) 0)))) (closed_ll v_Loop_heap_ObjDesc_1_next v_Loop_heap_top) (closed_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_heap_top)))
 (assert (not (reach_ll (store v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope v_Loop_topScope) v_Loop_topScope 0)))
 (check-sat)
-;; Loop 18:3 global invariant #1 (exit of Loop)
+;; Loop 31:3 global invariant #1 (exit of Loop)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop_heap_ObjDesc_1_dsc (Array Int Int))
@@ -214,7 +214,7 @@
 (assert (and (>= v_Loop_topScope 0) (> v_Loop_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop_topScope 0) (< v_Loop_topScope v_Loop_heap_top) (=> (not (= v_Loop_topScope 0)) (select v_ext_ObjDesc (select v_Loop_tag v_Loop_topScope))) (= (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (or (= v_Loop_topScope 0) (and (not (= v_Loop_topScope 0)) (reach_ll v_Loop_heap_ObjDesc_1_dsc (select v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope) 0)))) (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (not (not (= v_Loop_topScope 0))) (= (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0) (or (= v_Loop_topScope 0) (and (not (= v_Loop_topScope 0)) (reach_ll v_Loop_heap_ObjDesc_1_dsc (select v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope) 0)))) (closed_ll v_Loop_heap_ObjDesc_1_next v_Loop_heap_top) (closed_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_heap_top)))
 (assert (not (reach_ll v_Loop_heap_ObjDesc_1_dsc v_Loop_topScope 0)))
 (check-sat)
-;; Loop2 24:32 NIL dereference
+;; Loop2 37:32 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop2_heap_ObjDesc_1_dsc (Array Int Int))
@@ -238,7 +238,7 @@
 (assert (and (>= v_Loop2_topScope 0) (> v_Loop2_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop2_topScope 0) (< v_Loop2_topScope v_Loop2_heap_top) (=> (not (= v_Loop2_topScope 0)) (select v_ext_ObjDesc (select v_Loop2_tag v_Loop2_topScope))) (= (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (not (= v_Loop2_topScope 0)) (closed_ll v_Loop2_heap_ObjDesc_1_next v_Loop2_heap_top) (closed_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_heap_top)))
 (assert (not (not (= v_Loop2_topScope 0))))
 (check-sat)
-;; Loop2 24:57 NIL dereference
+;; Loop2 37:57 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop2_heap_ObjDesc_1_dsc (Array Int Int))
@@ -262,7 +262,7 @@
 (assert (and (>= v_Loop2_topScope 0) (> v_Loop2_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop2_topScope 0) (< v_Loop2_topScope v_Loop2_heap_top) (=> (not (= v_Loop2_topScope 0)) (select v_ext_ObjDesc (select v_Loop2_tag v_Loop2_topScope))) (= (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (=> (not (= v_Loop2_topScope 0)) (and (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (=> (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope)))))) (and (not (= v_Loop2_topScope 0)) (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0))) (closed_ll v_Loop2_heap_ObjDesc_1_next v_Loop2_heap_top) (closed_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_heap_top)))
 (assert (not (not (= v_Loop2_topScope 0))))
 (check-sat)
-;; Loop2 24:65 NIL dereference
+;; Loop2 37:65 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop2_heap_ObjDesc_1_dsc (Array Int Int))
@@ -286,7 +286,7 @@
 (assert (and (>= v_Loop2_topScope 0) (> v_Loop2_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop2_topScope 0) (< v_Loop2_topScope v_Loop2_heap_top) (=> (not (= v_Loop2_topScope 0)) (select v_ext_ObjDesc (select v_Loop2_tag v_Loop2_topScope))) (= (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (=> (not (= v_Loop2_topScope 0)) (and (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (=> (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope)))))) (and (not (= v_Loop2_topScope 0)) (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0))) (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (=> (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope)))) (closed_ll v_Loop2_heap_ObjDesc_1_next v_Loop2_heap_top) (closed_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_heap_top)))
 (assert (not (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0))))
 (check-sat)
-;; Loop2 23:3 global invariant #1 (exit of Loop2)
+;; Loop2 36:3 global invariant #1 (exit of Loop2)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop2_heap_ObjDesc_1_dsc (Array Int Int))
@@ -310,7 +310,7 @@
 (assert (and (>= v_Loop2_topScope 0) (> v_Loop2_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop2_topScope 0) (< v_Loop2_topScope v_Loop2_heap_top) (=> (not (= v_Loop2_topScope 0)) (select v_ext_ObjDesc (select v_Loop2_tag v_Loop2_topScope))) (= (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (=> (not (= v_Loop2_topScope 0)) (and (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (=> (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope)))))) (and (not (= v_Loop2_topScope 0)) (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0))) (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (=> (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope)))) (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope) 0) (=> (not (= (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope)))) (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope) 0) (=> (not (= (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope)))) (and (>= (select v_Loop2_heap_ObjDesc_1_dsc (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope)) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope)) v_Loop2_heap_top)) (>= (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope)) 0) (=> (not (= (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope)) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope))))) (= (reach_ll (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) (select (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope) 0)))) (closed_ll v_Loop2_heap_ObjDesc_1_next v_Loop2_heap_top) (closed_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_heap_top)))
 (assert (not (reach_ll (store v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_topScope) v_Loop2_topScope 0)))
 (check-sat)
-;; Loop2 23:3 global invariant #1 (exit of Loop2)
+;; Loop2 36:3 global invariant #1 (exit of Loop2)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop2_heap_ObjDesc_1_dsc (Array Int Int))
@@ -334,7 +334,7 @@
 (assert (and (>= v_Loop2_topScope 0) (> v_Loop2_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Loop2_topScope 0) (< v_Loop2_topScope v_Loop2_heap_top) (=> (not (= v_Loop2_topScope 0)) (select v_ext_ObjDesc (select v_Loop2_tag v_Loop2_topScope))) (= (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (=> (not (= v_Loop2_topScope 0)) (and (and (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (< (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) v_Loop2_heap_top)) (>= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0) (=> (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)) (select v_ext_ObjDesc (select v_Loop2_tag (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope)))))) (not (and (not (= v_Loop2_topScope 0)) (not (= (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (= (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0) (or (= v_Loop2_topScope 0) (and (not (= v_Loop2_topScope 0)) (reach_ll v_Loop2_heap_ObjDesc_1_dsc (select v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope) 0)))) (closed_ll v_Loop2_heap_ObjDesc_1_next v_Loop2_heap_top) (closed_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_heap_top)))
 (assert (not (reach_ll v_Loop2_heap_ObjDesc_1_dsc v_Loop2_topScope 0)))
 (check-sat)
-;; Cut 29:32 NIL dereference
+;; Cut 42:32 NIL dereference
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Cut_heap_ObjDesc_1_dsc (Array Int Int))
@@ -358,7 +358,7 @@
 (assert (and (>= v_Cut_topScope 0) (> v_Cut_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Cut_topScope 0) (< v_Cut_topScope v_Cut_heap_top) (=> (not (= v_Cut_topScope 0)) (select v_ext_ObjDesc (select v_Cut_tag v_Cut_topScope))) (= (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (or (= v_Cut_topScope 0) (and (not (= v_Cut_topScope 0)) (reach_ll v_Cut_heap_ObjDesc_1_dsc (select v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope) 0)))) (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (not (= v_Cut_topScope 0)) (closed_ll v_Cut_heap_ObjDesc_1_next v_Cut_heap_top) (closed_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_heap_top)))
 (assert (not (not (= v_Cut_topScope 0))))
 (check-sat)
-;; Cut 28:3 global invariant #1 (exit of Cut)
+;; Cut 41:3 global invariant #1 (exit of Cut)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Cut_heap_ObjDesc_1_dsc (Array Int Int))
@@ -382,7 +382,7 @@
 (assert (and (>= v_Cut_topScope 0) (> v_Cut_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Cut_topScope 0) (< v_Cut_topScope v_Cut_heap_top) (=> (not (= v_Cut_topScope 0)) (select v_ext_ObjDesc (select v_Cut_tag v_Cut_topScope))) (= (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (or (= v_Cut_topScope 0) (and (not (= v_Cut_topScope 0)) (reach_ll v_Cut_heap_ObjDesc_1_dsc (select v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope) 0)))) (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (not (= v_Cut_topScope 0)) (and (>= (select v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope) 0) (< (select v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope) v_Cut_heap_top)) (>= (select (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) v_Cut_topScope) 0) (=> (not (= (select (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) v_Cut_topScope) 0)) (select v_ext_ObjDesc (select v_Cut_tag (select (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) v_Cut_topScope)))) (= (reach_ll (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) v_Cut_topScope 0) (or (= v_Cut_topScope 0) (and (not (= v_Cut_topScope 0)) (reach_ll (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (select (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) v_Cut_topScope) 0)))) (closed_ll v_Cut_heap_ObjDesc_1_next v_Cut_heap_top) (closed_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_heap_top)))
 (assert (not (reach_ll (store v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) v_Cut_topScope 0)))
 (check-sat)
-;; Cut 28:3 global invariant #1 (exit of Cut)
+;; Cut 41:3 global invariant #1 (exit of Cut)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Cut_heap_ObjDesc_1_dsc (Array Int Int))
@@ -406,7 +406,7 @@
 (assert (and (>= v_Cut_topScope 0) (> v_Cut_heap_top 0) (= (select v_ext_ObjDesc 1) true) (>= v_Cut_topScope 0) (< v_Cut_topScope v_Cut_heap_top) (=> (not (= v_Cut_topScope 0)) (select v_ext_ObjDesc (select v_Cut_tag v_Cut_topScope))) (= (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (or (= v_Cut_topScope 0) (and (not (= v_Cut_topScope 0)) (reach_ll v_Cut_heap_ObjDesc_1_dsc (select v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope) 0)))) (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (not (not (= v_Cut_topScope 0))) (= (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0) (or (= v_Cut_topScope 0) (and (not (= v_Cut_topScope 0)) (reach_ll v_Cut_heap_ObjDesc_1_dsc (select v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope) 0)))) (closed_ll v_Cut_heap_ObjDesc_1_next v_Cut_heap_top) (closed_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_heap_top)))
 (assert (not (reach_ll v_Cut_heap_ObjDesc_1_dsc v_Cut_topScope 0)))
 (check-sat)
-;; <module> 31:24 global invariant #1 (call of OpenScope)
+;; <module> 45:88 global invariant #1 (call of OpenScope)
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_ext_ObjDesc (Array Int Bool))

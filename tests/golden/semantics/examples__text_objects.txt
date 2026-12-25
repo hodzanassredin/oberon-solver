@@ -24,7 +24,7 @@ proc Count [exported] [entry]
   local p: Piece
   local n: INTEGER
   modifies: 
-  loop WHILE 49:7 invariants 1 decreases ListLen(p, T.trailer, next)
+  loop WHILE 75:7 invariants 1 decreases ListLen(p, T.trailer, next)
     ghost invariant Reach(p, T.trailer, next)
 proc FindPiece [exported] [entry]
   param T: Text
@@ -34,7 +34,7 @@ proc FindPiece [exported] [entry]
   local p: Piece
   local len: INTEGER
   modifies: 
-  loop WHILE 63:7 invariants 1 decreases ListLen(p, T.trailer, next)
+  loop WHILE 91:7 invariants 1 decreases ListLen(p, T.trailer, next)
     ghost invariant (Reach(p, T.trailer, next) & (org >= 0))
 proc Inc
   param c: Counter
@@ -54,5 +54,5 @@ proc Value [exported] [entry]
   result: INTEGER
   local v: INTEGER
   modifies: 
-object invariant Text 19:5 [allocatable]: ((self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next))
-object invariant Counter 23:5: (self.n >= 0)
+object invariant Text 41:1 [allocatable]: ((self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next))
+object invariant Counter 47:1: (self.n >= 0)

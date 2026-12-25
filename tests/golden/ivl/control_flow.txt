@@ -2,94 +2,94 @@ procedure Classify
   assume true
   choice {
     assume (and (>= v_Classify_x 0) (<= v_Classify_x 1))
-    assert #1 9:5 CASE exhaustive: (or (= v_Classify_x 0) (= v_Classify_x 1))
+    assert #1 8:5 CASE exhaustive: (or (= v_Classify_x 0) (= v_Classify_x 1))
     choice {
       assume (= v_Classify_x 0)
-      assert #2 5:8 postcondition #1: (>= 10 0)
+      assert #2 6:9 postcondition #1: (>= 10 0)
     } or {
       assume (not (= v_Classify_x 0))
       assume (= v_Classify_x 1)
-      assert #3 5:8 postcondition #1: (>= 20 0)
+      assert #3 6:9 postcondition #1: (>= 20 0)
     }
   } or {
     assume (not (and (>= v_Classify_x 0) (<= v_Classify_x 1)))
-    assert #4 5:8 postcondition #1: (>= 30 0)
+    assert #4 6:9 postcondition #1: (>= 30 0)
   }
 procedure BoolCase
   assume true
   choice {
     assume v_BoolCase_b
-    assert #1 21:3 postcondition #1: (>= 1 0)
+    assert #1 20:4 postcondition #1: (>= 1 0)
   } or {
     assume (not v_BoolCase_b)
-    assert #2 21:3 postcondition #1: (>= 2 0)
+    assert #2 20:4 postcondition #1: (>= 2 0)
   }
 procedure RangeCase
   assume true
   choice {
     assume (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 19))
-    assert #1 31:5 CASE exhaustive: (or (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9)) (and (>= v_RangeCase_x 10) (<= v_RangeCase_x 19)))
+    assert #1 28:5 CASE exhaustive: (or (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9)) (and (>= v_RangeCase_x 10) (<= v_RangeCase_x 19)))
     choice {
       assume (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9))
-      assert #2 28:3 postcondition #1: (>= 1 0)
+      assert #2 26:4 postcondition #1: (>= 1 0)
     } or {
       assume (not (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 9)))
       assume (and (>= v_RangeCase_x 10) (<= v_RangeCase_x 19))
-      assert #3 28:3 postcondition #1: (>= 2 0)
+      assert #3 26:4 postcondition #1: (>= 2 0)
     }
   } or {
     assume (not (and (>= v_RangeCase_x 0) (<= v_RangeCase_x 19)))
-    assert #4 28:3 postcondition #1: (>= 0 0)
+    assert #4 26:4 postcondition #1: (>= 0 0)
   }
 procedure Sum
   assume (>= v_Sum_n 0)
-  assert #1 46:3 loop invariant entry: (>= 1 1)
-  assert #2 47:5 loop invariant entry: (and (>= 1 1) (<= 1 (+ v_Sum_n 1)))
-  assert #3 48:5 loop invariant entry: (= 0 (div (* (- 1 1) 1) 2))
-  havoc [loop 46:3] v_Sum_i_loop v_Sum_s_loop
+  assert #1 42:3 loop invariant entry: (>= 1 1)
+  assert #2 43:5 loop invariant entry: (and (>= 1 1) (<= 1 (+ v_Sum_n 1)))
+  assert #3 44:5 loop invariant entry: (= 0 (div (* (- 1 1) 1) 2))
+  havoc [loop 42:3] v_Sum_i_loop v_Sum_s_loop
   assume (>= v_Sum_i_loop 1)
   assume (and (>= v_Sum_i_loop 1) (<= v_Sum_i_loop (+ v_Sum_n 1)))
   assume (= v_Sum_s_loop (div (* (- v_Sum_i_loop 1) v_Sum_i_loop) 2))
   assume (or (= v_Sum_i_loop 1) (<= (- v_Sum_i_loop 1) v_Sum_n))
   choice {
     assume (<= v_Sum_i_loop v_Sum_n)
-    assert #4 46:3 loop invariant preservation: (>= (+ v_Sum_i_loop 1) 1)
-    assert #5 47:5 loop invariant preservation: (and (>= (+ v_Sum_i_loop 1) 1) (<= (+ v_Sum_i_loop 1) (+ v_Sum_n 1)))
-    assert #6 48:5 loop invariant preservation: (= (+ v_Sum_s_loop v_Sum_i_loop) (div (* (- (+ v_Sum_i_loop 1) 1) (+ v_Sum_i_loop 1)) 2))
+    assert #4 42:3 loop invariant preservation: (>= (+ v_Sum_i_loop 1) 1)
+    assert #5 43:5 loop invariant preservation: (and (>= (+ v_Sum_i_loop 1) 1) (<= (+ v_Sum_i_loop 1) (+ v_Sum_n 1)))
+    assert #6 44:5 loop invariant preservation: (= (+ v_Sum_s_loop v_Sum_i_loop) (div (* (- (+ v_Sum_i_loop 1) 1) (+ v_Sum_i_loop 1)) 2))
   } or {
     assume (not (<= v_Sum_i_loop v_Sum_n))
-    assert #7 42:3 postcondition #1: (= v_Sum_s_loop (div (* v_Sum_n (+ v_Sum_n 1)) 2))
+    assert #7 40:4 postcondition #1: (= v_Sum_s_loop (div (* v_Sum_n (+ v_Sum_n 1)) 2))
   }
 procedure CountUp
   assume (>= v_CountUp_n 1)
-  assert #1 59:5 loop invariant entry: (and (>= (+ 0 1) 0) (<= (+ 0 1) v_CountUp_n))
-  havoc [loop 58:3] v_CountUp_i_loop
+  assert #1 54:5 loop invariant entry: (and (>= (+ 0 1) 0) (<= (+ 0 1) v_CountUp_n))
+  havoc [loop 53:3] v_CountUp_i_loop
   assume (and (>= v_CountUp_i_loop 0) (<= v_CountUp_i_loop v_CountUp_n))
   choice {
     assume (not (>= v_CountUp_i_loop v_CountUp_n))
-    assert #2 58:10 loop variant non-negative: (>= (- v_CountUp_n v_CountUp_i_loop) 0)
-    assert #3 59:5 loop invariant preservation: (and (>= (+ v_CountUp_i_loop 1) 0) (<= (+ v_CountUp_i_loop 1) v_CountUp_n))
-    assert #4 58:10 loop variant decreases: (< (- v_CountUp_n (+ v_CountUp_i_loop 1)) (- v_CountUp_n v_CountUp_i_loop))
+    assert #2 53:31 loop variant non-negative: (>= (- v_CountUp_n v_CountUp_i_loop) 0)
+    assert #3 54:5 loop invariant preservation: (and (>= (+ v_CountUp_i_loop 1) 0) (<= (+ v_CountUp_i_loop 1) v_CountUp_n))
+    assert #4 53:31 loop variant decreases: (< (- v_CountUp_n (+ v_CountUp_i_loop 1)) (- v_CountUp_n v_CountUp_i_loop))
   } or {
     assume (not (not (>= v_CountUp_i_loop v_CountUp_n)))
-    assert #5 55:3 postcondition #1: (= v_CountUp_i_loop v_CountUp_n)
+    assert #5 51:4 postcondition #1: (= v_CountUp_i_loop v_CountUp_n)
   }
 procedure Down
   assume (>= v_Down_n 1)
-  assert #1 70:3 loop invariant entry: (<= v_Down_n v_Down_n)
-  assert #2 71:5 loop invariant entry: (and (>= v_Down_n 0) (<= v_Down_n v_Down_n))
-  assert #3 72:5 loop invariant entry: (= 0 (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_n (+ v_Down_n 1))) 2))
-  havoc [loop 70:3] v_Down_i_loop v_Down_s_loop
+  assert #1 64:3 loop invariant entry: (<= v_Down_n v_Down_n)
+  assert #2 65:5 loop invariant entry: (and (>= v_Down_n 0) (<= v_Down_n v_Down_n))
+  assert #3 66:5 loop invariant entry: (= 0 (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_n (+ v_Down_n 1))) 2))
+  havoc [loop 64:3] v_Down_i_loop v_Down_s_loop
   assume (<= v_Down_i_loop v_Down_n)
   assume (and (>= v_Down_i_loop 0) (<= v_Down_i_loop v_Down_n))
   assume (= v_Down_s_loop (div (- (* v_Down_n (+ v_Down_n 1)) (* v_Down_i_loop (+ v_Down_i_loop 1))) 2))
   assume (or (= v_Down_i_loop v_Down_n) (>= (- v_Down_i_loop (- 1)) 1))
   choice {
     assume (>= v_Down_i_loop 1)
-    assert #4 70:3 loop invariant preservation: (<= (+ v_Down_i_loop (- 1)) v_Down_n)
-    assert #5 71:5 loop invariant preservation: (and (>= (+ v_Down_i_loop (- 1)) 0) (<= (+ v_Down_i_loop (- 1)) v_Down_n))
-    assert #6 72:5 loop invariant preservation: (= (+ v_Down_s_loop v_Down_i_loop) (div (- (* v_Down_n (+ v_Down_n 1)) (* (+ v_Down_i_loop (- 1)) (+ (+ v_Down_i_loop (- 1)) 1))) 2))
+    assert #4 64:3 loop invariant preservation: (<= (+ v_Down_i_loop (- 1)) v_Down_n)
+    assert #5 65:5 loop invariant preservation: (and (>= (+ v_Down_i_loop (- 1)) 0) (<= (+ v_Down_i_loop (- 1)) v_Down_n))
+    assert #6 66:5 loop invariant preservation: (= (+ v_Down_s_loop v_Down_i_loop) (div (- (* v_Down_n (+ v_Down_n 1)) (* (+ v_Down_i_loop (- 1)) (+ (+ v_Down_i_loop (- 1)) 1))) 2))
   } or {
     assume (not (>= v_Down_i_loop 1))
-    assert #7 66:3 postcondition #1: (= v_Down_s_loop (div (* v_Down_n (+ v_Down_n 1)) 2))
+    assert #7 62:4 postcondition #1: (= v_Down_s_loop (div (* v_Down_n (+ v_Down_n 1)) 2))
   }

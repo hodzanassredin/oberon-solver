@@ -12,17 +12,17 @@ proc Length [exported] [entry]
   local p: Node
   local n: INTEGER
   modifies: 
-  loop WHILE 26:5 invariants 1 decreases ListLen(p, NIL, next)
+  loop WHILE 39:5 invariants 1 decreases ListLen(p, NIL, next)
     ghost invariant Reach(p, NIL, next)
 proc Find [exported] [entry]
   param v: INTEGER
   result: Node
   local p: Node
   modifies: 
-  loop WHILE 37:5 invariants 1 decreases ListLen(p, NIL, next)
+  loop WHILE 49:5 invariants 1 decreases ListLen(p, NIL, next)
     ghost invariant Reach(p, NIL, next)
 proc Pop [exported] [entry]
   result: INTEGER
   local v: INTEGER
   modifies: head
-module invariant: Reach(head, NIL, next)
+global invariant: Reach(head, NIL, next)

@@ -5,7 +5,7 @@ type Bounded = RECORD Bounded (Buffer) bound: INTEGER; END
 proc BufferInvariant [exported] [entry] [invariant]
   param VAR b: Buffer
   modifies: 
-  assert 20:3 check
+  assert 19:3 check
 proc BoundedInvariant [exported] [entry] [invariant]
   param VAR b: Bounded
   modifies: 

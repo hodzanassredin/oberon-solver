@@ -1,6 +1,6 @@
 MODULE TextObjects;
-(*@ object invariant Text: (self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next) *)
-(*@ object invariant Counter: self.n >= 0 *)
+(*@object invariant Text: ((self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next))*)
+(*@object invariant Counter: (self.n >= 0)*)
 TYPE
   Piece = POINTER TO PieceDesc;
   PieceDesc = RECORD

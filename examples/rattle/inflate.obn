@@ -1,4 +1,4 @@
-MODULE Inflate;
+MODULE Inflate; IMPORT Formal;
 
 (* Inflate of one fixed-Huffman DEFLATE block (RFC 1951, 3.2.3, 3.2.5,
    3.2.6), after Rattle's examples/zlib/format/src/deflate.rt (symbols,
@@ -34,25 +34,47 @@ CONST
      LsbR(in, p, n)       the n bits from position p as a number, first bit
                           least significant (extra bits, header fields) *)
 
-(*@ function: BitR(in: ARRAY OF CHAR; q: INTEGER): INTEGER
-    definition: BitR(in, q) = ORD(ODD(ASR(ORD(in[q DIV 8]), q MOD 8)))
-    function: MsbR(in: ARRAY OF CHAR; p, n, acc: INTEGER): INTEGER
-    definition: MsbR(in, p, n, acc) = ITE(n <= 0, acc, MsbR(in, p + 1, n - 1, acc * 2 + BitR(in, p)))
-    measure: MsbR(in, p, n, acc) = n
-    function: LsbR(in: ARRAY OF CHAR; p, n: INTEGER): INTEGER
-    definition: LsbR(in, p, n) = ITE(n <= 0, 0, LsbR(in, p, n - 1) + ITE(BitR(in, p + n - 1) = 1, Pow2R(n - 1), 0))
-    measure: LsbR(in, p, n) = n
-    function: Pow2R(k: INTEGER): INTEGER
-    definition: Pow2R(k) = ITE(k <= 0, 1, 2 * Pow2R(k - 1))
-    measure: Pow2R(k) = k
-    function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
-    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
-    measure: SA(s, n) = n
-    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
-    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
-    measure: SB(s, n) = n
-    function: ZlibHeaderSpec(in: ARRAY OF CHAR): BOOLEAN
-    definition: ZlibHeaderSpec(in) = (LEN(in) >= 2) & (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7) & (ORD(in[1]) DIV 32 MOD 2 = 0) & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0) *)
+PROCEDURE BitR(in: ARRAY OF CHAR; q: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN ORD(ODD(ASR(ORD(in[q DIV 8]), q MOD 8)))
+END BitR;
+
+PROCEDURE MsbR(in: ARRAY OF CHAR; p, n, acc: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt(n <= 0, acc, MsbR(in, p + 1, n - 1, acc * 2 + BitR(in, p)))
+END MsbR;
+
+PROCEDURE Pow2R(k: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(k) END
+  RETURN Formal.IteInt(k <= 0, 1, 2 * Pow2R(k - 1))
+END Pow2R;
+
+PROCEDURE LsbR(in: ARRAY OF CHAR; p, n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt(n <= 0, 0, LsbR(in, p, n - 1) + Formal.IteInt(BitR(in, p + n - 1) = 1, Pow2R(n - 1), 0))
+END LsbR;
+
+PROCEDURE SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
+END SA;
+
+PROCEDURE SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
+END SB;
+
+PROCEDURE ZlibHeaderSpec(in: ARRAY OF CHAR): BOOLEAN;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN (LEN(in) >= 2) & (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7) & (ORD(in[1]) DIV 32 MOD 2 = 0) & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0)
+END ZlibHeaderSpec;
 
 (* One symbol of the fixed literal/length code (RFC 1951, 3.2.6):
      0 - 143   8 bits  00110000 - 10111111
@@ -60,23 +82,27 @@ CONST
    256 - 279   7 bits    0000000 - 0010111
    280 - 287   8 bits  11000000 - 11000111 *)
 PROCEDURE DecodeLit*(in: ARRAY OF CHAR; VAR pos, sym, code, len: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn)
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: ok -> (len = pos - old pos) & (7 <= len) & (len <= 9)
-    ensures: ok -> (code = MsbR(in, old pos, len, 0))
-    ensures: ok -> (0 <= sym) & (sym <= 287)
-    ensures: ok & (sym <= 143) -> (len = 8) & (code = sym + 48)
-    ensures: ok & (144 <= sym) & (sym <= 255) -> (len = 9) & (code = sym + 256)
-    ensures: ok & (256 <= sym) & (sym <= 279) -> (len = 7) & (code = sym - 256)
-    ensures: ok & (280 <= sym) -> (len = 8) & (code = sym - 88) *)
 VAR p0: INTEGER; found: BOOLEAN;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures(Formal.Implies(ok, (len = pos - Formal.OldInt(pos)) & (7 <= len) & (len <= 9)));
+    Formal.Ensures(Formal.Implies(ok, code = MsbR(in, Formal.OldInt(pos), len, 0)));
+    Formal.Ensures(Formal.Implies(ok, (0 <= sym) & (sym <= 287)));
+    Formal.Ensures(Formal.Implies(ok & (sym <= 143), (len = 8) & (code = sym + 48)));
+    Formal.Ensures(Formal.Implies(ok & (144 <= sym) & (sym <= 255), (len = 9) & (code = sym + 256)));
+    Formal.Ensures(Formal.Implies(ok & (256 <= sym) & (sym <= 279), (len = 7) & (code = sym - 256)));
+    Formal.Ensures(Formal.Implies(ok & (280 <= sym), (len = 8) & (code = sym - 88)))
+  END;
   p0 := pos; len := 0; code := 0; found := FALSE; sym := 0;
   WHILE ~found & (len < 9) & (pos < 8 * LEN(in)) DO
-    (*@ decreases: 9 - len
-        invariant: (len > 7) OR (MsbR(in, pos, 7 - len, code) = MsbR(in, p0, 7, 0))
-        invariant: (len > 8) OR (MsbR(in, pos, 8 - len, code) = MsbR(in, p0, 8, 0))
-        invariant: MsbR(in, pos, 9 - len, code) = MsbR(in, p0, 9, 0) *)
+    IF Formal.check THEN
+      Formal.Decreases(9 - len);
+      Formal.Invariant((len > 7) OR (MsbR(in, pos, 7 - len, code) = MsbR(in, p0, 7, 0)));
+      Formal.Invariant((len > 8) OR (MsbR(in, pos, 8 - len, code) = MsbR(in, p0, 8, 0)));
+      Formal.Invariant(MsbR(in, pos, 9 - len, code) = MsbR(in, p0, 9, 0))
+    END;
     ASSERT((0 <= len) & (len <= 9) & (pos = p0 + len) & (pos <= 8 * LEN(in)));
     ASSERT((0 <= code) & (code < LSL(1, len)));
     ASSERT(~found OR (7 <= len) & (0 <= sym) & (sym <= 287)
@@ -102,17 +128,21 @@ END DecodeLit;
 
 (* n bits as a number, first bit least significant (extra bits, 3.1.1). *)
 PROCEDURE GetBits*(in: ARRAY OF CHAR; VAR pos: INTEGER; n: INTEGER; VAR v: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13)
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: ok -> (pos = old pos + n)
-    ensures: ok -> (v = LsbR(in, old pos, n))
-    ensures: (0 <= v) & (v < 8192) *)
 VAR k, w, p0: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures(Formal.Implies(ok, pos = Formal.OldInt(pos) + n));
+    Formal.Ensures(Formal.Implies(ok, v = LsbR(in, Formal.OldInt(pos), n)));
+    Formal.Ensures((0 <= v) & (v < 8192))
+  END;
   k := 0; v := 0; w := 1; p0 := pos;
   WHILE (k < n) & (pos < 8 * LEN(in)) DO
-    (*@ decreases: n - k
-        invariant: (v = LsbR(in, p0, k)) & (w = Pow2R(k)) *)
+    IF Formal.check THEN
+      Formal.Decreases(n - k);
+      Formal.Invariant((v = LsbR(in, p0, k)) & (w = Pow2R(k)))
+    END;
     ASSERT((0 <= k) & (k <= n) & (pos <= 8 * LEN(in)) & (pos = p0 + k));
     ASSERT((w = LSL(1, k)) & (0 <= v) & (v < w));
     IF ODD(ASR(ORD(in[pos DIV 8]), pos MOD 8)) THEN v := v + w END;
@@ -125,10 +155,12 @@ END GetBits;
 
 (* Table 3.2.5: the least length of the symbol s and its extra bits. *)
 PROCEDURE LengthBase*(s: INTEGER): INTEGER;
-(*@ requires: (257 <= s) & (s <= 285)
-    ensures: (3 <= result) & (result <= 258) *)
 VAR r: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((257 <= s) & (s <= 285));
+    Formal.Ensures((3 <= Formal.ResultInt()) & (Formal.ResultInt() <= 258))
+  END;
   CASE s OF
     257 .. 264: r := s - 254
   | 265: r := 11 | 266: r := 13 | 267: r := 15 | 268: r := 17
@@ -142,19 +174,23 @@ BEGIN
 END LengthBase;
 
 PROCEDURE LengthExtra*(s: INTEGER): INTEGER;
-(*@ requires: (257 <= s) & (s <= 285)
-    ensures: (0 <= result) & (result <= 5) *)
 VAR r: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((257 <= s) & (s <= 285));
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= 5))
+  END;
   IF (s < 265) OR (s = 285) THEN r := 0 ELSE r := (s - 261) DIV 4 END
   RETURN r
 END LengthExtra;
 
 PROCEDURE DistBase*(d: INTEGER): INTEGER;
-(*@ requires: (0 <= d) & (d <= 29)
-    ensures: (1 <= result) & (result <= 24577) *)
 VAR r: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= d) & (d <= 29));
+    Formal.Ensures((1 <= Formal.ResultInt()) & (Formal.ResultInt() <= 24577))
+  END;
   CASE d OF
     0 .. 3: r := d + 1
   | 4: r := 5 | 5: r := 7 | 6: r := 9 | 7: r := 13
@@ -169,27 +205,38 @@ BEGIN
 END DistBase;
 
 PROCEDURE DistExtra*(d: INTEGER): INTEGER;
-(*@ requires: (0 <= d) & (d <= 29)
-    ensures: (0 <= result) & (result <= 13) *)
 VAR r: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= d) & (d <= 29));
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= 13))
+  END;
   IF d < 4 THEN r := 0 ELSE r := (d - 2) DIV 2 END
   RETURN r
 END DistExtra;
 
 (* One byte at a time, so that a match may reach into itself. *)
 PROCEDURE CopyBack*(VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; len, dist: INTEGER);
-(*@ requires: (1 <= dist) & (dist <= outLen) & (0 <= len) & (len <= LEN(out) - outLen)
-    ensures: outLen = old outLen + len
-    ensures: FORALL k: (old outLen <= k) & (k < outLen) -> (out[k] = out[k - dist])
-    ensures: FORALL k: (0 <= k) & (k < old outLen) -> (out[k] = old out[k]) *)
 VAR i, start: INTEGER;
+  qk1, qk2, qk3, qk4: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qk1 := Formal.AnyInt();
+    qk2 := Formal.AnyInt();
+    qk3 := Formal.AnyInt();
+    qk4 := Formal.AnyInt();
+    Formal.Requires((1 <= dist) & (dist <= outLen) & (0 <= len) & (len <= LEN(out) - outLen));
+    Formal.Ensures(outLen = Formal.OldInt(outLen) + len);
+    Formal.Ensures(Formal.Implies((Formal.OldInt(outLen) <= qk1) & (qk1 < outLen), out[qk1] = out[qk1 - dist]));
+    Formal.Ensures(Formal.Implies((0 <= qk2) & (qk2 < Formal.OldInt(outLen)), out[qk2] = Formal.OldChar(out[qk2])))
+  END;
   start := outLen; i := 0;
   WHILE i < len DO
-    (*@ decreases: len - i
-        invariant: FORALL k: (start <= k) & (k < outLen) -> (out[k] = out[k - dist])
-        invariant: FORALL k: (0 <= k) & (k < start) -> (out[k] = old out[k]) *)
+    IF Formal.check THEN
+      Formal.Decreases(len - i);
+      Formal.Invariant(Formal.Implies((start <= qk3) & (qk3 < outLen), out[qk3] = out[qk3 - dist]));
+      Formal.Invariant(Formal.Implies((0 <= qk4) & (qk4 < start), out[qk4] = Formal.OldChar(out[qk4])))
+    END;
     ASSERT((0 <= i) & (i <= len) & (outLen = start + i));
     out[outLen] := out[outLen - dist];
     outLen := outLen + 1;
@@ -203,38 +250,46 @@ END CopyBack;
    find counterexamples there (inflate_bad.obn); otherwise it gives up
    with UNKNOWN. *)
 PROCEDURE Bits*(in: ARRAY OF CHAR; VAR pos: INTEGER; n: INTEGER; VAR v: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13)
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: ok -> (pos = old pos + n)
-    ensures: (0 <= v) & (v < 8192) *)
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= n) & (n <= 13));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures(Formal.Implies(ok, pos = Formal.OldInt(pos) + n));
+    Formal.Ensures((0 <= v) & (v < 8192))
+  END;
   GetBits(in, pos, n, v, ok)
 END Bits;
 
 PROCEDURE NextSym*(in: ARRAY OF CHAR; VAR pos, sym: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn)
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: ok -> (old pos + 7 <= pos) & (0 <= sym) & (sym <= 287) *)
 VAR code, len: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures(Formal.Implies(ok, (Formal.OldInt(pos) + 7 <= pos) & (0 <= sym) & (sym <= 287)))
+  END;
   DecodeLit(in, pos, sym, code, len, ok)
 END NextSym;
 
 (* The symbols of one fixed-Huffman block (BTYPE = 01), up to the
    end-of-block symbol 256. *)
 PROCEDURE FixedBlock*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out))
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: (old outLen <= outLen) & (outLen <= LEN(out))
-    ensures: ok -> (old pos < pos) *)
 VAR sym, live, extra, length, d, dist: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out)));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures((Formal.OldInt(outLen) <= outLen) & (outLen <= LEN(out)));
+    Formal.Ensures(Formal.Implies(ok, Formal.OldInt(pos) < pos))
+  END;
   ok := TRUE; live := 1;
   WHILE live = 1 DO
-    (*@ decreases: 2 * (8 * LEN(in) - pos) + live
-        invariant: old pos <= pos
-        invariant: (live = 1) & (pos = old pos) OR (old pos < pos) OR ~ok
-        invariant: old outLen <= outLen *)
+    IF Formal.check THEN
+      Formal.Decreases(2 * (8 * LEN(in) - pos) + live);
+      Formal.Invariant(Formal.OldInt(pos) <= pos);
+      Formal.Invariant((live = 1) & (pos = Formal.OldInt(pos)) OR (Formal.OldInt(pos) < pos) OR ~ok);
+      Formal.Invariant(Formal.OldInt(outLen) <= outLen)
+    END;
     ASSERT((0 <= pos) & (pos <= 8 * LEN(in)) & (0 <= outLen) & (outLen <= LEN(out)));
     NextSym(in, pos, sym, ok);
     IF ~ok THEN
@@ -272,17 +327,24 @@ END FixedBlock;
    LEN and NLEN (two bytes each, least significant first, NLEN = ~LEN),
    then LEN bytes copied unchanged. *)
 PROCEDURE StoredBlock*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out))
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: (old outLen <= outLen) & (outLen <= LEN(out))
-    ensures: ok -> ((old pos + 7) DIV 8 + 4 <= LEN(in))
-    ensures: ok -> (outLen = old outLen + ORD(in[(old pos + 7) DIV 8]) + 256 * ORD(in[(old pos + 7) DIV 8 + 1]))
-    ensures: ok -> (ORD(in[(old pos + 7) DIV 8 + 2]) + 256 * ORD(in[(old pos + 7) DIV 8 + 3]) = 65535 - (outLen - old outLen))
-    ensures: ok -> (pos = 8 * ((old pos + 7) DIV 8 + 4 + outLen - old outLen))
-    ensures: ok -> (FORALL k: (old outLen <= k) & (k < outLen) -> (out[k] = in[(old pos + 7) DIV 8 + 4 + k - old outLen]))
-    ensures: FORALL k: (0 <= k) & (k < old outLen) -> (out[k] = old out[k]) *)
 VAR b, n, nn, i, start: INTEGER;
+  qk5, qk6, qk7, qk8: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    qk5 := Formal.AnyInt();
+    qk6 := Formal.AnyInt();
+    qk7 := Formal.AnyInt();
+    qk8 := Formal.AnyInt();
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out)));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures((Formal.OldInt(outLen) <= outLen) & (outLen <= LEN(out)));
+    Formal.Ensures(Formal.Implies(ok, (Formal.OldInt(pos) + 7) DIV 8 + 4 <= LEN(in)));
+    Formal.Ensures(Formal.Implies(ok, outLen = Formal.OldInt(outLen) + ORD(in[(Formal.OldInt(pos) + 7) DIV 8]) + 256 * ORD(in[(Formal.OldInt(pos) + 7) DIV 8 + 1])));
+    Formal.Ensures(Formal.Implies(ok, ORD(in[(Formal.OldInt(pos) + 7) DIV 8 + 2]) + 256 * ORD(in[(Formal.OldInt(pos) + 7) DIV 8 + 3]) = 65535 - (outLen - Formal.OldInt(outLen))));
+    Formal.Ensures(Formal.Implies(ok, pos = 8 * ((Formal.OldInt(pos) + 7) DIV 8 + 4 + outLen - Formal.OldInt(outLen))));
+    Formal.Ensures(Formal.Implies(ok, Formal.Implies((Formal.OldInt(outLen) <= qk5) & (qk5 < outLen), out[qk5] = in[(Formal.OldInt(pos) + 7) DIV 8 + 4 + qk5 - Formal.OldInt(outLen)])));
+    Formal.Ensures(Formal.Implies((0 <= qk6) & (qk6 < Formal.OldInt(outLen)), out[qk6] = Formal.OldChar(out[qk6])))
+  END;
   b := (pos + 7) DIV 8; start := outLen;
   ok := b + 4 <= LEN(in);
   IF ok THEN
@@ -293,9 +355,11 @@ BEGIN
   IF ok THEN
     i := 0;
     WHILE i < n DO
-      (*@ decreases: n - i
-          invariant: FORALL k: (start <= k) & (k < outLen) -> (out[k] = in[b + 4 + k - start])
-          invariant: FORALL k: (0 <= k) & (k < start) -> (out[k] = old out[k]) *)
+      IF Formal.check THEN
+        Formal.Decreases(n - i);
+        Formal.Invariant(Formal.Implies((start <= qk7) & (qk7 < outLen), out[qk7] = in[b + 4 + qk7 - start]));
+        Formal.Invariant(Formal.Implies((0 <= qk8) & (qk8 < start), out[qk8] = Formal.OldChar(out[qk8])))
+      END;
       ASSERT((0 <= i) & (i <= n) & (outLen = start + i));
       out[outLen] := in[b + 4 + i];
       outLen := outLen + 1;
@@ -309,16 +373,20 @@ END StoredBlock;
    one with BFINAL = 1.  Stored and fixed blocks are decoded; a dynamic
    block (BTYPE = 10) is a decoding failure here (not ported). *)
 PROCEDURE InflateRaw*(in: ARRAY OF CHAR; VAR pos: INTEGER; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out))
-    ensures: (old pos <= pos) & (pos <= 8 * LEN(in))
-    ensures: (old outLen <= outLen) & (outLen <= LEN(out)) *)
 VAR hdr, live: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= pos) & (pos <= 8 * LEN(in)) & (LEN(in) <= MaxIn) & (0 <= outLen) & (outLen <= LEN(out)));
+    Formal.Ensures((Formal.OldInt(pos) <= pos) & (pos <= 8 * LEN(in)));
+    Formal.Ensures((Formal.OldInt(outLen) <= outLen) & (outLen <= LEN(out)))
+  END;
   ok := TRUE; live := 1;
   WHILE live = 1 DO
-    (*@ decreases: 2 * (8 * LEN(in) - pos) + live
-        invariant: old pos <= pos
-        invariant: old outLen <= outLen *)
+    IF Formal.check THEN
+      Formal.Decreases(2 * (8 * LEN(in) - pos) + live);
+      Formal.Invariant(Formal.OldInt(pos) <= pos);
+      Formal.Invariant(Formal.OldInt(outLen) <= outLen)
+    END;
     ASSERT((0 <= pos) & (pos <= 8 * LEN(in)) & (0 <= outLen) & (outLen <= LEN(out)));
     Bits(in, pos, 3, hdr, ok);
     IF ~ok OR (hdr DIV 2 = 2) OR (hdr DIV 2 = 3) THEN
@@ -334,10 +402,12 @@ END InflateRaw;
 
 (* Raw DEFLATE from the start of in. *)
 PROCEDURE Inflate*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: (1 <= LEN(in)) & (LEN(in) <= MaxIn)
-    ensures: (0 <= outLen) & (outLen <= LEN(out)) *)
 VAR pos: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((1 <= LEN(in)) & (LEN(in) <= MaxIn));
+    Formal.Ensures((0 <= outLen) & (outLen <= LEN(out)))
+  END;
   pos := 0; outLen := 0;
   InflateRaw(in, pos, out, outLen, ok)
 END Inflate;
@@ -345,10 +415,11 @@ END Inflate;
 (* The zlib header (RFC 1950, 2.2): CM = 8, CINFO <= 7, no preset
    dictionary, CMF * 256 + FLG a multiple of 31. *)
 PROCEDURE ZlibHeaderOk*(in: ARRAY OF CHAR): BOOLEAN;
-(*@ ensures: result = (LEN(in) >= 2) & (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7)
-      & (ORD(in[1]) DIV 32 MOD 2 = 0) & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0) *)
 VAR r: BOOLEAN;
 BEGIN
+  IF Formal.check THEN
+    Formal.Ensures(Formal.ResultBool() = (LEN(in) >= 2) & (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7) & (ORD(in[1]) DIV 32 MOD 2 = 0) & ((ORD(in[0]) * 256 + ORD(in[1])) MOD 31 = 0))
+  END;
   r := LEN(in) >= 2;
   IF r THEN
     r := (ORD(in[0]) MOD 16 = 8) & (ORD(in[0]) DIV 16 <= 7) & (ORD(in[1]) DIV 32 MOD 2 = 0)
@@ -360,15 +431,19 @@ END ZlibHeaderOk;
 (* Adler-32 of out[0 .. n - 1] (examples/rattle/adler32.obn, same
    specification SA, SB over the prefix). *)
 PROCEDURE Adler*(out: ARRAY OF CHAR; n: INTEGER; VAR a, b: INTEGER);
-(*@ requires: (0 <= n) & (n <= LEN(out))
-    ensures: (a = SA(out, n)) & (b = SB(out, n))
-    ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
 VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= n) & (n <= LEN(out)));
+    Formal.Ensures((a = SA(out, n)) & (b = SB(out, n)));
+    Formal.Ensures((0 <= a) & (a < M) & (0 <= b) & (b < M))
+  END;
   a := 1; b := 0; i := 0;
   WHILE i < n DO
-    (*@ decreases: n - i
-        invariant: (a = SA(out, i)) & (b = SB(out, i)) *)
+    IF Formal.check THEN
+      Formal.Decreases(n - i);
+      Formal.Invariant((a = SA(out, i)) & (b = SB(out, i)))
+    END;
     ASSERT((0 <= i) & (i <= n) & (0 <= a) & (a < M) & (0 <= b) & (b < M));
     a := (a + ORD(out[i])) MOD M;
     b := (b + a) MOD M;
@@ -379,11 +454,13 @@ END Adler;
 (* A zlib stream (RFC 1950): header, raw DEFLATE, then the Adler-32 of
    the output, most significant byte first, at the next byte boundary. *)
 PROCEDURE Zlib*(in: ARRAY OF CHAR; VAR out: ARRAY OF CHAR; VAR outLen: INTEGER; VAR ok: BOOLEAN);
-(*@ requires: LEN(in) <= MaxIn
-    ensures: (0 <= outLen) & (outLen <= LEN(out))
-    ensures: ok -> ZlibHeaderSpec(in) *)
 VAR pos, p, a, b: INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires(LEN(in) <= MaxIn);
+    Formal.Ensures((0 <= outLen) & (outLen <= LEN(out)));
+    Formal.Ensures(Formal.Implies(ok, ZlibHeaderSpec(in)))
+  END;
   outLen := 0;
   ok := ZlibHeaderOk(in);
   IF ok THEN

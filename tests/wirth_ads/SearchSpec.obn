@@ -1,4 +1,4 @@
-MODULE SearchSpec;
+MODULE SearchSpec; IMPORT Formal;
 (* Contract versions of Search.obn (Wirth, AD, sect. 1.8, pp. 35-37).
    Loop invariants are the ones stated in the book:
      linear:      (Ak: 0 <= k < i : a[k] # x)
@@ -12,55 +12,84 @@ MODULE SearchSpec;
    binary searches stay unknown).  Plus the index ranges (the book's "0 <= i < N" for linear search is
    off by one: after the last step i = N, so we use 0 <= i <= N). *)
 
-(*@ lemma: AdjSorted(a: ARRAY OF INTEGER): (FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])) -> (FORALL i, j: (0 <= i) & (i <= j) & (j < LEN(a)) -> (a[i] <= a[j]))
-    lean: AdjSorted: intro a a_len _ h p q hpq; obtain ⟨⟨hp, hle⟩, hq⟩ := hpq; have key : ∀ d : Nat, ∀ r : Int, r = p + d → r < a_len → a p ≤ a r := (by intro d; induction d with | zero => (intro r hr _; subst hr; simp) | succ d ih => (intro r hr hlt; have h1 := ih (r - 1) (by omega) (by omega); have h2 := h r ⟨by omega, hlt⟩; omega)); exact key (q - p).toNat q (by omega) hq *)
+PROCEDURE AdjSorted(a: ARRAY OF INTEGER);
+  VAR k, qi1, j: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies(Formal.AllInt(k, Formal.Implies((1 <= k) & (k < LEN(a)), a[k - 1] <= a[k])), Formal.AllInt(qi1, Formal.AllInt(j, Formal.Implies((0 <= qi1) & (qi1 <= j) & (j < LEN(a)), a[qi1] <= a[j])))));
+    Formal.Lean("intro a a_len _ h p q hpq; obtain ⟨⟨hp, hle⟩, hq⟩ := hpq; have key : ∀ d : Nat, ∀ r : Int, r = p + d → r < a_len → a p ≤ a r := (by intro d; induction d with | zero => (intro r hr _; subst hr; simp) | succ d ih => (intro r hr hlt; have h1 := ih (r - 1) (by omega) (by omega); have h2 := h r ⟨by omega, hlt⟩; omega)); exact key (q - p).toNat q (by omega) hq")
+  END
+END AdjSorted;
 
 PROCEDURE Linear*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
-(*@ ensures: (0 <= result) & (result <= LEN(a))
-    ensures: (result = LEN(a)) OR (a[result] = x)
-    ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] # x) *)
 VAR i, N: INTEGER;
-BEGIN N := LEN(a);
+  qk2, qk3: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk2 := Formal.AnyInt();
+    qk3 := Formal.AnyInt();
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= LEN(a)));
+    Formal.Ensures((Formal.ResultInt() = LEN(a)) OR (a[Formal.ResultInt()] = x));
+    Formal.Ensures(Formal.Implies((0 <= qk2) & (qk2 < Formal.ResultInt()), a[qk2] # x))
+  END; N := LEN(a);
   i := 0;
   WHILE (i < N) & (a[i] # x) DO
-  (*@ decreases: N - i
-      invariant: (0 <= i) & (i <= N) & (N = LEN(a))
-      invariant: FORALL k: (0 <= k) & (k < i) -> (a[k] # x) *)
+  IF Formal.check THEN
+    Formal.Decreases(N - i);
+    Formal.Invariant((0 <= i) & (i <= N) & (N = LEN(a)));
+    Formal.Invariant(Formal.Implies((0 <= qk3) & (qk3 < i), a[qk3] # x))
+  END;
     INC(i) END
   RETURN i
 END Linear;
 
 PROCEDURE Sentinel*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
-(*@ requires: LEN(a) >= 1
-    ensures: (0 <= result) & (result < LEN(a)) & (a[result] = x)
-    ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] # x) *)
 VAR i, N: INTEGER;
-BEGIN N := LEN(a) - 1;
+  qk4, qk5: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk4 := Formal.AnyInt();
+    qk5 := Formal.AnyInt();
+    Formal.Requires(LEN(a) >= 1);
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() < LEN(a)) & (a[Formal.ResultInt()] = x));
+    Formal.Ensures(Formal.Implies((0 <= qk4) & (qk4 < Formal.ResultInt()), a[qk4] # x))
+  END; N := LEN(a) - 1;
   a[N] := x; i := 0;
   WHILE a[i] # x DO
-  (*@ decreases: N - i
-      invariant: (0 <= i) & (i <= N) & (N = LEN(a) - 1) & (a[N] = x)
-      invariant: FORALL k: (0 <= k) & (k < i) -> (a[k] # x) *)
+  IF Formal.check THEN
+    Formal.Decreases(N - i);
+    Formal.Invariant((0 <= i) & (i <= N) & (N = LEN(a) - 1) & (a[N] = x));
+    Formal.Invariant(Formal.Implies((0 <= qk5) & (qk5 < i), a[qk5] # x))
+  END;
     INC(i) END
   RETURN i
 END Sentinel;
 
 PROCEDURE Binary*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
-(*@ requires: FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])
-    requires: LEN(a) < 1000000
-    ensures: ((0 <= result) & (result < LEN(a)) & (a[result] = x)) OR
-             (FORALL k: (0 <= k) & (k < LEN(a)) -> (a[k] # x)) *)
 VAR L, R, m, N: INTEGER;
-BEGIN N := LEN(a);
+  qk6, qk7, qk8, qk9: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk6 := Formal.AnyInt();
+    qk7 := Formal.AnyInt();
+    qk8 := Formal.AnyInt();
+    qk9 := Formal.AnyInt();
+    Formal.Requires(Formal.Implies((1 <= qk6) & (qk6 < LEN(a)), a[qk6 - 1] <= a[qk6]));
+    Formal.Requires(LEN(a) < 1000000);
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() < LEN(a)) & (a[Formal.ResultInt()] = x) OR Formal.Implies((0 <= qk7) & (qk7 < LEN(a)), a[qk7] # x))
+  END; N := LEN(a);
   L := 0; R := N-1;
   m := (L+R) DIV 2;
   WHILE (L <= R) & (a[m] # x) DO
-  (*@ decreases: R - L + 1
-      invariant: (0 <= L) & (R < N) & (N = LEN(a)) & (L - 1 <= R)
-      invariant: (L <= R) -> (L <= m) & (m <= R)
-      invariant: m = (L+R) DIV 2
-      invariant: FORALL k: (0 <= k) & (k < L) -> (a[k] < x)
-      invariant: FORALL k: (R < k) & (k < N) -> (a[k] > x) *)
+  IF Formal.check THEN
+    Formal.Decreases(R - L + 1);
+    Formal.Invariant((0 <= L) & (R < N) & (N = LEN(a)) & (L - 1 <= R));
+    Formal.Invariant(Formal.Implies(L <= R, (L <= m) & (m <= R)));
+    Formal.Invariant(m = (L + R) DIV 2);
+    Formal.Invariant(Formal.Implies((0 <= qk8) & (qk8 < L), a[qk8] < x));
+    Formal.Invariant(Formal.Implies((R < qk9) & (qk9 < N), a[qk9] > x))
+  END;
     IF a[m] < x THEN
       L := m+1
     ELSE
@@ -72,19 +101,29 @@ BEGIN N := LEN(a);
 END Binary;
 
 PROCEDURE BinaryFast*(VAR a: ARRAY OF INTEGER; x: INTEGER): INTEGER;
-(*@ requires: FORALL k: (1 <= k) & (k < LEN(a)) -> (a[k-1] <= a[k])
-    requires: LEN(a) < 1000000
-    ensures: (0 <= result) & (result <= LEN(a))
-    ensures: FORALL k: (0 <= k) & (k < result) -> (a[k] < x)
-    ensures: FORALL k: (result <= k) & (k < LEN(a)) -> (a[k] >= x) *)
 VAR L, R, m, N: INTEGER;
-BEGIN N := LEN(a);
+  qk10, qk11, qk12, qk13, qk14: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk10 := Formal.AnyInt();
+    qk11 := Formal.AnyInt();
+    qk12 := Formal.AnyInt();
+    qk13 := Formal.AnyInt();
+    qk14 := Formal.AnyInt();
+    Formal.Requires(Formal.Implies((1 <= qk10) & (qk10 < LEN(a)), a[qk10 - 1] <= a[qk10]));
+    Formal.Requires(LEN(a) < 1000000);
+    Formal.Ensures((0 <= Formal.ResultInt()) & (Formal.ResultInt() <= LEN(a)));
+    Formal.Ensures(Formal.Implies((0 <= qk11) & (qk11 < Formal.ResultInt()), a[qk11] < x));
+    Formal.Ensures(Formal.Implies((Formal.ResultInt() <= qk12) & (qk12 < LEN(a)), a[qk12] >= x))
+  END; N := LEN(a);
   L := 0; R := N;
   WHILE L < R DO
-  (*@ decreases: R - L
-      invariant: (0 <= L) & (L <= R) & (R <= N) & (N = LEN(a))
-      invariant: FORALL k: (0 <= k) & (k < L) -> (a[k] < x)
-      invariant: FORALL k: (R <= k) & (k < N) -> (a[k] >= x) *)
+  IF Formal.check THEN
+    Formal.Decreases(R - L);
+    Formal.Invariant((0 <= L) & (L <= R) & (R <= N) & (N = LEN(a)));
+    Formal.Invariant(Formal.Implies((0 <= qk13) & (qk13 < L), a[qk13] < x));
+    Formal.Invariant(Formal.Implies((R <= qk14) & (qk14 < N), a[qk14] >= x))
+  END;
     m := (L+R) DIV 2;
     IF a[m] < x THEN L := m+1 ELSE R := m END
   END

@@ -21,10 +21,10 @@ proc DecodeLit [exported] [entry]
   ensures: (((ok & (256 <= sym)) & (sym <= 279)) -> ((len = 7) & (code = (sym - 256))))
   ensures: ((ok & (280 <= sym)) -> ((len = 8) & (code = (sym - 88))))
   modifies: 
-  loop WHILE 75:3 invariants 6 decreases (9 - len)
-    assert 80:5 loop invariant
-    assert 81:5 loop invariant
-    assert 82:5 loop invariant
+  loop WHILE 99:3 invariants 6 decreases (9 - len)
+    assert 106:5 loop invariant
+    assert 107:5 loop invariant
+    assert 108:5 loop invariant
     ghost invariant ((len > 7) OR (MsbR(in, pos, (7 - len), code) = MsbR(in, p0, 7, 0)))
     ghost invariant ((len > 8) OR (MsbR(in, pos, (8 - len), code) = MsbR(in, p0, 8, 0)))
     ghost invariant (MsbR(in, pos, (9 - len), code) = MsbR(in, p0, 9, 0))
@@ -43,9 +43,9 @@ proc GetBits [exported] [entry]
   ensures: (ok -> (v = LsbR(in, old(pos), n)))
   ensures: ((0 <= v) & (v < 8192))
   modifies: 
-  loop WHILE 113:3 invariants 3 decreases (n - k)
-    assert 116:5 loop invariant
-    assert 117:5 loop invariant
+  loop WHILE 141:3 invariants 3 decreases (n - k)
+    assert 146:5 loop invariant
+    assert 147:5 loop invariant
     ghost invariant ((v = LsbR(in, p0, k)) & (w = Pow2R(k)))
 proc LengthBase [exported] [entry]
   param s: INTEGER
@@ -82,15 +82,19 @@ proc CopyBack [exported] [entry]
   param dist: INTEGER
   local i: INTEGER
   local start: INTEGER
+  local qk1: INTEGER
+  local qk2: INTEGER
+  local qk3: INTEGER
+  local qk4: INTEGER
   requires: ((((1 <= dist) & (dist <= outLen)) & (0 <= len)) & (len <= (LEN(out) - outLen)))
   ensures: (outLen = (old(outLen) + len))
-  ensures: (FORALL k: ((old(outLen) <= k) & (k < outLen)) -> (out[k] = out[(k - dist)]))
-  ensures: (FORALL k: ((0 <= k) & (k < old(outLen))) -> (out[k] = old(out[k])))
+  ensures: (FORALL qk1: TRUE -> (((old(outLen) <= qk1) & (qk1 < outLen)) -> (out[qk1] = out[(qk1 - dist)])))
+  ensures: (FORALL qk2: TRUE -> (((0 <= qk2) & (qk2 < old(outLen))) -> (out[qk2] = old(out[qk2]))))
   modifies: 
-  loop WHILE 189:3 invariants 3 decreases (len - i)
-    assert 193:5 loop invariant
-    ghost invariant (FORALL k: ((start <= k) & (k < outLen)) -> (out[k] = out[(k - dist)]))
-    ghost invariant (FORALL k: ((0 <= k) & (k < start)) -> (out[k] = old(out[k])))
+  loop WHILE 234:3 invariants 3 decreases (len - i)
+    assert 240:5 loop invariant
+    ghost invariant (FORALL qk3: TRUE -> (((start <= qk3) & (qk3 < outLen)) -> (out[qk3] = out[(qk3 - dist)])))
+    ghost invariant (FORALL qk4: TRUE -> (((0 <= qk4) & (qk4 < start)) -> (out[qk4] = old(out[qk4]))))
 proc Bits [exported] [entry]
   param in: ARRAY OF CHAR
   param VAR pos: INTEGER
@@ -130,8 +134,8 @@ proc FixedBlock [exported] [entry]
   ensures: ((old(outLen) <= outLen) & (outLen <= LEN(out)))
   ensures: (ok -> (old(pos) < pos))
   modifies: 
-  loop WHILE 233:3 invariants 4 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
-    assert 238:5 loop invariant
+  loop WHILE 286:3 invariants 4 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
+    assert 293:5 loop invariant
     ghost invariant (old(pos) <= pos)
     ghost invariant ((((live = 1) & (pos = old(pos))) OR (old(pos) < pos)) OR (~(ok)))
     ghost invariant (old(outLen) <= outLen)
@@ -146,6 +150,10 @@ proc StoredBlock [exported] [entry]
   local nn: INTEGER
   local i: INTEGER
   local start: INTEGER
+  local qk5: INTEGER
+  local qk6: INTEGER
+  local qk7: INTEGER
+  local qk8: INTEGER
   requires: (((((0 <= pos) & (pos <= (8 * LEN(in)))) & (LEN(in) <= MaxIn)) & (0 <= outLen)) & (outLen <= LEN(out)))
   ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
   ensures: ((old(outLen) <= outLen) & (outLen <= LEN(out)))
@@ -153,13 +161,13 @@ proc StoredBlock [exported] [entry]
   ensures: (ok -> (outLen = ((old(outLen) + ORD(in[((old(pos) + 7) DIV 8)])) + (256 * ORD(in[(((old(pos) + 7) DIV 8) + 1)])))))
   ensures: (ok -> ((ORD(in[(((old(pos) + 7) DIV 8) + 2)]) + (256 * ORD(in[(((old(pos) + 7) DIV 8) + 3)]))) = (65535 - (outLen - old(outLen)))))
   ensures: (ok -> (pos = (8 * (((((old(pos) + 7) DIV 8) + 4) + outLen) - old(outLen)))))
-  ensures: (ok -> (FORALL k: ((old(outLen) <= k) & (k < outLen)) -> (out[k] = in[(((((old(pos) + 7) DIV 8) + 4) + k) - old(outLen))])))
-  ensures: (FORALL k: ((0 <= k) & (k < old(outLen))) -> (out[k] = old(out[k])))
+  ensures: (FORALL qk5: TRUE -> (ok -> (((old(outLen) <= qk5) & (qk5 < outLen)) -> (out[qk5] = in[(((((old(pos) + 7) DIV 8) + 4) + qk5) - old(outLen))]))))
+  ensures: (FORALL qk6: TRUE -> (((0 <= qk6) & (qk6 < old(outLen))) -> (out[qk6] = old(out[qk6]))))
   modifies: 
-  loop WHILE 295:5 invariants 3 decreases (n - i)
-    assert 299:7 loop invariant
-    ghost invariant (FORALL k: ((start <= k) & (k < outLen)) -> (out[k] = in[(((b + 4) + k) - start)]))
-    ghost invariant (FORALL k: ((0 <= k) & (k < start)) -> (out[k] = old(out[k])))
+  loop WHILE 357:5 invariants 3 decreases (n - i)
+    assert 363:7 loop invariant
+    ghost invariant (FORALL qk7: TRUE -> (((start <= qk7) & (qk7 < outLen)) -> (out[qk7] = in[(((b + 4) + qk7) - start)])))
+    ghost invariant (FORALL qk8: TRUE -> (((0 <= qk8) & (qk8 < start)) -> (out[qk8] = old(out[qk8]))))
 proc InflateRaw [exported] [entry]
   param in: ARRAY OF CHAR
   param VAR pos: INTEGER
@@ -172,8 +180,8 @@ proc InflateRaw [exported] [entry]
   ensures: ((old(pos) <= pos) & (pos <= (8 * LEN(in))))
   ensures: ((old(outLen) <= outLen) & (outLen <= LEN(out)))
   modifies: 
-  loop WHILE 318:3 invariants 3 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
-    assert 322:5 loop invariant
+  loop WHILE 384:3 invariants 3 decreases ((2 * ((8 * LEN(in)) - pos)) + live)
+    assert 390:5 loop invariant
     ghost invariant (old(pos) <= pos)
     ghost invariant (old(outLen) <= outLen)
 proc Inflate [exported] [entry]
@@ -201,8 +209,8 @@ proc Adler [exported] [entry]
   ensures: ((a = SA(out, n)) & (b = SB(out, n)))
   ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
   modifies: 
-  loop WHILE 369:3 invariants 2 decreases (n - i)
-    assert 372:5 loop invariant
+  loop WHILE 442:3 invariants 2 decreases (n - i)
+    assert 447:5 loop invariant
     ghost invariant ((a = SA(out, i)) & (b = SB(out, i)))
 proc Zlib [exported] [entry]
   param in: ARRAY OF CHAR
@@ -222,12 +230,12 @@ spec function BitR ghost(in: ARRAY OF CHAR; q: INTEGER): INTEGER
 spec function MsbR ghost(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER; acc: INTEGER): INTEGER
   body: ITE((n <= 0), acc, MsbR(in, (p + 1), (n - 1), ((acc * 2) + BitR(in, p))))
   measure: n [recursive]
-spec function LsbR ghost(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER): INTEGER
-  body: ITE((n <= 0), 0, (LsbR(in, p, (n - 1)) + ITE((BitR(in, ((p + n) - 1)) = 1), Pow2R((n - 1)), 0)))
-  measure: n [recursive]
 spec function Pow2R ghost(k: INTEGER): INTEGER
   body: ITE((k <= 0), 1, (2 * Pow2R((k - 1))))
   measure: k [recursive]
+spec function LsbR ghost(in: ARRAY OF CHAR; p: INTEGER; n: INTEGER): INTEGER
+  body: ITE((n <= 0), 0, (LsbR(in, p, (n - 1)) + ITE((BitR(in, ((p + n) - 1)) = 1), Pow2R((n - 1)), 0)))
+  measure: n [recursive]
 spec function SA ghost(s: ARRAY OF CHAR; n: INTEGER): INTEGER
   body: ITE(((n <= 0) OR (n > LEN(s))), 1, ((SA(s, (n - 1)) + ORD(s[(n - 1)])) MOD M))
   measure: n [recursive]

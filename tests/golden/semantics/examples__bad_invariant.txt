@@ -3,7 +3,7 @@ type Counter = RECORD Counter v: INTEGER; END
 proc CounterInvariant [invariant]
   param VAR c: Counter
   modifies: 
-  assert 11:3 check
+  assert 12:3 check
 proc Break [exported] [entry]
   param VAR c: Counter
   modifies: 

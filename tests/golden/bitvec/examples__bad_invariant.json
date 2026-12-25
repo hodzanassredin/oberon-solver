@@ -8,7 +8,7 @@
   {
    "proc": "Break",
    "status": "failed",
-   "line": 14,
+   "line": 15,
    "col": 1,
    "label": "type invariant Counter"
   }

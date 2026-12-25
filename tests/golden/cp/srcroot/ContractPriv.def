@@ -9,11 +9,11 @@ DEFINITION ContractPriv;
     (* ContractPriv.cp:15: ASSERT code 22 *)
     (*@ requires: n > 0 *)
   PROCEDURE Get ( f : Frame ) : INTEGER;
-    (* ContractPriv.cp:20 not carried: private field state *)
-    (* ContractPriv.cp:21 not carried: private field state *)
+    (* ContractPriv.cp:22: Formal.Requires not carried: private field state *)
+    (* ContractPriv.cp:23: Formal.Ensures not carried: private field state *)
   PROCEDURE X ( f : Frame ) : INTEGER;
-    (* ContractPriv.cp:27 *)
-    (*@ requires: f # NIL *)
-    (* ContractPriv.cp:28 *)
-    (*@ ensures: result = f.x *)
+    (* ContractPriv.cp:30: Formal.Requires *)
+    (*@ requires: (f # NIL) *)
+    (* ContractPriv.cp:30: Formal.Ensures *)
+    (*@ ensures: (result = f.x) *)
 END ContractPriv.

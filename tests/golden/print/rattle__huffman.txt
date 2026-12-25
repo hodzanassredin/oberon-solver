@@ -2,33 +2,33 @@ MODULE Huffman;
 CONST
   MaxSyms = 320;
   MaxBits = 15;
-(*@ function: CountR(ls: ARRAY OF INTEGER; n, i: INTEGER): INTEGER
-    definition: CountR(ls, n, i) = ITE((i < 0) OR (i >= LEN(ls)), 0, ITE(ls[i] = n, 1, 0) + CountR(ls, n, i + 1))
-    measure: CountR(ls, n, i) = LEN(ls) - i
-    function: BlCountR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
-    definition: BlCountR(ls, b) = ITE(b = 0, 0, CountR(ls, b, 0))
-    function: NextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER
-    definition: NextCodeR(ls, b) = ITE(b <= 0, 0, (NextCodeR(ls, b - 1) + BlCountR(ls, b - 1)) * 2)
-    measure: NextCodeR(ls, b) = b
-    function: BelowR(ls: ARRAY OF INTEGER; v, n: INTEGER): INTEGER
-    definition: BelowR(ls, v, n) = ITE((n <= 0) OR (n > LEN(ls)), 0, BelowR(ls, v, n - 1) + ITE(ls[n - 1] = v, 1, 0))
-    measure: BelowR(ls, v, n) = n
-    function: CodeR(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER
-    definition: CodeR(ls, n) = ITE((n < 0) OR (n >= LEN(ls)), 0, NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], n))
-    function: ShiftR(x, e: INTEGER): INTEGER
-    definition: ShiftR(x, e) = ITE(e <= 0, x, ShiftR(x, e - 1) DIV 2)
-    measure: ShiftR(x, e) = e
-    function: NoneBelowR(ls: ARRAY OF INTEGER; l, c, k: INTEGER): BOOLEAN
-    definition: NoneBelowR(ls, l, c, k) = ITE(k <= 0, TRUE, ~((ls[k - 1] = l) & (c = CodeR(ls, k - 1))) & NoneBelowR(ls, l, c, k - 1))
-    measure: NoneBelowR(ls, l, c, k) = k
-    function: Pow2R(k: INTEGER): INTEGER
-    definition: Pow2R(k) = ITE(k <= 0, 1, 2 * Pow2R(k - 1))
-    measure: Pow2R(k) = k
-    function: KraftR(ls: ARRAY OF INTEGER; i: INTEGER): INTEGER
-    definition: KraftR(ls, i) = ITE((i < 0) OR (i >= LEN(ls)), 0, ITE((1 <= ls[i]) & (ls[i] <= MaxBits), Pow2R(MaxBits - ls[i]), 0) + KraftR(ls, i + 1))
-    measure: KraftR(ls, i) = LEN(ls) - i *)
-(*@ ensures: result = CountR(ls, n, 0)
-    ensures: (0 <= result) & (result <= LEN(ls)) *)
+(*@ensures: (result = CountR(ls, n, 0))*)
+(*@ensures: ((0 <= result) & (result <= LEN(ls)))*)
+(*@function: CountR(ls: ARRAY OF INTEGER; n: INTEGER; i: INTEGER): INTEGER*)
+(*@definition: CountR(ls, n, i) = ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE((ls[i] = n), 1, 0) + CountR(ls, n, (i + 1))))*)
+(*@measure: CountR(ls, n, i) = (LEN(ls) - i)*)
+(*@function: BlCountR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER*)
+(*@definition: BlCountR(ls, b) = ITE((b = 0), 0, CountR(ls, b, 0))*)
+(*@function: NextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER*)
+(*@definition: NextCodeR(ls, b) = ITE((b <= 0), 0, ((NextCodeR(ls, (b - 1)) + BlCountR(ls, (b - 1))) * 2))*)
+(*@measure: NextCodeR(ls, b) = b*)
+(*@function: BelowR(ls: ARRAY OF INTEGER; v: INTEGER; n: INTEGER): INTEGER*)
+(*@definition: BelowR(ls, v, n) = ITE(((n <= 0) OR (n > LEN(ls))), 0, (BelowR(ls, v, (n - 1)) + ITE((ls[(n - 1)] = v), 1, 0)))*)
+(*@measure: BelowR(ls, v, n) = n*)
+(*@function: CodeR(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER*)
+(*@definition: CodeR(ls, n) = ITE(((n < 0) OR (n >= LEN(ls))), 0, (NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], n)))*)
+(*@function: ShiftR(x: INTEGER; e: INTEGER): INTEGER*)
+(*@definition: ShiftR(x, e) = ITE((e <= 0), x, (ShiftR(x, (e - 1)) DIV 2))*)
+(*@measure: ShiftR(x, e) = e*)
+(*@function: NoneBelowR(ls: ARRAY OF INTEGER; l: INTEGER; c: INTEGER; k: INTEGER): BOOLEAN*)
+(*@definition: NoneBelowR(ls, l, c, k) = ITE((k <= 0), TRUE, ((~(((ls[(k - 1)] = l) & (c = CodeR(ls, (k - 1)))))) & NoneBelowR(ls, l, c, (k - 1))))*)
+(*@measure: NoneBelowR(ls, l, c, k) = k*)
+(*@function: Pow2R(k: INTEGER): INTEGER*)
+(*@definition: Pow2R(k) = ITE((k <= 0), 1, (2 * Pow2R((k - 1))))*)
+(*@measure: Pow2R(k) = k*)
+(*@function: KraftR(ls: ARRAY OF INTEGER; i: INTEGER): INTEGER*)
+(*@definition: KraftR(ls, i) = ITE(((i < 0) OR (i >= LEN(ls))), 0, (ITE(((1 <= ls[i]) & (ls[i] <= MaxBits)), Pow2R((MaxBits - ls[i])), 0) + KraftR(ls, (i + 1))))*)
+(*@measure: KraftR(ls, i) = (LEN(ls) - i)*)
 PROCEDURE Count*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
 VAR
   i: INTEGER;
@@ -47,8 +47,8 @@ BEGIN
   END;
   RETURN c
 END Count;
-(*@ ensures: result = BlCountR(ls, b)
-    ensures: (0 <= result) & (result <= LEN(ls)) *)
+(*@ensures: (result = BlCountR(ls, b))*)
+(*@ensures: ((0 <= result) & (result <= LEN(ls)))*)
 PROCEDURE BlCount*(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
 VAR
   r: INTEGER;
@@ -60,9 +60,9 @@ BEGIN
   END;
   RETURN r
 END BlCount;
-(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= len) & (len <= MaxBits)
-    ensures: result = NextCodeR(ls, len)
-    ensures: (0 <= result) & (result <= 640 * 32767) *)
+(*@requires: (((LEN(ls) <= MaxSyms) & (0 <= len)) & (len <= MaxBits))*)
+(*@ensures: (result = NextCodeR(ls, len))*)
+(*@ensures: ((0 <= result) & (result <= (640 * 32767)))*)
 PROCEDURE NextCode*(ls: ARRAY OF INTEGER; len: INTEGER): INTEGER;
 VAR
   b: INTEGER;
@@ -79,9 +79,9 @@ BEGIN
   END;
   RETURN code
 END NextCode;
-(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= n) & (n < LEN(ls)) & (1 <= ls[n]) & (ls[n] <= MaxBits)
-    ensures: result = CodeR(ls, n)
-    ensures: (0 <= result) & (result <= 640 * 32767 + MaxSyms) *)
+(*@requires: (((((LEN(ls) <= MaxSyms) & (0 <= n)) & (n < LEN(ls))) & (1 <= ls[n])) & (ls[n] <= MaxBits))*)
+(*@ensures: (result = CodeR(ls, n))*)
+(*@ensures: ((0 <= result) & (result <= ((640 * 32767) + MaxSyms)))*)
 PROCEDURE CodeOf*(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
 VAR
   i: INTEGER;
@@ -100,9 +100,9 @@ BEGIN
   END;
   RETURN c
 END CodeOf;
-(*@ requires: (LEN(ls) <= MaxSyms) & (0 <= n) & (n < LEN(ls)) & (1 <= ls[n]) & (ls[n] <= MaxBits)
-    requires: (0 <= j) & (j < ls[n])
-    ensures: result = ShiftR(CodeR(ls, n), ls[n] - 1 - j) MOD 2 *)
+(*@requires: (((((LEN(ls) <= MaxSyms) & (0 <= n)) & (n < LEN(ls))) & (1 <= ls[n])) & (ls[n] <= MaxBits))*)
+(*@requires: ((0 <= j) & (j < ls[n]))*)
+(*@ensures: (result = (ShiftR(CodeR(ls, n), ((ls[n] - 1) - j)) MOD 2))*)
 PROCEDURE WordBit*(ls: ARRAY OF INTEGER; n: INTEGER; j: INTEGER): INTEGER;
 VAR
   k: INTEGER;
@@ -119,10 +119,10 @@ BEGIN
   END;
   RETURN (x MOD 2)
 END WordBit;
-(*@ requires: (LEN(ls) <= MaxSyms) & (1 <= l) & (l <= MaxBits)
-    ensures: (result = -1) OR (0 <= result) & (result < LEN(ls)) & (ls[result] = l) & (CodeR(ls, result) = c)
-    ensures: (result # -1) OR NoneBelowR(ls, l, c, LEN(ls))
-    ensures: (result = -1) OR NoneBelowR(ls, l, c, result) *)
+(*@requires: (((LEN(ls) <= MaxSyms) & (1 <= l)) & (l <= MaxBits))*)
+(*@ensures: ((result = (-(1))) OR ((((0 <= result) & (result < LEN(ls))) & (ls[result] = l)) & (CodeR(ls, result) = c)))*)
+(*@ensures: ((result # (-(1))) OR NoneBelowR(ls, l, c, LEN(ls)))*)
+(*@ensures: ((result = (-(1))) OR NoneBelowR(ls, l, c, result))*)
 PROCEDURE Symbol*(ls: ARRAY OF INTEGER; l: INTEGER; c: INTEGER): INTEGER;
 VAR
   i: INTEGER;
@@ -143,9 +143,9 @@ BEGIN
   END;
   RETURN r
 END Symbol;
-(*@ requires: (1 <= len) & (len <= MaxBits)
-    ensures: result = Pow2R(MaxBits - len)
-    ensures: (1 <= result) & (result <= 16384) *)
+(*@requires: ((1 <= len) & (len <= MaxBits))*)
+(*@ensures: (result = Pow2R((MaxBits - len)))*)
+(*@ensures: ((1 <= result) & (result <= 16384))*)
 PROCEDURE Weight*(len: INTEGER): INTEGER;
 VAR
   k: INTEGER;
@@ -162,9 +162,9 @@ BEGIN
   END;
   RETURN p
 END Weight;
-(*@ requires: LEN(ls) <= MaxSyms
-    ensures: result = KraftR(ls, 0)
-    ensures: (0 <= result) & (result <= 16384 * MaxSyms) *)
+(*@requires: (LEN(ls) <= MaxSyms)*)
+(*@ensures: (result = KraftR(ls, 0))*)
+(*@ensures: ((0 <= result) & (result <= (16384 * MaxSyms)))*)
 PROCEDURE Used*(ls: ARRAY OF INTEGER): INTEGER;
 VAR
   i: INTEGER;
@@ -183,8 +183,8 @@ BEGIN
   END;
   RETURN u
 END Used;
-(*@ requires: LEN(ls) <= MaxSyms
-    ensures: result = (KraftR(ls, 0) = 32768) *)
+(*@requires: (LEN(ls) <= MaxSyms)*)
+(*@ensures: (result = (KraftR(ls, 0) = 32768))*)
 PROCEDURE IsComplete*(ls: ARRAY OF INTEGER): BOOLEAN;
   RETURN (Used(ls) = 32768)
 END IsComplete;

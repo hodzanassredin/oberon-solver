@@ -4,11 +4,15 @@ proc IsSorted [exported] [entry] [helper]
   result: BOOLEAN
   local k: INTEGER
   local ok: BOOLEAN
-  helper equivalence: (result = (FORALL i, j: (((0 <= i) & (i < j)) & (j < LEN(a))) -> (a[i] <= a[j])))
+  local qi2: INTEGER
+  local qj3: INTEGER
+  local qi1: INTEGER
+  local j: INTEGER
+  helper equivalence: (result = (FORALL qi1, j: (((0 <= qi1) & (qi1 < j)) & (j < LEN(a))) -> (a[qi1] <= a[j])))
   modifies: 
-  loop WHILE 13:3 invariants 3 decreases (LEN(a) - k)
-    assert 17:5 loop invariant
-    ghost invariant (ok -> (FORALL i, j: ((((0 <= i) & (i < j)) & (j < k)) & (j < LEN(a))) -> (a[i] <= a[j])))
+  loop WHILE 18:3 invariants 3 decreases (LEN(a) - k)
+    assert 24:5 loop invariant
+    ghost invariant (FORALL qj3, qi2: TRUE -> (ok -> (((((0 <= qi2) & (qi2 < qj3)) & (qj3 < k)) & (qj3 < LEN(a))) -> (a[qi2] <= a[qj3]))))
     ghost invariant ((~(ok)) -> (((2 <= k) & (k <= LEN(a))) & (a[(k - 2)] > a[(k - 1)])))
 proc AllLess [exported] [entry] [helper]
   param a: ARRAY OF INTEGER
@@ -17,11 +21,13 @@ proc AllLess [exported] [entry] [helper]
   result: BOOLEAN
   local i: INTEGER
   local ok: BOOLEAN
-  helper equivalence: (result = (FORALL i: (((lo <= i) & (0 <= i)) & (i < LEN(a))) -> (a[i] < key)))
+  local qj5: INTEGER
+  local qi4: INTEGER
+  helper equivalence: (result = (FORALL qi4: (((lo <= qi4) & (0 <= qi4)) & (qi4 < LEN(a))) -> (a[qi4] < key)))
   modifies: 
-  loop WHILE 29:3 invariants 3 decreases (i + 1)
-    assert 33:5 loop invariant
-    ghost invariant (ok -> (FORALL j: ((((i < j) & (lo <= j)) & (0 <= j)) & (j < LEN(a))) -> (a[j] < key)))
+  loop WHILE 40:3 invariants 3 decreases (i + 1)
+    assert 46:5 loop invariant
+    ghost invariant (FORALL qj5: TRUE -> (ok -> (((((i < qj5) & (lo <= qj5)) & (0 <= qj5)) & (qj5 < LEN(a))) -> (a[qj5] < key))))
     ghost invariant ((~(ok)) -> ((((lo <= (i + 1)) & (0 <= (i + 1))) & ((i + 1) < LEN(a))) & (a[(i + 1)] >= key)))
 proc BinarySearchStep [exported] [entry]
   param a: ARRAY OF INTEGER
@@ -32,10 +38,10 @@ proc BinarySearchStep [exported] [entry]
   requires: (((((((0 <= lo) & (mid < hi)) & (hi <= LEN(a))) & (lo <= mid)) & IsSorted(a)) & AllLess(a, lo, key)) & (a[mid] < key))
   ensures: TRUE
   modifies: 
-  assert 45:3 check
+  assert 59:3 check
 spec function AllLess helper explicit(a: ARRAY OF INTEGER; lo: INTEGER; key: INTEGER): BOOLEAN
-  body: (FORALL i: (((lo <= i) & (0 <= i)) & (i < LEN(a))) -> (a[i] < key))
+  body: (FORALL qi4: (((lo <= qi4) & (0 <= qi4)) & (qi4 < LEN(a))) -> (a[qi4] < key))
   derived: AllLess(a, lo, key) = AllLess$loop(a, lo, key, TRUE, (LEN(a) - 1)); AllLess$loop(a, lo, key, ok, i) = IF ((ok & (i >= lo)) & (i >= 0)) THEN AllLess$loop(a, lo, key, (a[i] < key), (i - 1)) ELSE ok
 spec function IsSorted helper explicit(a: ARRAY OF INTEGER): BOOLEAN
-  body: (FORALL i, j: (((0 <= i) & (i < j)) & (j < LEN(a))) -> (a[i] <= a[j]))
+  body: (FORALL qi1, j: (((0 <= qi1) & (qi1 < j)) & (j < LEN(a))) -> (a[qi1] <= a[j]))
   derived: IsSorted(a) = IsSorted$loop(a, TRUE, 1); IsSorted$loop(a, ok, k) = IF (ok & (k < LEN(a))) THEN IsSorted$loop(a, (a[(k - 1)] <= a[k]), (k + 1)) ELSE ok

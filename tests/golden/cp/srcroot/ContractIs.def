@@ -15,6 +15,6 @@ DEFINITION ContractIs;
     (* ContractIs.cp:25: ASSERT code 22 *)
     (*@ requires: p IS B . T *)
   PROCEDURE NotImp ( p : ANYPTR );
-    (* ContractIs.cp:29 *)
-    (*@ requires: ~(p IS B.T) *)
+    (* ContractIs.cp:30: Formal.Requires *)
+    (*@ requires: (~((p IS B.T))) *)
 END ContractIs.

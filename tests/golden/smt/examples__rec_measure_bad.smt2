@@ -1,23 +1,23 @@
-;; UsesLoop 14:8 postcondition #1
+;; UsesLoop 17:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_UsesLoop_x Int)
 (define-fun-rec sf_Loop ((sf_Loop_i Int)) Int (+ (sf_Loop sf_Loop_i) 1))
 (assert (not (= v_UsesLoop_x (sf_Loop v_UsesLoop_x))))
 (check-sat)
-;; Plain 20:8 postcondition #1
+;; Plain 23:9 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Plain_x Int)
 (assert (not (= v_Plain_x v_Plain_x)))
 (check-sat)
-;; Loop 10:11 definition measure non-negative
+;; Loop 9:12 definition measure non-negative
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop_i Int)
 (assert (not (<= 0 v_Loop_i)))
 (check-sat)
-;; Loop 10:11 definition measure decreases
+;; Loop 9:12 definition measure decreases
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Loop_i Int)

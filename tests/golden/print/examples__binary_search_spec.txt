@@ -1,15 +1,19 @@
 MODULE BinarySearchSpec;
-(*@ definition: IsSorted(a) = FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j] *)
+(*@definition: IsSorted(a) = (FORALL qi1, j: (((0 <= qi1) & (qi1 < j)) & (j < LEN(a))) -> (a[qi1] <= a[j]))*)
 PROCEDURE IsSorted*(a: ARRAY OF INTEGER): BOOLEAN;
 VAR
   k: INTEGER;
   ok: BOOLEAN;
+  qi2: INTEGER;
+  qj3: INTEGER;
+  qi1: INTEGER;
+  j: INTEGER;
 BEGIN
   ok := TRUE;
   k := 1;
   WHILE (ok & (k < LEN(a))) DO
     (*@ decreases: (LEN(a) - k)
-        invariant: (~(ok) OR ((FORALL i, j: ((((0 <= i) & (i < j)) & (j < k)) & (j < LEN(a))) -> (a[i] <= a[j]))))
+        invariant: (FORALL qj3, qi2: TRUE -> (~(ok) OR ((~(((((0 <= qi2) & (qi2 < qj3)) & (qj3 < k)) & (qj3 < LEN(a)))) OR ((a[qi2] <= a[qj3]))))))
         invariant: (~((~(ok))) OR ((((2 <= k) & (k <= LEN(a))) & (a[(k - 2)] > a[(k - 1)])))) *)
     ASSERT((k >= 1));
     ok := (a[(k - 1)] <= a[k]);
@@ -17,17 +21,19 @@ BEGIN
   END;
   RETURN ok
 END IsSorted;
-(*@ definition: AllLess(a, lo, key) = FORALL i: (lo <= i) & (0 <= i) & (i < LEN(a)) -> a[i] < key *)
+(*@definition: AllLess(a, lo, key) = (FORALL qi4: (((lo <= qi4) & (0 <= qi4)) & (qi4 < LEN(a))) -> (a[qi4] < key))*)
 PROCEDURE AllLess*(a: ARRAY OF INTEGER; lo: INTEGER; key: INTEGER): BOOLEAN;
 VAR
   i: INTEGER;
   ok: BOOLEAN;
+  qj5: INTEGER;
+  qi4: INTEGER;
 BEGIN
   ok := TRUE;
   i := (LEN(a) - 1);
   WHILE ((ok & (i >= lo)) & (i >= 0)) DO
     (*@ decreases: (i + 1)
-        invariant: (~(ok) OR ((FORALL j: ((((i < j) & (lo <= j)) & (0 <= j)) & (j < LEN(a))) -> (a[j] < key))))
+        invariant: (FORALL qj5: TRUE -> (~(ok) OR ((~(((((i < qj5) & (lo <= qj5)) & (0 <= qj5)) & (qj5 < LEN(a)))) OR ((a[qj5] < key))))))
         invariant: (~((~(ok))) OR (((((lo <= (i + 1)) & (0 <= (i + 1))) & ((i + 1) < LEN(a))) & (a[(i + 1)] >= key)))) *)
     ASSERT((i < LEN(a)));
     ok := (a[i] < key);
@@ -35,9 +41,8 @@ BEGIN
   END;
   RETURN ok
 END AllLess;
-(*@ requires: (0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) &
-              IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key)
-    ensures:  TRUE *)
+(*@requires: (((((((0 <= lo) & (mid < hi)) & (hi <= LEN(a))) & (lo <= mid)) & IsSorted(a)) & AllLess(a, lo, key)) & (a[mid] < key))*)
+(*@ensures: TRUE*)
 PROCEDURE BinarySearchStep*(a: ARRAY OF INTEGER; lo: INTEGER; mid: INTEGER; hi: INTEGER; key: INTEGER);
 BEGIN
   ASSERT(AllLess(a, (mid + 1), key));

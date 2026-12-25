@@ -1,29 +1,29 @@
-   "label": "ASSERT (requires)",
+   "label": "ASSERT",
    "check": "farkas-cp"
-   "label": "ASSERT (requires)",
+   "label": "ASSERT",
    "check": "farkas-cp"
    "label": "ASSERT"
    "label": "array bounds"
-   "label": "ASSERT (ensures)",
+   "label": "ASSERT",
    "check": "farkas-cp"
-   "label": "ASSERT (ensures)",
+   "label": "ASSERT",
    "check": "farkas-cp"
    "label": "array bounds"
-   "label": "ASSERT (ensures)"
+   "label": "ASSERT"
    "label": "postcondition #1",
    "check": "farkas-cp"
    "label": "postcondition #2",
    "check": "farkas-cp"
    "label": "postcondition #3"
-   "label": "ASSERT (requires)",
+   "label": "ASSERT",
    "check": "farkas-cp"
-   "label": "ASSERT (requires)",
+   "label": "ASSERT",
    "check": "farkas-cp"
    "label": "array bounds",
    "check": "farkas-cp"
-   "label": "ASSERT (ensures)",
+   "label": "ASSERT",
    "check": "farkas-cp"
-   "label": "ASSERT (ensures)",
+   "label": "ASSERT",
    "check": "farkas-cp"
    "label": "postcondition #1",
    "check": "farkas-cp"

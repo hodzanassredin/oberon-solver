@@ -1,4 +1,4 @@
-;; Push 34:9 array bounds
+;; Push 36:9 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_b_bound Int)
@@ -7,7 +7,7 @@
 (assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap v_Push_b_bound)) (and (>= v_Push_b_bound 0) (<= v_Push_b_bound 16))))
 (assert (not (and (>= v_Push_b_len 0) (< v_Push_b_len 16))))
 (check-sat)
-;; Push 31:7 postcondition #1
+;; Push 33:8 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_b_bound Int)
@@ -16,7 +16,7 @@
 (assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap v_Push_b_bound)) (and (>= v_Push_b_bound 0) (<= v_Push_b_bound 16))))
 (assert (not (= (+ v_Push_b_len 1) (+ v_Push_b_len 1))))
 (check-sat)
-;; Push 32:19 postcondition #2
+;; Push 34:21 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_b_bound Int)
@@ -45,7 +45,7 @@
 (assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap v_Push_b_bound)) (and (>= v_Push_b_bound 0) (<= v_Push_b_bound 16))))
 (assert (not (and (>= v_Push_b_bound 0) (<= v_Push_b_bound 16))))
 (check-sat)
-;; Push 34:9 array bounds
+;; Push 36:9 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_b_cap Int)
@@ -53,7 +53,7 @@
 (assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap 16))))
 (assert (not (and (>= v_Push_b_len 0) (< v_Push_b_len 16))))
 (check-sat)
-;; Push 31:7 postcondition #1
+;; Push 33:8 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_b_cap Int)
@@ -61,7 +61,7 @@
 (assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap 16))))
 (assert (not (= (+ v_Push_b_len 1) (+ v_Push_b_len 1))))
 (check-sat)
-;; Push 32:19 postcondition #2
+;; Push 34:21 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_b_cap Int)
@@ -79,7 +79,7 @@
 (assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap 16))))
 (assert (not (and (and (>= (+ v_Push_b_len 1) 0) (<= (+ v_Push_b_len 1) v_Push_b_cap)) (<= v_Push_b_cap 16))))
 (check-sat)
-;; PushBounded 43:9 array bounds
+;; PushBounded 47:9 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_PushBounded_b_bound Int)
@@ -88,7 +88,7 @@
 (assert (and (< v_PushBounded_b_len v_PushBounded_b_cap) (and (and (>= v_PushBounded_b_len 0) (<= v_PushBounded_b_len v_PushBounded_b_cap)) (<= v_PushBounded_b_cap v_PushBounded_b_bound)) (and (>= v_PushBounded_b_bound 0) (<= v_PushBounded_b_bound 16))))
 (assert (not (and (>= v_PushBounded_b_len 0) (< v_PushBounded_b_len 16))))
 (check-sat)
-;; PushBounded 40:7 postcondition #1
+;; PushBounded 44:8 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_PushBounded_b_bound Int)
@@ -97,7 +97,7 @@
 (assert (and (< v_PushBounded_b_len v_PushBounded_b_cap) (and (and (>= v_PushBounded_b_len 0) (<= v_PushBounded_b_len v_PushBounded_b_cap)) (<= v_PushBounded_b_cap v_PushBounded_b_bound)) (and (>= v_PushBounded_b_bound 0) (<= v_PushBounded_b_bound 16))))
 (assert (not (= (+ v_PushBounded_b_len 1) (+ v_PushBounded_b_len 1))))
 (check-sat)
-;; PushBounded 41:19 postcondition #2
+;; PushBounded 45:21 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_PushBounded_b_bound Int)
@@ -108,7 +108,7 @@
 (assert (and (< v_PushBounded_b_len v_PushBounded_b_cap) (and (and (>= v_PushBounded_b_len 0) (<= v_PushBounded_b_len v_PushBounded_b_cap)) (<= v_PushBounded_b_cap v_PushBounded_b_bound)) (and (>= v_PushBounded_b_bound 0) (<= v_PushBounded_b_bound 16))))
 (assert (not (= (select (store v_PushBounded_b_data v_PushBounded_b_len v_PushBounded_x) v_PushBounded_b_len) v_PushBounded_x)))
 (check-sat)
-;; PushBounded 38:1 type invariant Bounded
+;; PushBounded 40:1 type invariant Bounded
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_PushBounded_b_bound Int)
@@ -117,7 +117,7 @@
 (assert (and (< v_PushBounded_b_len v_PushBounded_b_cap) (and (and (>= v_PushBounded_b_len 0) (<= v_PushBounded_b_len v_PushBounded_b_cap)) (<= v_PushBounded_b_cap v_PushBounded_b_bound)) (and (>= v_PushBounded_b_bound 0) (<= v_PushBounded_b_bound 16))))
 (assert (not (and (and (>= (+ v_PushBounded_b_len 1) 0) (<= (+ v_PushBounded_b_len 1) v_PushBounded_b_cap)) (<= v_PushBounded_b_cap v_PushBounded_b_bound))))
 (check-sat)
-;; PushBounded 38:1 type invariant Bounded
+;; PushBounded 40:1 type invariant Bounded
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_PushBounded_b_bound Int)
@@ -126,7 +126,7 @@
 (assert (and (< v_PushBounded_b_len v_PushBounded_b_cap) (and (and (>= v_PushBounded_b_len 0) (<= v_PushBounded_b_len v_PushBounded_b_cap)) (<= v_PushBounded_b_cap v_PushBounded_b_bound)) (and (>= v_PushBounded_b_bound 0) (<= v_PushBounded_b_bound 16))))
 (assert (not (and (>= v_PushBounded_b_bound 0) (<= v_PushBounded_b_bound 16))))
 (check-sat)
-;; Bounded invariant strengthening (BoundedInvariant) 23:1 Bounded invariant implies Buffer invariant
+;; Bounded invariant strengthening (BoundedInvariant) 22:1 Bounded invariant implies Buffer invariant
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Bounded_inv_value_bound Int)

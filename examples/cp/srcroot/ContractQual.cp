@@ -3,7 +3,7 @@ MODULE ContractQual;
 	ContractQual.def пишет их как «B . lim»; загрузчик заглушек сводит B.lim к константе импорта. Проверка типа
 	(IS B.T) в ASSERT переносится: загрузчик разрешает B.T в контексте заглушки (ObvSemCore.FoldIs). *)
 
-	IMPORT B := ContractBase;
+	IMPORT Formal, B := ContractBase;
 
 	PROCEDURE Pos* (x: INTEGER): INTEGER;
 	BEGIN
@@ -12,9 +12,11 @@ MODULE ContractQual;
 	END Pos;
 
 	PROCEDURE Above* (x: INTEGER): INTEGER;
-	(*@ requires: (x >= B.lim) & (x < 100) *)
-	(*@ ensures: result > B.lim *)
 	BEGIN
+		IF Formal.check THEN
+		  Formal.Requires((x >= B.lim) & (x < 100));
+		  Formal.Ensures(Formal.ResultInt() > B.lim)
+		END;
 		RETURN x + 1
 	END Above;
 

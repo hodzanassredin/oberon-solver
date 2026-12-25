@@ -1,18 +1,18 @@
 MODULE DynamicDispatch;
 TYPE
-  (*@ requires: x >= 0
-      ensures:  (result >= x) & (result <= x + 10) *)
+  (*@requires: (x >= 0)*)
+  (*@ensures: ((result >= x) & (result <= (x + 10)))*)
   Step* = PROCEDURE (x: INTEGER): INTEGER;
   Counter* = RECORD
   value*: INTEGER;
   step*: Step
 END;
-(*@ ensures: result = x + 1 *)
+(*@ensures: (result = (x + 1))*)
 PROCEDURE AddOne*(x: INTEGER): INTEGER;
   RETURN (x + 1)
 END AddOne;
-(*@ requires: x >= 0
-    ensures:  (result > x) & (result <= x + 3) *)
+(*@requires: (x >= 0)*)
+(*@ensures: ((result > x) & (result <= (x + 3)))*)
 PROCEDURE AddSome*(x: INTEGER): INTEGER;
 VAR
   r: INTEGER;
@@ -24,7 +24,7 @@ BEGIN
   END;
   RETURN r
 END AddSome;
-(*@ ensures: (c.value = 0) & (c.step # NIL) *)
+(*@ensures: ((c.value = 0) & (c.step # NIL))*)
 PROCEDURE Init*(VAR c: Counter; fast: BOOLEAN);
 BEGIN
   c.value := 0;
@@ -34,14 +34,17 @@ BEGIN
     c.step := AddOne;
   END;
 END Init;
-(*@ requires: (c.value >= 0) & (c.step # NIL)
-    ensures:  (c.value >= old c.value) & (c.value <= old c.value + 10)
-    ensures:  c.step = old c.step *)
+(*@requires: ((c.value >= 0) & (c.step # NIL))*)
+(*@ensures: ((c.value >= old(c.value)) & (c.value <= (old(c.value) + 10)))*)
+(*@ensures: (c.step = old(c.step))*)
 PROCEDURE Advance*(VAR c: Counter);
+VAR
+  s0: Step;
 BEGIN
+  s0 := c.step;
   c.value := c.step(c.value);
 END Advance;
-(*@ ensures: (result >= 0) & (result <= 30) *)
+(*@ensures: ((result >= 0) & (result <= 30))*)
 PROCEDURE Run*(fast: BOOLEAN): INTEGER;
 VAR
   c: Counter;

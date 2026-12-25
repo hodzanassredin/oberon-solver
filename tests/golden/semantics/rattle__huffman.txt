@@ -10,8 +10,8 @@ proc Count [exported] [entry]
   ensures: (result = CountR(ls, n, 0))
   ensures: ((0 <= result) & (result <= LEN(ls)))
   modifies: 
-  loop WHILE 85:3 invariants 2 decreases (LEN(ls) - i)
-    assert 88:5 loop invariant
+  loop WHILE 115:3 invariants 2 decreases (LEN(ls) - i)
+    assert 120:5 loop invariant
     ghost invariant ((c + CountR(ls, n, i)) = CountR(ls, n, 0))
 proc BlCount [exported] [entry]
   param ls: ARRAY OF INTEGER
@@ -31,8 +31,8 @@ proc NextCode [exported] [entry]
   ensures: (result = NextCodeR(ls, len))
   ensures: ((0 <= result) & (result <= (640 * 32767)))
   modifies: 
-  loop WHILE 113:3 invariants 2 decreases (len - b)
-    assert 116:5 loop invariant
+  loop WHILE 149:3 invariants 2 decreases (len - b)
+    assert 151:5 loop invariant
     ghost invariant (code = NextCodeR(ls, b))
 proc CodeOf [exported] [entry]
   param ls: ARRAY OF INTEGER
@@ -44,8 +44,8 @@ proc CodeOf [exported] [entry]
   ensures: (result = CodeR(ls, n))
   ensures: ((0 <= result) & (result <= ((640 * 32767) + MaxSyms)))
   modifies: 
-  loop WHILE 131:3 invariants 2 decreases (n - i)
-    assert 134:5 loop invariant
+  loop WHILE 168:3 invariants 2 decreases (n - i)
+    assert 173:5 loop invariant
     ghost invariant (c = (NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], i)))
 proc WordBit [exported] [entry]
   param ls: ARRAY OF INTEGER
@@ -58,8 +58,8 @@ proc WordBit [exported] [entry]
   requires: ((0 <= j) & (j < ls[n]))
   ensures: (result = (ShiftR(CodeR(ls, n), ((ls[n] - 1) - j)) MOD 2))
   modifies: 
-  loop WHILE 150:3 invariants 2 decreases (((ls[n] - 1) - j) - k)
-    assert 153:5 loop invariant
+  loop WHILE 191:3 invariants 2 decreases (((ls[n] - 1) - j) - k)
+    assert 196:5 loop invariant
     ghost invariant (x = ShiftR(CodeR(ls, n), k))
 proc Symbol [exported] [entry]
   param ls: ARRAY OF INTEGER
@@ -73,8 +73,8 @@ proc Symbol [exported] [entry]
   ensures: ((result # (-(1))) OR NoneBelowR(ls, l, c, LEN(ls)))
   ensures: ((result = (-(1))) OR NoneBelowR(ls, l, c, result))
   modifies: 
-  loop WHILE 170:3 invariants 4 decreases (LEN(ls) - i)
-    assert 175:5 loop invariant
+  loop WHILE 215:3 invariants 4 decreases (LEN(ls) - i)
+    assert 222:5 loop invariant
     ghost invariant ((r = (-(1))) OR (((((r = (i - 1)) & (0 <= r)) & (r < LEN(ls))) & (ls[r] = l)) & (CodeR(ls, r) = c)))
     ghost invariant ((r # (-(1))) OR NoneBelowR(ls, l, c, i))
     ghost invariant ((r = (-(1))) OR NoneBelowR(ls, l, c, r))
@@ -87,8 +87,8 @@ proc Weight [exported] [entry]
   ensures: (result = Pow2R((MaxBits - len)))
   ensures: ((1 <= result) & (result <= 16384))
   modifies: 
-  loop WHILE 190:3 invariants 2 decreases ((MaxBits - len) - k)
-    assert 193:5 loop invariant
+  loop WHILE 239:3 invariants 2 decreases ((MaxBits - len) - k)
+    assert 241:5 loop invariant
     ghost invariant (p = Pow2R(k))
 proc Used [exported] [entry]
   param ls: ARRAY OF INTEGER
@@ -99,8 +99,8 @@ proc Used [exported] [entry]
   ensures: (result = KraftR(ls, 0))
   ensures: ((0 <= result) & (result <= (16384 * MaxSyms)))
   modifies: 
-  loop WHILE 208:3 invariants 2 decreases (LEN(ls) - i)
-    assert 211:5 loop invariant
+  loop WHILE 258:3 invariants 2 decreases (LEN(ls) - i)
+    assert 263:5 loop invariant
     ghost invariant ((u + KraftR(ls, i)) = KraftR(ls, 0))
 proc IsComplete [exported] [entry]
   param ls: ARRAY OF INTEGER

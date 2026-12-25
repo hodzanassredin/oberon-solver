@@ -1,4 +1,4 @@
-;; Push 28:3 ASSERT (requires)
+;; Push 30:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -6,7 +6,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (< v_Push_r_count 16)))
 (check-sat)
-;; Push 29:3 type invariant Ring
+;; Push 31:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -14,7 +14,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= v_Push_r_count 0) (<= v_Push_r_count 16))))
 (check-sat)
-;; Push 29:3 type invariant Ring
+;; Push 31:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -22,7 +22,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (check-sat)
-;; Push 33:3 ASSERT
+;; Push 35:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -30,7 +30,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= (mod (+ v_Push_r_head v_Push_r_count) 16) 0) (< (mod (+ v_Push_r_head v_Push_r_count) 16) 16))))
 (check-sat)
-;; Push 34:9 array bounds
+;; Push 36:9 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -38,7 +38,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= (mod (+ v_Push_r_head v_Push_r_count) 16) 0) (< (mod (+ v_Push_r_head v_Push_r_count) 16) 16))))
 (check-sat)
-;; Push 36:3 type invariant Ring
+;; Push 38:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -46,7 +46,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16))))
 (check-sat)
-;; Push 36:3 type invariant Ring
+;; Push 38:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -54,7 +54,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (check-sat)
-;; Push 37:3 ASSERT (ensures)
+;; Push 39:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -62,7 +62,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (= (+ v_Push_r_count 1) (+ v_Push_r_count 1))))
 (check-sat)
-;; Push 38:3 ASSERT (ensures)
+;; Push 40:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -70,7 +70,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (= v_Push_r_head v_Push_r_head)))
 (check-sat)
-;; Push 39:16 array bounds
+;; Push 41:16 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -78,7 +78,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= (mod (+ v_Push_r_head v_Push_r_count) 16) 0) (< (mod (+ v_Push_r_head v_Push_r_count) 16) 16))))
 (check-sat)
-;; Push 39:3 ASSERT (ensures)
+;; Push 41:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -88,7 +88,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (= (select (store v_Push_r_data (mod (+ v_Push_r_head v_Push_r_count) 16) v_Push_x) (mod (+ v_Push_r_head v_Push_r_count) 16)) v_Push_x)))
 (check-sat)
-;; Push 22:9 postcondition #1
+;; Push 26:10 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -96,7 +96,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (= (+ v_Push_r_count 1) (+ v_Push_r_count 1))))
 (check-sat)
-;; Push 23:9 postcondition #2
+;; Push 27:9 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -104,7 +104,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (= v_Push_r_head v_Push_r_head)))
 (check-sat)
-;; Push 24:45 postcondition #3
+;; Push 28:50 postcondition #3
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -130,7 +130,7 @@
 (assert (and (< v_Push_r_count 16) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= v_Push_r_count 0) (<= v_Push_r_count 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16)) (and (>= (+ v_Push_r_count 1) 0) (<= (+ v_Push_r_count 1) 16)) (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (assert (not (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (check-sat)
-;; Pop 51:3 ASSERT (requires)
+;; Pop 57:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -138,7 +138,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (assert (not (> v_Pop_r_count 0)))
 (check-sat)
-;; Pop 52:3 type invariant Ring
+;; Pop 58:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -146,7 +146,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (assert (not (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16))))
 (check-sat)
-;; Pop 52:3 type invariant Ring
+;; Pop 58:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -154,7 +154,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (assert (not (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (check-sat)
-;; Pop 55:14 array bounds
+;; Pop 61:14 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -162,7 +162,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (assert (not (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (check-sat)
-;; Pop 58:3 type invariant Ring
+;; Pop 64:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -170,7 +170,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (assert (not (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16))))
 (check-sat)
-;; Pop 58:3 type invariant Ring
+;; Pop 64:3 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -178,7 +178,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (assert (not (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (check-sat)
-;; Pop 59:3 ASSERT (ensures)
+;; Pop 65:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -186,7 +186,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (assert (not (= (- v_Pop_r_count 1) (- v_Pop_r_count 1))))
 (check-sat)
-;; Pop 60:3 ASSERT (ensures)
+;; Pop 66:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -194,7 +194,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (assert (not (= (mod (+ v_Pop_r_head 1) 16) (mod (+ v_Pop_r_head 1) 16))))
 (check-sat)
-;; Pop 44:9 postcondition #1
+;; Pop 52:10 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -202,7 +202,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (assert (not (= (- v_Pop_r_count 1) (- v_Pop_r_count 1))))
 (check-sat)
-;; Pop 45:8 postcondition #2
+;; Pop 53:9 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -210,7 +210,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (assert (not (= (mod (+ v_Pop_r_head 1) 16) (mod (+ v_Pop_r_head 1) 16))))
 (check-sat)
-;; Pop 46:3 postcondition #3
+;; Pop 54:4 postcondition #3
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -219,16 +219,16 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (assert (not (= (select v_Pop_r_data v_Pop_r_head) (select v_Pop_r_data v_Pop_r_head))))
 (check-sat)
-;; Pop 47:8 postcondition #4
+;; Pop 55:2 postcondition #4
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
 (declare-const v_Pop_r_data (Array Int Int))
 (declare-const v_Pop_r_head Int)
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
-(assert (not (and (= 16 16) (= v_Pop_r_data v_Pop_r_data))))
+(assert (not (forall ((q_1 Int)) (! (=> true (or (not (and (<= 0 q_1) (< q_1 16))) (= (select v_Pop_r_data q_1) (select v_Pop_r_data q_1)))) :qid ring_invariant.Pop.L55/spec/1))))
 (check-sat)
-;; Pop 42:1 type invariant Ring
+;; Pop 44:1 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -236,7 +236,7 @@
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
 (assert (not (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16))))
 (check-sat)
-;; Pop 42:1 type invariant Ring
+;; Pop 44:1 type invariant Ring
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)

@@ -1,10 +1,13 @@
-MODULE M;
-(*@ function: IsZero(a: ARRAY OF INTEGER): BOOLEAN
-    definition: IsZero(a) = FORALL i: (0 <= i) & (i < LEN(a)) -> a[i] = 0 *)
-PROCEDURE P*(a: ARRAY OF INTEGER);
-(*@ requires: IsZero(a)
-    ensures:  TRUE *)
+MODULE M; IMPORT Formal;
+PROCEDURE IsZero(a: ARRAY OF INTEGER): BOOLEAN;
+  VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN Formal.AllInt(i, Formal.Implies((0 <= i) & (i < LEN(a)), a[i] = 0))
+END IsZero;
+PROCEDURE P*(a: ARRAY OF INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Requires(IsZero(a)); Formal.Ensures(TRUE) END;
   ASSERT(TRUE)
 END P;
 END M.

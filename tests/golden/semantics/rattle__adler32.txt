@@ -9,8 +9,8 @@ proc Checksum [exported] [entry]
   ensures: (b = SB(s, LEN(s)))
   ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
   modifies: 
-  loop WHILE 33:3 invariants 2 decreases (LEN(s) - i)
-    assert 36:5 loop invariant
+  loop WHILE 40:3 invariants 2 decreases (LEN(s) - i)
+    assert 45:5 loop invariant
     ghost invariant ((a = SA(s, i)) & (b = SB(s, i)))
 proc ChecksumBlocked [exported] [entry]
   param s: ARRAY OF CHAR
@@ -23,13 +23,13 @@ proc ChecksumBlocked [exported] [entry]
   ensures: (b = SB(s, LEN(s)))
   ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))
   modifies: 
-  loop WHILE 58:3 invariants 2 decreases (LEN(s) - i)
-    assert 61:5 loop invariant
+  loop WHILE 69:3 invariants 2 decreases (LEN(s) - i)
+    assert 74:5 loop invariant
     ghost invariant ((a = SA(s, i)) & (b = SB(s, i)))
-    loop WHILE 64:5 invariants 4 decreases (stop - i)
-      assert 67:7 loop invariant
-      assert 68:7 loop invariant
-      assert 69:7 loop invariant
+    loop WHILE 77:5 invariants 4 decreases (stop - i)
+      assert 82:7 loop invariant
+      assert 83:7 loop invariant
+      assert 84:7 loop invariant
       ghost invariant (((a MOD M) = SA(s, i)) & ((b MOD M) = SB(s, i)))
 spec function SA ghost(s: ARRAY OF CHAR; n: INTEGER): INTEGER
   body: ITE(((n <= 0) OR (n > LEN(s))), 1, ((SA(s, (n - 1)) + ORD(s[(n - 1)])) MOD M))

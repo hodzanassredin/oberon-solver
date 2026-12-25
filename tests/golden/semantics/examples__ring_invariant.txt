@@ -17,25 +17,26 @@ proc Push [exported] [entry]
   ensures: (r.head = old(r.head))
   ensures: (r.data[((old(r.head) + old(r.count)) MOD Size)] = x)
   modifies: 
-  assert 28:3 precondition
-  assert 33:3 check
-  assert 37:3 postcondition
-  assert 38:3 postcondition
-  assert 39:3 postcondition
+  assert 30:3 check
+  assert 35:3 check
+  assert 39:3 check
+  assert 40:3 check
+  assert 41:3 check
 proc Pop [exported] [entry]
   param VAR r: Ring
   param VAR x: INTEGER
   local oldHead: INTEGER
   local oldCount: INTEGER
+  local qk1: INTEGER
   requires: (r.count > 0)
   ensures: (r.count = (old(r.count) - 1))
   ensures: (r.head = ((old(r.head) + 1) MOD Size))
   ensures: (x = old(r.data[old(r.head)]))
-  ensures: (r.data = old(r.data))
+  ensures: (FORALL qk1: TRUE -> (((0 <= qk1) & (qk1 < Size)) -> (r.data[qk1] = old(r.data[qk1]))))
   modifies: 
-  assert 51:3 precondition
-  assert 59:3 postcondition
-  assert 60:3 postcondition
+  assert 57:3 check
+  assert 65:3 check
+  assert 66:3 check
 type invariant Ring: RingInvariant(r)
   pred: ((r.count >= 0) & (r.count <= Size))
   pred: ((r.head >= 0) & (r.head < Size))

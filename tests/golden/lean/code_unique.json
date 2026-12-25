@@ -6,56 +6,56 @@
   {
    "proc": "Distinct",
    "status": "proved",
-   "line": 30,
-   "col": 8,
+   "line": 55,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "BelowR",
    "status": "proved",
-   "line": 19,
-   "col": 54,
+   "line": 28,
+   "col": 57,
    "label": "definition measure non-negative"
   },
   {
    "proc": "BelowR",
    "status": "proved",
-   "line": 19,
-   "col": 54,
+   "line": 28,
+   "col": 57,
    "label": "definition measure decreases"
   },
   {
    "proc": "CountR",
    "status": "proved",
-   "line": 11,
-   "col": 77,
+   "line": 10,
+   "col": 82,
    "label": "definition measure non-negative"
   },
   {
    "proc": "CountR",
    "status": "proved",
-   "line": 11,
-   "col": 77,
+   "line": 10,
+   "col": 82,
    "label": "definition measure decreases"
   },
   {
    "proc": "NextCodeR",
    "status": "proved",
-   "line": 16,
-   "col": 36,
+   "line": 22,
+   "col": 39,
    "label": "definition measure non-negative"
   },
   {
    "proc": "NextCodeR",
    "status": "proved",
-   "line": 16,
-   "col": 36,
+   "line": 22,
+   "col": 39,
    "label": "definition measure decreases"
   },
   {
    "proc": "BelowMono",
    "status": "proved",
-   "line": 23,
+   "line": 40,
    "col": 1,
    "label": "lemma",
    "prover": "lean"

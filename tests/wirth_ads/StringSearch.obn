@@ -1,4 +1,4 @@
-MODULE StringSearch;
+MODULE StringSearch; IMPORT Formal;
 (* N. Wirth, Algorithms and Data Structures, Oberon version, sect. 1.9,
    pp. 39-46 (ADenS191_Straight, ADenS192_KMP, ADenS193_BM).
    CHANGES:
@@ -11,9 +11,9 @@ CONST Mmax = 32;
 
 (* p. 40, R(i) *)
 PROCEDURE R(VAR p, s: ARRAY OF CHAR; M, i: INTEGER): BOOLEAN;
-(*@ requires: (0 < M) & (M <= LEN(p)) & (0 <= i) & (i + M <= LEN(s)) *)
   VAR j: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 < M) & (M <= LEN(p)) & (0 <= i) & (i + M <= LEN(s))) END;
   (* 0 <= i < N *)
   j := 0;
   WHILE (j < M) & (p[j] = s[i+j]) DO INC(j) END
@@ -22,9 +22,9 @@ END R;
 
 (* p. 40, straight search via R *)
 PROCEDURE Straight1*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER): INTEGER;
-(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p)) *)
 VAR i: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))) END;
   i := 0;
   WHILE (i <= N-M) & ~R(p, s, M, i) DO INC(i) END
   RETURN i
@@ -32,9 +32,9 @@ END Straight1;
 
 (* p. 41, straight search, Dijkstra loop *)
 PROCEDURE Straight2*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER): INTEGER;
-(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p)) *)
 VAR i, j: INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))) END;
   i := 0; j := 0;
   WHILE (i <= N-M) & (j < M) & (s[i+j] = p[j]) DO
     INC( j )
@@ -46,10 +46,12 @@ END Straight2;
 
 (* p. 44-45, KMP *)
 PROCEDURE KMP*(VAR p, s: ARRAY OF CHAR; M, N: INTEGER; VAR r: INTEGER);
-(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p)) & (M <= Mmax) *)
   VAR i, j, k: INTEGER;
      d: ARRAY Mmax OF INTEGER;
 BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p)) & (M <= Mmax))
+  END;
   (*compute d from p*)
   d[0] := -1;
   IF p[0] # p[1] THEN d[1] := 0 ELSE d[1] := -1 END;
@@ -72,10 +74,10 @@ END KMP;
 
 (* p. 46, simplified Boyer-Moore *)
 PROCEDURE BM*(VAR s, p: ARRAY OF CHAR; M, N: INTEGER; VAR r: INTEGER);
-(*@ requires: (0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p)) *)
   VAR i, j, k: INTEGER;
      d: ARRAY 128 OF INTEGER;
 BEGIN
+  IF Formal.check THEN Formal.Requires((0 < M) & (M < N) & (N <= LEN(s)) & (M <= LEN(p))) END;
   FOR i := 0 TO 127 DO d[i] := M END;
   FOR j := 0 TO M-2 DO d[ORD(p[j])] := M-j-1 END;
   i := M; j := M; k := i;

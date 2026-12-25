@@ -21,9 +21,9 @@ proc Move [exported] [entry]
   local p: Piece
   modifies: 
   writes: heap
-  loop WHILE 60:9 invariants 1 decreases n
+  loop WHILE 79:9 invariants 1 decreases n
     ghost invariant (((p # NIL) & (p.owner = T)) & (n >= 0))
-  loop WHILE 65:9 invariants 1 decreases (-(n))
+  loop WHILE 86:9 invariants 1 decreases (-(n))
     ghost invariant (((p # NIL) & (p.owner = T)) & (n <= 0))
 proc Split
   param p: Piece
@@ -42,7 +42,7 @@ proc CacheLen [exported] [entry]
   result: INTEGER
   local n: INTEGER
   modifies: 
-object invariant Piece 25:5: ((self.owner # NIL) -> (((self.next # NIL) & (self.next.prev = self)) & (self.next.owner = self.owner)))
-object invariant Piece 27:5: ((self.owner # NIL) -> (((self.prev # NIL) & (self.prev.next = self)) & (self.prev.owner = self.owner)))
-object invariant Text 29:5 [allocatable]: ((self.trailer # NIL) -> (((self.trailer.owner = self) & (self.pce # NIL)) & (self.pce.owner = self)))
+object invariant Piece 30:1: ((self.owner # NIL) -> (((self.next # NIL) & (self.next.prev = self)) & (self.next.owner = self.owner)))
+object invariant Piece 37:1: ((self.owner # NIL) -> (((self.prev # NIL) & (self.prev.next = self)) & (self.prev.owner = self.owner)))
+object invariant Text 44:1 [allocatable]: ((self.trailer # NIL) -> (((self.trailer.owner = self) & (self.pce # NIL)) & (self.pce.owner = self)))
 ghost field Piece.owner: Text links: next, prev roots: trailer

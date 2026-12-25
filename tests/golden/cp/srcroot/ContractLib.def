@@ -3,8 +3,8 @@ DEFINITION ContractLib;
   CONST
     max = 100;
   PROCEDURE Clamp ( x : INTEGER ) : INTEGER;
-    (* ContractLib.cp:9 *)
-    (*@ ensures: (0 <= result) & (result <= max) *)
+    (* ContractLib.cp:11: Formal.Ensures *)
+    (*@ ensures: ((0 <= result) & (result <= max)) *)
   PROCEDURE Div ( a , b : INTEGER ) : INTEGER;
     (* ContractLib.cp:18: ASSERT code 20 *)
     (*@ requires: b > 0 *)

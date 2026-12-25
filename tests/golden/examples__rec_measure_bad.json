@@ -6,29 +6,29 @@
   {
    "proc": "UsesLoop",
    "status": "unknown",
-   "line": 14,
-   "col": 8,
+   "line": 17,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Plain",
    "status": "proved",
-   "line": 20,
-   "col": 8,
+   "line": 23,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "Loop",
    "status": "failed",
-   "line": 10,
-   "col": 11,
+   "line": 9,
+   "col": 12,
    "label": "definition measure non-negative"
   },
   {
    "proc": "Loop",
    "status": "failed",
-   "line": 10,
-   "col": 11,
+   "line": 9,
+   "col": 12,
    "label": "definition measure decreases"
   }
  ],

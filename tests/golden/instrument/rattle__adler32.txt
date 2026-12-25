@@ -23,15 +23,15 @@ BEGIN
   END;
   RETURN rtResult1
 END rtSB;
-(*@ function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER
-    definition: SA(s, n) = ITE((n <= 0) OR (n > LEN(s)), 1, (SA(s, n - 1) + ORD(s[n - 1])) MOD M)
-    measure: SA(s, n) = n
-    function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER
-    definition: SB(s, n) = ITE((n <= 0) OR (n > LEN(s)), 0, (SB(s, n - 1) + SA(s, n)) MOD M)
-    measure: SB(s, n) = n *)
-(*@ ensures: a = SA(s, LEN(s))
-    ensures: b = SB(s, LEN(s))
-    ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
+(*@ensures: (a = SA(s, LEN(s)))*)
+(*@ensures: (b = SB(s, LEN(s)))*)
+(*@ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))*)
+(*@function: SA(s: ARRAY OF CHAR; n: INTEGER): INTEGER*)
+(*@definition: SA(s, n) = ITE(((n <= 0) OR (n > LEN(s))), 1, ((SA(s, (n - 1)) + ORD(s[(n - 1)])) MOD M))*)
+(*@measure: SA(s, n) = n*)
+(*@function: SB(s: ARRAY OF CHAR; n: INTEGER): INTEGER*)
+(*@definition: SB(s, n) = ITE(((n <= 0) OR (n > LEN(s))), 0, ((SB(s, (n - 1)) + SA(s, n)) MOD M))*)
+(*@measure: SB(s, n) = n*)
 PROCEDURE Checksum*(s: ARRAY OF CHAR; VAR a: INTEGER; VAR b: INTEGER);
 VAR
   i: INTEGER;
@@ -49,9 +49,9 @@ BEGIN
   ASSERT((b = rtSB(s, LEN(s)))) (*@ ensures #2 *);
   ASSERT(((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))) (*@ ensures #3 *);
 END Checksum;
-(*@ ensures: a = SA(s, LEN(s))
-    ensures: b = SB(s, LEN(s))
-    ensures: (0 <= a) & (a < M) & (0 <= b) & (b < M) *)
+(*@ensures: (a = SA(s, LEN(s)))*)
+(*@ensures: (b = SB(s, LEN(s)))*)
+(*@ensures: ((((0 <= a) & (a < M)) & (0 <= b)) & (b < M))*)
 PROCEDURE ChecksumBlocked*(s: ARRAY OF CHAR; VAR a: INTEGER; VAR b: INTEGER);
 CONST
   Block = 2048;

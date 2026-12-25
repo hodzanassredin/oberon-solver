@@ -6,77 +6,77 @@
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 39,
+   "line": 50,
    "col": 5,
    "label": "loop invariant entry"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 38,
-   "col": 18,
+   "line": 48,
+   "col": 41,
    "label": "loop invariant entry"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 36,
+   "line": 45,
    "col": 28,
    "label": "array bounds"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 37,
-   "col": 5,
+   "line": 47,
+   "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 39,
+   "line": 50,
    "col": 5,
    "label": "loop invariant preservation"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 38,
-   "col": 18,
+   "line": 48,
+   "col": 41,
    "label": "loop invariant preservation"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 37,
-   "col": 5,
+   "line": 47,
+   "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "AllEq",
    "status": "unknown",
-   "line": 32,
-   "col": 8,
+   "line": 43,
+   "col": 9,
    "label": "postcondition #1"
   },
   {
    "proc": "CountR",
    "status": "proved",
-   "line": 25,
-   "col": 77,
+   "line": 24,
+   "col": 82,
    "label": "definition measure non-negative"
   },
   {
    "proc": "CountR",
    "status": "proved",
-   "line": 25,
-   "col": 77,
+   "line": 24,
+   "col": 82,
    "label": "definition measure decreases"
   },
   {
    "proc": "CountRange",
    "status": "unknown",
-   "line": 27,
+   "line": 30,
    "col": 1,
    "label": "lemma"
   }

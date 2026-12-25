@@ -1,5 +1,5 @@
 MODULE PieceRing;
-(*@ module invariant: (trailer # NIL) & Reach(trailer.next, trailer, next) *)
+(*@global invariant: ((trailer # NIL) & Reach(trailer.next, trailer, next))*)
 TYPE
   Piece* = POINTER TO PieceDesc;
   PieceDesc* = RECORD

@@ -6,15 +6,15 @@
   {
    "proc": "First",
    "status": "proved",
-   "line": 17,
+   "line": 28,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "First",
    "status": "proved",
-   "line": 15,
-   "col": 8,
+   "line": 26,
+   "col": 9,
    "label": "postcondition #1"
   },
   {

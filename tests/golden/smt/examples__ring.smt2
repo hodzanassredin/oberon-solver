@@ -1,4 +1,4 @@
-;; Push 21:3 ASSERT (requires)
+;; Push 23:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -6,7 +6,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (and (>= v_Push_r_count 0) (< v_Push_r_count 16))))
 (check-sat)
-;; Push 22:3 ASSERT (requires)
+;; Push 24:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -14,7 +14,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (and (>= v_Push_r_head 0) (< v_Push_r_head 16))))
 (check-sat)
-;; Push 26:3 ASSERT
+;; Push 28:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -22,7 +22,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (and (>= (mod (+ v_Push_r_head v_Push_r_count) 16) 0) (< (mod (+ v_Push_r_head v_Push_r_count) 16) 16))))
 (check-sat)
-;; Push 27:9 array bounds
+;; Push 29:9 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -30,7 +30,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (and (>= (mod (+ v_Push_r_head v_Push_r_count) 16) 0) (< (mod (+ v_Push_r_head v_Push_r_count) 16) 16))))
 (check-sat)
-;; Push 29:3 ASSERT (ensures)
+;; Push 31:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -38,7 +38,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (= (+ v_Push_r_count 1) (+ v_Push_r_count 1))))
 (check-sat)
-;; Push 30:3 ASSERT (ensures)
+;; Push 32:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -46,7 +46,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (= v_Push_r_head v_Push_r_head)))
 (check-sat)
-;; Push 31:16 array bounds
+;; Push 33:16 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -54,7 +54,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (and (>= (mod (+ v_Push_r_head v_Push_r_count) 16) 0) (< (mod (+ v_Push_r_head v_Push_r_count) 16) 16))))
 (check-sat)
-;; Push 31:3 ASSERT (ensures)
+;; Push 33:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -64,7 +64,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (= (select (store v_Push_r_data (mod (+ v_Push_r_head v_Push_r_count) 16) v_Push_x) (mod (+ v_Push_r_head v_Push_r_count) 16)) v_Push_x)))
 (check-sat)
-;; Push 15:9 postcondition #1
+;; Push 19:10 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -72,7 +72,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (= (+ v_Push_r_count 1) (+ v_Push_r_count 1))))
 (check-sat)
-;; Push 16:9 postcondition #2
+;; Push 20:9 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -80,7 +80,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (= v_Push_r_head v_Push_r_head)))
 (check-sat)
-;; Push 17:45 postcondition #3
+;; Push 21:50 postcondition #3
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Push_r_count Int)
@@ -90,7 +90,7 @@
 (assert (and (and (and (>= v_Push_r_count 0) (< v_Push_r_count 16)) (>= v_Push_r_head 0)) (< v_Push_r_head 16)))
 (assert (not (= (select (store v_Push_r_data (mod (+ v_Push_r_head v_Push_r_count) 16) v_Push_x) (mod (+ v_Push_r_head v_Push_r_count) 16)) v_Push_x)))
 (check-sat)
-;; Pop 43:3 ASSERT (requires)
+;; Pop 49:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -98,7 +98,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16))))
 (check-sat)
-;; Pop 44:3 ASSERT (requires)
+;; Pop 50:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -106,7 +106,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (check-sat)
-;; Pop 47:14 array bounds
+;; Pop 53:14 array bounds
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -114,7 +114,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
 (check-sat)
-;; Pop 50:3 ASSERT (ensures)
+;; Pop 56:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -122,7 +122,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (= (- v_Pop_r_count 1) (- v_Pop_r_count 1))))
 (check-sat)
-;; Pop 51:3 ASSERT (ensures)
+;; Pop 57:3 ASSERT
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -130,7 +130,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (= (mod (+ v_Pop_r_head 1) 16) (mod (+ v_Pop_r_head 1) 16))))
 (check-sat)
-;; Pop 36:9 postcondition #1
+;; Pop 44:10 postcondition #1
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -138,7 +138,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (= (- v_Pop_r_count 1) (- v_Pop_r_count 1))))
 (check-sat)
-;; Pop 37:8 postcondition #2
+;; Pop 45:9 postcondition #2
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -146,7 +146,7 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (= (mod (+ v_Pop_r_head 1) 16) (mod (+ v_Pop_r_head 1) 16))))
 (check-sat)
-;; Pop 38:3 postcondition #3
+;; Pop 46:4 postcondition #3
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
@@ -155,12 +155,12 @@
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
 (assert (not (= (select v_Pop_r_data v_Pop_r_head) (select v_Pop_r_data v_Pop_r_head))))
 (check-sat)
-;; Pop 39:8 postcondition #4
+;; Pop 47:2 postcondition #4
 (set-logic ALL)
 (set-option :produce-models true)
 (declare-const v_Pop_r_count Int)
 (declare-const v_Pop_r_data (Array Int Int))
 (declare-const v_Pop_r_head Int)
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
-(assert (not (and (= 16 16) (= v_Pop_r_data v_Pop_r_data))))
+(assert (not (forall ((q_1 Int)) (! (=> true (or (not (and (<= 0 q_1) (< q_1 16))) (= (select v_Pop_r_data q_1) (select v_Pop_r_data q_1)))) :qid ring.Pop.L47/spec/1))))
 (check-sat)

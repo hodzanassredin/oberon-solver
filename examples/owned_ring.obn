@@ -1,7 +1,7 @@
-MODULE OwnedRing;
+MODULE OwnedRing; IMPORT Formal;
 (* Ownership for object invariants, in the style of the Project Oberon
    Texts piece list (TCB.md, "Владение").  Every piece has a ghost field
-   owner (it exists only for the verifier; OBNC does not see it): the text
+   owner (declared in PieceDesc for the compiler, ghost for the verifier: Formal.GhostField): the text
    whose ring the piece is on, or NIL.  The piece invariant is local: an
    owned piece has non-NIL neighbours that point back to it and have the
    same owner.  So the pieces of different texts are disjoint (an owner is
@@ -15,19 +15,38 @@ MODULE OwnedRing;
 
   TYPE
     Piece = POINTER TO PieceDesc;
-    PieceDesc = RECORD len: INTEGER; prev, next: Piece END;
-
     Text* = POINTER TO TextDesc;
+    PieceDesc = RECORD len: INTEGER; prev, next: Piece;
+      owner: Text  (* ghost (Formal.GhostField in the module body) *)
+    END;
+
     TextDesc* = RECORD
       trailer, pce: Piece
     END;
-    (*@ ghost field Piece.owner: Text links: next, prev roots: trailer *)
-    (*@ object invariant Piece: (self.owner # NIL) ->
-          ((self.next # NIL) & (self.next.prev = self) & (self.next.owner = self.owner)) *)
-    (*@ object invariant Piece: (self.owner # NIL) ->
-          ((self.prev # NIL) & (self.prev.next = self) & (self.prev.owner = self.owner)) *)
-    (*@ object invariant Text: (self.trailer # NIL) ->
-          ((self.trailer.owner = self) & (self.pce # NIL) & (self.pce.owner = self)) *)
+
+  (* Object invariants (Formal.ObjectInv): an owned piece has non-NIL
+     neighbours that point back to it and have the same owner; a text with a
+     trailer owns its trailer and its cache. *)
+  PROCEDURE PieceNext(self: Piece): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.ObjectInv END
+    RETURN Formal.Implies(self.owner # NIL,
+      (self.next # NIL) & (self.next.prev = self) & (self.next.owner = self.owner))
+  END PieceNext;
+
+  PROCEDURE PiecePrev(self: Piece): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.ObjectInv END
+    RETURN Formal.Implies(self.owner # NIL,
+      (self.prev # NIL) & (self.prev.next = self) & (self.prev.owner = self.owner))
+  END PiecePrev;
+
+  PROCEDURE TextOwns(self: Text): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.ObjectInv END
+    RETURN Formal.Implies(self.trailer # NIL,
+      (self.trailer.owner = self) & (self.pce # NIL) & (self.pce.owner = self))
+  END TextOwns;
 
   (* An empty ring: the trailer alone. *)
   PROCEDURE Open*(T: Text);
@@ -57,13 +76,17 @@ MODULE OwnedRing;
     IF (T # NIL) & (T.trailer # NIL) THEN
       p := T.pce;
       IF n >= 0 THEN
-        WHILE n > 0 DO (*@ invariant: (p # NIL) & (p.owner = T) & (n >= 0)
-                           decreases: n *)
+        WHILE n > 0 DO IF Formal.check THEN
+            Formal.Invariant((p # NIL) & (p.owner = T) & (n >= 0));
+            Formal.Decreases(n)
+          END;
           p := p.next; DEC(n)
         END
       ELSE
-        WHILE n < 0 DO (*@ invariant: (p # NIL) & (p.owner = T) & (n <= 0)
-                           decreases: -n *)
+        WHILE n < 0 DO IF Formal.check THEN
+            Formal.Invariant((p # NIL) & (p.owner = T) & (n <= 0));
+            Formal.Decreases((-n))
+          END;
           p := p.prev; INC(n)
         END
       END;
@@ -74,9 +97,9 @@ MODULE OwnedRing;
   (* Split the piece p of a ring after off characters (Texts.SplitPiece):
      the new piece q is linked behind p and q.next.prev := q is NIL-free. *)
   PROCEDURE Split(p: Piece; off: INTEGER);
-    (*@ requires: (p # NIL) & (p.owner # NIL) *)
     VAR q: Piece;
   BEGIN
+    IF Formal.check THEN Formal.Requires((p # NIL) & (p.owner # NIL)) END;
     IF (off > 0) & (off < p.len) THEN
       NEW(q); q.len := p.len - off; p.len := off;
       q.next := p.next; p.next := q;
@@ -98,4 +121,6 @@ MODULE OwnedRing;
     RETURN n
   END CacheLen;
 
+BEGIN
+  IF Formal.check THEN Formal.GhostField("Piece", "owner", "next, prev", "trailer") END
 END OwnedRing.

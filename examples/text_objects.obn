@@ -1,4 +1,4 @@
-MODULE TextObjects;
+MODULE TextObjects; IMPORT Formal;
 (* Object (heap) invariants: a property of every allocated object of a
    pointer type, in the style of the Project Oberon Texts piece list.  Each
    text owns a ring of pieces closed by its sentinel trailer; a counter is
@@ -16,13 +16,39 @@ MODULE TextObjects;
     TextDesc* = RECORD
       trailer: Piece
     END;
-    (*@ object invariant Text: (self.trailer # NIL) -> Reach(self.trailer.next, self.trailer, next) *)
 
     Counter = POINTER TO CounterDesc;
     CounterDesc = RECORD n: INTEGER END;
-    (*@ object invariant Counter: self.n >= 0 *)
 
   VAR count: Counter;
+
+  (* ReachNext(x, y): y is reached from x along next; LenNext(x, y): the number of steps
+     (the verifier's Reach(x, y, next) and ListLen(x, y, next)). *)
+  PROCEDURE ReachNext(x, y: Piece): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.Reach("next") END
+    RETURN FALSE
+  END ReachNext;
+
+  PROCEDURE LenNext(x, y: Piece): INTEGER;
+  BEGIN
+    IF Formal.check THEN Formal.ListLen("next") END
+    RETURN 0
+  END LenNext;
+
+  (* Object invariants (Formal.ObjectInv): every allocated text closes its ring,
+     every counter is non-negative. *)
+  PROCEDURE TextRing(self: Text): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.ObjectInv END
+    RETURN Formal.Implies(self.trailer # NIL, ReachNext(self.trailer.next, self.trailer))
+  END TextRing;
+
+  PROCEDURE CounterNonNeg(self: Counter): BOOLEAN;
+  BEGIN
+    IF Formal.check THEN Formal.ObjectInv END
+    RETURN self.n >= 0
+  END CounterNonNeg;
 
   (* A new, empty ring (replaces any old one). *)
   PROCEDURE Open*(T: Text);
@@ -46,8 +72,10 @@ MODULE TextObjects;
   BEGIN n := 0;
     IF (T # NIL) & (T.trailer # NIL) THEN
       p := T.trailer.next;
-      WHILE p # T.trailer DO (*@ decreases: ListLen(p, T.trailer, next)
-                                 invariant: Reach(p, T.trailer, next) *)
+      WHILE p # T.trailer DO IF Formal.check THEN
+          Formal.Decreases(LenNext(p, T.trailer));
+          Formal.Invariant(ReachNext(p, T.trailer))
+        END;
         IF n < 1000 THEN INC(n) END; p := p.next
       END
     END
@@ -61,8 +89,10 @@ MODULE TextObjects;
     IF (T # NIL) & (T.trailer # NIL) & (pos >= 0) THEN
       p := T.trailer.next;
       WHILE (p # T.trailer) & (p.len >= 0) & (org <= pos - p.len) DO
-        (*@ decreases: ListLen(p, T.trailer, next)
-            invariant: Reach(p, T.trailer, next) & (org >= 0) *)
+        IF Formal.check THEN
+          Formal.Decreases(LenNext(p, T.trailer));
+          Formal.Invariant(ReachNext(p, T.trailer) & (org >= 0))
+        END;
         org := org + p.len; p := p.next
       END;
       len := p.len
