@@ -1,5 +1,6 @@
 {
  "file": "examples/bounded_buffer.obn",
  "flags": [],
- "summary": "certify: 15 proved obligation(s); doubly confirmed (Z3 + cvc5): 14 [Alethe proof checked by carcara: 8 valid, 6 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 1; kernel-checked (not re-run): 0"
+ "summary": "certify: 15 proved obligation(s); doubly confirmed (Z3 + cvc5): 14 [Alethe proof checked in CP: 14 valid, 0 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 1; kernel-checked (not re-run): 0",
+ "agreement": "CP/carcara: checked/checked 8, checked/holey 6; same status: 8 of 14"
 }

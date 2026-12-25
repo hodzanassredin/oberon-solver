@@ -1,0 +1,6 @@
+(set-logic ALL)
+(declare-const v_Put_adr Int)
+(declare-const v_Put_memory (Array Int Int))
+(declare-const v_Put_x Int)
+(assert (not (= (select (store v_Put_memory v_Put_adr v_Put_x) v_Put_x) v_Put_x)))
+(check-sat)

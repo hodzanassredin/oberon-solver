@@ -1,0 +1,8 @@
+(set-logic ALL)
+(declare-const v_Checksum_s (Array Int Int))
+(declare-const v_Checksum_s_len Int)
+(define-fun-rec sf_SA ((sf_SA_s (Array Int Int)) (sf_SA_s_len Int) (sf_SA_n Int)) Int (ite (or (<= sf_SA_n 0) (> sf_SA_n sf_SA_s_len)) 1 (mod (+ (sf_SA sf_SA_s sf_SA_s_len (- sf_SA_n 1)) (select sf_SA_s (- sf_SA_n 1))) 65521)))
+(define-fun-rec sf_SB ((sf_SB_s (Array Int Int)) (sf_SB_s_len Int) (sf_SB_n Int)) Int (ite (or (<= sf_SB_n 0) (> sf_SB_n sf_SB_s_len)) 0 (mod (+ (sf_SB sf_SB_s sf_SB_s_len (- sf_SB_n 1)) (sf_SA sf_SB_s sf_SB_s_len sf_SB_n)) 65521)))
+(assert (and (>= v_Checksum_s_len 0) (<= v_Checksum_s_len 2147483647)))
+(assert (not (and (= 1 (sf_SA v_Checksum_s v_Checksum_s_len 0)) (= 0 (sf_SB v_Checksum_s v_Checksum_s_len 0)))))
+(check-sat)

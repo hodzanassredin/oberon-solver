@@ -1,5 +1,6 @@
 {
  "file": "examples/bad.obn",
  "flags": [],
- "summary": "certify: 2 proved obligation(s); doubly confirmed (Z3 + cvc5): 2 [Alethe proof checked by carcara: 2 valid, 0 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
+ "summary": "certify: 2 proved obligation(s); doubly confirmed (Z3 + cvc5): 2 [Alethe proof checked in CP: 2 valid, 0 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0",
+ "agreement": "CP/carcara: checked/checked 2; same status: 2 of 2"
 }

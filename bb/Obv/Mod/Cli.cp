@@ -23,7 +23,7 @@ MODULE ObvCli;
 
 	IMPORT DevCommanders, TextModels, ObvFormal, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
-		ObvAgent, ObvCertify, ObvFarkasFind, ObvSemCore, ObvCpLower, ObvLean, ObvLemmaProve;
+		ObvAgent, ObvCertify, ObvFarkasFind, ObvAlethe, ObvSemCore, ObvCpLower, ObvLean, ObvLemmaProve;
 
 	CONST
 		exitSkipped* = 4;	(* всё доказано, но процедуры пропущены (без --allow-skipped) *)
@@ -180,6 +180,45 @@ MODULE ObvCli;
 		ObvErrors.Format(err, out); out.Char(0AX);
 		RETURN 1
 	END CheckSource;
+
+	PROCEDURE Alethe*;
+	(** TASK.md 14.2: проверка доказательств Alethe на CP. Параметры: файл-список (строки
+		«запрос<TAB>доказательство») и файл результата: по строке «статус<TAB>пояснение<TAB>доказательство»,
+		затем строки статистики правил с префиксом «rule<TAB>» *)
+		VAR par: ARRAY 4096 OF CHAR; list, outPath: ARRAY 2048 OF CHAR; i, j, k, st: INTEGER; text, pb, qb: ObvStr.Str;
+			out: ObvStr.Builder; bytes: ObvBuf.Buffer; line, prob, proof: ObvStr.Str; stats: ObvStr.Str;
+	BEGIN
+		GetPar(par); i := 0; Token(par, i, list); Token(par, i, outPath);
+		IF (list = "") OR (outPath = "") OR ~ReadText(list, text) THEN ObvRun.SetStatus(2); RETURN END;
+		out := ObvStr.NewBuilder(); ObvAlethe.ResetStats; i := 0;
+		WHILE text[i] # 0X DO
+			j := i; WHILE (text[j] # 0X) & (text[j] # 0AX) DO INC(j) END;
+			line := ObvStr.Sub(text^, i, j - i);
+			IF text[j] = 0AX THEN i := j + 1 ELSE i := j END;
+			k := 0; WHILE (line[k] # 0X) & (line[k] # 09X) DO INC(k) END;
+			IF line[k] = 09X THEN
+				prob := ObvStr.Sub(line^, 0, k); proof := ObvStr.Sub(line^, k + 1, ObvStr.Len(line^) - k - 1);
+				IF ReadText(prob^, qb) & ReadText(proof^, pb) THEN
+					st := ObvAlethe.CheckText(qb^, pb^);
+					IF st = ObvAlethe.checked THEN out.Add("checked") ELSIF st = ObvAlethe.holey THEN out.Add("holey")
+					ELSIF st = ObvAlethe.rejected THEN out.Add("rejected") ELSE out.Add("unparsed")
+					END;
+					out.Char(09X); out.AddStr(ObvAlethe.detail)
+				ELSE out.Add("unreadable"); out.Char(09X)
+				END;
+				out.Char(09X); out.AddStr(proof); out.Char(0AX)
+			END
+		END;
+		stats := ObvAlethe.Stats(); i := 0;
+		WHILE stats[i] # 0X DO
+			out.Add("rule"); out.Char(09X);
+			WHILE (stats[i] # 0X) & (stats[i] # 0AX) DO out.Char(stats[i]); INC(i) END;
+			out.Char(0AX); IF stats[i] = 0AX THEN INC(i) END
+		END;
+		bytes := ObvBuf.New(); out.Encode(bytes);
+		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN ObvRun.SetStatus(2); RETURN END;
+		ObvRun.SetStatus(0)
+	END Alethe;
 
 	PROCEDURE Check*;
 		VAR par: ARRAY 8192 OF CHAR; in, outPath, tok: ARRAY 2048 OF CHAR; i, st: INTEGER; pure: BOOLEAN;
@@ -893,7 +932,10 @@ MODULE ObvCli;
 					END
 				END
 			END;
-			out.Char(","); out.Char(0AX); out.Add(' "certify": '); JsonStr(out, certifier.Summary())
+			out.Char(","); out.Char(0AX); out.Add(' "certify": '); JsonStr(out, certifier.Summary());
+			IF certifier.Agreement() # NIL THEN	(* TASK.md 14.2: CP и carcara на одних обязательствах *)
+				out.Char(","); out.Char(0AX); out.Add(' "certify_agreement": '); JsonStr(out, certifier.Agreement())
+			END
 		END;
 		out.Char(0AX); out.Add("}"); out.Char(0AX);
 		RETURN exit
@@ -915,7 +957,7 @@ MODULE ObvCli;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
 			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
 			budget, deadline, qbudget, mqbudget, wbudget, mwbudget: INTEGER; wall: BOOLEAN;
-			certify: BOOLEAN; cvc5, carcara, certDir, rare: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
+			certify: BOOLEAN; cvc5, carcara, certDir, rare, checker: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
@@ -925,7 +967,7 @@ MODULE ObvCli;
 		allowSkipped := FALSE; agentCmd := NIL; agentTimeoutMs := 60000; showReasons := FALSE; bitvecFlag := ""; bitvecWidth := 0;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); kernelCpOn := TRUE; leanCache := NIL; leanTimeoutMs := 120000;
 		certLin := FALSE; linProved := 0; linChecked := 0;
-		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; certDir := ""; rare := ""; SetDialect(FALSE);
+		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; checker := ""; certDir := ""; rare := ""; SetDialect(FALSE);
 		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
 		Token(par, i, tok);
 		WHILE tok # "" DO
@@ -970,6 +1012,7 @@ MODULE ObvCli;
 			ELSIF tok = "--certify-lin" THEN certLin := TRUE
 			ELSIF tok = "--cvc5" THEN Token(par, i, cvc5)
 			ELSIF tok = "--carcara" THEN Token(par, i, carcara)
+			ELSIF tok = "--certify-checker" THEN Token(par, i, checker)	(* TASK.md 14.2: cp, carcara, both *)
 			ELSIF tok = "--rare-file" THEN Token(par, i, rare)
 			ELSIF tok = "--certify-dir" THEN Token(par, i, certDir)
 			ELSIF tok = "--bitvec" THEN bitvecFlag := tok$; bitvecWidth := 32
@@ -994,7 +1037,13 @@ MODULE ObvCli;
 		IF safety & (pure OR (layers.len > 0) & pure) THEN ObvRun.SetStatus(2); RETURN END;
 		IF certify THEN
 			IF (cvc5 = "") OR (certDir = "") OR safety OR smt THEN ObvRun.SetStatus(2); RETURN END;
-			certifier := ObvCertify.New(cvc5, carcara, certDir, 10000); certifier.SetRare(rare)
+			certifier := ObvCertify.New(cvc5, carcara, certDir, 10000); certifier.SetRare(rare);
+			IF checker = "cp" THEN certifier.SetMode(ObvCertify.cpOnly)
+			ELSIF (checker = "carcara") OR (checker = "both") THEN
+				IF carcara = "" THEN ObvRun.SetStatus(2); RETURN END;
+				IF checker = "both" THEN certifier.SetMode(ObvCertify.both) ELSE certifier.SetMode(ObvCertify.carcaraOnly) END
+			ELSIF checker # "" THEN ObvRun.SetStatus(2); RETURN
+			END
 		END;
 		IF (bitvecWidth > 0) & (safety OR overflow) THEN
 			IF safety THEN out.Add("error: --safety models 32-bit INTEGER itself and cannot be combined with --bitvec")

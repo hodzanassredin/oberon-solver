@@ -1,0 +1,5 @@
+(set-logic ALL)
+(declare-const v_Classify_x Int)
+(assert (and (>= v_Classify_x 0) (<= v_Classify_x 1)))
+(assert (not (or (= v_Classify_x 0) (= v_Classify_x 1))))
+(check-sat)

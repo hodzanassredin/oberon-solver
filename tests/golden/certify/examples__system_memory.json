@@ -1,5 +1,6 @@
 {
  "file": "examples/system_memory.obn",
  "flags": [],
- "summary": "certify: 13 proved obligation(s); doubly confirmed (Z3 + cvc5): 13 [Alethe proof checked by carcara: 7 valid, 6 valid with trusted holes; cvc5-confirmed, unchecked: 0]; carcara rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0"
+ "summary": "certify: 13 proved obligation(s); doubly confirmed (Z3 + cvc5): 13 [Alethe proof checked in CP: 13 valid, 0 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0",
+ "agreement": "CP/carcara: checked/checked 7, checked/holey 6; same status: 7 of 13"
 }

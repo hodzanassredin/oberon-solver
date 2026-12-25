@@ -313,14 +313,36 @@ sleep 2.5
 section "certify"
 if command -v cvc5 >/dev/null 2>&1 || [ -x "$HOME/.local/bin/cvc5" ] || [ -n "${CVC5:-}" ]; then
 	while IFS=$'\t' read -r key path flags; do
-		want="$(sed -n 's/^ *"summary": \(.*\)$/\1/p' "$G/certify/$key.json")"
+		want="$(sed -n 's/^ *"summary": \(.*\)$/\1/p' "$G/certify/$key.json" | sed 's/,$//')"
 		# shellcheck disable=SC2086
 		got="$("$OBV" verify "$path" $flags --certify 2>/dev/null | sed -n 's/^ *"certify": \(.*\),\{0,1\}$/\1/p' | sed 's/,$//')"
 		[ "$got" = "$want" ] && echo "ok   certify:$key" || bad "certify:$key: $got != $want"
 	done <"$T/certify.tsv"
+	# TASK.md 14.2: доказательства проверяет CP; с carcara — таблица согласия (golden "agreement")
+	if command -v carcara >/dev/null 2>&1 || [ -x "$HOME/.local/bin/carcara" ] || [ -n "${CARCARA:-}" ]; then
+		while IFS=$'\t' read -r key path flags; do
+			want="$(sed -n 's/^ *"agreement": \(.*\)$/\1/p' "$G/certify/$key.json")"
+			[ -n "$want" ] || continue
+			# shellcheck disable=SC2086
+			got="$("$OBV" verify "$path" $flags --certify --certify-checker=both 2>/dev/null | sed -n 's/^ *"certify_agreement": \(.*\)$/\1/p')"
+			[ "$got" = "$want" ] && echo "ok   certify-agreement:$key" || bad "certify-agreement:$key: $got != $want"
+		done <"$T/certify.tsv"
+	else
+		echo "SKIP certify-agreement: carcara is not installed"
+	fi
+	want="$(sed -n 's/^ *"summary": \(.*\)$/\1/p' "$G/certify/examples__loop.json" | sed 's/,$//')"
+	got="$("$OBV" verify examples/loop.obn --certify --certify-checker=cp 2>/dev/null | sed -n 's/^ *"certify": \(.*\),\{0,1\}$/\1/p' | sed 's/,$//')"
+	[ "$got" = "$want" ] && echo "ok   certify: --certify-checker=cp" || bad "certify: --certify-checker=cp: $got != $want"
 else
 	echo "SKIP certify: cvc5 is not installed"
 fi
+
+# --- TASK.md 14.2: проверка Alethe на CP на сохранённых доказательствах (cvc5 не нужен) ---
+section "alethe"
+( cd "$G/alethe" && args=""; for a in *.alethe; do args="$args ${a%.alethe}.smt2 $a"; done
+  # shellcheck disable=SC2086
+  "$OBV" alethe $args | sed "s|$PWD/||" | LC_ALL=C sort ) >"$T/alethe.txt"
+cmp -s "$G/alethe/expected.txt" "$T/alethe.txt" && echo "ok   alethe: saved proofs (valid, holey, forged)" || bad "alethe: bin/obv alethe tests/golden/alethe differs"
 
 # --- lean (TASK.md 10.1, ADR 0013): леммы ядром Lean 4 ------------------------------
 section "lean"

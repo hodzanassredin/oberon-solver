@@ -668,6 +668,17 @@ Oberon-07 + ASSERT/комментарии
           резолюции, равенства (EUF/конгруэнция), арифметики (`la_generic` = Фаркаш из 14.1),
           кванторов (`forall_inst`), переписывания RARE по списку правил cvc5. Шаги `hole`/
           `trust` — статус `holey`, не `checked`. Сравнение с carcara на корпусе (те же вердикты).
+          **Сделано:** `ObvAlethe` (TCB): разбор Alethe, области подвыводов, допущения = утверждения
+          запроса, проверщики — пропозициональный (DPLL/Цейтин: резолюция и булевы правила),
+          Фаркаш 14.1 (la_*, poly_simp_rel, арифметические RARE, аксиомы div/mod), многочлены,
+          evaluate, EUF (refl/symm/trans/cong/eq_*), forall_inst/qnt_join/qnt_rm_unused/bind/
+          subproof, шаблоны RARE; дыры cvc5 принимаются, только если CP сам проверил заключение.
+          `--certify` проверяет на CP (`--certify-checker=cp|carcara|both`, по умолчанию оба при
+          установленном carcara: JSON `certify_agreement`), `bin/obv alethe` — сохранённые
+          доказательства. Корпус gate: 2439 из 2503 проверенных доказательств cvc5 `checked` на CP
+          (carcara — 1514), 0 `rejected`; дыры — arith-mod-over-mod, sko_forall, TRUST_THEORY_REWRITE,
+          abs (`scripts/alethe_coverage.sh --all`, TCB.md). Дальше: arith-mod-over-mod, сколемизация,
+          длинная арифметика в evaluate.
     14.3. **Свои сертификаты для частых форм:** обязательства границ/NIL/переполнения в `--safety`
           часто закрываются одной линейной цепочкой — сертификат строит сам верификатор
           (без cvc5), проверяет 14.1. Цель — основная масса обязательств sweep без внешнего доверия.

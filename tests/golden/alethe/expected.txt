@@ -1,0 +1,58 @@
+checked	CP: valid (13 steps)	examples__system_memory_q00001.alethe
+checked	CP: valid (250 steps)	rattle__adler32_q00002.alethe
+checked	CP: valid (252 steps)	pure__bounded_buffer_q00013.alethe
+checked	CP: valid (30 steps)	examples__control_flow_q00001.alethe
+checked	CP: valid (74 steps)	examples__ring_invariant_q00022.alethe
+holey	CP: valid with 1 unchecked step(s), first: assumption a0 is not an assertion of the query	forged_query.alethe
+holey	CP: valid with 2 unchecked step(s), first: hole "TRUST_THEORY_REWRITE" at t8	trust_holey.alethe
+holey	CP: valid with 2 unchecked step(s), first: refl at t4.t0	sko_holey.alethe
+rejected	step t1 (rare_rewrite array-read-over-write) does not follow	forged_rare.alethe
+rejected	step t7 (evaluate) does not follow	forged_evaluate.alethe
+rule	and	25	25	0	0
+rule	and_neg	3	3	0	0
+rule	and_pos	6	6	0	0
+rule	assume	22	21	1	0
+rule	bind	6	5	1	0
+rule	comp_simplify	3	3	0	0
+rule	cong	131	131	0	0
+rule	contraction	12	12	0	0
+rule	equiv1	4	4	0	0
+rule	equiv_pos1	2	2	0	0
+rule	equiv_pos2	38	38	0	0
+rule	equiv_simplify	1	1	0	0
+rule	evaluate	36	35	0	1
+rule	false	2	2	0	0
+rule	forall_inst	2	2	0	0
+rule	hole "ABSORB"	1	1	0	0
+rule	hole "ARITH_REDUCTION"	3	3	0	0
+rule	hole "TRUST_THEORY_REWRITE"	2	0	2	0
+rule	implies	5	5	0	0
+rule	implies_neg1	5	5	0	0
+rule	implies_neg2	5	5	0	0
+rule	implies_simplify	2	2	0	0
+rule	la_disequality	2	2	0	0
+rule	la_generic	2	2	0	0
+rule	la_mult_neg	2	2	0	0
+rule	not_and	6	6	0	0
+rule	not_or	2	2	0	0
+rule	or	9	9	0	0
+rule	or_neg	11	11	0	0
+rule	poly_simp	41	41	0	0
+rule	poly_simp_rel	15	15	0	0
+rule	rare_rewrite arith-elim-gt	4	4	0	0
+rule	rare_rewrite arith-elim-leq	5	5	0	0
+rule	rare_rewrite arith-elim-lt	11	11	0	0
+rule	rare_rewrite arith-geq-tighten	3	3	0	0
+rule	rare_rewrite arith-int-mod-total	9	9	0	0
+rule	rare_rewrite arith-leq-norm	7	7	0	0
+rule	rare_rewrite array-read-over-write	4	3	0	1
+rule	rare_rewrite bool-double-not-elim	9	9	0	0
+rule	rare_rewrite bool-impl-true2	1	1	0	0
+rule	rare_rewrite eq-refl	3	3	0	0
+rule	rare_rewrite ite-true-cond	2	2	0	0
+rule	refl	66	65	1	0
+rule	reordering	9	9	0	0
+rule	resolution	85	85	0	0
+rule	subproof	5	5	0	0
+rule	symm	12	12	0	0
+rule	trans	91	91	0	0

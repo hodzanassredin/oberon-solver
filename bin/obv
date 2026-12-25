@@ -18,7 +18,7 @@
 #       [--unfold-depth K]                         # контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до K (4; 0 — выкл.)
 #       [--qi-trace DIR [--qi-match S]]            # кванторы (TASK.md 13.7, docs/qi_profile.md): запросы обязательств Mod.Proc.L<строка> с S —
 #                                                  # отдельный прогон z3 trace/smt.qi.profile/-st в DIR; сводка — scripts/qi_profile.sh
-#       [--bitvec[=W]] [--certify [--certify-out DIR]] [--certify-lin] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
+#       [--bitvec[=W]] [--certify [--certify-out DIR] [--certify-checker=cp|carcara|both]] [--certify-lin] [--agent-cmd CMD] [--agent-timeout-ms N] [--reasons]
 #       [--no-lean] [--no-kernel-cp] [--lean-cache F] [--lean-timeout-ms N]   # леммы (lemma:) — ядро Lean 4 (TASK.md 10.1, ADR 0013)
 #       (--no-kernel-cp: леммы без ядра CP ObvLemmaKernel, TASK.md 14.4)
 #       [--dump-ivl] [--no-ivl]                    # TASK.md 13.6: программы IVL процедур без решателя; прежний путь допущений (сверка)
@@ -141,7 +141,7 @@ case "$cmd" in
 		[ $# -ge 1 ] || { echo "obv: verify: нужен файл" >&2; exit 2; }
 		file="$1"; shift
 		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
-		flags=""; certify=""; certout=""; certtmp=""; dialect=""; pre=""; srcstubs=""
+		flags=""; certify=""; checker=""; certout=""; certtmp=""; dialect=""; pre=""; srcstubs=""
 		case "$file" in *.cp|*.CP) dialect=cp;; esac
 		agentf="$(mktemp "${TMPDIR:-/tmp}/obv-agent.XXXXXX")"
 		while [ $# -gt 0 ]; do
@@ -160,6 +160,10 @@ case "$cmd" in
 				--bitvec|--bitvec=*)
 					echo "warning: proof pipeline disabled in --bitvec mode" >&2; flags="$flags $1"; shift;;
 				--certify) certify=1; shift;;
+				--certify-checker=*) checker="${1#--certify-checker=}"; shift;;
+				--certify-checker)
+					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
+					checker="$2"; shift 2;;
 				--certify-out)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					certout="$2"; shift 2;;
@@ -205,13 +209,20 @@ case "$cmd" in
 			[ -n "$cvc5" ] || { echo "error: --certify: cvc5 not found (PATH, \$CVC5 or ~/.local/bin/cvc5)" >&2; exit 2; }
 			carcara="${CARCARA:-}"; [ -n "$carcara" ] && [ -x "$carcara" ] || carcara="$(command -v carcara 2>/dev/null || true)"
 			[ -n "$carcara" ] || { [ -x "$HOME/.local/bin/carcara" ] && carcara="$HOME/.local/bin/carcara"; }
-			[ -n "$carcara" ] || echo "warning: carcara not found; cvc5 proofs are reported as unchecked" >&2
+			# TASK.md 14.2: доказательства проверяет CP (ObvAlethe); carcara — для сверки (по умолчанию оба, если он есть)
+			case "$checker" in
+				'') ;;
+				cp) carcara="";;
+				carcara|both) [ -n "$carcara" ] || { echo "error: --certify-checker=$checker: carcara not found (PATH, \$CARCARA or ~/.local/bin/carcara)" >&2; exit 2; };;
+				*) echo "obv: verify: --certify-checker: cp, carcara или both" >&2; exit 2;;
+			esac
 			if [ -n "$certout" ]; then
 				mkdir -p "$certout" || exit 2
 				case "$certout" in /*) certdir="$certout";; *) certdir="$(pwd)/$certout";; esac
 			else certtmp="$(mktemp -d "${TMPDIR:-/tmp}/oberon-certify-XXXXXX")"; certdir="$certtmp"
 			fi
 			flags="$flags --certify --cvc5 $cvc5 --certify-dir $certdir"
+			[ -z "$checker" ] || flags="$flags --certify-checker $checker"
 			[ -z "$carcara" ] || flags="$flags --carcara $carcara"
 			# правила RARE cvc5 для carcara (TASK.md 10.6): $OBV_RARE, иначе certify/cvc5-<версия>.rare; OBV_RARE=none — выключить
 			rare="${OBV_RARE:-}"
@@ -296,6 +307,22 @@ case "$cmd" in
 		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
 		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
 		cat "$errf" >&2; cat "$res"
+		exit "$rc";;
+	alethe)
+		# TASK.md 14.2: bin/obv alethe ЗАПРОС.smt2 ДОКАЗАТЕЛЬСТВО.alethe [...] — проверка Alethe на CP (ObvCli.Alethe)
+		[ $# -ge 2 ] && [ $(($# % 2)) -eq 0 ] || { echo "obv: alethe: нужны пары ЗАПРОС ДОКАЗАТЕЛЬСТВО" >&2; exit 2; }
+		lst="$(mktemp "${TMPDIR:-/tmp}/obv-alethe.XXXXXX")"; res="$(mktemp "${TMPDIR:-/tmp}/obv-alethe.XXXXXX")"
+		trap 'rm -f "$out" "$lst" "$res"' EXIT
+		while [ $# -gt 0 ]; do
+			case "$1" in /*) a="$1";; *) a="$(pwd)/$1";; esac
+			case "$2" in /*) b="$2";; *) b="$(pwd)/$2";; esac
+			printf '%s\t%s\n' "$a" "$b" >>"$lst"; shift 2
+		done
+		printf 'ObvCli.Alethe %s %s\nObvRun.Exit\n' "$lst" "$res" | bb >/dev/null
+		rc=$?
+		n="$(sed -n 's/^obv: exit \([0-9][0-9]*\)$/\1/p' "$out" | tail -1)"
+		if [ -z "$n" ]; then cat "$out" >&2; echo "obv: команда не завершилась (трап или ошибка), код 70" >&2; exit 70; fi
+		cat "$res"
 		exit "$rc";;
 	test)
 		printf 'Obv_devMain.Load\nUnitRunner.Run Obv quit\n' | bb

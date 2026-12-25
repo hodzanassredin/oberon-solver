@@ -1,0 +1,6 @@
+(set-logic ALL)
+(declare-const v_Pop_r_count Int)
+(declare-const v_Pop_r_head Int)
+(assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16))))
+(assert (not (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
+(check-sat)

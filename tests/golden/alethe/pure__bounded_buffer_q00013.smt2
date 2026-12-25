@@ -1,0 +1,6 @@
+(set-logic ALL)
+(declare-const v_Push_b_cap Int)
+(declare-const v_Push_b_len Int)
+(assert (and (< v_Push_b_len v_Push_b_cap) (and (and (>= v_Push_b_len 0) (<= v_Push_b_len v_Push_b_cap)) (<= v_Push_b_cap 16))))
+(assert (not (and (>= v_Push_b_len 0) (< v_Push_b_len 16))))
+(check-sat)
