@@ -1259,6 +1259,22 @@ MODULE ObvSema;
 			IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn))	(* память SYSTEM, переменные под SYSTEM.ADR (ADR 0012 п. 39) *)
 		END NoteCallback;
 
+		PROCEDURE CallRooted (e: A.Expr): BOOLEAN;
+		(* CP: f()[i], f().x, f()^ — переменная в куче за указателем-результатом вызова (CtlC.VarRefInt(par[1])[0]) *)
+			VAR sel: BOOLEAN;
+		BEGIN
+			sel := FALSE;
+			LOOP
+				IF e IS A.Field THEN e := e(A.Field).base
+				ELSIF e IS A.Index THEN e := e(A.Index).base
+				ELSIF e IS A.Deref THEN e := e(A.Deref).base
+				ELSE EXIT
+				END;
+				sel := TRUE
+			END;
+			RETURN C.cpDialect & sel & (e IS A.CallExpr)
+		END CallRooted;
+
 		PROCEDURE ArgType (pn: Str; actual: A.Expr): T.Type;
 		(* статический тип фактического параметра-обозначения; ошибка разбора типа — NIL *)
 			VAR saved: ObvErrors.Error; at: T.Type;
@@ -1305,7 +1321,9 @@ MODULE ObvSema;
 				formal := pt.params.Get(q)(T.Param); actual := ImplicitDeref(pn, formal, args, q);
 				IF formal.byVar THEN
 					IF RootIdent(actual) = NIL THEN
-						IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
+						IF CallRooted(actual) THEN C.Incl(directHeap, pn)	(* ObvVc: процедура пропускается с причиной *)
+						ELSIF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col)
+						END;
 						IF ~Ok() THEN RETURN END
 					ELSE NoteWrite(pn, actual); IF ~Ok() THEN RETURN END
 					END
@@ -1359,8 +1377,11 @@ MODULE ObvSema;
 				IF formal.byVar & (RootIdent(actual) = NIL) & (callee.isImported OR (SysVarArg(actual, inner) >= 2)
 					OR (SysVarArg(actual, inner) = 1) & NilVarOk(callee)) THEN
 					(* своя процедура: VAL(T, d)/THISRECORD — временная переменная, ObvVc.SysTemps (ADR 0012 п. 41) *)
-					IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
+					IF CallRooted(actual) THEN C.Incl(directHeap, pn)	(* ObvVc: процедура пропускается с причиной *)
+					ELSIF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col)
+					END;
 					IF ~Ok() THEN RETURN END
+				ELSIF formal.byVar & (RootIdent(actual) = NIL) & CallRooted(actual) THEN C.Incl(directHeap, pn)
 				ELSIF formal.byVar THEN
 					root := RootIdent(actual);
 					IF root = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;

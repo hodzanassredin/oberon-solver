@@ -561,6 +561,9 @@ ADR 0011 ограничил `--dialect cp` пересечением с Oberon-07
       (`ObvSemCore.OpenCarrier`), а с ней и карта кучи `$len/$data` — присваивание и передача между ними, псевдонимы
       видны (`Std/Pictures` `Prepare(len, data: POINTER TO ARRAY OF BYTE)` ← поле анонимного типа). Указатели на
       массивы фиксированной длины анонимных типов — разные типы, как в отчёте.
+    - VAR-аргумент за указателем-результатом вызова (`f()[i]`, `f().x`: `CtlC.VarRefInt(par[1])[0]` в обработчиках
+      событий `Ctl/Mod/*9`) — запись в куче для рамки (`ObvSema.CallRooted`); процедура пропускается в `ObvVc` с причиной,
+      а не весь модуль (было: ошибка семантики модуля — Excel9, Word9, Outlook9, Office, MSForms, VBIDE, ADODB).
     Гейт: `tests/cp_argcompat/ArgCompat.cp` (+`stubs/ArgLib.def`).
 
 ## Следствия

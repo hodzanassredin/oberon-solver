@@ -2,7 +2,8 @@ MODULE ArgCompat;
 (* Совместимость параметров CP (Language Report, Appendix A; docs/findings/sweep_2026-12-25.md, «argument type»):
 	строка GUID -> COM.GUID; строка -> параметр-значение ARRAY n OF CHAR (LEN(s) < n); неявное разыменование указателя
 	на месте параметра-записи и параметра-массива (8.1); массив и строковая константа -> POINTER TO ARRAY (неявный адрес,
-	привязки C); равные типы POINTER TO ARRAY OF E (общая карта кучи). *Ok — доказаны, *Bad — нет, Skip* — пропущены *)
+	привязки C); равные типы POINTER TO ARRAY OF E (общая карта кучи). VAR-аргумент f()[i] (элемент за указателем-
+	результатом, CtlC.VarRefInt(par[1])[0]) — пропуск одной процедуры, не ошибка модуля. *Ok — доказаны, *Bad — нет, Skip* — пропущены *)
 	IMPORT Lib := ArgLib;
 
 	TYPE
@@ -104,5 +105,10 @@ MODULE ArgCompat;
 			ASSERT(b[0] = 7)
 		END
 	END PtrAliasBad;
+
+	PROCEDURE SkipCallVar* ();
+	BEGIN
+		Lib.SetByte(Lib.Ref()[0])
+	END SkipCallVar;
 
 END ArgCompat.
