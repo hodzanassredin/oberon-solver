@@ -857,16 +857,16 @@ echo "done"
 # CP и o7, сломанные двойники дают FAIL, ошибки описания — код 2
 section "state-machines"
 SM=tests/statemachine
-for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn; do
+for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp SmToken.cp SmQueue.cp; do
+for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
 smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmToken.obn 1
-smfail SmQueueBad.cp 3; smfail SmQueue.obn 1
+smfail SmQueueBad.cp 3; smfail SmQueue.obn 1; smfail SmDialogBad.cp 3; smfail SmDialog.obn 1
 grep -A3 '"status": "failed"' "$T/sm-SmTokenBad.cp.json" | grep -qF '"label": "global invariant #1 (exit of Dup)"' || bad "state-machines: SmTokenBad: Dup not FAIL"
 grep -A3 '"status": "failed"' "$T/sm-SmQueueBad.cp.json" | grep -qF '"label": "machine: refines init"' || bad "state-machines: SmQueueBad: refines init not FAIL"
 for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.SystemState" "SmBadState:no state ajar in the machine"; do

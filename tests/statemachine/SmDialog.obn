@@ -1,0 +1,51 @@
+MODULE SmDialog;
+(* Dialog in Oberon-07 (TASK.md 16.2): the request-response protocol of SmDialog.cp. Twice sends Req without
+   waiting for the answer: FAIL "precondition #2 of Ask"; the rest is proved. *)
+IMPORT Formal;
+CONST idle = 0; wait = 1;
+TYPE
+  Client* = POINTER TO RECORD st: INTEGER END;
+  Server* = POINTER TO RECORD st: INTEGER END;
+
+PROCEDURE Ask*(c: Client);
+BEGIN
+  IF Formal.check THEN Formal.Requires(c # NIL); Formal.Send(c.st, "Req") END;
+  c.st := wait
+END Ask;
+
+PROCEDURE Accept*(s: Server);
+BEGIN
+  IF Formal.check THEN Formal.Requires(s # NIL); Formal.Recv(s.st, "Req") END;
+  s.st := wait
+END Accept;
+
+PROCEDURE Reply*(s: Server);
+BEGIN
+  IF Formal.check THEN Formal.Requires(s # NIL); Formal.Send(s.st, "Resp") END;
+  s.st := idle
+END Reply;
+
+PROCEDURE Answer*(c: Client);
+BEGIN
+  IF Formal.check THEN Formal.Requires(c # NIL); Formal.Recv(c.st, "Resp") END;
+  c.st := idle
+END Answer;
+
+PROCEDURE Session*(c: Client; s: Server);
+BEGIN
+  IF Formal.check THEN Formal.Requires((c # NIL) & (s # NIL)); Formal.In(c.st, "idle"); Formal.In(s.st, "idle") END;
+  Ask(c); Accept(s); Reply(s); Answer(c)
+END Session;
+
+PROCEDURE Twice*(c: Client);
+BEGIN
+  IF Formal.check THEN Formal.Requires(c # NIL); Formal.In(c.st, "idle") END;
+  Ask(c); Ask(c)
+END Twice;
+
+BEGIN
+  IF Formal.check THEN
+    Formal.States("Chan", "idle wait");
+    Formal.Transition("Chan", "idle -> wait : Req; wait -> idle : Resp | Busy; wait -> wait : Retry")
+  END
+END SmDialog.

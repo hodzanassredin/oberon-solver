@@ -1,0 +1,151 @@
+{
+ "file": "tests/statemachine/SmDialogBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 23,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 22,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 28,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 34,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 34,
+   "col": 15,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 33,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 39,
+   "col": 8,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 39,
+   "col": 21,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Busy",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Busy",
+   "status": "failed",
+   "line": 45,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 52,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 51,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 59,
+   "col": 3,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 59,
+   "col": 3,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 59,
+   "col": 14,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "failed",
+   "line": 59,
+   "col": 14,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Rogue",
+   "status": "proved",
+   "line": 65,
+   "col": 3,
+   "label": "precondition #1 of Reply"
+  },
+  {
+   "proc": "Rogue",
+   "status": "failed",
+   "line": 65,
+   "col": 3,
+   "label": "precondition #2 of Reply"
+  }
+ ],
+ "errors": []
+}
+1

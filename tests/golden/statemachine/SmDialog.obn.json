@@ -1,0 +1,149 @@
+{
+ "file": "tests/statemachine/SmDialog.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 13,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 12,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 18,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 24,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 31,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 30,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 3,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 3,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 11,
+   "label": "precondition #1 of Accept"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 11,
+   "label": "precondition #2 of Accept"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 22,
+   "label": "precondition #1 of Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 22,
+   "label": "precondition #2 of Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 32,
+   "label": "precondition #1 of Answer"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 37,
+   "col": 32,
+   "label": "precondition #2 of Answer"
+  },
+  {
+   "proc": "Twice",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Twice",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Twice",
+   "status": "proved",
+   "line": 43,
+   "col": 11,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Twice",
+   "status": "failed",
+   "line": 43,
+   "col": 11,
+   "label": "precondition #2 of Ask"
+  }
+ ],
+ "errors": []
+}
+1
