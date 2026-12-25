@@ -5,9 +5,9 @@
 #   bin/obv [--z3=PATH] test                       # Unit-тесты Obv_dev (UnitRunner.Run Obv)
 #   bin/obv [--z3=PATH] z3                         # дымовой (check-sat) через ObvProc
 #   bin/obv print FILE                             # разбор и печать FILE (ObvCli.Print, M2)
-#   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure] [--dialect o7|cp]
+#   bin/obv check FILE [--stubs DIR]... [--annotations PATH]... [--pure] [--internal-format] [--dialect o7|cp]
 #                                                  # семантика и печать (ObvCli.Check, M3)
-#   bin/obv verify FILE [--check-overflow] [--pure] [--dialect o7|cp] [--stubs DIR]... [--src-root DIR]... [--annotations F]... [--smt]
+#   bin/obv verify FILE [--check-overflow] [--pure] [--internal-format] [--dialect o7|cp] [--stubs DIR]... [--src-root DIR]... [--annotations F]... [--smt]
 #       --src-root DIR: заглушки импортов FILE генерируются из исходников DIR (ObvStubGen, с контрактами (*@ *) и ASSERT)
 #       в .work/srcstubs/ перед проверкой; ручные --stubs приоритетнее (слияние, ADR 0012 п. 40, п. 58)
 #       [--allow-skipped] [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
@@ -118,7 +118,7 @@ case "$cmd" in
 		case "$file" in *.cp|*.CP) dialect=cp;; esac
 		while [ $# -gt 0 ]; do
 			case "$1" in
-				--pure) flags="$flags --pure"; shift;;
+				--pure|--internal-format) flags="$flags $1"; shift;;
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: check: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
 				--stubs|--annotations)
@@ -151,7 +151,7 @@ case "$cmd" in
 			case "$1" in
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
-				--check-overflow|--smt|--dump-ivl|--no-ivl|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin) flags="$flags $1"; shift;;
+				--check-overflow|--smt|--dump-ivl|--no-ivl|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--internal-format) flags="$flags $1"; shift;;
 				--lean-cache)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

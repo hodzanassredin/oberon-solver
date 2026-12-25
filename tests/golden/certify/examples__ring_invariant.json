@@ -1,6 +1,6 @@
 {
  "file": "examples/ring_invariant.obn",
  "flags": [],
- "summary": "certify: 30 proved obligation(s); doubly confirmed (Z3 + cvc5): 30 [Alethe proof checked in CP: 30 valid, 0 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0",
- "agreement": "CP/carcara: checked/checked 22, checked/holey 8; same status: 22 of 30"
+ "summary": "certify: 30 proved obligation(s); doubly confirmed (Z3 + cvc5): 29 [Alethe proof checked in CP: 29 valid, 0 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 1",
+ "agreement": "CP/carcara: checked/checked 22, checked/holey 7; same status: 22 of 29"
 }

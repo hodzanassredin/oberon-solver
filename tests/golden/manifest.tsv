@@ -124,7 +124,7 @@ sema	rattle__huffman_bad	examples/rattle/huffman_bad.obn
 sema	rattle__inflate	examples/rattle/inflate.obn	
 sema	rattle__inflate_bad	examples/rattle/inflate_bad.obn	
 sema	bad__after_end	tests/parse_bad/after_end.obn	
-sema	bad__annotation_repr	tests/parse_bad/annotation_repr.obn	
+sema	bad__annotation_repr	tests/parse_bad/annotation_repr.obn	--internal-format
 sema	bad__anon_array_param	tests/parse_bad/anon_array_param.obn	
 sema	bad__anon_record_param	tests/parse_bad/anon_record_param.obn	
 sema	bad__assert_two_args	tests/parse_bad/assert_two_args.obn	
@@ -138,14 +138,14 @@ sema	bad__early_return	tests/parse_bad/early_return.obn
 sema	bad__end_name_mismatch	tests/parse_bad/end_name_mismatch.obn	
 sema	bad__expected_expression	tests/parse_bad/expected_expression.obn	
 sema	bad__expected_type	tests/parse_bad/expected_type.obn	
-sema	bad__for_annotation	tests/parse_bad/for_annotation.obn	
+sema	bad__for_annotation	tests/parse_bad/for_annotation.obn	--internal-format
 sema	bad__function_without_return	tests/parse_bad/function_without_return.obn	
 sema	bad__implication_in_code	tests/parse_bad/implication_in_code.obn	
 sema	bad__import_in_proc	tests/parse_bad/import_in_proc.obn	
-sema	bad__loop_bad_clause	tests/parse_bad/loop_bad_clause.obn	
-sema	bad__loop_bad_expr	tests/parse_bad/loop_bad_expr.obn	
-sema	bad__loop_empty_clause	tests/parse_bad/loop_empty_clause.obn	
-sema	bad__loop_two_decreases	tests/parse_bad/loop_two_decreases.obn	
+sema	bad__loop_bad_clause	tests/parse_bad/loop_bad_clause.obn	--internal-format
+sema	bad__loop_bad_expr	tests/parse_bad/loop_bad_expr.obn	--internal-format
+sema	bad__loop_empty_clause	tests/parse_bad/loop_empty_clause.obn	--internal-format
+sema	bad__loop_two_decreases	tests/parse_bad/loop_two_decreases.obn	--internal-format
 sema	bad__missing_semicolon	tests/parse_bad/missing_semicolon.obn	
 sema	bad__module_decl_token	tests/parse_bad/module_decl_token.obn	
 sema	bad__module_end_mismatch	tests/parse_bad/module_end_mismatch.obn	
@@ -157,75 +157,75 @@ sema	bad__record_field	tests/parse_bad/record_field.obn
 sema	bad__return_in_proper	tests/parse_bad/return_in_proper.obn	
 sema	bad__set_lit_print	tests/parse_bad/set_lit_print.obn	
 sema	bad__stmt_no_separator	tests/parse_bad/stmt_no_separator.obn	
-sema	bad__stray_annotation	tests/parse_bad/stray_annotation.obn	
-sema	bad__tag_with_number	tests/parse_bad/tag_with_number.obn	
+sema	bad__stray_annotation	tests/parse_bad/stray_annotation.obn	--internal-format
+sema	bad__tag_with_number	tests/parse_bad/tag_with_number.obn	--internal-format
 sema	bad__type_bound	tests/parse_bad/type_bound.obn	
-sema	bad__unknown_tag	tests/parse_bad/unknown_tag.obn	
-sema	bad__unterminated_annotation	tests/parse_bad/unterminated_annotation.obn	
+sema	bad__unknown_tag	tests/parse_bad/unknown_tag.obn	--internal-format
+sema	bad__unterminated_annotation	tests/parse_bad/unterminated_annotation.obn	--internal-format
 sema	bad__unterminated_comment	tests/parse_bad/unterminated_comment.obn	
 sema	bad__unterminated_string	tests/parse_bad/unterminated_string.obn	
 sema	bad__with_stmt	tests/parse_bad/with_stmt.obn	
-sema	sema__annotation_no_keyword	tests/sema_bad/annotation_no_keyword.obn	
+sema	sema__annotation_no_keyword	tests/sema_bad/annotation_no_keyword.obn	--internal-format
 sema	sema__arg_count	tests/sema_bad/arg_count.obn	
 sema	sema__array_negative	tests/sema_bad/array_negative.obn	
-sema	sema__assert_tagged_loop_invariant	tests/sema_bad/assert_tagged_loop_invariant.obn	
+sema	sema__assert_tagged_loop_invariant	tests/sema_bad/assert_tagged_loop_invariant.obn	--internal-format
 sema	sema__base_not_record	tests/sema_bad/base_not_record.obn	
-sema	sema__call_invariant_through_field	tests/sema_bad/call_invariant_through_field.obn	
+sema	sema__call_invariant_through_field	tests/sema_bad/call_invariant_through_field.obn	--internal-format
 sema	sema__const_call	tests/sema_bad/const_call.obn	
 sema	sema__const_chr_range	tests/sema_bad/const_chr_range.obn	
 sema	sema__const_compare_kinds	tests/sema_bad/const_compare_kinds.obn	
 sema	sema__const_div_zero	tests/sema_bad/const_div_zero.obn	
 sema	sema__const_set_range	tests/sema_bad/const_set_range.obn	
 sema	sema__const_unknown	tests/sema_bad/const_unknown.obn	
-sema	sema__definition_module_interface_pass	tests/sema_bad/definition_module_interface_pass.obn	
+sema	sema__definition_module_interface_pass	tests/sema_bad/definition_module_interface_pass.obn	--internal-format
 sema	sema__duplicate_decl	tests/sema_bad/duplicate_decl.obn	
 sema	sema__duplicate_field	tests/sema_bad/duplicate_field.obn	
 sema	sema__duplicate_param	tests/sema_bad/duplicate_param.obn	
 sema	sema__field_x_already_inherited	tests/sema_bad/field_x_already_inherited.obn	
-sema	sema__ghost_bad_link	tests/sema_bad/ghost_bad_link.obn	
-sema	sema__ghost_used_by_code	tests/sema_bad/ghost_used_by_code.obn	
-sema	sema__helper_must_have_requires	tests/sema_bad/helper_must_have_requires.obn	
+sema	sema__ghost_bad_link	tests/sema_bad/ghost_bad_link.obn	--internal-format
+sema	sema__ghost_used_by_code	tests/sema_bad/ghost_used_by_code.obn	--internal-format
+sema	sema__helper_must_have_requires	tests/sema_bad/helper_must_have_requires.obn	--internal-format
 sema	sema__helper_must_terminate_its	tests/sema_bad/helper_must_terminate_its.obn	
-sema	sema__helper_pure_assigns_something	tests/sema_bad/helper_pure_assigns_something.obn	
-sema	sema__helper_pure_calls_which	tests/sema_bad/helper_pure_calls_which.obn	
+sema	sema__helper_pure_assigns_something	tests/sema_bad/helper_pure_assigns_something.obn	--internal-format
+sema	sema__helper_pure_calls_which	tests/sema_bad/helper_pure_calls_which.obn	--internal-format
 sema	sema__helper_pure_reads_g	tests/sema_bad/helper_pure_reads_g.obn	
-sema	sema__helper_pure_uses_system	tests/sema_bad/helper_pure_uses_system.obn	
-sema	sema__helper_pure_var_parameter	tests/sema_bad/helper_pure_var_parameter.obn	
-sema	sema__helper_recursive_directly_or	tests/sema_bad/helper_recursive_directly_or.obn	
-sema	sema__invariant_annotation_on_only	tests/sema_bad/invariant_annotation_on_only.obn	
-sema	sema__invariant_procedure_nope_type	tests/sema_bad/invariant_procedure_nope_type.obn	
-sema	sema__invariant_procedure_rinv_must	tests/sema_bad/invariant_procedure_rinv_must.obn	
-sema	sema__invariant_procedure_rinv_must_2	tests/sema_bad/invariant_procedure_rinv_must_2.obn	
-sema	sema__invariant_two_links	tests/sema_bad/invariant_two_links.obn	
-sema	sema__local_in_requires	tests/sema_bad/local_in_requires.obn	
+sema	sema__helper_pure_uses_system	tests/sema_bad/helper_pure_uses_system.obn	--internal-format
+sema	sema__helper_pure_var_parameter	tests/sema_bad/helper_pure_var_parameter.obn	--internal-format
+sema	sema__helper_recursive_directly_or	tests/sema_bad/helper_recursive_directly_or.obn	--internal-format
+sema	sema__invariant_annotation_on_only	tests/sema_bad/invariant_annotation_on_only.obn	--internal-format
+sema	sema__invariant_procedure_nope_type	tests/sema_bad/invariant_procedure_nope_type.obn	--internal-format
+sema	sema__invariant_procedure_rinv_must	tests/sema_bad/invariant_procedure_rinv_must.obn	--internal-format
+sema	sema__invariant_procedure_rinv_must_2	tests/sema_bad/invariant_procedure_rinv_must_2.obn	--internal-format
+sema	sema__invariant_two_links	tests/sema_bad/invariant_two_links.obn	--internal-format
+sema	sema__local_in_requires	tests/sema_bad/local_in_requires.obn	--internal-format
 sema	sema__local_shadow	tests/sema_bad/local_shadow.obn	
 sema	sema__nested_unsupported_parent	tests/sema_bad/nested_unsupported_parent.obn	
-sema	sema__object_invariant_pointer_record	tests/sema_bad/object_invariant_pointer_record.obn	
-sema	sema__old_allowed_requires	tests/sema_bad/old_allowed_requires.obn	
+sema	sema__object_invariant_pointer_record	tests/sema_bad/object_invariant_pointer_record.obn	--internal-format
+sema	sema__old_allowed_requires	tests/sema_bad/old_allowed_requires.obn	--internal-format
 sema	sema__open_array_var	tests/sema_bad/open_array_var.obn	
 sema	sema__pointer_to_int	tests/sema_bad/pointer_to_int.obn	
 sema	sema__procvar_args	tests/sema_bad/procvar_args.obn	
 sema	sema__proper_in_expr	tests/sema_bad/proper_in_expr.obn	
-sema	sema__quant_body_not_bool	tests/sema_bad/quant_body_not_bool.obn	
-sema	sema__quantifier_variable_collides_with	tests/sema_bad/quantifier_variable_collides_with.obn	
-sema	sema__reach_expects_x_y	tests/sema_bad/reach_expects_x_y.obn	
-sema	sema__recursive_specification_function_supported	tests/sema_bad/recursive_specification_function_supported.obn	
-sema	sema__result_allowed_ensures	tests/sema_bad/result_allowed_ensures.obn	
+sema	sema__quant_body_not_bool	tests/sema_bad/quant_body_not_bool.obn	--internal-format
+sema	sema__quantifier_variable_collides_with	tests/sema_bad/quantifier_variable_collides_with.obn	--internal-format
+sema	sema__reach_expects_x_y	tests/sema_bad/reach_expects_x_y.obn	--internal-format
+sema	sema__recursive_specification_function_supported	tests/sema_bad/recursive_specification_function_supported.obn	--internal-format
+sema	sema__result_allowed_ensures	tests/sema_bad/result_allowed_ensures.obn	--internal-format
 sema	sema__shadow_predeclared	tests/sema_bad/shadow_predeclared.obn	
-sema	sema__spec_arg_type	tests/sema_bad/spec_arg_type.obn	
-sema	sema__specification_function_collides_with	tests/sema_bad/specification_function_collides_with.obn	
-sema	sema__specification_function_declarations_are	tests/sema_bad/specification_function_declarations_are.obn	
-sema	sema__system_adr_allowed_specifications	tests/sema_bad/system_adr_allowed_specifications.obn	
-sema	sema__system_imported_this_module	tests/sema_bad/system_imported_this_module.obn	
+sema	sema__spec_arg_type	tests/sema_bad/spec_arg_type.obn	--internal-format
+sema	sema__specification_function_collides_with	tests/sema_bad/specification_function_collides_with.obn	--internal-format
+sema	sema__specification_function_declarations_are	tests/sema_bad/specification_function_declarations_are.obn	--internal-format
+sema	sema__system_adr_allowed_specifications	tests/sema_bad/system_adr_allowed_specifications.obn	--internal-format
+sema	sema__system_imported_this_module	tests/sema_bad/system_imported_this_module.obn	--internal-format
 sema	sema__undefined_procedure	tests/sema_bad/undefined_procedure.obn	
-sema	sema__unknown_identifier_g_definition	tests/sema_bad/unknown_identifier_g_definition.obn	
-sema	sema__unknown_identifier_y_module	tests/sema_bad/unknown_identifier_y_module.obn	
+sema	sema__unknown_identifier_g_definition	tests/sema_bad/unknown_identifier_g_definition.obn	--internal-format
+sema	sema__unknown_identifier_y_module	tests/sema_bad/unknown_identifier_y_module.obn	--internal-format
 sema	sema__unknown_pointer_base_type	tests/sema_bad/unknown_pointer_base_type.obn	
 sema	sema__unknown_type	tests/sema_bad/unknown_type.obn	
-sema	sema__unsupported_clause_requires_module	tests/sema_bad/unsupported_clause_requires_module.obn	
+sema	sema__unsupported_clause_requires_module	tests/sema_bad/unsupported_clause_requires_module.obn	--internal-format
 sema	sema__unsupported_helper_shape_supported	tests/sema_bad/unsupported_helper_shape_supported.obn	
-sema	sema__unsupported_keyword	tests/sema_bad/unsupported_keyword.obn	
-sema	sema__user_defined_function_calls	tests/sema_bad/user_defined_function_calls.obn	
+sema	sema__unsupported_keyword	tests/sema_bad/unsupported_keyword.obn	--internal-format
+sema	sema__user_defined_function_calls	tests/sema_bad/user_defined_function_calls.obn	--internal-format
 sema	sema__var_arg_not_designator	tests/sema_bad/var_arg_not_designator.obn	
 sema	layer__texts	tests/sema/Texts.obn	--annotations corpus_layer/Texts.ann
 sema	layer__nope	tests/sema/LayerNope.obn	--annotations tests/sema/LayerNope.ann
@@ -423,8 +423,8 @@ bbcase	lang__strings	tests/bb_cases/strings.obn
 bbcase	lang__system_val	tests/bb_cases/system_val.obn	
 bbcase	lang__stub_use	tests/bb_cases/stub_use.obn	--stubs tests/bb_cases/stubs
 # TASK.md 10.1-10.2: recursive definitions with measures, lemmas (Lean verdicts: scripts/gate.sh, section "lean")
-sema	sema__recursive_spec_in_condition	tests/sema_bad/recursive_spec_in_condition.obn	
-sema	sema__measure_unknown_function	tests/sema_bad/measure_unknown_function.obn	
+sema	sema__recursive_spec_in_condition	tests/sema_bad/recursive_spec_in_condition.obn	--internal-format
+sema	sema__measure_unknown_function	tests/sema_bad/measure_unknown_function.obn	--internal-format
 print	examples__rec_measure_bad	examples/rec_measure_bad.obn	
 sema	examples__rec_measure_bad	examples/rec_measure_bad.obn	
 smt	examples__rec_measure_bad	examples/rec_measure_bad.obn	

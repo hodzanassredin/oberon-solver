@@ -186,7 +186,7 @@ for stem in ContractQualUse ContractQualBad; do
 	cmp -s "$G/cp/srcroot/$stem.json" "$T/cp/$stem.src.json" || bad "cp: verify --src-root $SR/$stem.cp differs"
 done
 grep -q '^    FAIL .*ContractQualBad.cp:9:8  precondition of callee' "$T/cp/ContractQualBad.src.safety.txt" || bad "cp: qualified constant in carried requires not checked"
-grep -q 'stub ContractTyped: Typed clause 1 (warning: requires not usable' "$T/cp/ContractTypedUse.src.safety.txt" || bad "cp: dropped stub requires without warning"
+grep -q 'stub ContractTyped: Typed clause 2 (warning: requires not usable' "$T/cp/ContractTypedUse.src.safety.txt" || bad "cp: dropped stub requires without warning"
 # регрессия 64a2ec7, вторая грань: условия о закрытых полях записей (f.state) не переносятся (заметка «private field»),
 # процедуры клиента не пропускаются, прочие предложения действуют; старая заглушка с такими условиями (stalestubs) —
 # загрузчик опускает предложение, а не процедуру клиента
@@ -369,8 +369,8 @@ if [ -n "$LEANBIN" ]; then
 	if grep '^DIFF ' "$T/lean-match.log"; then fail=1; fi
 	[ "$(grep -c '^ok \|^DIFF ' "$T/lean-match.log")" -eq "${#lcmds[@]}" ] || bad "lean: Obv_devGolden.Match results"
 	# агент предлагает тактики (лемма без клаузы lean:), кэш лемм их сохраняет; второй запуск — из кэша, без агента
-	sed 's/^    lean: CountRange: .*/    *)/' examples/lean/count_lemma.obn >"$T/agent.obn"
-	tac="$(sed -n 's/^    lean: CountRange: \(.*\) \*)$/\1/p' examples/lean/count_lemma.obn)"
+	sed '/^    Formal.Lean("/d; s/^\(    Formal.Ensures(.*)\);$/\1/' examples/lean/count_lemma.obn >"$T/agent.obn"
+	tac="$(sed -n 's/^    Formal.Lean("\(.*\)")$/\1/p' examples/lean/count_lemma.obn)"
 	printf '%s' "$tac" >"$T/tac.txt"
 	cat >"$T/agent.sh" <<AGENT
 #!/bin/sh
@@ -522,21 +522,29 @@ echo "$(grep -c '"status": "proved"' "$T/formal-o7/FormalPolicy.json") + $(grep 
 # --- миграция (*@ *) -> Formal (TASK.md 17) -------------------------------------------
 section "migrate-formal"
 # bin/obv migrate-formal (ObvMigrate): входы tests/migrate/*.obn (контракты в (*@ *): module invariant, old, result,
-# nocallback, FORALL -> Formal.AnyInt, цикл, FOR, modifies) -> эталоны tests/golden/migrate; вердикты до и после совпадают
-# (scripts/migrate_formal.sh, OBNC собирает переведённые); непереводимый examples/ring.obn (теги ролей ASSERT) — код 3
+# nocallback, FORALL -> Formal.AnyInt, цикл, FOR, modifies; Spec.obn — function/definition/measure -> Formal.Pure,
+# ITE -> IteInt, lemma -> Formal.Lemma, EXISTS и FORALL в отрицательной позиции -> ExistsInt/AllInt) -> эталоны
+# tests/golden/migrate; вердикты до и после совпадают (scripts/migrate_formal.sh, OBNC собирает переведённые);
+# непереводимый tests/instrument/array_eq.obn (old массива/записи) — код 3
 rm -rf "$T/migrate"; "$OBV" migrate-formal -o "$T/migrate" tests/migrate/*.obn >"$T/migrate.log" 2>&1 || bad "migrate-formal: tests/migrate (rc $?)"
 for f in tests/migrate/*.obn; do
 	cmp -s "$G/migrate/$(basename "$f")" "$T/migrate/$(basename "$f")" || bad "migrate-formal: $f differs from $G/migrate"
 done
-"$OBV" migrate-formal -o "$T/migrate-ring" examples/ring.obn >"$T/migrate-ring.log" 2>&1; rc=$?
-[ $rc -eq 3 ] && grep -q 'annotation inside statements' "$T/migrate-ring.log" || bad "migrate-formal: examples/ring.obn not refused (rc $rc)"
+"$OBV" migrate-formal -o "$T/migrate-arr" tests/instrument/array_eq.obn >"$T/migrate-arr.log" 2>&1; rc=$?
+[ $rc -eq 3 ] && grep -q 'old(e) of an expression' "$T/migrate-arr.log" || bad "migrate-formal: tests/instrument/array_eq.obn not refused (rc $rc)"
 "$ROOT/scripts/migrate_formal.sh" tests/migrate/*.obn >"$T/migrate-check.log" 2>&1 || { cat "$T/migrate-check.log"; bad "migrate-formal: verdicts before/after differ"; }
 echo "$(grep -c '^SAME' "$T/migrate-check.log") same verdicts"
-# этап 2: (*@ *) в исходнике .obn/.cp — предупреждение в stderr (verify, check); переведённый — без него
-"$OBV" verify examples/ring.obn 2>&1 >/dev/null | grep -q '^examples/ring.obn:[0-9]*:[0-9]*: warning: .*(\*@ \.\.\. \*) in a source file' \
-	|| bad "migrate-formal: no warning for (*@ *) in examples/ring.obn (verify)"
-"$OBV" check examples/ring.obn 2>&1 >/dev/null | grep -q 'warning: .*in a source file' || bad "migrate-formal: no warning for (*@ *) in examples/ring.obn (check)"
-"$OBV" verify examples/loop.obn 2>&1 >/dev/null | grep -q 'warning:' && bad "migrate-formal: warning for a module without (*@ *)"
+# этап 3: (*@ *) в исходнике .obn/.cp — ошибка (код 2) у verify и check; --internal-format — входы тестов внутреннего формата
+"$OBV" verify tests/migrate/Counter.obn >/dev/null 2>"$T/srcerr.log"; rc=$?
+[ $rc -eq 2 ] && grep -q '^tests/migrate/Counter.obn:[0-9]*:[0-9]*: error: .*(\*@ \.\.\. \*) in a source file.*migrate-formal' "$T/srcerr.log" \
+	|| { cat "$T/srcerr.log"; bad "migrate-formal: no error for (*@ *) in tests/migrate/Counter.obn (verify, rc $rc)"; }
+"$OBV" check tests/migrate/Counter.obn >"$T/srcerr2.log" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q 'error: .*in a source file' "$T/srcerr2.log" || bad "migrate-formal: no error for (*@ *) in tests/migrate/Counter.obn (check, rc $rc)"
+"$OBV" verify tests/migrate/Counter.obn --internal-format >/dev/null 2>&1; [ $? -ne 2 ] || bad "migrate-formal: --internal-format does not accept (*@ *)"
+"$OBV" verify examples/loop.obn 2>&1 >/dev/null | grep -q 'error:' && bad "migrate-formal: error for a module without (*@ *)"
+# ни один исходник .obn/.cp вне входов тестов внутреннего формата не содержит (*@
+left="$(grep -rl --include='*.obn' --include='*.cp' '(\*@' examples tests | grep -v '^tests/\(parse_bad\|sema_bad\|migrate\)/\|^tests/instrument/\(array_eq\|bad_old_type\|old_result\|open_array\|record_old\)\.obn$' || true)"
+[ -z "$left" ] || bad "migrate-formal: (*@ in sources: $left"
 
 # --- рамки (modifies, Formal.Modifies) -------------------------------------------
 section "frames"
@@ -968,8 +976,8 @@ section "unfold-cex"
 has() { tr -d '\n ' <"$1" | grep -q "{\"proc\":\"$2\",\"status\":\"$3\",\"line\":$4,\"col\":$5,\"label\":\"$6\"}"; }
 has "$T/uc-spb.json" Sort failed 78 41 loopinvariantpreservation || bad "unfold-cex: SortPermBad Sort Count invariant (L78) not FAIL"
 has "$T/uc-spb0.json" Sort unknown 78 41 loopinvariantpreservation || bad "unfold-cex: SortPermBad L78 with --unfold-depth 0 not UNKNOWN"
-has "$T/uc-perm.json" Bad failed 78 1 'postcondition#1' || bad "unfold-cex: PermSpec Bad (COUNT) not FAIL"
-has "$T/uc-perm0.json" Bad unknown 78 1 'postcondition#1' || bad "unfold-cex: PermSpec Bad with --unfold-depth 0 not UNKNOWN"
+has "$T/uc-perm.json" Bad failed 99 1 'postcondition#1' || bad "unfold-cex: PermSpec Bad (COUNT) not FAIL"
+has "$T/uc-perm0.json" Bad unknown 99 1 'postcondition#1' || bad "unfold-cex: PermSpec Bad with --unfold-depth 0 not UNKNOWN"
 [ "$(grep -c '"status": "failed"' "$T/uc-perm.json")" = 1 ] || bad "unfold-cex: PermSpec: FAIL other than Bad (a correct sort refuted)"
 # soundness: correct procedures whose obligations stay UNKNOWN without their lemma (no Lean) get no FAIL;
 # the false lemma CountRange (count_lemma_bad) is left out of the candidate search, AllEq is still not refuted

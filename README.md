@@ -83,24 +83,28 @@ END Count;
 
 Комментарий `(*@ … *)` — **внутренний формат**: его пишет `bin/obv stubgen` в заглушки `.def`, его читают слои
 `.ann` для чужого кода, который не правится (`corpus_layer/`), и его печатают инструменты. В исходнике `.obn`/`.cp`
-`verify` и `check` предупреждают о нём (`warning: … (*@ ... *) in a source file`, TASK.md п. 17);
+он — **ошибка** `verify` и `check` (код 2, `error: … (*@ ... *) in a source file`, TASK.md п. 17);
 `bin/obv migrate-formal FILE...` переводит такие контракты в `Formal` (`scripts/migrate_formal.sh` — со сверкой
-вердиктов до/после). Что в `Formal` не записать (функции спецификаций `function:`/`definition:` с `ITE`/`FORALL`,
-леммы, инварианты типов, `object invariant`/`ghost field`, теги ролей `ASSERT(c) (*@ requires *)`, `EXISTS`, `old`
-массива или записи) — пока остаётся в `(*@ *)` (список — TASK.md п. 17). Пример ниже — в прежней записи
-([examples/ring.obn](examples/ring.obn) переводу не поддаётся: теги ролей `ASSERT`, `old` массива):
+вердиктов до/после, `--since REV` — для переписанного вручную). Всё, что раньше писалось в `(*@ *)`, есть в
+`Formal` (docs/discussion/formal-module.md, разделы 20–21): функции спецификаций — процедуры `Formal.Pure`
+(`IteInt`/`IteBool` вместо `ITE`, кванторы `AllInt`/`ExistsInt`, мера `Decreases`), леммы — `Formal.Lemma`,
+явное определение помощника — `DefinitionInt`/`DefinitionBool`, инвариант записи — `Formal.TypeInv` в
+процедуре-инварианте, инвариант объекта — процедура `Formal.ObjectInv`, призрачное поле — `Formal.GhostField`,
+`Reach`/`ListLen` — процедура с `Formal.Reach("f")`/`Formal.ListLen("f")`, `old` — `OldInt`/`OldBool`/`OldChar`
+(в `Ensures` и `Invariant`) или снимок `x0 := e` в ведущем блоке, `PERM`/`COUNT` — `Formal.Perm`/`Count`,
+`SYSTEM.GET(a)` спецификаций — `Formal.MemInt(a)`. Пример — [examples/ring.obn](examples/ring.obn):
 
 ```oberon
 PROCEDURE Push*(VAR r: Ring; x: INTEGER);
-(*@ requires: (r.count >= 0) & (r.count < Size) & (r.head >= 0) & (r.head < Size)
-    ensures:  r.count = old r.count + 1
-    ensures:  r.head  = old r.head
-    ensures:  r.data[(old r.head + old r.count) MOD Size] = x *)
 VAR
-  tail, oldCount, oldHead: INTEGER;
+  tail: INTEGER;
 BEGIN
-  oldCount := r.count;
-  oldHead := r.head;
+  IF Formal.check THEN
+    Formal.Requires((r.count >= 0) & (r.count < Size) & (r.head >= 0) & (r.head < Size));
+    Formal.Ensures(r.count = Formal.OldInt(r.count) + 1);
+    Formal.Ensures(r.head = Formal.OldInt(r.head));
+    Formal.Ensures(r.data[(Formal.OldInt(r.head) + Formal.OldInt(r.count)) MOD Size] = x)
+  END;
   tail := (r.head + r.count) MOD Size;
   r.data[tail] := x;
   r.count := r.count + 1
@@ -109,8 +113,7 @@ END Push;
 
 Полный вариант без инвариантов типа — [examples/ring.obn](examples/ring.obn)
 (20 обязательств, без ручных лемм).  Вариант с инвариантом типа
-(процедура `RingInvariant`, привязанная аннотацией `(*@ invariant: RingInvariant *)`,
-и явные вызовы `RingInvariant(r)`) —
+(процедура `RingInvariant` с `Formal.TypeInv` в ведущем блоке и явные вызовы `RingInvariant(r)`) —
 [examples/ring_invariant.obn](examples/ring_invariant.obn); оба `Push` и
 `Pop` там доказываются автоматически (38 обязательств).
 
@@ -119,9 +122,12 @@ END Push;
 ### Входной язык: строгий Oberon-07 + аннотации (гибридный подход)
 
 Вход — **строгий Revised Oberon-07** (каждый пример должен компилироваться
-настоящим компилятором OBNC, см. план в `TASK.md`), плюс аннотации в
-комментариях `(*@ ... *)`, которые компилятор игнорирует.  Решение
-(«гибрид»):
+настоящим компилятором OBNC, см. план в `TASK.md`); контракты — вызовы модуля `Formal` в
+`IF Formal.check THEN … END`. **Ниже описан внутренний язык аннотаций `(*@ ... *)`**: в него
+верификатор переводит блоки `Formal`, на нём написаны заглушки `.def` и слои `.ann`, его печатают
+инструменты; в исходнике `.obn`/`.cp` он запрещён (TASK.md п. 17), примеры ниже показывают его
+как внутренний формат (соответствие `Formal` — в абзаце выше и в formal-module.md, разделы 20–21).
+Исходное решение («гибрид»):
 
 - контракты по возможности выражаются кодом: `ASSERT` и вызовы обычных
   процедур (например, процедуры-инварианта);
@@ -324,19 +330,24 @@ statements of the procedure body`). Дальше работает конвейе
 Спецификации можно писать прямо в аннотациях, а не только в JSON-пакете:
 
 ```oberon
-(*@ function: IsSorted(a: ARRAY OF INTEGER): BOOLEAN
-    definition: IsSorted(a) = FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j]
-    function: AllLess(a: ARRAY OF INTEGER; lo: INTEGER; key: INTEGER): BOOLEAN
-    definition: AllLess(a, lo, key) = FORALL i: lo <= i < LEN(a) -> a[i] < key *)
+PROCEDURE IsSorted(a: ARRAY OF INTEGER): BOOLEAN;
+  VAR i, j: INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN Formal.AllInt(i, Formal.AllInt(j, Formal.Implies((0 <= i) & (i < j) & (j < LEN(a)), a[i] <= a[j])))
+END IsSorted;
 
 PROCEDURE Step*(a: ARRAY OF INTEGER; lo, mid, hi, key: INTEGER);
-(*@ requires: (0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) &
-              IsSorted(a) & AllLess(a, lo, key) & (a[mid] < key)
-    ensures:  TRUE *)
 BEGIN
-  ASSERT(AllLess(a, mid + 1, key))
+  IF Formal.check THEN
+    Formal.Requires((0 <= lo) & (mid < hi) & (hi <= LEN(a)) & (lo <= mid) & IsSorted(a) & (a[mid] < key))
+  END;
+  ...
 END Step;
 ```
+
+Во внутреннем формате то же — `(*@ function: IsSorted(a: ARRAY OF INTEGER): BOOLEAN definition: IsSorted(a) =
+FORALL i, j: 0 <= i < j < LEN(a) -> a[i] <= a[j] *)` и `(*@ requires: ... *)`.
 
 - `FORALL i, j: domain -> body` и `EXISTS i: domain -> body`; переменные
   кванторов неявно имеют тип `INTEGER`.  Допускается цепочка сравнений
@@ -520,11 +531,11 @@ python3 -m oberon_verifier /tmp/ring_rt.obn
   связанная с типом аннотацией перед объявлением типа:
   ```oberon
   TYPE
-    (*@ invariant: BufferInvariant *)
     Buffer* = RECORD ... END;
 
   PROCEDURE BufferInvariant*(VAR b: Buffer);
   BEGIN
+    IF Formal.check THEN Formal.TypeInv END;   (* внутренний формат: (*@ invariant: BufferInvariant *) у типа *)
     ASSERT((b.len >= 0) & (b.len <= b.cap))
   END BufferInvariant;
   ```
@@ -704,9 +715,13 @@ Oberon-аннотациях (раздел «Кванторы и специфик
 
 ```oberon
 MODULE Counter;
-(*@ module invariant: (count >= 0) & (count <= limit) *)
+IMPORT Formal;
 CONST limit = 100;
 VAR count: INTEGER; data: ARRAY limit + 1 OF INTEGER;
+...
+BEGIN
+  IF Formal.check THEN Formal.ModuleInv((count >= 0) & (count <= limit)) END;  (* (*@ global invariant: … *) *)
+  ...
 ```
 
 - Аннотация `(*@ module invariant: P *)` на уровне объявлений модуля
@@ -769,7 +784,7 @@ VAR count: INTEGER; data: ARRAY limit + 1 OF INTEGER;
   проверяется отдельно, поэтому после абстракции инвариант снова
   предполагается.  Вложенные процедуры (проверяются только при
   инлайнинге) этого не дают.
-- Пишется в исходнике или в слое аннотаций (`corpus_layer/OJB.ann`).
+- Пишется в исходнике (`Formal.ModuleInv`) или в слое аннотаций (`corpus_layer/OJB.ann`, пример выше — его запись).
   Обязательства — вид `module_invariant` с меткой `global invariant #k`.
   Функции модуля в спецификациях с глобальным инвариантом тоже проверяют
   его в точке вызова.
@@ -777,10 +792,23 @@ VAR count: INTEGER; data: ARRAY limit + 1 OF INTEGER;
 ### Инварианты кучи: `Reach` и `ListLen`
 
 ```oberon
-(*@ module invariant: Reach(head, NIL, next) *)      (* ациклический список *)
-(*@ module invariant: (trailer # NIL) & Reach(trailer.next, trailer, next) *)  (* кольцо *)
-WHILE p # NIL DO (*@ decreases: ListLen(p, NIL, next)
-                    invariant: Reach(p, NIL, next) *) ... p := p.next END
+PROCEDURE ReachNext(x, y: Node): BOOLEAN;   (* Reach(x, y, next) *)
+BEGIN
+  IF Formal.check THEN Formal.Reach("next") END
+  RETURN FALSE
+END ReachNext;
+PROCEDURE LenNext(x, y: Node): INTEGER;     (* ListLen(x, y, next) *)
+BEGIN
+  IF Formal.check THEN Formal.ListLen("next") END
+  RETURN 0
+END LenNext;
+...
+WHILE p # NIL DO
+  IF Formal.check THEN Formal.Decreases(LenNext(p, NIL)); Formal.Invariant(ReachNext(p, NIL)) END;
+  ... p := p.next
+END
+...
+BEGIN IF Formal.check THEN Formal.ModuleInv(ReachNext(head, NIL)) END   (* ациклический список *)
 ```
 
 - `Reach(x, y, f)` — от `x` по полю-указателю `f` достижим `y` (все узлы до

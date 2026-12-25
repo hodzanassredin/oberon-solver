@@ -780,7 +780,7 @@ Oberon-07 + ASSERT/комментарии
     Пилоты: 16.1 — HTTP/2; 16.2–16.4 — протокол акторов active_bb (`ActorV` запрос-ответ с
     повтором или `VRemind`), затем Raft — перенос модели п. 18 (её инварианты — эталон) в `Formal`
     с уточнением кода `RaftCore`. Сломанные двойники дают FAIL с трассой.
-17. **[частично] Один способ записи контрактов в исходнике** (решение пользователя 2026-12-25: «мы должны убрать из исходников эти комментарии и заменить на Formal»,
+17. **[сделано] Один способ записи контрактов в исходнике** (решение пользователя 2026-12-25: «мы должны убрать из исходников эти комментарии и заменить на Formal»,
     закрывает вопрос из п. 12 «оставлять ли `(*@ *)` или переходить на `Formal`»). В исходнике
     пользователь пишет только `Formal` (CP, а после п. 15 и o7). `(*@ *)` остаётся
     **внутренним форматом**: заглушки `.def` (их пишет `stubgen`), слой `.ann` для неизменяемого
@@ -820,9 +820,29 @@ Oberon-07 + ASSERT/комментарии
     Этап 2 сделан: `(*@ *)` в исходнике `.obn`/`.cp` — предупреждение `verify` и `check` в stderr
     (`ФАЙЛ:L:C: warning: N contract comment(s) (*@ ... *) in a source file: write contracts with Formal …`,
     `ObvMigrate.WarnSource`; вердикты и JSON не меняются); `.def`/`.ann` не затрагиваются. README: контракты пишутся
-    на `Formal`, `(*@ *)` — внутренний формат. Осталось: этап 3 (ошибка) — после того, как в `Formal` появятся
-    эквиваленты непереведённого (функции спецификаций для o7, леммы, инварианты типов, теги ролей `ASSERT`, `old`
-    составных значений) или эти файлы переедут в слои `.ann`.
+    на `Formal`, `(*@ *)` — внутренний формат.
+    Этап 3 сделан: `(*@ *)` в исходнике `.obn`/`.cp` — ошибка `verify`/`check` (код 2, `ObvMigrate.SourceError`,
+    сообщение указывает на `migrate-formal`); `.def`/`.ann` — штатно; `--internal-format` — только для входов тестов
+    внутреннего формата. `Formal` дополнен (оба диалекта, formal-module.md раздел 21): `IteInt`/`IteBool`,
+    `AllInt`/`ExistsInt` (связанная локальная, любая позиция), `OldChar` и `Old*` в `Invariant`, `Perm`/`Count`,
+    `MemInt`, `DefinitionInt`/`DefinitionBool`, `TypeInv`, `ObjectInv`, `GhostField` (политика), `Reach("f")`/
+    `ListLen("f")` (процедура-псевдоним встроенной функции); цикл Дейкстры принимает блок в начале первой ветви;
+    экспорт `x*` в o7 — только для чтения (Oberon-07), поэтому `bb_cases/scope_reach` переведён под `ModuleInv`.
+    `migrate-formal` переводит ещё функции спецификаций (→ `Pure`, порядок по зависимостям), леммы (→ `Lemma`),
+    явные определения, `EXISTS` и `FORALL` в отрицательной позиции; `scripts/migrate_formal.sh --since REV` сверяет
+    вердикты переписанного вручную. Переведены все 46 оставшихся исходников (вердикты совпали, OBNC собирает):
+    автоматически — rattle (adler32*, huffman*, inflate*), lean (adj_sorted, code_unique, count_lemma*),
+    binary_search_spec, rec_measure_bad, wirth_ads (SearchSpec, SortsSpec, StraightMerge, StraightSpec,
+    StringSearch), instrument (quantified, rec_spec, system_old), system_memory, CP `srcroot/Contract*.cp` и
+    `frames/src/FrSrc.cp` (эталоны `.def` переписаны: заглушки получают те же предложения из блоков `Formal`);
+    с ручной правкой — bad_invariant, bounded_buffer, ring_invariant (`TypeInv`), dynamic_dispatch (`Step_Contract`,
+    снимок процедурного поля), ring/ring_invariant (теги ролей сняты: метки «ASSERT (requires)» → «ASSERT», иначе
+    вердикты те же), owned_ring, text_objects, bb_cases/ring_broken, text_broken (`ObjectInv`, `GhostField`),
+    list_reach, piece_ring, scope_reach (`Reach`/`ListLen`), PermSpec (снимок `a0 := a`, `Perm`/`Count`).
+    Остались в `(*@ *)` только входы тестов внутреннего формата: `tests/parse_bad` (10), `tests/sema_bad` (37),
+    `tests/migrate` (входы инструмента) и 5 диагностических `tests/instrument` (`old` указателя, `old result`,
+    `LEN(old a)`, равенство массивов/записей целиком — в `Formal` не выражается, т. к. в Oberon нет обобщённого
+    `old` составных значений); ворота проверяют, что других исходников с `(*@` нет.
 
 18. **[сделано, кроме TLAPS/Apalache] Модель Raft на TLA+** (решение пользователя 2026-12-25). Протокол Raft из
     active_bb (`Raft/Mod/Core.cp`, `VNode`, `VLog`, `VMembers`, `Sm`, `VStore`) описать моделью

@@ -30,6 +30,7 @@ MODULE ObvCli;
 		rlimitPerMs = 2000;	(* единиц :rlimit z3 на мс срока запроса (ADR 0012 п. 53; z3 4.8.12 — около 1–2 млн в секунду) *)
 
 	VAR
+		srcPath: ObvStr.Str;	(* verify: путь исходника для запрета (*@ *) (TASK.md 17); NIL — --internal-format *)
 		engine: ObvEngine.Engine;	(* движок доказательств verify (M7); NIL — --safety, --bitvec, --smt *)
 		agentCmd: ObvStr.Str;	(* --agent-cmd (файлом от bin/obv), NIL — встроенный агент *)
 		agentTimeoutMs: INTEGER;	(* --agent-timeout-ms *)
@@ -222,11 +223,11 @@ MODULE ObvCli;
 
 	PROCEDURE Check*;
 		VAR par: ARRAY 8192 OF CHAR; in, outPath, tok: ARRAY 2048 OF CHAR; i, st: INTEGER; pure: BOOLEAN;
-			out: ObvStr.Builder; bytes: ObvBuf.Buffer; stubs, layers: ObvAst.Names; src: ObvStr.Str;
+			out: ObvStr.Builder; bytes: ObvBuf.Buffer; stubs, layers: ObvAst.Names; src, srcErr: ObvStr.Str; internal: BOOLEAN;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath);
 		IF (in = "") OR (outPath = "") THEN ObvRun.SetStatus(2); RETURN END;
-		stubs := ObvAst.NewNames(); ObvFormal.stubDirs := stubs; layers := ObvAst.NewNames(); pure := FALSE; SetDialect(FALSE);
+		stubs := ObvAst.NewNames(); ObvFormal.stubDirs := stubs; layers := ObvAst.NewNames(); pure := FALSE; SetDialect(FALSE); internal := FALSE;
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--pure" THEN pure := TRUE
@@ -234,12 +235,15 @@ MODULE ObvCli;
 			ELSIF (tok = "--dialect=o7") OR (tok = "--dialect") & Next(par, i, "o7") THEN SetDialect(FALSE)
 			ELSIF tok = "--stubs" THEN Token(par, i, tok); stubs.Add(ObvStr.New(tok))
 			ELSIF tok = "--annotations" THEN Token(par, i, tok); layers.Add(ObvStr.New(tok))
+			ELSIF tok = "--internal-format" THEN internal := TRUE	(* входы тестов внутреннего формата (*@ *) (TASK.md 17) *)
 			ELSE ObvRun.SetStatus(2); RETURN
 			END;
 			Token(par, i, tok)
 		END;
 		out := ObvStr.NewBuilder();
-		IF ReadText(in, src) THEN ObvMigrate.WarnSource(src, in, ObvO7Parse.cpDialect); st := CheckSource(src, stubs, layers, pure, out)
+		IF ReadText(in, src) THEN
+			srcErr := NIL; IF ~internal THEN srcErr := ObvMigrate.SourceError(src, in, ObvO7Parse.cpDialect) END;
+			IF srcErr # NIL THEN out.AddStr(srcErr); out.Char(0AX); st := 2 ELSE st := CheckSource(src, stubs, layers, pure, out) END
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		SetDialect(FALSE);
@@ -795,7 +799,8 @@ MODULE ObvCli;
 			ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); NewEngine(solver, z3);
 			VerifyPure(src, stubs, layers, overflow, solver, info, res, reps, err)
 		ELSE
-			ObvO7Parse.ParseModule(src, m, err);
+			err := NIL; IF srcPath # NIL THEN err := ObvMigrate.SourceErr(src, srcPath^, ObvO7Parse.cpDialect) END;
+			IF err = NIL THEN ObvO7Parse.ParseModule(src, m, err) END;
 			i := 0;
 			WHILE (err = NIL) & (i < layers.len) DO LoadLayer(layers.Get(i)^, m, err); INC(i) END;
 			IF err = NIL THEN
@@ -957,7 +962,7 @@ MODULE ObvCli;
 			out: ObvStr.Builder; bytes: ObvBuf.Buffer; src: ObvStr.Str; stubs, layers: ObvAst.Names;
 			safety, confirm, assumeTerm, keepGoing, showProved: BOOLEAN; raw: ObvBuf.Buffer; w: ARRAY 32 OF CHAR;
 			budget, deadline, qbudget, mqbudget, wbudget, mwbudget: INTEGER; wall: BOOLEAN;
-			certify: BOOLEAN; cvc5, carcara, certDir, rare, checker: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
+			certify, internal: BOOLEAN; srcErr: ObvStr.Str; cvc5, carcara, certDir, rare, checker: ARRAY 2048 OF CHAR; q0, w0, z0, m0, k0, l0: LONGINT; caps0, big0: INTEGER; k3: ARRAY 3 OF INTEGER;
 	BEGIN
 		GetPar(par); i := 0; Token(par, i, in); Token(par, i, outPath); Token(par, i, name);
 		IF (in = "") OR (outPath = "") OR (name = "") THEN ObvRun.SetStatus(2); RETURN END;
@@ -968,7 +973,7 @@ MODULE ObvCli;
 		ObvLean.InitPath; leanOn := ObvLean.Available(); kernelCpOn := TRUE; leanCache := NIL; leanTimeoutMs := 120000;
 		certLin := FALSE; linProved := 0; linChecked := 0;
 		certifier := NIL; certify := FALSE; cvc5 := ""; carcara := ""; checker := ""; certDir := ""; rare := ""; SetDialect(FALSE);
-		budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
+		internal := FALSE; budget := 0; deadline := 0; ObvVc.SetBudget(0, 0); qbudget := 0; mqbudget := 0; wbudget := 0; mwbudget := 0; wall := FALSE;
 		Token(par, i, tok);
 		WHILE tok # "" DO
 			IF tok = "--safety" THEN safety := TRUE
@@ -1025,6 +1030,7 @@ MODULE ObvCli;
 			ELSIF tok = "--dump-ivl" THEN dumpIvl := TRUE	(* TASK.md 13.6 *)
 			ELSIF tok = "--no-ivl" THEN ObvVc.noIvl := TRUE	(* TASK.md 13.6: прежний путь допущений (сверка scripts/ivl_agree.sh) *)
 			ELSIF tok = "--pure" THEN pure := TRUE
+			ELSIF tok = "--internal-format" THEN internal := TRUE	(* входы тестов внутреннего формата (*@ *) (TASK.md 17) *)
 			ELSIF (tok = "--dialect=cp") OR (tok = "--dialect") & Next(par, i, "cp") THEN pure := TRUE; SetDialect(TRUE)
 			ELSIF (tok = "--dialect=o7") OR (tok = "--dialect") & Next(par, i, "o7") THEN SetDialect(FALSE)
 			ELSIF tok = "--stubs" THEN Token(par, i, tok); IF tok = "" THEN ObvRun.SetStatus(2); RETURN END; stubs.Add(ObvStr.New(tok))
@@ -1050,8 +1056,11 @@ MODULE ObvCli;
 			ELSE out.Add("error: --check-overflow works on mathematical integers; do not combine it with --bitvec")
 			END;
 			out.Char(0AX); st := 2
+		ELSIF ReadText(in, src) & ~internal & safety & (ObvMigrate.SourceError(src, in, ObvO7Parse.cpDialect) # NIL) THEN
+			(* (*@ *) в исходнике .obn/.cp — ошибка (TASK.md 17, этап 3); без --safety — ошибка разбора в VerifySource *)
+			out.Add(name); out.Char(":"); out.AddStr(ObvMigrate.SourceError(src, in, ObvO7Parse.cpDialect)); out.Char(0AX); st := 2
 		ELSIF ReadText(in, src) THEN
-			ObvMigrate.WarnSource(src, in, ObvO7Parse.cpDialect);	(* (*@ *) в исходнике — предупреждение (TASK.md 17) *)
+			IF internal THEN srcPath := NIL ELSE srcPath := ObvStr.New(in) END;
 			ObvSmt.SetBitvec(bitvecWidth); ObvVc.SetBitvec(bitvecWidth > 0);
 			IF ~smt & ~wall THEN ObvSmt.rlimitPerMs := rlimitPerMs END;	(* сроки z3 — счётчиком ресурсов (ADR 0012 п. 53) *)
 			IF safety THEN
