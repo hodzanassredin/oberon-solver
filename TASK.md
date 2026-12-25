@@ -500,7 +500,7 @@ Oberon-07 + ASSERT/комментарии
           *Осталось:* модель «закрыт» для объектов в куче (`Unpack(p^)`, `object invariant` с флагом closed
           вместо видимых состояний), перенос `<T>Inv` в заглушки (`stubgen`) для клиентов других модулей,
           окна по полю/элементу, синтаксис `(*@ unpack/pack *)` для o7.
-    13.6. **[частично: этапы 1–2] Мини-промежуточный слой** между `Vc.cp` и печатью SMT: assert/assume/havoc/call,
+    13.6. **[частично: этапы 1–3] Мини-промежуточный слой** между `Vc.cp` и печатью SMT: assert/assume/havoc/call,
           как в Boogie, но свой. Упростит фреймы, два диалекта и Lean; поведение ловится goldens.
           Сделано (docs/discussion/ivl.md): модуль `ObvIvl` — дерево команд assume/assert/havoc/choice, вызов
           по контракту `Call` (assert pre, havoc frame, assume post), `WP`, печать; `ObvVc.AddObligation` (все
@@ -515,8 +515,21 @@ Oberon-07 + ASSERT/комментарии
           `ExecIndirectCall`, `AbstractCall`, `HavocMethodCall`; вызов по контракту и цикл видны в программе целиком
           (assert pre/entry, havoc, assume post/inv, choice тела и выхода); `SyncTo` без счёта (`Names.At`) — мера
           работы и запросы те же; эталоны `tests/golden/ivl` дополнены, прочие не менялись.
-          *Осталось* (план — docs/discussion/ivl.md): состояние генератора — курсор в программе вместо `State.asm`
-          (без `Sync`; тысячи мест с `asm: Names`), WP как бэкенд запросов (`--ivl-wp`), Lean из IVL.
+          Этап 3: состояние генератора — курсор в программе: `ObvIvl.Cursor` расширяет `ObvAst.Names` (`State.asm`
+          им и является: `Add` — `assume` под концом пути, `CopyNames`/`Clone` — ветвь, `MergeStates` — узел
+          дизъюнкции у точки ветвления, пустые пути — `v.NewAsm()`); `AddObligation` — `assert` в конец пути курсора
+          (`AssertAt`, без `Sync`), `HavocEnd` — havoc в путь курсора; запросы `--smt` байт в байт как `--no-ivl`
+          (`scripts/ivl_agree.sh` 197 случаев, 0 расхождений), мера работы та же, эталоны — только порядок ветвей
+          choice в `tests/golden/ivl/{control_flow,loop}.txt`; unit `Obv_devVc.TestIvlCursor`.
+          `verify --ivl-wp` — движок WP: одно условие слабейшего предусловия пассивной программы процедуры
+          (`Program.WpOf`, Flanagan–Saxe, объединение фактов обязательств, срок 3 с; `ObvVc.SolveWp`), unsat — все
+          обязательства PROVED одним запросом, иначе обычные запросы по обязательствам. Сверка `scripts/ivl_wp.sh`
+          по корпусу (манифест verdict/bitvec, examples/cp, tests/cp_real, cp_imeth, formal_*, frames): 146 случаев,
+          146 совпали по вердикту каждого обязательства, FAIL→PROVED — 0; время verify 304.9 s (символьный) против
+          233.9 s (WP) при нагрузке ~12 (inflate.obn 63.2→2.4 s; хуже — до +4.5 s, где WP-запрос не решён за срок);
+          раздел ворот `ivl-wp` (9 случаев). Lean: `ObvLean` переводит только замкнутые леммы, AST процедур не
+          обходит — заменять нечего; теоремы Lean для условий процедур из IVL — новая возможность (docs/discussion/ivl.md).
+          *Осталось:* `--safety` через WP (свой цикл `ObvSafety`), Lean-печать WP процедур, общие проходы диалектов.
     13.7. **[сделано] Диагностика кванторов:** `:qid` на всех кванторах (`ObvSmt.Qids` — проход по тексту
           запроса перед z3 и в `--smt`; имена `ax.<f>/k`, `<Мод.Проц.L<строка>>/<вид>/n`, вид — spec,
           objinv, frame, lemma.L, perm; шаблоны сохранены, эталоны `smt` отличаются только `:qid`).

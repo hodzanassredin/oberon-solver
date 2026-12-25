@@ -24,6 +24,7 @@ MODULE ObvVc;
 		F := ObvFol, SF := ObvSmtFol, ObvSpecFol, ObvIvl;
 
 	CONST
+		wpTimeoutMs = 3000;	(* --ivl-wp: срок запроса WP процедуры (SolveWp) *)
 		intMin = -2147483648; intMax = 2147483647;
 		compactChars = 600;
 		compactScalarChars = 3000;	(* CP: скаляр длиннее — имя и равенство в фактах (SHA-1: термы растут экспоненциально) *)
@@ -92,7 +93,9 @@ MODULE ObvVc;
 			candKeep: BOOLEAN;	(** candidate_keep: обязательство угаданного варианта *)
 			candidate-: BOOLEAN;	(** UNKNOWN с моделью только через абстракцию (_solve_with_abstractions) *)
 			reason-: Str;	(** причина UNKNOWN (для отчёта --safety) *)
-			prover-: Str	(** 10.1: "lean" — доказано ядром Lean (а не Z3); NIL — обычный путь *)
+			prover-: Str;	(** 10.1: "lean" — доказано ядром Lean (а не Z3); NIL — обычный путь *)
+			node: ObvIvl.Node;	(* TASK.md 13.6: проверка в программе IVL (NIL — --no-ivl, принудительное UNKNOWN) *)
+			facts: Names	(* факты определений и леммы запроса (без допущений пути) — --ivl-wp *)
 		END;
 
 		Input* = POINTER TO RECORD	(** input_values: входы процедуры для контрпримера *)
@@ -238,6 +241,9 @@ MODULE ObvVc;
 			не зависит от загрузки. 0 — нет. Доли модуля — как у --module-query-budget *)
 		gModW0, gProcW0: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
+		ivlWp*: BOOLEAN;	(** TASK.md 13.6, этап 3: --ivl-wp — сначала одно условие WP программы процедуры (SolveWp) *)
+		ivlFallbacks-: INTEGER;	(** обязательства, путь которых пришлось восстанавливать Sync (список допущений — не курсор программы) *)
+		wpTried-, wpProved-: INTEGER;	(** --ivl-wp: запросы WP процедур / доказанные одним запросом *)
 		noIvl*: BOOLEAN;	(** TASK.md 13.6: --no-ivl — допущения пути обязательства из списка генератора (прежний путь); FALSE — из программы IVL *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
 
@@ -379,11 +385,20 @@ MODULE ObvVc;
 		RETURN b.Done()
 	END IntStr;
 
-	PROCEDURE CopyNames (n: Names): Names;
-		VAR r: Names; i: INTEGER;
+	PROCEDURE PrefixNames (n: Names; k: INTEGER): Names;
+	(* первые k элементов n; курсор программы IVL (TASK.md 13.6) — курсор в той же точке пути (копия — ветвь) *)
+		VAR r: Names; i: INTEGER; x: Str;
 	BEGIN
-		r := A.NewNames(); FOR i := 0 TO n.len - 1 DO r.Add(n.Get(i)) END;
+		IF n IS ObvIvl.Cursor THEN
+			r := n(ObvIvl.Cursor).Prefix(k); FOR i := 0 TO k - 1 DO x := n.Get(i) END	(* мера работы как у копии *)
+		ELSE r := A.NewNames(); FOR i := 0 TO k - 1 DO r.Add(n.Get(i)) END
+		END;
 		RETURN r
+	END PrefixNames;
+
+	PROCEDURE CopyNames (n: Names): Names;
+	BEGIN
+		RETURN PrefixNames(n, n.len)
 	END CopyNames;
 
 	PROCEDURE AddAll (dst, src: Names);
@@ -780,8 +795,14 @@ MODULE ObvVc;
 
 	PROCEDURE^ (v: Verifier) AddLemmaFacts (asm: Names), NEW;
 
+	PROCEDURE (v: Verifier) NewAsm (): Names, NEW;
+	(* пустой путь генератора: курсор программы IVL процедуры (TASK.md 13.6, этап 3); --no-ivl — список *)
+	BEGIN
+		IF noIvl THEN RETURN A.NewNames() ELSE RETURN v.ivl.NewCursor() END
+	END NewAsm;
+
 	PROCEDURE (v: Verifier) AddObligation (line, col: INTEGER; asm: Names; goal, label: Str), NEW;
-		VAR o: Obligation; n: ObvIvl.Node;
+		VAR o: Obligation; n: ObvIvl.Node; i: INTEGER; x: Str;
 	BEGIN
 		IF ~Ok() OR (goal^ = "true") THEN RETURN END;
 		NEW(o); o.kind := KindOf(label^);
@@ -789,7 +810,14 @@ MODULE ObvVc;
 		o.label := label; o.proc := v.root.name; o.goal := goal; o.line := line; o.col := col;
 		o.asm := v.RelevantFacts(asm, goal);
 		IF ~noIvl THEN	(* TASK.md 13.6: путь — команды assume программы IVL, проверка — assert *)
-			v.ivl.Sync(asm); n := v.ivl.Assert(goal, label, line, col); ObvIvl.PathAssumptions(n, o.asm)
+			IF (asm IS ObvIvl.Cursor) & (asm(ObvIvl.Cursor).prog = v.ivl) THEN	(* этап 3: курсор — конец пути генератора *)
+				FOR i := 0 TO asm.len - 1 DO x := asm.Get(i) END;	(* мера работы как у прежнего AddAll *)
+				n := v.ivl.AssertAt(asm(ObvIvl.Cursor), goal, label, line, col)
+			ELSE v.ivl.Sync(asm); n := v.ivl.Assert(goal, label, line, col); INC(ivlFallbacks)
+			END;
+			o.node := n;
+			IF ivlWp THEN o.facts := CopyNames(o.asm); v.AddLemmaFacts(o.facts) END;
+			ObvIvl.PathAssumptions(n, o.asm)
 		ELSE AddAll(o.asm, asm)
 		END;
 		v.AddLemmaFacts(o.asm);
@@ -811,8 +839,13 @@ MODULE ObvVc;
 	BEGIN
 		t := v.b.trace; v.b.trace := saved;
 		IF ~noIvl & (t.len > 0) THEN
-			IF (v.ivl.stamp # stamp) OR (m > asm.len) THEN m := asm.len END;
-			v.ivl.SyncTo(asm, m, FALSE); v.ivl.HavocAt(t, what, name, line, col)
+			IF m > asm.len THEN m := asm.len END;
+			IF (asm IS ObvIvl.Cursor) & (asm(ObvIvl.Cursor).prog = v.ivl) THEN	(* этап 3: в путь курсора после m допущений *)
+				asm(ObvIvl.Cursor).HavocAt(t, m, what, name, line, col)
+			ELSE
+				IF v.ivl.stamp # stamp THEN m := asm.len END;
+				v.ivl.SyncTo(asm, m, FALSE); v.ivl.HavocAt(t, what, name, line, col)
+			END
 		END
 	END HavocEnd;
 
@@ -2214,7 +2247,7 @@ MODULE ObvVc;
 				FOR j := 0 TO fl.len - 1 DO
 					f := fl.Get(j)(T.Field); v.NilPointerLeaves(env, DeclaringRecord(r, f.name^), f.name, f.type, c)
 				END;
-				a := A.NewNames(); a.Add(Cat("(> ", c^, " 0)", "", ""));
+				a := v.NewAsm(); a.Add(Cat("(> ", c^, " 0)", "", ""));
 				term := v.ObjectInvariantTerm(oi, c, env, a);
 				IF ~Ok() THEN RETURN END;
 				b := ObvStr.NewBuilder(); b.Add("object invariant #"); b.Int(i + 1); b.Add(" of "); b.AddStr(oi.typeName); b.Add(" (new object)");
@@ -2659,7 +2692,7 @@ MODULE ObvVc;
 		IF (srcReq.len = 0) & (tgtEns.len = 0) THEN RETURN END;
 		IF target.consts # NIL THEN tconsts := target.consts(Map) ELSE tconsts := v.m.constants END;
 		b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_ref"); b.Int(v.refT.len); tag := b.Done();
-		asm := A.NewNames(); preVals := A.NewList();
+		asm := v.NewAsm(); preVals := A.NewList();
 		FOR i := 0 TO target.params.len - 1 DO
 			prm := target.params.Get(i)(T.Param);
 			preVals.Add(v.Fresh(prm.type, Cat(tag^, "_", prm.name^, "", "")^, asm, NIL))
@@ -7039,8 +7072,7 @@ MODULE ObvVc;
 			disj.Add(v.Shrink(S.And(parts)));
 			IF ~Ok() THEN RETURN first END
 		END;
-		asm := A.NewNames();
-		FOR k := 0 TO baseLen - 1 DO asm.Add(first.asm.Get(k)) END;
+		asm := PrefixNames(first.asm, baseLen);	(* курсор: слияние — новый узел под точкой ветвления *)
 		name := S.Or(disj);
 		(* CP: дизъюнкция путей вложенных циклов и ветвлений растёт (CityMap: NEW в ObvStr.Builder давал NIL) —
 			имя с определением вместо копии в каждом следующем слиянии *)
@@ -7970,7 +8002,7 @@ MODULE ObvVc;
 		IF n # Measures(callee.contract) THEN	(* FAIL, а не ошибка: в CP ошибка лишь пропустила бы процедуру *)
 			b := ObvStr.NewBuilder(); b.Add("recursion measure missing (call of "); b.AddStr(callee.name);
 			b.Add("): procedures on a cycle of the call graph need decreases measures with the same number of components");
-			v.AddObligation(line, col, A.NewNames(), New("false"), b.Done()); RETURN
+			v.AddObligation(line, col, v.NewAsm(), New("false"), b.Done()); RETURN
 		END;
 		IF (v.p # v.root) OR (v.callSites.len > 0) THEN
 			IF v.safety & (v.p.parent # NIL) THEN	(* --safety: вложенная процедура проверяется только встроенной — меру не с чем сравнить *)
@@ -8545,7 +8577,7 @@ MODULE ObvVc;
 		VAR n: Names; i: INTEGER; fr: Map; fields: BOOLEAN; k: Str;
 		PROCEDURE Miss (IN what: ARRAY OF CHAR);
 		BEGIN
-			v.AddObligation(v.p.line, v.p.col, A.NewNames(), New("false"), Cat("modifies clause covers ", what, "", "", ""))
+			v.AddObligation(v.p.line, v.p.col, v.NewAsm(), New("false"), Cat("modifies clause covers ", what, "", "", ""))
 		END Miss;
 	BEGIN
 		fr := v.p.frame; IF (fr = NIL) OR v.p.isModuleBody THEN RETURN END;
@@ -8574,7 +8606,7 @@ MODULE ObvVc;
 		методы без привязки и импортные процедуры без nocallback (ObvSema.ComputeEffects: foreignCalls). Иначе — FAIL *)
 	BEGIN
 		IF v.p.noCallback & ~v.p.isImported & ~v.p.isModuleBody & v.p.foreignCalls THEN
-			v.AddObligation(v.p.line, v.p.col, A.NewNames(), New("false"),
+			v.AddObligation(v.p.line, v.p.col, v.NewAsm(), New("false"),
 				Cat("nocallback: ", v.p.name^, " calls no code that may call back (procedure variable, method, imported procedure without nocallback)", "", ""))
 		END
 	END CheckNoCallback;
@@ -8583,7 +8615,7 @@ MODULE ObvVc;
 		VAR asm: Names; env: Map; st: State; pre: Map; i: INTEGER; req: A.Expr; n: Names; x: ANYPTR; prm: T.Param;
 			states: A.List; s: State;
 	BEGIN
-		asm := A.NewNames(); env := v.InitialEnv(asm);
+		asm := v.NewAsm(); env := v.InitialEnv(asm);
 		IF ~Ok() THEN RETURN END;
 		v.CheckFrame; v.CheckNoCallback;
 		IF v.p.refines # NIL THEN v.EmitOverride(ObvScopes.CopyMap(env), CopyNames(asm)); IF ~Ok() THEN RETURN END END;
@@ -8785,7 +8817,7 @@ MODULE ObvVc;
 					name := b.Done();
 					p := C.NewProcInfo(name, d.line, d.col); p.consts := m.constants; p.types := m.types;
 					v := NewVerifier(m, p, overflow, NIL);
-					env := ObvMap.New(); asm := A.NewNames(); g := C.Keys(m.globals);
+					env := ObvMap.New(); asm := v.NewAsm(); g := C.Keys(m.globals);
 					FOR j := 0 TO g.len - 1 DO
 						b := ObvStr.NewBuilder(); b.AddStr(d.record.name); b.Add("_inv_"); b.AddStr(g.Get(j));
 						env.Put(g.Get(j)^, v.Fresh(m.globals.Get(g.Get(j)^)(C.VarInfo).type, b.Done()^, NIL, NIL))
@@ -8848,7 +8880,7 @@ MODULE ObvVc;
 	BEGIN
 		p := C.NewProcInfo(fn.name, fn.line, fn.col); p.consts := m.constants; p.types := m.types;
 		v := NewVerifier(m, p, overflow, NIL); v.lemmaLimit := 0;
-		env := ObvMap.New(); asm := A.NewNames();
+		env := ObvMap.New(); asm := v.NewAsm();
 		FOR i := 0 TO fn.params.len - 1 DO	(* без фактов диапазона: define-fun-rec задана на всех Int, массивах и длинах *)
 			prm := fn.params.Get(i)(T.Param); sym := v.b.Declare(Cat(fn.name^, "_", prm.name^, "", "")^, Sort(prm.type)^);
 			IF prm.type IS T.Array THEN env.Put(prm.name^, NewArr(sym, v.b.Declare(Cat(sym^, "_len", "", "", "")^, "Int"), prm.type))
@@ -8860,7 +8892,7 @@ MODULE ObvVc;
 		calls := A.NewList(); CollectRecCalls(fn.body, fn.name, A.NewList(), A.NewNames(), calls);
 		FOR i := 0 TO calls.len - 1 DO
 			rc := calls.Get(i)(RecCall);
-			asm2 := A.NewNames(); AddAll(asm2, asm);
+			asm2 := CopyNames(asm);
 			FOR j := 0 TO rc.conds.len - 1 DO
 				x := rc.conds.Get(j)(A.Expr);
 				t := RequireBool(v.Eval(x, env, asm2, c), x); IF ~Ok() THEN RETURN END;
@@ -8890,7 +8922,7 @@ MODULE ObvVc;
 			p := C.NewProcInfo(lm.name, lm.line, 1); p.consts := m.constants; p.types := m.types;
 			v := NewVerifier(m, p, overflow, NIL); v.lemmaLimit := k;
 			term := v.LemmaTerm(lm); IF ~Ok() THEN RETURN END;
-			v.AddObligation(lm.line, 1, A.NewNames(), term, New("lemma"));
+			v.AddObligation(lm.line, 1, v.NewAsm(), term, New("lemma"));
 			IF ~Ok() THEN RETURN END;
 			r := NewReport(lm.name, FALSE, v); r.lemma := lm; res.reports.Add(r)
 		END
@@ -9193,5 +9225,39 @@ MODULE ObvVc;
 		gSafety := FALSE; gSolver := NIL; gKeepGoing := FALSE;
 		RETURN res
 	END VerifySafety;
+
+	PROCEDURE SolveWp* (rep: Report; solver: S.Solver): BOOLEAN;
+	(** TASK.md 13.6, этап 3 (--ivl-wp): одно условие слабейшего предусловия программы IVL процедуры (пассивная
+		форма, ObvIvl.WpOf по проверкам обязательств отчёта) при объединении фактов определений и лемм всех
+		обязательств. unsat — все обязательства PROVED одним запросом (TRUE; принудительные UNKNOWN — UNKNOWN); иначе
+		FALSE — вердикты по обязательствам как обычно (запрос проверки — WP программы из одной проверки, то есть
+		путь => цель). Отчёты лемм, без программы и с одной проверкой — FALSE. *)
+		VAR i, j, k: INTEGER; o: Obligation; nodes: A.List; facts: Names; seen: Map; goal: Str; st: INTEGER;
+	BEGIN
+		IF (rep.ivl = NIL) OR (rep.lemma # NIL) OR noIvl THEN RETURN FALSE END;
+		nodes := A.NewList(); facts := A.NewNames(); seen := ObvMap.New(); k := 0;
+		FOR i := 0 TO rep.obligations.len - 1 DO
+			o := rep.obligations.Get(i)(Obligation);
+			IF o.forced = NIL THEN
+				IF (o.node = NIL) OR (o.facts = NIL) THEN RETURN FALSE END;
+				nodes.Add(o.node); INC(k);
+				FOR j := 0 TO o.facts.len - 1 DO
+					IF ~seen.Has(o.facts.At(j)^) THEN seen.Put(o.facts.At(j)^, NIL); facts.Add(o.facts.At(j)) END
+				END
+			END
+		END;
+		IF k < 2 THEN RETURN FALSE END;
+		goal := rep.ivl.WpOf(nodes);
+		INC(wpTried);
+		(* ускоритель: короткий срок (неизвестно — обычные запросы по обязательствам, вердикты те же) *)
+		solver.timeoutMs := wpTimeoutMs; st := solver.Check(rep.builder, facts, goal); solver.timeoutMs := 10000;
+		IF st # S.proved THEN RETURN FALSE END;
+		INC(wpProved);
+		FOR i := 0 TO rep.obligations.len - 1 DO
+			o := rep.obligations.Get(i)(Obligation);
+			IF o.forced # NIL THEN o.SetStatus(S.unknown) ELSE o.SetResult(S.proved, FALSE, NIL) END
+		END;
+		RETURN TRUE
+	END SolveWp;
 
 END ObvVc.

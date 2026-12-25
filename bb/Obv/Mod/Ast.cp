@@ -16,7 +16,7 @@ MODULE ObvAst;
 			a: POINTER TO ARRAY OF ANYPTR
 		END;
 
-		Names* = POINTER TO RECORD
+		Names* = POINTER TO EXTENSIBLE RECORD
 			len-: INTEGER;
 			a: POINTER TO ARRAY OF Str
 		END;
@@ -206,7 +206,13 @@ MODULE ObvAst;
 		RETURN n
 	END NewNames;
 
-	PROCEDURE (n: Names) Add* (s: Str), NEW;
+	PROCEDURE InitNames* (n: Names);
+	(** пустой список для расширений Names (ObvIvl.Cursor) *)
+	BEGIN
+		NEW(n.a, minCap); n.len := 0
+	END InitNames;
+
+	PROCEDURE (n: Names) Add* (s: Str), NEW, EXTENSIBLE;
 		VAR na: POINTER TO ARRAY OF Str; i: INTEGER;
 	BEGIN
 		ASSERT(s # NIL, 20);

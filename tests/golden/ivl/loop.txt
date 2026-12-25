@@ -4,9 +4,9 @@ procedure Count
   havoc [loop 7:3] v_Count_i_loop
   assume (and (>= v_Count_i_loop 0) (<= v_Count_i_loop v_Count_n))
   choice {
-    assume (< v_Count_i_loop v_Count_n)
-    assert #2 8:5 loop invariant preservation: (and (>= (+ v_Count_i_loop 1) 0) (<= (+ v_Count_i_loop 1) v_Count_n))
-  } or {
     assume (not (< v_Count_i_loop v_Count_n))
     assert #3 5:4 postcondition #1: (= v_Count_i_loop v_Count_n)
+  } or {
+    assume (< v_Count_i_loop v_Count_n)
+    assert #2 8:5 loop invariant preservation: (and (>= (+ v_Count_i_loop 1) 0) (<= (+ v_Count_i_loop 1) v_Count_n))
   }

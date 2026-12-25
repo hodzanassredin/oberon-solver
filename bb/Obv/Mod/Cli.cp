@@ -469,6 +469,7 @@ MODULE ObvCli;
 			b: ObvStr.Builder; start, q0, w0: LONGINT;
 	BEGIN
 		start := ObvVc.Now(); q0 := ObvSmt.queries; w0 := ObvVc.Work();
+		IF ObvVc.ivlWp & ObvVc.SolveWp(rep, solver) THEN RETURN END;	(* TASK.md 13.6: --ivl-wp *)
 		FOR j := 0 TO rep.obligations.len - 1 DO
 			o := rep.obligations.Get(j)(ObvVc.Obligation); ObvSmt.SetQidContext(o.proc^, o.line);
 			IF o.forced # NIL THEN o.SetStatus(ObvSmt.unknown)
@@ -1029,6 +1030,7 @@ MODULE ObvCli;
 			ELSIF tok = "--smt" THEN smt := TRUE
 			ELSIF tok = "--dump-ivl" THEN dumpIvl := TRUE	(* TASK.md 13.6 *)
 			ELSIF tok = "--no-ivl" THEN ObvVc.noIvl := TRUE	(* TASK.md 13.6: прежний путь допущений (сверка scripts/ivl_agree.sh) *)
+			ELSIF tok = "--ivl-wp" THEN ObvVc.ivlWp := TRUE	(* TASK.md 13.6, этап 3: WP программы процедуры (scripts/ivl_wp.sh) *)
 			ELSIF tok = "--pure" THEN pure := TRUE
 			ELSIF tok = "--internal-format" THEN internal := TRUE	(* входы тестов внутреннего формата (*@ *) (TASK.md 17) *)
 			ELSIF (tok = "--dialect=cp") OR (tok = "--dialect") & Next(par, i, "cp") THEN pure := TRUE; SetDialect(TRUE)
@@ -1090,7 +1092,7 @@ MODULE ObvCli;
 			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE); ObvSmt.rlimitPerMs := 0
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
-		dumpIvl := FALSE; ObvVc.noIvl := FALSE;
+		dumpIvl := FALSE; ObvVc.noIvl := FALSE; ObvVc.ivlWp := FALSE;
 		bytes := ObvBuf.New(); out.Encode(bytes);
 		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN st := 2 END;
 		ObvRun.SetStatus(st)

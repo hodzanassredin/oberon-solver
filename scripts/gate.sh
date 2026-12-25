@@ -1017,6 +1017,14 @@ cmp -s "$G/ivl/Narrow.txt" "$T/ivl-Narrow.txt" || bad "ivl: --dump-ivl examples/
 cmp -s "$T/ivl-a.smt2" "$T/ivl-b.smt2" || bad "ivl: --no-ivl queries differ (full check: scripts/ivl_agree.sh)"
 echo "done"
 
+# --- TASK.md 13.6, этап 3: движок WP (--ivl-wp) против символьного исполнения на части корпуса --
+# (весь корпус и таблица времени: scripts/ivl_wp.sh без аргументов)
+section "ivl-wp"
+scripts/ivl_wp.sh examples/arrays.obn examples/bad.obn examples/control_flow.obn examples/loop.obn examples/calls.obn \
+	examples/ring.obn examples/owned_ring.obn "examples/cp/Narrow.cp|--stubs $ROOT/tests/cp_real/stubs" \
+	"tests/frames/modifies_bad.obn|" >"$T/ivl-wp.log" 2>&1 || { cat "$T/ivl-wp.log"; bad "ivl-wp: verdicts differ from the symbolic engine"; }
+tail -1 "$T/ivl-wp.log"
+
 # --- TASK.md 14.1: сертификаты Фаркаша, проверка на CP (--certify-lin) ----------
 section "farkas"
 for f in arrays loop control_flow ring; do

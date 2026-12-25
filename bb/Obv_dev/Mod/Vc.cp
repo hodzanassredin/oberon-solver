@@ -111,4 +111,35 @@ MODULE Obv_devVc;
 		UnitAssert.EqualInt(3, got.len, "путь с havoc")
 	END TestIvl;
 
+	PROCEDURE TestIvlCursor*;
+	(* TASK.md 13.6, этап 3: курсор (Add — assume, копия — ветвь, Prefix — слияние, havoc в путь), WpOf *)
+		VAR p: ObvIvl.Program; c, t, e, j: ObvIvl.Cursor; got, hv, sel: ObvAst.Names; n1, n2, n3: ObvIvl.Node; l: ObvAst.List;
+			out: ObvStr.Builder; nl: ARRAY 2 OF CHAR;
+	BEGIN
+		p := ObvIvl.New(); c := p.NewCursor(); c.Add(ObvStr.New("a"));
+		t := c.Prefix(c.len); t.Add(ObvStr.New("b")); n1 := p.AssertAt(t, ObvStr.New("g1"), ObvStr.New("L1"), 1, 1);
+		e := c.Prefix(c.len); e.Add(ObvStr.New("(not b)")); n2 := p.AssertAt(e, ObvStr.New("g2"), ObvStr.New("L2"), 2, 2);
+		UnitAssert.EqualInt(1, p.root.Kids(), "общий префикс a");
+		UnitAssert.EqualInt(2, p.root.Kid(0).Kids(), "ветви b / not b");
+		j := t.Prefix(1); j.Add(ObvStr.New("(or b (not b))")); n3 := p.AssertAt(j, ObvStr.New("g3"), ObvStr.New("L3"), 3, 3);
+		got := ObvAst.NewNames(); ObvIvl.PathAssumptions(n3, got);
+		UnitAssert.True((got.len = 2) & (got.Get(1)^ = "(or b (not b))") & (j.len = 2), "путь слияния");
+		hv := ObvAst.NewNames(); hv.Add(ObvStr.New("x_1"));
+		t.HavocAt(hv, 1, ObvIvl.hCall, NIL, 4, 4);	(* между a и b *)
+		UnitAssert.True(n1.parent.parent.kind = ObvIvl.havoc, "havoc перед b");
+		got := ObvAst.NewNames(); ObvIvl.PathAssumptions(n1, got);
+		UnitAssert.True((got.len = 2) & (got.Get(1)^ = "b"), "путь через havoc");
+		UnitAssert.True(p.WP()^ = "(=> a (and (=> b g1) (=> (not b) g2) (=> (or b (not b)) g3)))", "wp");
+		l := ObvAst.NewList(); l.Add(n1); l.Add(n3);
+		UnitAssert.True(p.WpOf(l)^ = "(=> a (and (=> b g1) (=> (or b (not b)) g3)))", "wp выбранных проверок");
+		c.Add(ObvStr.New("dead"));	(* ветвь без проверок не печатается *)
+		out := ObvStr.NewBuilder(); p.Dump(out, 0);
+		nl[0] := 0AX; nl[1] := 0X;
+		UnitAssert.True(out.Done()^ = "assume a" + nl + "choice {" + nl + "  havoc [call 4:4] x_1" + nl + "  assume b" + nl
+			+ "  assert #1 1:1 L1: g1" + nl + "} or {" + nl + "  assume (not b)" + nl + "  assert #2 2:2 L2: g2" + nl + "} or {" + nl
+			+ "  assume (or b (not b))" + nl + "  assert #3 3:3 L3: g3" + nl + "}" + nl, "печать без мёртвой ветви");
+		sel := ObvAst.NewNames(); ObvIvl.PathAssumptions(n2, sel);
+		UnitAssert.EqualInt(2, sel.len, "путь else")
+	END TestIvlCursor;
+
 END Obv_devVc.
