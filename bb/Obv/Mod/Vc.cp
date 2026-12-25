@@ -143,6 +143,7 @@ MODULE ObvVc;
 		Verifier = POINTER TO RECORD
 			m: Sm.ModuleInfo;
 			invNames: Map;	(* имена в инвариантах модуля (ForeignKeepsGlobals), NIL — не собраны *)
+			methName: Str;	(* HavocMethodCall: имя вызываемого метода (InitSpared), иначе NIL *)
 			cbFoot: ARRAY 2 OF Map;	(* CallbackFootprint: имена, которые трогают обратные вызовы ([1] — и методы модуля); NIL — не собраны *)
 			cbAll: ARRAY 2 OF BOOLEAN;	(* CallbackFootprint: оценить нельзя (неизвестный оператор) — проверять весь инвариант *)
 			inImpInv: BOOLEAN;	(* вычисляется инвариант импорта (AssumeImportInvariants): без рекурсии *)
@@ -1994,13 +1995,53 @@ MODULE ObvVc;
 			& ~ListNamesField(callee.contract.modifies, fname^)
 	END GhostSpared;
 
+	PROCEDURE NameIs (IN full, w: ARRAY OF CHAR): BOOLEAN;
+	(* full ("M.T_P", "M.P", "P") кончается именем w после ".", "_" или целиком *)
+		VAR n, k: INTEGER;
+	BEGIN
+		n := ObvStr.Len(full); k := ObvStr.Len(w);
+		IF (k = 0) OR (k > n) OR (ObvStr.Sub(full, n - k, k)^ # w) THEN RETURN FALSE END;
+		RETURN (k = n) OR (full[n - k - 1] = ".") OR (full[n - k - 1] = "_")
+	END NameIs;
+
+	PROCEDURE (v: Verifier) InitSpared (IN key: ARRAY OF CHAR; callee: C.ProcInfo): BOOLEAN, NEW;
+	(* карта key — поле f- импортной записи с (*@ init field T.f: W1, W2 *) в заглушке её модуля M (TASK.md 16.6):
+		код других модулей f не пишет (только чтение), код M — лишь при инициализации процедурами Wi. Вызов чужого
+		кода не меняет f, если это не Wi (по имени процедуры или метода), его контракт не называет f, и вызываемое
+		известно (процедурная переменная и рамка цикла — только при пустом списке Wi) *)
+		VAR q, i, j: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT; ws, fname: Str; w: ARRAY 256 OF CHAR; hit: BOOLEAN;
+	BEGIN
+		IF (v.m.stubInitFields = NIL) OR (v.m.stubInitFields.Count() = 0) THEN RETURN FALSE END;
+		ws := NIL; hit := FALSE;
+		FOR q := 0 TO v.m.stubInitFields.Slots() - 1 DO
+			IF v.m.stubInitFields.At(q, k, x, n) & KeyHits(key, k^) THEN
+				ws := x(T.Name).s; hit := TRUE;
+				i := ObvStr.Len(k^); WHILE (i > 0) & (k[i - 1] # ".") DO DEC(i) END;
+				fname := ObvStr.Sub(k^, i, ObvStr.Len(k^) - i)
+			END
+		END;
+		IF ~hit THEN RETURN FALSE END;
+		IF (callee # NIL) & (callee.contract # NIL) & (ListNamesField(callee.contract.requires, fname^)
+			OR ListNamesField(callee.contract.ensures, fname^) OR ListNamesField(callee.contract.modifies, fname^)) THEN RETURN FALSE END;
+		IF ws[0] = 0X THEN RETURN TRUE END;
+		IF (callee = NIL) & (v.methName = NIL) THEN RETURN FALSE END;
+		i := 0;
+		WHILE ws[i] # 0X DO
+			j := 0; WHILE (ws[i] # 0X) & (ws[i] # ",") DO IF j < LEN(w) - 1 THEN w[j] := ws[i]; INC(j) END; INC(i) END;
+			w[j] := 0X; IF ws[i] = "," THEN INC(i) END;
+			IF (callee # NIL) & (NameIs(callee.name^, w) OR (callee.sourceName # NIL) & NameIs(callee.sourceName^, w)) THEN RETURN FALSE END;
+			IF (callee = NIL) & (v.methName^ = w) THEN RETURN FALSE END
+		END;
+		RETURN TRUE
+	END InitSpared;
+
 	PROCEDURE (v: Verifier) HavocForeign (env: Map; IN hint: ARRAY OF CHAR; importedOnly: BOOLEAN; callee: C.ProcInfo), NEW;
 	(* HavocHeap после вызова чужого кода: призрачные поля заглушек, которых он не называет, целы (GhostSpared) *)
 		VAR i: INTEGER; key: Str; old: HeapVal;
 	BEGIN
 		FOR i := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(i);
-			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) & ~v.GhostSpared(key^, callee) THEN
+			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) & ~v.GhostSpared(key^, callee) & ~v.InitSpared(key^, callee) THEN
 				old := HeapMap(env, key);
 				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
 			END
@@ -2016,7 +2057,7 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(i);
-			IF (~importedOnly OR layout.imported.Has(key^)) & ~v.GhostSpared(key^, callee) THEN out.Put(key^, NIL) END
+			IF (~importedOnly OR layout.imported.Has(key^)) & ~v.GhostSpared(key^, callee) & ~v.InitSpared(key^, callee) THEN out.Put(key^, NIL) END
 		END;
 		IF ~importedOnly & layout.hasHeap THEN out.Put(tagVar, NIL) END
 	END AddHeapForeign;
@@ -5474,7 +5515,8 @@ MODULE ObvVc;
 			IF ~((e.callee IS A.Ident) & mv.v.m.procs.Has(e.callee(A.Ident).name^)) THEN
 				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN
 				ELSIF cpDialect & (e.callee IS A.Field) THEN	(* метод без привязки: MethodInExpr *)
-					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddHeapForeign(mv.out, FALSE, NIL); mv.v.AddMemory(mv.out);
+					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals);
+					mv.v.methName := e.callee(A.Field).name; mv.v.AddHeapForeign(mv.out, FALSE, NIL); mv.v.methName := NIL; mv.v.AddMemory(mv.out);
 					IF Sm.RootIdent(e.callee(A.Field).base) # NIL THEN mv.v.WriteName(e.callee(A.Field).base, mv.out) END;
 					FOR i := 0 TO e.args.len - 1 DO
 						IF Sm.RootIdent(e.args.Get(i)(A.Expr)) # NIL THEN mv.v.WriteName(e.args.Get(i)(A.Expr), mv.out) END
@@ -5525,7 +5567,8 @@ MODULE ObvVc;
 					callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
 					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out) END
 				ELSIF cpDialect & (s.callee IS A.Field) THEN	(* метод без привязки: HavocMethodCall *)
-					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals); v.AddHeapForeign(out, FALSE, NIL); v.AddMemory(out);
+					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals);
+					v.methName := s.callee(A.Field).name; v.AddHeapForeign(out, FALSE, NIL); v.methName := NIL; v.AddMemory(out);
 					IF Sm.RootIdent(s.callee(A.Field).base) # NIL THEN v.WriteName(s.callee(A.Field).base, out) END;
 					FOR j := 0 TO s.args.len - 1 DO
 						IF Sm.RootIdent(s.args.Get(j)(A.Expr)) # NIL THEN v.WriteName(s.args.Get(j)(A.Expr), out) END
@@ -6400,7 +6443,8 @@ MODULE ObvVc;
 			x := st.env.Get(n.Get(i)^);
 			IF (x # NIL) & (x IS Value) & (v.m.importedVars.Has(n.Get(i)^) OR v.CallbackWrites(n.Get(i)^)) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
-		v.HavocForeign(st.env, hint^, FALSE, NIL); v.HavocMemory(st.env, "_post_method");
+		v.methName := callee(A.Field).name; v.HavocForeign(st.env, hint^, FALSE, NIL); v.methName := NIL;
+		v.HavocMemory(st.env, "_post_method");
 		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^));
 		v.HavocEnd(st.asm, hs, hm, ha, ObvIvl.hMethod, callee(A.Field).name, line, col);
 		IF inv THEN	(* приёмник-указатель передан значением: переменную-приёмник чужой код не меняет *)

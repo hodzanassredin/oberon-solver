@@ -1,0 +1,12 @@
+DEFINITION TsCtl;
+  (* TASK.md 16.6: controller fields exported read-only; form is written by this module only while a controller is
+     initialized (InitView2, the shape of FormControllers/TextControllers in scripts/bbfw/specstubs.py), view has no
+     such declaration *)
+  IMPORT TsModels;
+  (*@ init field Controller.form: InitView2 *)
+  TYPE
+    Controller = POINTER TO ABSTRACT RECORD form- : TsModels.Model ; view- : TsModels.Model ; END;
+  PROCEDURE Controller_InitView2 ( c : Controller ; m : TsModels.Model );
+  PROCEDURE Controller_Select ( c : Controller ; n : INTEGER );
+  PROCEDURE Focus ( ) : Controller;
+END TsCtl.

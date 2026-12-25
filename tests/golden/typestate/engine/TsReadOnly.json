@@ -1,0 +1,382 @@
+{
+ "file": "tests/typestate/engine/TsReadOnly.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Stub",
+   "status": "proved",
+   "line": 14,
+   "col": 33,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Stub",
+   "status": "proved",
+   "line": 14,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Stub",
+   "status": "proved",
+   "line": 14,
+   "col": 71,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Stub",
+   "status": "proved",
+   "line": 14,
+   "col": 59,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 20,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 21,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 21,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 21,
+   "col": 31,
+   "label": "precondition #1 of M.Model_Delete"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 21,
+   "col": 31,
+   "label": "precondition #2 of M.Model_Delete"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 22,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 22,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 22,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Method",
+   "status": "proved",
+   "line": 22,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 30,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 12,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 48,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 54,
+   "label": "precondition #1 of M.Model_Delete"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 54,
+   "label": "precondition #2 of M.Model_Delete"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 12,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 31,
+   "col": 12,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 32,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 32,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "LoopWriter",
+   "status": "proved",
+   "line": 40,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "LoopWriter",
+   "status": "proved",
+   "line": 41,
+   "col": 12,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "LoopWriter",
+   "status": "proved",
+   "line": 41,
+   "col": 28,
+   "label": "precondition #1 of C.Controller_InitView2"
+  },
+  {
+   "proc": "LoopWriter",
+   "status": "proved",
+   "line": 41,
+   "col": 12,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "LoopWriter",
+   "status": "proved",
+   "line": 42,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "LoopWriter",
+   "status": "failed",
+   "line": 42,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "OwnModule",
+   "status": "proved",
+   "line": 49,
+   "col": 33,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "OwnModule",
+   "status": "proved",
+   "line": 49,
+   "col": 59,
+   "label": "precondition #1 of C.Controller_Select"
+  },
+  {
+   "proc": "OwnModule",
+   "status": "proved",
+   "line": 49,
+   "col": 83,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "OwnModule",
+   "status": "proved",
+   "line": 49,
+   "col": 71,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Writer",
+   "status": "proved",
+   "line": 54,
+   "col": 33,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Writer",
+   "status": "proved",
+   "line": 54,
+   "col": 43,
+   "label": "precondition #1 of C.Controller_InitView2"
+  },
+  {
+   "proc": "Writer",
+   "status": "proved",
+   "line": 54,
+   "col": 70,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Writer",
+   "status": "failed",
+   "line": 54,
+   "col": 58,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Hook",
+   "status": "proved",
+   "line": 60,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook",
+   "status": "proved",
+   "line": 61,
+   "col": 23,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Hook",
+   "status": "proved",
+   "line": 61,
+   "col": 28,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook",
+   "status": "proved",
+   "line": 62,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook",
+   "status": "failed",
+   "line": 62,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Hook",
+   "status": "proved",
+   "line": 62,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Hook",
+   "status": "proved",
+   "line": 62,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 69,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 70,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 70,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 70,
+   "col": 31,
+   "label": "precondition #1 of M.Model_Delete"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 70,
+   "col": 31,
+   "label": "precondition #2 of M.Model_Delete"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 71,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View",
+   "status": "failed",
+   "line": 71,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 71,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "View",
+   "status": "proved",
+   "line": 71,
+   "col": 4,
+   "label": "precondition #1 of M.EndScript"
+  }
+ ],
+ "errors": []
+}
+1

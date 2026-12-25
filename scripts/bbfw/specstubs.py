@@ -10,6 +10,9 @@ specstubs.py GEN OUT -- copies GEN/*.def to OUT and adds to Models.def, Views.de
     Read*/Write*/SetPos/Pos/ReadStore/TurnIntoAlien require rider # NIL;
   * the counters are spec-only: `(*@ ghost field Model.obvScripts: spec *)` etc. (typestate.md 4.1), so foreign
     code whose contract does not name them keeps them;
+  * controller fields exported read-only (`form-`, `text-`, `view-` of FormControllers/TextControllers.Controller)
+    are written only by their module while a controller is initialized (InitView2, reached through
+    Containers.Controller.InitView): `(*@ init field Controller.form: InitView2, InitView *)` (trusted, stage 2);
   * every stub method Internalize/Externalize(2) of every module and Views.ReadView/WriteView/ReadFont/WriteFont
     require and ensure rd.rider # NIL / wr.rider # NIL (a client override inherits it, formal-module.md 11).
 The layer `.ann` cannot carry this (no ghost variables, method contracts are not carried into `.def`),
@@ -100,6 +103,19 @@ def patch_internalize():
         if n:
             open(p, "w").write("\n".join(out))
 
+def patch_init_fields(mod, fields):
+    """read-only controller fields written only by initialization (ObvStubs.initFields, TASK.md 16.6)"""
+    p = os.path.join(OUT, mod + ".def")
+    if not os.path.exists(p):
+        return
+    s = open(p).read()
+    ann = "".join("  (*@ init field Controller.%s: InitView2, InitView *)\n" % f for f in fields)
+    s, n = re.subn(r"\n  TYPE\n", "\n" + ann + "  TYPE\n", s, count=1)
+    assert n == 1, (mod, "TYPE")
+    open(p, "w").write(s)
+
+patch_init_fields("FormControllers", ["form", "view"])
+patch_init_fields("TextControllers", ["view", "text"])
 patch_counters("Models", "Model", "m", "m")
 patch_counters("Views", "View", "v", "v")
 patch_stores()

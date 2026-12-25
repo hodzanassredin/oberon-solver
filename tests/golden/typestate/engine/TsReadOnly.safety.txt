@@ -1,0 +1,17 @@
+Safety check of tests/typestate/engine/TsReadOnly.cp (TsReadOnly): parameters unconstrained
+  LoopWriter
+    FAIL    tests/typestate/engine/TsReadOnly.cp:42:4  precondition of callee
+       input: (could not extract concrete values)
+  Writer
+    FAIL    tests/typestate/engine/TsReadOnly.cp:54:58  precondition of callee
+       input: (could not extract concrete values)
+  Hook
+    FAIL    tests/typestate/engine/TsReadOnly.cp:62:4  precondition of callee
+       input: (could not extract concrete values)
+  View
+    FAIL    tests/typestate/engine/TsReadOnly.cp:71:4  precondition of callee
+       input: (could not extract concrete values)
+  48 check(s): 44 proved, 4 failed, 0 unknown
+
+Total: 44 proved, 4 failed, 0 unknown
+rc 1

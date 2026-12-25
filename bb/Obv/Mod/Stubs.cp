@@ -21,6 +21,9 @@ MODULE ObvStubs;
 				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *);
 			ghosts*: A.Names;	(** (*@ ghost field T.f *) модульного уровня: поле f типа T только в спецификации (TASK.md 16.6) —
 				его меняют лишь процедуры заглушки, чей контракт его называет; вызов чужого кода его не трогает *)
+			initFields*, initWriters*: A.Names;	(** (*@ init field T.f: W1, W2 *) модульного уровня (TASK.md 16.6, доверие):
+				поле f экспортировано только для чтения (f-), его пишет лишь код модуля и только при инициализации объекта
+				процедурами Wi (имена процедур или методов заглушки, T_M или M); initWriters — "W1,W2" (пусто — нет) *)
 			invariants*: A.Names;	(** (*@ exported invariant: P *) — текст P над именами модуля (formal-module.md, раздел 18) *)
 			invReasons*: A.Names;	(** по invariants: "" — доказан модулем; иначе причина доверия ((*@ exported trusted: R *) следом) *)
 			generated*: BOOLEAN	(** написана ObvStubGen (строка «сгенерировано scripts/cp_stubgen.py»): её nocallback проверен
@@ -347,6 +350,51 @@ MODULE ObvStubs;
 		END
 	END GhostFields;
 
+	PROCEDURE InitFields (anns: A.List; stub: StubModule);
+	(* (*@ init field T.f: W1, W2 *) -> initFields "T.f", initWriters "W1,W2" *)
+		VAR i, k, e, n: INTEGER; s: Str; b: ObvStr.Builder;
+	BEGIN
+		FOR i := 0 TO anns.len - 1 DO
+			s := anns.Get(i)(A.Annotation).content; n := ObvStr.Len(s^);
+			k := 0; WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+			IF (n > k + 11) & (ObvStr.Sub(s^, k, 5)^ = "init ") THEN
+				INC(k, 5); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+				IF (n > k + 6) & (ObvStr.Sub(s^, k, 6)^ = "field ") THEN
+					INC(k, 6); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+					e := k; WHILE (e < n) & ~ObvStr.IsSpace(s[e]) & (s[e] # ":") DO INC(e) END;
+					IF e > k THEN
+						stub.initFields.Add(ObvStr.Sub(s^, k, e - k));
+						b := ObvStr.NewBuilder(); k := e; WHILE (k < n) & (ObvStr.IsSpace(s[k]) OR (s[k] = ":")) DO INC(k) END;
+						WHILE k < n DO IF ~ObvStr.IsSpace(s[k]) THEN b.Char(s[k]) END; INC(k) END;
+						stub.initWriters.Add(b.Done())
+					END
+				END
+			END
+		END
+	END InitFields;
+
+	PROCEDURE ReadOnlyField (m: A.Module; IN tf: ARRAY OF CHAR): BOOLEAN;
+	(* tf = "T.f": тип T этого модуля — запись или указатель на запись, где f объявлено только для чтения (f-) *)
+		VAR i, k: INTEGER; tn, fn: Str; td: A.TypeDecl; t: A.TypeExpr; fd: A.FieldDecl;
+	BEGIN
+		k := 0; WHILE (tf[k] # 0X) & (tf[k] # ".") DO INC(k) END;
+		IF tf[k] # "." THEN RETURN FALSE END;
+		tn := ObvStr.Sub(tf, 0, k); fn := ObvStr.Sub(tf, k + 1, ObvStr.Len(tf) - k - 1);
+		FOR i := 0 TO m.types.len - 1 DO
+			td := m.types.Get(i)(A.TypeDecl);
+			IF td.name^ = tn^ THEN
+				t := td.type; IF t IS A.PointerType THEN t := t(A.PointerType).target END;
+				IF t IS A.RecordType THEN
+					FOR k := 0 TO t(A.RecordType).fields.len - 1 DO
+						fd := t(A.RecordType).fields.Get(k)(A.FieldDecl);
+						IF (fd.name^ = fn^) & fd.readOnly THEN RETURN TRUE END
+					END
+				END
+			END
+		END;
+		RETURN FALSE
+	END ReadOnlyField;
+
 	PROCEDURE MethodKinds (anns: A.List; out: Map);
 	(* (*@ method: open T_M *) / (*@ method: closed T_M *) *)
 		VAR i, k, e, n: INTEGER; s, kind: Str;
@@ -398,6 +446,13 @@ MODULE ObvStubs;
 		stub.ghosts := A.NewNames(); IF m.annotations # NIL THEN GhostFields(m.annotations, stub.ghosts) END;
 		stub.invariants := A.NewNames(); stub.invReasons := A.NewNames();
 		IF m.annotations # NIL THEN ExportedInvariants(m.annotations, stub) END;
+		stub.initFields := A.NewNames(); stub.initWriters := A.NewNames(); IF m.annotations # NIL THEN InitFields(m.annotations, stub) END;
+		FOR i := 0 TO stub.initFields.len - 1 DO
+			IF ~ReadOnlyField(m, stub.initFields.Get(i)^) THEN
+				b := ObvStr.NewBuilder(); b.Add("stub "); b.AddStr(name); b.Add(": init field "); b.AddStr(stub.initFields.Get(i));
+				b.Add(" is not a read-only exported field (f-) of a record type of this module"); T.FailB(b, 0, 0); RETURN stub
+			END
+		END;
 		public := m.isDefinition;
 		constants := ObvMap.New(); types := ObvMap.New();
 		FOR i := 0 TO m.importAliases.len - 1 DO

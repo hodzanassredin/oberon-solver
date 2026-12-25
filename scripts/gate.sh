@@ -844,7 +844,7 @@ echo "done"
 # заглушек, контракт импортного базового метода, RETURN в цикле с мерой, NIL локальных указателей, s$ в массив
 section "typestate-engine"
 TE=tests/typestate/engine
-for stem in TsLoopReturn TsNilLocals TsStrArg TsFrames TsOverride TsGhost TsCallback; do
+for stem in TsLoopReturn TsNilLocals TsStrArg TsFrames TsOverride TsGhost TsCallback TsReadOnly; do
 	"$OBV" verify "$TE/$stem.cp" --stubs "$TE/stubs" >"$T/te-$stem.json" 2>/dev/null; echo "$?" >>"$T/te-$stem.json"
 	cmp -s "$G/typestate/engine/$stem.json" "$T/te-$stem.json" || bad "typestate-engine: verify $stem.cp differs"
 	"$OBV" verify "$TE/$stem.cp" --stubs "$TE/stubs" --safety --keep-going >"$T/te-$stem.txt" 2>&1; echo "rc $?" >>"$T/te-$stem.txt"

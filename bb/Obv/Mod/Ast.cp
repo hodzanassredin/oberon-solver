@@ -53,7 +53,7 @@ MODULE ObvAst;
 		TypeExpr* = POINTER TO ABSTRACT RECORD (Node) END;
 		NamedType* = POINTER TO RECORD (TypeExpr) name*: Str END;
 		ArrayType* = POINTER TO RECORD (TypeExpr) lengths*: List; elem*: TypeExpr END;	(** lengths: Expr или NIL (открытый) *)
-		FieldDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*: BOOLEAN END;
+		FieldDecl* = POINTER TO RECORD (Node) name*: Str; type*: TypeExpr; exported*, readOnly*: BOOLEAN END;	(** readOnly — CP f-: только для чтения вне модуля *)
 		RecordType* = POINTER TO RECORD (TypeExpr) fields*: List; base*: Str END;	(** base = NIL: нет базы *)
 		PointerType* = POINTER TO RECORD (TypeExpr) target*: TypeExpr END;
 		ProcType* = POINTER TO RECORD (TypeExpr) params*: List; returnType*: TypeExpr END;

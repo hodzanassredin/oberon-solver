@@ -88,6 +88,7 @@ MODULE ObvSema;
 			privateFields*: A.List;
 			ghostOwners*: A.List;
 			stubGhosts*: Map;	(** ключи полей кучи (FieldKey) призрачных полей заглушек ((*@ ghost field T.f *)) -> T.Name имя поля *)
+			stubInitFields*: Map;	(** ключи полей кучи (FieldKey) полей f- заглушек с (*@ init field T.f: W1, W2 *) -> T.Name "W1,W2" *)
 			callbackGlobals*: Map;	(** свои глобальные, которые пишет код, доступный чужому коду (экспорт, методы, процедуры-значения,
 				транзитивно); NIL — не вычислено. Процедуры только тела модуля (bodyOnly) обратный вызов не достаёт *)
 			adrTaken*: Map;	(** --dialect cp: переменные (не куча), чей адрес берётся SYSTEM.ADR — их может писать чужой код (п. 39) *)
@@ -112,6 +113,7 @@ MODULE ObvSema;
 		cvModule: A.List;
 		impMethods: Map;	(* "L.T_M" -> T.Name open/closed: вид привязки методов импортных типов (ImportStubs) *)	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
 		impGhosts: Map;	(* призрачные поля заглушек (ImportGhosts) *)
+		impInit: Map;	(* поля инициализации заглушек (ImportGhosts) *)
 		impInvs: A.List; impTrusted: A.Names;	(* инварианты импорта, видимые клиенту, и допущения на доверии (ImportInvariant, раздел 18) *)
 		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
@@ -1872,6 +1874,15 @@ MODULE ObvSema;
 	(* (*@ ghost field T.f *) заглушки: ключ поля кучи (запись T или цель указателя T, где объявлено f) в impGhosts *)
 		VAR i, k: INTEGER; g, tn, fn: Str; x: ANYPTR; r, d: T.Record;
 	BEGIN
+		IF stub.initFields # NIL THEN
+			FOR i := 0 TO stub.initFields.len - 1 DO	(* (*@ init field T.f: W.. *): поле f- пишет только инициализация (TASK.md 16.6) *)
+				g := stub.initFields.Get(i); k := 0; WHILE (g[k] # 0X) & (g[k] # ".") DO INC(k) END;
+				tn := ObvStr.Sub(g^, 0, k); fn := ObvStr.Sub(g^, k + 1, ObvStr.Len(g^) - k - 1);
+				x := stub.types.Get(tn^); r := NIL;
+				IF (x # NIL) & (x IS T.Pointer) THEN r := x(T.Pointer).target ELSIF (x # NIL) & (x IS T.Record) THEN r := x(T.Record) END;
+				IF r # NIL THEN d := DeclRec(r, fn^); IF d # NIL THEN impInit.Put(FieldKey(d, fn^)^, T.Box(stub.initWriters.Get(i))) END END
+			END
+		END;
 		IF stub.ghosts = NIL THEN RETURN END;
 		FOR i := 0 TO stub.ghosts.len - 1 DO
 			g := stub.ghosts.Get(i); k := 0; WHILE (g[k] # 0X) & (g[k] # ".") DO INC(k) END;
@@ -2728,7 +2739,7 @@ MODULE ObvSema;
 		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
 		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
 		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
-		impInvs := A.NewList(); impTrusted := A.NewNames(); impGhosts := ObvMap.New();
+		impInvs := A.NewList(); impTrusted := A.NewNames(); impGhosts := ObvMap.New(); impInit := ObvMap.New();
 		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
 		kept := A.NewList();
 		FOR i := 0 TO m.annotations.len - 1 DO
@@ -2897,7 +2908,7 @@ MODULE ObvSema;
 		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars; info.lemmas := lemmas;
 		info.opaqueImports := opaque; info.unsupported := ObvMap.New(); info.importedRecords := records;
 		info.stubNotes := notes; info.moduleInvariants := A.NewList(); info.globalInvariants := A.NewList();
-		info.trustedInvariants := A.NewList(); info.exportedInvs := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted; info.stubGhosts := impGhosts;
+		info.trustedInvariants := A.NewList(); info.exportedInvs := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted; info.stubGhosts := impGhosts; info.stubInitFields := impInit;
 		info.objectInvariants := A.NewList();
 		TypeInvariants(m, types, constants, globals, procs, spec, system, info.typeInvariants, info.invariantProcs);
 		IF ~Ok() THEN RETURN END;

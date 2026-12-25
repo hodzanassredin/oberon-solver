@@ -220,7 +220,7 @@ MODULE ObvO7Parse;
 
 	PROCEDURE IsModuleAnnotation* (IN c: ARRAY OF CHAR): BOOLEAN;
 	(** _is_module_annotation: \s*((module|global)\s+invariant | object\s+invariant\s+Name
-		| ghost\s+field\s+Name.Name)\s*: без учёта регистра. *)
+		| (ghost|init)\s+field\s+Name.Name)\s*: без учёта регистра. *)
 		VAR i: INTEGER; ok: BOOLEAN;
 	BEGIN
 		i := 0; Ws(c, i);
@@ -236,7 +236,7 @@ MODULE ObvO7Parse;
 		ELSIF Word(c, i, "machine") THEN	(* машина состояний и сторона диалога в заглушке (ObvStubGen, TASK.md 16, state-machines.md) *)
 			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "side") OR Word(c, i, "step") OR Word(c, i, "init") OR Word(c, i, "state") END
 		ELSIF Word(c, i, "method") THEN ok := TRUE	(* вид привязки метода в заглушке (ObvStubGen, ObvStubs.methods) *)
-		ELSIF Word(c, i, "ghost") THEN
+		ELSIF Word(c, i, "ghost") OR Word(c, i, "init") THEN	(* init field T.f: W1, W2 — поле f- пишет лишь инициализация (ObvStubs.initFields) *)
 			ok := SkipWs(c, i) & Word(c, i, "field") & SkipWs(c, i) & Name(c, i);
 			IF ok THEN ok := c[i] = "."; INC(i); ok := ok & Name(c, i) END
 		ELSE ok := FALSE
@@ -430,7 +430,7 @@ MODULE ObvO7Parse;
 					REPEAT
 						n := p.ExpectIdent();
 						NEW(fd); fd.name := n.s; A.SetPos(fd, n.line, n.col); fd.exported := p.Accept(S.times);
-						IF cpDialect & ~fd.exported THEN fd.exported := p.Accept(S.minus) END;
+						fd.readOnly := FALSE; IF cpDialect & ~fd.exported THEN fd.exported := p.Accept(S.minus); fd.readOnly := fd.exported END;
 						names.Add(fd)
 					UNTIL ~p.Ok() OR ~p.Accept(S.comma);
 					p.Need(S.colon);
