@@ -37,7 +37,7 @@ for st in $stages; do
 	verify)
 		awk -F'\t' '$2=="OK"{print $1}' "$SWEEP_OUT/check.tsv" | TMO="$TMO" VER_FLAGS="${VER_FLAGS:-} $(budget "$TMO")" xargs -P "$JOBS" -n1 "$S/ver.sh" >"$SWEEP_OUT/ver1.tsv";;
 	rerun)  # тайм-ауты первого прохода — с TMO2
-		awk -F'\t' '$2=="rc=124"{print $1}' "$SWEEP_OUT/ver1.tsv" | TMO="$TMO2" VER_FLAGS="${VER_FLAGS:-} $(budget "$TMO2")" xargs -P "$JOBS" -n1 "$S/ver.sh" >"$SWEEP_OUT/ver2.tsv";;
+		awk -F'\t' '$2=="rc=124"{print $1}' "$SWEEP_OUT/ver1.tsv" | TMO="$TMO2" VER_FLAGS="${VER_FLAGS:-} $(budget "$TMO2")" xargs -r -P "$JOBS" -n1 "$S/ver.sh" >"$SWEEP_OUT/ver2.tsv";;
 	report)
 		python3 -I "$S/report.py" && python3 -I "$S/fails.py" && python3 -I "$S/doc.py";;
 	*) echo "неизвестный этап $st" >&2; exit 2;;

@@ -587,6 +587,29 @@ MODULE ObvCli;
 		b := ObvStr.NewBuilder(); FOR i := from TO to - 1 DO b.Char(s[i]) END; RETURN b.Done()
 	END Sub;
 
+	PROCEDURE UniqueSkipped (skipped: ObvAst.Names): ObvAst.Names;
+	(* одна строка на процедуру: варианты по типам («имя [rec: T, ...]: причина») и повторы сводятся к первой
+		строке процедуры без части [...] — причина и (line N) первой *)
+		VAR r, keys: ObvAst.Names; i, k, n, b: INTEGER; s, key: ObvStr.Str; bd: ObvStr.Builder;
+	BEGIN
+		r := ObvAst.NewNames(); keys := ObvAst.NewNames();
+		FOR i := 0 TO skipped.len - 1 DO
+			s := skipped.Get(i); n := LEN(s^$);
+			k := 0; WHILE (k + 1 < n) & ~((s[k] = ":") & (s[k + 1] = " ")) DO INC(k) END;
+			IF k + 1 >= n THEN k := n END;
+			b := 0; WHILE (b + 1 < k) & ~((s[b] = " ") & (s[b + 1] = "[")) DO INC(b) END;
+			IF b + 1 >= k THEN b := k END;
+			key := Sub(s, 0, b);
+			IF keys.Index(key^) < 0 THEN
+				keys.Add(key);
+				IF b < k THEN bd := ObvStr.NewBuilder(); bd.AddStr(key); bd.AddStr(Sub(s, k, n)); r.Add(bd.Done())
+				ELSE r.Add(s)
+				END
+			END
+		END;
+		RETURN r
+	END UniqueSkipped;
+
 	PROCEDURE SkippedJson (out: ObvStr.Builder; skipped: ObvAst.Names; info: ObvSema.ModuleInfo);
 	(* «имя: причина [(line N)]» (ObvVc.Result.skipped) -> {proc, status, line, reason}; без (line N) — строка
 		объявления процедуры (info.procs), иначе 0 *)
@@ -627,7 +650,7 @@ MODULE ObvCli;
 	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
 		2 — ошибка («L:C: error: msg», как check) *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, p, f, u: INTEGER;
-			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List;
+			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names;
 	BEGIN
 		QidModule(name);
 		ObvTypes.Reset();
@@ -654,19 +677,20 @@ MODULE ObvCli;
 		ObvSafety.Analyse(findings, info, solver, src, confirm);
 		solver.Close;
 		ObvSafety.Report(findings, info, name, showProved, out, p, f, u);
-		FOR i := 0 TO res.skipped.len - 1 DO out.Add("  SKIPPED "); out.AddStr(res.skipped.Get(i)); out.Char(0AX) END;
+		sk := UniqueSkipped(res.skipped);
+		FOR i := 0 TO sk.len - 1 DO out.Add("  SKIPPED "); out.AddStr(sk.Get(i)); out.Char(0AX) END;
 		FOR i := 0 TO info.stubNotes.len - 1 DO
 			out.Add("  note: "); out.AddStr(info.stubNotes.Get(i)(ObvTypes.Name).s); out.Char(0AX)
 		END;
-		IF res.skipped.len > 0 THEN
-			out.Add("  "); out.Int(res.skipped.len); out.Add(" procedure(s) skipped (unsupported constructs)"); out.Char(0AX); out.Char(0AX)
+		IF sk.len > 0 THEN
+			out.Add("  "); out.Int(sk.len); out.Add(" procedure(s) skipped (unsupported constructs)"); out.Char(0AX); out.Char(0AX)
 		END;
 		FOR i := 0 TO info.trusted.len - 1 DO	(* допущения на доверии (formal-module.md, раздел 18) *)
 			out.Add("  TRUSTED "); out.AddStr(info.trusted.Get(i)); out.Char(0AX)
 		END;
 		out.Add("Total: "); out.Int(p); out.Add(" proved, "); out.Int(f); out.Add(" failed, "); out.Int(u); out.Add(" unknown"); out.Char(0AX);
 		IF (f > 0) OR (u > 0) THEN RETURN 1 END;
-		RETURN SkippedExit(0, res.skipped.len)
+		RETURN SkippedExit(0, sk.len)
 	END SafetySource;
 
 	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt, pure: BOOLEAN; stubs, layers: ObvAst.Names;
@@ -675,7 +699,7 @@ MODULE ObvCli;
 		--pure: перебор кандидатов decreases идёт с z3 и при smt (печатаются запросы итогового раунда). *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, j, exit, n, k: INTEGER;
 			rep: ObvVc.Report; o: ObvVc.Obligation; solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; status: ObvSmt.Str;
-			reps: ObvAst.List; nb: ObvStr.Builder;
+			reps: ObvAst.List; nb: ObvStr.Builder; sk: ObvAst.Names;
 	BEGIN
 		QidModule(name);
 		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
@@ -755,7 +779,7 @@ MODULE ObvCli;
 			END
 		ELSIF solver # NIL THEN solver.Close
 		END;
-		IF (err = NIL) & (res # NIL) THEN exit := SkippedExit(exit, res.skipped.len) END;
+		IF (err = NIL) & (res # NIL) THEN sk := UniqueSkipped(res.skipped); exit := SkippedExit(exit, sk.len) END;
 		out.Int(exit); out.Char(","); out.Char(0AX);
 		IF n = 0 THEN out.Add(' "obligations": [],')
 		ELSE
@@ -788,7 +812,7 @@ MODULE ObvCli;
 			out.Add(" ],")
 		END;
 		out.Char(0AX);
-		IF (err = NIL) & (res # NIL) & (res.skipped.len > 0) THEN SkippedJson(out, res.skipped, info) END;
+		IF (err = NIL) & (res # NIL) & (sk.len > 0) THEN SkippedJson(out, sk, info) END;
 		IF (err = NIL) & (info # NIL) & (info.trusted # NIL) & (info.trusted.len > 0) THEN	(* допущения на доверии (раздел 18) *)
 			out.Add(' "trusted": ['); out.Char(0AX);
 			FOR i := 0 TO info.trusted.len - 1 DO
