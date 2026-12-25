@@ -7,19 +7,25 @@ This is a model of the Raft core in active_bb (`Raft/ModActive/Core.cp`, module 
 
 Files:
 
-- `Raft.tla` is the specification: actions, invariants and action properties.
+- `Raft.tla` is the specification: actions, invariants and action properties. The constant
+  `OldCommitRule` switches `HandleAppend` back to the rule before active_bb `19f79a4a` (see
+  "Fixed defect" below); every configuration except `MCG_OldCommit` sets it to `FALSE`.
 - `MC.tla`/`MC.cfg` is the base model: 3 voters, PreVote, CheckQuorum, the vote lease and restarts.
   Uses symmetry.
 - `MCMembers.tla`/`.cfg` checks membership: s1 and s2 are voters, s3 joins as a learner and is then
   promoted. Servers can also be removed.
 - `MCSnap.tla`/`.cfg` checks snapshots: Compact and InstallSnapshot.
-- `MCBug.tla`/`.cfg` checks `CommitMonotone` and is **expected to fail** (see "Found defect" below).
+- `MCGuided.tla` with the `MCG_*.cfg` configurations: guided models (see "Guided models" below).
+- `RaftTrace.tla`: trace validation of `Raft_devSim` runs (see "Trace validation" below);
+  `traces/*.log` are three logged runs kept as fixtures.
 
 Running it:
 
 ```sh
 scripts/fetch_tla.sh             # tla2tools.jar and, if needed, a portable JDK 17 -> vendor/tla
-scripts/raft_tlc.sh MC           # or MCMembers, MCSnap, MCBug; logs in .work/tlc/<model>/tlc.log
+scripts/raft_tlc.sh MC           # or MCMembers, MCSnap, MCG_<name>; logs in .work/tlc/<model>/tlc.log
+scripts/raft_tlc.sh guided       # all MCG_* configurations, each checked against its expected result
+scripts/raft_trace_check.sh models/raft/traces/s1.log   # one trace against the model
 ```
 
 TLC is an external tool (Java). It belongs to the trusted base of the model's results.
@@ -66,10 +72,11 @@ the model also holds for the code within the bounds.
 
 `ElectionSafety`, `LogMatching`, `LeaderCompleteness` (against the ghost `committedG`),
 `StateMachineSafety`, `AppliedSafety` (whatever was applied is committed), `CommitBounds`
-(`snapIdx <= commit <= last`, which the code needs for the `TermAt` ASSERTs) and `ConfIndexOK`
-(`confIndex` = the last configuration entry). `ConfigConsistent` is defined, but the configs do not
-check it, because it fails on purpose after a commit decrease (see below). The action properties are
-`LeaderAppendOnly` and `CommitMonotone`. Liveness is not modelled.
+(`snapIdx <= commit <= last`, which the code needs for the `TermAt` ASSERTs), `ConfIndexOK`
+(`confIndex` = the last configuration entry) and `ConfigConsistent` (the effective configuration is
+the one that the snapshot, the log and the commit index define). The action properties are
+`LeaderAppendOnly` and `CommitMonotone` (the commit index of a node never decreases, restarts
+included). All configurations check all of them. Liveness is not modelled.
 
 ## Deviations of the implementation from Ongaro's Raft (all are in the model)
 
@@ -100,9 +107,10 @@ check it, because it fails on purpose after a commit decrease (see below). The a
     and RequestVote from removed nodes that do not run PreVote (in the model every node runs it, as
     `RaftCore.New` sets).
 
-## Found defect: a follower's commit index decreases
+## Fixed defect: a follower's commit index decreased
 
-`HandleAppend` (Core.cp 595-598) does this:
+Before active_bb `19f79a4a` (`main-obx`, "RaftCore.HandleAppend: commit последователя не убывает"),
+`HandleAppend` did this:
 
 ```
 IF m.commit > nd.commit THEN nd.commit := MIN(m.commit, lastNew)
@@ -112,49 +120,111 @@ Here `lastNew = prev + cnt`. When the batch is limited, `lastNew` can be smaller
 `commit`. The leader sends such a batch when a delayed reject lowers `next[p]` to `match[p]+1` while
 `match[p]` is stale (the follower's acks were lost). The paper has the same rule, and Ongaro's
 `raft.tla` lets commit go down in the same way. But active_bb claims that commit only grows
-(`Raft.md`, `Storage.cp`). `RaftKvStorage.Save` writes the lower `nd.commit`. After a restart,
-`SetCommit`/`Rebuild` then fall back to an older configuration, which is the case that
+(`Raft.md`, `Storage.cp`). `RaftKvStorage.Save` wrote the lower `nd.commit`, and after a restart
+`SetCommit`/`Rebuild` fell back to an older configuration, which is the case that
 `mutNoCommitRestore` guards against.
 
-The defect was confirmed in a scratch copy of BlackBox (active_bb itself was not changed). The
-scenario is the module `Raft_devCommitDec` (kept as `models/raft/repro/CommitDec.cp`), run with
-`tools/unit.sh Raft_devCommitDec --compile RaftCore`. With 3 nodes and batch 1, the output is
-"B commit before 3, after 1". A possible fix is to only ever raise commit:
-`new := MIN(m.commit, lastNew); IF new > nd.commit THEN …`. Applying it is up to active_bb
-(`main-obx`).
+The defect was found by this model and confirmed in a scratch copy of BlackBox with the scenario
+`Raft_devCommitDec` (kept as `repro/CommitDec.cp`; "B commit before 3, after 1" with 3 nodes and
+batch 1). active_bb fixed it in `19f79a4a`: commit is raised only if `MIN(m.commit, lastNew) >
+commit`, with the regression test `Raft_devCore.TestCommitNeverDecreases`. The model now follows the
+fixed code; `OldCommitRule = TRUE` restores the old rule.
 
-## Trace validation (proposal)
+**The model finds it.** `MCG_OldCommit` (old rule) starts from the guided state `GInitCommit`
+(s1 leads term 1; s3 has acked 3 entries; s2 has nothing) and reports `CommitMonotone` violated
+in 4 s, with a 7-state trace: s1 sends s2 the batches `prev=0` and `prev=1`, s2 rejects the second
+(hint 0), accepts both, gets commit 2, s1 commits 3, the stale reject sets `next[s2] = 1`, and the
+resent first batch (commit 3, `lastNew = 1`) lowers s2's commit from 2 to 1. `MCG_FixedCommit` is the
+same space with the fixed rule: all behaviours of up to 12 steps (2.2M states) satisfy
+`CommitMonotone` and every invariant. Unguided search (below) did not reach the trace in 8 minutes.
 
-`Raft_devSim` (Raft_dev/Mod/Sim.cp) is deterministic and is reproduced by its seed, but it writes no
-event log. Only the result goes to `Log`. Here is how to add trace validation without changing the
-core:
+## Guided models
 
-1. Add a hook to `Raft_devSim` (a tracer procedure, like `RaftVNode.Config.tracer`). It writes one
-   line per input: `Step(to, kind, from, term, index, logTerm, commit, n, ok, match)`, `Tick(i)`,
-   `Propose(i)`, `Crash(i)`/`Restart(i)`, `Compact(i, k)`. After each input it also writes the
-   snapshot `(term, vote, role, last, commit)` of the node.
-2. A converter turns the log into `Trace.tla` with a sequence of records.
-3. Write a spec `RaftTrace.tla` with `INSTANCE Raft`. Each trace step must be one or more model
-   actions (stuttering is allowed for Tick and Expire), and its post-state must match the snapshot.
-   TLC checks that the trace is a behaviour of the model. If it is not, either the model or the code
-   is wrong.
+Unguided BFS never got past depth 32, and random simulation did not reach a committed promotion of a
+learner or a snapshot install followed by commits. The guided models in `MCGuided.tla` make these
+paths reachable in seconds:
 
-## TLC results (2026-12-25, TLC 1.8.0, JDK 17, 24 cores)
+- they start from a reachable mid-run state (`GInitCommit`, `GInitMembers`, `GInitPromote`,
+  `GInitSnap`: s1 has won term 1 and replicated a short log; the operator `GState` builds the whole
+  state, ghost variables included, so that all invariants hold in it);
+- `ACTION_CONSTRAINT OnlyS1Leads` keeps s2 and s3 followers, `MaxTerm = 1`, no restarts, `|net| <= 4`
+  or 5, and in the snapshot model only s1 compacts (`Compactors = {s1}`), so a follower with
+  `snapIdx > 0` got it from InstallSnapshot.
 
-No configuration finished an exhaustive search. The network as a set that keeps duplicates,
+Each witness is a property stated negatively and listed as an invariant. TLC reports it violated
+and prints a trace that reaches the path. All safety invariants and both action properties are
+checked on every state of the same run, the trace included. The `MCG_Safe*` configurations then
+check all behaviours up to a depth bound without a witness.
+
+| Configuration | Path | Result (TLC, 8 workers) |
+|---|---|---|
+| `MCG_NoPromotionCommitted` | `GInitPromote`: MaybePromote appends `AddV s3`, it is committed, s3 is a voter at s1 | violated as expected, 7 states, 2 s |
+| `MCG_NoCommitAfterPromotion` | ... then an entry after the promotion is committed by the new configuration and stored on s3 (batch 2) | violated as expected, 10 states, 27 s |
+| `MCG_NoRemovalCommitted` | `GInitMembers`: RemoveServer, the removal is committed | violated as expected, 6 states, 4 s |
+| `MCG_NoCommitAfterInstall` | `GInitSnap`: s1 compacts, sends InstallSnapshot to s3, s3 installs it, a new entry is committed and s3 learns it | violated as expected, 12 states, 22 s |
+| `MCG_OldCommit` | old `HandleAppend` rule, see above | `CommitMonotone` violated as expected, 7 states, 4 s |
+| `MCG_FixedCommit` | fixed rule, all behaviours of <= 12 steps from `GInitCommit` | no violation, 2.2M states, 47 s |
+| `MCG_SafePromote` | all behaviours of <= 10 steps from `GInitPromote` (contains both promotion witnesses) | no violation, 6.7M states |
+| `MCG_SafeSnap` | all behaviours of <= 12 steps from `GInitSnap` (contains the install witness) | no violation, 9.3M states, 66 s |
+
+## Trace validation
+
+`Raft_devSim.TraceRun` (active_bb `803a368e`, test infrastructure only; the Raft modules are not
+changed) runs the usual random simulation (`RunCommon`: faults, then healing and the liveness phase)
+and writes one event per input of a node to `Log` (lines `TR ...`):
+
+- `B kind node arg`: a delivered message (`recv`, followed by `M` and the message), a tick, a client
+  proposal or ReadIndex, `add`/`rem` (AddServer/RemoveServer), a crash, a restart;
+- `S message` for every message the node posted while handling the input (the whole Ready loop of
+  `Process`);
+- `A state` afterwards (term, vote, role, commit, last, snapshot index, voters, learners and the
+  entries after the snapshot), or `X` if the node crashed in the middle.
+
+`scripts/raft_trace.py` turns the log into `TraceData.tla` (and a configuration);
+`scripts/raft_trace_check.sh LOG` runs TLC on `RaftTrace.tla`. One event matches: at most one input
+action (Receive of exactly the logged message, Timeout or StepDown for a tick, Propose, AddServer,
+RemoveServer, Restart), any number of follow-up actions of that node (Campaign, BecomeLeader,
+LeaderSend, LeaderCommit, Promote, Compact) and Expire of any node (the clock is abstract), then a
+check that the node's state equals the logged state and the messages the model added are exactly the
+logged ones (a node that crashed may have lost them). The trace is accepted iff TLC reaches the end
+of it; the invariant `TraceNotAccepted` is then violated. Snapshot bytes are not compared (the model's
+snapshot is the log prefix).
+
+Results (2026-12-25), 36 runs, all accepted after the two fixes below:
+
+- 3 nodes, `Run` mode (`RAFT_N=3`), seeds 1-17, 300-400 steps, 601-2289 events per run, batch 1, 2,
+  3 or 64 chosen by the seed; seeds 10 and 15 install snapshots;
+- 5 nodes, 3 initial voters, membership (`RAFT_N=5 RAFT_INIT=3`), seeds 1-16, 400 steps: committed
+  learner promotions in seeds 1, 3, 4, 5, 11, 14, removals in 1, 5, 6, 8, 9, 10, 11, 12, 16, snapshot
+  installs in 10 and 11;
+- 4 nodes, 2 initial voters (`RAFT_N=4 RAFT_INIT=2`), seeds 21-23: promotions, a removal.
+
+Each check uses one TLC worker and takes 3 s to 2 min, except seeds 1 (membership, 5 min), 7 (6 min), 10 (15 min, 2076 events) and 11 (membership, 16 min, 1633 events), run 10 at a time. A negative control (seed 1 with one logged commit
+index lowered by 1) is rejected at that event (`<<"event", 232, 738>>`).
+
+Mismatches found and their causes:
+
+1. **Model:** after a reject from a node that the leader had just removed (seed 5, membership), the
+   code's follow-up `SendAppend` in `HandleAppendResp` sends to that node even though it is no longer
+   a member; the model's `LeaderSend` required membership. The model was too narrow (a deviation that
+   made it under-approximate the code); `LeaderSend` now also allows a node that answered in the
+   current term. This is not a safety problem in the code: the removed node only learns the log,
+   including its own removal.
+2. **Checker:** a node that crashes after saving and before sending loses its replies, so the check
+   that the model's messages equal the logged ones does not apply to such an event (seed 13).
+
+No code bug was found by trace validation.
+
+## TLC results (2026-12-25, TLC 2026.12.24 from tla2tools, JDK 17, 24 cores)
+
+No unguided configuration finished an exhaustive search. The network as a set that keeps duplicates,
 together with clock steps that can happen at any time, makes the state space grow fast.
 
-- **BFS on MC**: 3 voters, terms ≤2, log ≤2, |net| ≤3, no restarts, symmetry. Stopped after 25 min
-  at depth 32: 59M states generated, 9.1M distinct, 3.2M still in the queue. No violation.
-  (`.work/tlc/MC-bfs.log`)
-- **Random simulation**, 8 min per model, depth 100, terms ≤3, log ≤3 (MCMembers: ≤4), |net| ≤8:
-  MC with restarts 25.4M states, MCMembers 24.2M, MCSnap 22.2M. No violation of any invariant or
-  of `LeaderAppendOnly`. These are the current `.cfg` files.
-- **Coverage check (shows the result is not vacuous).** BFS finds a commit at index ≥2 in 22 steps.
-  Random simulation, however, did not reach a committed promotion of a learner, a snapshot install
-  followed by further commits, or a commit at index ≥2 in the membership configuration within its
-  time budget. Membership and snapshots are therefore **covered weakly**. Next steps: guided
-  configurations (ACTION_CONSTRAINT), TLC's `-dfid`, or Apalache.
-- **`CommitMonotone`**: TLC did not reach the counterexample within its budget. Unguided, it needs
-  about 25 steps with delivery out of order. The violation was confirmed directly in the code (see
-  above).
+- **BFS on MC** (before the fix; the model has not changed there since): 3 voters, terms ≤2, log ≤2,
+  |net| ≤3, no restarts, symmetry. Stopped after 25 min at depth 32: 59M states generated, 9.1M
+  distinct, 3.2M still in the queue. No violation.
+- **Random simulation**, depth 100, terms ≤3, log ≤3 (MCMembers: ≤4), |net| ≤8, the current `.cfg`
+  files (all invariants, including `ConfigConsistent`, and `CommitMonotone` with the fixed rule):
+  8 min per model before the fix (22-25M states each), 90 s per model after it. No violation.
+- **Guided models**: see the table above. Membership and snapshots are now covered: the witnesses show
+  that the paths are reached, and the `MCG_Safe*` runs check every behaviour up to the bound.

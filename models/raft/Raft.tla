@@ -41,7 +41,9 @@ CONSTANTS
     Membership,     \* TRUE: AddServer/RemoveServer/MaybePromote enabled
     Snapshots,      \* TRUE: Compact and InstallSnapshot enabled
     Restarts,       \* TRUE: crash/restart enabled
-    MaxMsgs         \* state constraint on |net|
+    MaxMsgs,        \* state constraint on |net|
+    Compactors,     \* servers that may Compact (Server; guided configs: the leader only)
+    OldCommitRule   \* TRUE: HandleAppend before active_bb 19f79a4a (commit could decrease)
 
 Follower == "F"  PreCandidate == "PC"  Candidate == "C"  Leader == "L"
 
@@ -186,11 +188,15 @@ Propose(i) ==
     /\ log' = [log EXCEPT ![i] = Append(log[i], Entry(term[i], "N", Nil))]
     /\ UNCHANGED <<serverVars, commit, applied, snapIdx, confVars, candVars, leadVars, net, ghostVars>>
 
-(* SendAppend (Core.cp 328): one AppendEntries or InstallSnapshot to p *)
+(* SendAppend (Core.cp 328): one AppendEntries or InstallSnapshot to p.
+   Broadcast sends to members only; the follow-up SendAppend in
+   HandleAppendResp goes to whoever answered in this term, even a node that is
+   no longer a member (found by trace validation, Raft_devSim seed 5, RunM) *)
 LeaderSend(i, p) ==
     /\ role[i] = Leader
     /\ p # i
-    /\ Member(i, p)
+    /\ \/ Member(i, p)
+       \/ \E m \in net : m.type = "AppResp" /\ m.from = p /\ m.to = i /\ m.term = term[i]
     /\ LET prev == nextI[i][p] - 1 IN
        IF prev < snapIdx[i]
        THEN /\ Snapshots
@@ -292,6 +298,7 @@ Promote(i, id) ==
 (* Compact (Core.cp 633) as RaftVNode.Pump calls it: at applied = commit *)
 Compact(i) ==
     /\ Snapshots
+    /\ i \in Compactors
     /\ applied[i] = commit[i]
     /\ commit[i] > snapIdx[i]
     /\ LET k == commit[i]
@@ -446,11 +453,15 @@ RecvOther(i, m) ==
                 cd0 == IF storedConf # {} /\ ~storeRebuild THEN TRUE
                        ELSE IF rebuild THEN ci0 > commit[i] ELSE confDirty[i]
                 lastNew == prev + cnt
-                newCommit == IF m.commit > commit[i] THEN Min(m.commit, lastNew) ELSE commit[i]
-                vl == IF m.commit > commit[i]
+                \* 19f79a4a: commit is raised only if MIN(m.commit, lastNew) > commit;
+                \* before it: IF m.commit > commit THEN commit := MIN(m.commit, lastNew)
+                raise == IF OldCommitRule THEN m.commit > commit[i]
+                         ELSE Min(m.commit, lastNew) > commit[i]
+                newCommit == IF raise THEN Min(m.commit, lastNew) ELSE commit[i]
+                vl == IF raise
                       THEN AfterCommitVL(i, newLog, commit[i], newCommit, vl0)
                       ELSE vl0
-                cd == IF m.commit > commit[i] THEN ci0 > newCommit ELSE cd0
+                cd == IF raise THEN ci0 > newCommit ELSE cd0
             IN /\ term' = [term EXCEPT ![i] = t1]
                /\ vote' = [vote EXCEPT ![i] = v1]
                /\ role' = [role EXCEPT ![i] = Follower]

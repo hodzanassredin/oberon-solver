@@ -1010,6 +1010,22 @@ else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; b
 	else cat "$R/run.out"; bad "instrument run: expected huffman output and HuffmanBad ASSERT trap (rc $rc)"; fi
 fi
 
+section "raft TLA+ (models/raft, TASK.md 18)"
+# только если TLC скачан (scripts/fetch_tla.sh -> vendor/tla); короткие конфигурации:
+# управляемые свидетели (состав, снимки, старое правило commit), исправленное правило,
+# проверка трассы Raft_devSim (принята) и испорченной трассы (отвергнута)
+if [ ! -s "$ROOT/vendor/tla/tla2tools.jar" ]; then echo "SKIP raft: TLC is not installed (scripts/fetch_tla.sh)"
+else
+	TLC_WORKERS=8 "$ROOT/scripts/raft_tlc.sh" MCG_OldCommit MCG_FixedCommit MCG_NoPromotionCommitted \
+		MCG_NoCommitAfterPromotion MCG_NoRemovalCommitted MCG_NoCommitAfterInstall >"$T/raft_tlc.log" 2>&1 \
+		|| { cat "$T/raft_tlc.log"; bad "raft: guided TLC models"; }
+	echo "raft guided: $(grep -c '^PASS' "$T/raft_tlc.log") PASS, $(grep -c '^FAIL' "$T/raft_tlc.log") FAIL"
+	"$ROOT/scripts/raft_trace_check.sh" "$ROOT/models/raft/traces/s1" gate_s1 >"$T/raft_tr.log" 2>&1 \
+		&& echo "raft trace s1: accepted" || { cat "$T/raft_tr.log"; bad "raft: trace s1 not accepted"; }
+	"$ROOT/scripts/raft_trace_check.sh" "$ROOT/models/raft/traces/s1bad" gate_s1bad >"$T/raft_trb.log" 2>&1; rc=$?
+	[ $rc -eq 1 ] && echo "raft trace s1bad: rejected" || { cat "$T/raft_trb.log"; bad "raft: tampered trace not rejected (rc $rc)"; }
+fi
+
 section "result"
 if [ $fail -eq 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi
 exit $fail
