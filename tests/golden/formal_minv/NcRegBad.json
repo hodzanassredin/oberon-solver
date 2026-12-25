@@ -1,0 +1,46 @@
+{
+ "file": "tests/formal_minv/xmod/NcRegBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 13,
+   "col": 22,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "OnTrap",
+   "status": "failed",
+   "line": 16,
+   "col": 2,
+   "label": "nocallback: OnTrap calls no code that may call back (procedure variable, method, imported procedure without nocallback)"
+  },
+  {
+   "proc": "OnTrap",
+   "status": "proved",
+   "line": 19,
+   "col": 30,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Twice",
+   "status": "failed",
+   "line": 22,
+   "col": 2,
+   "label": "nocallback: Twice calls no code that may call back (procedure variable, method, imported procedure without nocallback)"
+  },
+  {
+   "proc": "Ext",
+   "status": "failed",
+   "line": 28,
+   "col": 2,
+   "label": "nocallback: Ext calls no code that may call back (procedure variable, method, imported procedure without nocallback)"
+  }
+ ],
+ "errors": []
+}
+1

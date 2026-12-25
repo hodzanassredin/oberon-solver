@@ -700,7 +700,7 @@ MODULE ObvFormal;
 	PROCEDURE Block (c: Ctx; blk: ANYPTR; top, leading: BOOLEAN; loop: A.Stmt; out: A.List);
 	(* содержимое блока: контракты — в процедуру/цикл, призрачный код — в out *)
 		VAR body: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; e: A.Expr; la: A.LoopAnnotation;
-			lm: Lemma; line, col: INTEGER; pk: A.Assert;
+			lm: Lemma; line, col: INTEGER; pk: A.Assert; r: Carried;
 	BEGIN
 		body := BlockBody(blk);
 		FOR j := 0 TO body.len - 1 DO
@@ -733,6 +733,12 @@ MODULE ObvFormal;
 				ELSIF IsF(callee, "Ensures") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Ensures is allowed only at the top level of a procedure body", line, col); RETURN END;
 					ContractClause(c, "ensures", Arg(args, 0), TRUE, line)
+				ELSIF IsF(callee, "NoCallback") & (args.len = 0) THEN
+					(* процедура синхронно не зовёт чужой код (formal-module.md, раздел 17): (*@ nocallback *); проверяет ObvVc
+						(CheckNoCallback), stubgen переносит в заглушку — клиент не проверяет инвариант перед вызовом *)
+					IF ~top THEN Fail("Formal.NoCallback is allowed only at the top level of a procedure body", line, col); RETURN END;
+					c.pr.annotations.Add(A.NewAnnotation(ObvStr.New("nocallback"), line, col));
+					r := Carry(c.pr.name, "nocallback", line)
 				ELSIF IsF(callee, "Modifies") & (args.len = 1) THEN
 					IF ~(Arg(args, 0) IS A.StrLit) & ~(Arg(args, 0) IS A.CharLit) THEN
 						Fail('Formal.Modifies expects a string literal ("g, p^.f, HEAP")', line, col); RETURN

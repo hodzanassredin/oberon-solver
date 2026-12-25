@@ -832,6 +832,10 @@ MODULE ObvStubGen;
 				IF r.kw^ = "modifies default" THEN Note(o, rel, r.line, ": Formal.DefaultModifies") ELSE Note(o, rel, r.line, ": Formal.Modifies") END;
 				o.Char(0AX); o.Add("    (*@ "); o.AddStr(r.ann.Get(0)(A.Annotation).content); o.Add(" *)");
 				INC(ncontracts)
+			ELSIF (r.proc^ = pname^) & Is(r.kw, "nocallback") THEN	(* не зовёт обратно: проверил модуль-источник (раздел 17) *)
+				Note(o, rel, r.line, ": Formal.NoCallback");
+				o.Char(0AX); o.Add("    (*@ nocallback *)");
+				INC(ncontracts)
 			ELSIF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN
 				post := Is(r.kw, "ensures"); used := NewToks();
 				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;

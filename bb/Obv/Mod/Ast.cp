@@ -125,6 +125,8 @@ MODULE ObvAst;
 			requires*, ensures*, summaryEnsures*, inferredEnsures*: List;
 			helperEquivalence*: Expr;
 			modular*: BOOLEAN;	(** слой «calls: contract»: вызовы в --safety — по контракту, не встраиванием *)
+			noCallback*: BOOLEAN;	(** nocallback / Formal.NoCallback: процедура синхронно не зовёт чужой код (процедурные значения,
+				методы, импорт без nocallback) — может только сохранить переданную процедуру (formal-module.md, раздел 17) *)
 			modifies*: List;	(** modifies: / Formal.Modifies — заявленная рамка (A.Expr: глобал, обозначение через указатель, HEAP, MEMORY); NIL — не заявлена *)
 			decreases*: List	(** decreases: / Formal.Decreases на верхнем уровне тела — мера рекурсии процедуры (TASK.md 13.9):
 				компоненты лексикографического кортежа в порядке записи; NIL или пусто — меры нет *)

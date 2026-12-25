@@ -1,0 +1,58 @@
+DEFINITION Os;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb System/ModActive/Os.cp; без контрактов *)
+  IMPORT S := SYSTEM, Kernel, Dialog;
+  CONST
+    evIn = 1;
+    evOut = 4;
+    kindNone = 0;
+    kindFile = 1;
+    kindDir = 2;
+  TYPE
+    PollItem = RECORD fd* : INTEGER ; events*, revents* : SHORTINT ; END;
+    Hook = POINTER TO ABSTRACT RECORD END;
+  VAR
+    hook: Hook;
+  PROCEDURE Hook_Time ( h : Hook ) : LONGINT;
+  PROCEDURE Hook_NowMs ( h : Hook ) : LONGINT;
+  PROCEDURE Hook_NowNs ( h : Hook ) : LONGINT;
+  PROCEDURE Hook_SleepUs ( h : Hook ; us : INTEGER );
+  PROCEDURE Hook_RssKb ( h : Hook ) : LONGINT;
+  PROCEDURE Hook_EnvInt ( h : Hook ; IN name : ARRAY OF SHORTCHAR ) : LONGINT;
+  PROCEDURE Hook_EnvStr ( h : Hook ; IN name : ARRAY OF SHORTCHAR ; OUT val : ARRAY OF CHAR );
+  PROCEDURE Hook_TempDir ( h : Hook ; OUT dir : ARRAY OF CHAR );
+  PROCEDURE Hook_SelfExe ( h : Hook ; OUT path : ARRAY OF CHAR );
+  PROCEDURE Hook_ProcLaunch ( h : Hook ; IN exe , args , cmd , log : ARRAY OF CHAR ; OUT pid : INTEGER );
+  PROCEDURE Hook_ProcAlive ( h : Hook ; pid : INTEGER ) : BOOLEAN;
+  PROCEDURE Hook_ProcKill ( h : Hook ; pid : INTEGER );
+  PROCEDURE Hook_MakeDir ( h : Hook ; IN path : ARRAY OF CHAR );
+  PROCEDURE Hook_FOpen ( h : Hook ; IN path : ARRAY OF CHAR ; trunc : BOOLEAN ) : INTEGER;
+  PROCEDURE Hook_FOpenRead ( h : Hook ; IN path : ARRAY OF CHAR ) : INTEGER;
+  PROCEDURE Hook_FClose ( h : Hook ; fd : INTEGER );
+  PROCEDURE Hook_FWriteAt ( h : Hook ; fd : INTEGER ; off : LONGINT ; a : S . ADDRESS ; n : INTEGER ) : BOOLEAN;
+  PROCEDURE Hook_FReadAt ( h : Hook ; fd : INTEGER ; off : LONGINT ; a : S . ADDRESS ; n : INTEGER ) : INTEGER;
+  PROCEDURE Hook_FLength ( h : Hook ; fd : INTEGER ) : LONGINT;
+  PROCEDURE Hook_FSync ( h : Hook ; fd : INTEGER ) : BOOLEAN;
+  PROCEDURE Hook_FSyncData ( h : Hook ; fd : INTEGER ) : BOOLEAN;
+  PROCEDURE Hook_FSyncDir ( h : Hook ; IN path : ARRAY OF CHAR );
+  PROCEDURE Hook_FRename ( h : Hook ; IN from , to : ARRAY OF CHAR ) : BOOLEAN;
+  PROCEDURE Hook_FRemove ( h : Hook ; IN path : ARRAY OF CHAR );
+  PROCEDURE Hook_Stat ( h : Hook ; IN path : ARRAY OF SHORTCHAR ; OUT kind : INTEGER ; OUT size , mtime : LONGINT );
+  PROCEDURE Hook_Open ( h : Hook ; IN path : ARRAY OF SHORTCHAR ) : INTEGER;
+  PROCEDURE Hook_Create ( h : Hook ; IN path : ARRAY OF SHORTCHAR ) : INTEGER;
+  PROCEDURE Hook_Seek ( h : Hook ; fd : INTEGER ; pos : LONGINT ) : BOOLEAN;
+  PROCEDURE Hook_Read ( h : Hook ; fd : INTEGER ; a : S . ADDRESS ; max : INTEGER ) : INTEGER;
+  PROCEDURE Hook_Write ( h : Hook ; fd : INTEGER ; a : S . ADDRESS ; n : INTEGER ) : INTEGER;
+  PROCEDURE Hook_NoDelay ( h : Hook ; fd : INTEGER );
+  PROCEDURE Hook_ShutdownWr ( h : Hook ; fd : INTEGER );
+  PROCEDURE Hook_NetListen ( h : Hook ; ip , port , backlog : INTEGER ) : INTEGER;
+  PROCEDURE Hook_NetConnect ( h : Hook ; ip , port : INTEGER ) : INTEGER;
+  PROCEDURE Hook_NetAccept ( h : Hook ; ls : INTEGER ) : INTEGER;
+  PROCEDURE Hook_NetSend ( h : Hook ; fd : INTEGER ; a : S . ADDRESS ; n : INTEGER ) : INTEGER;
+  PROCEDURE Hook_NetRecv ( h : Hook ; fd : INTEGER ; a : S . ADDRESS ; n : INTEGER ) : INTEGER;
+  PROCEDURE Hook_NetClose ( h : Hook ; fd : INTEGER );
+  PROCEDURE Hook_NetPoll ( h : Hook ; VAR items : ARRAY OF PollItem ; n , ms : INTEGER ) : INTEGER;
+  PROCEDURE Hook_UdpOpen ( h : Hook ; ip , port : INTEGER ; OUT bound : INTEGER ) : INTEGER;
+  PROCEDURE Hook_UdpSend ( h : Hook ; fd : INTEGER ; a : S . ADDRESS ; n , ip , port : INTEGER ) : INTEGER;
+  PROCEDURE Hook_UdpRecv ( h : Hook ; fd : INTEGER ; a : S . ADDRESS ; n : INTEGER ; OUT ip , port : INTEGER ) : INTEGER;
+  PROCEDURE Set ( h : Hook );
+END Os.

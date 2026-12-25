@@ -1,0 +1,9 @@
+DEFINITION NcReg;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb NcReg.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  TYPE
+    Hook = PROCEDURE;
+  PROCEDURE OnTrap ( h : Hook );
+    (* NcReg.cp:19: Formal.NoCallback *)
+    (*@ nocallback *)
+  PROCEDURE Fire ;
+END NcReg.

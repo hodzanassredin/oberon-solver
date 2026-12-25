@@ -1,0 +1,123 @@
+{
+ "file": "tests/formal_minv/xmod/NcUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 15,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 15,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 15,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Tick)"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Tick)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "global invariant #1 (call of Tick)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of DropLk)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of DropLk)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Init)"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 30,
+   "col": 2,
+   "label": "global invariant #1 (exit of Again)"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "global invariant #1 (call of R.Fire (imported; may call back))"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 36,
+   "col": 2,
+   "label": "global invariant #1 (exit of Later)"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 43,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "global invariant #1 (exit of Now)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

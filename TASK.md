@@ -587,7 +587,12 @@ Oberon-07 + ASSERT/комментарии
           который может войти в модуль снова, проверяются только конъюнкты инварианта, которые читает или пишет код,
           достижимый из процедур, переданных значением (`ObvVc.CallbackFootprint`; `formal-module.md`, раздел 17);
           непроверенные после вызова сохраняются (`pre ⇒ post`); конъюнкты, видимые клиентам, проверяются всегда (поэтому
-          копия `ActorVRemind` FAIL в `Init` сохраняет: `clock-` экспортирована; нужна пометка `nocallback` — не сделана). `tests/formal_minv/xmod/CbRead` (PROVED: `Init` зовёт
+          копия `ActorVRemind` FAIL в `Init` сохраняла: `clock-` экспортирована). **nocallback** (сделано): `Formal.NoCallback` в
+          контракте процедуры — синхронно не зовёт чужой код (может только сохранить процедуру); модуль доказывает
+          (`ObvSema` `foreignCalls`, FAIL `nocallback:`), stubgen пишет `(*@ nocallback *)`, рукописная — в `trusted`;
+          клиент перед вызовом инвариант не проверяет, свои глобальные сохраняет. `tests/formal_minv/xmod/NcReg`
+          (PROVED), `NcRegBad` (3 FAIL), `NcUse` (PROVED; без пометки — FAIL), копия `vremind/ActorVRemind` с
+          `F.ModuleInv((clock # NIL) & (sysClock # NIL))`: FAIL в `Init` ушёл (17 → 16), раздел ворот `nocallback`. `tests/formal_minv/xmod/CbRead` (PROVED: `Init` зовёт
           `OnTrap(DropLk)` до установки часов, как `ActorVRemind`), `CbReadBad` (2 FAIL), раздел ворот `callback-read`.
           Осталось: подтипизация своих переопределений импортных методов; `F.DefaultModifies`; `&T` (дробные права);
           письма с указателями в модели акторов (`Tell` с `F.Give`; рантайм `ActorV`); политика в самих `Os`/`ActorVOs`

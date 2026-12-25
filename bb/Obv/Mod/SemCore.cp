@@ -49,6 +49,9 @@ MODULE ObvSemCore;
 			bodyOnly*: BOOLEAN;	(** зовёт только тело модуля (не экспортирована, не уходит значением, не метод): инвариант модуля
 				на входе не предполагается и перед вызовом из тела не проверяется (formal-module.md, раздел 17) *)
 			callsUnknown*: BOOLEAN;	(** транзитивно зовёт чужой код (процедурная переменная, метод, импорт без рамки и контракта) *)
+			noCallback*: BOOLEAN;	(** заявлено nocallback (контракт; у импортной — заглушка) *)
+			foreignCalls*: BOOLEAN;	(** транзитивно зовёт код, который может позвать обратно: callsUnknown или импортную процедуру
+				без nocallback (любую, и с контрактом) — nocallback своей процедуры тогда FAIL (ObvVc.CheckNoCallback) *)
 		END;
 
 		SpecFunction* = POINTER TO RECORD
@@ -1049,6 +1052,8 @@ MODULE ObvSemCore;
 		CONST words = "module invariant|global invariant|trusted global invariant|trusted reason|exported invariant|requires|ensures|variant|decreases|modifies|reads|invariant|calls|function|definition|measure|axiom|lemma|lean|";
 		VAR w: ARRAY 32 OF CHAR; i, k, n: INTEGER; ws: ARRAY 256 OF CHAR;
 	BEGIN
+		i := 0;
+		IF MatchWord(s, i, "nocallback") & (s[i] = 0X) THEN kw := "nocallback"; rest := i; RETURN TRUE END;	(* (*@ nocallback *): без двоеточия *)
 		ws := words; k := 0;
 		WHILE ws[k] # 0X DO
 			n := 0; WHILE ws[k] # "|" DO w[n] := ws[k]; INC(n); INC(k) END; w[n] := 0X; INC(k);
@@ -1577,7 +1582,8 @@ MODULE ObvSemCore;
 			clauses := SplitAnnotation(blk); IF ~T.Ok() THEN RETURN c END;
 			FOR j := 0 TO clauses.len - 1 DO
 				cl := clauses.Get(j)(RawClause);
-				IF cl.keyword^ = "calls" THEN
+				IF cl.keyword^ = "nocallback" THEN c.noCallback := TRUE	(* синхронно не зовёт чужой код (раздел 17) *)
+				ELSIF cl.keyword^ = "calls" THEN
 					IF cl.text^ # "contract" THEN T.FailS("calls clause: only 'calls: contract' is supported", cl.line, blk.col); RETURN c END;
 					c.modular := TRUE
 				ELSIF cl.keyword^ = "modifies" THEN	(* рамка: список обозначений через запятую; пусто — ничего *)

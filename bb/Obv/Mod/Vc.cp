@@ -4758,7 +4758,7 @@ MODULE ObvVc;
 			IF (callee.frame # NIL) & ~callee.dynSpec THEN v.FrameEffects(callee, out)
 			ELSE C.InclKeys(out, v.m.importedVars); ImportFrame(callee, out)
 			END;
-			IF ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
+			IF ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & ~(callee.noCallback & ~callee.dynSpec) & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 				C.InclKeys(out, v.m.globals); v.AddMemory(out); IF callee.dynSpec THEN v.AddHeap(out) END	(* обратный вызов модуля и память, ср. HavocImportedState *)
 			END;
@@ -5679,7 +5679,11 @@ MODULE ObvVc;
 			x := env.Get(n.Get(i)^);
 			IF x # NIL THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
-		IF cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
+		IF cpDialect & ~callee.dynSpec & callee.noCallback & (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
+			(* nocallback (раздел 17): обратно не зовёт — свои глобальные целы; куча и память — как у вызова без контракта *)
+			v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE);
+			v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^)
+		ELSIF cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 			(* CP: импортный код без контракта может звать обратно этот модуль (методы, крючки, процедурные
 				переменные) — хавок своих глобальных переменных и всей кучи. Заглушка с контрактом заявляет и рамку. *)
 			n := C.Keys(v.m.globals);
@@ -5887,7 +5891,7 @@ MODULE ObvVc;
 			i: INTEGER; nv: NameVis;
 	BEGIN
 		NEW(st); st.env := env; st.asm := asm;
-		reent := ~callee.dynSpec & ((v.m.moduleInvariants.len > 0) OR (v.m.globalInvariants.len > 0))
+		reent := ~callee.dynSpec & ~callee.noCallback & ((v.m.moduleInvariants.len > 0) OR (v.m.globalInvariants.len > 0))	(* nocallback: обратно не зовёт *)
 			& (v.m.exportedInvariant OR v.Reentrant() OR cpDialect & (callee.frame = NIL)
 				& (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)));	(* как HavocImportedState *)
 		split := FALSE;
@@ -8218,13 +8222,23 @@ MODULE ObvVc;
 		IF v.p.callsUnknown THEN Miss("calls of unknown code (procedure variable, method, imported procedure without contract)") END
 	END CheckFrame;
 
+	PROCEDURE (v: Verifier) CheckNoCallback, NEW;
+	(* nocallback (formal-module.md, раздел 17): процедура и всё, что она зовёт по имени, не зовут процедурные значения,
+		методы без привязки и импортные процедуры без nocallback (ObvSema.ComputeEffects: foreignCalls). Иначе — FAIL *)
+	BEGIN
+		IF v.p.noCallback & ~v.p.isImported & ~v.p.isModuleBody & v.p.foreignCalls THEN
+			v.AddObligation(v.p.line, v.p.col, A.NewNames(), New("false"),
+				Cat("nocallback: ", v.p.name^, " calls no code that may call back (procedure variable, method, imported procedure without nocallback)", "", ""))
+		END
+	END CheckNoCallback;
+
 	PROCEDURE (v: Verifier) Verify, NEW;
 		VAR asm: Names; env: Map; st: State; pre: Map; i: INTEGER; req: A.Expr; n: Names; x: ANYPTR; prm: T.Param;
 			states: A.List; s: State;
 	BEGIN
 		asm := A.NewNames(); env := v.InitialEnv(asm);
 		IF ~Ok() THEN RETURN END;
-		v.CheckFrame;
+		v.CheckFrame; v.CheckNoCallback;
 		IF v.p.refines # NIL THEN v.EmitOverride(ObvScopes.CopyMap(env), CopyNames(asm)); IF ~Ok() THEN RETURN END END;
 		st := NewState(env, CopyNames(asm));
 		v.oldEnv := v.ContractEnv(st.env); pre := v.ContractEnv(st.env);

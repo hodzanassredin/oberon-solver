@@ -766,6 +766,33 @@ done
 [ "$(grep -c '"status": "failed"' "$T/cb-CbReadBad.json")" = 2 ] || bad "callback-read: CbReadBad: FAIL count != 2"
 echo "done"
 
+# --- nocallback (formal-module.md, раздел 17): импортная процедура, которая синхронно не зовёт чужой код, — перед её
+# вызовом инвариант не проверяется, свои глобальные сохраняются; пометку доказывает модуль-источник -------------------
+section "nocallback"
+rm -rf "$T/nc-stubs"; mkdir -p "$T/nc-stubs"
+"$OBV" stubgen tests/formal_minv/xmod "$T/nc-stubs" NcReg TrapReg 2>/dev/null
+cmp -s "$G/formal_minv/NcReg.def" "$T/nc-stubs/NcReg.def" || bad "nocallback: stubgen NcReg.def differs"
+grep -q "(\*@ nocallback \*)" "$T/nc-stubs/NcReg.def" || bad "nocallback: NcReg.def without nocallback"
+for stem in NcReg NcRegBad NcUse; do
+	"$OBV" verify "tests/formal_minv/xmod/$stem.cp" --stubs "$T/nc-stubs" >"$T/nc-$stem.json" 2>/dev/null; echo "$?" >>"$T/nc-$stem.json"
+	cmp -s "$G/formal_minv/$stem.json" "$T/nc-$stem.json" || bad "nocallback: verify $stem.cp differs"
+done
+[ "$(tail -1 "$T/nc-NcReg.json")" = 0 ] || bad "nocallback: NcReg not proved"
+[ "$(tail -1 "$T/nc-NcUse.json")" = 0 ] || bad "nocallback: NcUse not proved (Init calls OnTrap(DropLk) before NEW(clock))"
+grep -q 'call of R.Fire (imported; may call back)' "$T/nc-NcUse.json" || bad "nocallback: NcUse: invariant not checked before R.Fire"
+for p in OnTrap Twice Ext; do
+	grep -A4 "\"proc\": \"$p\"" "$T/nc-NcRegBad.json" | grep -q '"label": "nocallback: ' || bad "nocallback: NcRegBad.$p not FAIL"
+done
+[ "$(grep -c '"status": "failed"' "$T/nc-NcRegBad.json")" = 3 ] || bad "nocallback: NcRegBad: FAIL count != 3"
+mkdir -p "$T/nc-nonc"; grep -v "nocallback" "$T/nc-stubs/NcReg.def" >"$T/nc-nonc/NcReg.def"
+"$OBV" verify tests/formal_minv/xmod/NcUse.cp --stubs "$T/nc-nonc" >/dev/null 2>&1 && bad "nocallback: NcUse proved without nocallback"
+# копия active_bb ActorVRemind с полным F.ModuleInv; ActorV.def правлена вручную (nocallback у OnTrap — доверие)
+"$OBV" verify tests/formal_minv/xmod/vremind/ActorVRemind.cp --stubs tests/formal_minv/xmod/vremind/stubs >"$T/nc-vr.json" 2>/dev/null; echo "$?" >>"$T/nc-vr.json"
+cmp -s "$G/formal_minv/ActorVRemind.json" "$T/nc-vr.json" || bad "nocallback: verify ActorVRemind.cp differs"
+grep -B4 '"status": "failed"' "$T/nc-vr.json" | grep -q '"proc": "Init"' && bad "nocallback: ActorVRemind.Init still FAIL"
+grep -q 'ActorV.OnTrap (imported): nocallback -- hand-written stub' "$T/nc-vr.json" || bad "nocallback: hand-written nocallback not listed as trusted"
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null

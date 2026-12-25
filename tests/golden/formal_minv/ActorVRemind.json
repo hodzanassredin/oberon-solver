@@ -1,0 +1,1403 @@
+{
+ "file": "tests/formal_minv/xmod/vremind/ActorVRemind.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SysClock_Now",
+   "status": "proved",
+   "line": 131,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "SysClock_Now",
+   "status": "proved",
+   "line": 133,
+   "col": 17,
+   "label": "global invariant #1 (call of Os.Hook_NowMs)"
+  },
+  {
+   "proc": "SysClock_Now",
+   "status": "failed",
+   "line": 133,
+   "col": 17,
+   "label": "precondition #1 of Os.Hook_NowMs"
+  },
+  {
+   "proc": "SysClock_Now",
+   "status": "proved",
+   "line": 133,
+   "col": 3,
+   "label": "global invariant #1 (exit of SysClock_Now)"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 139,
+   "col": 15,
+   "label": "global invariant #1 (call of Clock_Now_Contract)"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 139,
+   "col": 15,
+   "label": "precondition #1 of Clock_Now_Contract"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 139,
+   "col": 3,
+   "label": "global invariant #1 (exit of Now)"
+  },
+  {
+   "proc": "Map",
+   "status": "proved",
+   "line": 147,
+   "col": 18,
+   "label": "global invariant #1 (call of VOs.Hook_Map)"
+  },
+  {
+   "proc": "Map",
+   "status": "failed",
+   "line": 147,
+   "col": 18,
+   "label": "precondition #1 of VOs.Hook_Map"
+  },
+  {
+   "proc": "Map",
+   "status": "proved",
+   "line": 147,
+   "col": 3,
+   "label": "global invariant #1 (exit of Map)"
+  },
+  {
+   "proc": "Unmap",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "global invariant #1 (call of VOs.Hook_Unmap)"
+  },
+  {
+   "proc": "Unmap",
+   "status": "failed",
+   "line": 153,
+   "col": 11,
+   "label": "precondition #1 of VOs.Hook_Unmap"
+  },
+  {
+   "proc": "Unmap",
+   "status": "proved",
+   "line": 150,
+   "col": 2,
+   "label": "global invariant #1 (exit of Unmap)"
+  },
+  {
+   "proc": "Pages",
+   "status": "proved",
+   "line": 160,
+   "col": 3,
+   "label": "global invariant #1 (exit of Pages)"
+  },
+  {
+   "proc": "At",
+   "status": "proved",
+   "line": 176,
+   "col": 11,
+   "label": "global invariant #1 (exit of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 183,
+   "col": 42,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "failed",
+   "line": 183,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 183,
+   "col": 60,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "failed",
+   "line": 183,
+   "col": 60,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 10,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 28,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 28,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 10,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "failed",
+   "line": 184,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 28,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Less",
+   "status": "failed",
+   "line": 184,
+   "col": 28,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 3,
+   "label": "global invariant #1 (exit of Less)"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 3,
+   "label": "global invariant #1 (exit of Less)"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 3,
+   "label": "global invariant #1 (exit of Less)"
+  },
+  {
+   "proc": "Less",
+   "status": "proved",
+   "line": 184,
+   "col": 3,
+   "label": "global invariant #1 (exit of Less)"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 190,
+   "col": 8,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Swap",
+   "status": "failed",
+   "line": 190,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 190,
+   "col": 38,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Swap",
+   "status": "failed",
+   "line": 190,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 190,
+   "col": 22,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Swap",
+   "status": "failed",
+   "line": 190,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 190,
+   "col": 52,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Swap",
+   "status": "failed",
+   "line": 190,
+   "col": 52,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Swap",
+   "status": "proved",
+   "line": 187,
+   "col": 2,
+   "label": "global invariant #1 (exit of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 205,
+   "col": 8,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Pop",
+   "status": "failed",
+   "line": 205,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 207,
+   "col": 20,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Pop",
+   "status": "failed",
+   "line": 207,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 207,
+   "col": 4,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "Pop",
+   "status": "failed",
+   "line": 207,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Pop",
+   "status": "unknown",
+   "line": 208,
+   "col": 4,
+   "label": "loop termination"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 210,
+   "col": 19,
+   "label": "global invariant #1 (call of Less)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 211,
+   "col": 23,
+   "label": "global invariant #1 (call of Less)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 211,
+   "col": 23,
+   "label": "global invariant #1 (call of Less)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 213,
+   "col": 5,
+   "label": "global invariant #1 (call of Swap)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 202,
+   "col": 2,
+   "label": "global invariant #1 (exit of Pop)"
+  },
+  {
+   "proc": "Pop",
+   "status": "proved",
+   "line": 202,
+   "col": 2,
+   "label": "global invariant #1 (exit of Pop)"
+  },
+  {
+   "proc": "SGet",
+   "status": "proved",
+   "line": 225,
+   "col": 3,
+   "label": "global invariant #1 (call of VG.StoreLock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SGet",
+   "status": "proved",
+   "line": 225,
+   "col": 26,
+   "label": "global invariant #1 (call of VG.Store_Get)"
+  },
+  {
+   "proc": "SGet",
+   "status": "unknown",
+   "line": 225,
+   "col": 26,
+   "label": "precondition #1 of VG.Store_Get"
+  },
+  {
+   "proc": "SGet",
+   "status": "proved",
+   "line": 225,
+   "col": 51,
+   "label": "global invariant #1 (call of VG.StoreUnlock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SGet",
+   "status": "proved",
+   "line": 226,
+   "col": 3,
+   "label": "global invariant #1 (exit of SGet)"
+  },
+  {
+   "proc": "SPut",
+   "status": "proved",
+   "line": 232,
+   "col": 3,
+   "label": "global invariant #1 (call of VG.StoreLock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SPut",
+   "status": "proved",
+   "line": 232,
+   "col": 26,
+   "label": "global invariant #1 (call of VG.Store_Put)"
+  },
+  {
+   "proc": "SPut",
+   "status": "unknown",
+   "line": 232,
+   "col": 26,
+   "label": "precondition #1 of VG.Store_Put"
+  },
+  {
+   "proc": "SPut",
+   "status": "proved",
+   "line": 232,
+   "col": 51,
+   "label": "global invariant #1 (call of VG.StoreUnlock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SPut",
+   "status": "proved",
+   "line": 233,
+   "col": 3,
+   "label": "global invariant #1 (exit of SPut)"
+  },
+  {
+   "proc": "SDelete",
+   "status": "proved",
+   "line": 238,
+   "col": 3,
+   "label": "global invariant #1 (call of VG.StoreLock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SDelete",
+   "status": "proved",
+   "line": 238,
+   "col": 18,
+   "label": "global invariant #1 (call of VG.Store_Delete)"
+  },
+  {
+   "proc": "SDelete",
+   "status": "unknown",
+   "line": 238,
+   "col": 18,
+   "label": "precondition #1 of VG.Store_Delete"
+  },
+  {
+   "proc": "SDelete",
+   "status": "proved",
+   "line": 238,
+   "col": 38,
+   "label": "global invariant #1 (call of VG.StoreUnlock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SDelete",
+   "status": "proved",
+   "line": 236,
+   "col": 2,
+   "label": "global invariant #1 (exit of SDelete)"
+  },
+  {
+   "proc": "STypeNo",
+   "status": "proved",
+   "line": 244,
+   "col": 3,
+   "label": "global invariant #1 (call of VG.StoreLock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "STypeNo",
+   "status": "proved",
+   "line": 244,
+   "col": 26,
+   "label": "global invariant #1 (call of VG.Store_TypeNo)"
+  },
+  {
+   "proc": "STypeNo",
+   "status": "unknown",
+   "line": 244,
+   "col": 26,
+   "label": "precondition #1 of VG.Store_TypeNo"
+  },
+  {
+   "proc": "STypeNo",
+   "status": "proved",
+   "line": 244,
+   "col": 41,
+   "label": "global invariant #1 (call of VG.StoreUnlock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "STypeNo",
+   "status": "proved",
+   "line": 245,
+   "col": 3,
+   "label": "global invariant #1 (exit of STypeNo)"
+  },
+  {
+   "proc": "SSync",
+   "status": "proved",
+   "line": 251,
+   "col": 3,
+   "label": "global invariant #1 (call of VG.StoreLock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SSync",
+   "status": "proved",
+   "line": 251,
+   "col": 26,
+   "label": "global invariant #1 (call of VG.Store_Sync)"
+  },
+  {
+   "proc": "SSync",
+   "status": "unknown",
+   "line": 251,
+   "col": 26,
+   "label": "precondition #1 of VG.Store_Sync"
+  },
+  {
+   "proc": "SSync",
+   "status": "proved",
+   "line": 251,
+   "col": 35,
+   "label": "global invariant #1 (call of VG.StoreUnlock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SSync",
+   "status": "proved",
+   "line": 252,
+   "col": 3,
+   "label": "global invariant #1 (exit of SSync)"
+  },
+  {
+   "proc": "SNext",
+   "status": "proved",
+   "line": 258,
+   "col": 3,
+   "label": "global invariant #1 (call of VG.StoreLock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SNext",
+   "status": "proved",
+   "line": 258,
+   "col": 26,
+   "label": "global invariant #1 (call of VG.Store_Next)"
+  },
+  {
+   "proc": "SNext",
+   "status": "unknown",
+   "line": 258,
+   "col": 26,
+   "label": "precondition #1 of VG.Store_Next"
+  },
+  {
+   "proc": "SNext",
+   "status": "proved",
+   "line": 258,
+   "col": 49,
+   "label": "global invariant #1 (call of VG.StoreUnlock (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "SNext",
+   "status": "proved",
+   "line": 259,
+   "col": 3,
+   "label": "global invariant #1 (exit of SNext)"
+  },
+  {
+   "proc": "Bucket",
+   "status": "failed",
+   "line": 286,
+   "col": 14,
+   "label": "positive divisor"
+  },
+  {
+   "proc": "Bucket",
+   "status": "proved",
+   "line": 286,
+   "col": 3,
+   "label": "global invariant #1 (exit of Bucket)"
+  },
+  {
+   "proc": "Floor",
+   "status": "proved",
+   "line": 293,
+   "col": 3,
+   "label": "global invariant #1 (exit of Floor)"
+  },
+  {
+   "proc": "Floor",
+   "status": "proved",
+   "line": 293,
+   "col": 3,
+   "label": "global invariant #1 (exit of Floor)"
+  },
+  {
+   "proc": "Floor",
+   "status": "proved",
+   "line": 293,
+   "col": 3,
+   "label": "global invariant #1 (exit of Floor)"
+  },
+  {
+   "proc": "Floor",
+   "status": "proved",
+   "line": 293,
+   "col": 3,
+   "label": "global invariant #1 (exit of Floor)"
+  },
+  {
+   "proc": "BucketOf",
+   "status": "proved",
+   "line": 299,
+   "col": 8,
+   "label": "global invariant #1 (call of Bucket)"
+  },
+  {
+   "proc": "BucketOf",
+   "status": "proved",
+   "line": 299,
+   "col": 26,
+   "label": "global invariant #1 (call of Floor)"
+  },
+  {
+   "proc": "BucketOf",
+   "status": "proved",
+   "line": 301,
+   "col": 3,
+   "label": "global invariant #1 (exit of BucketOf)"
+  },
+  {
+   "proc": "BucketOf",
+   "status": "proved",
+   "line": 301,
+   "col": 3,
+   "label": "global invariant #1 (exit of BucketOf)"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 394,
+   "col": 28,
+   "label": "global invariant #1 (call of NoAt)"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 394,
+   "col": 11,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 394,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 396,
+   "col": 3,
+   "label": "global invariant #1 (exit of FindNo)"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 396,
+   "col": 3,
+   "label": "global invariant #1 (exit of FindNo)"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 396,
+   "col": 3,
+   "label": "global invariant #1 (exit of FindNo)"
+  },
+  {
+   "proc": "FindNo",
+   "status": "proved",
+   "line": 396,
+   "col": 3,
+   "label": "global invariant #1 (exit of FindNo)"
+  },
+  {
+   "proc": "SetWheelX",
+   "status": "proved",
+   "line": 428,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "SetWheelX",
+   "status": "proved",
+   "line": 428,
+   "col": 24,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "SetWheelX",
+   "status": "proved",
+   "line": 423,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetWheelX)"
+  },
+  {
+   "proc": "SetWheel",
+   "status": "proved",
+   "line": 435,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "SetWheel",
+   "status": "proved",
+   "line": 435,
+   "col": 12,
+   "label": "global invariant #1 (call of SetWheelX)"
+  },
+  {
+   "proc": "SetWheel",
+   "status": "unknown",
+   "line": 435,
+   "col": 12,
+   "label": "precondition #1 of SetWheelX"
+  },
+  {
+   "proc": "SetWheel",
+   "status": "unknown",
+   "line": 435,
+   "col": 12,
+   "label": "precondition #2 of SetWheelX"
+  },
+  {
+   "proc": "SetWheel",
+   "status": "proved",
+   "line": 435,
+   "col": 43,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "SetWheel",
+   "status": "proved",
+   "line": 432,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetWheel)"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 464,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 464,
+   "col": 12,
+   "label": "global invariant #1 (call of OpenX)"
+  },
+  {
+   "proc": "Open",
+   "status": "unknown",
+   "line": 464,
+   "col": 12,
+   "label": "precondition #1 of OpenX"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 464,
+   "col": 28,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 461,
+   "col": 2,
+   "label": "global invariant #1 (exit of Open)"
+  },
+  {
+   "proc": "Check",
+   "status": "proved",
+   "line": 472,
+   "col": 8,
+   "label": "global invariant #1 (call of VG.KindAt (imported; may call back; callback-read part))"
+  },
+  {
+   "proc": "Check",
+   "status": "unknown",
+   "line": 472,
+   "col": 28,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Check",
+   "status": "proved",
+   "line": 473,
+   "col": 3,
+   "label": "global invariant #1 (exit of Check)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 620,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 620,
+   "col": 12,
+   "label": "global invariant #1 (call of CommitX)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 620,
+   "col": 25,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "Commit",
+   "status": "proved",
+   "line": 617,
+   "col": 2,
+   "label": "global invariant #1 (exit of Commit)"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 10,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 10,
+   "label": "global invariant #1 (call of At)"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "failed",
+   "line": 699,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 3,
+   "label": "global invariant #1 (exit of NextDueX)"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 3,
+   "label": "global invariant #1 (exit of NextDueX)"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 3,
+   "label": "global invariant #1 (exit of NextDueX)"
+  },
+  {
+   "proc": "NextDueX",
+   "status": "proved",
+   "line": 699,
+   "col": 3,
+   "label": "global invariant #1 (exit of NextDueX)"
+  },
+  {
+   "proc": "NextDue",
+   "status": "proved",
+   "line": 706,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "NextDue",
+   "status": "proved",
+   "line": 706,
+   "col": 20,
+   "label": "global invariant #1 (call of NextDueX)"
+  },
+  {
+   "proc": "NextDue",
+   "status": "proved",
+   "line": 706,
+   "col": 34,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "NextDue",
+   "status": "proved",
+   "line": 707,
+   "col": 3,
+   "label": "global invariant #1 (exit of NextDue)"
+  },
+  {
+   "proc": "NearX",
+   "status": "proved",
+   "line": 713,
+   "col": 3,
+   "label": "global invariant #1 (exit of NearX)"
+  },
+  {
+   "proc": "Near",
+   "status": "proved",
+   "line": 720,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "Near",
+   "status": "proved",
+   "line": 720,
+   "col": 20,
+   "label": "global invariant #1 (call of NearX)"
+  },
+  {
+   "proc": "Near",
+   "status": "proved",
+   "line": 720,
+   "col": 31,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "Near",
+   "status": "proved",
+   "line": 721,
+   "col": 3,
+   "label": "global invariant #1 (exit of Near)"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 754,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 754,
+   "col": 12,
+   "label": "global invariant #1 (call of CloseX)"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 754,
+   "col": 24,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 751,
+   "col": 2,
+   "label": "global invariant #1 (exit of Close)"
+  },
+  {
+   "proc": "AbandonX",
+   "status": "proved",
+   "line": 757,
+   "col": 2,
+   "label": "global invariant #1 (exit of AbandonX)"
+  },
+  {
+   "proc": "Abandon",
+   "status": "proved",
+   "line": 767,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Lock)"
+  },
+  {
+   "proc": "Abandon",
+   "status": "proved",
+   "line": 767,
+   "col": 12,
+   "label": "global invariant #1 (call of AbandonX)"
+  },
+  {
+   "proc": "Abandon",
+   "status": "proved",
+   "line": 767,
+   "col": 26,
+   "label": "global invariant #1 (call of ActorV.RLock_Unlock)"
+  },
+  {
+   "proc": "Abandon",
+   "status": "proved",
+   "line": 764,
+   "col": 2,
+   "label": "global invariant #1 (exit of Abandon)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 844,
+   "col": 5,
+   "label": "global invariant #1 (call of ActorV.RLock_Drop)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 842,
+   "col": 2,
+   "label": "global invariant #1 (exit of DropLk)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 852,
+   "col": 3,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 852,
+   "col": 30,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 852,
+   "col": 52,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 852,
+   "col": 65,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 852,
+   "col": 78,
+   "label": "NEW length is non-negative"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 847,
+   "col": 2,
+   "label": "global invariant #1 (exit of Init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "skipped": [
+  {
+   "proc": "Grow",
+   "status": "skipped",
+   "line": 167,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Push",
+   "status": "skipped",
+   "line": 196,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "RemNo",
+   "status": "skipped",
+   "line": 268,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "KindByRem",
+   "status": "skipped",
+   "line": 277,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "HeadCount",
+   "status": "skipped",
+   "line": 308,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "WheelAdd",
+   "status": "skipped",
+   "line": 316,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Load",
+   "status": "skipped",
+   "line": 330,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Drop",
+   "status": "skipped",
+   "line": 343,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "SaveMeta",
+   "status": "skipped",
+   "line": 352,
+   "reason": "SYSTEM.ADR of an array element is not supported in the prototype"
+  },
+  {
+   "proc": "ReadTruth",
+   "status": "skipped",
+   "line": 362,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "NoAt",
+   "status": "skipped",
+   "line": 370,
+   "reason": "SYSTEM.ADR of an array element is not supported in the prototype"
+  },
+  {
+   "proc": "DueAt",
+   "status": "skipped",
+   "line": 376,
+   "reason": "SYSTEM.ADR of an array element is not supported in the prototype"
+  },
+  {
+   "proc": "PeriodAt",
+   "status": "skipped",
+   "line": 382,
+   "reason": "SYSTEM.ADR of an array element is not supported in the prototype"
+  },
+  {
+   "proc": "SetAt",
+   "status": "skipped",
+   "line": 387,
+   "reason": "SYSTEM.ADR of an array element is not supported in the prototype"
+  },
+  {
+   "proc": "RemoveAt",
+   "status": "skipped",
+   "line": 402,
+   "reason": "SYSTEM.ADR of an array element is not supported in the prototype"
+  },
+  {
+   "proc": "WriteTruth",
+   "status": "skipped",
+   "line": 409,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Arm",
+   "status": "skipped",
+   "line": 416,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "OpenX",
+   "status": "skipped",
+   "line": 449,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "RegisterX",
+   "status": "skipped",
+   "line": 487,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Register",
+   "status": "skipped",
+   "line": 509,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "CancelX",
+   "status": "skipped",
+   "line": 519,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Cancel",
+   "status": "skipped",
+   "line": 535,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "GetX",
+   "status": "skipped",
+   "line": 543,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Get",
+   "status": "skipped",
+   "line": 554,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "CountX",
+   "status": "skipped",
+   "line": 562,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Count",
+   "status": "skipped",
+   "line": 571,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Apply",
+   "status": "skipped",
+   "line": 582,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "CommitX",
+   "status": "skipped",
+   "line": 613,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Prepare",
+   "status": "skipped",
+   "line": 627,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Done",
+   "status": "skipped",
+   "line": 651,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "FireX",
+   "status": "skipped",
+   "line": 669,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Fire",
+   "status": "skipped",
+   "line": 690,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "FlushX",
+   "status": "skipped",
+   "line": 731,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "Flush",
+   "status": "skipped",
+   "line": 739,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "CloseX",
+   "status": "skipped",
+   "line": 747,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "NextKeyX",
+   "status": "skipped",
+   "line": 779,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "NextKey",
+   "status": "skipped",
+   "line": 786,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "TakeOutX",
+   "status": "skipped",
+   "line": 800,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "TakeOut",
+   "status": "skipped",
+   "line": 812,
+   "reason": "function has VAR parameters"
+  },
+  {
+   "proc": "PutInX",
+   "status": "skipped",
+   "line": 826,
+   "reason": "function may modify module-level variables"
+  },
+  {
+   "proc": "PutIn",
+   "status": "skipped",
+   "line": 838,
+   "reason": "function may modify module-level variables"
+  }
+ ],
+ "trusted": [
+  "ActorV.OnTrap (imported): nocallback -- hand-written stub, not verified"
+ ],
+ "errors": []
+}
+1

@@ -1,0 +1,32 @@
+DEFINITION ActorVOs;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb Actor/ModActive/VOs.cp; без контрактов *)
+  IMPORT S := SYSTEM, Kernel, Dialog;
+  CONST
+    maxSlots = 64;
+  TYPE
+    Mutex = RECORD END;
+    Cond = RECORD END;
+    Thread = S . ADDRESS;
+    Body = PROCEDURE ( arg : S . ADDRESS );
+    TrapProc = PROCEDURE ( pc , sp , fp : S . ADDRESS );
+    Hook = POINTER TO ABSTRACT RECORD END;
+  VAR
+    hook: Hook;
+  PROCEDURE Hook_Map ( h : Hook ; bytes : S . ADDRESS ) : S . ADDRESS;
+  PROCEDURE Hook_Unmap ( h : Hook ; a , bytes : S . ADDRESS );
+  PROCEDURE Hook_Yield ( h : Hook );
+  PROCEDURE Hook_MutexInit ( h : Hook ; VAR m : Mutex ) : BOOLEAN;
+  PROCEDURE Hook_Lock ( h : Hook ; VAR m : Mutex );
+  PROCEDURE Hook_Unlock ( h : Hook ; VAR m : Mutex );
+  PROCEDURE Hook_CondInit ( h : Hook ; VAR c : Cond ) : BOOLEAN;
+  PROCEDURE Hook_Wait ( h : Hook ; VAR c : Cond ; VAR m : Mutex );
+  PROCEDURE Hook_Signal ( h : Hook ; VAR c : Cond );
+  PROCEDURE Hook_Broadcast ( h : Hook ; VAR c : Cond );
+  PROCEDURE Hook_Start ( h : Hook ; body : Body ; arg : S . ADDRESS ; OUT t : Thread ) : BOOLEAN;
+  PROCEDURE Hook_Join ( h : Hook ; t : Thread );
+  PROCEDURE Hook_BlockSignals ( h : Hook );
+  PROCEDURE Hook_Guard ( h : Hook ; slot : INTEGER ; body : Body ; arg : S . ADDRESS ) : BOOLEAN;
+  PROCEDURE Hook_Unwind ( h : Hook ; slot : INTEGER );
+  PROCEDURE Hook_SetTrap ( h : Hook ; p : TrapProc );
+  PROCEDURE Set ( h : Hook );
+END ActorVOs.

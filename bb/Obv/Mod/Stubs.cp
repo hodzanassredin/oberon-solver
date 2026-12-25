@@ -20,7 +20,9 @@ MODULE ObvStubs;
 			methods*: Map	(** псевдопроцедура метода T_M -> T.Name "open"/"closed": (*@ method: open|closed T_M *) модульного уровня
 				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *);
 			invariants*: A.Names;	(** (*@ exported invariant: P *) — текст P над именами модуля (formal-module.md, раздел 18) *)
-			invReasons*: A.Names	(** по invariants: "" — доказан модулем; иначе причина доверия ((*@ exported trusted: R *) следом) *)
+			invReasons*: A.Names;	(** по invariants: "" — доказан модулем; иначе причина доверия ((*@ exported trusted: R *) следом) *)
+			generated*: BOOLEAN	(** написана ObvStubGen (строка «сгенерировано scripts/cp_stubgen.py»): её nocallback проверен
+				модулем-источником; у рукописной — доверие (ObvSema: список trusted) *)
 		END;
 
 		Loader* = POINTER TO RECORD
@@ -307,7 +309,7 @@ MODULE ObvStubs;
 			IF T.Ok() THEN FieldsOk(one, params, rt) END;
 			IF T.Ok() THEN
 				c.requires.AddAll(one.requires); c.ensures.AddAll(one.ensures); c.summaryEnsures.AddAll(one.summaryEnsures);
-				c.modular := c.modular OR one.modular;
+				c.modular := c.modular OR one.modular; c.noCallback := c.noCallback OR one.noCallback;
 				IF one.modifies # NIL THEN
 					IF c.modifies = NIL THEN c.modifies := A.NewList() END;
 					c.modifies.AddAll(one.modifies)
@@ -493,9 +495,22 @@ MODULE ObvStubs;
 		RETURN stub
 	END LoadImpl;
 
+	PROCEDURE Contains (s: Str; IN pat: ARRAY OF CHAR): BOOLEAN;
+		VAR i, k: INTEGER;
+	BEGIN
+		IF s = NIL THEN RETURN FALSE END;
+		i := 0;
+		WHILE s[i] # 0X DO
+			k := 0; WHILE (pat[k] # 0X) & (s[i + k] = pat[k]) DO INC(k) END;
+			IF pat[k] = 0X THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN FALSE
+	END Contains;
+
 	PROCEDURE (l: Loader) Load* (name: Str): StubModule, NEW;
 	(** load: NIL — нет заглушки (или цикл импорта); ошибка — T.Fail. *)
-		VAR path, path2, text: Str; stub: StubModule; saved: BOOLEAN; v: ANYPTR; dir: INTEGER; m, m2: A.Module;
+		VAR path, path2, text, text0: Str; stub: StubModule; saved: BOOLEAN; v: ANYPTR; dir: INTEGER; m, m2: A.Module;
 	BEGIN
 		IF l.cache.Has(name^) THEN
 			v := l.cache.Get(name^); IF v = NIL THEN RETURN NIL ELSE RETURN v(StubModule) END
@@ -504,6 +519,7 @@ MODULE ObvStubs;
 		path := l.Find(name^, 0, text, dir);
 		IF path = NIL THEN l.cache.Put(name^, NIL); RETURN NIL END;
 		IF ~ParseStub(name, path, text, m) THEN RETURN NIL END;
+		text0 := text;
 		path2 := l.Find(name^, dir + 1, text, dir);
 		WHILE path2 # NIL DO
 			IF ~ParseStub(name, path2, text, m2) THEN RETURN NIL END;
@@ -516,6 +532,7 @@ MODULE ObvStubs;
 		C.lenientFields := saved;
 		IF l.loading.Delete(name^) THEN END;
 		IF ~T.Ok() THEN RETURN NIL END;
+		stub.generated := Contains(text0, "scripts/cp_stubgen.py");
 		l.cache.Put(name^, stub);
 		RETURN stub
 	END Load;

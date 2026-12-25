@@ -1,0 +1,88 @@
+{
+ "file": "tests/formal_minv/xmod/NcReg.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Store",
+   "status": "proved",
+   "line": 14,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Store",
+   "status": "proved",
+   "line": 12,
+   "col": 2,
+   "label": "global invariant #1 (exit of Store)"
+  },
+  {
+   "proc": "Store",
+   "status": "proved",
+   "line": 12,
+   "col": 2,
+   "label": "global invariant #1 (exit of Store)"
+  },
+  {
+   "proc": "OnTrap",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "global invariant #1 (call of Store)"
+  },
+  {
+   "proc": "OnTrap",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of OnTrap)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 25,
+   "col": 22,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 25,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 25,
+   "col": 47,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 25,
+   "col": 47,
+   "label": "global invariant #1 (call through a Hook)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Fire)"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Fire)"
+  }
+ ],
+ "errors": []
+}
+0

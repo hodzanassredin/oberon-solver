@@ -1152,7 +1152,7 @@ MODULE ObvSema;
 			вместо рёбер ко всем процедурам (CtlExcel9 — 7176 методов: n² рёбер, анализ не заканчивался) *)
 		VAR own, nodes: A.Names; adr: AdrVis; sysImp: BOOLEAN; direct, edges, varGlobal, modified: Map; directMemory, directHeap, importedNames, escaping: Map;
 			i, j: INTEGER; pname: Str; p: C.ProcInfo; esc: Escapes; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
-			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur, unk: Map; ks: A.Names;
+			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur, unk, foreign, directForeign: Map; ks: A.Names;
 
 		PROCEDURE SetAt (mm: Map; n: Str): Map;
 		BEGIN
@@ -1251,6 +1251,9 @@ MODULE ObvSema;
 			IF ~C.cpDialect OR ~callee.opaque & (callee.contract # NIL)
 				& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)) THEN RETURN
 			END;
+			IF callee.noCallback THEN	(* не зовёт обратно (раздел 17): только память SYSTEM и адреса *)
+				IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn)); RETURN
+			END;
 			SetAt(edges, pn).Put(callback, NIL);	(* все процедуры верхнего уровня — через узел callback *)
 			InclWritable(SetAt(direct, pn));	(* экспорт *; прочие свои глобальные — через рёбра выше *)
 			IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn))	(* память SYSTEM, переменные под SYSTEM.ADR (ADR 0012 п. 39) *)
@@ -1288,6 +1291,7 @@ MODULE ObvSema;
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
 				gn: Str; tg: A.TypeGuard; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
 		BEGIN
+			IF (callee.isImported OR callee.opaque) & ~callee.noCallback THEN C.Incl(directForeign, pn) END;	(* nocallback вызывающей — FAIL *)
 			IF callee.opaque THEN
 				FOR q := 0 TO args.len - 1 DO
 					actual := args.Get(q)(A.Expr);
@@ -1510,7 +1514,7 @@ MODULE ObvSema;
 		FOR i := 0 TO own.len - 1 DO
 			IF ProcOf(own.Get(i)).parent = NIL THEN SetAt(edges, C.S(callback)).Put(own.Get(i)^, NIL) END
 		END;
-		directMemory := C.NewSet(); directHeap := C.NewSet();
+		directMemory := C.NewSet(); directHeap := C.NewSet(); directForeign := C.NewSet();
 		importedNames := C.NewSet(); C.InclKeys(importedNames, m.importedVars);
 		escaping := C.NewSet();
 		NEW(esc); esc.m := m; esc.out := escaping;
@@ -1567,8 +1571,9 @@ MODULE ObvSema;
 		unk := C.NewSet();	(* процедуры с ребром к узлу callback и их вызывающие — рамка modifies такого не выражает *)
 		FOR i := 0 TO own.len - 1 DO IF SetAt(edges, own.Get(i)).Has(callback) THEN C.Incl(unk, own.Get(i)) END END;
 		unk := Closure(unk);
+		C.InclKeys(directForeign, unk); foreign := Closure(directForeign);
 		FOR i := 0 TO own.len - 1 DO
-			p := ProcOf(own.Get(i));
+			p := ProcOf(own.Get(i)); p.foreignCalls := foreign.Has(own.Get(i)^);
 			p.modified := SetAt(modified, own.Get(i));
 			p.writesMemory := memW.Has(own.Get(i)^); p.writesHeap := heapW.Has(own.Get(i)^);
 			p.callsUnknown := unk.Has(own.Get(i)^)
@@ -1741,11 +1746,16 @@ MODULE ObvSema;
 								IF ~Ok() THEN RETURN END;
 								nc := C.NewContract();
 								nc.requires.AddAll(sp.contract.requires); nc.requires.AddAll(extra.requires);
-								nc.ensures.AddAll(sp.contract.ensures); nc.ensures.AddAll(extra.ensures)
+								nc.ensures.AddAll(sp.contract.ensures); nc.ensures.AddAll(extra.ensures);
+								nc.noCallback := sp.contract.noCallback OR extra.noCallback
 							END;
 							pi := C.NewProcInfo(qn, sp.line, sp.col);
 							pi.params := sp.params; pi.ret := sp.ret; pi.consts := sp.consts; pi.types := sp.types;
-							pi.contract := nc; pi.isImported := TRUE; pi.sourceName := qn;
+							pi.contract := nc; pi.isImported := TRUE; pi.sourceName := qn; pi.noCallback := nc.noCallback;
+							IF pi.noCallback & ~(stub.generated & sp.contract.noCallback) THEN	(* рукописная пометка — доверие (раздел 17) *)
+								b := ObvStr.NewBuilder(); b.AddStr(qn); b.Add(" (imported): nocallback -- hand-written stub, not verified");
+								impTrusted.Add(b.Done())
+							END;
 							frameItems := sp.contract.modifies;
 							IF (layer.len > 0) & (extra.modifies # NIL) THEN
 								IF frameItems = NIL THEN frameItems := A.NewList() ELSE frameItems := frameItems.Copy() END;
@@ -2155,7 +2165,7 @@ MODULE ObvSema;
 								sp := s.procs.Get(pn^)(C.ProcInfo);
 								pi := C.NewProcInfo(qn, sp.line, sp.col);
 								pi.params := sp.params; pi.ret := sp.ret; pi.consts := sp.consts; pi.types := sp.types;
-								pi.contract := sp.contract; pi.isImported := TRUE; pi.sourceName := qn;
+								pi.contract := sp.contract; pi.isImported := TRUE; pi.sourceName := qn; pi.noCallback := sp.contract.noCallback;
 								pi.frame := StubFrame(s.name, s.vars, sp.params, sp.contract.modifies);
 								im.imported.Put(qn^, pi);
 								IF s.methods.Has(pn^) THEN im.kinds.Put(qn^, s.methods.Get(pn^)) END
@@ -2487,7 +2497,8 @@ MODULE ObvSema;
 						(иначе заглушка из исходника, ObvStubGen, переносила бы непроверенное постусловие; ADR 0012 п. 58) *)
 					IF sourceSummary & Ok() THEN p.contract.summaryEnsures := p.contract.ensures.Copy() END
 				END;
-				IF ~Ok() THEN RETURN END
+				IF ~Ok() THEN RETURN END;
+				p.noCallback := p.contract.noCallback
 			END
 		END;
 		FOR i := 0 TO importedProcs.Slots() - 1 DO
