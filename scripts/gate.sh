@@ -728,6 +728,20 @@ for c in NzClientBadGlobal NzClientBadField; do
 done
 echo "done"
 
+# --- typestate (TASK.md 16.1, docs/discussion/typestate.md): состояния потока HTTP/2 (RFC 9113, 5.1) на ядре WebH2.
+# TsH2Streams — верная копия ядра: 2 FAIL (находки: HEADERS после нашего RST_STREAM -> GOAWAY; второй ответ 431);
+# TsH2Fixed — с исправлениями: PROVED; TsH2ClientBad — DATA в закрытый поток и после END_STREAM: 2 FAIL.
+section "typestate"
+for stem in TsH2Streams TsH2Fixed TsH2ClientBad; do
+	"$OBV" verify "tests/typestate/h2/$stem.cp" >"$T/ts-$stem.json" 2>/dev/null; echo "$?" >>"$T/ts-$stem.json"
+	cmp -s "$G/typestate/$stem.json" "$T/ts-$stem.json" || bad "typestate: verify $stem.cp differs"
+done
+[ "$(tail -1 "$T/ts-TsH2Fixed.json")" = 0 ] || bad "typestate: TsH2Fixed not fully proved"
+[ "$(grep -c '"status": "failed"' "$T/ts-TsH2Streams.json")" = 2 ] || bad "typestate: TsH2Streams: FAIL count != 2"
+[ "$(grep -c '"status": "failed"' "$T/ts-TsH2ClientBad.json")" = 2 ] || bad "typestate: TsH2ClientBad: FAIL count != 2"
+grep -A3 '"status": "failed"' "$T/ts-TsH2Streams.json" | grep -qF '"label": "precondition #1 of ClosedStreamError"' || bad "typestate: TsH2Streams: HEADERS after RST not FAIL"
+echo "done"
+
 # --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля
 section "module-invariant"
 for stem in Hook HookBad HookInit; do
