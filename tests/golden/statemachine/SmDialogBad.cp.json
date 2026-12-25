@@ -55,93 +55,114 @@
    "label": "postcondition #1"
   },
   {
+   "proc": "Retried",
+   "status": "proved",
+   "line": 39,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
    "proc": "Reply",
    "status": "proved",
-   "line": 40,
+   "line": 45,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Reply",
    "status": "proved",
-   "line": 39,
+   "line": 44,
    "col": 8,
    "label": "postcondition #1"
   },
   {
    "proc": "Reply",
    "status": "proved",
-   "line": 39,
+   "line": 44,
    "col": 21,
    "label": "postcondition #2"
   },
   {
    "proc": "Busy",
    "status": "proved",
-   "line": 46,
+   "line": 51,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Busy",
    "status": "failed",
-   "line": 45,
+   "line": 50,
    "col": 21,
    "label": "postcondition #1"
   },
   {
    "proc": "Answer",
    "status": "proved",
-   "line": 52,
+   "line": 57,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Answer",
    "status": "proved",
-   "line": 51,
+   "line": 56,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Refused",
+   "status": "proved",
+   "line": 63,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Refused",
+   "status": "proved",
+   "line": 62,
    "col": 21,
    "label": "postcondition #1"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 59,
+   "line": 70,
    "col": 3,
    "label": "precondition #1 of Ask"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 59,
+   "line": 70,
    "col": 3,
    "label": "precondition #2 of Ask"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 59,
+   "line": 70,
    "col": 14,
    "label": "precondition #1 of Ask"
   },
   {
    "proc": "Session",
    "status": "failed",
-   "line": 59,
+   "line": 70,
    "col": 14,
    "label": "precondition #2 of Ask"
   },
   {
    "proc": "Rogue",
    "status": "proved",
-   "line": 65,
+   "line": 76,
    "col": 3,
    "label": "precondition #1 of Reply"
   },
   {
    "proc": "Rogue",
    "status": "failed",
-   "line": 65,
+   "line": 76,
    "col": 3,
    "label": "precondition #2 of Reply"
   }

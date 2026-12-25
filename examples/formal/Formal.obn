@@ -219,6 +219,9 @@ END States;
 PROCEDURE Transition*(machine, edges: ARRAY OF CHAR);
 END Transition;
 
+PROCEDURE StateField*(machine, field: ARRAY OF CHAR);
+END StateField;
+
 PROCEDURE In*(state: INTEGER; set: ARRAY OF CHAR);
 END In;
 
@@ -248,6 +251,12 @@ END Refines;
 
 PROCEDURE RefinesInit*(init: BOOLEAN);
 END RefinesInit;
+
+PROCEDURE RefinesModule*(spec: ARRAY OF CHAR);
+END RefinesModule;
+
+PROCEDURE AbsVar*(v: ARRAY OF CHAR; x: INTEGER);
+END AbsVar;
 
 BEGIN
   opaque := FALSE

@@ -1,0 +1,46 @@
+{
+ "file": "tests/statemachine/xmod/SmTokenSpec.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "SendA",
+   "status": "proved",
+   "line": 11,
+   "col": 2,
+   "label": "global invariant #1 (exit of SendA)"
+  },
+  {
+   "proc": "RecvB",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of RecvB)"
+  },
+  {
+   "proc": "SendB",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of SendB)"
+  },
+  {
+   "proc": "RecvA",
+   "status": "proved",
+   "line": 29,
+   "col": 2,
+   "label": "global invariant #1 (exit of RecvA)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

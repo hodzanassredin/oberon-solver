@@ -751,7 +751,7 @@ MODULE ObvVc;
 		ELSIF Prefix(label, "type invariant ") THEN k := "type_invariant"
 		ELSIF label = "missing return" THEN k := "return"
 		ELSIF Has(label, " follows from the contract of ") THEN k := "proc_refinement"
-		ELSIF Prefix(label, "postcondition #") THEN k := "postcondition"
+		ELSIF Prefix(label, "postcondition #") OR Prefix(label, "machine: refines step ") THEN k := "postcondition"
 		ELSIF Prefix(label, "precondition #") THEN k := "precondition"
 		ELSIF label = "code agrees with explicit definition" THEN k := "helper_equivalence"
 		ELSIF Prefix(label, "object invariant #") OR Prefix(label, "global invariant #") OR Prefix(label, "module invariant #") THEN
@@ -4485,6 +4485,16 @@ MODULE ObvVc;
 		IF res # NIL THEN v.AssertInvariantsOfValue(res, st.env, st.asm, line, col, FALSE) END
 	END CheckExitInvariants;
 
+	PROCEDURE StepMarked (e: A.Expr): BOOLEAN;
+	(* постусловие уточнения ObvFormal: ITE(TRUE, r, FALSE) *)
+		VAR c: A.CallExpr;
+	BEGIN
+		IF ~(e IS A.CallExpr) THEN RETURN FALSE END;
+		c := e(A.CallExpr);
+		RETURN (c.callee IS A.Ident) & (c.callee(A.Ident).name^ = "ITE") & (c.args.len = 3)
+			& (c.args.Get(0) IS A.BoolLit) & c.args.Get(0)(A.BoolLit).value & (c.args.Get(2) IS A.BoolLit) & ~c.args.Get(2)(A.BoolLit).value
+	END StepMarked;
+
 	PROCEDURE (v: Verifier) CheckPostconditions (st: State; res: Value; line, col: INTEGER), NEW;
 		VAR what: Str; post: Map; i: INTEGER; ens: A.Expr; term: Str; b: Builder;
 	BEGIN
@@ -4498,7 +4508,10 @@ MODULE ObvVc;
 			IF v.safety & ~Contains(v.p.contract.summaryEnsures, ens) THEN ens := NIL END;
 			IF ens # NIL THEN
 			term := RequireBool(v.Eval(ens, post, st.asm, SpecCx(v.oldEnv, res, NIL)), ens);
-			b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1);
+			IF StepMarked(ens) THEN	(* ObvFormal (Formal.Refines/RefinesModule, TASK.md 16.4): ITE(TRUE, r, FALSE) *)
+				b := ObvStr.NewBuilder(); b.Add("machine: refines step "); b.AddStr(v.p.name)
+			ELSE b := ObvStr.NewBuilder(); b.Add("postcondition #"); b.Int(i + 1)
+			END;
 			v.AddObligation(ens.line, ens.col, st.asm, term, b.Done())
 			END
 		END;
@@ -6756,7 +6769,10 @@ MODULE ObvVc;
 				(* машины состояний (ObvFormal, TASK.md 16.4): призрачная проверка (Formal.RefinesInit), метка — тег *)
 				c := Cx(TRUE); c.allowSpec := TRUE; c.spec := TRUE;
 				term := RequireBool(v.Eval(s.cond, st.env, st.asm, c), s.cond);
-				IF Ok() THEN v.AddObligation(s.line, s.col, st.asm, term, s.tag); st.asm.Add(term) END;
+				IF Ok() THEN
+					v.AddObligation(s.line, s.col, st.asm, term, s.tag);
+					IF ~Prefix(s.tag^, "machine: dual") THEN st.asm.Add(term) END	(* двойственность (16.2): FALSE не глушит следующие *)
+				END;
 				RETURN One(st)
 			END;
 			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 6) & (ObvStr.Sub(s.tag^, 0, 6)^ = "range:") THEN

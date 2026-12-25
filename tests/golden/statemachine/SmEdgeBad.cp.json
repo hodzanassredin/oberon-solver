@@ -1,0 +1,158 @@
+{
+ "file": "tests/statemachine/SmEdgeBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 4,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Force",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Force",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Force",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Force",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Force",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Force",
+   "status": "failed",
+   "line": 22,
+   "col": 4,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Force",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "failed",
+   "line": 28,
+   "col": 4,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "NIL dereference"
+  }
+ ],
+ "errors": []
+}
+1

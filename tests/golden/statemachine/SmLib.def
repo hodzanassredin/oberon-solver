@@ -1,0 +1,62 @@
+DEFINITION SmLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb SmLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ machine: Door closed=0 open=1 | -> closed; closed -> open; open -> closed; *)
+  (*@ machine: Chan idle=0 wait=1 | -> idle; idle -> wait : Req; wait -> idle : Resp; wait -> idle : Busy; wait -> wait : Retry; *)
+  (*@ machine-side: Chan Server send Resp recv Req Retry  *)
+  (*@ ghost field Door.st: spec *)
+  (*@ ghost field Server.st: spec *)
+  CONST
+    closed = 0;
+    open = 1;
+    idle = 0;
+    wait = 1;
+  TYPE
+    Door = POINTER TO RECORD st- : INTEGER ; END;
+    Server = POINTER TO RECORD st- : INTEGER ; END;
+  PROCEDURE Init ( d : Door );
+    (* SmLib.cp:18: Formal.Requires *)
+    (*@ requires: (d # NIL) *)
+    (* SmLib.cp:18: Formal.Ensures *)
+    (*@ ensures: (d.st = closed) *)
+    (* SmLib.cp:18: Formal.Ensures *)
+    (*@ ensures: ((d.st = closed) OR (((d.st = old(d.st)) OR ((old(d.st) = closed) & (d.st = open))) OR ((old(d.st) = open) & (d.st = closed)))) *)
+  PROCEDURE Open ( d : Door );
+    (* SmLib.cp:24: Formal.Requires *)
+    (*@ requires: (d # NIL) *)
+    (* SmLib.cp:24: Formal.Requires *)
+    (*@ requires: (d.st = closed) *)
+    (* SmLib.cp:24: Formal.Ensures *)
+    (*@ ensures: (d.st = open) *)
+    (* SmLib.cp:24: Formal.Ensures *)
+    (*@ ensures: ((d.st = closed) OR (((d.st = old(d.st)) OR ((old(d.st) = closed) & (d.st = open))) OR ((old(d.st) = open) & (d.st = closed)))) *)
+  PROCEDURE Close ( d : Door );
+    (* SmLib.cp:30: Formal.Requires *)
+    (*@ requires: (d # NIL) *)
+    (* SmLib.cp:30: Formal.Requires *)
+    (*@ requires: (d.st = open) *)
+    (* SmLib.cp:30: Formal.Ensures *)
+    (*@ ensures: (d.st = closed) *)
+    (* SmLib.cp:30: Formal.Ensures *)
+    (*@ ensures: ((d.st = closed) OR (((d.st = old(d.st)) OR ((old(d.st) = closed) & (d.st = open))) OR ((old(d.st) = open) & (d.st = closed)))) *)
+  PROCEDURE Accept ( s : Server );
+    (* SmLib.cp:36: Formal.Requires *)
+    (*@ requires: (s # NIL) *)
+    (* SmLib.cp:36: Formal.Requires *)
+    (*@ requires: (s.st = idle) *)
+    (* SmLib.cp:36: Formal.Ensures *)
+    (*@ ensures: ((old(s.st) = idle) & (s.st = wait)) *)
+  PROCEDURE Retried ( s : Server );
+    (* SmLib.cp:42: Formal.Requires *)
+    (*@ requires: (s # NIL) *)
+    (* SmLib.cp:42: Formal.Requires *)
+    (*@ requires: (s.st = wait) *)
+    (* SmLib.cp:42: Formal.Ensures *)
+    (*@ ensures: ((old(s.st) = wait) & (s.st = wait)) *)
+  PROCEDURE Reply ( s : Server );
+    (* SmLib.cp:47: Formal.Requires *)
+    (*@ requires: (s # NIL) *)
+    (* SmLib.cp:47: Formal.Requires *)
+    (*@ requires: (s.st = wait) *)
+    (* SmLib.cp:47: Formal.Ensures *)
+    (*@ ensures: ((old(s.st) = wait) & (s.st = idle)) *)
+END SmLib.

@@ -1,0 +1,137 @@
+{
+ "file": "tests/statemachine/xmod/SmTokenImpl.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of Pass)"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Pass"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of Pass)"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Pass"
+  },
+  {
+   "proc": "Arrive",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Arrive)"
+  },
+  {
+   "proc": "Arrive",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Arrive"
+  },
+  {
+   "proc": "Arrive",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Arrive)"
+  },
+  {
+   "proc": "Arrive",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Arrive"
+  },
+  {
+   "proc": "Arrive",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Arrive)"
+  },
+  {
+   "proc": "Arrive",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Arrive"
+  },
+  {
+   "proc": "Back",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #1 (exit of Back)"
+  },
+  {
+   "proc": "Back",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Back"
+  },
+  {
+   "proc": "Back",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #1 (exit of Back)"
+  },
+  {
+   "proc": "Back",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step Back"
+  },
+  {
+   "proc": "AtA",
+   "status": "proved",
+   "line": 35,
+   "col": 3,
+   "label": "global invariant #1 (exit of AtA)"
+  },
+  {
+   "proc": "AtA",
+   "status": "proved",
+   "line": 41,
+   "col": 1,
+   "label": "machine: refines step AtA"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 41,
+   "col": 3,
+   "label": "machine: refines init"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

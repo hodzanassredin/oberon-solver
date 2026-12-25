@@ -43,6 +43,11 @@ MODULE ObvStubGen;
 		ftypes: A.Names;	(* процедуры-контракты процедурных типов (F.typeSpecs) *)
 		pureOk, pureDone: Toks;	(* функции Formal.Pure, которые можно перенести; уже выписанные в заглушку *)
 		annDir: ARRAY 1024 OF CHAR;	(* --annotations=DIR: слой аннотаций DIR/<Модуль>.ann (formal-module.md, раздел 19); "" — нет *)
+		ghostWant: A.Names;	(* закрытые поля из контрактов Formal модуля с машиной состояний (F.States): в заглушку — поле f-
+			и (*@ ghost field T.f: spec *) (TASK.md 16: протокол между модулями) *)
+		ghostAnn: Toks;	(* выписанные аннотации ghost field *)
+		curType: Str;	(* тип, разбираемый FilterType (секция TYPE) *)
+		expVars: Toks;	(* экспортные переменные модуля: контракты над ними переносятся (клиент видит их в заглушке) *)
 		variants: ARRAY 5, 16 OF CHAR;	(* порядок вариантов каталога (--order=); пустая строка — конец *)
 
 	(* --- списки лексем --------------------------------------------------- *)
@@ -257,6 +262,10 @@ MODULE ObvStubGen;
 						WHILE ~bad & ~Is(At(toks, i), ":") & ~bad DO
 							IF Letter(toks.a[i]) & (i + 1 < toks.n) & (Is(toks.a[i + 1], "*") OR Is(toks.a[i + 1], "-")) THEN
 								b := ObvStr.NewBuilder(); b.AddStr(toks.a[i]); b.AddStr(toks.a[i + 1]); Add(names, b.Done())
+							ELSIF Letter(toks.a[i]) & (ghostWant # NIL) & (ghostWant.Index(toks.a[i]^) >= 0) & (curType # NIL) THEN
+								b := ObvStr.NewBuilder(); b.AddStr(toks.a[i]); b.Char("-"); Add(names, b.Done());
+								b := ObvStr.NewBuilder(); b.Add("  (*@ ghost field "); b.AddStr(curType); b.Char("."); b.AddStr(toks.a[i]); b.Add(": spec *)");
+								IF Index(ghostAnn, b.Done()) < 0 THEN Add(ghostAnn, b.Done()) END
 							ELSIF Letter(toks.a[i]) & (privFields # NIL) & (Index(privFields, toks.a[i]) < 0) THEN Add(privFields, toks.a[i])
 							END;
 							INC(i)
@@ -739,7 +748,8 @@ MODULE ObvStubGen;
 				IF post & Is(modes.a[k], "") & (t # NIL) & FModified(t, n, bf, bt) THEN RETURN FALSE END;
 				RETURN TRUE
 			END;
-			RETURN Builtin(n) & ~Is(n, "INF") OR consts & ((Index(cnames, n) >= 0) OR (Index(tnames, n) >= 0))
+			RETURN Builtin(n) & ~Is(n, "INF") OR consts & ((Index(cnames, n) >= 0) OR (Index(tnames, n) >= 0)
+				OR (expVars # NIL) & (Index(expVars, n) >= 0))
 		| e: A.CallExpr DO
 			IF ~(e.callee IS A.Ident) THEN RETURN FALSE END;
 			n := e.callee(A.Ident).name;
@@ -867,7 +877,7 @@ MODULE ObvStubGen;
 				Note(o, rel, r.line, ": Formal.NoCallback");
 				o.Char(0AX); o.Add("    (*@ nocallback *)");
 				INC(ncontracts)
-			ELSIF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN
+			ELSIF (r.proc^ = pname^) & (Is(r.kw, "requires") OR Is(r.kw, "ensures")) THEN
 				post := Is(r.kw, "ensures"); used := NewToks();
 				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;
 				privHit := NIL;
@@ -945,6 +955,9 @@ MODULE ObvStubGen;
 			r := fcar.Get(i)(F.Carried);
 			IF Is(r.kw, "linear") OR Is(r.kw, "owner") THEN
 				o.Add("  (*@ ownership: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
+			ELSIF Is(r.kw, "machine") OR Is(r.kw, "machine-side") OR Is(r.kw, "machine-step") OR Is(r.kw, "machine-init")
+				OR Is(r.kw, "machine-state") THEN	(* машина состояний (TASK.md 16, state-machines.md): ObvFormal клиента — ScanPolicy *)
+				o.Add("  (*@ "); o.AddStr(r.kw); o.Add(": "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "range") THEN	(* диапазон типа (Formal.Range, TASK.md 13.11): ObvFormal клиента — ScanPolicy *)
 				o.Add("  (*@ range: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "range-struct") THEN	(* структурный тип с диапазонной компонентой: начальные значения у клиента (13.11) *)
@@ -959,6 +972,48 @@ MODULE ObvStubGen;
 			END
 		END
 	END OwnershipPolicy;
+
+	PROCEDURE^ FieldNames (e: A.Expr; out: A.Names);
+
+	PROCEDURE FieldNamesL (l: A.List; out: A.Names);
+		VAR i: INTEGER;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		FOR i := 0 TO l.len - 1 DO IF (l.Get(i) # NIL) & (l.Get(i) IS A.Expr) THEN FieldNames(l.Get(i)(A.Expr), out) END END
+	END FieldNamesL;
+
+	PROCEDURE FieldNames (e: A.Expr; out: A.Names);
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.Field DO IF out.Index(e.name^) < 0 THEN out.Add(e.name) END; FieldNames(e.base, out)
+		| e: A.CallExpr DO FieldNames(e.callee, out); FieldNamesL(e.args, out)
+		| e: A.Index DO FieldNames(e.base, out); FieldNames(e.index, out)
+		| e: A.Deref DO FieldNames(e.base, out)
+		| e: A.TypeGuard DO FieldNames(e.base, out)
+		| e: A.BinOp DO FieldNames(e.left, out); FieldNames(e.right, out)
+		| e: A.UnOp DO FieldNames(e.operand, out)
+		| e: A.OldExpr DO FieldNames(e.inner, out)
+		| e: A.QuantExpr DO FieldNames(e.domain, out); FieldNames(e.body, out)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO FieldNames(e.elements.Get(i)(A.SetElem).first, out); FieldNames(e.elements.Get(i)(A.SetElem).last, out) END
+		ELSE
+		END
+	END FieldNames;
+
+	PROCEDURE GhostWanted;
+	(* модуль с машиной состояний (F.States -> carried "machine"): поля из requires/ensures Formal — кандидаты в призрачные поля заглушки *)
+		VAR i: INTEGER; r: F.Carried; has: BOOLEAN;
+	BEGIN
+		ghostWant := A.NewNames(); has := FALSE;
+		IF fcar = NIL THEN RETURN END;
+		FOR i := 0 TO fcar.len - 1 DO IF Is(fcar.Get(i)(F.Carried).kw, "machine") THEN has := TRUE END END;
+		IF ~has THEN RETURN END;
+		FOR i := 0 TO fcar.len - 1 DO
+			r := fcar.Get(i)(F.Carried);
+			IF Is(r.kw, "requires") OR Is(r.kw, "ensures") THEN FieldNamesL(r.exprs, ghostWant) END
+		END
+	END GhostWanted;
 
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
@@ -1000,6 +1055,7 @@ MODULE ObvStubGen;
 		lcar := LayerCarry(text, n, name);	(* повторный разбор: F.Reset даёт новый список, fcar прежний *)
 		IF lcar # NIL THEN IF fcar = NIL THEN fcar := A.NewList() END; fcar.AddAll(lcar) END;
 		IF (falias >= 0) OR (lcar # NIL) THEN PureTable END;
+		GhostWanted; ghostAnn := NewToks(); curType := NIL; expVars := NewToks();
 		section := 0;	(* 0 — None, 1 CONST, 2 TYPE, 3 VAR *)
 		WHILE ~bad & ~(Is(Peek(p, 0), "") OR Is(Peek(p, 0), "BEGIN") OR Is(Peek(p, 0), "CLOSE"))
 			& ~(Is(Peek(p, 0), "END") & (Peek(p, 1)^ = name^)) DO
@@ -1113,7 +1169,7 @@ MODULE ObvStubGen;
 				IF exported THEN s := Next(p) END;
 				body := UntilSemicolon(p);
 				(* и закрытые: на них ссылаются экспортные типы и заголовки (WString в GLib.g_utf16_to_utf8) *)
-				h := NoFlags(FilterType(body)); IF bad THEN RETURN END;
+				curType := x; h := NoFlags(FilterType(body)); curType := NIL; IF bad THEN RETURN END;
 				b := ObvStr.NewBuilder();
 				IF cb.len > 0 THEN b.AddStr(ObvStr.Sub(cb.Done()^, 5, cb.len - 5)); b.Char(0AX); b.Add("    ") END;
 				b.AddStr(x); b.Char(" "); Join(h, 0, h.n, " ", b); b.Char(";"); Add(types, b.Done())
@@ -1122,7 +1178,7 @@ MODULE ObvStubGen;
 				WHILE ~bad & ~Is(Peek(p, 0), ":") DO
 					IF AtEnd(p) THEN RETURN END;
 					x := Next(p);
-					IF Letter(x) & (Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-")) THEN Add(names, x) END;
+					IF Letter(x) & (Is(Peek(p, 0), "*") OR Is(Peek(p, 0), "-")) THEN Add(names, x); Add(expVars, x) END;
 					IF Is(x, "[") THEN
 						REPEAT s := Next(p) UNTIL Is(s, "]") OR AtEnd(p);
 						IF bad THEN RETURN END
@@ -1163,6 +1219,7 @@ MODULE ObvStubGen;
 		END;
 		IF cb.len > 0 THEN o.AddStr(ObvStr.Sub(cb.Done()^, 1, cb.len - 1)); o.Char(0AX) END;
 		OwnershipPolicy(o);
+		FOR i := 0 TO ghostAnn.n - 1 DO Line(o, ghostAnn.a[i]^) END;
 		FOR i := 0 TO mkinds.n - 1 DO Line(o, mkinds.a[i]^) END;
 		IF consts.n > 0 THEN Line(o, "  CONST"); FOR i := 0 TO consts.n - 1 DO o.Add("    "); o.AddStr(consts.a[i]); o.Char(0AX) END END;
 		IF types.n > 0 THEN Line(o, "  TYPE"); FOR i := 0 TO types.n - 1 DO o.Add("    "); o.AddStr(types.a[i]); o.Char(0AX) END END;

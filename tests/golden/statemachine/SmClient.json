@@ -1,0 +1,172 @@
+{
+ "file": "tests/statemachine/xmod/SmClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "precondition #1 of L.Open"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "precondition #2 of L.Open"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 15,
+   "col": 14,
+   "label": "precondition #1 of L.Close"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 15,
+   "col": 14,
+   "label": "precondition #2 of L.Close"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 14,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Pass",
+   "status": "proved",
+   "line": 14,
+   "col": 13,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 20,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 26,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 32,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 31,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "precondition #1 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "precondition #2 of Ask"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 11,
+   "label": "precondition #1 of L.Accept"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 11,
+   "label": "precondition #2 of L.Accept"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 24,
+   "label": "precondition #1 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 24,
+   "label": "precondition #2 of Again"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 34,
+   "label": "precondition #1 of L.Retried"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 34,
+   "label": "precondition #2 of L.Retried"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 48,
+   "label": "precondition #1 of L.Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 48,
+   "label": "precondition #2 of L.Reply"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 60,
+   "label": "precondition #1 of Answer"
+  },
+  {
+   "proc": "Session",
+   "status": "proved",
+   "line": 38,
+   "col": 60,
+   "label": "precondition #2 of Answer"
+  }
+ ],
+ "errors": []
+}
+0

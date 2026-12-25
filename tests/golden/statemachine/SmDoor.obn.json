@@ -14,6 +14,48 @@
    "proc": "Init",
    "status": "proved",
    "line": 11,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 11,
+   "col": 4,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 11,
    "col": 19,
    "label": "NIL dereference"
   },
@@ -42,7 +84,7 @@
    "proc": "Open",
    "status": "proved",
    "line": 16,
-   "col": 155,
+   "col": 18,
    "label": "postcondition #2"
   },
   {
@@ -63,7 +105,7 @@
    "proc": "Close",
    "status": "proved",
    "line": 22,
-   "col": 155,
+   "col": 18,
    "label": "postcondition #2"
   },
   {
@@ -91,7 +133,7 @@
    "proc": "Lock",
    "status": "proved",
    "line": 28,
-   "col": 155,
+   "col": 18,
    "label": "postcondition #2"
   },
   {
@@ -105,7 +147,7 @@
    "proc": "Lock",
    "status": "proved",
    "line": 28,
-   "col": 155,
+   "col": 18,
    "label": "postcondition #2"
   },
   {

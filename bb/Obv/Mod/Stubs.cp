@@ -306,7 +306,7 @@ MODULE ObvStubs;
 		FOR i := 0 TO pd.annotations.len - 1 DO
 			blk := pd.annotations.Get(i)(A.Annotation);
 			single := A.NewList(); single.Add(blk);
-			one := C.BuildContract(C.Cat3(name^, ".", pd.name^), single, params, C.NewSet(), constants,
+			one := C.BuildContract(C.Cat3(name^, ".", pd.name^), single, params, stub.vars, constants,
 				C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL);
 			IF T.Ok() THEN FieldsOk(one, params, rt) END;
 			IF T.Ok() THEN
@@ -499,7 +499,7 @@ MODULE ObvStubs;
 				END;
 				contract := NIL;
 				IF T.Ok() THEN
-					contract := C.BuildContract(C.Cat3(name^, ".", pd.name^), pd.annotations, params, C.NewSet(), constants,
+					contract := C.BuildContract(C.Cat3(name^, ".", pd.name^), pd.annotations, params, stub.vars, constants,	(* и переменные заглушки (TASK.md 16): ObvSema переименует в M.x *)
 						C.NewSet(), rt # NIL, typeNames, FALSE, stub.specs, NIL);
 					IF T.Ok() THEN FieldsOk(contract, params, rt) END;
 					IF ~T.Ok() THEN T.Reset(); contract := ClauseWise(stub, name, pd, params, constants, rt, typeNames) END

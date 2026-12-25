@@ -22,7 +22,7 @@
    "status": "proved",
    "line": 45,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Put"
   },
   {
    "proc": "Put",
@@ -36,7 +36,7 @@
    "status": "proved",
    "line": 45,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Put"
   },
   {
    "proc": "Take",
@@ -57,7 +57,7 @@
    "status": "proved",
    "line": 45,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Take"
   },
   {
    "proc": "Take",
@@ -71,7 +71,7 @@
    "status": "proved",
    "line": 45,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Take"
   },
   {
    "proc": "Clear",
@@ -85,7 +85,7 @@
    "status": "failed",
    "line": 45,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Clear"
   },
   {
    "proc": "module body",

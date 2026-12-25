@@ -24,7 +24,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Put"
   },
   {
    "proc": "Put",
@@ -38,7 +38,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Put"
   },
   {
    "proc": "Take",
@@ -59,7 +59,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Take"
   },
   {
    "proc": "Take",
@@ -73,7 +73,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Take"
   },
   {
    "proc": "Take",
@@ -87,7 +87,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Take"
   },
   {
    "proc": "Clear",
@@ -101,7 +101,7 @@
    "status": "failed",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Clear"
   },
   {
    "proc": "PutTwo",
@@ -129,7 +129,7 @@
    "status": "failed",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step PutTwo"
   },
   {
    "proc": "PutTwo",
@@ -143,7 +143,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step PutTwo"
   },
   {
    "proc": "Count",
@@ -157,7 +157,7 @@
    "status": "proved",
    "line": 68,
    "col": 1,
-   "label": "postcondition #1"
+   "label": "machine: refines step Count"
   },
   {
    "proc": "module body",

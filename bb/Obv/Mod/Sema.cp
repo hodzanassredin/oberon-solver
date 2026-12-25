@@ -7,7 +7,7 @@ MODULE ObvSema;
 	Первая ошибка — ObvTypes.err (как первое исключение Python). *)
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, ObvScopes, ObvRoles,
-		ObvStubs, ObvHelpers, ObvO7Parse;
+		ObvStubs, ObvHelpers, ObvO7Parse, ObvFormal;
 
 	TYPE
 		Str = ObvStr.Str;
@@ -1912,6 +1912,39 @@ MODULE ObvSema;
 		END
 	END CarryImportInvariant;
 
+	PROCEDURE StubVarsQualified (alias: Str; stub: ObvStubs.StubModule; sp: C.ProcInfo; c: A.Contract): A.Contract;
+	(* контракт процедуры заглушки над её переменными (TASK.md 16: ObvStubGen переносит requires/ensures над x-): имена x ->
+		alias.x, как импортные переменные клиента; копия (заглушка общая для клиентов) *)
+		VAR names: A.Names; vals, l: A.List; j: INTEGER; key: ObvMap.Key; v: ANYPTR; x: LONGINT; nc: A.Contract; k: INTEGER;
+
+		PROCEDURE Copy (src: A.List): A.List;
+			VAR r: A.List; q: INTEGER;
+		BEGIN
+			r := A.NewList(); FOR q := 0 TO src.len - 1 DO r.Add(ObvFormal.SubstExpr(src.Get(q)(A.Expr), names, vals)) END; RETURN r
+		END Copy;
+
+	BEGIN
+		IF (c = NIL) OR (stub.vars.Count() = 0) OR (c.requires.len + c.ensures.len = 0) THEN RETURN c END;
+		names := A.NewNames(); vals := A.NewList();
+		FOR j := 0 TO stub.vars.Slots() - 1 DO
+			IF stub.vars.At(j, key, v, x) THEN
+				l := NIL;
+				FOR k := 0 TO sp.params.len - 1 DO IF sp.params.Get(k)(T.Param).name^ = key^ THEN l := A.NewList() END END;
+				IF l = NIL THEN names.Add(C.S(key^)); vals.Add(A.NewIdent(C.Cat3(alias^, ".", key^), 0, 0)) END
+			END
+		END;
+		IF names.len = 0 THEN RETURN c END;
+		nc := C.NewContract(); nc^ := c^;
+		nc.requires := Copy(c.requires); nc.ensures := Copy(c.ensures); nc.summaryEnsures := A.NewList();
+		FOR j := 0 TO c.summaryEnsures.len - 1 DO	(* те же узлы, что в ensures (ObvVc сверяет по указателю) *)
+			x := -1; FOR k := 0 TO c.ensures.len - 1 DO IF c.ensures.Get(k) = c.summaryEnsures.Get(j) THEN x := k END END;
+			IF x >= 0 THEN nc.summaryEnsures.Add(nc.ensures.Get(SHORT(x)))
+			ELSE nc.summaryEnsures.Add(ObvFormal.SubstExpr(c.summaryEnsures.Get(j)(A.Expr), names, vals))
+			END
+		END;
+		RETURN nc
+	END StubVarsQualified;
+
 	PROCEDURE ImportStubs (m: A.Module; loader: ObvStubs.Loader; constants, types, importedVars, importedProcs,
 		opaque: Map; notes: A.List);
 		VAR i, j, k: INTEGER; alias, real, qn: Str; stub: ObvStubs.StubModule; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
@@ -1953,6 +1986,7 @@ MODULE ObvSema;
 								nc.ensures.AddAll(sp.contract.ensures); nc.ensures.AddAll(extra.ensures);
 								nc.noCallback := sp.contract.noCallback OR extra.noCallback
 							END;
+							nc := StubVarsQualified(alias, stub, sp, nc);
 							pi := C.NewProcInfo(qn, sp.line, sp.col);
 							pi.params := sp.params; pi.ret := sp.ret; pi.consts := sp.consts; pi.types := sp.types;
 							pi.contract := nc; pi.isImported := TRUE; pi.sourceName := qn; pi.noCallback := nc.noCallback;

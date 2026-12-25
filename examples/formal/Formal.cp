@@ -350,8 +350,12 @@ MODULE Formal;
 	END States;
 
 	PROCEDURE Transition* (IN machine, edges: ARRAY OF CHAR);
-	(** политика модуля: рёбра "a | b -> c | d [: Msg1 | Msg2]; ..." *)
+	(** политика модуля: рёбра "a | b -> c | d [: Msg1 | Msg2]; ...", начальные состояния "-> s0 | s1" *)
 	END Transition;
+
+	PROCEDURE StateField* (IN machine, field: ARRAY OF CHAR);
+	(** политика модуля: поле "T.f" — состояние машины; каждая его запись без To/Msg/Send/Recv — ребро машины или начальное *)
+	END StateField;
 
 	PROCEDURE In* (state: INTEGER; IN set: ARRAY OF CHAR);
 	(** контракт: на входе state — одно из состояний set ("[M:] s1 s2") *)
@@ -393,6 +397,15 @@ MODULE Formal;
 	PROCEDURE RefinesInit* (init: BOOLEAN);
 	(** политика модуля: после тела модуля абстрактное состояние начальное *)
 	END RefinesInit;
+
+	PROCEDURE RefinesModule* (IN spec: ARRAY OF CHAR);
+	(** политика модуля: абстрактная машина — модуль spec с SystemState (его заглушка spec.def); каждая экспортная процедура —
+		шаг spec на месте или разрешённый шаг spec, тело модуля — начальное состояние spec *)
+	END RefinesModule;
+
+	PROCEDURE AbsVar* (IN v: ARRAY OF CHAR; x: INTEGER);
+	(** политика модуля: значение переменной v абстрактной машины (RefinesModule) — выражение x над состоянием кода *)
+	END AbsVar;
 
 BEGIN
 	rngN := 0; opaque := FALSE

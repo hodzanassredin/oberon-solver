@@ -1,0 +1,109 @@
+{
+ "file": "tests/statemachine/xmod/SmClientBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Twice",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "precondition #1 of L.Open"
+  },
+  {
+   "proc": "Twice",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "precondition #2 of L.Open"
+  },
+  {
+   "proc": "Twice",
+   "status": "proved",
+   "line": 15,
+   "col": 14,
+   "label": "precondition #1 of L.Open"
+  },
+  {
+   "proc": "Twice",
+   "status": "failed",
+   "line": 15,
+   "col": 14,
+   "label": "precondition #2 of L.Open"
+  },
+  {
+   "proc": "Early",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "precondition #1 of L.Reply"
+  },
+  {
+   "proc": "Early",
+   "status": "failed",
+   "line": 21,
+   "col": 3,
+   "label": "precondition #2 of L.Reply"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 27,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 26,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 32,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 37,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Refused",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Refused",
+   "status": "proved",
+   "line": 43,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "module body",
+   "status": "failed",
+   "line": 0,
+   "col": 0,
+   "label": "machine: dual L.Chan: Client receives Busy, L.Server does not send it"
+  }
+ ],
+ "errors": []
+}
+1

@@ -66,6 +66,6 @@ MODULE SmDoorBad;
 BEGIN
 	IF F.check THEN
 		F.States("Door", "closed open locked");
-		F.Transition("Door", "closed -> open | locked; open | locked -> closed")
+		F.Transition("Door", "-> closed; closed -> open | locked; open | locked -> closed")
 	END
 END SmDoorBad.

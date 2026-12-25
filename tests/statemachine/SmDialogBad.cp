@@ -34,6 +34,11 @@ MODULE SmDialogBad;
 		s.got := q; s.st := wait
 	END Accept;
 
+	PROCEDURE Retried* (s: Server);	(* сервер принимает повтор: стороны двойственны (что шлёт одна, принимает другая) *)
+	BEGIN
+		IF F.check THEN F.Requires(s # NIL); F.Recv(s.st, "Retry") END
+	END Retried;
+
 	PROCEDURE Reply* (s: Server; ok: BOOLEAN);
 	BEGIN
 		IF F.check THEN F.Requires(s # NIL); F.Send(s.st, "Resp"); F.Ensures(s.got = F.OldInt(s.got)) END;
@@ -51,6 +56,12 @@ MODULE SmDialogBad;
 		IF F.check THEN F.Requires(c # NIL); F.Recv(c.st, "Resp") END;
 		c.st := idle
 	END Answer;
+
+	PROCEDURE Refused* (c: Client);	(* клиент принимает отказ Busy (двойственность) *)
+	BEGIN
+		IF F.check THEN F.Requires(c # NIL); F.Recv(c.st, "Busy") END;
+		c.st := idle
+	END Refused;
 
 	PROCEDURE Session* (c: Client; s: Server; q: INTEGER);
 	(* обе стороны в одном прогоне: ход по протоколу доказан статически *)

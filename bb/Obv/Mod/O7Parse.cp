@@ -233,6 +233,8 @@ MODULE ObvO7Parse;
 			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "struct") OR Word(c, i, "field") END
 		ELSIF Word(c, i, "exported") THEN ok := SkipWs(c, i) & (Word(c, i, "invariant") OR Word(c, i, "trusted"))	(* инвариант, видимый клиентам, в заглушке (ObvStubGen, formal-module.md, раздел 18) *)
 		ELSIF Word(c, i, "trusted") THEN ok := SkipWs(c, i) & (Word(c, i, "reason") OR Word(c, i, "global") & SkipWs(c, i) & Word(c, i, "invariant"))	(* инвариант модуля на доверии (Formal.ModuleInvTrusted, раздел 18) *)
+		ELSIF Word(c, i, "machine") THEN	(* машина состояний и сторона диалога в заглушке (ObvStubGen, TASK.md 16, state-machines.md) *)
+			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "side") OR Word(c, i, "step") OR Word(c, i, "init") OR Word(c, i, "state") END
 		ELSIF Word(c, i, "method") THEN ok := TRUE	(* вид привязки метода в заглушке (ObvStubGen, ObvStubs.methods) *)
 		ELSIF Word(c, i, "ghost") THEN
 			ok := SkipWs(c, i) & Word(c, i, "field") & SkipWs(c, i) & Name(c, i);
@@ -1676,4 +1678,14 @@ MODULE ObvO7Parse;
 		END
 	END LayerPolicy;
 
+	PROCEDURE SpecExprHook (text: Str; line: INTEGER): A.Expr;
+	(* для ObvFormal: выражения машин заглушек ((*@ machine-step: ... *), TASK.md 16.4) *)
+		VAR e: A.Expr; err: ObvErrors.Error;
+	BEGIN
+		ParseSpecExpression(text, line, e, err); IF err # NIL THEN e := NIL END;
+		RETURN e
+	END SpecExprHook;
+
+BEGIN
+	ObvFormal.specExpr := SpecExprHook
 END ObvO7Parse.

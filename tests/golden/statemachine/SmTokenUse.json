@@ -1,0 +1,46 @@
+{
+ "file": "tests/statemachine/xmod/SmTokenUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Round",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "precondition #1 of T.SendA"
+  },
+  {
+   "proc": "Round",
+   "status": "proved",
+   "line": 11,
+   "col": 12,
+   "label": "precondition #1 of T.RecvB"
+  },
+  {
+   "proc": "Round",
+   "status": "proved",
+   "line": 11,
+   "col": 21,
+   "label": "precondition #1 of T.SendB"
+  },
+  {
+   "proc": "Round",
+   "status": "proved",
+   "line": 11,
+   "col": 30,
+   "label": "precondition #1 of T.RecvA"
+  },
+  {
+   "proc": "Wrong",
+   "status": "failed",
+   "line": 17,
+   "col": 3,
+   "label": "precondition #1 of T.RecvB"
+  }
+ ],
+ "errors": []
+}
+1

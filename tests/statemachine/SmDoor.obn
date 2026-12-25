@@ -44,6 +44,6 @@ END Bad;
 BEGIN
   IF Formal.check THEN
     Formal.States("Door", "closed open locked");
-    Formal.Transition("Door", "closed -> open | locked; open | locked -> closed")
+    Formal.Transition("Door", "-> closed; closed -> open | locked; open | locked -> closed")
   END
 END SmDoor.

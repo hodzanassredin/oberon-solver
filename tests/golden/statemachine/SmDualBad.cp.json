@@ -1,0 +1,102 @@
+{
+ "file": "tests/statemachine/SmDualBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ask",
+   "status": "proved",
+   "line": 17,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 23,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Answer",
+   "status": "proved",
+   "line": 28,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 35,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 34,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 41,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 40,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Refuse",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Refuse",
+   "status": "proved",
+   "line": 46,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "module body",
+   "status": "failed",
+   "line": 52,
+   "col": 3,
+   "label": "machine: dual Chan: Client sends Retry, Server does not receive it"
+  },
+  {
+   "proc": "module body",
+   "status": "failed",
+   "line": 52,
+   "col": 3,
+   "label": "machine: dual Chan: Server sends Busy, Client does not receive it"
+  }
+ ],
+ "errors": []
+}
+1

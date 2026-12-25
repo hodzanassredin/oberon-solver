@@ -53,7 +53,13 @@ MODULE ObvFormal;
 			name: Str;
 			states: A.Names;	(* имена состояний — целые константы модуля *)
 			from, to, label: A.Names;	(* рёбра (параллельные списки); label "" — без вида сообщения *)
-			line, col: INTEGER
+			line, col: INTEGER;
+			vals: ARRAY 256 OF LONGINT;	(* значения состояний (параллельно states) *)
+			imported: BOOLEAN;	(* из заглушки (*@ machine: ... *): имя "M.Chan", состояния — литералы vals *)
+			init: A.Names;	(* начальные состояния ("-> s" в Formal.Transition): запись поля состояния без F.To может их ставить *)
+			fields: A.Names;	(* Formal.StateField(M, "T.f"): поля состояния, записи которых проверяются по рёбрам (16.1) *)
+			sides, sends, recvs: A.Names	(* стороны диалога (тип корня выражения состояния) и виды сообщений
+				" M1 M2 " — Formal.Send / Formal.Recv (16.2, двойственность) *)
 		END;
 		Pending = POINTER TO RECORD	(* Formal.In/To/Msg/Send/Recv: разбираются в Finish, когда политика модуля прочитана *)
 			c: Ctx; kw: Str; e: A.Expr; set: Str; line, col: INTEGER
@@ -99,9 +105,12 @@ MODULE ObvFormal;
 		defModLine, defModCol: INTEGER;
 		machines: A.List;	(* of Machine *)
 		pending: A.List;	(* of Pending *)
-		sysVars: A.Names;	(* Formal.SystemState: переменные модуля — состояние системы (16.3) *)
-		steps: A.Names;	(* процедуры с Formal.Step *)
+		sysVars*: A.Names;	(** Formal.SystemState: переменные модуля — состояние системы (16.3) *)
+		steps*: A.Names;	(** процедуры с Formal.Step *)
+		sysInv*: A.Expr;	(** Formal.SystemInv (для bin/obv extract-tla); NIL — нет *)
 		refines, refInit: A.Expr; refLine, refCol, initLine, initCol: INTEGER;	(* Formal.Refines / Formal.RefinesInit (16.4) *)
+		specExpr*: PROCEDURE (text: Str; line: INTEGER): A.Expr;	(** ObvO7Parse: разбор выражения спецификации (NIL — ошибка) *)
+		refMod: Str; refModLine, refModCol: INTEGER; absN: A.Names; absE: A.List;	(* Formal.RefinesModule("A") / Formal.AbsVar("v", e) (16.4) *)
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
 
 	(* --- общее ---------------------------------------------------------- *)
@@ -130,7 +139,7 @@ MODULE ObvFormal;
 		rngS := A.NewNames(); rngSNZ := A.NewNames(); rngFK := A.NewNames(); rngFT := A.NewNames();
 		defMod := NIL;
 		machines := A.NewList(); pending := A.NewList(); sysVars := A.NewNames(); steps := A.NewNames();
-		refines := NIL; refInit := NIL
+		refines := NIL; refInit := NIL; refMod := NIL; absN := A.NewNames(); absE := A.NewList(); sysInv := NIL
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -607,6 +616,12 @@ MODULE ObvFormal;
 		END
 	END Subst;
 
+	PROCEDURE SubstExpr* (e: A.Expr; names: A.Names; vals: A.List): A.Expr;
+	(** копия e с заменой имён names -> vals (исходное дерево не меняется; ObvSema: переменные заглушки -> M.x) *)
+	BEGIN
+		RETURN Subst(e, names, vals)
+	END SubstExpr;
+
 	PROCEDURE FindLemma (callee: A.Expr): Lemma;
 		VAR i: INTEGER; lm: Lemma;
 	BEGIN
@@ -912,8 +927,9 @@ MODULE ObvFormal;
 					IF ~top OR ~c.pr.exported THEN Fail("Formal.Step is allowed only at the top level of an exported procedure", line, col); RETURN END;
 					steps.Add(c.pr.name)
 				ELSIF IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState") OR IsF(callee, "SystemInv")
-					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") THEN
-					Fail("Formal.States/Transition/SystemState/SystemInv/Refines/RefinesInit are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
+					OR IsF(callee, "StateField") THEN
+					Fail("Formal.States/Transition/SystemState/SystemInv/Refines/RefinesInit/RefinesModule/AbsVar are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
 				ELSE
@@ -2912,7 +2928,7 @@ MODULE ObvFormal;
 	END FindMachine;
 
 	PROCEDURE ParseTransitions (mc: Machine; s: Str; line, col: INTEGER);
-	(* "a | b -> c | d [: M1 | M2]; ..." *)
+	(* "a | b -> c | d [: M1 | M2]; ...; -> s0 | s1" (без источника — начальные состояния) *)
 		VAR i, j, k, q: INTEGER; t: Str; src, dst, lab: A.Names;
 
 		PROCEDURE Alts (out: A.Names; states: BOOLEAN): BOOLEAN;
@@ -2930,28 +2946,52 @@ MODULE ObvFormal;
 		i := 0; t := Tok(s, i);
 		WHILE t # NIL DO
 			src := A.NewNames(); dst := A.NewNames(); lab := A.NewNames();
-			IF ~Alts(src, TRUE) OR (t = NIL) OR (t^ # "->") THEN
-				IF err = NIL THEN Fail('Formal.Transition: expected "a | b -> c | d [: Msg]; ..."', line, col) END; RETURN
-			END;
-			t := Tok(s, i);
-			IF ~Alts(dst, TRUE) THEN IF err = NIL THEN Fail('Formal.Transition: expected a target state after "->"', line, col) END; RETURN END;
-			IF (t # NIL) & (t^ = ":") THEN
+			IF t^ = "->" THEN	(* начальные состояния *)
 				t := Tok(s, i);
-				IF ~Alts(lab, FALSE) THEN Fail('Formal.Transition: expected a message name after ":"', line, col); RETURN END
-			ELSE lab.Add(ObvStr.New(""))
-			END;
-			IF (t # NIL) & (t^ # ";") THEN Fail('Formal.Transition: expected ";" between transitions', line, col); RETURN END;
-			FOR j := 0 TO src.len - 1 DO
-				FOR k := 0 TO dst.len - 1 DO
-					FOR q := 0 TO lab.len - 1 DO mc.from.Add(src.Get(j)); mc.to.Add(dst.Get(k)); mc.label.Add(lab.Get(q)) END
+				IF ~Alts(dst, TRUE) THEN IF err = NIL THEN Fail('Formal.Transition: expected initial states after "->"', line, col) END; RETURN END;
+				IF (t # NIL) & (t^ # ";") THEN Fail('Formal.Transition: expected ";" after initial states', line, col); RETURN END;
+				FOR k := 0 TO dst.len - 1 DO IF mc.init.Index(dst.Get(k)^) < 0 THEN mc.init.Add(dst.Get(k)) END END
+			ELSE
+				IF ~Alts(src, TRUE) OR (t = NIL) OR (t^ # "->") THEN
+					IF err = NIL THEN Fail('Formal.Transition: expected "a | b -> c | d [: Msg]; ..."', line, col) END; RETURN
+				END;
+				t := Tok(s, i);
+				IF ~Alts(dst, TRUE) THEN IF err = NIL THEN Fail('Formal.Transition: expected a target state after "->"', line, col) END; RETURN END;
+				IF (t # NIL) & (t^ = ":") THEN
+					t := Tok(s, i);
+					IF ~Alts(lab, FALSE) THEN Fail('Formal.Transition: expected a message name after ":"', line, col); RETURN END
+				ELSE lab.Add(ObvStr.New(""))
+				END;
+				IF (t # NIL) & (t^ # ";") THEN Fail('Formal.Transition: expected ";" between transitions', line, col); RETURN END;
+				FOR j := 0 TO src.len - 1 DO
+					FOR k := 0 TO dst.len - 1 DO
+						FOR q := 0 TO lab.len - 1 DO mc.from.Add(src.Get(j)); mc.to.Add(dst.Get(k)); mc.label.Add(lab.Get(q)) END
+					END
 				END
 			END;
 			IF t # NIL THEN t := Tok(s, i) END
 		END
 	END ParseTransitions;
 
-	PROCEDURE StateRef (st: Str; line, col: INTEGER): A.Expr;
+	PROCEDURE NewMachine (n: Str; line, col: INTEGER): Machine;
+		VAR mc: Machine;
 	BEGIN
+		NEW(mc); mc.name := n; mc.states := A.NewNames(); mc.from := A.NewNames(); mc.to := A.NewNames(); mc.label := A.NewNames();
+		mc.init := A.NewNames(); mc.fields := A.NewNames(); mc.sides := A.NewNames(); mc.sends := A.NewNames(); mc.recvs := A.NewNames();
+		mc.line := line; mc.col := col; mc.imported := FALSE;
+		RETURN mc
+	END NewMachine;
+
+	PROCEDURE StateRef (mc: Machine; st: Str; line, col: INTEGER): A.Expr;
+	(* своя машина — константа модуля; импортная — её значение *)
+		VAR k: INTEGER; il: A.IntLit;
+	BEGIN
+		k := mc.states.Index(st^);
+		IF mc.imported & (k >= 0) THEN
+			NEW(il); il.value := mc.vals[k]; A.SetPos(il, line, col);
+			IF mc.vals[k] < 0 THEN il.value := -mc.vals[k]; RETURN A.NewUnOp(ObvStr.New("-"), il, line, col) END;
+			RETURN il
+		END;
 		RETURN A.NewIdent(st, line, col)
 	END StateRef;
 
@@ -2966,12 +3006,12 @@ MODULE ObvFormal;
 		RETURN A.NewBinOp(ObvStr.New("OR"), a, b, line, col)
 	END Or;
 
-	PROCEDURE Member (e: A.Expr; sts: A.Names; line, col: INTEGER): A.Expr;
+	PROCEDURE Member (mc: Machine; e: A.Expr; sts: A.Names; line, col: INTEGER): A.Expr;
 	(* (e = s1) OR (e = s2) ...; пустое множество — FALSE *)
 		VAR r: A.Expr; i: INTEGER;
 	BEGIN
 		r := NIL;
-		FOR i := 0 TO sts.len - 1 DO r := Or(r, Eq(e, StateRef(sts.Get(i), line, col), line, col), line, col) END;
+		FOR i := 0 TO sts.len - 1 DO r := Or(r, Eq(e, StateRef(mc, sts.Get(i), line, col), line, col), line, col) END;
 		IF r = NIL THEN r := BoolL(FALSE, line, col) END;
 		RETURN r
 	END Member;
@@ -2989,8 +3029,8 @@ MODULE ObvFormal;
 		r := NIL; IF stay THEN r := Eq(n, o, line, col) END;
 		FOR i := 0 TO mc.from.len - 1 DO
 			IF (lab = "") OR (mc.label.Get(i)^ = lab) THEN
-				r := Or(r, A.NewBinOp(ObvStr.New("&"), Eq(o, StateRef(mc.from.Get(i), line, col), line, col),
-					Eq(n, StateRef(mc.to.Get(i), line, col), line, col), line, col), line, col)
+				r := Or(r, A.NewBinOp(ObvStr.New("&"), Eq(o, StateRef(mc, mc.from.Get(i), line, col), line, col),
+					Eq(n, StateRef(mc, mc.to.Get(i), line, col), line, col), line, col), line, col)
 			END
 		END;
 		IF r = NIL THEN r := BoolL(FALSE, line, col) END;
@@ -3032,8 +3072,7 @@ MODULE ObvFormal;
 			n := StrOf(Arg(args, 0)); mc := FindMachine(n);
 			IF IsF(callee, "States") THEN
 				IF mc # NIL THEN FailN("Formal.States: a second declaration of the machine ", n, "", line, col); RETURN END;
-				NEW(mc); mc.name := n; mc.states := A.NewNames(); mc.from := A.NewNames(); mc.to := A.NewNames(); mc.label := A.NewNames();
-				mc.line := line; mc.col := col;
+				mc := NewMachine(n, line, col);
 				i := 0; t := Tok(StrOf(Arg(args, 1)), i);
 				WHILE t # NIL DO
 					IF ~IsWord(t) THEN Fail('Formal.States: expected state names: Formal.States("M", "idle open closed")', line, col); RETURN END;
@@ -3046,11 +3085,19 @@ MODULE ObvFormal;
 					vals[mc.states.len] := v; mc.states.Add(t); t := Tok(StrOf(Arg(args, 1)), i)
 				END;
 				IF mc.states.len = 0 THEN FailN("Formal.States: no states in the machine ", n, "", line, col); RETURN END;
+				FOR k := 0 TO mc.states.len - 1 DO mc.vals[k] := vals[k] END;
 				machines.Add(mc)
 			ELSE
 				IF mc = NIL THEN FailN("Formal.Transition: no Formal.States for the machine ", n, " before it", line, col); RETURN END;
 				ParseTransitions(mc, StrOf(Arg(args, 1)), line, col)
 			END
+		ELSIF IsF(callee, "StateField") THEN
+			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) OR (StrOf(Arg(args, 1)) = NIL) THEN
+				Fail('Formal.StateField expects a machine and a field: Formal.StateField("M", "T.f")', line, col); RETURN
+			END;
+			mc := FindMachine(StrOf(Arg(args, 0)));
+			IF mc = NIL THEN FailN("Formal.StateField: no Formal.States for the machine ", StrOf(Arg(args, 0)), " before it", line, col); RETURN END;
+			mc.fields.Add(StrOf(Arg(args, 1)))
 		ELSIF IsF(callee, "SystemState") THEN
 			IF (args.len # 1) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.SystemState expects a string: Formal.SystemState("v1, v2")', line, col); RETURN END;
 			i := 0; t := Tok(StrOf(Arg(args, 0)), i);
@@ -3068,6 +3115,14 @@ MODULE ObvFormal;
 				IF sysVars.Index(t^) < 0 THEN sysVars.Add(t) END;
 				t := Tok(StrOf(Arg(args, 0)), i)
 			END
+		ELSIF IsF(callee, "RefinesModule") THEN
+			IF (args.len # 1) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.RefinesModule expects a module name: Formal.RefinesModule("Spec")', line, col); RETURN END;
+			IF refMod # NIL THEN Fail("Formal.RefinesModule: a second abstract machine in the module policy", line, col); RETURN END;
+			refMod := StrOf(Arg(args, 0)); refModLine := line; refModCol := col
+		ELSIF IsF(callee, "AbsVar") THEN
+			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.AbsVar expects a variable name and an expression: Formal.AbsVar("v", e)', line, col); RETURN END;
+			IF absN.Index(StrOf(Arg(args, 0))^) >= 0 THEN FailN("Formal.AbsVar: a second abstraction of ", StrOf(Arg(args, 0)), "", line, col); RETURN END;
+			absN.Add(StrOf(Arg(args, 0))); absE.Add(Arg(args, 1))
 		ELSIF IsF(callee, "Refines") OR IsF(callee, "RefinesInit") THEN
 			IF args.len # 1 THEN Fail("Formal.Refines/Formal.RefinesInit expect one boolean expression", line, col); RETURN END;
 			IF IsF(callee, "Refines") THEN
@@ -3125,18 +3180,494 @@ MODULE ObvFormal;
 		RETURN FALSE
 	END Writes;
 
-	PROCEDURE Machines (m: A.Module);
-	(* Finish, после политики: контракты Formal.In/To/Msg, проверка шагов (16.3), уточнение (16.4) *)
-		VAR i, k, j: INTEGER; p: Pending; mc: Machine; set, t: Str; sts: A.Names; e, o: A.Expr; c: Ctx; pd: A.ProcDecl;
-			writers: A.Names; changed: BOOLEAN; pk: A.Assert;
+	PROCEDURE Has (IN s, sub: ARRAY OF CHAR): BOOLEAN;
+		VAR i, j: INTEGER;
 	BEGIN
+		i := 0;
+		WHILE s[i] # 0X DO
+			j := 0; WHILE (sub[j] # 0X) & (s[i + j] = sub[j]) DO INC(j) END;
+			IF sub[j] = 0X THEN RETURN TRUE END;
+			INC(i)
+		END;
+		RETURN sub[0] = 0X
+	END Has;
+
+	PROCEDURE Cat3 (IN a, b, c: ARRAY OF CHAR): Str;
+		VAR s: ObvStr.Builder;
+	BEGIN
+		s := ObvStr.NewBuilder(); s.Add(a); s.Add(b); s.Add(c); RETURN s.Done()
+	END Cat3;
+
+	(* --- отношение шага 16.3 (для заглушки — уточнение между модулями 16.4 — и bin/obv extract-tla) ------- *)
+
+	PROCEDURE FoldConsts* (m: A.Module; e: A.Expr): A.Expr;
+	(** копия e: целые константы модуля m — литералы *)
+		VAR names: A.Names; vals: A.List; i: INTEGER; v: LONGINT; cd: A.ConstDecl;
+	BEGIN
+		names := A.NewNames(); vals := A.NewList();
+		FOR i := 0 TO m.consts.len - 1 DO
+			cd := m.consts.Get(i)(A.ConstDecl);
+			IF ConstVal(m, cd.expr, v, 0) THEN
+				names.Add(cd.name);
+				IF v < 0 THEN vals.Add(A.NewUnOp(ObvStr.New("-"), IntL(-v, e.line, e.col), e.line, e.col)) ELSE vals.Add(IntL(v, e.line, e.col)) END
+			END
+		END;
+		RETURN Subst(e, names, vals)
+	END FoldConsts;
+
+	PROCEDURE FindProc (m: A.Module; n: Str): A.ProcDecl;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO m.procs.len - 1 DO IF m.procs.Get(i)(A.ProcDecl).name^ = n^ THEN RETURN m.procs.Get(i)(A.ProcDecl) END END;
+		RETURN NIL
+	END FindProc;
+
+	PROCEDURE ReqOf (pd: A.ProcDecl): A.Expr;
+	(* конъюнкция requires процедуры pd (из блоков Formal); NIL — нет *)
+		VAR i: INTEGER; r: Carried; g: A.Expr;
+	BEGIN
+		g := NIL;
+		FOR i := 0 TO carried.len - 1 DO
+			r := carried.Get(i)(Carried);
+			IF (r.proc^ = pd.name^) & (r.kw^ = "requires") & (r.exprs.len > 0) THEN
+				IF g = NIL THEN g := r.exprs.Get(0)(A.Expr) ELSE g := A.NewBinOp(ObvStr.New("&"), g, r.exprs.Get(0)(A.Expr), pd.line, pd.col) END
+			END
+		END;
+		RETURN g
+	END ReqOf;
+
+	PROCEDURE^ SymList (m: A.Module; l: A.List; vars: A.Names; env: A.List; guards: A.List; depth: INTEGER; VAR why: Str): BOOLEAN;
+
+	PROCEDURE SymStmt (m: A.Module; x: ANYPTR; vars: A.Names; env: A.List; guards: A.List; depth: INTEGER; VAR why: Str): BOOLEAN;
+	(* символьное выполнение оператора шага над vars (env — текущие значения); guards — охраны вызванных процедур *)
+		VAR k, j, i: INTEGER; n: Str; d: A.Expr; pd: A.ProcDecl; e1, e2: A.List; g1, g2: A.List; c: A.Expr; br: A.IfBranch;
+	BEGIN
+		WITH x: A.Assign DO
+			IF ~(x.target IS A.Ident) OR (vars.Index(x.target(A.Ident).name^) < 0) THEN why := ObvStr.New("assignment to something other than a system state variable"); RETURN FALSE END;
+			k := vars.Index(x.target(A.Ident).name^);
+			IF HasCallE(x.value) THEN why := ObvStr.New("a call in an assigned value"); RETURN FALSE END;
+			env.Set(k, Subst(x.value, vars, env)); RETURN TRUE
+		| x: A.CallStmt DO
+			IF ~(x.callee IS A.Ident) THEN why := ObvStr.New("a call of a method or a procedure value"); RETURN FALSE END;
+			n := x.callee(A.Ident).name;
+			IF ((n^ = "INC") OR (n^ = "DEC")) & (x.args.len >= 1) & (x.args.len <= 2) & (x.args.Get(0) IS A.Ident) THEN
+				k := vars.Index(x.args.Get(0)(A.Ident).name^);
+				IF k < 0 THEN why := ObvStr.New("INC/DEC of something other than a system state variable"); RETURN FALSE END;
+				IF x.args.len = 2 THEN d := Subst(x.args.Get(1)(A.Expr), vars, env) ELSE d := IntL(1, x.line, x.col) END;
+				IF n^ = "INC" THEN env.Set(k, A.NewBinOp(ObvStr.New("+"), env.Get(k)(A.Expr), d, x.line, x.col))
+				ELSE env.Set(k, A.NewBinOp(ObvStr.New("-"), env.Get(k)(A.Expr), d, x.line, x.col))
+				END;
+				RETURN TRUE
+			END;
+			pd := FindProc(m, n);
+			IF (pd = NIL) OR (x.args.len # 0) OR (pd.params.len # 0) OR (depth > 8) THEN why := Cat3("a call of ", n^, " (only parameterless procedures of the module)"); RETURN FALSE END;
+			c := ReqOf(pd); IF c # NIL THEN guards.Add(Subst(c, vars, env)) END;
+			RETURN SymList(m, pd.body, vars, env, guards, depth + 1, why)
+		| x: A.If DO
+			(* IF c1 THEN b1 ELSIF ... ELSE b0 END: значения — ITE; охраны внутри ветвей не поддержаны *)
+			e1 := env.Copy(); g1 := A.NewList();
+			IF ~SymList(m, x.elseBody, vars, e1, g1, depth, why) THEN RETURN FALSE END;
+			FOR i := x.branches.len - 1 TO 0 BY -1 DO
+				br := x.branches.Get(i)(A.IfBranch);
+				IF HasCallE(br.cond) THEN why := ObvStr.New("a call in an IF condition"); RETURN FALSE END;
+				e2 := env.Copy(); g2 := A.NewList();
+				IF ~SymList(m, br.body, vars, e2, g2, depth, why) THEN RETURN FALSE END;
+				IF (g1.len > 0) OR (g2.len > 0) THEN why := ObvStr.New("a guarded call inside IF"); RETURN FALSE END;
+				c := Subst(br.cond, vars, env);
+				FOR j := 0 TO vars.len - 1 DO
+					IF e2.Get(j) # e1.Get(j) THEN e1.Set(j, ITE(c, e2.Get(j)(A.Expr), e1.Get(j)(A.Expr))) END
+				END
+			END;
+			FOR j := 0 TO vars.len - 1 DO env.Set(j, e1.Get(j)) END;
+			RETURN TRUE
+		| x: A.Assert DO
+			IF x.ghost THEN RETURN TRUE END;
+			why := ObvStr.New("ASSERT in a step"); RETURN FALSE
+		ELSE why := ObvStr.New("a statement other than assignment, INC/DEC, IF or a call of a parameterless procedure"); RETURN FALSE
+		END
+	END SymStmt;
+
+	PROCEDURE SymList (m: A.Module; l: A.List; vars: A.Names; env: A.List; guards: A.List; depth: INTEGER; VAR why: Str): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF l = NIL THEN RETURN TRUE END;
+		FOR i := 0 TO l.len - 1 DO IF ~SymStmt(m, l.Get(i), vars, env, guards, depth, why) THEN RETURN FALSE END END;
+		RETURN TRUE
+	END SymList;
+
+	PROCEDURE StepRel* (m: A.Module; pd: A.ProcDecl; OUT guard: A.Expr; OUT vals: A.List; OUT why: Str): BOOLEAN;
+	(** шаг pd (16.3) над sysVars: охрана (requires и охраны вызванных процедур; NIL — TRUE) и новые значения
+		(параллельно sysVars, выражения над старыми); FALSE — тело не сводится (why) *)
+		VAR i: INTEGER; guards: A.List;
+	BEGIN
+		guard := NIL; vals := A.NewList(); why := NIL;
+		IF pd.params.len > 0 THEN why := ObvStr.New("a step with parameters"); RETURN FALSE END;
+		FOR i := 0 TO sysVars.len - 1 DO vals.Add(A.NewIdent(sysVars.Get(i), pd.line, pd.col)) END;
+		guards := A.NewList(); guard := ReqOf(pd);
+		IF ~SymList(m, pd.body, sysVars, vals, guards, 0, why) THEN RETURN FALSE END;
+		FOR i := 0 TO guards.len - 1 DO
+			IF guard = NIL THEN guard := guards.Get(i)(A.Expr) ELSE guard := A.NewBinOp(ObvStr.New("&"), guard, guards.Get(i)(A.Expr), pd.line, pd.col) END
+		END;
+		RETURN TRUE
+	END StepRel;
+
+	PROCEDURE InitRel* (m: A.Module; OUT vals: A.List; OUT why: Str): BOOLEAN;
+	(** начальное состояние: тело модуля (без политики) — присваивания sysVars выражениями без них; vals параллельно sysVars,
+		NIL — не задана *)
+		VAR i: INTEGER; guards: A.List; env: A.List; mark: A.Ident;
+	BEGIN
+		vals := A.NewList(); why := NIL; env := A.NewList();
+		mark := A.NewIdent(ObvStr.New("?"), m.line, m.col);
+		FOR i := 0 TO sysVars.len - 1 DO env.Add(mark) END;
+		guards := A.NewList();
+		IF ~SymList(m, m.body, sysVars, env, guards, 0, why) THEN RETURN FALSE END;
+		FOR i := 0 TO sysVars.len - 1 DO
+			IF (env.Get(i) = mark) OR (UsesIn(env.Get(i)(A.Expr), sysVars) # NIL) THEN vals.Add(NIL) ELSE vals.Add(env.Get(i)) END
+		END;
+		RETURN TRUE
+	END InitRel;
+
+	PROCEDURE CarrySteps (m: A.Module);
+	(* 16.3 в заглушку: (*@ machine-state: v1 v2 *), (*@ machine-init: v1 := e1; ... *), (*@ machine-step: P | охрана | v := e; ... *)
+		(уточнение между модулями: Formal.RefinesModule клиента, 16.4) *)
+		VAR i, k: INTEGER; b: ObvStr.Builder; pd: A.ProcDecl; g, ens, x: A.Expr; vals, olds: A.List; why: Str; r: Carried; first: BOOLEAN;
+			oe: A.OldExpr;
+	BEGIN
+		b := ObvStr.NewBuilder(); FOR k := 0 TO sysVars.len - 1 DO IF k > 0 THEN b.Char(" ") END; b.AddStr(sysVars.Get(k)) END;
+		r := Carry(ObvStr.New("system"), "machine-state", m.line); r.ann.Add(A.NewAnnotation(b.Done(), m.line, m.col));
+		IF InitRel(m, vals, why) THEN
+			b := ObvStr.NewBuilder(); first := TRUE;
+			FOR k := 0 TO sysVars.len - 1 DO
+				IF vals.Get(k) # NIL THEN
+					IF ~first THEN b.Add("; ") END; first := FALSE;
+					b.AddStr(sysVars.Get(k)); b.Add(" := "); Text(FoldConsts(m, vals.Get(k)(A.Expr)), b)
+				END
+			END;
+			r := Carry(ObvStr.New("system"), "machine-init", m.line); r.ann.Add(A.NewAnnotation(b.Done(), m.line, m.col))
+		END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF pd.exported & (steps.Index(pd.name^) >= 0) & StepRel(m, pd, g, vals, why) THEN
+				b := ObvStr.NewBuilder(); b.AddStr(pd.name); b.Add(" | ");
+				IF g = NIL THEN b.Add("TRUE") ELSE Text(FoldConsts(m, g), b) END;
+				b.Add(" |"); first := TRUE;
+				FOR k := 0 TO sysVars.len - 1 DO
+					IF ~((vals.Get(k) IS A.Ident) & (vals.Get(k)(A.Ident).name^ = sysVars.Get(k)^)) THEN
+						IF ~first THEN b.Char(";") END; first := FALSE;
+						b.Char(" "); b.AddStr(sysVars.Get(k)); b.Add(" := "); Text(FoldConsts(m, vals.Get(k)(A.Expr)), b)
+					END
+				END;
+				r := Carry(pd.name, "machine-step", pd.line); r.ann.Add(A.NewAnnotation(b.Done(), pd.line, pd.col));
+				(* действие шага — постусловие для клиентов заглушки (выведено из тела; сам модуль его не проверяет — это его тело) *)
+				olds := A.NewList();
+				FOR k := 0 TO sysVars.len - 1 DO NEW(oe); oe.inner := A.NewIdent(sysVars.Get(k), pd.line, pd.col); A.SetPos(oe, pd.line, pd.col); olds.Add(oe) END;
+				ens := NIL;
+				FOR k := 0 TO sysVars.len - 1 DO
+					x := Eq(A.NewIdent(sysVars.Get(k), pd.line, pd.col), Subst(FoldConsts(m, vals.Get(k)(A.Expr)), sysVars, olds), pd.line, pd.col);
+					IF ens = NIL THEN ens := x ELSE ens := A.NewBinOp(ObvStr.New("&"), ens, x, pd.line, pd.col) END
+				END;
+				IF ens # NIL THEN r := Carry(pd.name, "ensures", pd.line); r.ann.Add(ClauseText("ensures", ens)); r.exprs.Add(ens) END
+			END
+		END
+	END CarrySteps;
+
+	PROCEDURE AddWord (l: A.Names; k: INTEGER; w: Str);
+	(* l[k] — " M1 M2 ": добавить вид w *)
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Char(" "); b.AddStr(w); b.Char(" ");
+		IF ~Has(l.Get(k)^, b.Done()^) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(l.Get(k)); b.AddStr(w); b.Char(" "); l.Set(k, b.Done())
+		END
+	END AddWord;
+
+	PROCEDURE SideIdx (mc: Machine; side: Str): INTEGER;
+		VAR k: INTEGER;
+	BEGIN
+		k := mc.sides.Index(side^);
+		IF k < 0 THEN mc.sides.Add(side); mc.sends.Add(ObvStr.New(" ")); mc.recvs.Add(ObvStr.New(" ")); k := mc.sides.len - 1 END;
+		RETURN k
+	END SideIdx;
+
+	PROCEDURE SideOf (pr: A.ProcDecl; e: A.Expr): Str;
+	(* сторона диалога: тип корня выражения состояния (параметр, локальная, глобальная); NIL — не определена *)
+		VAR r: A.Expr; kind: INTEGER;
+	BEGIN
+		IF ~(e IS A.Field) THEN RETURN NIL END;
+		r := Root(e); IF ~(r IS A.Ident) THEN RETURN NIL END;
+		RETURN DeclType(pr, r(A.Ident).name, kind)
+	END SideOf;
+
+	PROCEDURE FieldKey (pr: A.ProcDecl; e: A.Expr): Str;
+	(* поле состояния: "T.f" (T — тип корня), иначе "f" *)
+		VAR t: Str;
+	BEGIN
+		t := SideOf(pr, e); IF t # NIL THEN RETURN Dot(t, e(A.Field).name) END;
+		RETURN e(A.Field).name
+	END FieldKey;
+
+	PROCEDURE MachineText (mc: Machine): Str;
+	(* для заглушки: "Chan idle=0 wait=1 | -> idle; idle -> wait : Req; ..." *)
+		VAR b: ObvStr.Builder; k: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.AddStr(mc.name);
+		FOR k := 0 TO mc.states.len - 1 DO b.Char(" "); b.AddStr(mc.states.Get(k)); b.Char("="); b.Int(SHORT(mc.vals[k])) END;
+		b.Add(" |");
+		IF mc.init.len > 0 THEN
+			b.Add(" ->"); FOR k := 0 TO mc.init.len - 1 DO IF k > 0 THEN b.Add(" |") END; b.Char(" "); b.AddStr(mc.init.Get(k)) END; b.Char(";")
+		END;
+		FOR k := 0 TO mc.from.len - 1 DO
+			b.Char(" "); b.AddStr(mc.from.Get(k)); b.Add(" -> "); b.AddStr(mc.to.Get(k));
+			IF mc.label.Get(k)^ # "" THEN b.Add(" : "); b.AddStr(mc.label.Get(k)) END;
+			b.Char(";")
+		END;
+		RETURN b.Done()
+	END MachineText;
+
+	PROCEDURE^ EdgeList (pr: A.ProcDecl; l: A.List; fields: A.Names; fmc: A.List; covered: A.Names): A.List;
+
+	PROCEDURE EdgeStmts (pr: A.ProcDecl; s: ANYPTR; fields: A.Names; fmc: A.List; covered: A.Names);
+	(* тела составных операторов: проверки рёбер у записей полей состояния *)
+		VAR j: INTEGER;
+	BEGIN
+		WITH s: A.If DO
+			FOR j := 0 TO s.branches.len - 1 DO s.branches.Get(j)(A.IfBranch).body := EdgeList(pr, s.branches.Get(j)(A.IfBranch).body, fields, fmc, covered) END;
+			s.elseBody := EdgeList(pr, s.elseBody, fields, fmc, covered)
+		| s: A.While DO s.body := EdgeList(pr, s.body, fields, fmc, covered)
+		| s: A.Repeat DO s.body := EdgeList(pr, s.body, fields, fmc, covered)
+		| s: A.For DO s.body := EdgeList(pr, s.body, fields, fmc, covered)
+		| s: A.Loop DO s.body := EdgeList(pr, s.body, fields, fmc, covered)
+		| s: A.Case DO
+			FOR j := 0 TO s.branches.len - 1 DO s.branches.Get(j)(A.CaseBranch).body := EdgeList(pr, s.branches.Get(j)(A.CaseBranch).body, fields, fmc, covered) END;
+			s.elseBody := EdgeList(pr, s.elseBody, fields, fmc, covered)
+		| s: A.With DO
+			FOR j := 0 TO s.branches.len - 1 DO s.branches.Get(j)(A.WithBranch).body := EdgeList(pr, s.branches.Get(j)(A.WithBranch).body, fields, fmc, covered) END;
+			s.elseBody := EdgeList(pr, s.elseBody, fields, fmc, covered)
+		ELSE
+		END
+	END EdgeStmts;
+
+	PROCEDURE EdgeList (pr: A.ProcDecl; l: A.List; fields: A.Names; fmc: A.List; covered: A.Names): A.List;
+	(* 16.1: запись x.f := v поля состояния f в процедуре без Formal.To/Msg/Send/Recv над f — призрачная проверка перед ней:
+		v — начальное состояние ("-> s") или x.f -> v — ребро машины (или на месте); метка "machine: edge M (f)" *)
+		VAR out: A.List; i, k: INTEGER; x: ANYPTR; tg: A.Expr; mc: Machine; pk: A.Assert; c: Ctx; e: A.Expr; b: ObvStr.Builder; key: Str;
+	BEGIN
+		IF l = NIL THEN RETURN NIL END;
+		out := A.NewList();
+		FOR i := 0 TO l.len - 1 DO
+			x := l.Get(i);
+			IF (x IS A.Assign) & (x(A.Assign).target IS A.Field) THEN
+				tg := x(A.Assign).target; key := FieldKey(pr, tg); k := fields.Index(key^);
+				IF k < 0 THEN key := tg(A.Field).name; k := fields.Index(key^) END;	(* поле без типа корня (элемент массива и т. п.) *)
+				IF (k >= 0) & (covered.Index(Dot(pr.name, key)^) < 0) & (covered.Index(Dot(pr.name, tg(A.Field).name)^) < 0) THEN
+					mc := fmc.Get(k)(Machine);
+					IF HasCallE(x(A.Assign).value) OR HasCallE(tg) THEN
+						FailN("Formal: state field ", tg(A.Field).name, " is written with a call in the value or the designator: assign the value to a local first (16.1 edge check)", x(A.Node).line, x(A.Node).col);
+						RETURN l
+					END;
+					c := NewCtx(pr);
+					e := Or(Member(mc, x(A.Assign).value, mc.init, x(A.Node).line, x(A.Node).col),
+						EdgeExpr(mc, tg, x(A.Assign).value, "", TRUE, x(A.Node).line, x(A.Node).col), x(A.Node).line, x(A.Node).col);
+					IF mc.init.len = 0 THEN e := EdgeExpr(mc, tg, x(A.Assign).value, "", TRUE, x(A.Node).line, x(A.Node).col) END;
+					e := Clause(c, e, FALSE, FALSE); IF err # NIL THEN RETURN l END;
+					NEW(pk); pk.cond := e; pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, x(A.Node).line, x(A.Node).col);
+					b := ObvStr.NewBuilder(); b.Add("machine: edge "); b.AddStr(mc.name); b.Add(" ("); b.AddStr(tg(A.Field).name); b.Char(")");
+					pk.tag := b.Done(); out.Add(pk)
+				END
+			ELSE EdgeStmts(pr, x, fields, fmc, covered)
+			END;
+			out.Add(x)
+		END;
+		RETURN out
+	END EdgeList;
+
+	PROCEDURE EdgeProcs (procs: A.List; fields: A.Names; fmc: A.List; covered: A.Names);
+		VAR i: INTEGER; pd: A.ProcDecl;
+	BEGIN
+		FOR i := 0 TO procs.len - 1 DO
+			pd := procs.Get(i)(A.ProcDecl);
+			IF pd.body # NIL THEN pd.body := EdgeList(pd, pd.body, fields, fmc, covered) END;
+			IF err # NIL THEN RETURN END;
+			IF pd.nested # NIL THEN EdgeProcs(pd.nested, fields, fmc, covered) END
+		END
+	END EdgeProcs;
+
+	PROCEDURE Dual (m: A.Module; mc: Machine);
+	(* 16.2: две стороны диалога машины mc (свои и из заглушек): что шлёт одна, принимает другая, и наоборот;
+		расхождение — призрачная проверка FALSE в конце тела модуля "machine: dual M: X sends Msg, Y does not receive it" *)
+		VAR a, z, j, i: INTEGER; t: Str; pk: A.Assert; b: ObvStr.Builder; snd, rcv: Str;
+	BEGIN
+		IF mc.sides.len # 2 THEN RETURN END;
+		FOR a := 0 TO 1 DO
+			z := 1 - a;
+			FOR i := 0 TO 1 DO	(* i = 0: отправленное a принимает z; i = 1: принятое a отправляет z *)
+				IF i = 0 THEN snd := mc.sends.Get(a); rcv := mc.recvs.Get(z) ELSE snd := mc.recvs.Get(a); rcv := mc.sends.Get(z) END;
+				j := 0; t := Tok(snd, j);
+				WHILE t # NIL DO
+					b := ObvStr.NewBuilder(); b.Char(" "); b.AddStr(t); b.Char(" ");
+					IF ~Has(rcv^, b.Done()^) THEN
+						b := ObvStr.NewBuilder(); b.Add("machine: dual "); b.AddStr(mc.name); b.Add(": "); b.AddStr(mc.sides.Get(a));
+						IF i = 0 THEN b.Add(" sends ") ELSE b.Add(" receives ") END; b.AddStr(t); b.Add(", "); b.AddStr(mc.sides.Get(z));
+						IF i = 0 THEN b.Add(" does not receive it") ELSE b.Add(" does not send it") END;
+						NEW(pk); pk.cond := BoolL(FALSE, mc.line, mc.col); pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, mc.line, mc.col);
+						pk.tag := b.Done(); m.body.Add(pk)
+					END;
+					t := Tok(snd, j)
+				END
+			END
+		END
+	END Dual;
+
+	PROCEDURE StepMark (r: A.Expr): A.Expr;
+	(* ITE(TRUE, r, FALSE): постусловие уточнения — ObvVc даёт метку "machine: refines step P" *)
+	BEGIN
+		RETURN ITE(BoolL(TRUE, r.line, r.col), r, BoolL(FALSE, r.line, r.col))
+	END StepMark;
+
+	PROCEDURE InitCheck (m: A.Module; cond: A.Expr; line, col: INTEGER);
+	(* призрачная проверка "machine: refines init" в конце тела модуля *)
+		VAR pd: A.ProcDecl; c: Ctx; e: A.Expr; pk: A.Assert;
+	BEGIN
+		NEW(pd); pd.name := ObvStr.New(""); pd.params := A.NewList(); pd.vars := A.NewList(); pd.consts := A.NewList();
+		pd.types := A.NewList(); pd.body := A.NewList(); pd.annotations := A.NewList(); pd.nested := A.NewList();
+		c := NewCtx(pd); e := Clause(c, cond, FALSE, FALSE); IF err # NIL THEN RETURN END;
+		NEW(pk); pk.cond := e; pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, line, col);
+		pk.tag := ObvStr.New("machine: refines init"); m.body.Add(pk)
+	END InitCheck;
+
+	PROCEDURE Trim (s: Str): Str;
+		VAR i, j: INTEGER;
+	BEGIN
+		i := 0; WHILE (s[i] # 0X) & ObvStr.IsSpace(s[i]) DO INC(i) END;
+		j := ObvStr.Len(s^); WHILE (j > i) & ObvStr.IsSpace(s[j - 1]) DO DEC(j) END;
+		RETURN ObvStr.Sub(s^, i, j - i)
+	END Trim;
+
+	PROCEDURE Assigns (t: Str; avars: A.Names; vals: A.List; line: INTEGER): BOOLEAN;
+	(* "v := e; w := f" -> vals[index v] := e (разбор specExpr); FALSE — ошибка *)
+		VAR i, j, k, q: INTEGER; one, v: Str; e: A.Expr;
+	BEGIN
+		i := 0;
+		WHILE t[i] # 0X DO
+			j := i; WHILE (t[j] # 0X) & (t[j] # ";") DO INC(j) END;
+			one := Trim(ObvStr.Sub(t^, i, j - i));
+			IF one^ # "" THEN
+				q := 0; WHILE (one[q] # 0X) & ~((one[q] = ":") & (one[q + 1] = "=")) DO INC(q) END;
+				IF one[q] = 0X THEN RETURN FALSE END;
+				v := Trim(ObvStr.Sub(one^, 0, q)); k := avars.Index(v^); IF k < 0 THEN RETURN FALSE END;
+				e := specExpr(ObvStr.Sub(one^, q + 2, ObvStr.Len(one^) - q - 2), line); IF e = NIL THEN RETURN FALSE END;
+				vals.Set(k, e)
+			END;
+			IF t[j] = ";" THEN i := j + 1 ELSE i := j END
+		END;
+		RETURN TRUE
+	END Assigns;
+
+	PROCEDURE RefinesModule (m: A.Module);
+	(* 16.4 между модулями: Formal.RefinesModule("A") + Formal.AbsVar("v", e) — абстрактная машина — модуль 16.3 A (его заглушка
+		A.def в каталогах --stubs: (*@ machine-state/init/step *)); каждая экспортная процедура — шаг A на месте или разрешённый
+		шаг (охрана и действие над значениями абстракции на входе); тело модуля — начальное состояние A *)
+		VAR d, n, i, j, k, st, line: INTEGER; dir, text, w, name: Str; raw: ObvBuf.Buffer; b: ObvStr.Builder; found: BOOLEAN;
+			avars, steps: A.Names; oldv, newv, vals: A.List; r, conj, g: A.Expr; c: Ctx; pd: A.ProcDecl; initT: Str;
+
+		PROCEDURE At (p: INTEGER; IN pat: ARRAY OF CHAR): BOOLEAN;
+			VAR q: INTEGER;
+		BEGIN
+			q := 0; WHILE (pat[q] # 0X) & (p + q < n) & (text[p + q] = pat[q]) DO INC(q) END;
+			RETURN pat[q] = 0X
+		END At;
+
+		PROCEDURE And (a, z: A.Expr): A.Expr;
+		BEGIN
+			IF a = NIL THEN RETURN z END; RETURN A.NewBinOp(ObvStr.New("&"), a, z, refModLine, refModCol)
+		END And;
+
+	BEGIN
+		line := refModLine;
+		IF specExpr = NIL THEN Fail("Formal.RefinesModule: no expression parser", line, refModCol); RETURN END;
+		found := FALSE; d := 0; text := NIL;
+		WHILE ~found & (stubDirs # NIL) & (d < stubDirs.len) DO
+			dir := stubDirs.Get(d); n := ObvStr.Len(dir^);
+			b := ObvStr.NewBuilder(); b.AddStr(dir); IF (n > 0) & (dir[n - 1] # "/") THEN b.Char("/") END; b.AddStr(refMod); b.Add(".def");
+			raw := ObvBuf.New();
+			IF ObvJsonIo.ReadFile(b.Done()^, raw) THEN found := TRUE; text := ObvStr.Decode(raw, TRUE) END;
+			INC(d)
+		END;
+		IF ~found THEN FailN("Formal.RefinesModule: no stub ", refMod, ".def of the abstract machine in the --stubs directories", line, refModCol); RETURN END;
+		avars := A.NewNames(); initT := NIL; steps := A.NewNames(); n := ObvStr.Len(text^); i := 0;
+		WHILE i < n DO
+			IF At(i, "(*@") THEN
+				j := i + 3; WHILE (j < n) & ~At(j, "*)") DO INC(j) END;
+				k := i + 3; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+				IF At(k, "machine-state:") THEN
+					w := ObvStr.Sub(text^, k + 14, j - k - 14); st := 0; name := Tok(w, st);
+					WHILE name # NIL DO avars.Add(name); name := Tok(w, st) END
+				ELSIF At(k, "machine-init:") THEN initT := ObvStr.Sub(text^, k + 13, j - k - 13)
+				ELSIF At(k, "machine-step:") THEN steps.Add(ObvStr.Sub(text^, k + 13, j - k - 13))
+				END;
+				i := j + 2
+			ELSE INC(i)
+			END
+		END;
+		IF avars.len = 0 THEN FailN("Formal.RefinesModule: ", refMod, ".def has no (*@ machine-state *) (not a Formal.SystemState module)", line, refModCol); RETURN END;
+		oldv := A.NewList(); newv := A.NewList();
+		FOR k := 0 TO avars.len - 1 DO
+			j := absN.Index(avars.Get(k)^);
+			IF j < 0 THEN FailN("Formal.RefinesModule: no Formal.AbsVar for the abstract variable ", avars.Get(k), "", line, refModCol); RETURN END;
+			newv.Add(absE.Get(j)); oldv.Add(OldOf(absE.Get(j)(A.Expr), line, refModCol))
+		END;
+		FOR k := 0 TO absN.len - 1 DO
+			IF avars.Index(absN.Get(k)^) < 0 THEN FailN("Formal.AbsVar: ", absN.Get(k), " is not a system state variable of the abstract machine", line, refModCol); RETURN END
+		END;
+		r := NIL; FOR k := 0 TO avars.len - 1 DO r := And(r, Eq(newv.Get(k)(A.Expr), oldv.Get(k)(A.Expr), line, refModCol)) END;
+		FOR i := 0 TO steps.len - 1 DO
+			w := steps.Get(i);
+			j := 0; WHILE (w[j] # 0X) & (w[j] # "|") DO INC(j) END; k := j + 1; WHILE (w[k] # 0X) & (w[k] # "|") DO INC(k) END;
+			IF (w[j] = 0X) OR (w[k] = 0X) THEN FailN("Formal.RefinesModule: malformed (*@ machine-step *) in ", refMod, ".def", line, refModCol); RETURN END;
+			g := specExpr(ObvStr.Sub(w^, j + 1, k - j - 1), line);
+			vals := A.NewList(); FOR st := 0 TO avars.len - 1 DO vals.Add(A.NewIdent(avars.Get(st), line, refModCol)) END;
+			IF (g = NIL) OR ~Assigns(ObvStr.Sub(w^, k + 1, ObvStr.Len(w^) - k - 1), avars, vals, line) THEN
+				FailN("Formal.RefinesModule: cannot read a (*@ machine-step *) of ", refMod, ".def", line, refModCol); RETURN
+			END;
+			conj := Subst(g, avars, oldv);
+			FOR st := 0 TO avars.len - 1 DO conj := And(conj, Eq(newv.Get(st)(A.Expr), Subst(vals.Get(st)(A.Expr), avars, oldv), line, refModCol)) END;
+			r := Or(r, conj, line, refModCol)
+		END;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF pd.exported THEN
+				c := NewCtx(pd); ContractClause(c, "ensures", StepMark(r), TRUE, line); IF err # NIL THEN RETURN END;
+				CarryParams(pd)
+			END
+		END;
+		IF initT # NIL THEN
+			vals := A.NewList(); FOR st := 0 TO avars.len - 1 DO vals.Add(NIL) END;
+			IF ~Assigns(initT, avars, vals, line) THEN FailN("Formal.RefinesModule: cannot read (*@ machine-init *) of ", refMod, ".def", line, refModCol); RETURN END;
+			conj := NIL;
+			FOR st := 0 TO avars.len - 1 DO IF vals.Get(st) # NIL THEN conj := And(conj, Eq(newv.Get(st)(A.Expr), vals.Get(st)(A.Expr), line, refModCol)) END END;
+			IF conj # NIL THEN InitCheck(m, conj, line, refModCol) END
+		END
+	END RefinesModule;
+
+	PROCEDURE Machines (m: A.Module);
+	(* Finish, после политики: контракты Formal.In/To/Msg, проверка рёбер (16.1), двойственность (16.2), шаги (16.3), уточнение (16.4) *)
+		VAR i, k, j: INTEGER; p: Pending; mc: Machine; set, t, side: Str; sts: A.Names; e, o: A.Expr; c: Ctx; pd: A.ProcDecl;
+			writers: A.Names; changed: BOOLEAN; pk: A.Assert; fields, covered: A.Names; fmc: A.List; r: Carried;
+	BEGIN
+		ownMod := m; fields := A.NewNames(); covered := A.NewNames(); fmc := A.NewList();
+		FOR i := 0 TO machines.len - 1 DO
+			mc := machines.Get(i)(Machine);
+			FOR k := 0 TO mc.fields.len - 1 DO IF fields.Index(mc.fields.Get(k)^) < 0 THEN fields.Add(mc.fields.Get(k)); fmc.Add(mc) END END
+		END;
 		FOR i := 0 TO pending.len - 1 DO
 			p := pending.Get(i)(Pending); set := p.set; mc := NIL;
 			k := 0; WHILE (set[k] # 0X) & (set[k] # ":") DO INC(k) END;
 			IF set[k] = ":" THEN
-				j := 0; t := Tok(ObvStr.Sub(set^, 0, k), j);
-				IF t # NIL THEN mc := FindMachine(t) END;
-				IF mc = NIL THEN FailN("Formal.", p.kw, ": no such machine (Formal.States) before the colon", p.line, p.col); RETURN END;
+				t := ObvStr.Sub(set^, 0, k); j := 0; WHILE (t[j] # 0X) & ObvStr.IsSpace(t[j]) DO INC(j) END;
+				t := ObvStr.Sub(t^, j, ObvStr.Len(t^) - j); j := ObvStr.Len(t^); WHILE (j > 0) & ObvStr.IsSpace(t[j - 1]) DO DEC(j) END;
+				t := ObvStr.Sub(t^, 0, j);
+				mc := FindMachine(t);
+				IF mc = NIL THEN FailN("Formal.", p.kw, ": no such machine (Formal.States or (*@ machine: *) of an imported stub) before the colon", p.line, p.col); RETURN END;
 				set := ObvStr.Sub(set^, k + 1, ObvStr.Len(set^) - k - 1)
 			ELSIF (p.e IS A.CallExpr) & (p.e(A.CallExpr).callee IS A.Ident) & (FindMachine(p.e(A.CallExpr).callee(A.Ident).name) # NIL) THEN
 				mc := FindMachine(p.e(A.CallExpr).callee(A.Ident).name)
@@ -3149,14 +3680,21 @@ MODULE ObvFormal;
 				IF ~IsWord(t) THEN FailN("Formal.", p.kw, ": expected names separated by spaces", p.line, p.col); RETURN END;
 				sts.Add(t); t := Tok(set, j)
 			END;
+			IF p.e IS A.Field THEN	(* поле состояния: запись без F.To — проверка ребра (16.1) *)
+				t := FieldKey(p.c.pr, p.e); k := fields.Index(t^);
+				IF k < 0 THEN fields.Add(t); fmc.Add(mc) END;
+				IF p.kw^ # "In" THEN covered.Add(Dot(p.c.pr.name, t)) END
+			END;
 			IF (p.kw^ = "In") OR (p.kw^ = "To") THEN
 				FOR j := 0 TO sts.len - 1 DO
 					IF mc.states.Index(sts.Get(j)^) < 0 THEN FailN("Formal.In/To: no state ", sts.Get(j), " in the machine", p.line, p.col); RETURN END
 				END;
-				IF p.kw^ = "In" THEN ContractClause(p.c, "requires", Member(p.e, sts, p.line, p.col), FALSE, p.line)
+				IF p.kw^ = "In" THEN ContractClause(p.c, "requires", Member(mc, p.e, sts, p.line, p.col), FALSE, p.line)
 				ELSE
-					ContractClause(p.c, "ensures", Member(p.e, sts, p.line, p.col), TRUE, p.line);
-					ContractClause(p.c, "ensures", EdgeExpr(mc, OldOf(p.e, p.line, p.col), p.e, "", TRUE, p.line, p.col), TRUE, p.line)
+					ContractClause(p.c, "ensures", Member(mc, p.e, sts, p.line, p.col), TRUE, p.line);
+					e := EdgeExpr(mc, OldOf(p.e, p.line, p.col), p.e, "", TRUE, p.line, p.col);
+					IF mc.init.len > 0 THEN e := Or(Member(mc, p.e, mc.init, p.line, p.col), e, p.line, p.col) END;	(* начальное — из любого *)
+					ContractClause(p.c, "ensures", e, TRUE, p.line)
 				END
 			ELSE	(* Msg/Send/Recv: один вид сообщения *)
 				IF sts.len # 1 THEN FailN("Formal.", p.kw, ': expects one message name: Formal.Send(e, "Req")', p.line, p.col); RETURN END;
@@ -3165,11 +3703,31 @@ MODULE ObvFormal;
 					IF (mc.label.Get(j)^ = t^) & (sts.Index(mc.from.Get(j)^) < 0) THEN sts.Add(mc.from.Get(j)) END
 				END;
 				IF sts.len = 0 THEN FailN("Formal.Msg/Send/Recv: no transition with the message ", t, " in the machine", p.line, p.col); RETURN END;
-				ContractClause(p.c, "requires", Member(p.e, sts, p.line, p.col), FALSE, p.line);
+				side := SideOf(p.c.pr, p.e);
+				IF (side # NIL) & ((p.kw^ = "Send") OR (p.kw^ = "Recv")) THEN
+					k := SideIdx(mc, side);
+					IF p.kw^ = "Send" THEN AddWord(mc.sends, k, t) ELSE AddWord(mc.recvs, k, t) END
+				END;
+				ContractClause(p.c, "requires", Member(mc, p.e, sts, p.line, p.col), FALSE, p.line);
 				ContractClause(p.c, "ensures", EdgeExpr(mc, OldOf(p.e, p.line, p.col), p.e, t^, FALSE, p.line, p.col), TRUE, p.line)
 			END;
 			IF err # NIL THEN RETURN END;
 			CarryParams(p.c.pr)
+		END;
+		IF fields.len > 0 THEN EdgeProcs(m.procs, fields, fmc, covered); IF err # NIL THEN RETURN END END;
+		(* машины и стороны диалога — в заглушку (ObvStubGen: (*@ machine: ... *), (*@ machine-side: ... *)) *)
+		FOR i := 0 TO machines.len - 1 DO
+			mc := machines.Get(i)(Machine);
+			IF ~mc.imported THEN
+				r := Carry(mc.name, "machine", mc.line); r.ann.Add(A.NewAnnotation(MachineText(mc), mc.line, mc.col))
+			END;
+			FOR k := 0 TO mc.sides.len - 1 DO
+				IF (~Has(mc.sides.Get(k)^, ".")) THEN
+					t := Cat3(mc.name^, " ", mc.sides.Get(k)^); t := Cat3(t^, " send", mc.sends.Get(k)^);
+					t := Cat3(t^, "recv", mc.recvs.Get(k)^);
+					r := Carry(mc.name, "machine-side", mc.line); r.ann.Add(A.NewAnnotation(t, mc.line, mc.col))
+				END
+			END
 		END;
 		(* 16.3: состояние системы меняют только шаги *)
 		IF (steps.len > 0) & (sysVars.len = 0) THEN Fail("Formal.Step: no Formal.SystemState in the module policy", m.line, m.col); RETURN END;
@@ -3189,23 +3747,20 @@ MODULE ObvFormal;
 				END
 			END
 		END;
-		(* 16.4: каждая экспортная процедура — разрешённый шаг абстрактной машины *)
+		IF sysVars.len > 0 THEN CarrySteps(m); IF err # NIL THEN RETURN END END;
+		(* 16.4: каждая экспортная процедура — разрешённый шаг абстрактной машины (метка "machine: refines step P") *)
 		IF refines # NIL THEN
 			FOR i := 0 TO m.procs.len - 1 DO
 				pd := m.procs.Get(i)(A.ProcDecl);
 				IF pd.exported THEN
-					c := NewCtx(pd); ContractClause(c, "ensures", refines, TRUE, refLine); IF err # NIL THEN RETURN END;
+					c := NewCtx(pd); ContractClause(c, "ensures", StepMark(refines), TRUE, refLine); IF err # NIL THEN RETURN END;
 					CarryParams(pd)
 				END
 			END
 		END;
-		IF refInit # NIL THEN
-			NEW(pd); pd.name := ObvStr.New(""); pd.params := A.NewList(); pd.vars := A.NewList(); pd.consts := A.NewList();
-			pd.types := A.NewList(); pd.body := A.NewList(); pd.annotations := A.NewList(); pd.nested := A.NewList();
-			c := NewCtx(pd); e := Clause(c, refInit, FALSE, FALSE); IF err # NIL THEN RETURN END;
-			NEW(pk); pk.cond := e; pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, initLine, initCol);
-			pk.tag := ObvStr.New("machine: refines init"); m.body.Add(pk)
-		END
+		IF refInit # NIL THEN InitCheck(m, refInit, initLine, initCol); IF err # NIL THEN RETURN END END;
+		IF refMod # NIL THEN RefinesModule(m); IF err # NIL THEN RETURN END END;
+		FOR i := 0 TO machines.len - 1 DO Dual(m, machines.Get(i)(Machine)) END
 	END Machines;
 
 	PROCEDURE Policy (m: A.Module);
@@ -3259,7 +3814,8 @@ MODULE ObvFormal;
 		FOR j := 0 TO body.len - 1 DO
 			x := body.Get(j);
 			IF CallOf(x, callee, args) & (IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState")
-				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit")) THEN
+				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
+				OR IsF(callee, "StateField")) THEN
 				MachinePolicy(m, callee, args, x(A.Node).line, x(A.Node).col); IF err # NIL THEN RETURN END
 			ELSIF CallOf(x, callee, args) & (IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") OR IsF(callee, "SystemInv")) THEN
 				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc);
@@ -3273,6 +3829,7 @@ MODULE ObvFormal;
 				NEW(pc); pc.pr := MinvProc(); pc.univ := A.NewNames(); pc.ghosts := A.NewNames(); pc.snapNames := A.NewNames();
 				pc.snapVals := A.NewList(); pc.used := A.NewNames(); pc.body := A.NewList();
 				e := Clause(pc, Arg(args, 0), FALSE, FALSE); IF err # NIL THEN RETURN END;
+				IF IsF(callee, "SystemInv") THEN sysInv := e END;
 				IF pc.used.len > 0 THEN Fail("Formal.ModuleInv: universal variables (Formal.AnyInt) are not allowed in a module invariant; use Formal.Forall", x(A.Node).line, x(A.Node).col); RETURN END;
 				IF IsF(callee, "SystemInv") & (sysVars.len > 0) THEN
 					(* инвариант системы (16.3) — только над состоянием системы Formal.SystemState *)
@@ -3404,6 +3961,43 @@ MODULE ObvFormal;
 		IF ok & (rngT.Index(Dot(a, name)^) < 0) THEN ok := AddRange(Dot(a, name), v[0], v[1]) END
 	END RangeAnn;
 
+	PROCEDURE MachineAnn (a, t: Str);
+	(* (*@ machine: Chan idle=0 wait=1 | -> idle; idle -> wait : Req; ... *) заглушки модуля с псевдонимом a: машина a.Chan *)
+		VAR i: INTEGER; w, st: Str; mc: Machine; v: LONGINT; neg: BOOLEAN; k: INTEGER;
+	BEGIN
+		i := 0; w := Tok(t, i); IF ~IsWord(w) OR (FindMachine(Dot(a, w)) # NIL) THEN RETURN END;
+		mc := NewMachine(Dot(a, w), 0, 0); mc.imported := TRUE;
+		LOOP
+			st := Tok(t, i); IF (st = NIL) OR (st^ = "|") THEN EXIT END;
+			w := Tok(t, i); IF (w = NIL) OR (w^ # "=") THEN RETURN END;
+			w := Tok(t, i); neg := (w # NIL) & (w^ = "-"); IF neg THEN w := Tok(t, i) END;
+			IF (w = NIL) OR ~((w[0] >= "0") & (w[0] <= "9")) OR (mc.states.len >= LEN(mc.vals)) THEN RETURN END;
+			v := 0; k := 0; WHILE (w[k] >= "0") & (w[k] <= "9") DO v := v * 10 + ORD(w[k]) - ORD("0"); INC(k) END;
+			IF neg THEN v := -v END;
+			mc.vals[mc.states.len] := v; mc.states.Add(st)
+		END;
+		IF st = NIL THEN RETURN END;
+		ParseTransitions(mc, ObvStr.Sub(t^, i, ObvStr.Len(t^) - i), 0, 0);
+		machines.Add(mc)
+	END MachineAnn;
+
+	PROCEDURE MachineSideAnn (a, t: Str);
+	(* (*@ machine-side: Chan Server send Resp recv Req *): сторона a.Server машины a.Chan (двойственность, 16.2) *)
+		VAR i, k, which: INTEGER; w: Str; mc: Machine;
+	BEGIN
+		i := 0; w := Tok(t, i); IF ~IsWord(w) THEN RETURN END;
+		mc := FindMachine(Dot(a, w)); IF mc = NIL THEN RETURN END;
+		w := Tok(t, i); IF ~IsWord(w) THEN RETURN END;
+		k := SideIdx(mc, Dot(a, w)); which := 0;
+		w := Tok(t, i);
+		WHILE w # NIL DO
+			IF w^ = "send" THEN which := 1 ELSIF w^ = "recv" THEN which := 2
+			ELSIF which = 1 THEN AddWord(mc.sends, k, w) ELSIF which = 2 THEN AddWord(mc.recvs, k, w)
+			END;
+			w := Tok(t, i)
+		END
+	END MachineSideAnn;
+
 	PROCEDURE ScanPolicy (a, text: Str);
 	(* (*@ ownership: linear T | takes P.x #i | shared P.x #i | borrows P.x #i | gives F | owner R.f *) в тексте .def модуля с псевдонимом a *)
 		VAR i, j, n, e, k, v: INTEGER; c, w, arg: Str; sh: BOOLEAN;
@@ -3421,7 +4015,11 @@ MODULE ObvFormal;
 			IF At(i, "(*@") THEN
 				j := i + 3; WHILE (j < n) & ~At(j, "*)") DO INC(j) END;
 				k := i + 3; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
-				IF At(k, "range:") THEN	(* (*@ range: T lo hi *) — диапазон (13.11) *)
+				IF At(k, "machine:") THEN	(* машина состояний заглушки (16.1/16.2, state-machines.md) *)
+					INC(k, 8); MachineAnn(a, ObvStr.Sub(text^, k, j - k))
+				ELSIF At(k, "machine-side:") THEN
+					INC(k, 13); MachineSideAnn(a, ObvStr.Sub(text^, k, j - k))
+				ELSIF At(k, "range:") THEN	(* (*@ range: T lo hi *) — диапазон (13.11) *)
 					INC(k, 6); RangeAnn(a, ObvStr.Sub(text^, k, j - k))
 				ELSIF At(k, "range-struct:") THEN	(* (*@ range-struct: R [nozero] *) — структурный тип с диапазонной компонентой *)
 					INC(k, 13); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;

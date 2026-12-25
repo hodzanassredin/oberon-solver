@@ -31,6 +31,11 @@ MODULE SmDialog;
 		s.got := q; s.st := wait
 	END Accept;
 
+	PROCEDURE Retried* (s: Server);	(* сервер принимает повтор: стороны двойственны (что шлёт одна, принимает другая) *)
+	BEGIN
+		IF F.check THEN F.Requires(s # NIL); F.Recv(s.st, "Retry") END
+	END Retried;
+
 	PROCEDURE Reply* (s: Server; ok: BOOLEAN);
 	BEGIN
 		IF F.check THEN F.Requires(s # NIL); F.Send(s.st, "Resp"); F.Ensures(s.got = F.OldInt(s.got)) END;

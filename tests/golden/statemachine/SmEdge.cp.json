@@ -1,0 +1,284 @@
+{
+ "file": "tests/statemachine/SmEdge.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 12,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "New",
+   "status": "proved",
+   "line": 17,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 26,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 62,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Toggle",
+   "status": "proved",
+   "line": 23,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 4,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 24,
+   "label": "machine: edge Door (st)"
+  },
+  {
+   "proc": "Secure",
+   "status": "proved",
+   "line": 30,
+   "col": 23,
+   "label": "NIL dereference"
+  }
+ ],
+ "errors": []
+}
+0

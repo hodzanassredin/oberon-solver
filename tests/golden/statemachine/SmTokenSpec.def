@@ -1,0 +1,36 @@
+DEFINITION SmTokenSpec;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb SmTokenSpec.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (hasA >= 0) *)
+  (*@ exported invariant: (hasB >= 0) *)
+  (*@ exported invariant: (netAB >= 0) *)
+  (*@ exported invariant: (netBA >= 0) *)
+  (*@ exported invariant: ((((hasA + hasB) + netAB) + netBA) = 1) *)
+  (*@ machine-state: hasA hasB netAB netBA *)
+  (*@ machine-init: hasA := 1; hasB := 0; netAB := 0; netBA := 0 *)
+  (*@ machine-step: SendA | (hasA = 1) | hasA := 0; netAB := (netAB + 1) *)
+  (*@ machine-step: RecvB | (netAB > 0) | hasB := 1; netAB := (netAB - 1) *)
+  (*@ machine-step: SendB | (hasB = 1) | hasB := 0; netBA := (netBA + 1) *)
+  (*@ machine-step: RecvA | (netBA > 0) | hasA := 1; netBA := (netBA - 1) *)
+  VAR
+    hasA, hasB, netAB, netBA: INTEGER;
+  PROCEDURE SendA ;
+    (* SmTokenSpec.cp:13: Formal.Requires *)
+    (*@ requires: (hasA = 1) *)
+    (* SmTokenSpec.cp:11: Formal.Ensures *)
+    (*@ ensures: ((((hasA = 0) & (hasB = old(hasB))) & (netAB = (old(netAB) + 1))) & (netBA = old(netBA))) *)
+  PROCEDURE RecvB ;
+    (* SmTokenSpec.cp:19: Formal.Requires *)
+    (*@ requires: (netAB > 0) *)
+    (* SmTokenSpec.cp:17: Formal.Ensures *)
+    (*@ ensures: ((((hasA = old(hasA)) & (hasB = 1)) & (netAB = (old(netAB) - 1))) & (netBA = old(netBA))) *)
+  PROCEDURE SendB ;
+    (* SmTokenSpec.cp:25: Formal.Requires *)
+    (*@ requires: (hasB = 1) *)
+    (* SmTokenSpec.cp:23: Formal.Ensures *)
+    (*@ ensures: ((((hasA = old(hasA)) & (hasB = 0)) & (netAB = old(netAB))) & (netBA = (old(netBA) + 1))) *)
+  PROCEDURE RecvA ;
+    (* SmTokenSpec.cp:31: Formal.Requires *)
+    (*@ requires: (netBA > 0) *)
+    (* SmTokenSpec.cp:29: Formal.Ensures *)
+    (*@ ensures: ((((hasA = 1) & (hasB = old(hasB))) & (netAB = old(netAB))) & (netBA = (old(netBA) - 1))) *)
+END SmTokenSpec.

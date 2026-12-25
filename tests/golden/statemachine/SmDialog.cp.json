@@ -55,107 +55,114 @@
    "label": "postcondition #1"
   },
   {
+   "proc": "Retried",
+   "status": "proved",
+   "line": 36,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
    "proc": "Reply",
    "status": "proved",
-   "line": 37,
+   "line": 42,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Reply",
    "status": "proved",
-   "line": 36,
+   "line": 41,
    "col": 8,
    "label": "postcondition #1"
   },
   {
    "proc": "Reply",
    "status": "proved",
-   "line": 36,
+   "line": 41,
    "col": 21,
    "label": "postcondition #2"
   },
   {
    "proc": "Answer",
    "status": "proved",
-   "line": 43,
+   "line": 48,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Answer",
    "status": "proved",
-   "line": 42,
+   "line": 47,
    "col": 21,
    "label": "postcondition #1"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 3,
    "label": "precondition #1 of Ask"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 3,
    "label": "precondition #2 of Ask"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 14,
    "label": "precondition #1 of Accept"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 14,
    "label": "precondition #2 of Accept"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 28,
    "label": "precondition #1 of Again"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 28,
    "label": "precondition #2 of Again"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 38,
    "label": "precondition #1 of Reply"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 38,
    "label": "precondition #2 of Reply"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 54,
    "label": "precondition #1 of Answer"
   },
   {
    "proc": "Session",
    "status": "proved",
-   "line": 50,
+   "line": 55,
    "col": 54,
    "label": "precondition #2 of Answer"
   }

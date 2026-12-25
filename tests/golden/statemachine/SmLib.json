@@ -1,0 +1,123 @@
+{
+ "file": "tests/statemachine/xmod/SmLib.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 18,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 18,
+   "col": 18,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 24,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 24,
+   "col": 18,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 31,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 30,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 30,
+   "col": 18,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 37,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 37,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 37,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Accept",
+   "status": "proved",
+   "line": 36,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Retried",
+   "status": "proved",
+   "line": 42,
+   "col": 21,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 48,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reply",
+   "status": "proved",
+   "line": 47,
+   "col": 21,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+0

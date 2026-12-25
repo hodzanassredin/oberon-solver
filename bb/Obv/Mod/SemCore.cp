@@ -1550,7 +1550,7 @@ MODULE ObvSemCore;
 		WITH e: A.Field DO
 			IF (e.base IS A.Ident) & ~vars.Has(e.base(A.Ident).name^) THEN
 				q := Cat3(e.base(A.Ident).name^, ".", e.name^);
-				IF consts.Has(q^) THEN RETURN A.NewIdent(q, e.base.line, e.base.col) END
+				IF consts.Has(q^) OR vars.Has(q^) THEN RETURN A.NewIdent(q, e.base.line, e.base.col) END	(* и импортная переменная M.x (TASK.md 16) *)
 			END;
 			e.base := FoldQual(e.base, consts, vars)
 		| e: A.Deref DO e.base := FoldQual(e.base, consts, vars)
