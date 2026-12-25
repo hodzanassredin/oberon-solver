@@ -1,0 +1,53 @@
+{
+ "file": "tests/cp_imeth/xmod/MethHoldClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Ok",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Ok",
+   "status": "proved",
+   "line": 11,
+   "col": 6,
+   "label": "precondition #1 of MethLib.Counter_Inc"
+  },
+  {
+   "proc": "Ok",
+   "status": "proved",
+   "line": 11,
+   "col": 6,
+   "label": "precondition #2 of MethLib.Counter_Inc"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bad",
+   "status": "proved",
+   "line": 17,
+   "col": 6,
+   "label": "precondition #1 of MethLib.Counter_Inc"
+  },
+  {
+   "proc": "Bad",
+   "status": "failed",
+   "line": 17,
+   "col": 6,
+   "label": "precondition #2 of MethLib.Counter_Inc"
+  }
+ ],
+ "errors": []
+}
+1

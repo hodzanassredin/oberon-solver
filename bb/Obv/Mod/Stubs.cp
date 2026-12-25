@@ -16,7 +16,9 @@ MODULE ObvStubs;
 			records*: A.List;	(** T.Record, объявленные здесь *)
 			dropped*: Map;	(** имя -> T.Name (сообщение) *)
 			notes*: A.List;	(** T.Name *)
-			specs*: Map	(** C.SpecFunction: функции спецификаций заглушки (function:/definition:/measure:), imported *)
+			specs*: Map;	(** C.SpecFunction: функции спецификаций заглушки (function:/definition:/measure:), imported *)
+			methods*: Map	(** псевдопроцедура метода T_M -> T.Name "open"/"closed": (*@ method: open|closed T_M *) модульного уровня
+				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *)
 		END;
 
 		Loader* = POINTER TO RECORD
@@ -321,6 +323,24 @@ MODULE ObvStubs;
 		RETURN c
 	END ClauseWise;
 
+	PROCEDURE MethodKinds (anns: A.List; out: Map);
+	(* (*@ method: open T_M *) / (*@ method: closed T_M *) *)
+		VAR i, k, e, n: INTEGER; s, kind: Str;
+	BEGIN
+		FOR i := 0 TO anns.len - 1 DO
+			s := anns.Get(i)(A.Annotation).content; n := ObvStr.Len(s^);
+			k := 0; WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+			IF (n > k + 8) & (ObvStr.Sub(s^, k, 7)^ = "method:") THEN
+				INC(k, 7); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+				e := k; WHILE (e < n) & ~ObvStr.IsSpace(s[e]) DO INC(e) END;
+				kind := ObvStr.Sub(s^, k, e - k);
+				k := e; WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+				e := k; WHILE (e < n) & ~ObvStr.IsSpace(s[e]) DO INC(e) END;
+				IF (e > k) & ((kind^ = "open") OR (kind^ = "closed")) THEN out.Put(ObvStr.Sub(s^, k, e - k)^, T.Box(kind)) END
+			END
+		END
+	END MethodKinds;
+
 	PROCEDURE (l: Loader) LoadImpl (name, path: Str; m: A.Module): StubModule, NEW;
 		VAR b: ObvStr.Builder; stub: StubModule; public: BOOLEAN;
 			constants, types, typeNames: Map; i, j, k: INTEGER; alias, real: Str; sub: StubModule;
@@ -331,6 +351,7 @@ MODULE ObvStubs;
 		NEW(stub); stub.name := name; stub.path := path;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
 		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList(); stub.specs := ObvMap.New();
+		stub.methods := ObvMap.New(); IF m.annotations # NIL THEN MethodKinds(m.annotations, stub.methods) END;
 		public := m.isDefinition;
 		constants := ObvMap.New(); types := ObvMap.New();
 		FOR i := 0 TO m.importAliases.len - 1 DO

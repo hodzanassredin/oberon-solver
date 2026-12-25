@@ -859,7 +859,11 @@ MODULE ObvStubGen;
 		IF fcar = NIL THEN RETURN END;
 		FOR i := 0 TO fcar.len - 1 DO
 			r := fcar.Get(i)(F.Carried);
-			IF (r.proc^ = spec^) & ~Is(r.kw, "pure") THEN
+			IF (r.proc^ = spec^) & Is(r.kw, "modifies") THEN	(* рамка метода: как FormalContracts (у открытого клиент её не берёт) *)
+				Note(o, rel, r.line, ": Formal.Modifies");
+				o.Char(0AX); o.Add("    (*@ "); o.AddStr(r.ann.Get(0)(A.Annotation).content); o.Add(" *)");
+				INC(ncontracts)
+			ELSIF (r.proc^ = spec^) & ~Is(r.kw, "pure") & (r.exprs.len > 0) THEN
 				post := Is(r.kw, "ensures"); used := NewToks(); names := NewToks(); modes := NewToks();
 				FOR k := 0 TO r.params.len - 1 DO Add(names, r.params.Get(k)) END;
 				FOR k := 0 TO r.modes.len - 1 DO Add(modes, r.modes.Get(k)) END;
@@ -914,9 +918,9 @@ MODULE ObvStubGen;
 
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
-		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr: BOOLEAN;
+		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr, openM: BOOLEAN;
 			imports: POINTER TO ARRAY OF Toks; nimp, i, depth, section: INTEGER; cur, imp, flags, recv, hdr, h, inner, body, names: Toks;
-			consts, types, vars, procs: Toks; b, o: ObvStr.Builder;
+			consts, types, vars, procs, mkinds: Toks; b, o: ObvStr.Builder;
 			aliases, cnames, tnames, pnames, pmodes: Toks; pstart, hdrEnd, bodyEnd, typeKw, k, falias: INTEGER; cb: ObvStr.Builder;
 	BEGIN
 		bad := FALSE; name := empty; res := NIL;
@@ -927,7 +931,7 @@ MODULE ObvStubGen;
 		REPEAT s := Next(p) UNTIL Is(s, ";") OR AtEnd(p);
 		IF bad THEN RETURN END;
 		NEW(imports, 64); nimp := 0;
-		consts := NewToks(); types := NewToks(); vars := NewToks(); procs := NewToks();
+		consts := NewToks(); types := NewToks(); vars := NewToks(); procs := NewToks(); mkinds := NewToks();
 		aliases := NewToks(); cnames := NewToks(); tnames := NewToks(); typeKw := -1;
 		IF Is(Peek(p, 0), "IMPORT") THEN
 			s := Next(p);
@@ -984,10 +988,11 @@ MODULE ObvStubGen;
 				pnames := NewToks(); pmodes := NewToks();
 				IF method THEN Params(recv, pnames, pmodes) END;
 				Params(hdr, pnames, pmodes);
-				abstract := FALSE; emptyAttr := FALSE;
+				abstract := FALSE; emptyAttr := FALSE; openM := FALSE;
 				WHILE (hdr.n >= 2) & Is(hdr.a[hdr.n - 2], ",") & (Is(hdr.a[hdr.n - 1], "NEW") OR Is(hdr.a[hdr.n - 1], "ABSTRACT")
 					OR Is(hdr.a[hdr.n - 1], "EMPTY") OR Is(hdr.a[hdr.n - 1], "EXTENSIBLE")) DO
 					IF Is(hdr.a[hdr.n - 1], "ABSTRACT") THEN abstract := TRUE ELSIF Is(hdr.a[hdr.n - 1], "EMPTY") THEN emptyAttr := TRUE END;
+					IF ~Is(hdr.a[hdr.n - 1], "NEW") THEN openM := TRUE END;
 					DEC(hdr.n, 2)
 				END;
 				code := FALSE; FOR i := 0 TO flags.n - 1 DO IF Is(flags.a[i], "code") THEN code := TRUE END END;
@@ -1034,7 +1039,11 @@ MODULE ObvStubGen;
 					ELSIF ~nobody & (fcar # NIL) THEN SpecClauses(SpecName(tname, pname, FALSE), aliases, cnames, tnames, rel, cb)
 					END;
 					b := ObvStr.NewBuilder(); b.Add("PROCEDURE "); b.AddStr(tname); b.Char("_"); b.AddStr(pname); b.Char(" ");
-					Join(h, 0, h.n, " ", b); b.Char(";"); b.AddStr(cb.Done()); Add(procs, b.Done())
+					Join(h, 0, h.n, " ", b); b.Char(";"); b.AddStr(cb.Done()); Add(procs, b.Done());
+					(* вид привязки метода для клиента (ObvSema.ResolveImportedMethods): open — ABSTRACT/EMPTY/EXTENSIBLE
+						(вызов по спецификации с полной рамкой), closed — NEW или окончательное переопределение *)
+					b := ObvStr.NewBuilder(); b.Add("  (*@ method: "); IF openM THEN b.Add("open ") ELSE b.Add("closed ") END;
+					b.AddStr(tname); b.Char("_"); b.AddStr(pname); b.Add(" *)"); Add(mkinds, b.Done())
 				END
 			ELSIF section = 0 THEN s := Next(p)
 			ELSIF section = 1 THEN
@@ -1107,6 +1116,7 @@ MODULE ObvStubGen;
 		END;
 		IF cb.len > 0 THEN o.AddStr(ObvStr.Sub(cb.Done()^, 1, cb.len - 1)); o.Char(0AX) END;
 		OwnershipPolicy(o);
+		FOR i := 0 TO mkinds.n - 1 DO Line(o, mkinds.a[i]^) END;
 		IF consts.n > 0 THEN Line(o, "  CONST"); FOR i := 0 TO consts.n - 1 DO o.Add("    "); o.AddStr(consts.a[i]); o.Char(0AX) END END;
 		IF types.n > 0 THEN Line(o, "  TYPE"); FOR i := 0 TO types.n - 1 DO o.Add("    "); o.AddStr(types.a[i]); o.Char(0AX) END END;
 		IF vars.n > 0 THEN Line(o, "  VAR"); FOR i := 0 TO vars.n - 1 DO o.Add("    "); o.AddStr(vars.a[i]); o.Char(0AX) END END;

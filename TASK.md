@@ -551,7 +551,13 @@ Oberon-07 + ASSERT/комментарии
           `(*@ ownership: linear T | owner R.f | takes P.x #i | gives F *)`, `ObvFormal` клиента читает их из
           `--stubs` (`tests/formal_own/xmod/`: клиент PROVED, плохой клиент 5 FAIL); рантайм — `Take` снимает
           отметку `Give` (`Formal.Fresh`), `FormalBagRun.Recycle` без трапа.
-          Осталось: вызовы импортных методов (в режиме контрактов не поддержаны вообще); `F.ModuleInv`, `F.DefaultModifies`;
+          Этап 3: вызовы методов импортных типов (`x.M(...)`, унаследованные, базовый `x.M^`) — псевдопроцедура
+          заглушки `L.T_M` (`ObvSema.ResolveImportedMethods`; тип неимпортированного модуля — по заглушке-зависимости,
+          `MethHoldClient`), базовый `x.M^` своего модуля — тело `T_M` (`ObvCpLower`); stubgen пишет вид привязки `(*@ method: open|closed T_M *)`
+          (открытый — по спецификации, полная рамка, как `T_M_Contract`; закрытый — как процедура), `takes T_M.x #k`
+          с приёмником #0 работает для `b.Put(x)` (`tests/cp_imeth/xmod/`, `tests/formal_own/xmod/OwnM*`, раздел
+          ворот `imported-methods`; допущения — `TCB.md`).
+          Осталось: подтипизация своих переопределений импортных методов; `F.ModuleInv`, `F.DefaultModifies`;
           `&T` (дробные права); письма с указателями в модели акторов (`Tell` с `F.Give`; рантайм `ActorV`).
     13.11. **[осталось] Диапазоны через `Formal`** (`docs/discussion/type-system-extensions.md`, раздел 5):
           `F.Range(T, lo, hi)` в политике модуля (секция `BEGIN`) для синонима целого типа; по объявленному типу —

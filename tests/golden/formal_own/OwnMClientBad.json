@@ -1,0 +1,116 @@
+{
+ "file": "tests/formal_own/xmod/OwnMClientBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "UseAfterPut",
+   "status": "proved",
+   "line": 10,
+   "col": 4,
+   "label": "precondition #1 of L.Bag_Put"
+  },
+  {
+   "proc": "UseAfterPut",
+   "status": "proved",
+   "line": 10,
+   "col": 4,
+   "label": "precondition #2 of L.Bag_Put"
+  },
+  {
+   "proc": "UseAfterPut",
+   "status": "failed",
+   "line": 10,
+   "col": 13,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "UseAfterPut",
+   "status": "proved",
+   "line": 10,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "proved",
+   "line": 17,
+   "col": 4,
+   "label": "precondition #1 of L.Bag_Put"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "proved",
+   "line": 17,
+   "col": 4,
+   "label": "precondition #2 of L.Bag_Put"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "failed",
+   "line": 17,
+   "col": 19,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "proved",
+   "line": 17,
+   "col": 14,
+   "label": "precondition #1 of L.Bag_Put"
+  },
+  {
+   "proc": "DoublePut",
+   "status": "proved",
+   "line": 17,
+   "col": 14,
+   "label": "precondition #2 of L.Bag_Put"
+  },
+  {
+   "proc": "ShowAfterPut",
+   "status": "proved",
+   "line": 25,
+   "col": 9,
+   "label": "precondition #1 of L.Bag_Take"
+  },
+  {
+   "proc": "ShowAfterPut",
+   "status": "proved",
+   "line": 25,
+   "col": 9,
+   "label": "precondition #2 of L.Bag_Take"
+  },
+  {
+   "proc": "ShowAfterPut",
+   "status": "proved",
+   "line": 25,
+   "col": 19,
+   "label": "precondition #1 of L.Bag_Put"
+  },
+  {
+   "proc": "ShowAfterPut",
+   "status": "proved",
+   "line": 25,
+   "col": 19,
+   "label": "precondition #2 of L.Bag_Put"
+  },
+  {
+   "proc": "ShowAfterPut",
+   "status": "failed",
+   "line": 25,
+   "col": 35,
+   "label": "ownership: x used after it was moved or given away"
+  },
+  {
+   "proc": "ShowAfterPut",
+   "status": "proved",
+   "line": 25,
+   "col": 29,
+   "label": "precondition #1 of L.Bag_Show"
+  }
+ ],
+ "errors": []
+}
+1

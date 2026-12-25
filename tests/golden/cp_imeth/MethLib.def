@@ -1,0 +1,27 @@
+DEFINITION MethLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb MethLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ method: open Base_Reset *)
+  (*@ method: closed Counter_Inc *)
+  (*@ method: open Counter_Get *)
+  (*@ method: open Shape_Area *)
+  TYPE
+    Base = POINTER TO EXTENSIBLE RECORD END;
+    Counter = POINTER TO EXTENSIBLE RECORD ( Base ) n- : INTEGER ; END;
+    Shape = POINTER TO ABSTRACT RECORD w- : INTEGER ; END;
+  PROCEDURE Base_Reset ( b : Base ; v : INTEGER );
+    (* MethLib.cp:14: Formal.Requires (Base_Reset) *)
+    (*@ requires: (v >= 0) *)
+  PROCEDURE Counter_Inc ( c : Counter ; d : INTEGER );
+    (* MethLib.cp:19: Formal.Requires (Counter_Inc) *)
+    (*@ requires: (((d > 0) & (c.n < 1000)) & (d < 1000)) *)
+    (* MethLib.cp:19: Formal.Ensures (Counter_Inc) *)
+    (*@ ensures: (c.n = (old(c.n) + d)) *)
+  PROCEDURE Counter_Get ( c : Counter ) : INTEGER;
+    (* MethLib.cp:25: Formal.Ensures (Counter_Get) *)
+    (*@ ensures: (result = c.n) *)
+  PROCEDURE Shape_Area ( s : Shape ) : INTEGER;
+    (* MethLib.cp:33: Formal.Requires (Shape_Area_Contract) *)
+    (*@ requires: (s.w > 0) *)
+    (* MethLib.cp:33: Formal.Ensures (Shape_Area_Contract) *)
+    (*@ ensures: (result >= 0) *)
+END MethLib.

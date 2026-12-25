@@ -6,6 +6,9 @@ DEFINITION FormalBag;
   (*@ ownership: takes Bag_Put.x #1 *)
   (*@ ownership: gives Bag_Take *)
   (*@ ownership: gives New *)
+  (*@ method: closed Bag_Put *)
+  (*@ method: closed Bag_Take *)
+  (*@ method: closed Bag_Add *)
   CONST
     cap = 16;
   TYPE

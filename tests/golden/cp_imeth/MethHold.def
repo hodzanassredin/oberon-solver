@@ -1,0 +1,6 @@
+DEFINITION MethHold;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb MethHold.cp; без контрактов *)
+  IMPORT L := MethLib;
+  TYPE
+    Holder = POINTER TO RECORD c- : L . Counter ; END;
+END MethHold.

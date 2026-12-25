@@ -630,25 +630,37 @@ MODULE ObvCpLower;
 	END TypeOf;
 
 	PROCEDURE^ (ms: Methods) SpecFrom (rn, mname: Str; fromBase: BOOLEAN): Str, NEW;
+	PROCEDURE^ FindProc (m: A.Module; IN name: ARRAY OF CHAR): A.ProcDecl;
 
 	PROCEDURE (ms: Methods) Target (callee: A.Expr; OUT base: A.Expr): Str, NEW;
 	(* x.M — привязка по статическому типу получателя (ADR 0012 п. 36): S — запись этого модуля, к которой
 		приводится тип x; от S вверх по базам этого модуля — первый тип T, где объявлен M; если M там "new"
 		(NEW, не EXTENSIBLE/ABSTRACT/EMPTY) или "final" (переопределение без EXTENSIBLE), его никто ниже T не
 		переопределяет — вызов x.M любого динамического типа — T_M. Тип x неизвестен (импортный, выражение)
-		или M открыт — NIL (вызов не привязывается). *)
-		VAR k, n: INTEGER; f: A.Field; b: ObvStr.Builder; rn: Str; r: A.RecordType; x: LONGINT;
+		или M открыт — NIL (вызов не привязывается). x.M^ — вызов метода базы: от базы S первый T с M, его тело
+		T_M (статически, любой вид привязки); база импортная — NIL (ObvSema.ResolveImportedMethods). *)
+		VAR k, n: INTEGER; f: A.Field; b: ObvStr.Builder; rn: Str; r: A.RecordType; x: LONGINT; super: BOOLEAN;
 	BEGIN
-		base := NIL;
+		base := NIL; super := FALSE;
+		IF (callee IS A.Deref) & (callee(A.Deref).base IS A.Field) THEN callee := callee(A.Deref).base; super := TRUE END;
 		IF ~(callee IS A.Field) THEN RETURN NIL END;
 		f := callee(A.Field);
 		IF (f.base IS A.Ident) & ((ms.aliases.Index(f.base(A.Ident).name^) >= 0) OR (f.base(A.Ident).name^ = "SYSTEM")) THEN RETURN NIL END;
 		rn := ms.RecName(ms.TypeOf(f.base, 0), 0);
+		IF super & (rn # NIL) THEN
+			r := ms.RecordOf(rn); IF (r = NIL) OR (r.base = NIL) THEN RETURN NIL END;
+			rn := ms.RecName(NameT(r.base), 0)
+		END;
 		n := 0;
 		WHILE (rn # NIL) & (n < 32) DO
 			b := ObvStr.NewBuilder(); b.AddStr(rn); b.Char("."); b.AddStr(f.name);
 			IF ms.byKey.GetInt(b.Done()^, x) THEN k := SHORT(x) ELSE k := -1 END;
 			IF k >= 0 THEN
+				IF super THEN
+					b := ObvStr.NewBuilder(); b.AddStr(ms.types.Get(k)); b.Char("_"); b.AddStr(f.name);
+					IF FindProc(ms.m, b.Done()^) = NIL THEN RETURN NIL END;	(* ABSTRACT/EMPTY: тела нет *)
+					base := f.base; RETURN b.Done()
+				END;
 				IF ms.kinds.Get(k)^ = "open" THEN	(* динамическая привязка: вызов по спецификации T_M_Contract, если есть *)
 					b := ObvStr.NewBuilder(); b.AddStr(ms.SpecFrom(rn, f.name, FALSE));
 					IF b.len = 0 THEN RETURN NIL END;

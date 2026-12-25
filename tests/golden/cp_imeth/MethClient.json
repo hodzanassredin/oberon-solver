@@ -1,0 +1,207 @@
+{
+ "file": "tests/cp_imeth/xmod/MethClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 12,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 16,
+   "col": 13,
+   "label": "precondition #1 of L.Counter_Get"
+  },
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 16,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 16,
+   "col": 18,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "My_Get",
+   "status": "proved",
+   "line": 15,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "My2_Get",
+   "status": "proved",
+   "line": 21,
+   "col": 2,
+   "label": "precondition #1 of My2_Get follows from the contract of My_Get_Contract"
+  },
+  {
+   "proc": "My2_Get",
+   "status": "proved",
+   "line": 21,
+   "col": 2,
+   "label": "postcondition #1 of My_Get_Contract follows from the contract of My2_Get"
+  },
+  {
+   "proc": "My2_Get",
+   "status": "proved",
+   "line": 21,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "My2_Get",
+   "status": "proved",
+   "line": 24,
+   "col": 15,
+   "label": "precondition #1 of My_Get"
+  },
+  {
+   "proc": "My2_Get",
+   "status": "proved",
+   "line": 23,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BumpMy",
+   "status": "proved",
+   "line": 31,
+   "col": 4,
+   "label": "precondition #1 of L.Counter_Inc"
+  },
+  {
+   "proc": "BumpMy",
+   "status": "proved",
+   "line": 31,
+   "col": 4,
+   "label": "precondition #2 of L.Counter_Inc"
+  },
+  {
+   "proc": "BumpMy",
+   "status": "proved",
+   "line": 31,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BumpMy",
+   "status": "proved",
+   "line": 31,
+   "col": 13,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 37,
+   "col": 4,
+   "label": "precondition #1 of L.Counter_Inc"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 37,
+   "col": 4,
+   "label": "precondition #2 of L.Counter_Inc"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 37,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 37,
+   "col": 13,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 37,
+   "col": 32,
+   "label": "precondition #1 of L.Counter_Inc"
+  },
+  {
+   "proc": "Bump",
+   "status": "proved",
+   "line": 37,
+   "col": 32,
+   "label": "precondition #2 of L.Counter_Inc"
+  },
+  {
+   "proc": "Read",
+   "status": "proved",
+   "line": 44,
+   "col": 9,
+   "label": "precondition #1 of L.Counter_Get"
+  },
+  {
+   "proc": "Read",
+   "status": "proved",
+   "line": 44,
+   "col": 28,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Read",
+   "status": "proved",
+   "line": 44,
+   "col": 17,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Read",
+   "status": "proved",
+   "line": 45,
+   "col": 4,
+   "label": "precondition #1 of L.Base_Reset"
+  },
+  {
+   "proc": "Read",
+   "status": "proved",
+   "line": 45,
+   "col": 4,
+   "label": "precondition #2 of L.Base_Reset"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 53,
+   "col": 9,
+   "label": "precondition #1 of L.Shape_Area"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 53,
+   "col": 9,
+   "label": "precondition #2 of L.Shape_Area"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 52,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+0

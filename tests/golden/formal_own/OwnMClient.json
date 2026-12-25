@@ -1,0 +1,67 @@
+{
+ "file": "tests/formal_own/xmod/OwnMClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 11,
+   "col": 4,
+   "label": "precondition #1 of L.Bag_Show"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 11,
+   "col": 15,
+   "label": "precondition #1 of L.Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 11,
+   "col": 15,
+   "label": "precondition #2 of L.Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 12,
+   "col": 9,
+   "label": "precondition #1 of L.Bag_Take"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 12,
+   "col": 9,
+   "label": "precondition #2 of L.Bag_Take"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 12,
+   "col": 19,
+   "label": "precondition #1 of L.Bag_Show"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 12,
+   "col": 30,
+   "label": "precondition #1 of L.Bag_Put"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 12,
+   "col": 30,
+   "label": "precondition #2 of L.Bag_Put"
+  }
+ ],
+ "errors": []
+}
+0

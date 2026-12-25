@@ -86,8 +86,16 @@ MODULE ObvSema;
 		GhostUse = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
 		AdrVis = POINTER TO RECORD (ObvScopes.Visitor) m: ModuleInfo; proc: C.ProcInfo; out: Map END;
 
+		IMeth = POINTER TO RECORD	(* ResolveImportedMethods *)
+			mi: ModuleInfo;	(* globals, importedVars, types — для DesignatorType *)
+			p: C.ProcInfo;	(* NIL — тело модуля *)
+			procs, imported, kinds, done: Map;	(* свои процедуры, импортные (псевдопроцедуры T_M), "L.T_M" -> open/closed *)
+			m: A.Module; loader: ObvStubs.Loader	(* заглушки неимпортированных модулей (база импортного типа, тип поля) *)
+		END;
+
 	VAR
-		cvModule: A.List;	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
+		cvModule: A.List;
+		impMethods: Map;	(* "L.T_M" -> T.Name open/closed: вид привязки методов импортных типов (ImportStubs) *)	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
 		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
 	(* --- общее --------------------------------------------------------- *)
@@ -1682,7 +1690,8 @@ MODULE ObvSema;
 								frameItems.AddAll(extra.modifies)
 							END;
 							pi.frame := StubFrame(alias, stub.vars, sp.params, frameItems);
-							importedProcs.Put(qn^, pi)
+							importedProcs.Put(qn^, pi);
+							IF stub.methods.Has(key^) THEN impMethods.Put(qn^, stub.methods.Get(key^)) END
 						END
 					END;
 					FOR j := 0 TO stub.dropped.Slots() - 1 DO
@@ -2050,6 +2059,196 @@ MODULE ObvSema;
 		END
 	END MentionsSize;
 
+	(* --- вызовы методов импортных типов (TASK.md 13.10) ------------------------------- *)
+
+	PROCEDURE (im: IMeth) Unimported (rec: T.Record; IN mname: ARRAY OF CHAR; OUT found: BOOLEAN): Str, NEW;
+	(* запись rec — тип заглушки S, загруженной как зависимость (S не импортирован этим модулем): псевдопроцедура
+		"S.T_M" добавляется к импортным (как в ImportStubs, без слоя аннотаций); имя S, занятое псевдонимом, — NIL *)
+		VAR i, j: INTEGER; key, k2: ObvMap.Key; v, w: ANYPTR; x, y: LONGINT; s: ObvStubs.StubModule; pn, qn: Str;
+			b: Builder; sp, pi: C.ProcInfo;
+	BEGIN
+		found := FALSE;
+		FOR i := 0 TO im.loader.cache.Slots() - 1 DO
+			IF im.loader.cache.At(i, key, v, x) & (v # NIL) THEN
+				s := v(ObvStubs.StubModule);
+				FOR j := 0 TO s.types.Slots() - 1 DO
+					IF s.types.At(j, k2, w, y) & ((w = rec) OR (w IS T.Pointer) & (w(T.Pointer).target = rec)) THEN
+						found := TRUE;
+						b := ObvStr.NewBuilder(); b.Add(k2^); b.Char("_"); b.Add(mname); pn := b.Done();
+						IF s.procs.Has(pn^) & ((im.m.importAliases = NIL) OR (im.m.importAliases.Index(s.name^) < 0)) THEN
+							qn := C.Cat3(s.name^, ".", pn^);
+							IF ~im.imported.Has(qn^) THEN
+								sp := s.procs.Get(pn^)(C.ProcInfo);
+								pi := C.NewProcInfo(qn, sp.line, sp.col);
+								pi.params := sp.params; pi.ret := sp.ret; pi.consts := sp.consts; pi.types := sp.types;
+								pi.contract := sp.contract; pi.isImported := TRUE; pi.sourceName := qn;
+								pi.frame := StubFrame(s.name, s.vars, sp.params, sp.contract.modifies);
+								im.imported.Put(qn^, pi);
+								IF s.methods.Has(pn^) THEN im.kinds.Put(qn^, s.methods.Get(pn^)) END
+							END;
+							RETURN qn
+						END
+					END
+				END
+			END
+		END;
+		RETURN NIL
+	END Unimported;
+
+	PROCEDURE (im: IMeth) MethodOf (rec: T.Record; IN mname: ARRAY OF CHAR): Str, NEW;
+	(* псевдопроцедура "L.T_M" метода mname записи rec или её ближайшего предка: T — имя (записи или указателя на
+		неё) типа заглушки; метод, объявленный в этом модуле на пути вверх (не привязанный ObvCpLower), — NIL *)
+		VAR n, i: INTEGER; key: ObvMap.Key; v: ANYPTR; x: LONGINT; types: Map; b: Builder; found, local: BOOLEAN; qn: Str;
+	BEGIN
+		IF im.p # NIL THEN types := im.p.types ELSE types := im.mi.types END;
+		n := 0;
+		WHILE (rec # NIL) & (n < 32) DO
+			found := FALSE; local := FALSE;
+			FOR i := 0 TO types.Slots() - 1 DO
+				IF types.At(i, key, v, x) & ((v = rec) OR (v IS T.Pointer) & (v(T.Pointer).target = rec)) THEN
+					found := TRUE;
+					b := ObvStr.NewBuilder(); b.Add(key^); b.Char("_"); b.Add(mname);
+					IF im.imported.Has(b.Done()^) THEN RETURN b.Done() END;
+					IF im.procs.Has(b.Done()^) THEN local := TRUE END
+				END
+			END;
+			IF local THEN RETURN NIL END;
+			IF ~found THEN	(* тип модуля, который этот не импортирует (Fonts.Font поля TextModels.Attributes) *)
+				qn := im.Unimported(rec, mname, found); IF qn # NIL THEN RETURN qn END;
+				IF ~found THEN RETURN NIL END
+			END;
+			rec := rec.base; INC(n)
+		END;
+		RETURN NIL
+	END MethodOf;
+
+	PROCEDURE (im: IMeth) Target (callee: A.Expr; OUT recv: A.Expr): Str, NEW;
+	(* x.M (привязка по статическому типу x) или x.M^ (вызов базового метода: от базы записи x) *)
+		VAR f: A.Field; t: T.Type; super: BOOLEAN; qn: Str; pi: C.ProcInfo; prm: T.Param; req: A.Expr; nl: A.NilLit;
+			nc: A.Contract; l: A.List;
+	BEGIN
+		recv := NIL; super := FALSE;
+		IF callee IS A.Deref THEN callee := callee(A.Deref).base; super := TRUE END;
+		IF ~(callee IS A.Field) THEN RETURN NIL END;
+		f := callee(A.Field);
+		t := DesignatorType(im.mi, im.p, f.base); IF ~Ok() THEN T.Reset(); RETURN NIL END;
+		IF (t # NIL) & (t IS T.Pointer) THEN t := t(T.Pointer).target END;
+		IF (t = NIL) OR ~(t IS T.Record) THEN RETURN NIL END;
+		IF super THEN t := t(T.Record).base; IF t = NIL THEN RETURN NIL END END;
+		qn := im.MethodOf(t(T.Record), f.name^);
+		IF qn = NIL THEN RETURN NIL END;
+		IF ~im.done.Has(qn^) THEN	(* первый вызов: приёмник-указатель не NIL, вид привязки *)
+			C.Incl(im.done, qn); pi := im.imported.Get(qn^)(C.ProcInfo);
+			IF (pi.params.len > 0) & (pi.contract # NIL) THEN
+				prm := pi.params.Get(0)(T.Param);
+				IF ~prm.byVar & (prm.type IS T.Pointer) THEN
+					NEW(nl); A.SetPos(nl, pi.line, pi.col);
+					req := A.NewBinOp(C.S("#"), A.NewIdent(prm.name, pi.line, pi.col), nl, pi.line, pi.col);
+					NEW(nc); nc^ := pi.contract^; l := A.NewList(); l.Add(req); l.AddAll(pi.contract.requires);
+					nc.requires := l; pi.contract := nc
+				END
+			END;
+			(* открытый (или без пометки): тело — любое переопределение, в том числе другого модуля (доверие,
+				TCB.md) — контракт спецификации, полная рамка, вход в модуль снова; вызов базового x.M^ — тело
+				известно, но его контракт в заглушке тот же (спецификация уточняется им) *)
+			IF ~im.kinds.Has(qn^) OR (im.kinds.Get(qn^)(T.Name).s^ = "open") THEN pi.dynSpec := TRUE END
+		END;
+		recv := f.base; RETURN qn
+	END Target;
+
+	PROCEDURE^ (im: IMeth) List (l: A.List), NEW;
+
+	PROCEDURE (im: IMeth) E (e: A.Expr): A.Expr, NEW;
+		VAR i: INTEGER; se: A.SetElem; qn: Str; recv: A.Expr; ce: A.CallExpr; args: A.List;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Field DO e.base := im.E(e.base)
+		| e: A.Index DO e.base := im.E(e.base); e.index := im.E(e.index)
+		| e: A.Deref DO e.base := im.E(e.base)
+		| e: A.TypeGuard DO
+			e.base := im.E(e.base);
+			IF (e.base IS A.Field) & ~im.mi.types.Has(e.typeName^) & ((im.p = NIL) OR ~im.p.types.Has(e.typeName^)) THEN
+				qn := im.Target(e.base, recv);	(* x.M(y), разобранное как охрана типа *)
+				IF qn # NIL THEN
+					NEW(ce); A.SetPos(ce, e.line, e.col); ce.callee := A.NewIdent(qn, e.base.line, e.base.col);
+					ce.args := A.NewList(); ce.args.Add(recv); ce.args.Add(A.NewIdent(e.typeName, e.line, e.col));
+					RETURN ce
+				END
+			END
+		| e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO e.args.Set(i, im.E(e.args.Get(i)(A.Expr))) END;
+			qn := im.Target(e.callee, recv);
+			IF qn # NIL THEN
+				args := A.NewList(); args.Add(im.E(recv)); args.AddAll(e.args);
+				e.callee := A.NewIdent(qn, e.callee.line, e.callee.col); e.args := args
+			ELSE e.callee := im.E(e.callee)
+			END
+		| e: A.BinOp DO e.left := im.E(e.left); e.right := im.E(e.right)
+		| e: A.UnOp DO e.operand := im.E(e.operand)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); se.first := im.E(se.first); se.last := im.E(se.last)
+			END
+		ELSE
+		END;
+		RETURN e
+	END E;
+
+	PROCEDURE (im: IMeth) S (s: A.Stmt), NEW;
+		VAR i: INTEGER; br: A.IfBranch; qn: Str; recv: A.Expr; args: A.List;
+	BEGIN
+		WITH s: A.Assign DO s.target := im.E(s.target); s.value := im.E(s.value)
+		| s: A.CallStmt DO
+			FOR i := 0 TO s.args.len - 1 DO s.args.Set(i, im.E(s.args.Get(i)(A.Expr))) END;
+			qn := im.Target(s.callee, recv);
+			IF qn # NIL THEN
+				args := A.NewList(); args.Add(im.E(recv)); args.AddAll(s.args);
+				s.callee := A.NewIdent(qn, s.callee.line, s.callee.col); s.args := args
+			ELSE s.callee := im.E(s.callee)
+			END
+		| s: A.Assert DO s.cond := im.E(s.cond)
+		| s: A.If DO
+			FOR i := 0 TO s.branches.len - 1 DO
+				br := s.branches.Get(i)(A.IfBranch); br.cond := im.E(br.cond); im.List(br.body)
+			END;
+			im.List(s.elseBody)
+		| s: A.Case DO
+			s.expr := im.E(s.expr);
+			FOR i := 0 TO s.branches.len - 1 DO im.List(s.branches.Get(i)(A.CaseBranch).body) END;
+			im.List(s.elseBody)
+		| s: A.While DO s.cond := im.E(s.cond); im.List(s.body)
+		| s: A.Repeat DO s.cond := im.E(s.cond); im.List(s.body)
+		| s: A.For DO s.start := im.E(s.start); s.end := im.E(s.end); im.List(s.body)
+		| s: A.Return DO s.value := im.E(s.value)
+		| s: A.Loop DO im.List(s.body)
+		ELSE
+		END
+	END S;
+
+	PROCEDURE (im: IMeth) List (l: A.List), NEW;
+		VAR i: INTEGER;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		FOR i := 0 TO l.len - 1 DO im.S(l.Get(i)(A.Stmt)) END
+	END List;
+
+	PROCEDURE ResolveImportedMethods (m: A.Module; loader: ObvStubs.Loader; procs, importedProcs, kinds, globals, importedVars,
+		types: Map);
+	(* CP: x.M(...) / x.M^(...), x — импортного типа записи (или его расширения этого модуля без своего M):
+		вызов псевдопроцедуры заглушки L.T_M(x, ...) (ObvStubGen; T — ближайший предок с M). Вид привязки — из
+		(*@ method: open|closed *) заглушки: открытый — по контракту спецификации (T_M_Contract, если перенесена, иначе
+		собственный) как dynSpec; закрытый (NEW, окончательный) — как импортная процедура. *)
+		VAR im: IMeth; i: INTEGER; pd: A.ProcDecl; x: ANYPTR;
+	BEGIN
+		NEW(im); NEW(im.mi); im.mi.globals := globals; im.mi.importedVars := importedVars; im.mi.types := types;
+		im.procs := procs; im.imported := importedProcs; im.kinds := kinds; im.done := C.NewSet(); im.m := m; im.loader := loader;
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); x := procs.Get(pd.name^);
+			IF x # NIL THEN im.p := x(C.ProcInfo); im.List(pd.body) END
+		END;
+		im.p := NIL; im.List(m.body)
+	END ResolveImportedMethods;
+
 	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
 		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
 			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
@@ -2067,7 +2266,7 @@ MODULE ObvSema;
 		AttachLayerContracts(m); IF ~Ok() THEN RETURN END;
 		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
 		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
-		opaque := C.NewSet(); notes := A.NewList();
+		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
 		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
 		kept := A.NewList();
 		FOR i := 0 TO m.annotations.len - 1 DO
@@ -2130,6 +2329,7 @@ MODULE ObvSema;
 			procs.Put(lf.decl.name^, p)
 		END;
 		cvModule := NIL;
+		IF C.cpDialect THEN ResolveImportedMethods(m, loader, procs, importedProcs, impMethods, globals, importedVars, types) END;
 		declsByName := ObvMap.New();
 		FOR i := 0 TO m.procs.len - 1 DO pd := m.procs.Get(i)(A.ProcDecl); IF procs.Has(pd.name^) THEN declsByName.Put(pd.name^, pd) END END;
 		helperNames := FindHelperProcedures(m, procs, TRUE); IF ~Ok() THEN RETURN END;

@@ -1,0 +1,88 @@
+{
+ "file": "tests/cp_imeth/xmod/MethClientBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "BadInc",
+   "status": "proved",
+   "line": 10,
+   "col": 4,
+   "label": "precondition #1 of L.Counter_Inc"
+  },
+  {
+   "proc": "BadInc",
+   "status": "failed",
+   "line": 10,
+   "col": 4,
+   "label": "precondition #2 of L.Counter_Inc"
+  },
+  {
+   "proc": "BadArea",
+   "status": "proved",
+   "line": 16,
+   "col": 11,
+   "label": "precondition #1 of L.Shape_Area"
+  },
+  {
+   "proc": "BadArea",
+   "status": "failed",
+   "line": 16,
+   "col": 11,
+   "label": "precondition #2 of L.Shape_Area"
+  },
+  {
+   "proc": "BadReset",
+   "status": "proved",
+   "line": 22,
+   "col": 4,
+   "label": "precondition #1 of L.Base_Reset"
+  },
+  {
+   "proc": "BadReset",
+   "status": "failed",
+   "line": 22,
+   "col": 4,
+   "label": "precondition #2 of L.Base_Reset"
+  },
+  {
+   "proc": "OpenFrame",
+   "status": "proved",
+   "line": 30,
+   "col": 9,
+   "label": "precondition #1 of L.Counter_Get"
+  },
+  {
+   "proc": "OpenFrame",
+   "status": "proved",
+   "line": 30,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "OpenFrame",
+   "status": "failed",
+   "line": 30,
+   "col": 17,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "NilRecv",
+   "status": "failed",
+   "line": 35,
+   "col": 4,
+   "label": "precondition #1 of L.Counter_Inc"
+  },
+  {
+   "proc": "NilRecv",
+   "status": "failed",
+   "line": 35,
+   "col": 4,
+   "label": "precondition #2 of L.Counter_Inc"
+  }
+ ],
+ "errors": []
+}
+1

@@ -1,0 +1,32 @@
+DEFINITION OwnMLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb OwnMLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ ownership: linear Item *)
+  (*@ ownership: owner Bag.items *)
+  (*@ ownership: takes Bag_Put.x #1 *)
+  (*@ ownership: gives New *)
+  (*@ ownership: gives Bag_Take *)
+  (*@ method: closed Bag_Show *)
+  (*@ method: closed Bag_Put *)
+  (*@ method: closed Bag_Take *)
+  CONST
+    cap = 8;
+  TYPE
+    Item = POINTER TO RECORD val* : INTEGER ; END;
+    Bag = POINTER TO RECORD n- : INTEGER ; END;
+  VAR
+    total: INTEGER;
+  PROCEDURE New ( v : INTEGER ) : Item;
+  PROCEDURE Bag_Show ( b : Bag ; x : Item );
+    (* OwnMLib.cp:24: Formal.Modifies *)
+    (*@ modifies: total *)
+  PROCEDURE Bag_Put ( b : Bag ; x : Item );
+    (* OwnMLib.cp:30: Formal.Requires (Bag_Put) *)
+    (*@ requires: ((b.n >= 0) & (b.n < cap)) *)
+    (* OwnMLib.cp:30: Formal.Ensures (Bag_Put) *)
+    (*@ ensures: (b.n = (old(b.n) + 1)) *)
+  PROCEDURE Bag_Take ( b : Bag ) : Item;
+    (* OwnMLib.cp:37: Formal.Requires (Bag_Take) *)
+    (*@ requires: ((b.n > 0) & (b.n <= cap)) *)
+    (* OwnMLib.cp:37: Formal.Ensures (Bag_Take) *)
+    (*@ ensures: (b.n = (old(b.n) - 1)) *)
+END OwnMLib.

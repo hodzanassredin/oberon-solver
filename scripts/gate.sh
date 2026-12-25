@@ -548,6 +548,41 @@ for p in UseAfterPut DoublePut AliasPut Keep PutTwice; do
 	grep -A4 "\"proc\": \"$p\"" "$T/own-OwnClientBad.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ownership:' || bad "ownership: OwnClientBad.$p not FAIL (ownership)"
 done
 [ "$(grep -c '"status": "failed"' "$T/own-OwnClientBad.json")" = 5 ] || bad "ownership: OwnClientBad: FAIL count != 5"
+# то же через методы импортного типа (TASK.md 13.10): takes Bag_Put.x #1, приёмник — #0
+"$OBV" stubgen tests/formal_own/xmod "$T/own-stubs" OwnMLib 2>/dev/null
+cmp -s "$G/formal_own/OwnMLib.def" "$T/own-stubs/OwnMLib.def" || bad "ownership: stubgen OwnMLib.def differs"
+"$OBV" verify tests/formal_own/xmod/OwnMLib.cp >/dev/null 2>&1 || bad "ownership: OwnMLib not proved"
+for c in OwnMClient OwnMClientBad; do
+	"$OBV" verify "tests/formal_own/xmod/$c.cp" --stubs "$T/own-stubs" >"$T/own-$c.json" 2>/dev/null; echo "$?" >>"$T/own-$c.json"
+	cmp -s "$G/formal_own/$c.json" "$T/own-$c.json" || bad "ownership: verify $c.cp --stubs differs"
+done
+[ "$(tail -1 "$T/own-OwnMClient.json")" = 0 ] || bad "ownership: OwnMClient not proved"
+for p in UseAfterPut DoublePut ShowAfterPut; do
+	grep -A4 "\"proc\": \"$p\"" "$T/own-OwnMClientBad.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ownership:' || bad "ownership: OwnMClientBad.$p not FAIL (ownership)"
+done
+[ "$(grep -c '"status": "failed"' "$T/own-OwnMClientBad.json")" = 3 ] || bad "ownership: OwnMClientBad: FAIL count != 3"
+echo "done"
+
+# --- вызовы методов импортных типов (TASK.md 13.10): L.T_M заглушки, open — по спецификации с полной рамкой
+section "imported-methods"
+rm -rf "$T/im-stubs"; mkdir -p "$T/im-stubs"
+"$OBV" stubgen tests/cp_imeth/xmod "$T/im-stubs" MethLib MethHold 2>/dev/null
+for d in MethLib MethHold; do
+	cmp -s "$G/cp_imeth/$d.def" "$T/im-stubs/$d.def" || bad "imported-methods: stubgen $d.def differs"
+done
+"$OBV" verify tests/cp_imeth/xmod/MethLib.cp >/dev/null 2>&1 || bad "imported-methods: MethLib not proved"
+for c in MethClient MethClientBad MethHoldClient; do
+	"$OBV" verify "tests/cp_imeth/xmod/$c.cp" --stubs "$T/im-stubs" >"$T/im-$c.json" 2>/dev/null; echo "$?" >>"$T/im-$c.json"
+	cmp -s "$G/cp_imeth/$c.json" "$T/im-$c.json" || bad "imported-methods: verify $c.cp --stubs differs"
+done
+[ "$(tail -1 "$T/im-MethClient.json")" = 0 ] || bad "imported-methods: MethClient not proved"
+grep -q '"skipped"' "$T/im-MethClient.json" && bad "imported-methods: MethClient has skipped procedures"
+for p in BadInc BadArea BadReset OpenFrame NilRecv; do
+	grep -A4 "\"proc\": \"$p\"" "$T/im-MethClientBad.json" | grep -q '"status": "failed"' || bad "imported-methods: MethClientBad.$p not FAIL"
+done
+# тип модуля, который клиент не импортирует (поле MethHold.Holder.c: MethLib.Counter)
+[ "$(grep -c '"status": "failed"' "$T/im-MethHoldClient.json")" = 1 ] || bad "imported-methods: MethHoldClient: FAIL count != 1"
+grep -A4 '"proc": "Bad"' "$T/im-MethHoldClient.json" | grep -q '"status": "failed"' || bad "imported-methods: MethHoldClient.Bad not FAIL"
 echo "done"
 
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
