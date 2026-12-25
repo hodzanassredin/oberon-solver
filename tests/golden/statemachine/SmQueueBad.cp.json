@@ -1,0 +1,179 @@
+{
+ "file": "tests/statemachine/SmQueueBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 37,
+   "col": 53,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 35,
+   "col": 2,
+   "label": "global invariant #1 (exit of Put)"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 35,
+   "col": 2,
+   "label": "global invariant #1 (exit of Put)"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 44,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "global invariant #1 (exit of Take)"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "global invariant #1 (exit of Take)"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "global invariant #1 (exit of Take)"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 50,
+   "col": 2,
+   "label": "global invariant #1 (exit of Clear)"
+  },
+  {
+   "proc": "Clear",
+   "status": "failed",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "PutTwo",
+   "status": "proved",
+   "line": 57,
+   "col": 57,
+   "label": "array bounds"
+  },
+  {
+   "proc": "PutTwo",
+   "status": "proved",
+   "line": 57,
+   "col": 81,
+   "label": "array bounds"
+  },
+  {
+   "proc": "PutTwo",
+   "status": "proved",
+   "line": 55,
+   "col": 2,
+   "label": "global invariant #1 (exit of PutTwo)"
+  },
+  {
+   "proc": "PutTwo",
+   "status": "failed",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "PutTwo",
+   "status": "proved",
+   "line": 55,
+   "col": 2,
+   "label": "global invariant #1 (exit of PutTwo)"
+  },
+  {
+   "proc": "PutTwo",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "global invariant #1 (exit of Count)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 68,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "module body",
+   "status": "failed",
+   "line": 69,
+   "col": 3,
+   "label": "machine: refines init"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

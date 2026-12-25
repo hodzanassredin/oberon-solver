@@ -1,0 +1,49 @@
+MODULE SmQueue;
+(* Refinement in Oberon-07 (TASK.md 16.4): the ring buffer of SmQueue.cp refines the abstract queue n -> n +- 1.
+   Clear drops a queue of n > 1 straight to 0: FAIL "postcondition #1" of Clear; the rest is proved. *)
+IMPORT Formal;
+CONST Cap = 8; Lim = 1000000;
+VAR buf: ARRAY Cap OF INTEGER; head, tail: INTEGER;
+
+PROCEDURE Abs(h, t: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN t - h
+END Abs;
+
+PROCEDURE Next(a0, a1: INTEGER): BOOLEAN;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN (a1 = a0) OR (a0 < Cap) & (a1 = a0 + 1) OR (a0 > 0) & (a1 = a0 - 1)
+END Next;
+
+PROCEDURE Init(a: INTEGER): BOOLEAN;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN a = 0
+END Init;
+
+PROCEDURE Put*(x: INTEGER);
+BEGIN
+  IF (tail - head < Cap) & (tail < Lim - 1) THEN buf[tail MOD Cap] := x; INC(tail) END
+END Put;
+
+PROCEDURE Take*(VAR x: INTEGER);
+BEGIN
+  x := 0;
+  IF tail > head THEN x := buf[head MOD Cap]; INC(head) END
+END Take;
+
+PROCEDURE Clear*;
+BEGIN
+  head := 0; tail := 0
+END Clear;
+
+BEGIN
+  IF Formal.check THEN
+    Formal.ModuleInv((0 <= head) & (head <= tail) & (tail - head <= Cap) & (tail < Lim));
+    Formal.Refines(Next(Formal.OldInt(Abs(head, tail)), Abs(head, tail)));
+    Formal.RefinesInit(Init(Abs(head, tail)))
+  END;
+  head := 0; tail := 0
+END SmQueue.

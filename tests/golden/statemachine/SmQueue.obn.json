@@ -1,0 +1,107 @@
+{
+ "file": "tests/statemachine/SmQueue.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 28,
+   "col": 53,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 26,
+   "col": 1,
+   "label": "global invariant #1 (exit of Put)"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 45,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 26,
+   "col": 1,
+   "label": "global invariant #1 (exit of Put)"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 45,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 34,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 31,
+   "col": 1,
+   "label": "global invariant #1 (exit of Take)"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 45,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 31,
+   "col": 1,
+   "label": "global invariant #1 (exit of Take)"
+  },
+  {
+   "proc": "Take",
+   "status": "proved",
+   "line": 45,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Clear",
+   "status": "proved",
+   "line": 37,
+   "col": 1,
+   "label": "global invariant #1 (exit of Clear)"
+  },
+  {
+   "proc": "Clear",
+   "status": "failed",
+   "line": 45,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 46,
+   "col": 5,
+   "label": "machine: refines init"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

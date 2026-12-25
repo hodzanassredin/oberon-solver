@@ -6752,6 +6752,13 @@ MODULE ObvVc;
 				IF Ok() THEN v.AddObligation(s.line, s.col, st.asm, term, s.tag) END;
 				RETURN One(st)
 			END;
+			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 8) & (ObvStr.Sub(s.tag^, 0, 8)^ = "machine:") THEN
+				(* машины состояний (ObvFormal, TASK.md 16.4): призрачная проверка (Formal.RefinesInit), метка — тег *)
+				c := Cx(TRUE); c.allowSpec := TRUE; c.spec := TRUE;
+				term := RequireBool(v.Eval(s.cond, st.env, st.asm, c), s.cond);
+				IF Ok() THEN v.AddObligation(s.line, s.col, st.asm, term, s.tag); st.asm.Add(term) END;
+				RETURN One(st)
+			END;
 			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 6) & (ObvStr.Sub(s.tag^, 0, 6)^ = "range:") THEN
 				(* диапазон (ObvFormal, TASK.md 13.11): запись в обозначение типа с диапазоном — обязательство, затем допущение *)
 				c := Cx(TRUE); c.allowSpec := TRUE;
