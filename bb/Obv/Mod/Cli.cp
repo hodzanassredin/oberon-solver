@@ -41,6 +41,7 @@ MODULE ObvCli;
 		leanCache: ObvStr.Str;	(* --lean-cache FILE, NIL — без кэша *)
 		leanTimeoutMs: INTEGER;	(* --lean-timeout-ms *)
 		allowSkipped: BOOLEAN;	(* --allow-skipped: пропущенные процедуры не меняют код выхода 0 *)
+		dumpIvl: BOOLEAN;	(* --dump-ivl (TASK.md 13.6): печать программ IVL процедур вместо проверки *)
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; n: INTEGER;
@@ -699,6 +700,15 @@ MODULE ObvCli;
 			IF solver # NIL THEN solver.Close END;
 			out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX); RETURN 3
 		END;
+		IF dumpIvl & (err = NIL) THEN	(* TASK.md 13.6: программы IVL без решателя *)
+			IF solver # NIL THEN solver.Close END;
+			FOR i := 0 TO res.reports.len - 1 DO
+				rep := res.reports.Get(i)(ObvVc.Report);
+				out.Add("procedure "); out.AddStr(rep.name); out.Char(0AX);
+				IF rep.ivl # NIL THEN rep.ivl.Dump(out, 1) END
+			END;
+			RETURN 0
+		END;
 		IF smt & (err = NIL) THEN
 			IF solver # NIL THEN solver.Close END;
 			FOR i := 0 TO res.reports.len - 1 DO
@@ -889,6 +899,8 @@ MODULE ObvCli;
 				IF ~Nat(w, bitvecWidth) OR (bitvecWidth <= 0) OR (bitvecWidth > 62) THEN ObvRun.SetStatus(2); RETURN END
 			ELSIF tok = "--check-overflow" THEN overflow := TRUE
 			ELSIF tok = "--smt" THEN smt := TRUE
+			ELSIF tok = "--dump-ivl" THEN dumpIvl := TRUE	(* TASK.md 13.6 *)
+			ELSIF tok = "--no-ivl" THEN ObvVc.noIvl := TRUE	(* TASK.md 13.6: прежний путь допущений (сверка scripts/ivl_agree.sh) *)
 			ELSIF tok = "--pure" THEN pure := TRUE
 			ELSIF (tok = "--dialect=cp") OR (tok = "--dialect") & Next(par, i, "cp") THEN pure := TRUE; SetDialect(TRUE)
 			ELSIF (tok = "--dialect=o7") OR (tok = "--dialect") & Next(par, i, "o7") THEN SetDialect(FALSE)
@@ -939,6 +951,7 @@ MODULE ObvCli;
 			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE); ObvSmt.rlimitPerMs := 0
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
+		dumpIvl := FALSE; ObvVc.noIvl := FALSE;
 		bytes := ObvBuf.New(); out.Encode(bytes);
 		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN st := 2 END;
 		ObvRun.SetStatus(st)

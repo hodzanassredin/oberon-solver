@@ -21,7 +21,7 @@ MODULE ObvVc;
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
 		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt, Services, ObvO7Parse, ObvPure, ObvPrinter,
-		F := ObvFol, SF := ObvSmtFol, ObvSpecFol;
+		F := ObvFol, SF := ObvSmtFol, ObvSpecFol, ObvIvl;
 
 	CONST
 		intMin = -2147483648; intMax = 2147483647;
@@ -126,7 +126,8 @@ MODULE ObvVc;
 			named-: Map;	(** spec_named_terms: канонический терм -> ObvSmtFol.Named (M7) *)
 			specDefs-: A.List;	(** spec_definitions: ObvFol.Definition помощников; пусто — перевод не удался *)
 			noBuilder-: BOOLEAN;	(** отчёт verify_invariant_strengthening: в Python без builder (certify: «no SMT query recorded») *)
-			lemma-: Sm.Lemma	(** отчёт леммы (10.1): обязательство «lemma» — формула леммы; NIL — нет *)
+			lemma-: Sm.Lemma;	(** отчёт леммы (10.1): обязательство «lemma» — формула леммы; NIL — нет *)
+			ivl-: ObvIvl.Program	(** TASK.md 13.6: программа IVL процедуры (пути и проверки обязательств); NIL — нет *)
 		END;
 
 		Result* = POINTER TO RECORD
@@ -145,6 +146,7 @@ MODULE ObvVc;
 			noGInv: BOOLEAN;	(* вызов процедуры bodyOnly из тела модуля: глобальный инвариант перед вызовом не проверяется *)
 			p: C.ProcInfo;
 			b: S.SmtBuilder;
+			ivl: ObvIvl.Program;	(* TASK.md 13.6: пути обязательств (AddObligation) *)
 			factNames, factTerms: Names;
 			obligations: A.List;
 			oldEnv: Map;
@@ -236,6 +238,7 @@ MODULE ObvVc;
 			не зависит от загрузки. 0 — нет. Доли модуля — как у --module-query-budget *)
 		gModW0, gProcW0: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
+		noIvl*: BOOLEAN;	(** TASK.md 13.6: --no-ivl — допущения пути обязательства из списка генератора (прежний путь); FALSE — из программы IVL *)
 		cpDialect*: BOOLEAN;	(** --dialect cp (ADR 0012): в --safety ведущий ASSERT(c, 20..59) процедуры — допущение *)
 
 	PROCEDURE SetBitvec* (on: BOOLEAN);
@@ -778,13 +781,17 @@ MODULE ObvVc;
 	PROCEDURE^ (v: Verifier) AddLemmaFacts (asm: Names), NEW;
 
 	PROCEDURE (v: Verifier) AddObligation (line, col: INTEGER; asm: Names; goal, label: Str), NEW;
-		VAR o: Obligation;
+		VAR o: Obligation; n: ObvIvl.Node;
 	BEGIN
 		IF ~Ok() OR (goal^ = "true") THEN RETURN END;
 		NEW(o); o.kind := KindOf(label^);
 		v.SiteLabel(o, line, col, label);
 		o.label := label; o.proc := v.root.name; o.goal := goal; o.line := line; o.col := col;
-		o.asm := v.RelevantFacts(asm, goal); AddAll(o.asm, asm);
+		o.asm := v.RelevantFacts(asm, goal);
+		IF ~noIvl THEN	(* TASK.md 13.6: путь — команды assume программы IVL, проверка — assert *)
+			v.ivl.Sync(asm); n := v.ivl.Assert(goal, label, line, col); ObvIvl.PathAssumptions(n, o.asm)
+		ELSE AddAll(o.asm, asm)
+		END;
 		v.AddLemmaFacts(o.asm);
 		v.obligations.Add(o);
 		IF v.safety & ~v.noAssume THEN asm.Add(goal) END	(* assert-then-assume: проверка, которая не прошла, — ловушка *)
@@ -8011,7 +8018,7 @@ MODULE ObvVc;
 	PROCEDURE NewVerifier (m: Sm.ModuleInfo; p: C.ProcInfo; overflow: BOOLEAN; dyn: Map): Verifier;
 		VAR v: Verifier;
 	BEGIN
-		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
+		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.ivl := ObvIvl.New(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
 		v.obligations := A.NewList(); v.pureTerm := ObvMap.New(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
 		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames(); v.open := ObvMap.New(); v.tinv := NIL;
 		v.lemArrs := A.NewList(); v.lemArrKeys := ObvMap.New(); v.lemInst := ObvMap.New();
@@ -8325,7 +8332,7 @@ MODULE ObvVc;
 		NEW(r); r.name := name; r.moduleBody := body; r.obligations := v.obligations; r.builder := v.b;
 		r.procName := v.p.name; r.helpersUsed := v.helpersUsed;
 		r.proc := v.p; r.inputs := v.inputs; r.heapEntry := v.heapEntry; r.tagEntry := v.tagEntry;
-		r.named := v.named; r.specDefs := v.specDefs;
+		r.named := v.named; r.specDefs := v.specDefs; r.ivl := v.ivl;
 		RETURN r
 	END NewReport;
 

@@ -1,0 +1,16 @@
+procedure Inc
+procedure Pos
+  assume (= v_Pos_b 127)
+  assert #1 17:3 ASSERT (requires): (= v_Pos_b 127)
+  assert #2 19:3 ASSERT: (> (- (mod (+ (+ v_Pos_b 1) 128) 256) 128) 0)
+procedure Sh
+procedure ShC
+procedure Ch
+  assert #1 35:13 array bounds: (and (>= v_Ch_c 0) (< v_Ch_c 256))
+procedure Rng
+  assert #1 41:4 array bounds: (and (>= (+ v_Rng_b 128) 0) (< (+ v_Rng_b 128) 256))
+  assert #2 42:11 array bounds: (and (>= (+ v_Rng_b 128) 0) (< (+ v_Rng_b 128) 256))
+procedure Halt
+  assume (< v_Halt_x 0)
+  assert #1 47:17 ASSERT (check): false
+procedure Bits

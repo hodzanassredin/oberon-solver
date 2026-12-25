@@ -815,6 +815,19 @@ grep -q '"status": "failed"' "$T/uc-cl.json" && bad "unfold-cex: count_lemma --n
 tr -d '\n ' <"$T/uc-clb.json" | grep -q '"proc":"AllEq","status":"failed"' && bad "unfold-cex: count_lemma_bad: correct AllEq refuted"
 echo "done"
 
+# --- мини-IVL (TASK.md 13.6, docs/discussion/ivl.md): печать программ --dump-ivl и прежний путь --no-ivl
+section "ivl"
+for f in calls loop control_flow; do
+	"$OBV" verify "examples/$f.obn" --dump-ivl >"$T/ivl-$f.txt" 2>/dev/null
+	cmp -s "$G/ivl/$f.txt" "$T/ivl-$f.txt" || bad "ivl: --dump-ivl examples/$f.obn differs"
+done
+"$OBV" verify examples/cp/Narrow.cp --stubs tests/cp_real/stubs --dump-ivl >"$T/ivl-Narrow.txt" 2>/dev/null
+cmp -s "$G/ivl/Narrow.txt" "$T/ivl-Narrow.txt" || bad "ivl: --dump-ivl examples/cp/Narrow.cp differs"
+"$OBV" verify examples/control_flow.obn --smt >"$T/ivl-a.smt2" 2>/dev/null
+"$OBV" verify examples/control_flow.obn --smt --no-ivl >"$T/ivl-b.smt2" 2>/dev/null
+cmp -s "$T/ivl-a.smt2" "$T/ivl-b.smt2" || bad "ivl: --no-ivl queries differ (full check: scripts/ivl_agree.sh)"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

@@ -1,7 +1,7 @@
 MODULE Obv_devVc;
 (** Тесты ObvSmt и ObvVc (M4, M5): термы, объявления, запрос, генерация, define-fun-rec. *)
 
-	IMPORT UnitAssert, ObvStr, ObvAst, ObvSmt, ObvCli;
+	IMPORT UnitAssert, ObvStr, ObvAst, ObvSmt, ObvCli, ObvIvl;
 
 	PROCEDURE TestTerms*;
 		VAR n: ObvAst.Names; x: LONGINT;
@@ -72,5 +72,43 @@ MODULE Obv_devVc;
 		UnitAssert.True(b.UnfoldOnceQuery(n, ObvStr.New("(forall ((q_1 Int)) (= (h_F_loop q_1) 0))"), 2000) = NIL, "квантор");
 		UnitAssert.True(b.UnfoldOnceQuery(n, ObvStr.New("(= v_x 1)"), 2000) = NIL, "нет функций")
 	END TestFunDefs;
+
+	PROCEDURE TestIvl*;
+	(* TASK.md 13.6: пути (Sync), общий префикс, PathAssumptions, вызов по контракту, WP и печать *)
+		VAR p: ObvIvl.Program; asm, got, pre, lab, fr, post: ObvAst.Names; a, b, c: ObvStr.Str; n1, n2: ObvIvl.Node;
+			out: ObvStr.Builder; nl: ARRAY 2 OF CHAR;
+	BEGIN
+		nl[0] := 0AX; nl[1] := 0X;
+		a := ObvStr.New("a"); b := ObvStr.New("b"); c := ObvStr.New("c");
+		p := ObvIvl.New();
+		asm := ObvAst.NewNames(); asm.Add(a); asm.Add(b);
+		p.Sync(asm); n1 := p.Assert(ObvStr.New("g1"), ObvStr.New("L1"), 1, 2);
+		asm := ObvAst.NewNames(); asm.Add(a); asm.Add(ObvStr.New("c"));
+		p.Sync(asm); n2 := p.Assert(ObvStr.New("g2"), ObvStr.New("L2"), 3, 4);
+		got := ObvAst.NewNames(); ObvIvl.PathAssumptions(n1, got);
+		UnitAssert.True((got.len = 2) & (got.Get(0) = a) & (got.Get(1) = b), "путь 1");
+		got := ObvAst.NewNames(); ObvIvl.PathAssumptions(n2, got);
+		UnitAssert.True((got.len = 2) & (got.Get(0) = a) & (got.Get(1)^ = "c"), "путь 2");
+		UnitAssert.EqualInt(1, p.root.Kids(), "общий префикс a");
+		UnitAssert.True(p.WP()^ = "(=> a (and (=> b g1) (=> c g2)))", "wp");
+		out := ObvStr.NewBuilder(); p.Dump(out, 0);
+		UnitAssert.True(out.Done()^ = "assume a" + nl + "choice {" + nl + "  assume b" + nl + "  assert #1 1:2 L1: g1" + nl
+			+ "} or {" + nl + "  assume c" + nl + "  assert #2 3:4 L2: g2" + nl + "}" + nl, "печать");
+		(* call: assert pre; havoc frame; assume post *)
+		p := ObvIvl.New();
+		pre := ObvAst.NewNames(); pre.Add(ObvStr.New("(> x 0)")); lab := ObvAst.NewNames(); lab.Add(ObvStr.New("precondition #1"));
+		fr := ObvAst.NewNames(); fr.Add(ObvStr.New("y_1")); post := ObvAst.NewNames(); post.Add(ObvStr.New("(= y_1 x)"));
+		p.Assume(ObvStr.New("(> x 1)")); p.Call(pre, lab, 5, 6, fr, post);
+		n1 := p.Assert(ObvStr.New("(> y_1 0)"), ObvStr.New("ASSERT"), 7, 8);
+		got := ObvAst.NewNames(); ObvIvl.PathAssumptions(n1, got);
+		UnitAssert.True((got.len = 2) & (got.Get(1)^ = "(= y_1 x)"), "путь после вызова");
+		UnitAssert.True(p.WP()^ = "(=> (> x 1) (and (> x 0) (=> (= y_1 x) (> y_1 0))))", "wp вызова");
+		(* Sync сохраняет havoc на совпавшем префиксе *)
+		asm := ObvAst.NewNames(); asm.Add(got.Get(0)); asm.Add(got.Get(1)); asm.Add(c);
+		p.Sync(asm); n2 := p.Assert(ObvStr.New("g"), ObvStr.New("L"), 9, 9);
+		UnitAssert.True(n2.parent.parent.parent.kind = ObvIvl.havoc, "havoc на пути");
+		got := ObvAst.NewNames(); ObvIvl.PathAssumptions(n2, got);
+		UnitAssert.EqualInt(3, got.len, "путь с havoc")
+	END TestIvl;
 
 END Obv_devVc.

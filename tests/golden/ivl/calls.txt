@@ -1,0 +1,8 @@
+procedure Inc
+  assume (>= v_Inc_x 0)
+  assert #1 5:3 postcondition #1: (= (+ v_Inc_x 1) (+ v_Inc_x 1))
+procedure Test
+  assume (>= v_Test_y 0)
+  assert #1 14:3 precondition #1 of Inc: (>= v_Test_y 0)
+  assume (= v_Test_x_post_Inc (+ v_Test_y 1))
+  assert #2 12:3 postcondition #1: (= v_Test_x_post_Inc (+ v_Test_y 1))
