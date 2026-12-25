@@ -834,6 +834,22 @@ done
 [ "$(grep -c '"status": "failed"' "$T/ts-TsH2Streams.json")" = 2 ] || bad "typestate: TsH2Streams: FAIL count != 2"
 [ "$(grep -c '"status": "failed"' "$T/ts-TsH2ClientBad.json")" = 2 ] || bad "typestate: TsH2ClientBad: FAIL count != 2"
 grep -A3 '"status": "failed"' "$T/ts-TsH2Streams.json" | grep -qF '"label": "precondition #1 of ClosedStreamError"' || bad "typestate: TsH2Streams: HEADERS after RST not FAIL"
+# TsH2Session: поля сессии в записи в куче (рамки по полям) — те же 2 FAIL, что TsH2Streams
+"$OBV" verify tests/typestate/h2/TsH2Session.cp >"$T/ts-TsH2Session.json" 2>/dev/null; echo "$?" >>"$T/ts-TsH2Session.json"
+cmp -s "$G/typestate/TsH2Session.json" "$T/ts-TsH2Session.json" || bad "typestate: verify TsH2Session.cp differs"
+[ "$(grep -c '"status": "failed"' "$T/ts-TsH2Session.json")" = 2 ] || bad "typestate: TsH2Session: FAIL count != 2"
+echo "done"
+
+# --- ограничения ядра из пилотов typestate (TASK.md 16.6, typestate.md, 4): рамки кучи по полям, призрачные поля
+# заглушек, контракт импортного базового метода, RETURN в цикле с мерой, NIL локальных указателей, s$ в массив
+section "typestate-engine"
+TE=tests/typestate/engine
+for stem in TsLoopReturn TsNilLocals TsStrArg TsFrames TsOverride TsGhost; do
+	"$OBV" verify "$TE/$stem.cp" --stubs "$TE/stubs" >"$T/te-$stem.json" 2>/dev/null; echo "$?" >>"$T/te-$stem.json"
+	cmp -s "$G/typestate/engine/$stem.json" "$T/te-$stem.json" || bad "typestate-engine: verify $stem.cp differs"
+	"$OBV" verify "$TE/$stem.cp" --stubs "$TE/stubs" --safety --keep-going >"$T/te-$stem.txt" 2>&1; echo "rc $?" >>"$T/te-$stem.txt"
+	cmp -s "$G/typestate/engine/$stem.safety.txt" "$T/te-$stem.txt" || bad "typestate-engine: --safety $stem.cp differs"
+done
 echo "done"
 
 # --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля

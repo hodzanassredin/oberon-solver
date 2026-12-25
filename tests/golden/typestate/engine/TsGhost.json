@@ -1,0 +1,165 @@
+{
+ "file": "tests/typestate/engine/TsGhost.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "CallInside",
+   "status": "proved",
+   "line": 13,
+   "col": 33,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "MethodInside",
+   "status": "proved",
+   "line": 20,
+   "col": 25,
+   "label": "precondition #1 of M.Model_Length"
+  },
+  {
+   "proc": "MethodInside",
+   "status": "proved",
+   "line": 20,
+   "col": 37,
+   "label": "precondition #1 of M.Model_Delete"
+  },
+  {
+   "proc": "MethodInside",
+   "status": "proved",
+   "line": 20,
+   "col": 37,
+   "label": "precondition #2 of M.Model_Delete"
+  },
+  {
+   "proc": "MethodInside",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "MethodInside",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "HookInside",
+   "status": "proved",
+   "line": 27,
+   "col": 22,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "HookInside",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "HookInside",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "FrameInside",
+   "status": "proved",
+   "line": 34,
+   "col": 19,
+   "label": "precondition #1 of M.Grow"
+  },
+  {
+   "proc": "FrameInside",
+   "status": "proved",
+   "line": 34,
+   "col": 37,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FrameInside",
+   "status": "proved",
+   "line": 34,
+   "col": 30,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "FrameInside",
+   "status": "proved",
+   "line": 35,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "FrameInside",
+   "status": "proved",
+   "line": 35,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "LoopInside",
+   "status": "proved",
+   "line": 42,
+   "col": 11,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "LoopInside",
+   "status": "proved",
+   "line": 42,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "LoopInside",
+   "status": "proved",
+   "line": 43,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "Close",
+   "status": "failed",
+   "line": 48,
+   "col": 3,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "OwnInside",
+   "status": "failed",
+   "line": 53,
+   "col": 31,
+   "label": "precondition #1 of M.EndScript"
+  },
+  {
+   "proc": "LenUnknown",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "LenUnknown",
+   "status": "proved",
+   "line": 59,
+   "col": 50,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "LenUnknown",
+   "status": "unknown",
+   "line": 59,
+   "col": 43,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1

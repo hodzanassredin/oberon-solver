@@ -1,0 +1,22 @@
+DEFINITION TsModels;
+  (* TASK.md 16.6: per-object ghost counter (the shape of scripts/bbfw/specstubs.py) marked as a spec-only field *)
+  (*@ ghost field Model.obvScripts: spec *)
+  (*@ method: open Model_Delete *)
+  (*@ method: open Model_Length *)
+  TYPE
+    Model = POINTER TO ABSTRACT RECORD obvScripts- : INTEGER ; len- : INTEGER ; END;
+  PROCEDURE BeginScript ( m : Model );
+    (*@ ensures: (m = NIL) OR ((m.obvScripts = old(m.obvScripts) + 1) & (m.obvScripts > 0)) *)
+  PROCEDURE EndScript ( m : Model );
+    (*@ requires: (m = NIL) OR (m.obvScripts > 0) *)
+    (*@ ensures: (m = NIL) OR (m.obvScripts = old(m.obvScripts) - 1) *)
+  PROCEDURE Do ( m : Model ; op : INTEGER );
+  PROCEDURE Grow ( m : Model );
+    (*@ requires: m # NIL *)
+    (*@ modifies: m^.len *)
+    (*@ ensures: m.len > 0 *)
+  PROCEDURE Model_Delete ( m : Model ; beg, end : INTEGER );
+    (*@ requires: beg <= end *)
+  PROCEDURE Model_Length ( m : Model ) : INTEGER;
+    (*@ ensures: result >= 0 *)
+END TsModels.

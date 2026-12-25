@@ -1,0 +1,20 @@
+Safety check of tests/typestate/engine/TsFrames.cp (TsFrames): parameters unconstrained
+  Other
+    FAIL    tests/typestate/engine/TsFrames.cp:43:3  ASSERT may fail
+       input: (could not extract concrete values)
+  Whole
+    FAIL    tests/typestate/engine/TsFrames.cp:58:3  ASSERT may fail
+       input: (could not extract concrete values)
+  Unknown
+    FAIL    tests/typestate/engine/TsFrames.cp:79:3  ASSERT may fail
+       input: (could not extract concrete values)
+  FramedBad
+    FAIL    tests/typestate/engine/TsFrames.cp:88:2  modifies clause covers Pipe^.state
+       input: p = NIL; module variable hook = 0
+  Loop
+    UNKNOWN tests/typestate/engine/TsFrames.cp:110:4  precondition of callee
+       reason: counterexample found only through an over-approximation (loop at line 108 abstracted after 3 unrolled iteration(s)); it may be spurious
+  73 check(s): 68 proved, 4 failed, 1 unknown
+
+Total: 68 proved, 4 failed, 1 unknown
+rc 1

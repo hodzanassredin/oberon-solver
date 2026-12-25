@@ -1,0 +1,14 @@
+Safety check of tests/typestate/engine/TsGhost.cp (TsGhost): parameters unconstrained
+  Close
+    FAIL    tests/typestate/engine/TsGhost.cp:48:3  precondition of callee
+       input: (could not extract concrete values)
+  OwnInside
+    FAIL    tests/typestate/engine/TsGhost.cp:53:31  precondition of callee
+       input: (could not extract concrete values)
+  LenUnknown
+    UNKNOWN tests/typestate/engine/TsGhost.cp:59:43  ASSERT may fail
+       reason: counterexample found only through an over-approximation (call of M.Do at line 59 (stub without contract)); it may be spurious
+  21 check(s): 18 proved, 2 failed, 1 unknown
+
+Total: 18 proved, 2 failed, 1 unknown
+rc 1

@@ -87,6 +87,7 @@ MODULE ObvSema;
 			objectInvariants*: A.List;
 			privateFields*: A.List;
 			ghostOwners*: A.List;
+			stubGhosts*: Map;	(** ключи полей кучи (FieldKey) призрачных полей заглушек ((*@ ghost field T.f *)) -> T.Name имя поля *)
 			adrTaken*: Map;	(** --dialect cp: переменные (не куча), чей адрес берётся SYSTEM.ADR — их может писать чужой код (п. 39) *)
 			lemmas*: A.List	(** of Lemma в порядке объявления (10.1) *)
 		END;
@@ -108,6 +109,7 @@ MODULE ObvSema;
 	VAR
 		cvModule: A.List;
 		impMethods: Map;	(* "L.T_M" -> T.Name open/closed: вид привязки методов импортных типов (ImportStubs) *)	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
+		impGhosts: Map;	(* призрачные поля заглушек (ImportGhosts) *)
 		impInvs: A.List; impTrusted: A.Names;	(* инварианты импорта, видимые клиенту, и допущения на доверии (ImportInvariant, раздел 18) *)
 		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
@@ -1071,6 +1073,82 @@ MODULE ObvSema;
 		END
 	END DesignatorType;
 
+	(* --- рамки кучи по полям (TASK.md 16.6, typestate.md 4.1) ------------------------------------------------ *)
+
+	PROCEDURE DeclRec* (r: T.Record; IN name: ARRAY OF CHAR): T.Record;
+	(* запись, в которой объявлено поле name (r или её предок) — как ObvVc.DeclaringRecord *)
+		VAR i: INTEGER;
+	BEGIN
+		WHILE r # NIL DO
+			FOR i := 0 TO r.fields.len - 1 DO IF r.fields.Get(i)(T.Field).name^ = name THEN RETURN r END END;
+			r := r.base
+		END;
+		RETURN NIL
+	END DeclRec;
+
+	PROCEDURE FieldKey* (r: T.Record; IN name: ARRAY OF CHAR): Str;
+	(* ключ рамки «поле name записи r в куче»: "$f:" + имя записи + "." + поле; "*" — все поля r *)
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add(C.fieldFramePrefix); b.AddStr(r.name); b.Char("."); b.Add(name);
+		RETURN b.Done()
+	END FieldKey;
+
+	PROCEDURE RecordKeys* (r: T.Record; out: Map);
+	(* все поля объекта типа r (и унаследованные): "R.*" для r и предков *)
+	BEGIN
+		WHILE r # NIL DO IF r.fields.len > 0 THEN C.Incl(out, FieldKey(r, "*")) END; r := r.base END
+	END RecordKeys;
+
+	PROCEDURE LocWalk (m: ModuleInfo; p: C.ProcInfo; e: A.Expr; rootT: T.Type; VAR t: T.Type; VAR rec: T.Record;
+		VAR fld: Str; VAR inHeap, bad: BOOLEAN);
+	(* от корня к листу: t — тип; (rec, fld) — последний вход в кучу (поле записи за указателем); NIL — целиком *)
+		VAR f: T.Field; x: ANYPTR; dr: T.Record; i: INTEGER;
+	BEGIN
+		IF bad THEN RETURN END;
+		WITH e: A.Ident DO t := rootT; rec := NIL; fld := NIL; inHeap := FALSE
+		| e: A.Deref DO
+			LocWalk(m, p, e.base, rootT, t, rec, fld, inHeap, bad); IF bad THEN RETURN END;
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr = NIL) THEN rec := t(T.Pointer).target; fld := NIL; inHeap := TRUE; t := rec
+			ELSIF (t # NIL) & (t IS T.Pointer) THEN rec := t(T.Pointer).target; fld := C.S(T.dataField); inHeap := TRUE; t := t(T.Pointer).arr
+			ELSE bad := TRUE
+			END
+		| e: A.Field DO
+			LocWalk(m, p, e.base, rootT, t, rec, fld, inHeap, bad); IF bad THEN RETURN END;
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr = NIL) THEN t := t(T.Pointer).target; rec := NIL; fld := NIL; inHeap := TRUE END;
+			IF (t = NIL) OR ~(t IS T.Record) THEN bad := TRUE; RETURN END;
+			dr := DeclRec(t(T.Record), e.name^); IF dr = NIL THEN bad := TRUE; RETURN END;
+			IF inHeap & (fld = NIL) THEN rec := dr; fld := e.name END;
+			f := NIL; FOR i := 0 TO dr.fields.len - 1 DO IF dr.fields.Get(i)(T.Field).name^ = e.name^ THEN f := dr.fields.Get(i)(T.Field) END END;
+			IF f = NIL THEN bad := TRUE; RETURN END;
+			t := f.type
+		| e: A.Index DO
+			LocWalk(m, p, e.base, rootT, t, rec, fld, inHeap, bad); IF bad THEN RETURN END;
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr # NIL) THEN
+				rec := t(T.Pointer).target; fld := C.S(T.dataField); inHeap := TRUE; t := t(T.Pointer).arr
+			END;
+			IF (t # NIL) & (t IS T.Array) THEN t := t(T.Array).elem ELSE bad := TRUE END
+		| e: A.TypeGuard DO
+			LocWalk(m, p, e.base, rootT, t, rec, fld, inHeap, bad); IF bad THEN RETURN END;
+			IF m = NIL THEN bad := TRUE; RETURN END;
+			IF p # NIL THEN x := p.types.Get(e.typeName^) ELSE x := m.types.Get(e.typeName^) END;
+			IF (x = NIL) OR ~(x IS T.Type) THEN bad := TRUE ELSE t := x(T.Type) END
+		ELSE bad := TRUE
+		END
+	END LocWalk;
+
+	PROCEDURE HeapLoc* (m: ModuleInfo; p: C.ProcInfo; e: A.Expr; rootT: T.Type; out: Map): BOOLEAN;
+	(* обозначение в куче e (корень типа rootT): ключи полей, которые пишет присваивание e (FieldKey; для объекта
+		целиком — RecordKeys) в out; FALSE — место не определить (вся куча) *)
+		VAR t: T.Type; rec: T.Record; fld: Str; inHeap, bad: BOOLEAN;
+	BEGIN
+		t := NIL; rec := NIL; fld := NIL; inHeap := FALSE; bad := FALSE;
+		LocWalk(m, p, e, rootT, t, rec, fld, inHeap, bad);
+		IF bad OR ~inHeap OR (rec = NIL) THEN RETURN FALSE END;
+		IF fld = NIL THEN RecordKeys(rec, out) ELSE C.Incl(out, FieldKey(rec, fld^)) END;
+		RETURN TRUE
+	END HeapLoc;
+
 	PROCEDURE OnHeap* (m: ModuleInfo; p: C.ProcInfo; e: A.Expr): BOOLEAN;
 		VAR base: T.Type;
 	BEGIN
@@ -1152,7 +1230,7 @@ MODULE ObvSema;
 			вместо рёбер ко всем процедурам (CtlExcel9 — 7176 методов: n² рёбер, анализ не заканчивался) *)
 		VAR own, nodes: A.Names; adr: AdrVis; sysImp: BOOLEAN; direct, edges, varGlobal, modified: Map; directMemory, directHeap, importedNames, escaping: Map;
 			i, j: INTEGER; pname: Str; p: C.ProcInfo; esc: Escapes; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
-			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur, unk, foreign, directForeign: Map; ks: A.Names;
+			sts: A.List; changed: BOOLEAN; memW, heapW, mset, eset, cur, unk, foreign, directForeign, directAll, allW: Map; ks: A.Names;
 
 		PROCEDURE SetAt (mm: Map; n: Str): Map;
 		BEGIN
@@ -1204,6 +1282,43 @@ MODULE ObvSema;
 			RETURN NIL
 		END IndirectType;
 
+		PROCEDURE HeapAll (pn: Str);
+		(* запись в кучу, место которой не сводится к полям: рамка — вся куча *)
+		BEGIN
+			C.Incl(directHeap, pn); C.Incl(directAll, pn)
+		END HeapAll;
+
+		PROCEDURE HeapWrite (pn: Str; target: A.Expr);
+		(* присваивание обозначению в куче: поле записи за указателем (рамка по полям, typestate.md 4.1), иначе вся куча *)
+			VAR root: A.Ident; saved: ObvErrors.Error;
+		BEGIN
+			C.Incl(directHeap, pn); root := RootIdent(target); saved := T.err;
+			IF (root = NIL) OR ~HeapLoc(m, ProcOf(pn), target, VariableType(m, ProcOf(pn), root.name), SetAt(direct, pn)) THEN
+				C.Incl(directAll, pn)
+			END;
+			T.SetErr(saved)
+		END HeapWrite;
+
+		PROCEDURE NoteNew (pn: Str; tgt: A.Expr);
+		(* NEW(p): тег и поля нового объекта (запись p^ и её предки; у POINTER TO ARRAY — носитель) *)
+			VAR t: T.Type; saved: ObvErrors.Error;
+		BEGIN
+			C.Incl(directHeap, pn); saved := T.err; t := DesignatorType(m, ProcOf(pn), tgt); T.SetErr(saved);
+			IF (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).target # NIL) THEN
+				C.Incl(SetAt(direct, pn), C.S("$f:$tag")); RecordKeys(t(T.Pointer).target, SetAt(direct, pn))
+			ELSE C.Incl(directAll, pn)
+			END
+		END NoteNew;
+
+		PROCEDURE FrameFields (pn: Str; fr: Map);
+		(* рамка заглушки: поля кучи (ObvSema.StubFrame) *)
+			VAR q: INTEGER; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+		BEGIN
+			FOR q := 0 TO fr.Slots() - 1 DO
+				IF fr.At(q, k2, v2, x2) & C.IsFieldKey(k2^) THEN C.Incl(directHeap, pn); SetAt(direct, pn).Put(k2^, NIL) END
+			END
+		END FrameFields;
+
 		PROCEDURE NoteWrite (pn: Str; target: A.Expr);
 			VAR root: A.Ident; heap: BOOLEAN;
 		BEGIN
@@ -1213,7 +1328,7 @@ MODULE ObvSema;
 			IF (root # NIL) & importedNames.Has(root.name^) & ~heap & ~C.cpDialect THEN	(* CP: экспорт * — запись разрешена *)
 				T.FailB(C.Msg("imported variable ", root.name, " is read-only"), target.line, target.col); RETURN
 			END;
-			IF heap THEN C.Incl(directHeap, pn) END
+			IF heap THEN HeapWrite(pn, target) END
 		END NoteWrite;
 
 		PROCEDURE NoteSysVarArg (pn: Str; actual: A.Expr): BOOLEAN;
@@ -1224,7 +1339,7 @@ MODULE ObvSema;
 			| 0: RETURN FALSE
 			| 1:
 			| 2: NoteWrite(pn, inner)
-			| 3: C.Incl(directMemory, pn); C.Incl(directHeap, pn)
+			| 3: C.Incl(directMemory, pn); HeapAll(pn)
 			END;
 			RETURN TRUE
 		END NoteSysVarArg;
@@ -1235,7 +1350,7 @@ MODULE ObvSema;
 			VAR q: INTEGER; actual: A.Expr; saved: ObvErrors.Error; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
 		BEGIN
 			SetAt(edges, pn).Put(callback, NIL);	(* все процедуры верхнего уровня — через узел callback *)
-			C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); IF sysImp THEN C.Incl(directMemory, pn) END;
+			C.InclKeys(SetAt(direct, pn), importedNames); HeapAll(pn); IF sysImp THEN C.Incl(directMemory, pn) END;
 			InclWritable(SetAt(direct, pn)); InclAdr(SetAt(direct, pn));	(* экспорт * пишут и другие модули *)
 			FOR q := 0 TO args.len - 1 DO
 				actual := args.Get(q)(A.Expr);
@@ -1319,7 +1434,7 @@ MODULE ObvSema;
 				IF escaping.At(q, k2, v2, x2) & (ProcOf(C.S(k2^)).parent = NIL) THEN SetAt(edges, pn).Put(k2^, NIL) END
 			END;
 			C.InclKeys(SetAt(direct, pn), importedNames);
-			C.Incl(directHeap, pn);
+			HeapAll(pn);
 			IF C.cpDialect THEN	(* как ObvVc.ExecIndirectCall: процедура другого модуля, обратные вызовы, экспорт *, память *)
 				InclWritable(SetAt(direct, pn)); IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn));
 				SetAt(edges, pn).Put(callback, NIL)	(* все процедуры верхнего уровня — через узел callback *)
@@ -1328,7 +1443,7 @@ MODULE ObvSema;
 				formal := pt.params.Get(q)(T.Param); actual := ImplicitDeref(pn, formal, args, q);
 				IF formal.byVar THEN
 					IF RootIdent(actual) = NIL THEN
-						IF CallRooted(actual) THEN C.Incl(directHeap, pn)	(* ObvVc: процедура пропускается с причиной *)
+						IF CallRooted(actual) THEN HeapAll(pn)	(* ObvVc: процедура пропускается с причиной *)
 						ELSIF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col)
 						END;
 						IF ~Ok() THEN RETURN END
@@ -1350,7 +1465,7 @@ MODULE ObvSema;
 						saved := T.err; NoteWrite(pn, actual); T.SetErr(saved)
 					END
 				END;
-				C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn);
+				C.InclKeys(SetAt(direct, pn), importedNames); HeapAll(pn);
 				NoteCallback(pn, callee);
 				RETURN
 			END;
@@ -1364,9 +1479,9 @@ MODULE ObvSema;
 					FOR q := 0 TO importedNames.Slots() - 1 DO
 						IF importedNames.At(q, k2, v2, x2) & callee.frame.Has(k2^) THEN SetAt(direct, pn).Put(k2^, NIL) END
 					END;
-					IF callee.frame.Has("$heap") THEN C.Incl(directHeap, pn) END;
+					IF callee.frame.Has("$heap") THEN HeapAll(pn) END; FrameFields(pn, callee.frame);
 					IF callee.frame.Has("$memory") & sysImp THEN C.Incl(directMemory, pn) END
-				ELSE C.InclKeys(SetAt(direct, pn), importedNames); C.Incl(directHeap, pn); NoteCallback(pn, callee)
+				ELSE C.InclKeys(SetAt(direct, pn), importedNames); HeapAll(pn); NoteCallback(pn, callee)
 				END
 			ELSE C.Incl(SetAt(edges, pn), callee.name)
 			END;
@@ -1384,11 +1499,11 @@ MODULE ObvSema;
 				IF formal.byVar & (RootIdent(actual) = NIL) & (callee.isImported OR (SysVarArg(actual, inner) >= 2)
 					OR (SysVarArg(actual, inner) = 1) & NilVarOk(callee)) THEN
 					(* своя процедура: VAL(T, d)/THISRECORD — временная переменная, ObvVc.SysTemps (ADR 0012 п. 41) *)
-					IF CallRooted(actual) THEN C.Incl(directHeap, pn)	(* ObvVc: процедура пропускается с причиной *)
+					IF CallRooted(actual) THEN HeapAll(pn)	(* ObvVc: процедура пропускается с причиной *)
 					ELSIF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col)
 					END;
 					IF ~Ok() THEN RETURN END
-				ELSIF formal.byVar & (RootIdent(actual) = NIL) & CallRooted(actual) THEN C.Incl(directHeap, pn)
+				ELSIF formal.byVar & (RootIdent(actual) = NIL) & CallRooted(actual) THEN HeapAll(pn)
 				ELSIF formal.byVar THEN
 					root := RootIdent(actual);
 					IF root = NIL THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col); RETURN END;
@@ -1397,7 +1512,7 @@ MODULE ObvSema;
 					IF importedNames.Has(root.name^) & ~heap & ~C.cpDialect THEN
 						T.FailB(C.Msg("imported variable ", root.name, " is read-only"), actual.line, actual.col); RETURN
 					END;
-					IF heap THEN C.Incl(directHeap, pn) END
+					IF heap THEN HeapWrite(pn, actual) END
 				ELSIF C.cpDialect & callee.isImported & (formal.type IS T.Pointer) & (formal.type(T.Pointer).arr # NIL) THEN
 					(* массив на месте POINTER TO ARRAY (неявный адрес, привязки C): вызываемая может писать в него *)
 					at := ArgType(pn, actual);
@@ -1490,7 +1605,7 @@ MODULE ObvSema;
 								NoteWrite(pn, tgt); IF ~Ok() THEN RETURN END
 							END
 						END;
-						IF name^ = "NEW" THEN C.Incl(directHeap, pn) END;
+						IF name^ = "NEW" THEN NoteNew(pn, s.args.Get(0)(A.Expr)) END;
 						FOR r := 0 TO s.args.len - 1 DO VisitExpression(pn, s.args.Get(r)(A.Expr)) END
 					ELSIF (s.callee IS A.Ident) & m.invariantProcs.Has(s.callee(A.Ident).name^) THEN
 						IF s.args.len # 1 THEN
@@ -1572,7 +1687,7 @@ MODULE ObvSema;
 		FOR i := 0 TO own.len - 1 DO
 			IF ProcOf(own.Get(i)).parent = NIL THEN SetAt(edges, C.S(callback)).Put(own.Get(i)^, NIL) END
 		END;
-		directMemory := C.NewSet(); directHeap := C.NewSet(); directForeign := C.NewSet();
+		directMemory := C.NewSet(); directHeap := C.NewSet(); directForeign := C.NewSet(); directAll := C.NewSet();
 		importedNames := C.NewSet(); C.InclKeys(importedNames, m.importedVars);
 		escaping := C.NewSet();
 		NEW(esc); esc.m := m; esc.out := escaping;
@@ -1625,15 +1740,21 @@ MODULE ObvSema;
 				END
 			END
 		UNTIL ~changed;
-		memW := Closure(directMemory); heapW := Closure(directHeap);
+		memW := Closure(directMemory); heapW := Closure(directHeap); allW := Closure(directAll);
 		unk := C.NewSet();	(* процедуры с ребром к узлу callback и их вызывающие — рамка modifies такого не выражает *)
 		FOR i := 0 TO own.len - 1 DO IF SetAt(edges, own.Get(i)).Has(callback) THEN C.Incl(unk, own.Get(i)) END END;
 		unk := Closure(unk);
 		C.InclKeys(directForeign, unk); foreign := Closure(directForeign);
 		FOR i := 0 TO own.len - 1 DO
 			p := ProcOf(own.Get(i)); p.foreignCalls := foreign.Has(own.Get(i)^);
-			p.modified := SetAt(modified, own.Get(i));
+			p.modified := C.NewSet(); p.heapFields := C.NewSet(); cur := SetAt(modified, own.Get(i));
+			FOR j := 0 TO cur.Slots() - 1 DO
+				IF cur.At(j, key, v, x) THEN
+					IF C.IsFieldKey(key^) THEN p.heapFields.Put(key^, NIL) ELSE p.modified.Put(key^, NIL) END
+				END
+			END;
 			p.writesMemory := memW.Has(own.Get(i)^); p.writesHeap := heapW.Has(own.Get(i)^);
+			p.heapAll := allW.Has(own.Get(i)^);
 			p.callsUnknown := unk.Has(own.Get(i)^)
 		END
 	END ComputeEffects;
@@ -1659,6 +1780,13 @@ MODULE ObvSema;
 		RETURN alias
 	END Real;
 
+	PROCEDURE ParamType (params: A.List; name: Str): T.Type;
+		VAR k: INTEGER;
+	BEGIN
+		FOR k := 0 TO params.len - 1 DO IF params.Get(k)(T.Param).name^ = name^ THEN RETURN params.Get(k)(T.Param).type END END;
+		RETURN NIL
+	END ParamType;
+
 	PROCEDURE StubFrame (alias: Str; vars: Map; params: A.List; items: A.List): Map;
 	(* modifies: заглушки -> рамка в именах клиента: переменная заглушки v -> alias.v (через указатель — и куча),
 		обозначение через ^ / селектор чужой переменной / параметр -> "$heap", HEAP, MEMORY; голое имя закрытой
@@ -1682,10 +1810,11 @@ MODULE ObvSema;
 				isPar := FALSE; FOR k := 0 TO params.len - 1 DO IF params.Get(k)(T.Param).name^ = name^ THEN isPar := TRUE END END;
 				IF ~sel & ~deref & (name^ = "HEAP") & (x = NIL) THEN fr.Put("$heap", NIL)
 				ELSIF ~sel & ~deref & (name^ = "MEMORY") & (x = NIL) THEN fr.Put("$memory", NIL)
-				ELSIF isPar THEN
-					IF sel OR deref THEN fr.Put("$heap", NIL) END	(* VAR-параметр сам по себе — всегда в рамке *)
+				ELSIF isPar THEN	(* VAR-параметр сам по себе — всегда в рамке; поле за указателем — рамка по полю *)
+					IF (sel OR deref) & ~HeapLoc(NIL, NIL, e, ParamType(params, name), fr) THEN fr.Put("$heap", NIL) END
 				ELSIF x # NIL THEN
-					IF deref OR sel & (x(C.VarInfo).type IS T.Pointer) THEN fr.Put("$heap", NIL)
+					IF deref OR sel & (x(C.VarInfo).type IS T.Pointer) THEN
+						IF ~HeapLoc(NIL, NIL, e, x(C.VarInfo).type, fr) THEN fr.Put("$heap", NIL) END
 					ELSE fr.Put(C.Cat3(alias^, ".", name^)^, NIL)
 					END
 				ELSIF sel OR deref THEN fr.Put("$heap", NIL)
@@ -1715,7 +1844,8 @@ MODULE ObvSema;
 					IF p.params.Get(k)(T.Param).name^ = name^ THEN isPar := TRUE; byVar := p.params.Get(k)(T.Param).byVar END
 				END;
 				heap := OnHeap(m, p, e); IF ~Ok() THEN RETURN fr END;
-				IF heap THEN fr.Put("$heap", NIL)
+				IF heap THEN	(* поле записи за указателем — рамка по полю (TASK.md 16.6), иначе вся куча *)
+					IF ~HeapLoc(m, p, e, VariableType(m, p, name), fr) THEN fr.Put("$heap", NIL) END
 				ELSIF isPar & byVar THEN (* VAR-параметр: всегда в рамке *)
 				ELSIF ~isPar & ~p.locals.Has(name^) & (m.globals.Has(name^) OR m.importedVars.Has(name^)) THEN fr.Put(name^, NIL)
 				ELSE
@@ -1726,6 +1856,22 @@ MODULE ObvSema;
 		END;
 		RETURN fr
 	END OwnFrame;
+
+	PROCEDURE ImportGhosts (stub: ObvStubs.StubModule);
+	(* (*@ ghost field T.f *) заглушки: ключ поля кучи (запись T или цель указателя T, где объявлено f) в impGhosts *)
+		VAR i, k: INTEGER; g, tn, fn: Str; x: ANYPTR; r, d: T.Record;
+	BEGIN
+		IF stub.ghosts = NIL THEN RETURN END;
+		FOR i := 0 TO stub.ghosts.len - 1 DO
+			g := stub.ghosts.Get(i); k := 0; WHILE (g[k] # 0X) & (g[k] # ".") DO INC(k) END;
+			IF g[k] = "." THEN
+				tn := ObvStr.Sub(g^, 0, k); fn := ObvStr.Sub(g^, k + 1, ObvStr.Len(g^) - k - 1);
+				x := stub.types.Get(tn^); r := NIL;
+				IF (x # NIL) & (x IS T.Pointer) THEN r := x(T.Pointer).target ELSIF (x # NIL) & (x IS T.Record) THEN r := x(T.Record) END;
+				IF r # NIL THEN d := DeclRec(r, fn^); IF d # NIL THEN impGhosts.Put(FieldKey(d, fn^)^, T.Box(fn)) END END
+			END
+		END
+	END ImportGhosts;
 
 	PROCEDURE CarryImportInvariant (alias, real: Str; stub: ObvStubs.StubModule; j: INTEGER; notes: A.List);
 	(* (*@ exported invariant: P *) заглушки real (formal-module.md, раздел 18): имена переменных и констант модуля
@@ -1824,6 +1970,7 @@ MODULE ObvSema;
 							IF stub.methods.Has(key^) THEN impMethods.Put(qn^, stub.methods.Get(key^)) END
 						END
 					END;
+					ImportGhosts(stub);
 					FOR j := 0 TO stub.invariants.len - 1 DO CarryImportInvariant(alias, real, stub, j, notes) END;
 					IF ~Ok() THEN RETURN END;
 					FOR j := 0 TO stub.dropped.Slots() - 1 DO
@@ -2536,7 +2683,7 @@ MODULE ObvSema;
 		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
 		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
 		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
-		impInvs := A.NewList(); impTrusted := A.NewNames();
+		impInvs := A.NewList(); impTrusted := A.NewNames(); impGhosts := ObvMap.New();
 		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
 		kept := A.NewList();
 		FOR i := 0 TO m.annotations.len - 1 DO
@@ -2705,7 +2852,7 @@ MODULE ObvSema;
 		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars; info.lemmas := lemmas;
 		info.opaqueImports := opaque; info.unsupported := ObvMap.New(); info.importedRecords := records;
 		info.stubNotes := notes; info.moduleInvariants := A.NewList(); info.globalInvariants := A.NewList();
-		info.trustedInvariants := A.NewList(); info.exportedInvs := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted;
+		info.trustedInvariants := A.NewList(); info.exportedInvs := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted; info.stubGhosts := impGhosts;
 		info.objectInvariants := A.NewList();
 		TypeInvariants(m, types, constants, globals, procs, spec, system, info.typeInvariants, info.invariantProcs);
 		IF ~Ok() THEN RETURN END;

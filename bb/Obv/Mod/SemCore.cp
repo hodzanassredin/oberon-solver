@@ -7,6 +7,7 @@ MODULE ObvSemCore;
 	IMPORT Strings, ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, ObvScopes, ObvO7Parse;
 
 	CONST
+		fieldFramePrefix* = "$f:";	(** ключ рамки кучи по полю (ObvSema.FieldKey): "$f:" + запись + "." + поле | "*"; "$f:$tag" — тег (NEW) *)
 		reserved = " INTEGER BOOLEAN CHAR ADDRESS BYTE LEN ASSERT SET REAL ";
 		builtinFunctions = " ABS ODD LSL ASR ROR ORD CHR LEN FLOOR FLT ";
 		builtinProcedures = " INC DEC INCL EXCL NEW PACK UNPK ";
@@ -45,7 +46,10 @@ MODULE ObvSemCore;
 			dynSpec*: BOOLEAN;	(** CP: спецификация динамически связанного метода (T_M_Contract): тела нет, вызов — по
 				контракту с рамкой непривязанного метода (вся куча, свои и импортные глобальные) *)
 			refines*: Str;	(** CP: переопределение метода — имя спецификации, которую оно уточняет (NIL — нет) *)
-			frame*: Map;	(** заявленная рамка (modifies): имена глобалов (импортные — M.x), "$heap", "$memory"; NIL — не заявлена *)
+			frame*: Map;	(** заявленная рамка (modifies): имена глобалов (импортные — M.x), "$heap", "$memory", поля кучи
+				(fieldFramePrefix); NIL — не заявлена *)
+			heapAll*: BOOLEAN;	(** writesHeap и место записи не сводится к полям (вызов чужого кода, p^ := ..., SYSTEM) *)
+			heapFields*: Map;	(** writesHeap & ~heapAll: ключи полей кучи (fieldFramePrefix), которые пишет процедура (транзитивно) *)
 			bodyOnly*: BOOLEAN;	(** зовёт только тело модуля (не экспортирована, не уходит значением, не метод): инвариант модуля
 				на входе не предполагается и перед вызовом из тела не проверяется (formal-module.md, раздел 17) *)
 			callsUnknown*: BOOLEAN;	(** транзитивно зовёт чужой код (процедурная переменная, метод, импорт без рамки и контракта) *)
@@ -166,6 +170,11 @@ MODULE ObvSemCore;
 	BEGIN
 		RETURN (name # "") & InWords(specReserved, name)
 	END SpecReserved;
+
+	PROCEDURE IsFieldKey* (IN k: ARRAY OF CHAR): BOOLEAN;
+	BEGIN
+		RETURN (k[0] = "$") & (k[1] = "f") & (k[2] = ":")
+	END IsFieldKey;
 
 	PROCEDURE IsBuiltinFunction* (IN name: ARRAY OF CHAR; procs: Map): BOOLEAN;
 	BEGIN

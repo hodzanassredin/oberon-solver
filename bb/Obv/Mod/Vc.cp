@@ -1873,6 +1873,138 @@ MODULE ObvVc;
 		END
 	END HavocHeap;
 
+	PROCEDURE KeyHits (IN key, fk: ARRAY OF CHAR): BOOLEAN;
+	(* карта кучи key ("$heap:" + запись + "#" + id + "." + путь листа) попадает под ключ рамки поля fk
+		("$f:" + запись + "." + поле | "*", ObvSema.FieldKey): та же запись (по имени — совпадение имён только
+		расширяет рамку) и путь листа начинается полем *)
+		VAR i, j, n, kl: INTEGER;
+	BEGIN
+		n := ObvStr.Len(heapPrefix); kl := ObvStr.Len(key);
+		i := n; j := 3;	(* fk: после "$f:" *)
+		WHILE (i < kl) & (key[i] # "#") & (fk[j] # 0X) & (key[i] = fk[j]) DO INC(i); INC(j) END;
+		IF (i >= kl) OR (key[i] # "#") OR (fk[j] # ".") THEN RETURN FALSE END;
+		INC(i); WHILE (i < kl) & (key[i] >= "0") & (key[i] <= "9") DO INC(i) END;
+		IF (i >= kl) OR (key[i] # ".") THEN RETURN FALSE END;
+		INC(i); INC(j);
+		IF (fk[j] = "*") & (fk[j + 1] = 0X) THEN RETURN TRUE END;
+		WHILE (i < kl) & (fk[j] # 0X) & (key[i] = fk[j]) DO INC(i); INC(j) END;
+		RETURN (fk[j] = 0X) & ((i = kl) OR (key[i] = "."))
+	END KeyHits;
+
+	PROCEDURE FieldsHit (IN key: ARRAY OF CHAR; fields: Map): BOOLEAN;
+		VAR q: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT;
+	BEGIN
+		FOR q := 0 TO fields.Slots() - 1 DO
+			IF fields.At(q, k, x, n) & C.IsFieldKey(k^) & KeyHits(key, k^) THEN RETURN TRUE END
+		END;
+		RETURN FALSE
+	END FieldsHit;
+
+	PROCEDURE (v: Verifier) HavocFields (env: Map; IN hint: ARRAY OF CHAR; fields: Map), NEW;
+	(* рамка по полям (TASK.md 16.6): хавок только карт полей из fields и тега ("$f:$tag") *)
+		VAR i: INTEGER; key: Str; old: HeapVal;
+	BEGIN
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(i);
+			IF env.Has(key^) & FieldsHit(key^, fields) THEN
+				old := HeapMap(env, key);
+				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
+			END
+		END;
+		IF fields.Has("$f:$tag") & env.Has(tagVar) THEN
+			old := Get(env, tagVar)(HeapVal);
+			env.Put(tagVar, NewHeap(v.b.Declare(Cat(hint, "_tag", "", "", "")^, old.sort^), old.sort))
+		END
+	END HavocFields;
+
+	PROCEDURE NamesField (e: A.Expr; IN name: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.Field DO RETURN (e.name^ = name) OR NamesField(e.base, name)
+		| e: A.Index DO RETURN NamesField(e.base, name) OR NamesField(e.index, name)
+		| e: A.Deref DO RETURN NamesField(e.base, name)
+		| e: A.TypeGuard DO RETURN NamesField(e.base, name)
+		| e: A.CallExpr DO
+			IF NamesField(e.callee, name) THEN RETURN TRUE END;
+			FOR i := 0 TO e.args.len - 1 DO IF NamesField(e.args.Get(i)(A.Expr), name) THEN RETURN TRUE END END;
+			RETURN FALSE
+		| e: A.BinOp DO RETURN NamesField(e.left, name) OR NamesField(e.right, name)
+		| e: A.UnOp DO RETURN NamesField(e.operand, name)
+		| e: A.OldExpr DO RETURN NamesField(e.inner, name)
+		| e: A.QuantExpr DO RETURN NamesField(e.domain, name) OR NamesField(e.body, name)
+		ELSE RETURN FALSE
+		END
+	END NamesField;
+
+	PROCEDURE ListNamesField (l: A.List; IN name: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF l = NIL THEN RETURN FALSE END;
+		FOR i := 0 TO l.len - 1 DO IF (l.Get(i) IS A.Expr) & NamesField(l.Get(i)(A.Expr), name) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END ListNamesField;
+
+	PROCEDURE (v: Verifier) GhostSpared (IN key: ARRAY OF CHAR; callee: C.ProcInfo): BOOLEAN, NEW;
+	(* карта key — призрачное поле заглушки ((*@ ghost field T.f *), TASK.md 16.6), а вызываемый чужой код (callee;
+		NIL — процедурное значение, метод без контракта) его не называет в контракте: поле не меняется *)
+		VAR q: INTEGER; k: ObvMap.Key; x: ANYPTR; n: LONGINT; fname: Str;
+	BEGIN
+		IF (v.m.stubGhosts = NIL) OR (v.m.stubGhosts.Count() = 0) THEN RETURN FALSE END;
+		fname := NIL;
+		FOR q := 0 TO v.m.stubGhosts.Slots() - 1 DO
+			IF v.m.stubGhosts.At(q, k, x, n) & KeyHits(key, k^) THEN fname := x(T.Name).s END
+		END;
+		IF fname = NIL THEN RETURN FALSE END;
+		IF (callee = NIL) OR (callee.contract = NIL) THEN RETURN TRUE END;
+		RETURN ~ListNamesField(callee.contract.requires, fname^) & ~ListNamesField(callee.contract.ensures, fname^)
+			& ~ListNamesField(callee.contract.modifies, fname^)
+	END GhostSpared;
+
+	PROCEDURE (v: Verifier) HavocForeign (env: Map; IN hint: ARRAY OF CHAR; importedOnly: BOOLEAN; callee: C.ProcInfo), NEW;
+	(* HavocHeap после вызова чужого кода: призрачные поля заглушек, которых он не называет, целы (GhostSpared) *)
+		VAR i: INTEGER; key: Str; old: HeapVal;
+	BEGIN
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(i);
+			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) & ~v.GhostSpared(key^, callee) THEN
+				old := HeapMap(env, key);
+				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
+			END
+		END;
+		IF ~importedOnly & env.Has(tagVar) THEN
+			old := Get(env, tagVar)(HeapVal);
+			env.Put(tagVar, NewHeap(v.b.Declare(Cat(hint, "_tag", "", "", "")^, old.sort^), old.sort))
+		END
+	END HavocForeign;
+
+	PROCEDURE (v: Verifier) AddHeapForeign (out: Map; importedOnly: BOOLEAN; callee: C.ProcInfo), NEW;
+		VAR i: INTEGER; key: Str;
+	BEGIN
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(i);
+			IF (~importedOnly OR layout.imported.Has(key^)) & ~v.GhostSpared(key^, callee) THEN out.Put(key^, NIL) END
+		END;
+		IF ~importedOnly & layout.hasHeap THEN out.Put(tagVar, NIL) END
+	END AddHeapForeign;
+
+	PROCEDURE (v: Verifier) HavocCalleeHeap (env: Map; IN hint: ARRAY OF CHAR; callee: C.ProcInfo), NEW;
+	(* куча после вызова своей процедуры: её вычисленная рамка по полям, если место всех записей известно *)
+	BEGIN
+		IF callee.heapAll OR (callee.heapFields = NIL) THEN v.HavocHeap(env, hint, FALSE)
+		ELSE v.HavocFields(env, hint, callee.heapFields)
+		END
+	END HavocCalleeHeap;
+
+	PROCEDURE AddFields (out: Map; fields: Map);
+		VAR i: INTEGER; key: Str;
+	BEGIN
+		FOR i := 0 TO layout.keyList.len - 1 DO
+			key := layout.keyList.Get(i); IF FieldsHit(key^, fields) THEN out.Put(key^, NIL) END
+		END;
+		IF fields.Has("$f:$tag") & layout.hasHeap THEN out.Put(tagVar, NIL) END
+	END AddFields;
+
 	PROCEDURE (v: Verifier) NilPointerLeaves (env: Map; decl: T.Record; path: Str; t: T.Type; addr: Str), NEW;
 		VAR fl: A.List; i: INTEGER; f: T.Field; key, fresh, inner: Str; hm: HeapVal; b: Builder;
 	BEGIN
@@ -2856,7 +2988,7 @@ MODULE ObvVc;
 			name := iv.Get(i);
 			IF env.Has(name^) THEN env.Put(name^, v.Havoc(Get(env, name^), v.Hint(name^, "_post_ind")^)) END
 		END;
-		v.HavocHeap(env, Cat(v.p.name^, "_post_ind", "", "", "")^, FALSE);
+		v.HavocForeign(env, Cat(v.p.name^, "_post_ind", "", "", "")^, FALSE, NIL);
 		IF memory & env.Has(memoryVar) THEN env.Put(memoryVar, v.Havoc(Get(env, memoryVar), v.Hint("memory", "_post_ind")^)) END;
 		IF cpDialect THEN v.HavocMemory(env, "_post_ind") END;
 		FOR i := 0 TO names.len - 1 DO
@@ -4800,18 +4932,18 @@ MODULE ObvVc;
 		hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END
 	END AddHeap;
 
-	PROCEDURE ImportFrame (callee: C.ProcInfo; out: Map);
-	(* куча, которую трогает вызов импорта: без контракта — вся (обратный вызов модуля), со контрактом заглушки — только
-		карты импортных типов, как HavocImportedState (ADR 0012 п. 52: рамка цикла с CasHash.Equal) *)
-		VAR i: INTEGER; key: Str; hk: Names;
+	PROCEDURE (v: Verifier) AddCalleeHeap (out: Map; callee: C.ProcInfo), NEW;
 	BEGIN
-		IF cpDialect & ~callee.opaque & (callee.contract # NIL)
-			& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)) THEN
-			FOR i := 0 TO layout.keyList.len - 1 DO
-				key := layout.keyList.Get(i); IF layout.imported.Has(key^) THEN out.Put(key^, NIL) END
-			END
-		ELSE hk := HeapKeys(); FOR i := 0 TO hk.len - 1 DO out.Put(hk.Get(i)^, NIL) END
-		END
+		IF callee.heapAll OR (callee.heapFields = NIL) THEN v.AddHeap(out) ELSE AddFields(out, callee.heapFields) END
+	END AddCalleeHeap;
+
+	PROCEDURE (v: Verifier) ImportFrame (callee: C.ProcInfo; out: Map), NEW;
+	(* куча, которую трогает вызов импорта: без контракта — вся (обратный вызов модуля), со контрактом заглушки — только
+		карты импортных типов, как HavocImportedState (ADR 0012 п. 52: рамка цикла с CasHash.Equal); призрачные поля
+		заглушек, которых вызываемая не называет, — нет (GhostSpared) *)
+	BEGIN
+		v.AddHeapForeign(out, cpDialect & ~callee.opaque & (callee.contract # NIL)
+			& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)), callee)
 	END ImportFrame;
 
 	PROCEDURE (v: Verifier) FrameEffects (callee: C.ProcInfo; out: Map), NEW;
@@ -4821,14 +4953,13 @@ MODULE ObvVc;
 	BEGIN
 		n := C.Keys(callee.frame);
 		FOR i := 0 TO n.len - 1 DO
-			IF n.Get(i)^ = "$heap" THEN
-				FOR j := 0 TO layout.keyList.len - 1 DO
-					key := layout.keyList.Get(j); IF layout.imported.Has(key^) THEN out.Put(key^, NIL) END
-				END
+			IF n.Get(i)^ = "$heap" THEN v.AddHeapForeign(out, TRUE, callee)
 			ELSIF n.Get(i)^ = memoryVar THEN v.AddMemory(out)
+			ELSIF C.IsFieldKey(n.Get(i)^) THEN	(* поле кучи: AddFields ниже *)
 			ELSE out.Put(n.Get(i)^, NIL)
 			END
-		END
+		END;
+		AddFields(out, callee.frame)
 	END FrameEffects;
 
 	PROCEDURE SystemName (callee: A.Expr): Str;
@@ -4854,7 +4985,7 @@ MODULE ObvVc;
 		pt := t(T.Proc);
 		v.EscapingEffects(out, mem);
 		C.InclKeys(out, v.m.importedVars);
-		v.AddHeap(out);
+		v.AddHeapForeign(out, FALSE, NIL);
 		IF mem THEN out.Put(memoryVar, NIL) END;
 		IF cpDialect THEN v.AddMemory(out) END;
 		FOR i := 0 TO MIN(pt.params.len, args.len) - 1 DO
@@ -4868,11 +4999,11 @@ MODULE ObvVc;
 	BEGIN
 		IF callee.isImported THEN
 			IF (callee.frame # NIL) & ~callee.dynSpec THEN v.FrameEffects(callee, out)
-			ELSE C.InclKeys(out, v.m.importedVars); ImportFrame(callee, out)
+			ELSE C.InclKeys(out, v.m.importedVars); v.ImportFrame(callee, out)
 			END;
 			IF ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & ~(callee.noCallback & ~callee.dynSpec) & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
-				C.InclKeys(out, v.m.globals); v.AddMemory(out); IF callee.dynSpec THEN v.AddHeap(out) END	(* обратный вызов модуля и память, ср. HavocImportedState *)
+				C.InclKeys(out, v.m.globals); v.AddMemory(out); IF callee.dynSpec THEN v.AddHeapForeign(out, FALSE, callee) END	(* обратный вызов модуля и память, ср. HavocImportedState *)
 			END;
 			IF callee.opaque THEN
 				FOR i := 0 TO args.len - 1 DO
@@ -4883,7 +5014,7 @@ MODULE ObvVc;
 		END;
 		C.InclKeys(out, callee.modified);
 		IF callee.writesMemory THEN out.Put(memoryVar, NIL) END;
-		IF callee.writesHeap THEN v.AddHeap(out) END;
+		IF callee.writesHeap THEN v.AddCalleeHeap(out, callee) END;
 		FOR i := 0 TO MIN(callee.params.len, args.len) - 1 DO
 			IF callee.params.Get(i)(T.Param).byVar THEN v.WriteName(args.Get(i)(A.Expr), out) END
 		END
@@ -5297,7 +5428,7 @@ MODULE ObvVc;
 			IF ~((e.callee IS A.Ident) & mv.v.m.procs.Has(e.callee(A.Ident).name^)) THEN
 				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN
 				ELSIF cpDialect & (e.callee IS A.Field) THEN	(* метод без привязки: MethodInExpr *)
-					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddHeap(mv.out); mv.v.AddMemory(mv.out);
+					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddHeapForeign(mv.out, FALSE, NIL); mv.v.AddMemory(mv.out);
 					IF Sm.RootIdent(e.callee(A.Field).base) # NIL THEN mv.v.WriteName(e.callee(A.Field).base, mv.out) END;
 					FOR i := 0 TO e.args.len - 1 DO
 						IF Sm.RootIdent(e.args.Get(i)(A.Expr)) # NIL THEN mv.v.WriteName(e.args.Get(i)(A.Expr), mv.out) END
@@ -5309,15 +5440,15 @@ MODULE ObvVc;
 			IF x # NIL THEN
 				callee := x(C.ProcInfo);
 				IF callee.isImported & (callee.frame # NIL) & ~callee.dynSpec THEN mv.v.FrameEffects(callee, mv.out)
-				ELSIF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); ImportFrame(callee, mv.out)
+				ELSIF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.ImportFrame(callee, mv.out)
 				END;
 				IF callee.isImported & ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
-					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out); IF callee.dynSpec THEN mv.v.AddHeap(mv.out) END
+					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out); IF callee.dynSpec THEN mv.v.AddHeapForeign(mv.out, FALSE, callee) END
 				END;
 				C.InclKeys(mv.out, callee.modified);
 				IF callee.writesMemory THEN mv.out.Put(memoryVar, NIL) END;
-				IF callee.writesHeap THEN mv.v.AddHeap(mv.out) END;
+				IF callee.writesHeap THEN mv.v.AddCalleeHeap(mv.out, callee) END;
 				FOR i := 0 TO MIN(callee.params.len, e.args.len) - 1 DO
 					IF callee.params.Get(i)(T.Param).byVar THEN mv.v.WriteName(e.args.Get(i)(A.Expr), mv.out) END
 				END
@@ -5348,7 +5479,7 @@ MODULE ObvVc;
 					callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
 					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out) END
 				ELSIF cpDialect & (s.callee IS A.Field) THEN	(* метод без привязки: HavocMethodCall *)
-					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals); v.AddHeap(out); v.AddMemory(out);
+					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals); v.AddHeapForeign(out, FALSE, NIL); v.AddMemory(out);
 					IF Sm.RootIdent(s.callee(A.Field).base) # NIL THEN v.WriteName(s.callee(A.Field).base, out) END;
 					FOR j := 0 TO s.args.len - 1 DO
 						IF Sm.RootIdent(s.args.Get(j)(A.Expr)) # NIL THEN v.WriteName(s.args.Get(j)(A.Expr), out) END
@@ -5789,7 +5920,8 @@ MODULE ObvVc;
 				x := env.Get(n.Get(i)^);
 				IF (x # NIL) & (x IS Value) & v.m.importedVars.Has(n.Get(i)^) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 			END;
-			IF callee.frame.Has("$heap") THEN v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE) END;
+			IF callee.frame.Has("$heap") THEN v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE, callee) END;
+			v.HavocFields(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, callee.frame);	(* поля кучи из modifies заглушки *)
 			IF callee.frame.Has(memoryVar) THEN v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^) END;
 			RETURN
 		END;
@@ -5800,7 +5932,7 @@ MODULE ObvVc;
 		END;
 		IF cpDialect & ~callee.dynSpec & callee.noCallback & (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 			(* nocallback (раздел 17): обратно не зовёт — свои глобальные целы; куча и память — как у вызова без контракта *)
-			v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE);
+			v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE, callee);
 			v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^)
 		ELSIF cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 			(* CP: импортный код без контракта может звать обратно этот модуль (методы, крючки, процедурные
@@ -5810,9 +5942,9 @@ MODULE ObvVc;
 				x := env.Get(n.Get(i)^);
 				IF (x # NIL) & (x IS Value) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 			END;
-			v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE);
+			v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE, callee);
 			v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^)	(* буфер через SYSTEM.ADR (п. 39) *)
-		ELSE v.HavocHeap(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE)
+		ELSE v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE, callee)
 		END
 	END HavocImportedState;
 
@@ -6212,7 +6344,7 @@ MODULE ObvVc;
 			x := st.env.Get(n.Get(i)^);
 			IF (x # NIL) & (x IS Value) THEN st.env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
 		END;
-		v.HavocHeap(st.env, hint^, FALSE); v.HavocMemory(st.env, "_post_method");
+		v.HavocForeign(st.env, hint^, FALSE, NIL); v.HavocMemory(st.env, "_post_method");
 		st.asm.Add(v.b.NewAbstraction(Cat("call of method ", callee(A.Field).name^, " (dynamic dispatch: body unknown)", "", "")^));
 		v.HavocEnd(st.asm, hs, hm, ha, ObvIvl.hMethod, callee(A.Field).name, line, col);
 		IF inv THEN	(* приёмник-указатель передан значением: переменную-приёмник чужой код не меняет *)
@@ -6301,7 +6433,7 @@ MODULE ObvVc;
 				st.env.Put(name^, v.Fresh(x(C.VarInfo).type, v.Hint(name^, b.Done()^)^, NIL, NIL))
 			END
 		END;
-		IF callee.writesHeap THEN v.HavocHeap(st.env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE) END;
+		IF callee.writesHeap THEN v.HavocCalleeHeap(st.env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, callee) END;
 		IF callee.writesMemory THEN
 			x := st.env.Get(memoryVar);
 			IF (x = NIL) OR ~(x IS MemVal) THEN Fail("SYSTEM memory is not available in this verification context", line, col); RETURN END;
@@ -7916,7 +8048,7 @@ MODULE ObvVc;
 				st.env.Put(name^, v.Havoc(x(Value), Cat(v.p.name^, "_", name^, "_post_", callee.name^)^))
 			END
 		END;
-		IF callee.writesHeap THEN v.HavocHeap(st.env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, FALSE) END;
+		IF callee.writesHeap THEN v.HavocCalleeHeap(st.env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, callee) END;
 		IF callee.writesMemory THEN
 			x := st.env.Get(memoryVar);
 			IF x # NIL THEN st.env.Put(memoryVar, v.FreshLike(x(Value), Cat(v.p.name^, "_memory_post_", callee.name^, "", "")^)) END
@@ -8368,7 +8500,7 @@ MODULE ObvVc;
 		FOR i := 0 TO g.len - 1 DO
 			IF post.Has(g.Get(i)^) THEN post.Put(g.Get(i)^, v.Havoc(Get(post, g.Get(i)^), Cat(tag^, "_", g.Get(i)^, "", "")^)) END
 		END;
-		IF p.writesHeap THEN v.HavocHeap(post, tag^, FALSE) END;
+		IF p.writesHeap THEN v.HavocCalleeHeap(post, tag^, p) END;
 		IF (p.writesMemory OR cpDialect) & post.Has(memoryVar) THEN post.Put(memoryVar, v.Havoc(Get(post, memoryVar), v.Hint("memory", "_ovr")^)) END;
 		FOR i := 0 TO p.params.len - 1 DO
 			prm := p.params.Get(i)(T.Param);
@@ -8399,10 +8531,18 @@ MODULE ObvVc;
 		END
 	END EmitOverride;
 
+	PROCEDURE RecordWide (k: Str): Str;
+	(* "$f:R.f" -> "$f:R.*" *)
+		VAR i: INTEGER;
+	BEGIN
+		i := ObvStr.Len(k^) - 1; WHILE (i > 3) & (k[i] # ".") DO DEC(i) END;
+		RETURN Cat(ObvStr.Sub(k^, 0, i + 1)^, "*", "", "", "")
+	END RecordWide;
+
 	PROCEDURE (v: Verifier) CheckFrame, NEW;
 	(* modifies: заявленная рамка должна покрывать вычисленную (ObvSema.ComputeEffects: глобалы, куча, память);
 		вызов чужого кода (обратный вызов может менять что угодно у клиента) рамкой не выражается. Иначе — FAIL. *)
-		VAR n: Names; i: INTEGER; fr: Map;
+		VAR n: Names; i: INTEGER; fr: Map; fields: BOOLEAN; k: Str;
 		PROCEDURE Miss (IN what: ARRAY OF CHAR);
 		BEGIN
 			v.AddObligation(v.p.line, v.p.col, A.NewNames(), New("false"), Cat("modifies clause covers ", what, "", "", ""))
@@ -8413,7 +8553,18 @@ MODULE ObvVc;
 		FOR i := 0 TO n.len - 1 DO
 			IF (v.m.globals.Has(n.Get(i)^) OR v.m.importedVars.Has(n.Get(i)^)) & ~fr.Has(n.Get(i)^) THEN Miss(n.Get(i)^) END
 		END;
-		IF v.p.writesHeap & ~fr.Has("$heap") THEN Miss("HEAP") END;
+		IF v.p.writesHeap & ~fr.Has("$heap") THEN
+			n := C.SortedKeys(fr); fields := FALSE;
+			FOR i := 0 TO n.len - 1 DO IF C.IsFieldKey(n.Get(i)^) THEN fields := TRUE END END;
+			IF v.p.heapAll OR (v.p.heapFields = NIL) OR ~fields THEN Miss("HEAP")
+			ELSE	(* рамка по полям: каждое записываемое поле — в рамке (поле или вся запись) *)
+				n := C.SortedKeys(v.p.heapFields);
+				FOR i := 0 TO n.len - 1 DO
+					k := n.Get(i);
+					IF ~fr.Has(k^) & ~fr.Has(RecordWide(k)^) THEN Miss(ObvStr.Sub(k^, 3, ObvStr.Len(k^) - 3)^) END
+				END
+			END
+		END;
 		IF v.p.writesMemory & ~fr.Has(memoryVar) THEN Miss("MEMORY") END;
 		IF v.p.callsUnknown THEN Miss("calls of unknown code (procedure variable, method, imported procedure without contract)") END
 	END CheckFrame;

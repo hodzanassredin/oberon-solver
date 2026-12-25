@@ -19,6 +19,8 @@ MODULE ObvStubs;
 			specs*: Map;	(** C.SpecFunction: функции спецификаций заглушки (function:/definition:/measure:), imported *)
 			methods*: Map	(** псевдопроцедура метода T_M -> T.Name "open"/"closed": (*@ method: open|closed T_M *) модульного уровня
 				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *);
+			ghosts*: A.Names;	(** (*@ ghost field T.f *) модульного уровня: поле f типа T только в спецификации (TASK.md 16.6) —
+				его меняют лишь процедуры заглушки, чей контракт его называет; вызов чужого кода его не трогает *)
 			invariants*: A.Names;	(** (*@ exported invariant: P *) — текст P над именами модуля (formal-module.md, раздел 18) *)
 			invReasons*: A.Names;	(** по invariants: "" — доказан модулем; иначе причина доверия ((*@ exported trusted: R *) следом) *)
 			generated*: BOOLEAN	(** написана ObvStubGen (строка «сгенерировано scripts/cp_stubgen.py»): её nocallback проверен
@@ -327,6 +329,24 @@ MODULE ObvStubs;
 		RETURN c
 	END ClauseWise;
 
+	PROCEDURE GhostFields (anns: A.List; out: A.Names);
+	(* (*@ ghost field T.f *) -> "T.f" *)
+		VAR i, k, e, n: INTEGER; s: Str;
+	BEGIN
+		FOR i := 0 TO anns.len - 1 DO
+			s := anns.Get(i)(A.Annotation).content; n := ObvStr.Len(s^);
+			k := 0; WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+			IF (n > k + 6) & (ObvStr.Sub(s^, k, 6)^ = "ghost ") THEN
+				INC(k, 6); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+				IF (n > k + 6) & (ObvStr.Sub(s^, k, 6)^ = "field ") THEN
+					INC(k, 6); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+					e := k; WHILE (e < n) & ~ObvStr.IsSpace(s[e]) & (s[e] # ":") DO INC(e) END;
+					IF e > k THEN out.Add(ObvStr.Sub(s^, k, e - k)) END
+				END
+			END
+		END
+	END GhostFields;
+
 	PROCEDURE MethodKinds (anns: A.List; out: Map);
 	(* (*@ method: open T_M *) / (*@ method: closed T_M *) *)
 		VAR i, k, e, n: INTEGER; s, kind: Str;
@@ -375,6 +395,7 @@ MODULE ObvStubs;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
 		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList(); stub.specs := ObvMap.New();
 		stub.methods := ObvMap.New(); IF m.annotations # NIL THEN MethodKinds(m.annotations, stub.methods) END;
+		stub.ghosts := A.NewNames(); IF m.annotations # NIL THEN GhostFields(m.annotations, stub.ghosts) END;
 		stub.invariants := A.NewNames(); stub.invReasons := A.NewNames();
 		IF m.annotations # NIL THEN ExportedInvariants(m.annotations, stub) END;
 		public := m.isDefinition;

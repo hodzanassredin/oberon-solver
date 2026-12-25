@@ -189,7 +189,7 @@
   },
   {
    "proc": "SetF",
-   "status": "failed",
+   "status": "proved",
    "line": 43,
    "col": 26,
    "label": "NIL dereference"

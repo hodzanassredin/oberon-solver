@@ -1,0 +1,438 @@
+{
+ "file": "tests/typestate/engine/TsFrames.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 39,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 61,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 19,
+   "col": 26,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SendRst",
+   "status": "proved",
+   "line": 17,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Kill",
+   "status": "proved",
+   "line": 25,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Kill",
+   "status": "proved",
+   "line": 24,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 32,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 32,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 33,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 33,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "precondition #1 of SendRst"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 34,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 34,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 34,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 34,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 35,
+   "col": 3,
+   "label": "precondition #1 of Kill"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 36,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 36,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Other",
+   "status": "proved",
+   "line": 42,
+   "col": 3,
+   "label": "precondition #1 of Kill"
+  },
+  {
+   "proc": "Other",
+   "status": "proved",
+   "line": 43,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Other",
+   "status": "failed",
+   "line": 43,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Touch",
+   "status": "proved",
+   "line": 50,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Touch",
+   "status": "proved",
+   "line": 50,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Touch",
+   "status": "proved",
+   "line": 50,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Touch",
+   "status": "proved",
+   "line": 50,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Whole",
+   "status": "proved",
+   "line": 57,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Whole",
+   "status": "proved",
+   "line": 57,
+   "col": 18,
+   "label": "precondition #1 of Touch"
+  },
+  {
+   "proc": "Whole",
+   "status": "proved",
+   "line": 58,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Whole",
+   "status": "failed",
+   "line": 58,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "WholeKeepsSession",
+   "status": "proved",
+   "line": 65,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "WholeKeepsSession",
+   "status": "proved",
+   "line": 65,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "WholeKeepsSession",
+   "status": "proved",
+   "line": 65,
+   "col": 28,
+   "label": "precondition #1 of Touch"
+  },
+  {
+   "proc": "WholeKeepsSession",
+   "status": "proved",
+   "line": 66,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "WholeKeepsSession",
+   "status": "proved",
+   "line": 66,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "CallHook",
+   "status": "proved",
+   "line": 71,
+   "col": 22,
+   "label": "procedure variable is not NIL"
+  },
+  {
+   "proc": "Unknown",
+   "status": "proved",
+   "line": 78,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Unknown",
+   "status": "proved",
+   "line": 79,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Unknown",
+   "status": "failed",
+   "line": 79,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Framed",
+   "status": "proved",
+   "line": 85,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FramedBad",
+   "status": "failed",
+   "line": 88,
+   "col": 2,
+   "label": "modifies clause covers Pipe^.state"
+  },
+  {
+   "proc": "FramedBad",
+   "status": "proved",
+   "line": 91,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "FramedBad",
+   "status": "proved",
+   "line": 91,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "UseFramed",
+   "status": "proved",
+   "line": 98,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "UseFramed",
+   "status": "proved",
+   "line": 98,
+   "col": 18,
+   "label": "precondition #1 of Framed"
+  },
+  {
+   "proc": "UseFramed",
+   "status": "proved",
+   "line": 99,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "UseFramed",
+   "status": "proved",
+   "line": 99,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "UseFramed",
+   "status": "proved",
+   "line": 100,
+   "col": 3,
+   "label": "precondition #1 of FramedBad"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 107,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 109,
+   "col": 50,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 108,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 110,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 110,
+   "col": 4,
+   "label": "precondition #1 of SendRst"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 109,
+   "col": 50,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 108,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 112,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Loop",
+   "status": "proved",
+   "line": 112,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1
