@@ -1,0 +1,60 @@
+{
+ "file": "tests/formal_rng/xmod/RecClientBadWrite.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SetDay",
+   "status": "failed",
+   "line": 10,
+   "col": 8,
+   "label": "range: today.day in L.Day [0, 31]"
+  },
+  {
+   "proc": "SetWeek",
+   "status": "failed",
+   "line": 15,
+   "col": 7,
+   "label": "range: week[1] in L.Day [0, 31]"
+  },
+  {
+   "proc": "SetPtr",
+   "status": "proved",
+   "line": 20,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetPtr",
+   "status": "proved",
+   "line": 20,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetPtr",
+   "status": "proved",
+   "line": 20,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetPtr",
+   "status": "failed",
+   "line": 20,
+   "col": 20,
+   "label": "range: p.day in L.Day [0, 31]"
+  },
+  {
+   "proc": "Ok",
+   "status": "proved",
+   "line": 25,
+   "col": 37,
+   "label": "range: today.day in L.Day [0, 31]"
+  }
+ ],
+ "errors": []
+}
+1

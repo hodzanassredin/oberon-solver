@@ -74,7 +74,9 @@ MODULE ObvFormal;
 		rngIn: BOOLEAN;	(* в теле есть Formal.InRange *)
 		rngDef: A.Names;
 		rngS, rngSNZ: A.Names;	(* импортные структурные типы с диапазонной компонентой (из .def: (*@ range-struct: R [nozero] *)): "L.R";
-			rngSNZ — параллельно: "1" — есть компонента диапазона без 0 *)	(* локальные, которым уже есть присваивание раньше по тексту (инвариант цикла) *)
+			rngSNZ — параллельно: "1" — есть компонента диапазона без 0 *)
+		rngFK, rngFT: A.Names;	(* поля и элементы импортных типов с диапазоном (из .def: (*@ range-field: T.f D *), (*@ range-field: T[] D *)):
+			rngFK — "L.T.f" / "L.T[]", rngFT — параллельно диапазонный тип "L.D" *)	(* локальные, которым уже есть присваивание раньше по тексту (инвариант цикла) *)
 		defMod: Str;	(* Formal.DefaultModifies политики модуля (рамка по умолчанию экспортных процедур); NIL — нет *)
 		defModLine, defModCol: INTEGER;
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
@@ -100,7 +102,7 @@ MODULE ObvFormal;
 		specs := A.NewNames(); typeSpecs := A.NewNames();
 		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
 		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE;
-		rngS := A.NewNames(); rngSNZ := A.NewNames();
+		rngS := A.NewNames(); rngSNZ := A.NewNames(); rngFK := A.NewNames(); rngFT := A.NewNames();
 		defMod := NIL
 	END Reset;
 
@@ -1890,12 +1892,23 @@ MODULE ObvFormal;
 
 	PROCEDURE^ RngType (e: A.Expr): A.TypeExpr;
 
+	PROCEDURE RngImp (tn: Str; IN sep: ARRAY OF CHAR; f: Str): A.TypeExpr;
+	(* поле f (sep = ".") или элемент (sep = "[]") импортного типа tn = "L.T" с диапазонным типом (*@ range-field *) *)
+		VAR b: ObvStr.Builder; k: INTEGER; nt: A.NamedType;
+	BEGIN
+		IF ~HasDot(tn) THEN RETURN NIL END;
+		b := ObvStr.NewBuilder(); b.AddStr(tn); b.Add(sep); IF f # NIL THEN b.AddStr(f) END;
+		k := rngFK.Index(b.Done()^); IF k < 0 THEN RETURN NIL END;
+		NEW(nt); nt.name := rngFT.Get(k); RETURN nt
+	END RngImp;
+
 	PROCEDURE RngField (t: A.TypeExpr; n: Str): A.TypeExpr;
 		VAR i, guard: INTEGER; nt: A.NamedType; f: A.FieldDecl;
 	BEGIN
 		guard := 0;
 		WHILE guard < 16 DO
 			t := RngRes(t); IF (t # NIL) & (t IS A.PointerType) THEN t := RngRes(t(A.PointerType).target) END;
+			IF (t # NIL) & (t IS A.NamedType) THEN RETURN RngImp(t(A.NamedType).name, ".", n) END;	(* импортный тип: (*@ range-field *) *)
 			IF (t = NIL) OR ~(t IS A.RecordType) THEN RETURN NIL END;
 			FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
 				f := t(A.RecordType).fields.Get(i)(A.FieldDecl); IF f.name^ = n^ THEN RETURN f.type END
@@ -1914,10 +1927,13 @@ MODULE ObvFormal;
 		WITH e: A.Ident DO RETURN RngVar(e.name, k)
 		| e: A.Field DO RETURN RngField(RngType(e.base), e.name)
 		| e: A.Deref DO
-			t := RngRes(RngType(e.base)); IF (t # NIL) & (t IS A.PointerType) THEN RETURN t(A.PointerType).target END; RETURN NIL
+			t := RngRes(RngType(e.base)); IF (t # NIL) & (t IS A.PointerType) THEN RETURN t(A.PointerType).target END;
+			IF (t # NIL) & (t IS A.NamedType) & HasDot(t(A.NamedType).name) THEN RETURN t END;	(* L.P^: поля — под именем L.P *)
+			RETURN NIL
 		| e: A.TypeGuard DO NEW(nt); nt.name := e.typeName; RETURN nt
 		| e: A.Index DO
 			t := RngRes(RngType(e.base)); IF (t # NIL) & (t IS A.PointerType) THEN t := RngRes(t(A.PointerType).target) END;
+			IF (t # NIL) & (t IS A.NamedType) THEN RETURN RngImp(t(A.NamedType).name, "[]", NIL) END;
 			IF (t = NIL) OR ~(t IS A.ArrayType) THEN RETURN NIL END;
 			IF t(A.ArrayType).lengths.len <= 1 THEN RETURN t(A.ArrayType).elem END;
 			NEW(at); at.elem := t(A.ArrayType).elem; at.lengths := A.NewList();
@@ -2363,6 +2379,37 @@ MODULE ObvFormal;
 		FOR i := 0 TO m.procs.len - 1 DO IF err = NIL THEN RngLocals(m.procs.Get(i)(A.ProcDecl)) END END
 	END RngStorage;
 
+	PROCEDURE RngCarryField (td: A.TypeDecl; IN sep: ARRAY OF CHAR; f: Str; ft: A.TypeExpr);
+	(* (*@ range-field: T.f D *) / (*@ range-field: T[] D *): компонента типа td с диапазонным типом D этого модуля *)
+		VAR k: INTEGER; s: ObvStr.Builder; r: Carried;
+	BEGIN
+		k := RngIdx(ft);
+		IF (k < 0) OR HasDot(rngT.Get(k)) THEN RETURN END;	(* диапазон чужого модуля: клиент его под этим именем не знает *)
+		s := ObvStr.NewBuilder(); s.AddStr(td.name); s.Add(sep); IF f # NIL THEN s.AddStr(f) END; s.Char(" "); s.AddStr(rngT.Get(k));
+		r := Carry(ObvStr.New(""), "range-field", td.line);
+		r.ann.Add(A.NewAnnotation(s.Done(), td.line, td.col))
+	END RngCarryField;
+
+	PROCEDURE RngFieldsOf (td: A.TypeDecl);
+	(* для ObvStubGen: экспортные поля диапазонного типа записи td (или записи за указателем td, с базами модуля) и
+		элементы одномерного массива td — клиент получает факт при чтении и проверку при записи (раздел 16) *)
+		VAR t: A.TypeExpr; i, guard: INTEGER; f: A.FieldDecl; nt: A.NamedType;
+	BEGIN
+		IF RngIdx(td.type) >= 0 THEN RETURN END;
+		t := RngRes(td.type); IF (t # NIL) & (t IS A.PointerType) THEN t := RngRes(t(A.PointerType).target) END;
+		IF (t # NIL) & (t IS A.ArrayType) & (t(A.ArrayType).lengths.len = 1) THEN RngCarryField(td, "[]", NIL, t(A.ArrayType).elem); RETURN END;
+		guard := 0;
+		WHILE (t # NIL) & (t IS A.RecordType) & (guard < 16) DO
+			FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
+				f := t(A.RecordType).fields.Get(i)(A.FieldDecl);
+				IF f.exported THEN RngCarryField(td, ".", f.name, f.type) END
+			END;
+			IF t(A.RecordType).base = NIL THEN t := NIL ELSE NEW(nt); nt.name := t(A.RecordType).base; t := RngRes(nt) END;
+			IF (t # NIL) & (t IS A.PointerType) THEN t := RngRes(t(A.PointerType).target) END;
+			INC(guard)
+		END
+	END RngFieldsOf;
+
 	PROCEDURE RngStructs (m: A.Module);
 	(* для ObvStubGen: экспортные структурные типы (не указатели, не синонимы диапазонного) с диапазонной компонентой —
 		(*@ range-struct: R *) (nozero — компонента без 0): клиент применяет к ним правило начальных значений *)
@@ -2374,7 +2421,8 @@ MODULE ObvFormal;
 				s := ObvStr.NewBuilder(); s.AddStr(td.name); IF RngNZ(td.type, 0) THEN s.Add(" nozero") END;
 				r := Carry(ObvStr.New(""), "range-struct", td.line);
 				r.ann.Add(A.NewAnnotation(s.Done(), td.line, td.col))
-			END
+			END;
+			IF td.exported THEN RngFieldsOf(td) END
 		END
 	END RngStructs;
 
@@ -2628,6 +2676,13 @@ MODULE ObvFormal;
 						k := e; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 						IF At(k, "nozero") THEN rngSNZ.Add(ObvStr.New("1")) ELSE rngSNZ.Add(ObvStr.New("0")) END
 					END
+				ELSIF At(k, "range-field:") THEN	(* (*@ range-field: T.f D *) / (*@ range-field: T[] D *) — компонента импортного типа *)
+					INC(k, 12); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
+					w := Dot(a, ObvStr.Sub(text^, k, e - k));
+					k := e; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
+					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
+					IF (e > k) & (rngFK.Index(w^) < 0) THEN rngFK.Add(w); rngFT.Add(Dot(a, ObvStr.Sub(text^, k, e - k))) END
 				ELSIF At(k, "ownership:") THEN
 					INC(k, 10); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;

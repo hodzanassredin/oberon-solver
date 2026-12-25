@@ -914,6 +914,8 @@ MODULE ObvStubGen;
 				o.Add("  (*@ range: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "range-struct") THEN	(* структурный тип с диапазонной компонентой: начальные значения у клиента (13.11) *)
 				o.Add("  (*@ range-struct: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
+			ELSIF Is(r.kw, "range-field") THEN	(* поле/элемент экспортного типа с диапазонным типом: факт и проверка у клиента (13.11) *)
+				o.Add("  (*@ range-field: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "exported invariant") THEN	(* инвариант модуля, видимый клиентам (formal-module.md, раздел 18): ObvStubs *)
 				o.Add("  (*@ exported invariant: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)");
 				IF r.params.len > 0 THEN o.Add("  (*@ exported trusted: "); o.AddStr(r.params.Get(0)); Line(o, " *)") END

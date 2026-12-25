@@ -230,7 +230,7 @@ MODULE ObvO7Parse;
 			ok := SkipWs(c, i) & Word(c, i, "invariant") & SkipWs(c, i) & Name(c, i)
 		ELSIF Word(c, i, "ownership") THEN ok := TRUE	(* политика владения в заглушке (ObvStubGen, TASK.md 13.10) *)
 		ELSIF Word(c, i, "range") THEN	(* диапазон типа / структурный тип с диапазонной компонентой в заглушке (ObvStubGen, TASK.md 13.11) *)
-			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "struct") END
+			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "struct") OR Word(c, i, "field") END
 		ELSIF Word(c, i, "exported") THEN ok := SkipWs(c, i) & (Word(c, i, "invariant") OR Word(c, i, "trusted"))	(* инвариант, видимый клиентам, в заглушке (ObvStubGen, formal-module.md, раздел 18) *)
 		ELSIF Word(c, i, "trusted") THEN ok := SkipWs(c, i) & (Word(c, i, "reason") OR Word(c, i, "global") & SkipWs(c, i) & Word(c, i, "invariant"))	(* инвариант модуля на доверии (Formal.ModuleInvTrusted, раздел 18) *)
 		ELSIF Word(c, i, "method") THEN ok := TRUE	(* вид привязки метода в заглушке (ObvStubGen, ObvStubs.methods) *)

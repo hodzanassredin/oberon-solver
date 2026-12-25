@@ -2,7 +2,10 @@ DEFINITION RecLib;
   (* сгенерировано scripts/cp_stubgen.py из active_bb RecLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
   (*@ range: Day 0 31 *)
   (*@ range-struct: Date *)
+  (*@ range-field: Date.day Day *)
   (*@ range-struct: Week *)
+  (*@ range-field: Week[] Day *)
+  (*@ range-field: DatePtr.day Day *)
   TYPE
     Day = INTEGER;
     Date = RECORD day* : Day ; year* : INTEGER ; END;

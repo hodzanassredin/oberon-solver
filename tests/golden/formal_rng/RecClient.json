@@ -8,29 +8,176 @@
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 11,
+   "line": 13,
    "col": 20,
    "label": "precondition #1 of L.Next"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 11,
+   "line": 13,
    "col": 11,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 12,
+   "line": 13,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 12,
+   "label": "range: p.day in L.Day [0, 31]"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 14,
    "col": 16,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 12,
+   "line": 14,
+   "col": 8,
+   "label": "range: today.day in L.Day [0, 31]"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 14,
    "col": 54,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 14,
+   "col": 47,
+   "label": "range: week[0] in L.Day [0, 31]"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 21,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 21,
+   "col": 37,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 58,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 47,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 58,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 58,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 38,
+   "label": "range: week[i] in L.Day [0, 31]"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 58,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 47,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 58,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 58,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 22,
+   "col": 38,
+   "label": "range: week[i] in L.Day [0, 31]"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 23,
+   "col": 14,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 23,
+   "col": 14,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 23,
+   "col": 14,
+   "label": "precondition #1 of L.Next"
+  },
+  {
+   "proc": "Later",
+   "status": "proved",
+   "line": 23,
+   "col": 14,
    "label": "precondition #1 of L.Next"
   }
  ],

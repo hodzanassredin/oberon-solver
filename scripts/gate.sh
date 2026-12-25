@@ -676,6 +676,17 @@ cmp -s "$G/formal_rng/RecLib.def" "$T/rng-stubs/RecLib.def" || bad "ranges: stub
 "$OBV" verify tests/formal_rng/xmod/RecClient.cp --stubs "$T/rng-stubs" >"$T/rng-RecClient.json" 2>/dev/null; echo "$?" >>"$T/rng-RecClient.json"
 cmp -s "$G/formal_rng/RecClient.json" "$T/rng-RecClient.json" || bad "ranges: verify RecClient.cp --stubs differs"
 [ "$(tail -n1 "$T/rng-RecClient.json")" = 0 ] || bad "ranges: RecClient not proved"
+# поля/элементы импортных типов с диапазонным типом ((*@ range-field *) в .def): факт при чтении, проверка при записи
+grep -q "range-field: Date.day Day" "$T/rng-stubs/RecLib.def" || bad "ranges: RecLib.def without range-field"
+grep -q '"label": "range: today.day in L.Day' "$T/rng-RecClient.json" || bad "ranges: RecClient: write of today.day not checked"
+mkdir -p "$T/rng-norf"; grep -v "range-field" "$T/rng-stubs/RecLib.def" >"$T/rng-norf/RecLib.def"
+"$OBV" verify tests/formal_rng/xmod/RecClient.cp --stubs "$T/rng-norf" >"$T/rng-RecClient-norf.json" 2>/dev/null && bad "ranges: RecClient.Later proved without range-field facts"
+"$OBV" verify tests/formal_rng/xmod/RecClientBadWrite.cp --stubs "$T/rng-stubs" >"$T/rng-RecClientBadWrite.json" 2>/dev/null; echo "$?" >>"$T/rng-RecClientBadWrite.json"
+cmp -s "$G/formal_rng/RecClientBadWrite.json" "$T/rng-RecClientBadWrite.json" || bad "ranges: verify RecClientBadWrite.cp --stubs differs"
+for p in SetDay SetWeek SetPtr; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-RecClientBadWrite.json" | grep -q '"status": "failed"' || bad "ranges: RecClientBadWrite.$p not FAIL"
+done
+[ "$(grep -c '"status": "failed"' "$T/rng-RecClientBadWrite.json")" = 3 ] || bad "ranges: RecClientBadWrite: FAIL count != 3"
 for c in RecClientBadLocal RecClientBadArray; do
 	"$OBV" verify "tests/formal_rng/xmod/$c.cp" --stubs "$T/rng-stubs" >/dev/null 2>"$T/rng-$c.err"; rc=$?
 	[ $rc -eq 2 ] || bad "ranges: $c: rc $rc != 2"
