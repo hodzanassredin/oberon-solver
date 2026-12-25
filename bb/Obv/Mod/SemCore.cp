@@ -82,7 +82,10 @@ MODULE ObvSemCore;
 			where: Str
 		END;
 
+		Carrier = POINTER TO RECORD elem: T.Type; rec: T.Record; next: Carrier END;	(* OpenCarrier *)
+
 	VAR
+		carriers: Carrier;	(* носители POINTER TO ARRAY OF E по равенству E (OpenCarrier) *)
 		lenientFields*: BOOLEAN;
 		selfDecl: Str;	(* ResolveTypeSection: имя объявляемого CP-типа POINTER TO RECORD *)
 		recDecl: Str; recSelf: T.Record;	(* ResolveTypeSection: имя объявляемой CP-записи и сама запись (ResolveRecord):
@@ -739,6 +742,42 @@ MODULE ObvSemCore;
 		RETURN T.NewArray(open, len, elem)
 	END ResolveArray;
 
+	PROCEDURE EqualElem (a, b: T.Type): BOOLEAN;
+	(* CP, «равные типы» (Appendix A) элементов открытых массивов: тот же тип; основные типы одного имени; указатели
+		с той же базой (запись или носитель POINTER TO ARRAY, общий для равных); открытые массивы равных элементов *)
+	BEGIN
+		IF a = b THEN RETURN TRUE END;
+		IF (a = NIL) OR (b = NIL) THEN RETURN FALSE END;
+		IF (a IS T.Prim) & (b IS T.Prim) THEN RETURN (a.kind = b.kind) & (a.name # NIL) & (b.name # NIL) & (a.name^ = b.name^) END;
+		IF (a IS T.Pointer) & (b IS T.Pointer) THEN
+			RETURN (a(T.Pointer).target # NIL) & (a(T.Pointer).target = b(T.Pointer).target)
+		END;
+		IF (a IS T.Array) & (b IS T.Array) THEN
+			RETURN a(T.Array).open & b(T.Array).open & EqualElem(a(T.Array).elem, b(T.Array).elem)
+		END;
+		RETURN FALSE
+	END EqualElem;
+
+	PROCEDURE OpenCarrier (at: T.Array; n: Str): T.Record;
+	(* POINTER TO ARRAY OF E: все такие типы с равными E — равные типы CP (Appendix A, п. 2 и 4), значения
+		присваиваются и передаются друг другу; носитель (а с ним и карта кучи $len/$data) у них общий *)
+		VAR c: Carrier; r: T.Record;
+	BEGIN
+		c := carriers; WHILE (c # NIL) & ~EqualElem(c.elem, at.elem) DO c := c.next END;
+		IF c # NIL THEN RETURN c.rec END;
+		r := T.NewRecord(n, NIL);	(* имя — по первому такому типу *)
+		r.fields.Add(T.NewField(S(T.lenField), T.intT));
+		r.fields.Add(T.NewField(S(T.dataField), at));
+		NEW(c); c.elem := at.elem; c.rec := r; c.next := carriers; carriers := c;
+		RETURN r
+	END OpenCarrier;
+
+	PROCEDURE ResetCarriers*;
+	(** новый анализ модуля (ObvSema.Analyze): носители прежних прогонов не переходят в новый *)
+	BEGIN
+		carriers := NIL
+	END ResetCarriers;
+
 	PROCEDURE ArrayPointer (ptr: T.Pointer; t: A.PointerType; types, consts: Map; n: Str; pending: A.List): T.Type;
 	(* --dialect cp: POINTER TO ARRAY [n] OF E — указатель на запись-носитель {$len: INTEGER; $data: ARRAY OF E}
 		(ObvVc: p^ — $data длины $len, NEW(p, n) — $len := n) *)
@@ -752,6 +791,7 @@ MODULE ObvSemCore;
 			RETURN NIL
 		END;
 		IF (n = NIL) OR (n^ = "") THEN b := ObvStr.NewBuilder(); b.Add("<array at "); PosStr(b, t.line, t.col); b.Char(">"); n := b.Done() END;
+		IF cpDialect & at(T.Array).open THEN ptr.target := OpenCarrier(at(T.Array), n); ptr.arr := at(T.Array); RETURN ptr END;
 		r := T.NewRecord(n, NIL);
 		r.fields.Add(T.NewField(S(T.lenField), T.intT));
 		r.fields.Add(T.NewField(S(T.dataField), at));

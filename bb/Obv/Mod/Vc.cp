@@ -2401,6 +2401,17 @@ MODULE ObvVc;
 		RETURN T.ParamAccepts(f.type, val.type)
 	END FormalAccepts;
 
+	PROCEDURE ArgTypeFail (f: T.Param; val: Value; line, col: INTEGER);
+	(* argument type: формальный и фактический типы в сообщении о пропуске *)
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("argument type: formal ");
+		IF f.byVar THEN b.Add("VAR ") ELSIF f.inMode THEN b.Add("IN ") END;
+		T.Ref(f.type, b); b.Add(", actual ");
+		IF (val = NIL) OR (val.type = NIL) THEN b.Add("<no value>") ELSE T.Ref(val.type, b) END;
+		T.FailB(b, line, col)
+	END ArgTypeFail;
+
 	PROCEDURE (v: Verifier) AsStringLiteral (e: A.Expr; env: Map; charOk: BOOLEAN): A.StrLit, NEW;
 	(* as_string_literal: строковая константа (CONST s = "text") как литерал *)
 		VAR x: ANYPTR; cv: C.ConstValue; lit: A.StrLit; ch: ARRAY 2 OF CHAR;
@@ -2647,13 +2658,59 @@ MODULE ObvVc;
 		RETURN NewScalar(term, T.intT)
 	END EvalReach;
 
+	PROCEDURE GuidText (IN s: ARRAY OF CHAR): BOOLEAN;
+	(* "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}": строка GUID компилятора BlackBox (COM.GUID) *)
+		VAR i: INTEGER; ch: CHAR;
+	BEGIN
+		IF (ObvStr.Len(s) # 38) OR (s[0] # "{") OR (s[37] # "}") THEN RETURN FALSE END;
+		FOR i := 1 TO 36 DO
+			ch := s[i];
+			IF (i = 9) OR (i = 14) OR (i = 19) OR (i = 24) THEN
+				IF ch # "-" THEN RETURN FALSE END
+			ELSIF ~((ch >= "0") & (ch <= "9") OR (CAP(ch) >= "A") & (CAP(ch) <= "F")) THEN RETURN FALSE
+			END
+		END;
+		RETURN TRUE
+	END GuidText;
+
+	PROCEDURE UntaggedArrPtr (t: T.Type): BOOLEAN;
+	(* формальный POINTER TO ARRAY: CP принимает массив (неявный SYSTEM.ADR, указатель [untagged] привязок C) *)
+	BEGIN
+		RETURN cpDialect & (t # NIL) & (t IS T.Pointer) & (t(T.Pointer).arr # NIL)
+	END UntaggedArrPtr;
+
 	PROCEDURE (v: Verifier) EvalArg (arg: A.Expr; ft: T.Type; env: Map; asm: Names; emit: BOOLEAN; consts: Map): Value, NEW;
-		VAR c: Ctx; val: Value; lit: A.StrLit;
+		VAR c: Ctx; val: Value; lit: A.StrLit; fa: T.Array; ch: ARRAY 2 OF CHAR;
 	BEGIN
 		IF ft IS T.Array THEN
-			lit := v.AsStringLiteral(arg, env, T.IsPrimKind(ft(T.Array).elem, T.char));
+			fa := ft(T.Array);
+			lit := v.AsStringLiteral(arg, env, T.IsPrimKind(fa.elem, T.char));
 			IF lit # NIL THEN arg := lit END;
-			IF arg IS A.StrLit THEN RETURN v.StringValue(arg(A.StrLit).value, arg.line, arg.col) END
+			IF arg IS A.StrLit THEN
+				IF cpDialect & ~fa.open & (fa.length = 16) & (fa.elem = T.byteT) & GuidText(arg(A.StrLit).value^) THEN
+					(* COM.GUID = ARRAY 16 OF BYTE из строки GUID: байты строит компилятор, значение неизвестно *)
+					RETURN v.Fresh(ft, "guid", asm, NIL)
+				END;
+				val := v.StringValue(arg(A.StrLit).value, arg.line, arg.col);
+				IF Ok() & cpDialect & ~fa.open & T.IsPrimKind(fa.elem, T.char) & (val IS ArrVal)
+					& (ObvStr.Len(arg(A.StrLit).value^) < fa.length) THEN
+					(* строка в параметр-значение ARRAY n OF CHAR (совместимость присваивания, LEN(s) < n): знаки и 0X
+						как в строке, остаток копии неизвестен *)
+					val := NewArr(val(ArrVal).term, S.Int(fa.length), ft)
+				END;
+				RETURN val
+			END
+		ELSIF UntaggedArrPtr(ft) THEN
+			IF arg IS A.CharLit THEN
+				IF arg(A.CharLit).value = 0 THEN ch[0] := 0X ELSE ch[0] := CHR(arg(A.CharLit).value) END; ch[1] := 0X;
+				NEW(lit); lit.value := ObvStr.New(ch); A.SetPos(lit, arg.line, arg.col)
+			ELSIF arg IS A.StrLit THEN lit := arg(A.StrLit)
+			ELSE lit := v.AsStringLiteral(arg, env, TRUE)
+			END;
+			IF (lit # NIL) & T.IsPrimKind(ft(T.Pointer).arr.elem, T.char) THEN
+				(* строковая константа в указатель на массив знаков: адрес константы, значение указателя неизвестно *)
+				RETURN v.Fresh(ft, "strptr", asm, NIL)
+			END
 		END;
 		c := Cx(emit); c.consts := consts;
 		val := v.Eval(arg, env, asm, c);
@@ -2726,7 +2783,7 @@ MODULE ObvVc;
 			ELSE
 				val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
 				IF ~Ok() THEN RETURN Dummy() END;
-				IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN Dummy() END;
+				IF ~FormalAccepts(f, val) THEN ArgTypeFail(f, val, arg.line, arg.col); RETURN Dummy() END;
 				IF f.byVar & (Sm.RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN Dummy() END
 			END;
 			IF ~Ok() THEN RETURN Dummy() END;
@@ -2896,7 +2953,7 @@ MODULE ObvVc;
 			f := callee.params.Get(i)(T.Param);
 			val := v.EvalArg(e.args.Get(i)(A.Expr), f.type, env, asm, c.emit, c.consts);
 			IF ~Ok() THEN RETURN Dummy() END;
-			IF ~FormalAccepts(f, val) THEN Fail("argument type", e.args.Get(i)(A.Expr).line, e.args.Get(i)(A.Expr).col); RETURN Dummy() END;
+			IF ~FormalAccepts(f, val) THEN ArgTypeFail(f, val, e.args.Get(i)(A.Expr).line, e.args.Get(i)(A.Expr).col); RETURN Dummy() END;
 			vals.Add(val)
 		END;
 		v.RecursionTermination(callee, vals, env, asm, e.line, e.col); IF ~Ok() THEN RETURN Dummy() END;
@@ -5957,6 +6014,21 @@ MODULE ObvVc;
 		RETURN res
 	END ExecImportedCall;
 
+	PROCEDURE (v: Verifier) UntaggedArg (st: State; arg: A.Expr; val: Value; ft: T.Type; callee: C.ProcInfo): Value, NEW;
+	(* массив на месте POINTER TO ARRAY процедуры другого модуля (неявный адрес, привязки C): вызываемая может писать
+		в массив — он неизвестен после вызова; значение указателя неизвестно *)
+		VAR root: A.Ident;
+	BEGIN
+		root := RootIdent(arg);
+		IF (root = NIL) OR ~st.env.Has(root.name^) OR v.m.importedVars.Has(root.name^) THEN
+			Fail("an array passed as POINTER TO ARRAY (implicit address) must be a variable of this module", arg.line, arg.col);
+			RETURN NIL
+		END;
+		v.Write(st, arg, v.Havoc(val, Cat(v.p.name^, "_post_", callee.name^, "", "")^), TRUE);
+		IF ~Ok() THEN RETURN NIL END;
+		RETURN v.Fresh(ft, "adr", st.asm, NIL)
+	END UntaggedArg;
+
 	PROCEDURE (v: Verifier) ExecImportedCall0 (callee: C.ProcInfo; args: A.List; env: Map; asm: Names; line, col: INTEGER): Value, NEW;
 		VAR st: State; sel, term, lenOv: Str; i: INTEGER; arg: A.Expr; val, fresh, res: Value; root: A.Ident; b: Builder;
 			f: T.Param; vals, fargs: A.List; preEnv, postEnv, full: Map; req: A.Expr; hs: Names; hm, ha: INTEGER;
@@ -5994,7 +6066,11 @@ MODULE ObvVc;
 			ELSE
 				val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
 				IF ~Ok() THEN RETURN NIL END;
-				IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN NIL END;
+				IF ~f.byVar & UntaggedArrPtr(f.type) & (val IS ArrVal) & (val.type IS T.Array)
+					& T.ElemCompatible(f.type(T.Pointer).arr.elem, val.type(T.Array).elem) THEN
+					val := v.UntaggedArg(st, arg, val, f.type, callee); IF ~Ok() THEN RETURN NIL END
+				END;
+				IF ~FormalAccepts(f, val) THEN ArgTypeFail(f, val, arg.line, arg.col); RETURN NIL END;
 				IF f.byVar & (RootIdent(arg) = NIL) THEN Fail("a VAR argument must be a variable designator", arg.line, arg.col); RETURN NIL END
 			END;
 			IF ~Ok() THEN RETURN NIL END;
@@ -6128,7 +6204,7 @@ MODULE ObvVc;
 			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
 			val := v.EvalArg(arg, f.type, st.env, st.asm, TRUE, NIL);
 			IF ~Ok() THEN RETURN END;
-			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN END;
+			IF ~FormalAccepts(f, val) THEN ArgTypeFail(f, val, arg.line, arg.col); RETURN END;
 			IF f.byVar THEN
 				chain := A.NewNames();
 				IF Sm.OnHeap(v.m, v.p, arg) THEN root := New("$heap")
@@ -7865,7 +7941,7 @@ MODULE ObvVc;
 			f := callee.params.Get(i)(T.Param); arg := args.Get(i)(A.Expr);
 			val := v.EvalArg(arg, f.type, env, asm, TRUE, NIL);
 			IF ~Ok() THEN RETURN NIL END;
-			IF ~FormalAccepts(f, val) THEN Fail("argument type", arg.line, arg.col); RETURN NIL END;
+			IF ~FormalAccepts(f, val) THEN ArgTypeFail(f, val, arg.line, arg.col); RETURN NIL END;
 			IF f.byVar THEN
 				chain := A.NewNames();
 				IF Sm.OnHeap(v.m, v.p, arg) THEN root := New("$heap")

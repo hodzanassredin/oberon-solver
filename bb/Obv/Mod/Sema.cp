@@ -1259,6 +1259,32 @@ MODULE ObvSema;
 			IF sysImp THEN C.Incl(directMemory, pn) END; InclAdr(SetAt(direct, pn))	(* память SYSTEM, переменные под SYSTEM.ADR (ADR 0012 п. 39) *)
 		END NoteCallback;
 
+		PROCEDURE ArgType (pn: Str; actual: A.Expr): T.Type;
+		(* статический тип фактического параметра-обозначения; ошибка разбора типа — NIL *)
+			VAR saved: ObvErrors.Error; at: T.Type;
+		BEGIN
+			IF RootIdent(actual) = NIL THEN RETURN NIL END;
+			saved := T.err; at := DesignatorType(m, ProcOf(pn), actual);
+			IF ~Ok() THEN T.SetErr(saved); at := NIL END;
+			RETURN at
+		END ArgType;
+
+		PROCEDURE ImplicitDeref (pn: Str; formal: T.Param; args: A.List; q: INTEGER): A.Expr;
+		(* CP 8.1: указатель на месте формального параметра типа запись или массив разыменовывается неявно
+			(Services.Is(view, ...), VAR buf: ARRAY OF BYTE <- p): фактический параметр заменяется на p^ *)
+			VAR actual: A.Expr; at: T.Type; d: A.Deref;
+		BEGIN
+			actual := args.Get(q)(A.Expr);
+			IF C.cpDialect & ((formal.type IS T.Record) OR (formal.type IS T.Array)) THEN
+				at := ArgType(pn, actual);
+				IF (at # NIL) & (at IS T.Pointer) & ((formal.type IS T.Record) & (at(T.Pointer).arr = NIL)
+					OR (formal.type IS T.Array) & (at(T.Pointer).arr # NIL)) THEN
+					NEW(d); d.base := actual; A.SetPos(d, actual.line, actual.col); args.Set(q, d); actual := d
+				END
+			END;
+			RETURN actual
+		END ImplicitDeref;
+
 		PROCEDURE NoteIndirect (pn: Str; pt: T.Proc; args: A.List; line, col: INTEGER);
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual: A.Expr; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
 		BEGIN
@@ -1276,7 +1302,7 @@ MODULE ObvSema;
 				SetAt(edges, pn).Put(callback, NIL)	(* все процедуры верхнего уровня — через узел callback *)
 			END;
 			FOR q := 0 TO args.len - 1 DO
-				formal := pt.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
+				formal := pt.params.Get(q)(T.Param); actual := ImplicitDeref(pn, formal, args, q);
 				IF formal.byVar THEN
 					IF RootIdent(actual) = NIL THEN
 						IF ~NoteSysVarArg(pn, actual) THEN T.FailS("a VAR argument must be a variable designator", actual.line, actual.col) END;
@@ -1289,7 +1315,7 @@ MODULE ObvSema;
 
 		PROCEDURE NoteCall (pn: Str; callee: C.ProcInfo; args: A.List; line, col: INTEGER);
 			VAR q: INTEGER; b: Builder; formal: T.Param; actual, inner: A.Expr; root: A.Ident; saved: ObvErrors.Error; heap: BOOLEAN;
-				gn: Str; tg: A.TypeGuard; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT;
+				gn: Str; tg: A.TypeGuard; k2: ObvMap.Key; v2: ANYPTR; x2: LONGINT; at: T.Type;
 		BEGIN
 			IF (callee.isImported OR callee.opaque) & ~callee.noCallback THEN C.Incl(directForeign, pn) END;	(* nocallback вызывающей — FAIL *)
 			IF callee.opaque THEN
@@ -1320,7 +1346,7 @@ MODULE ObvSema;
 			ELSE C.Incl(SetAt(edges, pn), callee.name)
 			END;
 			FOR q := 0 TO args.len - 1 DO
-				formal := callee.params.Get(q)(T.Param); actual := args.Get(q)(A.Expr);
+				formal := callee.params.Get(q)(T.Param); actual := ImplicitDeref(pn, formal, args, q);
 				IF C.cpDialect & formal.byVar & (actual IS A.CallExpr) & (actual(A.CallExpr).args.len = 1)
 					& (RootIdent(actual(A.CallExpr).callee) # NIL) & (actual(A.CallExpr).args.Get(0) IS A.Ident) THEN
 					(* d(T) на месте VAR-параметра: охрана типа (разбор не отличает её от вызова), ADR 0012 п. 49 *)
@@ -1344,6 +1370,10 @@ MODULE ObvSema;
 						T.FailB(C.Msg("imported variable ", root.name, " is read-only"), actual.line, actual.col); RETURN
 					END;
 					IF heap THEN C.Incl(directHeap, pn) END
+				ELSIF C.cpDialect & callee.isImported & (formal.type IS T.Pointer) & (formal.type(T.Pointer).arr # NIL) THEN
+					(* массив на месте POINTER TO ARRAY (неявный адрес, привязки C): вызываемая может писать в него *)
+					at := ArgType(pn, actual);
+					IF (at # NIL) & (at IS T.Array) THEN NoteWrite(pn, actual); IF ~Ok() THEN RETURN END END
 				END
 			END
 		END NoteCall;
@@ -2558,7 +2588,7 @@ MODULE ObvSema;
 	PROCEDURE Analyze* (mod: A.Module; filename: Str; loader: ObvStubs.Loader; OUT info: ModuleInfo);
 	(** analyze_module (lenient = False, asserts_make_helpers = TRUE); ошибка — T.err, info = NIL. *)
 	BEGIN
-		info := NIL; T.Reset();
+		info := NIL; T.Reset(); C.ResetCarriers;
 		AnalyzeImpl(mod, filename, loader, info);
 		IF ~Ok() THEN info := NIL END
 	END Analyze;

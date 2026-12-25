@@ -1,0 +1,14 @@
+DEFINITION ArgLib;
+  (* Заглушка к tests/cp_argcompat/ArgCompat.cp: совместимость параметров CP (обёртки COM Ctl/Mod/*9, привязки C). *)
+  IMPORT COM;
+  TYPE
+    Name = ARRAY 16 OF CHAR;
+    PtrSTR = POINTER TO ARRAY OF SHORTCHAR;
+    Bytes = POINTER TO ARRAY OF BYTE;
+    View = POINTER TO EXTENSIBLE RECORD END;
+  PROCEDURE IsObj (IN id: COM.GUID): BOOLEAN;
+  PROCEDURE Named (n: Name);
+  PROCEDURE Is (IN rec: ANYREC; IN type: ARRAY OF CHAR): BOOLEAN;
+  PROCEDURE Fill (s: PtrSTR);
+  PROCEDURE Use (b: Bytes);
+END ArgLib.

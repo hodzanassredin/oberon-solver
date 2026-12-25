@@ -138,6 +138,13 @@ done
 "$OBV" verify tests/cp_merge/Merge.cp --stubs tests/cp_real/stubs --stubs tests/cp_merge/stubs2 --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/Merge.safety.txt"
 cmp -s "$G/cp/Merge.safety.txt" "$T/cp/Merge.safety.txt" || bad "cp: stub merge (tests/cp_merge) differs"
+# совместимость параметров CP (Appendix A, docs/findings/sweep_2026-12-25.md «argument type»): строка GUID -> COM.GUID,
+# строка -> ARRAY n OF CHAR, неявное разыменование (8.1), массив/строка -> POINTER TO ARRAY (неявный адрес), равные
+# POINTER TO ARRAY OF E; *Bad не доказаны (AdrBad/AdrGlobBad: массив неизвестен после вызова), Skip* — точная причина
+"$OBV" verify tests/cp_argcompat/ArgCompat.cp --stubs tests/cp_real/stubs --stubs tests/cp_argcompat/stubs --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ArgCompat.safety.txt"
+cmp -s "$G/cp/ArgCompat.safety.txt" "$T/cp/ArgCompat.safety.txt" || bad "cp: parameter compatibility (tests/cp_argcompat) differs"
+grep -q 'SKIPPED \(GuidOk\|PadOk\|DerefOk\|AdrOk\|PtrEqOk\)' "$T/cp/ArgCompat.safety.txt" && bad "cp: compatible argument skipped (tests/cp_argcompat)"
 # слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
 # ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
 for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \
