@@ -9,8 +9,11 @@ MODULE RaftRole;
 	Inv: лидер и кандидат голосовали за себя, лидер знает себя лидером, applied <= commit <= last — requires/ensures
 	входов (Tick, Step-обработчики, Advance). Локально commit <= last в HandleAppend не сохраняется (Truncate(i - 1) при
 	конфликте записи i <= commit); это исключает свойство кластера: письмо лидера срока узла не расходится с журналом
-	узла до commit — требование HandleAppend, доказанное в модели кластера RaftCluster.cp (Leader Completeness + Log
-	Matching, SystemInv AppendSafe). С ним доказано всё (docs/discussion/state-machines.md, 7). *)
+	узла до commit — требование HandleAppend. Оно не допущение: шаг RaftCluster.Append — этот же код (StepHigher +
+	HandleAppend) на массивах модели кластера — доказывает его из SystemInv (ASSERT перед кодом), уточняет Replicate
+	(ASSERT после) и сохраняет SystemInv. Доверенным остаётся только перенос кода: узел здесь (Node в куче, maxLog,
+	любое число узлов) и узел в RaftCluster (массивы, N = 3, L = 2) — текстовая копия, не F.RefinesModule
+	(docs/discussion/state-machines.md, 7). С требованием доказано всё. *)
 
 	IMPORT F := Formal;
 
@@ -152,8 +155,8 @@ MODULE RaftRole;
 	BEGIN
 		IF F.check THEN
 			F.Requires((nd # NIL) & (nd.id >= 0) & (nd.last >= 0) & (prev >= 0) & (n >= 0) & (prev + n < maxLog) & (nd.last < maxLog));
-			(* свойство кластера (RaftCluster.cp, Leader Completeness + Log Matching, доказано индуктивно): письмо лидера
-				текущего срока не расходится с журналом узла до его commit — записи письма с индексом <= commit совпадают *)
+			(* свойство кластера: письмо лидера текущего срока не расходится с журналом узла до его commit — записи письма с
+				индексом <= commit совпадают; доказано в RaftCluster.Append (ASSERT из SystemInv для того же кода) *)
 			F.Requires((term # nd.term) OR F.AllInt(j, F.Implies((prev < j) & (j <= prev + n) & (j <= nd.commit) & (j <= nd.last), nd.termOf[j] = eterm)));
 			F.In(nd.role, "follower candidate leader preCandidate");
 			F.Requires(((nd.role # leader) OR (nd.leader = nd.id) & (nd.vote = nd.id)) & ((nd.role # candidate) OR (nd.vote = nd.id))

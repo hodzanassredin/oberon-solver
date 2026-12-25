@@ -917,6 +917,13 @@ for f in ActorVReq RaftRole RaftCluster; do
 done
 smfail ActorVReq 1; smlabel ActorVReq "ASSERT"
 for f in RaftRole RaftCluster; do [ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: pilots/$f.cp not fully proved"; done
+# код узла в модели (RaftCluster.Append = RaftRole.StepHigher + HandleAppend, 16.4): без проверки prev/pterm кода
+# уточнение Replicate (ASSERT после кода) не доказывается; предусловие HandleAppend (ASSERT до кода) — по-прежнему из SystemInv
+mkdir -p "$T/sm-mut"; sed 's/ \& (lg\[f \* L1 + p\] = lg\[l \* L1 + p\]) \& (last\[f\] <= last\[l\]))/ \& (last[f] <= last[l]))/' "$SM/pilots/RaftCluster.cp" >"$T/sm-mut/RaftCluster.cp"
+cmp -s "$SM/pilots/RaftCluster.cp" "$T/sm-mut/RaftCluster.cp" && bad "state-machines: RaftCluster Append mutant not made"
+"$OBV" verify "$T/sm-mut/RaftCluster.cp" >"$T/sm-mutRaft.json" 2>/dev/null
+grep -A4 '"status": "failed"' "$T/sm-mutRaft.json" | grep -q '"label": "ASSERT"' || bad "state-machines: RaftCluster Append mutant: no FAIL ASSERT (refines Replicate)"
+grep -A1 '"status": "failed"' "$T/sm-mutRaft.json" | grep -q '"line": 8[45],' && bad "state-machines: RaftCluster Append mutant: HandleAppend precondition failed"
 rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/pilots/RaftCluster.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla RaftCluster.cp rc"
 for x in tla cfg; do
 	cmp -s "$G/statemachine/RaftCluster.cp.$x" "$T/sm-tla/RaftCluster.$x" || bad "state-machines: extract-tla RaftCluster.cp: RaftCluster.$x differs"

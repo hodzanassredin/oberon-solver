@@ -3327,7 +3327,7 @@ MODULE ObvFormal;
 			FOR j := 0 TO vars.len - 1 DO env.Set(j, e1.Get(j)) END;
 			RETURN TRUE
 		| x: A.Assert DO
-			IF x.ghost THEN RETURN TRUE END;
+			IF x.ghost OR tlaArrays THEN RETURN TRUE END;	(* ASSERT шага — обязательство верификатора (доказано), на состояние не влияет *)
 			why := ObvStr.New("ASSERT in a step"); RETURN FALSE
 		ELSE why := ObvStr.New("a statement other than assignment, INC/DEC, IF or a call of a parameterless procedure"); RETURN FALSE
 		END
@@ -3344,13 +3344,28 @@ MODULE ObvFormal;
 	PROCEDURE StepRel* (m: A.Module; pd: A.ProcDecl; OUT guard: A.Expr; OUT vals: A.List; OUT why: Str): BOOLEAN;
 	(** шаг pd (16.3) над sysVars: охрана (requires и охраны вызванных процедур; NIL — TRUE) и новые значения
 		(параллельно sysVars, выражения над старыми); FALSE — тело не сводится (why) *)
-		VAR i: INTEGER; guards: A.List;
+		VAR i: INTEGER; guards, env: A.List; vars, undef: A.Names; vd: A.VarDecl;
 	BEGIN
 		guard := NIL; vals := A.NewList(); why := NIL;
 		IF (pd.params.len > 0) & ~tlaArrays THEN why := ObvStr.New("a step with parameters"); RETURN FALSE END;
-		FOR i := 0 TO sysVars.len - 1 DO vals.Add(A.NewIdent(sysVars.Get(i), pd.line, pd.col)) END;
+		(* скалярные локальные шага — промежуточные значения (16.4: код узла в шаге); до присваивания — "?" *)
+		vars := A.NewNames(); env := A.NewList(); undef := A.NewNames(); undef.Add(ObvStr.New("?"));
+		FOR i := 0 TO sysVars.len - 1 DO vars.Add(sysVars.Get(i)); env.Add(A.NewIdent(sysVars.Get(i), pd.line, pd.col)) END;
+		IF tlaArrays & (pd.vars # NIL) THEN
+			FOR i := 0 TO pd.vars.len - 1 DO
+				vd := pd.vars.Get(i)(A.VarDecl);
+				IF ~(vd.type IS A.ArrayType) & (vars.Index(vd.name^) < 0) THEN vars.Add(vd.name); env.Add(A.NewIdent(ObvStr.New("?"), pd.line, pd.col)) END
+			END
+		END;
 		guards := A.NewList(); guard := ReqOf(pd);
-		IF ~SymList(m, pd.body, sysVars, vals, guards, 0, why) THEN RETURN FALSE END;
+		IF ~SymList(m, pd.body, vars, env, guards, 0, why) THEN RETURN FALSE END;
+		FOR i := 0 TO sysVars.len - 1 DO
+			IF UsesIn(env.Get(i)(A.Expr), undef) # NIL THEN why := ObvStr.New("a local read before assignment"); RETURN FALSE END;
+			vals.Add(env.Get(i))
+		END;
+		FOR i := 0 TO guards.len - 1 DO
+			IF UsesIn(guards.Get(i)(A.Expr), undef) # NIL THEN why := ObvStr.New("a local read before assignment"); RETURN FALSE END
+		END;
 		FOR i := 0 TO guards.len - 1 DO
 			IF guard = NIL THEN guard := guards.Get(i)(A.Expr) ELSE guard := A.NewBinOp(ObvStr.New("&"), guard, guards.Get(i)(A.Expr), pd.line, pd.col) END
 		END;
