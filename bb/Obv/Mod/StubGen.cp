@@ -910,6 +910,8 @@ MODULE ObvStubGen;
 			r := fcar.Get(i)(F.Carried);
 			IF Is(r.kw, "linear") OR Is(r.kw, "owner") THEN
 				o.Add("  (*@ ownership: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
+			ELSIF Is(r.kw, "range") THEN	(* диапазон типа (Formal.Range, TASK.md 13.11): ObvFormal клиента — ScanPolicy *)
+				o.Add("  (*@ range: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "takes") OR Is(r.kw, "gives") THEN
 				o.Add("  (*@ ownership: "); o.AddStr(r.kw); o.Char(" "); o.AddStr(r.params.Get(0)); Line(o, " *)")
 			END

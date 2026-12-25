@@ -228,6 +228,7 @@ MODULE ObvO7Parse;
 		ELSIF Word(c, i, "object") THEN
 			ok := SkipWs(c, i) & Word(c, i, "invariant") & SkipWs(c, i) & Name(c, i)
 		ELSIF Word(c, i, "ownership") THEN ok := TRUE	(* политика владения в заглушке (ObvStubGen, TASK.md 13.10) *)
+		ELSIF Word(c, i, "range") THEN ok := TRUE	(* диапазон типа в заглушке (ObvStubGen, TASK.md 13.11) *)
 		ELSIF Word(c, i, "method") THEN ok := TRUE	(* вид привязки метода в заглушке (ObvStubGen, ObvStubs.methods) *)
 		ELSIF Word(c, i, "ghost") THEN
 			ok := SkipWs(c, i) & Word(c, i, "field") & SkipWs(c, i) & Name(c, i);

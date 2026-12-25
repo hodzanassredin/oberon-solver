@@ -1,0 +1,291 @@
+{
+ "file": "tests/formal_rng/Loops.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 16,
+   "col": 30,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 16,
+   "col": 35,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GoodWhile",
+   "status": "proved",
+   "line": 17,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 23,
+   "col": 3,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 23,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 23,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodRepeat",
+   "status": "proved",
+   "line": 24,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GoodFor",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodFor",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "GoodFor",
+   "status": "proved",
+   "line": 30,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodFor",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodFresh",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "GoodFresh",
+   "status": "proved",
+   "line": 38,
+   "col": 19,
+   "label": "range: v in Small [0, 9]"
+  },
+  {
+   "proc": "GoodFresh",
+   "status": "proved",
+   "line": 38,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodFresh",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "GoodGlobal",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "GoodGlobal",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "GoodGlobal",
+   "status": "proved",
+   "line": 44,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "GoodGlobal",
+   "status": "proved",
+   "line": 44,
+   "col": 31,
+   "label": "range: g in Small [0, 9]"
+  },
+  {
+   "proc": "GoodGlobal",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "GoodGlobal",
+   "status": "proved",
+   "line": 44,
+   "col": 3,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "BadFor",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "BadFor",
+   "status": "failed",
+   "line": 50,
+   "col": 3,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "BadFor",
+   "status": "proved",
+   "line": 50,
+   "col": 26,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadFor",
+   "status": "proved",
+   "line": 50,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadWhile",
+   "status": "proved",
+   "line": 56,
+   "col": 3,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "BadWhile",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "BadWhile",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "BadWhile",
+   "status": "failed",
+   "line": 57,
+   "col": 19,
+   "label": "range: i in Small [0, 9]"
+  },
+  {
+   "proc": "BadWhile",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "BadWhile",
+   "status": "proved",
+   "line": 57,
+   "col": 3,
+   "label": "loop variant decreases"
+  }
+ ],
+ "errors": []
+}
+1

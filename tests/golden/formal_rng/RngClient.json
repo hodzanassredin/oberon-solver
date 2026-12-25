@@ -1,0 +1,123 @@
+{
+ "file": "tests/formal_rng/xmod/RngClient.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 11,
+   "col": 13,
+   "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "precondition #2 of L.Put"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "range: from in L.Index [0, 255]"
+  },
+  {
+   "proc": "Copy",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "range: to in L.Index [0, 255]"
+  },
+  {
+   "proc": "Square",
+   "status": "proved",
+   "line": 17,
+   "col": 8,
+   "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "Square",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "range: i in L.Index [0, 255]"
+  },
+  {
+   "proc": "Square",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "range: v in L.Byte [0, 255]"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 22,
+   "col": 3,
+   "label": "range: cur in L.Byte [0, 255]"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 22,
+   "col": 22,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 22,
+   "col": 22,
+   "label": "precondition #2 of L.Put"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 22,
+   "col": 22,
+   "label": "range: cur in L.Byte [0, 255]"
+  },
+  {
+   "proc": "Half",
+   "status": "proved",
+   "line": 27,
+   "col": 18,
+   "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "Half",
+   "status": "proved",
+   "line": 27,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "Half",
+   "status": "proved",
+   "line": 27,
+   "col": 3,
+   "label": "precondition #2 of L.Put"
+  },
+  {
+   "proc": "Half",
+   "status": "proved",
+   "line": 27,
+   "col": 3,
+   "label": "range: i in L.Index [0, 255]"
+  }
+ ],
+ "errors": []
+}
+0

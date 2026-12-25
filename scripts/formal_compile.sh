@@ -39,13 +39,16 @@ setup() {	# $1 = FALSE | TRUE
 	cp "$E/srcroot/FormalSortCmp.cp" "$WORK/Formal/Mod/SortCmp.cp"; cp "$E/srcroot/FormalSortCmpUse.cp" "$WORK/Formal/Mod/SortCmpUse.cp"
 	# владение в духе Rust (formal-module.md, раздел 15)
 	cp "$E/Bag.cp" "$WORK/Formal/Mod/Bag.cp"; cp "$E/BagBad.cp" "$WORK/Formal/Mod/BagBad.cp"; cp "$E/BagRun.cp" "$WORK/Formal/Mod/BagRun.cp"
+	# диапазоны (formal-module.md, раздел 16)
+	cp "$E/Pixels.cp" "$WORK/Formal/Mod/Pixels.cp"; cp "$E/PixelsBad.cp" "$WORK/Formal/Mod/PixelsBad.cp"; cp "$E/PixelsRun.cp" "$WORK/Formal/Mod/PixelsRun.cp"
 }
-MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalPackRec FormalPackRecBad FormalMutualRec FormalMutualRecBad FormalSortCmp FormalSortCmpUse FormalBag FormalBagBad FormalBagRun FormalRun"
+MODS="Formal FormalSortPerm FormalSortPermBad FormalConstructs FormalGhostBad FormalLib FormalUse FormalUseBad FormalAdler32Long FormalAdler32LongBad FormalShapes FormalPackRec FormalPackRecBad FormalMutualRec FormalMutualRecBad FormalSortCmp FormalSortCmpUse FormalBag FormalBagBad FormalBagRun FormalPixels FormalPixelsBad FormalPixelsRun FormalRun"
 
 echo "== check = FALSE"
 setup FALSE; compile "$MODS"
 bb "FormalRun.Do" | grep -v '^$' | sed 's/^/  run: /'
 bb "FormalBagRun.Do" | grep -v '^$' | sed 's/^/  run: /'
+bb "FormalPixelsRun.Do" | grep -v '^$' | sed 's/^/  run: /'
 
 echo "== dead code: FormalSortPerm vs copy without IF Formal.check blocks and without IMPORT Formal"
 # блок без вложенных END: IF Formal.check THEN ... END[;] (perl: многострочно, нежадно)
@@ -71,6 +74,13 @@ printf '%s\n' "$out" | grep -q 'TRAP' && { echo "  recycle: trap (Take did not c
 out="$(bb "FormalBagRun.DoubleGive")"
 if printf '%s\n' "$out" | grep -q 'TRAP' && printf '%s\n' "$out" | grep -q '120'; then echo "  double give: trap 120 (ownership side table)"
 else printf '%s\n' "$out" | head -20; echo "  double give: no trap 120"; rc=1
+fi
+out="$(bb "FormalPixelsRun.Do")"; printf '%s\n' "$out" | grep -v '^$' | sed 's/^/  run: /'
+printf '%s\n' "$out" | grep -q 'TRAP' && rc=1
+# аргумент вне диапазона: трап 122 из Formal.InRange (таблица Formal.Range)
+out="$(bb "FormalPixelsRun.Out")"
+if printf '%s\n' "$out" | grep -q 'TRAP' && printf '%s\n' "$out" | grep -q '122'; then echo "  out of range: trap 122 (Formal.InRange)"
+else printf '%s\n' "$out" | head -20; echo "  out of range: no trap 122"; rc=1
 fi
 setup FALSE; compile "$MODS" >/dev/null
 exit $rc

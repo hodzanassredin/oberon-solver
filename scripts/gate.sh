@@ -585,6 +585,43 @@ done
 grep -A4 '"proc": "Bad"' "$T/im-MethHoldClient.json" | grep -q '"status": "failed"' || bad "imported-methods: MethHoldClient.Bad not FAIL"
 echo "done"
 
+# --- диапазоны через Formal (TASK.md 13.11, formal-module.md раздел 16) ------------------------------------
+section "ranges"
+for f in examples/formal/Pixels examples/formal/PixelsBad tests/formal_rng/Loops; do
+	stem="$(basename "$f")"
+	"$OBV" verify "$f.cp" >"$T/rng-$stem.json" 2>/dev/null; echo "$?" >>"$T/rng-$stem.json"
+	cmp -s "$G/formal_rng/$stem.json" "$T/rng-$stem.json" || bad "ranges: verify $f.cp differs"
+done
+[ "$(tail -1 "$T/rng-Pixels.json")" = 0 ] || bad "ranges: Pixels not fully proved"
+"$OBV" verify examples/formal/Pixels.cp --check-overflow >"$T/rng-Pixels-ovf.json" 2>/dev/null || bad "ranges: Pixels --check-overflow not proved (v * v)"
+"$OBV" verify examples/formal/Pixels.cp --safety >"$T/rng-Pixels-safety.txt" 2>&1 || bad "ranges: Pixels --safety not proved"
+[ "$(tail -1 "$T/rng-PixelsBad.json")" = 1 ] || bad "ranges: PixelsBad passes"
+for p in BadArg BadInc BadIndex BadResult BadField BadVar BadIncStd BadInRange; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-PixelsBad.json" | grep -q '"status": "failed"' || bad "ranges: PixelsBad.$p not FAIL"
+done
+grep -A4 '"proc": "OkInc"' "$T/rng-PixelsBad.json" | grep -q '"status": "failed"' && bad "ranges: PixelsBad.OkInc FAIL"
+for p in GoodWhile GoodRepeat GoodFor GoodFresh GoodGlobal; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-Loops.json" | grep -q '"status": "failed"' && bad "ranges: Loops.$p FAIL"
+done
+for p in BadFor BadWhile; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-Loops.json" | grep -A3 '"status": "failed"' | grep -q '"label": "range: ' || bad "ranges: Loops.$p not FAIL (range)"
+done
+"$OBV" verify tests/formal_rng/PolicyBad.cp >/dev/null 2>"$T/rng-PolicyBad.err"; rc=$?
+[ $rc -eq 2 ] || bad "ranges: Formal.Range of a record type: rc $rc != 2"
+grep -q "is not a synonym of an integer type" "$T/rng-PolicyBad.err" || bad "ranges: Formal.Range of a record type not rejected"
+# клиенты другого модуля: (*@ range: T lo hi *) и контракты параметров/результатов в .def (stubgen)
+rm -rf "$T/rng-stubs"; mkdir -p "$T/rng-stubs"
+"$OBV" stubgen tests/formal_rng/xmod "$T/rng-stubs" RngLib 2>/dev/null
+cmp -s "$G/formal_rng/RngLib.def" "$T/rng-stubs/RngLib.def" || bad "ranges: stubgen RngLib.def differs"
+"$OBV" verify tests/formal_rng/xmod/RngLib.cp >/dev/null 2>&1 || bad "ranges: RngLib not proved"
+for c in RngClient RngClientBad; do
+	"$OBV" verify "tests/formal_rng/xmod/$c.cp" --stubs "$T/rng-stubs" >"$T/rng-$c.json" 2>/dev/null; echo "$?" >>"$T/rng-$c.json"
+	cmp -s "$G/formal_rng/$c.json" "$T/rng-$c.json" || bad "ranges: verify $c.cp --stubs differs"
+done
+[ "$(tail -1 "$T/rng-RngClient.json")" = 0 ] || bad "ranges: RngClient not proved"
+[ "$(grep -c '"status": "failed"' "$T/rng-RngClientBad.json")" = 4 ] || bad "ranges: RngClientBad: FAIL count != 4"
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null

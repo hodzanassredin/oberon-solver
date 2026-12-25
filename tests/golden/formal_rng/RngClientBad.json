@@ -1,0 +1,67 @@
+{
+ "file": "tests/formal_rng/xmod/RngClientBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "BadArg",
+   "status": "proved",
+   "line": 10,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "BadArg",
+   "status": "failed",
+   "line": 10,
+   "col": 3,
+   "label": "precondition #2 of L.Put"
+  },
+  {
+   "proc": "BadIndex",
+   "status": "failed",
+   "line": 15,
+   "col": 3,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "BadIndex",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "precondition #2 of L.Put"
+  },
+  {
+   "proc": "BadVar",
+   "status": "failed",
+   "line": 20,
+   "col": 3,
+   "label": "range: cur in L.Byte [0, 255]"
+  },
+  {
+   "proc": "BadSum",
+   "status": "proved",
+   "line": 26,
+   "col": 8,
+   "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "BadSum",
+   "status": "proved",
+   "line": 26,
+   "col": 3,
+   "label": "range: i in L.Index [0, 255]"
+  },
+  {
+   "proc": "BadSum",
+   "status": "failed",
+   "line": 26,
+   "col": 3,
+   "label": "range: v in L.Byte [0, 255]"
+  }
+ ],
+ "errors": []
+}
+1

@@ -1,0 +1,23 @@
+DEFINITION RngLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb RngLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ range: Byte 0 255 *)
+  (*@ range: Index 0 255 *)
+  CONST
+    size = 256;
+  TYPE
+    Byte = INTEGER;
+    Index = INTEGER;
+  PROCEDURE Put ( i : Index ; v : Byte );
+    (* RngLib.cp:16: Formal.Requires *)
+    (*@ requires: ((0 <= i) & (i <= 255)) *)
+    (* RngLib.cp:16: Formal.Requires *)
+    (*@ requires: ((0 <= v) & (v <= 255)) *)
+  PROCEDURE Get ( i : Index ) : Byte;
+    (* RngLib.cp:21: Formal.Requires *)
+    (*@ requires: ((0 <= i) & (i <= 255)) *)
+    (* RngLib.cp:21: Formal.Ensures *)
+    (*@ ensures: ((0 <= result) & (result <= 255)) *)
+  PROCEDURE Clamp ( x : INTEGER ) : Byte;
+    (* RngLib.cp:26: Formal.Ensures *)
+    (*@ ensures: ((0 <= result) & (result <= 255)) *)
+END RngLib.

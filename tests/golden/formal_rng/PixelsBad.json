@@ -1,0 +1,172 @@
+{
+ "file": "examples/formal/PixelsBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 19,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 19,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 19,
+   "col": 6,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 19,
+   "col": 6,
+   "label": "range: buf[i] in Byte [0, 255]"
+  },
+  {
+   "proc": "BadArg",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "precondition #1 of Put"
+  },
+  {
+   "proc": "BadArg",
+   "status": "failed",
+   "line": 30,
+   "col": 3,
+   "label": "precondition #2 of Put"
+  },
+  {
+   "proc": "BadInc",
+   "status": "failed",
+   "line": 36,
+   "col": 3,
+   "label": "range: v in Byte [0, 255]"
+  },
+  {
+   "proc": "BadInc",
+   "status": "proved",
+   "line": 34,
+   "col": 11,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BadIndex",
+   "status": "failed",
+   "line": 42,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "BadIndex",
+   "status": "proved",
+   "line": 40,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BadResult",
+   "status": "failed",
+   "line": 46,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BadField",
+   "status": "proved",
+   "line": 54,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadField",
+   "status": "proved",
+   "line": 54,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadField",
+   "status": "proved",
+   "line": 54,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "BadField",
+   "status": "failed",
+   "line": 54,
+   "col": 20,
+   "label": "range: p.r in Byte [0, 255]"
+  },
+  {
+   "proc": "BadVar",
+   "status": "failed",
+   "line": 60,
+   "col": 3,
+   "label": "range: v in Byte [0, 255]"
+  },
+  {
+   "proc": "BadVar",
+   "status": "proved",
+   "line": 58,
+   "col": 11,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BadIncStd",
+   "status": "failed",
+   "line": 66,
+   "col": 3,
+   "label": "range: v in Byte [0, 255]"
+  },
+  {
+   "proc": "BadIncStd",
+   "status": "proved",
+   "line": 64,
+   "col": 11,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "BadInRange",
+   "status": "failed",
+   "line": 72,
+   "col": 19,
+   "label": "range: (2 * v) in Byte [0, 255]"
+  },
+  {
+   "proc": "OkInc",
+   "status": "proved",
+   "line": 78,
+   "col": 19,
+   "label": "range: v in Byte [0, 255]"
+  },
+  {
+   "proc": "OkInc",
+   "status": "proved",
+   "line": 76,
+   "col": 11,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "OkInc",
+   "status": "proved",
+   "line": 76,
+   "col": 11,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+1

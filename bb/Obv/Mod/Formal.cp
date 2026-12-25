@@ -67,6 +67,12 @@ MODULE ObvFormal;
 		impTakes, impGives: A.Names;	(* владение импортных модулей (из .def): "L.P#i" — забирает параметр i; "L.F" — отдаёт результат *)
 		ownTracked: A.Names;	(* отслеживаемые текущей процедуры (OwnProc) *)
 		ownOrig: A.Names;	(* "x#k": в процедуре есть x := слот записи k (у x есть призрачное происхождение) *)
+		rngT*: A.Names;	(** диапазоны (13.11): типы политики модуля Formal.Range и импортных (из .def: "L.T") *)
+		rngLo, rngHi: ARRAY 64 OF LONGINT;	(* границы, параллельно rngT *)
+		rngMod: A.Module;	(* модуль текущего анализа диапазонов *)
+		rngScopes: A.List;	(* of A.ProcDecl: текущая процедура и объемлющие (изнутри наружу) *)
+		rngIn: BOOLEAN;	(* в теле есть Formal.InRange *)
+		rngDef: A.Names;	(* локальные, которым уже есть присваивание раньше по тексту (инвариант цикла) *)
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
 
 	(* --- общее ---------------------------------------------------------- *)
@@ -89,7 +95,7 @@ MODULE ObvFormal;
 		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList();
 		specs := A.NewNames(); typeSpecs := A.NewNames();
 		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
-		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames()
+		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -703,8 +709,16 @@ MODULE ObvFormal;
 					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
 					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
 				ELSIF IsF(callee, "Fresh") & (args.len = 1) THEN	(* владение: только время выполнения (снять отметку Give) *)
-				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") THEN
-					Fail("Formal.Linear/Formal.Owner are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") THEN
+					Fail("Formal.Linear/Formal.Owner/Formal.Range are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+				ELSIF IsF(callee, "InRange") THEN
+					(* диапазоны (13.11): проверка во время выполнения; верификатору — обязательство (тег "range in: T",
+						cond — значение; условие подставляет Ranges, когда политика модуля прочитана) *)
+					IF (args.len # 2) OR ~(Arg(args, 0) IS A.StrLit) THEN
+						Fail('Formal.InRange expects a type name string and a value: Formal.InRange("T", v)', line, col); RETURN
+					END;
+					NEW(pk); pk.cond := Arg(args, 1); pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, line, col);
+					pk.tag := Dot(ObvStr.New("range in:"), Arg(args, 0)(A.StrLit).value); out.Add(pk); rngIn := TRUE
 				ELSIF IsF(callee, "Requires") & (args.len = 1) THEN
 					IF ~top THEN Fail("Formal.Requires is allowed only at the top level of a procedure body", line, col); RETURN END;
 					ContractClause(c, "requires", Arg(args, 0), FALSE, line)
@@ -1810,10 +1824,488 @@ MODULE ObvFormal;
 		pr.body := init
 	END OwnProc;
 
+
+	(* --- диапазоны (TASK.md 13.11, formal-module.md раздел 16) ------------------------------------------------
+		Formal.Range("T", lo, hi) в политике модуля: T — синоним целого типа. По ОБЪЯВЛЕННОМУ типу: параметр T —
+		requires (вызывающий доказывает; VAR — ещё ensures), результат T — ensures (проверка RETURN, факт у
+		вызывающего); запись в переменную, поле, элемент массива T (присваивание, INC/DEC, переменная FOR, VAR-аргумент
+		процедуре, чей формальный не T) — призрачная проверка "range: ..." (обязательство, затем допущение); чтение
+		глобальной, поля, элемента T — допущение "range-fact: ..." перед оператором; локальные и параметры T, которые
+		меняет цикл, — неявный инвариант цикла (локальная — если ей уже было присваивание раньше по тексту). *)
+
+	PROCEDURE RngIdx (t: A.TypeExpr): INTEGER;
+	(* номер диапазона объявленного типа t (через синонимы модуля), -1 — нет *)
+		VAR k, n, guard: INTEGER; found: BOOLEAN;
+	BEGIN
+		guard := 0;
+		WHILE (t # NIL) & (t IS A.NamedType) & (guard < 32) DO
+			k := rngT.Index(t(A.NamedType).name^); IF k >= 0 THEN RETURN k END;
+			found := FALSE; n := 0;
+			WHILE ~found & (rngMod # NIL) & (n < rngMod.types.len) DO
+				IF rngMod.types.Get(n)(A.TypeDecl).name^ = t(A.NamedType).name^ THEN found := TRUE; t := rngMod.types.Get(n)(A.TypeDecl).type END;
+				INC(n)
+			END;
+			IF ~found THEN RETURN -1 END;
+			INC(guard)
+		END;
+		RETURN -1
+	END RngIdx;
+
+	PROCEDURE RngRes (t: A.TypeExpr): A.TypeExpr;
+	(* синонимы типов модуля раскрыты *)
+		VAR n, guard: INTEGER; found: BOOLEAN;
+	BEGIN
+		guard := 0;
+		WHILE (t # NIL) & (t IS A.NamedType) & (guard < 32) DO
+			found := FALSE; n := 0;
+			WHILE ~found & (n < rngMod.types.len) DO
+				IF rngMod.types.Get(n)(A.TypeDecl).name^ = t(A.NamedType).name^ THEN found := TRUE; t := rngMod.types.Get(n)(A.TypeDecl).type END;
+				INC(n)
+			END;
+			IF ~found THEN RETURN t END;
+			INC(guard)
+		END;
+		RETURN t
+	END RngRes;
+
+	PROCEDURE RngVar (n: Str; OUT kind: INTEGER): A.TypeExpr;
+	(* объявленный тип имени: kind 1 — локальная, 2 — параметр, 4 — глобальная, 0 — нет *)
+		VAR i: INTEGER; pr: A.ProcDecl; p: A.Param; v: A.VarDecl;
+	BEGIN
+		kind := 0;
+		FOR i := 0 TO rngScopes.len - 1 DO
+			pr := rngScopes.Get(i)(A.ProcDecl);
+			p := FindPar(pr, n); IF p # NIL THEN kind := 2; RETURN p.type END;
+			v := FindVar(pr.vars, n); IF v # NIL THEN kind := 1; RETURN v.type END
+		END;
+		v := FindVar(rngMod.vars, n); IF v # NIL THEN kind := 4; RETURN v.type END;
+		RETURN NIL
+	END RngVar;
+
+	PROCEDURE^ RngType (e: A.Expr): A.TypeExpr;
+
+	PROCEDURE RngField (t: A.TypeExpr; n: Str): A.TypeExpr;
+		VAR i, guard: INTEGER; nt: A.NamedType; f: A.FieldDecl;
+	BEGIN
+		guard := 0;
+		WHILE guard < 16 DO
+			t := RngRes(t); IF (t # NIL) & (t IS A.PointerType) THEN t := RngRes(t(A.PointerType).target) END;
+			IF (t = NIL) OR ~(t IS A.RecordType) THEN RETURN NIL END;
+			FOR i := 0 TO t(A.RecordType).fields.len - 1 DO
+				f := t(A.RecordType).fields.Get(i)(A.FieldDecl); IF f.name^ = n^ THEN RETURN f.type END
+			END;
+			IF t(A.RecordType).base = NIL THEN RETURN NIL END;
+			NEW(nt); nt.name := t(A.RecordType).base; t := nt; INC(guard)
+		END;
+		RETURN NIL
+	END RngField;
+
+	PROCEDURE RngType (e: A.Expr): A.TypeExpr;
+	(* объявленный тип обозначения e (NIL — неизвестен) *)
+		VAR k, i: INTEGER; t: A.TypeExpr; at: A.ArrayType; nt: A.NamedType;
+	BEGIN
+		IF e = NIL THEN RETURN NIL END;
+		WITH e: A.Ident DO RETURN RngVar(e.name, k)
+		| e: A.Field DO RETURN RngField(RngType(e.base), e.name)
+		| e: A.Deref DO
+			t := RngRes(RngType(e.base)); IF (t # NIL) & (t IS A.PointerType) THEN RETURN t(A.PointerType).target END; RETURN NIL
+		| e: A.TypeGuard DO NEW(nt); nt.name := e.typeName; RETURN nt
+		| e: A.Index DO
+			t := RngRes(RngType(e.base)); IF (t # NIL) & (t IS A.PointerType) THEN t := RngRes(t(A.PointerType).target) END;
+			IF (t = NIL) OR ~(t IS A.ArrayType) THEN RETURN NIL END;
+			IF t(A.ArrayType).lengths.len <= 1 THEN RETURN t(A.ArrayType).elem END;
+			NEW(at); at.elem := t(A.ArrayType).elem; at.lengths := A.NewList();
+			FOR i := 1 TO t(A.ArrayType).lengths.len - 1 DO at.lengths.Add(t(A.ArrayType).lengths.Get(i)) END;
+			RETURN at
+		ELSE RETURN NIL
+		END
+	END RngType;
+
+	PROCEDURE IntL (v: LONGINT; line, col: INTEGER): A.IntLit;
+		VAR l: A.IntLit;
+	BEGIN
+		NEW(l); l.value := v; A.SetPos(l, line, col); RETURN l
+	END IntL;
+
+	PROCEDURE RngCond (e: A.Expr; k: INTEGER): A.Expr;
+	(* (lo <= e) & (e <= hi) *)
+	BEGIN
+		RETURN A.NewBinOp(ObvStr.New("&"),
+			A.NewBinOp(ObvStr.New("<="), IntL(rngLo[k], e.line, e.col), e, e.line, e.col),
+			A.NewBinOp(ObvStr.New("<="), e, IntL(rngHi[k], e.line, e.col), e.line, e.col), e.line, e.col)
+	END RngCond;
+
+	PROCEDURE RngAssert (e: A.Expr; k: INTEGER; fact: BOOLEAN; out: A.List; line, col: INTEGER);
+	(* призрачная проверка "range: e in T [lo, hi]" или допущение "range-fact: ..." *)
+		VAR a: A.Assert; b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); IF fact THEN b.Add("range-fact: ") ELSE b.Add("range: ") END;
+		Text(e, b); b.Add(" in "); b.AddStr(rngT.Get(k)); b.Add(" ["); b.Int(rngLo[k]); b.Add(", "); b.Int(rngHi[k]); b.Char("]");
+		NEW(a); a.cond := RngCond(e, k); a.trap := NIL; a.ghost := TRUE; a.code := 0; a.tag := b.Done(); A.SetPos(a, line, col); out.Add(a)
+	END RngAssert;
+
+	PROCEDURE HasCallE (e: A.Expr): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN FALSE END;
+		WITH e: A.CallExpr DO RETURN TRUE
+		| e: A.Field DO RETURN HasCallE(e.base)
+		| e: A.Deref DO RETURN HasCallE(e.base)
+		| e: A.TypeGuard DO RETURN HasCallE(e.base)
+		| e: A.Index DO RETURN HasCallE(e.base) OR HasCallE(e.index)
+		| e: A.BinOp DO RETURN HasCallE(e.left) OR HasCallE(e.right)
+		| e: A.UnOp DO RETURN HasCallE(e.operand)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				IF HasCallE(e.elements.Get(i)(A.SetElem).first) OR HasCallE(e.elements.Get(i)(A.SetElem).last) THEN RETURN TRUE END
+			END;
+			RETURN FALSE
+		ELSE RETURN FALSE
+		END
+	END HasCallE;
+
+	PROCEDURE^ RngFacts (e: A.Expr; seen: A.Names; out: A.List; line, col: INTEGER);
+
+	PROCEDURE RngFact1 (e: A.Expr; seen: A.Names; out: A.List; line, col: INTEGER);
+	(* допущение для самого обозначения e, если его объявленный тип с диапазоном (не локальная и не параметр) *)
+		VAR k, kind: INTEGER; b: ObvStr.Builder; t: Str;
+	BEGIN
+		IF e IS A.Ident THEN IF (RngVar(e(A.Ident).name, kind) = NIL) OR (kind # 4) THEN RETURN END END;
+		k := RngIdx(RngType(e));
+		IF (k >= 0) & ~HasCallE(e) THEN
+			b := ObvStr.NewBuilder(); Text(e, b); t := b.Done();
+			IF seen.Index(t^) < 0 THEN seen.Add(t); RngAssert(e, k, TRUE, out, line, col) END
+		END
+	END RngFact1;
+
+	PROCEDURE RngFacts (e: A.Expr; seen: A.Names; out: A.List; line, col: INTEGER);
+	(* допущения диапазона для всех чтений в e *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.Ident DO RngFact1(e, seen, out, line, col)
+		| e: A.Field DO RngFacts(e.base, seen, out, line, col); RngFact1(e, seen, out, line, col)
+		| e: A.Index DO RngFacts(e.base, seen, out, line, col); RngFacts(e.index, seen, out, line, col); RngFact1(e, seen, out, line, col)
+		| e: A.Deref DO RngFacts(e.base, seen, out, line, col)
+		| e: A.TypeGuard DO RngFacts(e.base, seen, out, line, col)
+		| e: A.CallExpr DO
+			IF e.callee IS A.Field THEN RngFacts(e.callee(A.Field).base, seen, out, line, col) END;
+			FOR i := 0 TO e.args.len - 1 DO RngFacts(e.args.Get(i)(A.Expr), seen, out, line, col) END
+		| e: A.BinOp DO RngFacts(e.left, seen, out, line, col); RngFacts(e.right, seen, out, line, col)
+		| e: A.UnOp DO RngFacts(e.operand, seen, out, line, col)
+		| e: A.SetLit DO
+			FOR i := 0 TO e.elements.len - 1 DO
+				RngFacts(e.elements.Get(i)(A.SetElem).first, seen, out, line, col); RngFacts(e.elements.Get(i)(A.SetElem).last, seen, out, line, col)
+			END
+		ELSE
+		END
+	END RngFacts;
+
+	PROCEDURE RngTargetFacts (e: A.Expr; seen: A.Names; out: A.List; line, col: INTEGER);
+	(* чтения в обозначении цели присваивания (без самой цели) *)
+	BEGIN
+		WITH e: A.Field DO RngFacts(e.base, seen, out, line, col)
+		| e: A.Index DO RngFacts(e.base, seen, out, line, col); RngFacts(e.index, seen, out, line, col)
+		| e: A.Deref DO RngFacts(e.base, seen, out, line, col)
+		| e: A.TypeGuard DO RngFacts(e.base, seen, out, line, col)
+		ELSE
+		END
+	END RngTargetFacts;
+
+	PROCEDURE RngProc (callee: A.Expr): A.ProcDecl;
+	(* процедура модуля (или вложенная видимая), вызываемая по имени; NIL — иная *)
+		VAR i, j: INTEGER; pr: A.ProcDecl;
+	BEGIN
+		IF ~(callee IS A.Ident) THEN RETURN NIL END;
+		FOR i := 0 TO rngScopes.len - 1 DO
+			pr := rngScopes.Get(i)(A.ProcDecl);
+			IF pr.nested # NIL THEN
+				FOR j := 0 TO pr.nested.len - 1 DO
+					IF pr.nested.Get(j)(A.ProcDecl).name^ = callee(A.Ident).name^ THEN RETURN pr.nested.Get(j)(A.ProcDecl) END
+				END
+			END
+		END;
+		FOR j := 0 TO rngMod.procs.len - 1 DO
+			IF rngMod.procs.Get(j)(A.ProcDecl).name^ = callee(A.Ident).name^ THEN RETURN rngMod.procs.Get(j)(A.ProcDecl) END
+		END;
+		RETURN NIL
+	END RngProc;
+
+	PROCEDURE RngBuiltin (callee: A.Expr): BOOLEAN;
+	(* стандартная процедура/функция: имя без точки, не процедура и не переменная *)
+		VAR k: INTEGER;
+	BEGIN
+		RETURN (callee IS A.Ident) & ~HasDot(callee(A.Ident).name) & (RngProc(callee) = NIL) & (RngVar(callee(A.Ident).name, k) = NIL)
+	END RngBuiltin;
+
+	PROCEDURE RngCall (callee: A.Expr; args: A.List; out: A.List; line, col: INTEGER);
+	(* после вызова: аргумент с диапазоном, переданный как VAR формальному другого типа (или неизвестной процедуре:
+		импортной, методу, процедурной переменной), — проверка; INC/DEC — запись *)
+		VAR i, k: INTEGER; pd: A.ProcDecl; fp: A.Param; a: A.Expr;
+	BEGIN
+		IF RngBuiltin(callee) THEN
+			IF ((callee(A.Ident).name^ = "INC") OR (callee(A.Ident).name^ = "DEC")) & (args.len >= 1) THEN
+				a := Arg(args, 0); k := RngIdx(RngType(a)); IF k >= 0 THEN RngAssert(a, k, FALSE, out, line, col) END
+			END;
+			RETURN
+		END;
+		pd := RngProc(callee);
+		FOR i := 0 TO args.len - 1 DO
+			a := Arg(args, i); k := RngIdx(RngType(a));
+			IF k >= 0 THEN
+				IF (pd # NIL) & (i < pd.params.len) THEN
+					fp := pd.params.Get(i)(A.Param);
+					IF fp.byVar & ~fp.inMode & (RngIdx(fp.type) # k) THEN RngAssert(a, k, FALSE, out, line, col) END
+				ELSIF pd = NIL THEN RngAssert(a, k, FALSE, out, line, col)
+				END
+			END
+		END
+	END RngCall;
+
+	PROCEDURE RngCalls (e: A.Expr; out: A.List; line, col: INTEGER);
+	(* вызовы функций в выражении e: проверки VAR-аргументов после оператора *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.CallExpr DO
+			IF e.callee IS A.Field THEN RngCalls(e.callee(A.Field).base, out, line, col) END;
+			FOR i := 0 TO e.args.len - 1 DO RngCalls(e.args.Get(i)(A.Expr), out, line, col) END;
+			RngCall(e.callee, e.args, out, line, col)
+		| e: A.Field DO RngCalls(e.base, out, line, col)
+		| e: A.Index DO RngCalls(e.base, out, line, col); RngCalls(e.index, out, line, col)
+		| e: A.Deref DO RngCalls(e.base, out, line, col)
+		| e: A.TypeGuard DO RngCalls(e.base, out, line, col)
+		| e: A.BinOp DO RngCalls(e.left, out, line, col); RngCalls(e.right, out, line, col)
+		| e: A.UnOp DO RngCalls(e.operand, out, line, col)
+		ELSE
+		END
+	END RngCalls;
+
+	PROCEDURE^ RngAssigned (l: A.List; names: A.Names);
+
+	PROCEDURE RngAssignedE (e: A.Expr; names: A.Names);
+	(* имена, которые могут измениться вызовами в e (аргументы-имена не стандартных процедур) *)
+		VAR i: INTEGER;
+	BEGIN
+		IF e = NIL THEN RETURN END;
+		WITH e: A.CallExpr DO
+			FOR i := 0 TO e.args.len - 1 DO
+				IF ~RngBuiltin(e.callee) & (e.args.Get(i) IS A.Ident) & (names.Index(e.args.Get(i)(A.Ident).name^) < 0) THEN
+					names.Add(e.args.Get(i)(A.Ident).name)
+				END;
+				RngAssignedE(e.args.Get(i)(A.Expr), names)
+			END
+		| e: A.BinOp DO RngAssignedE(e.left, names); RngAssignedE(e.right, names)
+		| e: A.UnOp DO RngAssignedE(e.operand, names)
+		| e: A.Index DO RngAssignedE(e.base, names); RngAssignedE(e.index, names)
+		| e: A.Field DO RngAssignedE(e.base, names)
+		ELSE
+		END
+	END RngAssignedE;
+
+	PROCEDURE RngAssigned (l: A.List; names: A.Names);
+	(* имена, которым в l что-то присваивается (присваивание, INC/DEC, FOR, аргумент вызова) *)
+		VAR i, j: INTEGER; s: ANYPTR; ce: A.CallExpr;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i);
+			WITH s: A.Assign DO
+				IF (s.target IS A.Ident) & (names.Index(s.target(A.Ident).name^) < 0) THEN names.Add(s.target(A.Ident).name) END;
+				RngAssignedE(s.value, names)
+			| s: A.CallStmt DO
+				NEW(ce); ce.callee := s.callee; ce.args := s.args;
+				IF (s.callee IS A.Ident) & ((s.callee(A.Ident).name^ = "INC") OR (s.callee(A.Ident).name^ = "DEC")) & (s.args.len >= 1)
+					& (s.args.Get(0) IS A.Ident) & (names.Index(s.args.Get(0)(A.Ident).name^) < 0) THEN
+					names.Add(s.args.Get(0)(A.Ident).name)
+				END;
+				RngAssignedE(ce, names)
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO RngAssignedE(s.branches.Get(j)(A.IfBranch).cond, names); RngAssigned(s.branches.Get(j)(A.IfBranch).body, names) END;
+				RngAssigned(s.elseBody, names)
+			| s: A.While DO RngAssignedE(s.cond, names); RngAssigned(s.body, names)
+			| s: A.Repeat DO RngAssignedE(s.cond, names); RngAssigned(s.body, names)
+			| s: A.For DO IF names.Index(s.var.name^) < 0 THEN names.Add(s.var.name) END; RngAssigned(s.body, names)
+			| s: A.Case DO
+				FOR j := 0 TO s.branches.len - 1 DO RngAssigned(s.branches.Get(j)(A.CaseBranch).body, names) END;
+				RngAssigned(s.elseBody, names)
+			| s: A.Loop DO RngAssigned(s.body, names)
+			| s: A.With DO
+				FOR j := 0 TO s.branches.len - 1 DO RngAssigned(s.branches.Get(j)(A.WithBranch).body, names) END;
+				RngAssigned(s.elseBody, names)
+			| s: A.Return DO RngAssignedE(s.value, names)
+			ELSE
+			END
+		END
+	END RngAssigned;
+
+	PROCEDURE RngLoopInv (body: A.List; forVar: Str; VAR la: A.LoopAnnotation; line, col: INTEGER);
+	(* неявный инвариант: имена с диапазоном, которые меняет цикл (параметры, глобальные; локальные — если им уже
+		было присваивание раньше по тексту) *)
+		VAR names: A.Names; i, k, kind: INTEGER; t: A.TypeExpr; n: Str;
+	BEGIN
+		names := A.NewNames(); RngAssigned(body, names);
+		FOR i := 0 TO names.len - 1 DO
+			n := names.Get(i); t := RngVar(n, kind); k := RngIdx(t);
+			IF (k >= 0) & ((forVar = NIL) OR (n^ # forVar^)) & ((kind = 2) OR (kind = 4) OR (kind = 1) & (rngDef.Index(n^) >= 0)) THEN
+				IF la = NIL THEN NEW(la); la.invariants := A.NewList(); la.variant := NIL; la.pureNoVariant := FALSE END;
+				la.invariants.Add(RngCond(A.NewIdent(n, line, col), k))
+			END
+		END
+	END RngLoopInv;
+
+	PROCEDURE^ RngList (l: A.List; top: BOOLEAN): A.List;
+
+	PROCEDURE RngStmt (s: ANYPTR; out: A.List; leading: BOOLEAN);
+		VAR seen: A.Names; post, l: A.List; i, k: INTEGER; br: A.IfBranch; line, col: INTEGER; ce: A.CallExpr; tn: Str;
+	BEGIN
+		seen := A.NewNames(); post := A.NewList(); line := s(A.Node).line; col := s(A.Node).col;
+		WITH s: A.Assign DO
+			RngFacts(s.value, seen, out, line, col); RngTargetFacts(s.target, seen, out, line, col);
+			RngCalls(s.value, post, line, col);
+			k := RngIdx(RngType(s.target)); IF k >= 0 THEN RngAssert(s.target, k, FALSE, post, line, col) END;
+			out.Add(s); out.AddAll(post)
+		| s: A.CallStmt DO
+			IF s.callee IS A.Field THEN RngFacts(s.callee(A.Field).base, seen, out, line, col) END;
+			FOR i := 0 TO s.args.len - 1 DO RngFacts(Arg(s.args, i), seen, out, line, col); RngCalls(Arg(s.args, i), post, line, col) END;
+			RngCall(s.callee, s.args, post, line, col);
+			out.Add(s); out.AddAll(post)
+		| s: A.Return DO RngFacts(s.value, seen, out, line, col); out.Add(s)
+		| s: A.If DO
+			FOR i := 0 TO s.branches.len - 1 DO
+				br := s.branches.Get(i)(A.IfBranch); RngFacts(br.cond, seen, out, line, col); br.body := RngList(br.body, FALSE)
+			END;
+			s.elseBody := RngList(s.elseBody, FALSE); out.Add(s)
+		| s: A.While DO
+			RngFacts(s.cond, seen, out, line, col);
+			RngLoopInv(s.body, NIL, s.loopAnnotation, line, col);
+			l := A.NewList(); RngFacts(s.cond, A.NewNames(), l, line, col); l.AddAll(RngList(s.body, FALSE)); s.body := l;
+			out.Add(s)
+		| s: A.Repeat DO
+			RngLoopInv(s.body, NIL, s.loopAnnotation, line, col);
+			s.body := RngList(s.body, FALSE); RngFacts(s.cond, A.NewNames(), s.body, line, col);
+			out.Add(s)
+		| s: A.For DO
+			RngFacts(s.start, seen, out, line, col); RngFacts(s.end, seen, out, line, col);
+			RngLoopInv(s.body, s.var.name, s.loopAnnotation, line, col);
+			l := A.NewList(); k := RngIdx(RngType(s.var)); IF k >= 0 THEN RngAssert(s.var, k, FALSE, l, line, col) END;
+			l.AddAll(RngList(s.body, FALSE)); s.body := l; out.Add(s)
+		| s: A.Case DO
+			RngFacts(s.expr, seen, out, line, col);
+			FOR i := 0 TO s.branches.len - 1 DO
+				s.branches.Get(i)(A.CaseBranch).body := RngList(s.branches.Get(i)(A.CaseBranch).body, FALSE)
+			END;
+			s.elseBody := RngList(s.elseBody, FALSE); out.Add(s)
+		| s: A.Loop DO s.body := RngList(s.body, FALSE); out.Add(s)
+		| s: A.With DO
+			FOR i := 0 TO s.branches.len - 1 DO
+				s.branches.Get(i)(A.WithBranch).body := RngList(s.branches.Get(i)(A.WithBranch).body, FALSE)
+			END;
+			s.elseBody := RngList(s.elseBody, FALSE); out.Add(s)
+		| s: A.Assert DO
+			IF s.ghost & (s.tag # NIL) & (ObvStr.Len(s.tag^) > 10) & (ObvStr.Sub(s.tag^, 0, 10)^ = "range in:.") THEN
+				tn := ObvStr.Sub(s.tag^, 10, ObvStr.Len(s.tag^) - 10); k := rngT.Index(tn^);
+				IF k < 0 THEN FailN("Formal.InRange: no Formal.Range for type ", tn, " in the module policy", line, col); RETURN END;
+				RngFacts(s.cond, seen, out, line, col); RngAssert(s.cond, k, FALSE, out, line, col)
+			ELSE
+				IF ~s.ghost & ~leading THEN RngFacts(s.cond, seen, out, line, col) END;
+				out.Add(s)
+			END
+		ELSE out.Add(s)
+		END;
+		l := A.NewList(); l.Add(s); RngAssigned(l, rngDef)
+	END RngStmt;
+
+	PROCEDURE RngList (l: A.List; top: BOOLEAN): A.List;
+		VAR out: A.List; i: INTEGER; leading: BOOLEAN;
+	BEGIN
+		out := A.NewList(); leading := top;
+		FOR i := 0 TO l.len - 1 DO
+			IF err = NIL THEN
+				IF ~(l.Get(i) IS A.Assert) THEN leading := FALSE END;
+				RngStmt(l.Get(i), out, leading)
+			END
+		END;
+		RETURN out
+	END RngList;
+
+	PROCEDURE RngClause (pr: A.ProcDecl; IN kw: ARRAY OF CHAR; e: A.Expr; carry: BOOLEAN);
+		VAR an: A.Annotation; r: Carried; i: INTEGER; prm: A.Param;
+	BEGIN
+		an := ClauseText(kw, e); pr.annotations.Add(an);
+		IF carry THEN
+			r := Carry(pr.name, kw, pr.line); r.ann.Add(an); r.exprs.Add(e);
+			FOR i := 0 TO pr.params.len - 1 DO
+				prm := pr.params.Get(i)(A.Param); r.params.Add(prm.name);
+				IF prm.byVar THEN r.modes.Add(ObvStr.New("VAR")) ELSIF prm.inMode THEN r.modes.Add(ObvStr.New("IN")) ELSE r.modes.Add(ObvStr.New("")) END
+			END
+		END
+	END RngClause;
+
+	PROCEDURE RngProcDecl (pr: A.ProcDecl; top: BOOLEAN);
+	(* контракты параметров и результата с диапазоном, затем тело *)
+		VAR i, k: INTEGER; prm: A.Param; res: A.ResultExpr; saved: A.List;
+	BEGIN
+		saved := rngScopes; rngScopes := A.NewList(); rngScopes.Add(pr); rngScopes.AddAll(saved);
+		FOR i := 0 TO pr.params.len - 1 DO
+			prm := pr.params.Get(i)(A.Param); k := RngIdx(prm.type);
+			IF k >= 0 THEN
+				RngClause(pr, "requires", RngCond(A.NewIdent(prm.name, prm.line, prm.col), k), top);
+				IF prm.byVar & ~prm.inMode THEN RngClause(pr, "ensures", RngCond(A.NewIdent(prm.name, prm.line, prm.col), k), top) END
+			END
+		END;
+		k := RngIdx(pr.returnType);
+		IF k >= 0 THEN NEW(res); A.SetPos(res, pr.line, pr.col); RngClause(pr, "ensures", RngCond(res, k), top) END;
+		IF pr.nested # NIL THEN FOR i := 0 TO pr.nested.len - 1 DO IF err = NIL THEN RngProcDecl(pr.nested.Get(i)(A.ProcDecl), FALSE) END END END;
+		IF ~pr.dynSpec & ~pr.headingOnly & ~pr.isCode & (pr.body # NIL) & (err = NIL) THEN
+			rngDef := A.NewNames(); pr.body := RngList(pr.body, TRUE)
+		END;
+		rngScopes := saved
+	END RngProcDecl;
+
+	PROCEDURE Ranges (m: A.Module);
+		VAR i: INTEGER;
+	BEGIN
+		rngMod := m; rngScopes := A.NewList();
+		FOR i := 0 TO m.procs.len - 1 DO IF err = NIL THEN RngProcDecl(m.procs.Get(i)(A.ProcDecl), TRUE) END END
+	END Ranges;
+
+	PROCEDURE ConstVal (m: A.Module; e: A.Expr; OUT v: LONGINT; depth: INTEGER): BOOLEAN;
+	(* значение константного выражения: литералы, -, +, *, DIV, MOD, константы модуля *)
+		VAR a, b: LONGINT; i: INTEGER;
+	BEGIN
+		v := 0; IF (e = NIL) OR (depth > 16) THEN RETURN FALSE END;
+		WITH e: A.IntLit DO v := e.value; RETURN TRUE
+		| e: A.CharLit DO v := e.value; RETURN TRUE
+		| e: A.UnOp DO
+			IF (e.op^ = "-") & ConstVal(m, e.operand, a, depth + 1) THEN v := -a; RETURN TRUE END;
+			IF (e.op^ = "+") & ConstVal(m, e.operand, a, depth + 1) THEN v := a; RETURN TRUE END;
+			RETURN FALSE
+		| e: A.BinOp DO
+			IF ~ConstVal(m, e.left, a, depth + 1) OR ~ConstVal(m, e.right, b, depth + 1) THEN RETURN FALSE END;
+			IF e.op^ = "+" THEN v := a + b ELSIF e.op^ = "-" THEN v := a - b ELSIF e.op^ = "*" THEN v := a * b
+			ELSIF (e.op^ = "DIV") & (b > 0) THEN v := a DIV b ELSIF (e.op^ = "MOD") & (b > 0) THEN v := a MOD b
+			ELSE RETURN FALSE
+			END;
+			RETURN TRUE
+		| e: A.Ident DO
+			FOR i := 0 TO m.consts.len - 1 DO
+				IF m.consts.Get(i)(A.ConstDecl).name^ = e.name^ THEN RETURN ConstVal(m, m.consts.Get(i)(A.ConstDecl).expr, v, depth + 1) END
+			END;
+			RETURN FALSE
+		ELSE RETURN FALSE
+		END
+	END ConstVal;
+
+	PROCEDURE AddRange (t: Str; lo, hi: LONGINT): BOOLEAN;
+	BEGIN
+		IF rngT.len >= LEN(rngLo) THEN RETURN FALSE END;
+		rngLo[rngT.len] := lo; rngHi[rngT.len] := hi; rngT.Add(t); RETURN TRUE
+	END AddRange;
+
 	PROCEDURE Policy (m: A.Module);
 	(* первый блок IF Formal.check в BEGIN модуля — политика владения; блок удаляется из тела *)
 		VAR body, rest: A.List; j, i: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; td: A.TypeDecl; t: A.TypeExpr; ok: BOOLEAN;
-			r: Carried; an: A.Annotation; s: ObvStr.Builder;
+			r: Carried; an: A.Annotation; s: ObvStr.Builder; lo, hi: LONGINT;
 
 		PROCEDURE Type (n: Str): A.TypeDecl;
 			VAR k: INTEGER;
@@ -1835,14 +2327,31 @@ MODULE ObvFormal;
 		body := BlockBody(m.body.Get(0));
 		FOR j := 0 TO body.len - 1 DO
 			x := body.Get(j);
-			IF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2))
+			IF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2)
+				OR IsF(callee, "Range") & (args.len = 3))
 				OR (StrArg(0) = NIL) OR (args.len = 2) & (StrArg(1) = NIL) THEN
-				Fail('Formal: the module policy block admits only Formal.Linear("T") and Formal.Owner("R", "field")', x(A.Node).line, x(A.Node).col);
+				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field") and Formal.Range("T", lo, hi)', x(A.Node).line, x(A.Node).col);
 				RETURN
 			END;
 			td := Type(StrArg(0));
 			IF td = NIL THEN FailN("Formal: module policy: no type ", StrArg(0), " in this module", x(A.Node).line, x(A.Node).col); RETURN END;
-			IF IsF(callee, "Linear") THEN
+			IF IsF(callee, "Range") THEN
+				(* диапазон (13.11): синоним целого типа, границы — константные выражения *)
+				t := td.type;
+				WHILE (t # NIL) & (t IS A.NamedType) & (Type(t(A.NamedType).name) # NIL) DO t := Type(t(A.NamedType).name).type END;
+				IF ~((t # NIL) & (t IS A.NamedType) & ((t(A.NamedType).name^ = "INTEGER") OR (t(A.NamedType).name^ = "SHORTINT")
+					OR (t(A.NamedType).name^ = "LONGINT") OR (t(A.NamedType).name^ = "BYTE"))) THEN
+					FailN("Formal.Range: ", StrArg(0), " is not a synonym of an integer type", x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				IF ~ConstVal(m, Arg(args, 1), lo, 0) OR ~ConstVal(m, Arg(args, 2), hi, 0) THEN
+					Fail("Formal.Range: the bounds must be constant integer expressions", x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				IF lo > hi THEN FailN("Formal.Range: empty range for ", StrArg(0), "", x(A.Node).line, x(A.Node).col); RETURN END;
+				IF rngT.Index(StrArg(0)^) >= 0 THEN FailN("Formal.Range: a second range for ", StrArg(0), "", x(A.Node).line, x(A.Node).col); RETURN END;
+				IF ~AddRange(StrArg(0), lo, hi) THEN Fail("Formal.Range: too many ranges", x(A.Node).line, x(A.Node).col); RETURN END;
+				r := Carry(ObvStr.New(""), "range", x(A.Node).line);
+				s := ObvStr.NewBuilder(); s.AddStr(StrArg(0)); s.Char(" "); s.Int(lo); s.Char(" "); s.Int(hi)
+			ELSIF IsF(callee, "Linear") THEN
 				IF ~(td.type IS A.PointerType) THEN
 					FailN("Formal.Linear: ", StrArg(0), " is not a pointer type", x(A.Node).line, x(A.Node).col); RETURN
 				END;
@@ -1868,6 +2377,25 @@ MODULE ObvFormal;
 		m.body := rest
 	END Policy;
 
+	PROCEDURE RangeAnn (a, t: Str);
+	(* "T lo hi" из (*@ range: ... *) заглушки модуля с псевдонимом a: диапазон типа a.T *)
+		VAR i, n, w: INTEGER; name: Str; v: ARRAY 2 OF LONGINT; neg, ok: BOOLEAN;
+	BEGIN
+		n := ObvStr.Len(t^); i := 0;
+		WHILE (i < n) & ObvStr.IsSpace(t[i]) DO INC(i) END;
+		w := i; WHILE (i < n) & ~ObvStr.IsSpace(t[i]) DO INC(i) END;
+		IF i = w THEN RETURN END;
+		name := ObvStr.Sub(t^, w, i - w); ok := TRUE;
+		FOR w := 0 TO 1 DO
+			WHILE (i < n) & ObvStr.IsSpace(t[i]) DO INC(i) END;
+			neg := (i < n) & (t[i] = "-"); IF neg THEN INC(i) END;
+			IF ~((i < n) & (t[i] >= "0") & (t[i] <= "9")) THEN ok := FALSE END;
+			v[w] := 0; WHILE (i < n) & (t[i] >= "0") & (t[i] <= "9") DO v[w] := v[w] * 10 + ORD(t[i]) - ORD("0"); INC(i) END;
+			IF neg THEN v[w] := -v[w] END
+		END;
+		IF ok & (rngT.Index(Dot(a, name)^) < 0) THEN ok := AddRange(Dot(a, name), v[0], v[1]) END
+	END RangeAnn;
+
 	PROCEDURE ScanPolicy (a, text: Str);
 	(* (*@ ownership: linear T | takes P.x #i | gives F | owner R.f *) в тексте .def модуля с псевдонимом a *)
 		VAR i, j, n, e, k, v: INTEGER; c, w, arg: Str;
@@ -1885,7 +2413,9 @@ MODULE ObvFormal;
 			IF At(i, "(*@") THEN
 				j := i + 3; WHILE (j < n) & ~At(j, "*)") DO INC(j) END;
 				k := i + 3; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
-				IF At(k, "ownership:") THEN
+				IF At(k, "range:") THEN	(* (*@ range: T lo hi *) — диапазон (13.11) *)
+					INC(k, 6); RangeAnn(a, ObvStr.Sub(text^, k, j - k))
+				ELSIF At(k, "ownership:") THEN
 					INC(k, 10); WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 					e := k; WHILE (e < j) & ~ObvStr.IsSpace(text[e]) DO INC(e) END;
 					w := ObvStr.Sub(text^, k, e - k);
@@ -2013,6 +2543,7 @@ MODULE ObvFormal;
 		IF err # NIL THEN RETURN END;
 		IF alias = NIL THEN	(* клиент без Formal: политика владения импортных модулей (13.10) *)
 			ImportPolicies(m); IF linTypes.len > 0 THEN Own(m) END;
+			IF (err = NIL) & (rngT.len > 0) THEN Ranges(m) END;
 			RETURN
 		END;
 		Policy(m); IF err # NIL THEN RETURN END;
@@ -2029,6 +2560,7 @@ MODULE ObvFormal;
 		END;
 		m.procs := keep;
 		IF (linTypes.len > 0) OR (gives.len > 0) THEN Own(m); IF err # NIL THEN RETURN END END;
+		IF (rngT.len > 0) OR rngIn THEN Ranges(m); IF err # NIL THEN RETURN END END;
 		IF blocks.len > 0 THEN
 			IF keep.len = 0 THEN Fail("Formal: a module with specification functions or lemmas needs at least one ordinary procedure", m.line, m.col); RETURN END;
 			k := 0; WHILE (k < keep.len - 1) & keep.Get(k)(A.ProcDecl).dynSpec DO INC(k) END;

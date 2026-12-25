@@ -31,6 +31,9 @@ MODULE Formal;
 	VAR
 		opaque: BOOLEAN;	(* в текущем выражении был result или old *)
 		given: ARRAY 64 OF Given;	(* побочная таблица отданных объектов: хэш по адресу (только при check = TRUE) *)
+		rngName: ARRAY 64, 32 OF CHAR;	(* диапазоны (раздел 16): таблица Range (только при check = TRUE) *)
+		rngLo, rngHi: ARRAY 64 OF LONGINT;
+		rngN: INTEGER;
 
 	PROCEDURE Done (): BOOLEAN;
 		VAR r: BOOLEAN;
@@ -198,6 +201,25 @@ MODULE Formal;
 		IF g # NIL THEN IF prev = NIL THEN given[k] := g.next ELSE prev.next := g.next END END
 	END Fresh;
 
+	(** Диапазоны (formal-module.md, раздел 16). Политика модуля — первым блоком IF Formal.check в BEGIN:
+		Range("T", lo, hi) — T (синоним целого типа) принимает значения lo..hi; верификатор проверяет каждую запись по
+		объявленному типу. Во время выполнения (check = TRUE) Range заносит диапазон в таблицу, InRange("T", v) —
+		трап 122, если v вне диапазона T (ставьте в точках контрактов: вход процедуры, перед RETURN); верификатор
+		доказывает InRange как обязательство. Проверки каждого присваивания нет: нужен компилятор. *)
+
+	PROCEDURE Range* (IN type: ARRAY OF CHAR; lo, hi: LONGINT);
+	BEGIN
+		IF rngN < LEN(rngLo) THEN rngName[rngN] := type$; rngLo[rngN] := lo; rngHi[rngN] := hi; INC(rngN) END
+	END Range;
+
+	PROCEDURE InRange* (IN type: ARRAY OF CHAR; v: LONGINT);
+	(** v в диапазоне типа type (Range); вне — трап 122; тип без Range — без проверки. *)
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (i < rngN) & (rngName[i] # type) DO INC(i) END;
+		IF i < rngN THEN ASSERT((rngLo[i] <= v) & (v <= rngHi[i]), 122) END
+	END InRange;
+
 BEGIN
-	opaque := FALSE
+	rngN := 0; opaque := FALSE
 END Formal.
