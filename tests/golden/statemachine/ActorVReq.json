@@ -1,0 +1,2426 @@
+{
+ "file": "tests/statemachine/pilots/ActorVReq.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 29,
+   "col": 43,
+   "label": "array bounds"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 29,
+   "col": 92,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 29,
+   "col": 92,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 59,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 59,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 33,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 35,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 32,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 31,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 36,
+   "col": 47,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "NewTimer",
+   "status": "proved",
+   "line": 37,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 49,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 49,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 49,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 49,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 50,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SlotOf",
+   "status": "proved",
+   "line": 45,
+   "col": 20,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 59,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 20,
+   "label": "machine: edge Slot (what)"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "DropSlot",
+   "status": "proved",
+   "line": 60,
+   "col": 36,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "CancelX",
+   "status": "proved",
+   "line": 67,
+   "col": 8,
+   "label": "precondition #1 of SlotOf"
+  },
+  {
+   "proc": "CancelX",
+   "status": "proved",
+   "line": 69,
+   "col": 3,
+   "label": "precondition #1 of DropSlot"
+  },
+  {
+   "proc": "CancelX",
+   "status": "proved",
+   "line": 69,
+   "col": 3,
+   "label": "precondition #1 of DropSlot"
+  },
+  {
+   "proc": "ReplyX",
+   "status": "proved",
+   "line": 79,
+   "col": 9,
+   "label": "precondition #1 of SlotOf"
+  },
+  {
+   "proc": "ReplyX",
+   "status": "proved",
+   "line": 81,
+   "col": 4,
+   "label": "precondition #1 of DropSlot"
+  },
+  {
+   "proc": "ReplyX",
+   "status": "proved",
+   "line": 81,
+   "col": 4,
+   "label": "precondition #1 of DropSlot"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 91,
+   "col": 10,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 92,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 92,
+   "col": 40,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Fire",
+   "status": "proved",
+   "line": 92,
+   "col": 52,
+   "label": "precondition #1 of DropSlot"
+  },
+  {
+   "proc": "Reuse",
+   "status": "proved",
+   "line": 102,
+   "col": 52,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Reuse",
+   "status": "proved",
+   "line": 102,
+   "col": 87,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Reuse",
+   "status": "proved",
+   "line": 102,
+   "col": 52,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Reuse",
+   "status": "proved",
+   "line": 102,
+   "col": 87,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Reuse",
+   "status": "proved",
+   "line": 99,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "StaleRejected",
+   "status": "proved",
+   "line": 114,
+   "col": 20,
+   "label": "precondition #1 of Reuse"
+  },
+  {
+   "proc": "StaleRejected",
+   "status": "failed",
+   "line": 114,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "FreshBelow255",
+   "status": "proved",
+   "line": 121,
+   "col": 20,
+   "label": "precondition #1 of Reuse"
+  },
+  {
+   "proc": "FreshBelow255",
+   "status": "proved",
+   "line": 121,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1
