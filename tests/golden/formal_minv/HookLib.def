@@ -1,0 +1,15 @@
+DEFINITION HookLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb HookLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (hook # NIL) *)
+  (*@ method: open Hook_Do *)
+  TYPE
+    Hook = POINTER TO ABSTRACT RECORD END;
+    Std = POINTER TO RECORD ( Hook ) END;
+  VAR
+    hook: Hook;
+  PROCEDURE Hook_Do ( h : Hook ; k : INTEGER ) : INTEGER;
+  PROCEDURE Set ( h : Hook );
+    (* HookLib.cp:22: Formal.Requires *)
+    (*@ requires: (h # NIL) *)
+  PROCEDURE Count ( ) : INTEGER;
+END HookLib.

@@ -1,0 +1,32 @@
+{
+ "file": "tests/formal_minv/xmod/HookLibBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Clear",
+   "status": "failed",
+   "line": 10,
+   "col": 2,
+   "label": "global invariant #1 (exit of Clear)"
+  },
+  {
+   "proc": "Set",
+   "status": "failed",
+   "line": 15,
+   "col": 2,
+   "label": "global invariant #1 (exit of Set)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

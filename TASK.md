@@ -565,9 +565,18 @@ Oberon-07 + ASSERT/комментарии
           `--safety` (проверяется в том же прогоне); `x*` в инварианте — ошибка политики; в `.def` не переносится.
           `tests/formal_minv/` (Hook, HookInit PROVED, HookBad 3 FAIL, PolicyBad код 2), раздел ворот `module-invariant`;
           замер на копиях `active_bb` — `formal-module.md`, раздел 17.
-          Осталось: подтипизация своих переопределений импортных методов; `F.DefaultModifies`; инвариант модуля для
-          клиентов (`x-` чужого модуля, `Os.hook`); `&T` (дробные права); письма с указателями в модели акторов (`Tell` с
-          `F.Give`; рантайм `ActorV`).
+          Этап 5: инвариант модуля для клиентов (`formal-module.md`, раздел 18). Конъюнкты `F.ModuleInv` над `x-` и
+          константами stubgen пишет в `.def` (`(*@ exported invariant: P *)`); клиент предполагает P при каждом чтении
+          `M.x`; модуль с таким инвариантом проверяет его и перед любым импортным вызовом (чужой код может позвать
+          клиента). `F.ModuleInvTrusted(cond, "reason")` — инвариант на доверии (тело модуля его не доказывает, процедуры
+          сохраняют; `(*@ exported trusted *)` в `.def`), печатается в `--safety` (`TRUSTED ...`) и в JSON (`"trusted"`)
+          у модуля и у каждого клиента. `tests/formal_minv/xmod/` (HookLib/HookTrust PROVED, HookLibBad 2 FAIL,
+          HookClient 7/7 с заглушками и 7 FAIL без инварианта, HookClientBad 2 FAIL), раздел ворот `exported-invariant`.
+          Замер на `active_bb` (копии `Os`, `ActorVOs` с `ModuleInvTrusted`, 18 клиентов): FAIL 431 → 375, FAIL на
+          строках с `Os.hook`/`VOs.hook` 40 → 2 (оба — не крючок).
+          Осталось: подтипизация своих переопределений импортных методов; `F.DefaultModifies`; `&T` (дробные права);
+          письма с указателями в модели акторов (`Tell` с `F.Give`; рантайм `ActorV`); политика в самих `Os`/`ActorVOs`
+          `active_bb` (сейчас — только копии в тестах).
     13.11. **[пилот сделан] Диапазоны через `Formal`** (`docs/discussion/type-system-extensions.md`, раздел 5;
           `formal-module.md`, раздел 16). `F.Range("T", lo, hi)` в политике модуля (первый блок `IF Formal.check` в
           `BEGIN`; T — синоним целого, границы — константные выражения). По объявленному типу: параметр T — requires

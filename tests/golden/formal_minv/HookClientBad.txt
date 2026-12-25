@@ -1,0 +1,11 @@
+Safety check of tests/formal_minv/xmod/HookClientBad.cp (HookClientBad): parameters unconstrained
+  Reset
+    FAIL    tests/formal_minv/xmod/HookClientBad.cp:10:3  precondition of callee
+       input: module variable mine = NIL
+  Mine
+    FAIL    tests/formal_minv/xmod/HookClientBad.cp:15:14  precondition of callee
+       input: k = 0; module variable mine = NIL
+  2 check(s): 0 proved, 2 failed, 0 unknown
+
+Total: 0 proved, 2 failed, 0 unknown
+1

@@ -18,7 +18,9 @@ MODULE ObvStubs;
 			notes*: A.List;	(** T.Name *)
 			specs*: Map;	(** C.SpecFunction: функции спецификаций заглушки (function:/definition:/measure:), imported *)
 			methods*: Map	(** псевдопроцедура метода T_M -> T.Name "open"/"closed": (*@ method: open|closed T_M *) модульного уровня
-				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *)
+				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *);
+			invariants*: A.Names;	(** (*@ exported invariant: P *) — текст P над именами модуля (formal-module.md, раздел 18) *)
+			invReasons*: A.Names	(** по invariants: "" — доказан модулем; иначе причина доверия ((*@ exported trusted: R *) следом) *)
 		END;
 
 		Loader* = POINTER TO RECORD
@@ -341,6 +343,25 @@ MODULE ObvStubs;
 		END
 	END MethodKinds;
 
+	PROCEDURE ExportedInvariants (anns: A.List; stub: StubModule);
+	(* (*@ exported invariant: P *) и следом, у инварианта на доверии, (*@ exported trusted: R *) *)
+		VAR i, k, n: INTEGER; s: Str;
+	BEGIN
+		FOR i := 0 TO anns.len - 1 DO
+			s := anns.Get(i)(A.Annotation).content; n := ObvStr.Len(s^);
+			k := 0; WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+			IF (n > k + 19) & (ObvStr.Sub(s^, k, 19)^ = "exported invariant:") THEN
+				INC(k, 19); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+				WHILE (n > k) & ObvStr.IsSpace(s[n - 1]) DO DEC(n) END;
+				stub.invariants.Add(ObvStr.Sub(s^, k, n - k)); stub.invReasons.Add(ObvStr.New(""))
+			ELSIF (n > k + 17) & (ObvStr.Sub(s^, k, 17)^ = "exported trusted:") & (stub.invReasons.len > 0) THEN
+				INC(k, 17); WHILE (k < n) & ObvStr.IsSpace(s[k]) DO INC(k) END;
+				WHILE (n > k) & ObvStr.IsSpace(s[n - 1]) DO DEC(n) END;
+				stub.invReasons.Set(stub.invReasons.len - 1, ObvStr.Sub(s^, k, n - k))
+			END
+		END
+	END ExportedInvariants;
+
 	PROCEDURE (l: Loader) LoadImpl (name, path: Str; m: A.Module): StubModule, NEW;
 		VAR b: ObvStr.Builder; stub: StubModule; public: BOOLEAN;
 			constants, types, typeNames: Map; i, j, k: INTEGER; alias, real: Str; sub: StubModule;
@@ -352,6 +373,8 @@ MODULE ObvStubs;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
 		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList(); stub.specs := ObvMap.New();
 		stub.methods := ObvMap.New(); IF m.annotations # NIL THEN MethodKinds(m.annotations, stub.methods) END;
+		stub.invariants := A.NewNames(); stub.invReasons := A.NewNames();
+		IF m.annotations # NIL THEN ExportedInvariants(m.annotations, stub) END;
 		public := m.isDefinition;
 		constants := ObvMap.New(); types := ObvMap.New();
 		FOR i := 0 TO m.importAliases.len - 1 DO

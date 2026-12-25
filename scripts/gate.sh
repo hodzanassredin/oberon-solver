@@ -651,6 +651,36 @@ done
 grep -q "is exported writable" "$T/minv-PolicyBad.err" || bad "module-invariant: ModuleInv over x* not rejected"
 echo "done"
 
+# --- инвариант модуля, видимый клиентам (formal-module.md, раздел 18): (*@ exported invariant *) в .def, Formal.ModuleInvTrusted
+section "exported-invariant"
+rm -rf "$T/xinv-stubs" "$T/xinv-noinv"; mkdir -p "$T/xinv-stubs" "$T/xinv-noinv"
+"$OBV" stubgen tests/formal_minv/xmod "$T/xinv-stubs" HookLib HookTrust HookLibBad 2>/dev/null
+for d in HookLib HookTrust; do
+	cmp -s "$G/formal_minv/$d.def" "$T/xinv-stubs/$d.def" || bad "exported-invariant: stubgen $d.def differs"
+done
+grep -q '(\*@ exported invariant: (hook # NIL) \*)' "$T/xinv-stubs/HookLibBad.def" || bad "exported-invariant: HookLibBad.def without exported invariant"
+for stem in HookLib HookTrust HookLibBad; do
+	"$OBV" verify "tests/formal_minv/xmod/$stem.cp" >"$T/xinv-$stem.json" 2>/dev/null; echo "$?" >>"$T/xinv-$stem.json"
+	cmp -s "$G/formal_minv/$stem.json" "$T/xinv-$stem.json" || bad "exported-invariant: verify $stem.cp differs"
+done
+[ "$(tail -1 "$T/xinv-HookLib.json")" = 0 ] || bad "exported-invariant: HookLib not proved"
+[ "$(tail -1 "$T/xinv-HookTrust.json")" = 0 ] || bad "exported-invariant: HookTrust not proved (procedures preserve the trusted invariant)"
+grep -A1 '"trusted": \[' "$T/xinv-HookTrust.json" | grep -qF '"HookTrust: (hook # NIL) -- set by the delegate' || bad "exported-invariant: HookTrust trusted list"
+grep -q '"trusted"' "$T/xinv-HookLib.json" && bad "exported-invariant: HookLib has a trusted list"
+[ "$(grep -c '"status": "failed"' "$T/xinv-HookLibBad.json")" = 2 ] || bad "exported-invariant: HookLibBad: FAIL count != 2 (Clear, Set)"
+for c in HookClient HookClientBad; do
+	"$OBV" verify "tests/formal_minv/xmod/$c.cp" --stubs "$T/xinv-stubs" --safety >"$T/xinv-$c.txt" 2>&1; echo "$?" >>"$T/xinv-$c.txt"
+	cmp -s "$G/formal_minv/$c.txt" "$T/xinv-$c.txt" || bad "exported-invariant: verify $c.cp --safety --stubs differs"
+done
+grep -q "^Total: 7 proved, 0 failed, 0 unknown" "$T/xinv-HookClient.txt" || bad "exported-invariant: HookClient not proved"
+grep -qF "TRUSTED HookTrust (imported): (hook # NIL)" "$T/xinv-HookClient.txt" || bad "exported-invariant: HookClient: imported trusted invariant not listed"
+grep -q "^Total: 0 proved, 2 failed" "$T/xinv-HookClientBad.txt" || bad "exported-invariant: HookClientBad FAIL count != 2"
+for f in "$T"/xinv-stubs/*.def; do grep -v "exported" "$f" >"$T/xinv-noinv/$(basename "$f")"; done
+"$OBV" verify tests/formal_minv/xmod/HookClient.cp --stubs "$T/xinv-noinv" --safety 2>&1 | grep -q "^Total: 0 proved, 7 failed" || bad "exported-invariant: HookClient without the invariant: FAIL count != 7"
+"$OBV" verify tests/formal_minv/xmod/HookClient.cp --stubs "$T/xinv-stubs" >"$T/xinv-HookClient.json" 2>/dev/null || bad "exported-invariant: HookClient verify rc"
+grep -q '"trusted"' "$T/xinv-HookClient.json" || bad "exported-invariant: HookClient JSON without trusted"
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null

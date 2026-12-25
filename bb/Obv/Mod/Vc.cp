@@ -139,6 +139,7 @@ MODULE ObvVc;
 		Verifier = POINTER TO RECORD
 			m: Sm.ModuleInfo;
 			invNames: Map;	(* имена в инвариантах модуля (ForeignKeepsGlobals), NIL — не собраны *)
+			inImpInv: BOOLEAN;	(* вычисляется инвариант импорта (AssumeImportInvariants): без рекурсии *)
 			noGInv: BOOLEAN;	(* вызов процедуры bodyOnly из тела модуля: глобальный инвариант перед вызовом не проверяется *)
 			p: C.ProcInfo;
 			b: S.SmtBuilder;
@@ -3805,6 +3806,26 @@ MODULE ObvVc;
 		END
 	END ExecSystem;
 
+	PROCEDURE (v: Verifier) AssumeImportInvariants (name: Str; env: Map; asm: Names), NEW;
+	(* чтение импортной переменной M.x: инварианты M, видимые клиенту ((*@ exported invariant *) заглушки, formal-module.md,
+		раздел 18), верны в каждой точке, где исполняется код клиента — модуль M проинициализирован до него, а M проверяет
+		инвариант перед чужим кодом, который может войти обратно; M.x клиент не пишет (x-) *)
+		VAR i, j: INTEGER; ii: Sm.ImportInvariant; ok: BOOLEAN; term: Str;
+	BEGIN
+		FOR i := 0 TO v.m.importInvariants.len - 1 DO
+			ii := v.m.importInvariants.Get(i)(Sm.ImportInvariant);
+			IF ii.vars.Index(name^) >= 0 THEN
+				ok := TRUE; FOR j := 0 TO ii.vars.len - 1 DO IF ~env.Has(ii.vars.Get(j)^) THEN ok := FALSE END END;
+				IF ok THEN
+					v.inImpInv := TRUE;
+					term := RequireBool(v.Eval(ii.expr, env, asm, SpecCx(NIL, NIL, v.m.constants)), ii.expr);
+					v.inImpInv := FALSE;
+					IF Ok() & (asm.Index(term^) < 0) THEN asm.Add(term) END
+				END
+			END
+		END
+	END AssumeImportInvariants;
+
 	PROCEDURE (v: Verifier) Eval (e: A.Expr; env: Map; asm: Names; c: Ctx): Value, NEW;
 		VAR dyn: T.Record; tt: T.Type; x: ANYPTR; cv: C.ConstValue; val, base, idx: Value; name, term, g: Str; f: T.Field; consts: Map;
 			pt: T.Pointer; ptp: T.Proc;
@@ -3836,6 +3857,7 @@ MODULE ObvVc;
 			name := e.name;
 			x := env.Get(name^);
 			IF x # NIL THEN
+				IF (v.m.importInvariants.len > 0) & ~v.inImpInv & (asm # NIL) THEN v.AssumeImportInvariants(name, env, asm) END;
 				IF (x IS ArrVal) & ~v.lemNoNote & (v.m.lemmas # NIL) & (v.m.lemmas.len > 0) & (x(ArrVal).cols = NIL) & ~v.lemArrKeys.Has(x(ArrVal).term^) THEN
 					v.lemArrKeys.Put(x(ArrVal).term^, NIL); v.lemArrs.Add(x)
 				END;
@@ -4131,11 +4153,25 @@ MODULE ObvVc;
 		END
 	END CheckInvs;
 
+	PROCEDURE (v: Verifier) GInvs (): A.List, NEW;
+	(* глобальные инварианты для проверки/допущения в текущей процедуре: в теле модуля без Formal.ModuleInvTrusted
+		(formal-module.md, раздел 18: тело их не доказывает — ни в конце, ни перед чужим кодом; доверие печатается) *)
+		VAR out: A.List; i, j: INTEGER; t: BOOLEAN;
+	BEGIN
+		IF ~v.p.isModuleBody OR (v.m.trustedInvariants.len = 0) THEN RETURN v.m.globalInvariants END;
+		out := A.NewList();
+		FOR i := 0 TO v.m.globalInvariants.len - 1 DO
+			t := FALSE; FOR j := 0 TO v.m.trustedInvariants.len - 1 DO IF v.m.trustedInvariants.Get(j) = v.m.globalInvariants.Get(i) THEN t := TRUE END END;
+			IF ~t THEN out.Add(v.m.globalInvariants.Get(i)) END
+		END;
+		RETURN out
+	END GInvs;
+
 	PROCEDURE (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	BEGIN
 		IF (what[0] = "c") & (what[1] = "a") THEN v.AssertOpenAtCall(st, line, col, what) END;	(* "call of", "call through" *)
 		v.CheckObjectInvariants(st, line, col, what);
-		IF ~v.noGInv THEN v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what) END
+		IF ~v.noGInv THEN v.CheckInvs(v.GInvs(), st, line, col, "global", what) END
 	END CheckGlobalInvariant;
 
 	PROCEDURE (v: Verifier) CheckModuleInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
@@ -4145,7 +4181,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) AssumeGlobalInvariant (st: State), NEW;
 	BEGIN
-		IF v.m.globalInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.globalInvariants, st.env, st.asm)) END;
+		IF v.GInvs().len > 0 THEN AddAll(st.asm, v.InvTerms(v.GInvs(), st.env, st.asm)) END;
 		v.AssumeObjectInvariants(st)
 	END AssumeGlobalInvariant;
 
@@ -5694,7 +5730,7 @@ MODULE ObvVc;
 	(* инвариант модуля перед чужим кодом, который может войти в модуль снова (formal-module.md, раздел 17) *)
 	BEGIN
 		v.CheckModuleInvariant(st, line, col, what^);
-		v.CheckInvs(v.m.globalInvariants, st, line, col, "global", what^)
+		v.CheckInvs(v.GInvs(), st, line, col, "global", what^)
 	END CheckBeforeForeign;
 
 	PROCEDURE (v: Verifier) AssumeAfterForeign (st: State; base: A.Expr; args: A.List), NEW;
@@ -5702,7 +5738,7 @@ MODULE ObvVc;
 	BEGIN
 		IF v.ForeignKeepsGlobals(base, args) THEN
 			v.AssumeModuleInvariant(st);
-			IF v.m.globalInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.globalInvariants, st.env, st.asm)) END
+			IF v.GInvs().len > 0 THEN AddAll(st.asm, v.InvTerms(v.GInvs(), st.env, st.asm)) END
 		END
 	END AssumeAfterForeign;
 
@@ -5718,7 +5754,7 @@ MODULE ObvVc;
 	BEGIN
 		NEW(st); st.env := env; st.asm := asm;
 		reent := ~callee.dynSpec & ((v.m.moduleInvariants.len > 0) OR (v.m.globalInvariants.len > 0))
-			& (v.Reentrant() OR cpDialect & (callee.frame = NIL)
+			& (v.m.exportedInvariant OR v.Reentrant() OR cpDialect & (callee.frame = NIL)
 				& (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)));	(* как HavocImportedState *)
 		IF reent THEN v.CheckBeforeForeign(st, line, col, Cat("call of ", callee.name^, " (imported; may call back)", "", "")) END;
 		res := v.ExecImportedCall0(callee, args, env, asm, line, col);

@@ -1,0 +1,53 @@
+{
+ "file": "tests/formal_minv/xmod/HookLib.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Std_Do",
+   "status": "proved",
+   "line": 15,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Std_Do",
+   "status": "proved",
+   "line": 17,
+   "col": 3,
+   "label": "global invariant #1 (exit of Std_Do)"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 20,
+   "col": 2,
+   "label": "global invariant #1 (exit of Set)"
+  },
+  {
+   "proc": "Count",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "global invariant #1 (exit of Count)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 31,
+   "col": 2,
+   "label": "global invariant #1 (exit of Init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

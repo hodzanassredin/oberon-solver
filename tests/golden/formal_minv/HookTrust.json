@@ -1,0 +1,28 @@
+{
+ "file": "tests/formal_minv/xmod/HookTrust.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 15,
+   "col": 2,
+   "label": "global invariant #1 (exit of Set)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 23,
+   "col": 21,
+   "label": "procedure variable is not NIL"
+  }
+ ],
+ "trusted": [
+  "HookTrust: (hook # NIL) -- set by the delegate that BEGIN loads by name"
+ ],
+ "errors": []
+}
+0

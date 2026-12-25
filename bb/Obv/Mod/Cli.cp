@@ -660,6 +660,9 @@ MODULE ObvCli;
 		IF res.skipped.len > 0 THEN
 			out.Add("  "); out.Int(res.skipped.len); out.Add(" procedure(s) skipped (unsupported constructs)"); out.Char(0AX); out.Char(0AX)
 		END;
+		FOR i := 0 TO info.trusted.len - 1 DO	(* допущения на доверии (formal-module.md, раздел 18) *)
+			out.Add("  TRUSTED "); out.AddStr(info.trusted.Get(i)); out.Char(0AX)
+		END;
 		out.Add("Total: "); out.Int(p); out.Add(" proved, "); out.Int(f); out.Add(" failed, "); out.Int(u); out.Add(" unknown"); out.Char(0AX);
 		IF (f > 0) OR (u > 0) THEN RETURN 1 END;
 		RETURN SkippedExit(0, res.skipped.len)
@@ -776,6 +779,13 @@ MODULE ObvCli;
 		END;
 		out.Char(0AX);
 		IF (err = NIL) & (res # NIL) & (res.skipped.len > 0) THEN SkippedJson(out, res.skipped, info) END;
+		IF (err = NIL) & (info # NIL) & (info.trusted # NIL) & (info.trusted.len > 0) THEN	(* допущения на доверии (раздел 18) *)
+			out.Add(' "trusted": ['); out.Char(0AX);
+			FOR i := 0 TO info.trusted.len - 1 DO
+				out.Add("  "); JsonStr(out, info.trusted.Get(i)); IF i < info.trusted.len - 1 THEN out.Char(",") END; out.Char(0AX)
+			END;
+			out.Add(" ],"); out.Char(0AX)
+		END;
 		IF (err # NIL) & (err.line > 0) THEN
 			out.Add(' "errors": ['); out.Char(0AX); out.Add("  {"); out.Char(0AX);
 			out.Add('   "line": '); out.Int(err.line); out.Char(","); out.Char(0AX);

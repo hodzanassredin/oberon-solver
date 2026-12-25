@@ -1046,7 +1046,7 @@ MODULE ObvSemCore;
 
 	PROCEDURE ClauseHead (IN s: ARRAY OF CHAR; OUT kw: ARRAY OF CHAR; OUT rest: INTEGER): BOOLEAN;
 	(* _CLAUSE_RE на строке без краевых пробелов: kw — нормализованное слово, rest — начало хвоста *)
-		CONST words = "module invariant|global invariant|requires|ensures|variant|decreases|modifies|reads|invariant|calls|function|definition|measure|axiom|lemma|lean|";
+		CONST words = "module invariant|global invariant|trusted global invariant|trusted reason|exported invariant|requires|ensures|variant|decreases|modifies|reads|invariant|calls|function|definition|measure|axiom|lemma|lean|";
 		VAR w: ARRAY 32 OF CHAR; i, k, n: INTEGER; ws: ARRAY 256 OF CHAR;
 	BEGIN
 		ws := words; k := 0;

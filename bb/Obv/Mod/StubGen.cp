@@ -912,6 +912,9 @@ MODULE ObvStubGen;
 				o.Add("  (*@ ownership: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "range") THEN	(* диапазон типа (Formal.Range, TASK.md 13.11): ObvFormal клиента — ScanPolicy *)
 				o.Add("  (*@ range: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
+			ELSIF Is(r.kw, "exported invariant") THEN	(* инвариант модуля, видимый клиентам (formal-module.md, раздел 18): ObvStubs *)
+				o.Add("  (*@ exported invariant: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)");
+				IF r.params.len > 0 THEN o.Add("  (*@ exported trusted: "); o.AddStr(r.params.Get(0)); Line(o, " *)") END
 			ELSIF Is(r.kw, "takes") OR Is(r.kw, "gives") THEN
 				o.Add("  (*@ ownership: "); o.AddStr(r.kw); o.Char(" "); o.AddStr(r.params.Get(0)); Line(o, " *)")
 			END

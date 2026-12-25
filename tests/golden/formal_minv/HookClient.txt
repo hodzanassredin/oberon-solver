@@ -1,0 +1,6 @@
+Safety check of tests/formal_minv/xmod/HookClient.cp (HookClient): parameters unconstrained
+  7 check(s): 7 proved, 0 failed, 0 unknown
+
+  TRUSTED HookTrust (imported): (hook # NIL) -- set by the delegate that BEGIN loads by name
+Total: 7 proved, 0 failed, 0 unknown
+0

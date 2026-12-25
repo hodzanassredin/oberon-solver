@@ -709,8 +709,8 @@ MODULE ObvFormal;
 					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
 					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
 				ELSIF IsF(callee, "Fresh") & (args.len = 1) THEN	(* владение: только время выполнения (снять отметку Give) *)
-				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") OR IsF(callee, "ModuleInv") THEN
-					Fail("Formal.Linear/Formal.Owner/Formal.Range/Formal.ModuleInv are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") OR IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") THEN
+					Fail("Formal.Linear/Formal.Owner/Formal.Range/Formal.ModuleInv/Formal.ModuleInvTrusted are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsF(callee, "InRange") THEN
 					(* диапазоны (13.11): проверка во время выполнения; верификатору — обязательство (тег "range in: T",
 						cond — значение; условие подставляет Ranges, когда политика модуля прочитана) *)
@@ -2376,7 +2376,7 @@ MODULE ObvFormal;
 	PROCEDURE Policy (m: A.Module);
 	(* первый блок IF Formal.check в BEGIN модуля — политика владения; блок удаляется из тела *)
 		VAR body, rest: A.List; j, i: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; td: A.TypeDecl; t: A.TypeExpr; ok: BOOLEAN;
-			r: Carried; an: A.Annotation; s: ObvStr.Builder; lo, hi: LONGINT; pc: Ctx; e: A.Expr; wr: A.Names;
+			r: Carried; an: A.Annotation; s: ObvStr.Builder; lo, hi: LONGINT; pc: Ctx; e: A.Expr; wr: A.Names; trusted: BOOLEAN;
 
 		PROCEDURE MinvProc (): A.ProcDecl;
 			VAR pd: A.ProcDecl;
@@ -2385,6 +2385,49 @@ MODULE ObvFormal;
 			pd.types := A.NewList(); pd.body := A.NewList(); pd.annotations := A.NewList(); pd.nested := A.NewList();
 			RETURN pd
 		END MinvProc;
+
+		PROCEDURE ClientVisible (e: A.Expr): BOOLEAN;
+		(* выражение из литералов, операций и экспортированных переменных/констант модуля (хотя бы одной переменной) *)
+			VAR k: INTEGER; hasVar: BOOLEAN;
+
+			PROCEDURE Ok (e: A.Expr): BOOLEAN;
+				VAR k: INTEGER;
+			BEGIN
+				IF e = NIL THEN RETURN FALSE END;
+				WITH e: A.Ident DO
+					FOR k := 0 TO m.vars.len - 1 DO
+						IF m.vars.Get(k)(A.VarDecl).name^ = e.name^ THEN hasVar := TRUE; RETURN m.vars.Get(k)(A.VarDecl).exported END
+					END;
+					FOR k := 0 TO m.consts.len - 1 DO
+						IF m.consts.Get(k)(A.ConstDecl).name^ = e.name^ THEN RETURN m.consts.Get(k)(A.ConstDecl).exported END
+					END;
+					RETURN FALSE
+				| e: A.NilLit DO RETURN TRUE
+				| e: A.BoolLit DO RETURN TRUE
+				| e: A.IntLit DO RETURN TRUE
+				| e: A.CharLit DO RETURN TRUE
+				| e: A.BinOp DO RETURN Ok(e.left) & Ok(e.right)
+				| e: A.UnOp DO RETURN Ok(e.operand)
+				ELSE RETURN FALSE
+				END
+			END Ok;
+
+		BEGIN
+			hasVar := FALSE; k := 0;
+			RETURN Ok(e) & hasVar
+		END ClientVisible;
+
+		PROCEDURE CarryVisible (e: A.Expr);
+		(* конъюнкты верхнего уровня, видимые клиентам, — каждый отдельной записью "exported invariant" *)
+		BEGIN
+			IF (e IS A.BinOp) & (e(A.BinOp).op^ = "&") THEN CarryVisible(e(A.BinOp).left); CarryVisible(e(A.BinOp).right)
+			ELSIF ClientVisible(e) THEN
+				m.annotations.Add(ClauseText("exported invariant", e));	(* Vc: проверка перед любым импортным вызовом *)
+				r := Carry(ObvStr.New(""), "exported invariant", x(A.Node).line); r.exprs.Add(e);
+				s := ObvStr.NewBuilder(); Text(e, s); r.ann.Add(A.NewAnnotation(s.Done(), x(A.Node).line, x(A.Node).col));
+				IF trusted THEN r.params.Add(Arg(args, 1)(A.StrLit).value) END
+			END
+		END CarryVisible;
 
 		PROCEDURE Type (n: Str): A.TypeDecl;
 			VAR k: INTEGER;
@@ -2406,9 +2449,15 @@ MODULE ObvFormal;
 		body := BlockBody(m.body.Get(0));
 		FOR j := 0 TO body.len - 1 DO
 			x := body.Get(j);
-			IF CallOf(x, callee, args) & IsF(callee, "ModuleInv") THEN
-				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc) *)
-				IF args.len # 1 THEN Fail("Formal.ModuleInv expects one boolean expression: Formal.ModuleInv(cond)", x(A.Node).line, x(A.Node).col); RETURN END;
+			IF CallOf(x, callee, args) & (IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted")) THEN
+				(* инвариант модуля (formal-module.md, раздел 17): аннотация модуля (*@ global invariant: P *) — на границе каждой процедуры (Sema/Vc);
+					ModuleInvTrusted(cond, "reason") (раздел 18) — (*@ trusted global invariant: P *) и (*@ trusted reason: ... *): тело модуля
+					его не доказывает (доверие, печатается в сводке), процедуры сохраняют *)
+				trusted := IsF(callee, "ModuleInvTrusted");
+				IF ~trusted & (args.len # 1) THEN Fail("Formal.ModuleInv expects one boolean expression: Formal.ModuleInv(cond)", x(A.Node).line, x(A.Node).col); RETURN END;
+				IF trusted & ((args.len # 2) OR ~(Arg(args, 1) IS A.StrLit)) THEN
+					Fail('Formal.ModuleInvTrusted expects a boolean expression and a reason string: Formal.ModuleInvTrusted(cond, "reason")', x(A.Node).line, x(A.Node).col); RETURN
+				END;
 				NEW(pc); pc.pr := MinvProc(); pc.univ := A.NewNames(); pc.ghosts := A.NewNames(); pc.snapNames := A.NewNames();
 				pc.snapVals := A.NewList(); pc.used := A.NewNames(); pc.body := A.NewList();
 				e := Clause(pc, Arg(args, 0), FALSE, FALSE); IF err # NIL THEN RETURN END;
@@ -2420,11 +2469,18 @@ MODULE ObvFormal;
 				IF UsesIn(e, wr) # NIL THEN
 					FailN("Formal.ModuleInv: ", UsesIn(e, wr), " is exported writable (x*): other modules may break the invariant; export it read-only (x-)", x(A.Node).line, x(A.Node).col); RETURN
 				END;
-				m.annotations.Add(ClauseText("global invariant", e))
+				IF trusted THEN
+					m.annotations.Add(ClauseText("trusted global invariant", e));
+					s := ObvStr.NewBuilder(); s.Add("trusted reason: "); s.AddStr(Arg(args, 1)(A.StrLit).value);
+					m.annotations.Add(A.NewAnnotation(s.Done(), x(A.Node).line, x(A.Node).col))
+				ELSE m.annotations.Add(ClauseText("global invariant", e))
+				END;
+				(* видимый клиентам (раздел 18): только экспортированные (x-) переменные и константы — заглушка (*@ exported invariant *) *)
+				CarryVisible(e)
 			ELSIF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2)
 				OR IsF(callee, "Range") & (args.len = 3))
 				OR (StrArg(0) = NIL) OR (args.len = 2) & (StrArg(1) = NIL) THEN
-				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi) and Formal.ModuleInv(cond)', x(A.Node).line, x(A.Node).col);
+				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi), Formal.ModuleInv(cond) and Formal.ModuleInvTrusted(cond, "reason")', x(A.Node).line, x(A.Node).col);
 				RETURN
 			ELSE
 			td := Type(StrArg(0));

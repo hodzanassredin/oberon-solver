@@ -219,6 +219,13 @@ MODULE Formal;
 	BEGIN
 	END ModuleInv;
 
+	PROCEDURE ModuleInvTrusted* (cond: BOOLEAN; IN reason: ARRAY OF CHAR);
+	(** инвариант модуля на доверии (formal-module.md, раздел 18): тело модуля его не доказывает (например, ставит крючок
+		побочным эффектом Kernel.LoadMod), процедуры модуля сохраняют; верификатор печатает его в списке trusted.
+		Во время выполнения ничего не делает (как ModuleInv). *)
+	BEGIN
+	END ModuleInvTrusted;
+
 	PROCEDURE InRange* (IN type: ARRAY OF CHAR; v: LONGINT);
 	(** v в диапазоне типа type (Range); вне — трап 122; тип без Range — без проверки. *)
 		VAR i: INTEGER;

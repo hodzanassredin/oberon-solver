@@ -1,0 +1,16 @@
+DEFINITION HookTrust;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb HookTrust.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (hook # NIL) *)
+  (*@ exported trusted: set by the delegate that BEGIN loads by name *)
+  (*@ method: open Hook_Do *)
+  TYPE
+    Hook = POINTER TO ABSTRACT RECORD END;
+    Loader = PROCEDURE ( IN name : ARRAY OF CHAR );
+  VAR
+    hook: Hook;
+    load: Loader;
+  PROCEDURE Hook_Do ( h : Hook ; k : INTEGER ) : INTEGER;
+  PROCEDURE Set ( h : Hook );
+    (* HookTrust.cp:17: Formal.Requires *)
+    (*@ requires: (h # NIL) *)
+END HookTrust.

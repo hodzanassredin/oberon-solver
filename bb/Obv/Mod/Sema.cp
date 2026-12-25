@@ -56,6 +56,12 @@ MODULE ObvSema;
 			script*: Str	(** lean: Name: тактики; NIL — нет *)
 		END;
 
+		ImportInvariant* = POINTER TO RECORD	(** инвариант импортного модуля, видимый клиенту (formal-module.md, раздел 18) *)
+			expr*: A.Expr;	(** над именами M.x клиента *)
+			vars*: A.Names;	(** импортные переменные M.x, которые он упоминает *)
+			trusted*: BOOLEAN
+		END;
+
 		ModuleInfo* = POINTER TO RECORD
 			name*, filename*: Str;
 			constants*, types*, globals*, procs*: Map;
@@ -72,6 +78,11 @@ MODULE ObvSema;
 			importedRecords*: A.List;
 			stubNotes*: A.List;	(** T.Name *)
 			moduleInvariants*, globalInvariants*: A.List;
+			trustedInvariants*: A.List;	(** подсписок globalInvariants (те же узлы): Formal.ModuleInvTrusted — телом модуля не доказываются (раздел 18) *)
+			importInvariants*: A.List;	(** of ImportInvariant: (*@ exported invariant *) заглушек импорта — клиент предполагает (раздел 18) *)
+			exportedInvariant*: BOOLEAN;	(** часть инварианта видна клиентам ((*@ exported invariant *) в .def): он проверяется
+				и перед импортным вызовом с контрактом — чужой код может вызвать код клиента (раздел 18) *)
+			trusted*: A.Names;	(** допущения на доверии (свои и импортные) — печатаются в сводке и JSON "trusted" *)
 			objectInvariants*: A.List;
 			privateFields*: A.List;
 			ghostOwners*: A.List;
@@ -96,6 +107,7 @@ MODULE ObvSema;
 	VAR
 		cvModule: A.List;
 		impMethods: Map;	(* "L.T_M" -> T.Name open/closed: вид привязки методов импортных типов (ImportStubs) *)	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
+		impInvs: A.List; impTrusted: A.Names;	(* инварианты импорта, видимые клиенту, и допущения на доверии (ImportInvariant, раздел 18) *)
 		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
 	(* --- общее --------------------------------------------------------- *)
@@ -1651,6 +1663,45 @@ MODULE ObvSema;
 		RETURN fr
 	END OwnFrame;
 
+	PROCEDURE CarryImportInvariant (alias, real: Str; stub: ObvStubs.StubModule; j: INTEGER; notes: A.List);
+	(* (*@ exported invariant: P *) заглушки real (formal-module.md, раздел 18): имена переменных и констант модуля
+		становятся M.x (как импортные имена клиента); P — в impInvs (клиент предполагает его при каждом чтении M.x),
+		доверие — в impTrusted *)
+		VAR t, why: Str; d: Builder; vars: A.Names; e: A.Expr; ii: ImportInvariant; ok: BOOLEAN;
+
+		PROCEDURE Qual (e: A.Expr): BOOLEAN;
+		BEGIN
+			IF e = NIL THEN RETURN FALSE END;
+			WITH e: A.Ident DO
+				IF stub.vars.Has(e.name^) THEN e.name := C.Cat3(alias^, ".", e.name^); vars.Add(e.name); RETURN TRUE
+				ELSIF stub.constants.Has(e.name^) THEN e.name := C.Cat3(alias^, ".", e.name^); RETURN TRUE
+				END;
+				RETURN FALSE
+			| e: A.NilLit DO RETURN TRUE
+			| e: A.BoolLit DO RETURN TRUE
+			| e: A.IntLit DO RETURN TRUE
+			| e: A.CharLit DO RETURN TRUE
+			| e: A.BinOp DO RETURN Qual(e.left) & Qual(e.right)
+			| e: A.UnOp DO RETURN Qual(e.operand)
+			ELSE RETURN FALSE
+			END
+		END Qual;
+
+	BEGIN
+		t := stub.invariants.Get(j); vars := A.NewNames();
+		e := ParseExpr(t, 0); ok := Ok(); IF ~ok THEN T.Reset() END;
+		ok := ok & Qual(e) & (vars.len > 0);
+		IF ~ok THEN
+			d := ObvStr.NewBuilder(); d.Add("stub "); d.AddStr(real); d.Add(": exported invariant "); d.AddStr(t); d.Add(" not used (names)");
+			notes.Add(T.Box(d.Done())); RETURN
+		END;
+		NEW(ii); ii.expr := e; ii.vars := vars; why := stub.invReasons.Get(j); ii.trusted := why^ # ""; impInvs.Add(ii);
+		IF ii.trusted THEN
+			d := ObvStr.NewBuilder(); d.AddStr(real); d.Add(" (imported): "); d.AddStr(t); d.Add(" -- "); d.AddStr(why);
+			impTrusted.Add(d.Done())
+		END
+	END CarryImportInvariant;
+
 	PROCEDURE ImportStubs (m: A.Module; loader: ObvStubs.Loader; constants, types, importedVars, importedProcs,
 		opaque: Map; notes: A.List);
 		VAR i, j, k: INTEGER; alias, real, qn: Str; stub: ObvStubs.StubModule; key: ObvMap.Key; v: ANYPTR; x: LONGINT;
@@ -1704,6 +1755,8 @@ MODULE ObvSema;
 							IF stub.methods.Has(key^) THEN impMethods.Put(qn^, stub.methods.Get(key^)) END
 						END
 					END;
+					FOR j := 0 TO stub.invariants.len - 1 DO CarryImportInvariant(alias, real, stub, j, notes) END;
+					IF ~Ok() THEN RETURN END;
 					FOR j := 0 TO stub.dropped.Slots() - 1 DO
 						IF stub.dropped.At(j, key, v, x) THEN
 							b := ObvStr.NewBuilder(); b.Add("stub "); b.AddStr(real); b.Add(": "); b.Add(key^); b.Add(" dropped (");
@@ -2001,8 +2054,9 @@ MODULE ObvSema;
 	PROCEDURE ModuleAnnotations (m: A.Module; types, constants, globals, spec: Map; system: BOOLEAN; info: ModuleInfo);
 		VAR i, j, k, line, n: INTEGER; blk: A.Annotation; tname, text: Str; c: Str; x, y: ANYPTR; pt: T.Pointer;
 			e: A.Expr; allowed: Map; alloc: BOOLEAN; td: A.TypeDecl; oi: ObjectInvariant; cls: A.List; cl: C.RawClause;
-			b: Builder;
+			b: Builder; lastTrusted: Str;
 	BEGIN
+		lastTrusted := NIL;
 		FOR i := 0 TO m.annotations.len - 1 DO
 			blk := m.annotations.Get(i)(A.Annotation); c := blk.content;
 			IF ObjInvMatch(c^, tname, k) THEN
@@ -2037,17 +2091,24 @@ MODULE ObvSema;
 				cls := C.SplitAnnotation(blk); IF ~Ok() THEN RETURN END;
 				FOR j := 0 TO cls.len - 1 DO
 					cl := cls.Get(j)(C.RawClause);
-					IF (cl.keyword^ # "module invariant") & (cl.keyword^ # "global invariant") THEN
+					IF cl.keyword^ = "exported invariant" THEN info.exportedInvariant := TRUE	(* тот же global invariant, виден клиентам *)
+					ELSIF cl.keyword^ = "trusted reason" THEN
+						b := ObvStr.NewBuilder(); b.AddStr(info.name); b.Add(": ");
+						IF lastTrusted # NIL THEN b.AddStr(lastTrusted) END;
+						b.Add(" -- "); b.AddStr(cl.text); info.trusted.Add(b.Done())
+					ELSIF (cl.keyword^ # "module invariant") & (cl.keyword^ # "global invariant") & (cl.keyword^ # "trusted global invariant") THEN
 						T.FailB(C.Msg("unsupported clause ", cl.keyword, " in a module annotation; only 'module invariant: P' and 'global invariant: P' are allowed here"),
 							cl.line, blk.col);
 						RETURN
-					END;
+					ELSE
 					IF cl.text^ = "" THEN T.FailS("empty module invariant", cl.line, blk.col); RETURN END;
 					e := ParseExpr(cl.text, cl.line); IF ~Ok() THEN RETURN END;
 					allowed := C.NewSet(); C.InclKeys(allowed, globals); C.InclKeys(allowed, constants);
 					C.CheckContractExpr(e, allowed, C.NewSet(), FALSE, FALSE, C.S("module invariant"), TypeNames(types), system, spec);
 					IF ~Ok() THEN RETURN END;
-					IF cl.keyword^ = "global invariant" THEN info.globalInvariants.Add(e) ELSE info.moduleInvariants.Add(e) END
+					IF cl.keyword^ = "trusted global invariant" THEN info.globalInvariants.Add(e); info.trustedInvariants.Add(e); lastTrusted := cl.text
+					ELSIF cl.keyword^ = "global invariant" THEN info.globalInvariants.Add(e) ELSE info.moduleInvariants.Add(e) END
+					END
 				END
 			END
 		END
@@ -2277,6 +2338,7 @@ MODULE ObvSema;
 		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
 		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
 		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
+		impInvs := A.NewList(); impTrusted := A.NewNames();
 		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
 		kept := A.NewList();
 		FOR i := 0 TO m.annotations.len - 1 DO
@@ -2440,6 +2502,7 @@ MODULE ObvSema;
 		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars; info.lemmas := lemmas;
 		info.opaqueImports := opaque; info.unsupported := ObvMap.New(); info.importedRecords := records;
 		info.stubNotes := notes; info.moduleInvariants := A.NewList(); info.globalInvariants := A.NewList();
+		info.trustedInvariants := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted;
 		info.objectInvariants := A.NewList();
 		TypeInvariants(m, types, constants, globals, procs, spec, system, info.typeInvariants, info.invariantProcs);
 		IF ~Ok() THEN RETURN END;
