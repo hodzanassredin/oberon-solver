@@ -1,0 +1,25 @@
+{
+ "file": "tests/frames/defmod/DmUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Keep",
+   "status": "proved",
+   "line": 13,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "KeepInc",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+0

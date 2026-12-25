@@ -219,6 +219,12 @@ MODULE Formal;
 	BEGIN
 	END ModuleInv;
 
+	PROCEDURE DefaultModifies* (IN what: ARRAY OF CHAR);
+	(** рамка по умолчанию (политика модуля, formal-module.md, раздел 12): как Modifies(what) у каждой экспортной процедуры
+		модуля (не метода) без своей Modifies. Во время выполнения ничего не делает. *)
+	BEGIN
+	END DefaultModifies;
+
 	PROCEDURE ModuleInvTrusted* (cond: BOOLEAN; IN reason: ARRAY OF CHAR);
 	(** инвариант модуля на доверии (formal-module.md, раздел 18): тело модуля его не доказывает (например, ставит крючок
 		побочным эффектом Kernel.LoadMod), процедуры модуля сохраняют; верификатор печатает его в списке trusted.

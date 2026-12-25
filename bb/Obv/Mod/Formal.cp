@@ -73,6 +73,8 @@ MODULE ObvFormal;
 		rngScopes: A.List;	(* of A.ProcDecl: текущая процедура и объемлющие (изнутри наружу) *)
 		rngIn: BOOLEAN;	(* в теле есть Formal.InRange *)
 		rngDef: A.Names;	(* локальные, которым уже есть присваивание раньше по тексту (инвариант цикла) *)
+		defMod: Str;	(* Formal.DefaultModifies политики модуля (рамка по умолчанию экспортных процедур); NIL — нет *)
+		defModLine, defModCol: INTEGER;
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
 
 	(* --- общее ---------------------------------------------------------- *)
@@ -95,7 +97,8 @@ MODULE ObvFormal;
 		removed := A.NewNames(); blocks := A.NewList(); lemmas := A.NewList(); fresh := 0; carried := A.NewList();
 		specs := A.NewNames(); typeSpecs := A.NewNames();
 		linTypes := A.NewNames(); ownT := A.NewNames(); ownF := A.NewNames(); gives := A.NewNames(); takes := A.NewNames();
-		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE
+		ownPtr := A.NewNames(); impTakes := A.NewNames(); impGives := A.NewNames(); rngT := A.NewNames(); rngIn := FALSE;
+		defMod := NIL
 	END Reset;
 
 	PROCEDURE SetImports* (aliases, reals: A.Names);
@@ -709,8 +712,8 @@ MODULE ObvFormal;
 					IF ~top THEN Fail("Formal.Give is allowed only at the top level of a procedure body", line, col); RETURN END;
 					gives.Add(Dot(c.pr.name, Arg(args, 0)(A.Ident).name))
 				ELSIF IsF(callee, "Fresh") & (args.len = 1) THEN	(* владение: только время выполнения (снять отметку Give) *)
-				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") OR IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") THEN
-					Fail("Formal.Linear/Formal.Owner/Formal.Range/Formal.ModuleInv/Formal.ModuleInvTrusted are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
+				ELSIF IsF(callee, "Linear") OR IsF(callee, "Owner") OR IsF(callee, "Range") OR IsF(callee, "ModuleInv") OR IsF(callee, "ModuleInvTrusted") OR IsF(callee, "DefaultModifies") THEN
+					Fail("Formal.Linear/Formal.Owner/Formal.Range/Formal.ModuleInv/Formal.ModuleInvTrusted/Formal.DefaultModifies are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
 				ELSIF IsF(callee, "InRange") THEN
 					(* диапазоны (13.11): проверка во время выполнения; верификатору — обязательство (тег "range in: T",
 						cond — значение; условие подставляет Ranges, когда политика модуля прочитана) *)
@@ -2477,10 +2480,17 @@ MODULE ObvFormal;
 				END;
 				(* видимый клиентам (раздел 18): только экспортированные (x-) переменные и константы — заглушка (*@ exported invariant *) *)
 				CarryVisible(e)
+			ELSIF CallOf(x, callee, args) & IsF(callee, "DefaultModifies") THEN
+				(* рамка по умолчанию экспортных процедур без явной Formal.Modifies (раздел 12) *)
+				IF (args.len # 1) OR ~(Arg(args, 0) IS A.StrLit) & ~(Arg(args, 0) IS A.CharLit) THEN
+					Fail('Formal.DefaultModifies expects a string literal ("g, HEAP" or "")', x(A.Node).line, x(A.Node).col); RETURN
+				END;
+				IF defMod # NIL THEN Fail("Formal.DefaultModifies: a second default frame in the module policy", x(A.Node).line, x(A.Node).col); RETURN END;
+				defMod := StrArg(0); defModLine := x(A.Node).line; defModCol := x(A.Node).col
 			ELSIF ~CallOf(x, callee, args) OR ~(IsF(callee, "Linear") & (args.len = 1) OR IsF(callee, "Owner") & (args.len = 2)
 				OR IsF(callee, "Range") & (args.len = 3))
 				OR (StrArg(0) = NIL) OR (args.len = 2) & (StrArg(1) = NIL) THEN
-				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi), Formal.ModuleInv(cond) and Formal.ModuleInvTrusted(cond, "reason")', x(A.Node).line, x(A.Node).col);
+				Fail('Formal: the module policy block admits only Formal.Linear("T"), Formal.Owner("R", "field"), Formal.Range("T", lo, hi), Formal.ModuleInv(cond), Formal.ModuleInvTrusted(cond, "reason") and Formal.DefaultModifies("frame")', x(A.Node).line, x(A.Node).col);
 				RETURN
 			ELSE
 			td := Type(StrArg(0));
@@ -2686,6 +2696,42 @@ MODULE ObvFormal;
 		END
 	END Specs;
 
+	PROCEDURE DefaultModifies (m: A.Module);
+	(* Formal.DefaultModifies("..."): (*@ modifies: ... *) каждой экспортной процедуре модуля (не методу) без явной рамки;
+		проверяется против вычисленной рамки как явная, stubgen переносит её в заглушку *)
+		VAR i, k, j: INTEGER; pd: A.ProcDecl; has: BOOLEAN; c: Str; b: ObvStr.Builder; an: A.Annotation; r: Carried; tn: Str;
+
+		PROCEDURE Starts (s: Str; p: INTEGER; IN pre: ARRAY OF CHAR): BOOLEAN;
+			VAR q: INTEGER;
+		BEGIN
+			q := 0; WHILE (pre[q] # 0X) & (p + q < LEN(s^)) & (s[p + q] = pre[q]) DO INC(q) END;
+			RETURN pre[q] = 0X
+		END Starts;
+
+	BEGIN
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl);
+			IF pd.exported & ~pd.dynSpec & ~pd.headingOnly & ~pd.isCode THEN
+				has := FALSE;
+				FOR k := 0 TO pd.annotations.len - 1 DO
+					c := pd.annotations.Get(k)(A.Annotation).content; j := 0; WHILE ObvStr.IsSpace(c[j]) DO INC(j) END;
+					IF Starts(c, j, "modifies:") THEN has := TRUE END
+				END;
+				(* метод T_M: первый параметр — приёмник типа T *)
+				IF (pd.params.len > 0) & (pd.params.Get(0)(A.Param).type IS A.NamedType) THEN
+					tn := pd.params.Get(0)(A.Param).type(A.NamedType).name;
+					b := ObvStr.NewBuilder(); b.AddStr(tn); b.Char("_");
+					IF Starts(pd.name, 0, b.Done()^) THEN has := TRUE END
+				END;
+				IF ~has THEN
+					b := ObvStr.NewBuilder(); b.Add("modifies: "); b.AddStr(defMod);
+					an := A.NewAnnotation(b.Done(), defModLine, defModCol); pd.annotations.Add(an);
+					r := Carry(pd.name, "modifies", defModLine); r.ann.Add(an); r.kw := ObvStr.New("modifies default")
+				END
+			END
+		END
+	END DefaultModifies;
+
 	PROCEDURE Finish* (m: A.Module);
 	(** конец модуля: процедуры-спецификации и леммы — аннотации первой оставшейся процедуры; импорт Formal снят *)
 		VAR keep: A.List; i, k: INTEGER; pd: A.ProcDecl; imps: A.Names;
@@ -2710,6 +2756,7 @@ MODULE ObvFormal;
 			pd := m.procs.Get(i)(A.ProcDecl); IF removed.Index(pd.name^) < 0 THEN keep.Add(pd) END
 		END;
 		m.procs := keep;
+		IF defMod # NIL THEN DefaultModifies(m) END;
 		IF (linTypes.len > 0) OR (gives.len > 0) THEN Own(m); IF err # NIL THEN RETURN END END;
 		IF (rngT.len > 0) OR rngIn THEN Ranges(m); IF err # NIL THEN RETURN END END;
 		IF blocks.len > 0 THEN

@@ -826,10 +826,10 @@ MODULE ObvStubGen;
 		IF fcar = NIL THEN RETURN END;
 		FOR i := 0 TO fcar.len - 1 DO
 			r := fcar.Get(i)(F.Carried);
-			IF (r.proc^ = pname^) & Is(r.kw, "modifies") THEN
+			IF (r.proc^ = pname^) & (Is(r.kw, "modifies") OR Is(r.kw, "modifies default")) THEN
 				(* рамка: переносится как есть (её проверяет верификатор модуля-источника; клиент берёт из неё переменные
 					заглушки, кучу и память, закрытые переменные опускает — ObvSema.StubFrame) *)
-				Note(o, rel, r.line, ": Formal.Modifies");
+				IF r.kw^ = "modifies default" THEN Note(o, rel, r.line, ": Formal.DefaultModifies") ELSE Note(o, rel, r.line, ": Formal.Modifies") END;
 				o.Char(0AX); o.Add("    (*@ "); o.AddStr(r.ann.Get(0)(A.Annotation).content); o.Add(" *)");
 				INC(ncontracts)
 			ELSIF (r.proc^ = pname^) & ~Is(r.kw, "pure") THEN

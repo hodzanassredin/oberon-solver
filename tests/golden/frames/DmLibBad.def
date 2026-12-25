@@ -1,0 +1,14 @@
+DEFINITION DmLibBad;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb DmLibBad.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  VAR
+    count, other: INTEGER;
+  PROCEDURE Inc ;
+    (* DmLibBad.cp:25: Formal.DefaultModifies *)
+    (*@ modifies: count *)
+  PROCEDURE Other ;
+    (* DmLibBad.cp:25: Formal.DefaultModifies *)
+    (*@ modifies: count *)
+  PROCEDURE Both ;
+    (* DmLibBad.cp:20: Formal.Modifies *)
+    (*@ modifies: count, other *)
+END DmLibBad.

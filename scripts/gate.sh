@@ -465,6 +465,29 @@ cmp -s "$G/frames/FrSrc.def" "$T/frames-stubs/FrSrc.def" || bad "frames: stubgen
 cmp -s "$G/frames/FrSrcUse.json" "$T/frames-FrSrcUse.json" || bad "frames: verify --src-root tests/frames/src/FrSrcUse.cp differs"
 echo "done"
 
+# --- рамка по умолчанию: Formal.DefaultModifies в политике модуля (formal-module.md раздел 12) ---------
+section "default-modifies"
+for stem in DmLib DmLibBad; do
+	"$OBV" verify "tests/frames/defmod/$stem.cp" >"$T/dm-$stem.json" 2>/dev/null; echo "$?" >>"$T/dm-$stem.json"
+	cmp -s "$G/frames/$stem.json" "$T/dm-$stem.json" || bad "default-modifies: verify $stem.cp differs"
+done
+[ "$(tail -n1 "$T/dm-DmLib.json")" = 0 ] || bad "default-modifies: DmLib not proved"
+grep -A4 '"proc": "Other"' "$T/dm-DmLibBad.json" | grep -q '"status": "failed"' || bad "default-modifies: DmLibBad.Other not FAIL"
+grep -q '"label": "modifies clause covers other"' "$T/dm-DmLibBad.json" || bad "default-modifies: DmLibBad: no 'modifies clause covers other'"
+[ "$(grep -c '"status": "failed"' "$T/dm-DmLibBad.json")" = 1 ] || bad "default-modifies: DmLibBad: FAIL count != 1"
+rm -rf "$T/dm-stubs"; mkdir -p "$T/dm-stubs"
+"$OBV" stubgen tests/frames/defmod "$T/dm-stubs" DmLib DmLibBad 2>/dev/null
+for d in DmLib DmLibBad; do cmp -s "$G/frames/$d.def" "$T/dm-stubs/$d.def" || bad "default-modifies: stubgen $d.def differs"; done
+"$OBV" verify tests/frames/defmod/DmUse.cp --stubs "$T/dm-stubs" >"$T/dm-DmUse.json" 2>/dev/null; echo "$?" >>"$T/dm-DmUse.json"
+cmp -s "$G/frames/DmUse.json" "$T/dm-DmUse.json" || bad "default-modifies: verify DmUse.cp --stubs differs"
+[ "$(tail -n1 "$T/dm-DmUse.json")" = 0 ] || bad "default-modifies: DmUse not proved"
+mkdir -p "$T/dm-noframe"; grep -v modifies "$T/dm-stubs/DmLib.def" >"$T/dm-noframe/DmLib.def"
+"$OBV" verify tests/frames/defmod/DmUse.cp --stubs "$T/dm-noframe" >/dev/null 2>&1 && bad "default-modifies: DmUse proved without the default frame"
+"$OBV" verify tests/frames/defmod/DmPolicyBad.cp >/dev/null 2>"$T/dm-PolicyBad.err"; rc=$?
+[ $rc -eq 2 ] || bad "default-modifies: DefaultModifies outside the policy: rc $rc != 2"
+grep -q "Formal.DefaultModifies are allowed only in the first IF Formal.check block" "$T/dm-PolicyBad.err" || bad "default-modifies: DefaultModifies outside the policy not rejected"
+echo "done"
+
 # --- инварианты записей: pack/unpack (TASK.md 13.5, formal-module.md раздел 13) -----------
 section "pack/unpack"
 for stem in PackRec PackRecBad; do
