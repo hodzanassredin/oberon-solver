@@ -1,0 +1,8 @@
+DEFINITION Dialog;
+  (* рукописная заглушка для теста слоя Os/ActorVOs (formal-module.md, раздел 19) *)
+  CONST
+    windows = 10;
+    linux = 30;
+  VAR
+    platform: INTEGER;
+END Dialog.

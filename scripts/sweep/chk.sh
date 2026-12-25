@@ -7,7 +7,7 @@
 . "$(dirname "$0")/common.sh"
 f="$1"; key=$(echo "$f" | tr '/.' '__')
 one() {
-	timeout "${CHK_TMO:-60}" "$REPO/bin/obv" check "$ACTIVE_BB/$f" --dialect cp --stubs "$REPO/tests/cp_real/stubs" \
+	timeout "${CHK_TMO:-60}" "$REPO/bin/obv" check "$ACTIVE_BB/$f" --dialect cp ${SWEEP_ANN:+--annotations "$SWEEP_ANN"} --stubs "$REPO/tests/cp_real/stubs" \
 		--stubs "$SWEEP_OUT/$1" 2>&1 >/dev/null | grep -m1 error
 }
 case "$f" in

@@ -713,7 +713,12 @@ VAR count: INTEGER; data: ARRAY limit + 1 OF INTEGER;
   корпуса — `corpus_layer/` (`Texts.ann` — призрачный владелец кусков и
   локальные инварианты кольца, буфера и текста; `OJB.ann`: `topScope # NIL
   & universe # NIL`, глобальный инвариант о `GModtab`, контракты
-  `Files.*`, `OJS.Mark`, `Strings.*`).
+  `Files.*`, `OJS.Mark`, `Strings.*`).  Тот же слой задаёт политику модуля CP без `Formal`
+  (`docs/discussion/formal-module.md`, раздел 19): `(*@ trusted global
+  invariant: P *)` + `(*@ trusted reason: R *)` = `F.ModuleInvTrusted(P, "R")`,
+  видимые клиентам конъюнкты выводятся сами, `stubgen --annotations=DIR`
+  переносит их в `.def`; слой `active_bb` — `corpus_layer/active_bb/`
+  (`Os.ann`, `ActorVOs.ann`).
 
 ### Глобальные инварианты (`global invariant`)
 

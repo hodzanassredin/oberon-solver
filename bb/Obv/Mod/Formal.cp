@@ -45,7 +45,8 @@ MODULE ObvFormal;
 			exprs*: A.List;	(** of A.Expr: выражения для разбора имён (для "pure" — определение и мера) *)
 			params*: A.Names;	(** "pure" и предложения процедуры-контракта (Formal.Contract): параметры *)
 			modes*: A.Names;	(** процедура-контракт: "VAR" | "IN" | "" по параметрам *)
-			line*: INTEGER
+			line*: INTEGER;
+			layer*: BOOLEAN	(** из слоя аннотаций (.ann), а не из блоков Formal *)
 		END;
 
 	VAR
@@ -2637,6 +2638,66 @@ MODULE ObvFormal;
 		rngLo[rngT.len] := lo; rngHi[rngT.len] := hi; rngT.Add(t); RETURN TRUE
 	END AddRange;
 
+	PROCEDURE Visible (m: A.Module; e: A.Expr): BOOLEAN;
+	(* выражение из литералов, операций и экспортированных переменных/констант модуля (хотя бы одной переменной) *)
+		VAR hasVar: BOOLEAN;
+
+		PROCEDURE Ok (e: A.Expr): BOOLEAN;
+			VAR k: INTEGER;
+		BEGIN
+			IF e = NIL THEN RETURN FALSE END;
+			WITH e: A.Ident DO
+				FOR k := 0 TO m.vars.len - 1 DO
+					IF m.vars.Get(k)(A.VarDecl).name^ = e.name^ THEN hasVar := TRUE; RETURN m.vars.Get(k)(A.VarDecl).exported END
+				END;
+				FOR k := 0 TO m.consts.len - 1 DO
+					IF m.consts.Get(k)(A.ConstDecl).name^ = e.name^ THEN RETURN m.consts.Get(k)(A.ConstDecl).exported END
+				END;
+				RETURN FALSE
+			| e: A.NilLit DO RETURN TRUE
+			| e: A.BoolLit DO RETURN TRUE
+			| e: A.IntLit DO RETURN TRUE
+			| e: A.CharLit DO RETURN TRUE
+			| e: A.BinOp DO RETURN Ok(e.left) & Ok(e.right)
+			| e: A.UnOp DO RETURN Ok(e.operand)
+			ELSE RETURN FALSE
+			END
+		END Ok;
+
+	BEGIN
+		hasVar := FALSE;
+		RETURN Ok(e) & hasVar
+	END Visible;
+
+	PROCEDURE LayerInvariant* (m: A.Module; e: A.Expr; visible: A.List): Str;
+	(** инвариант модуля из слоя аннотаций (.ann, formal-module.md, раздел 19) — те же правила, что F.ModuleInv:
+		результат — имя экспортированной записываемой переменной (с меткой экспорта *, не -) в e (ошибка) или NIL; конъюнкты верхнего
+		уровня, видимые клиентам, добавляются в visible (of A.Expr) *)
+		VAR wr: A.Names; i: INTEGER;
+
+		PROCEDURE Split (e: A.Expr);
+		BEGIN
+			IF (e IS A.BinOp) & (e(A.BinOp).op^ = "&") THEN Split(e(A.BinOp).left); Split(e(A.BinOp).right)
+			ELSIF Visible(m, e) THEN visible.Add(e)
+			END
+		END Split;
+
+	BEGIN
+		wr := A.NewNames();
+		FOR i := 0 TO m.vars.len - 1 DO
+			IF m.vars.Get(i)(A.VarDecl).exported & m.vars.Get(i)(A.VarDecl).writable THEN wr.Add(m.vars.Get(i)(A.VarDecl).name) END
+		END;
+		IF UsesIn(e, wr) # NIL THEN RETURN UsesIn(e, wr) END;
+		Split(e); RETURN NIL
+	END LayerInvariant;
+
+	PROCEDURE ExprText* (e: A.Expr): Str;
+	(** текст выражения, как его пишет политика в аннотации *)
+		VAR b: ObvStr.Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); Text(e, b); RETURN b.Done()
+	END ExprText;
+
 	PROCEDURE Policy (m: A.Module);
 	(* первый блок IF Formal.check в BEGIN модуля — политика владения; блок удаляется из тела *)
 		VAR body, rest: A.List; j, i: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; td: A.TypeDecl; t: A.TypeExpr; ok: BOOLEAN;
@@ -2651,34 +2712,8 @@ MODULE ObvFormal;
 		END MinvProc;
 
 		PROCEDURE ClientVisible (e: A.Expr): BOOLEAN;
-		(* выражение из литералов, операций и экспортированных переменных/констант модуля (хотя бы одной переменной) *)
-			VAR k: INTEGER; hasVar: BOOLEAN;
-
-			PROCEDURE Ok (e: A.Expr): BOOLEAN;
-				VAR k: INTEGER;
-			BEGIN
-				IF e = NIL THEN RETURN FALSE END;
-				WITH e: A.Ident DO
-					FOR k := 0 TO m.vars.len - 1 DO
-						IF m.vars.Get(k)(A.VarDecl).name^ = e.name^ THEN hasVar := TRUE; RETURN m.vars.Get(k)(A.VarDecl).exported END
-					END;
-					FOR k := 0 TO m.consts.len - 1 DO
-						IF m.consts.Get(k)(A.ConstDecl).name^ = e.name^ THEN RETURN m.consts.Get(k)(A.ConstDecl).exported END
-					END;
-					RETURN FALSE
-				| e: A.NilLit DO RETURN TRUE
-				| e: A.BoolLit DO RETURN TRUE
-				| e: A.IntLit DO RETURN TRUE
-				| e: A.CharLit DO RETURN TRUE
-				| e: A.BinOp DO RETURN Ok(e.left) & Ok(e.right)
-				| e: A.UnOp DO RETURN Ok(e.operand)
-				ELSE RETURN FALSE
-				END
-			END Ok;
-
 		BEGIN
-			hasVar := FALSE; k := 0;
-			RETURN Ok(e) & hasVar
+			RETURN Visible(m, e)
 		END ClientVisible;
 
 		PROCEDURE CarryVisible (e: A.Expr);

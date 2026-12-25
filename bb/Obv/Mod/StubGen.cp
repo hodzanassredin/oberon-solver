@@ -42,6 +42,7 @@ MODULE ObvStubGen;
 		fal: Str;	(* псевдоним импорта Formal *)
 		ftypes: A.Names;	(* процедуры-контракты процедурных типов (F.typeSpecs) *)
 		pureOk, pureDone: Toks;	(* функции Formal.Pure, которые можно перенести; уже выписанные в заглушку *)
+		annDir: ARRAY 1024 OF CHAR;	(* --annotations=DIR: слой аннотаций DIR/<Модуль>.ann (formal-module.md, раздел 19); "" — нет *)
 		variants: ARRAY 5, 16 OF CHAR;	(* порядок вариантов каталога (--order=); пустая строка — конец *)
 
 	(* --- списки лексем --------------------------------------------------- *)
@@ -651,6 +652,36 @@ MODULE ObvStubGen;
 		END
 	END FormalParse;
 
+	PROCEDURE^ ReadText (IN path: ARRAY OF CHAR; OUT text: Str): BOOLEAN;
+
+	PROCEDURE LayerCarry (IN text: ARRAY OF CHAR; n: INTEGER; name: Str): A.List;
+	(* слой аннотаций модуля name (--annotations=DIR): видимые клиентам конъюнкты инварианта и requires/ensures
+		процедур — записи F.Carried (ObvO7Parse.LayerPolicy), как от политики Formal; NIL — слоя нет *)
+		VAR m: A.Module; err: ObvErrors.Error; saved: BOOLEAN; b: ObvStr.Builder; lt: Str; blocks, extra, car: A.List;
+	BEGIN
+		IF annDir = "" THEN RETURN NIL END;
+		b := ObvStr.NewBuilder(); b.Add(annDir); IF annDir[ObvStr.Len(annDir) - 1] # "/" THEN b.Char("/") END;
+		b.AddStr(name); b.Add(".ann");
+		IF ~ReadText(b.Done()^, lt) THEN RETURN NIL END;
+		ObvO7Parse.AnnotationLayer(lt, b.Done()^, blocks, err);
+		IF err = NIL THEN
+			saved := ObvO7Parse.cpDialect; ObvO7Parse.cpDialect := TRUE;
+			ObvO7Parse.ParseModule(ObvStr.Sub(text, 0, n), m, err);
+			ObvO7Parse.cpDialect := saved;
+			IF err = NIL THEN ObvO7Parse.LayerPolicy(m, blocks, b.Done()^, extra, car, err) END
+		END;
+		IF err # NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("annotation layer not carried: "); b.AddStr(err.msg);
+			b.Add(", line "); b.Int(err.line); ferr := b.Done(); RETURN NIL
+		END;
+		RETURN car
+	END LayerCarry;
+
+	PROCEDURE LayerNote (o: ObvStr.Builder; line: INTEGER; IN what: ARRAY OF CHAR);
+	BEGIN
+		o.Char(0AX); o.Add("    (* "); o.AddStr(fmod); o.Add(".ann:"); o.Int(line); o.Add(what); o.Add(" *)")
+	END LayerNote;
+
 	PROCEDURE FModified (t: Toks; name: Str; from, to: INTEGER): BOOLEAN;
 	(* Modified без блоков IF Formal.check THEN ... END: в них только вызовы Formal, экземпляры лемм (параметры лемм —
 		не VAR) и присваивания призрачным локальным (ObvFormal проверяет), параметр они не меняют *)
@@ -658,7 +689,7 @@ MODULE ObvStubGen;
 	BEGIN
 		i := from;
 		WHILE i < to DO
-			IF Is(t.a[i], "IF") & (i + 4 < to) & (t.a[i + 1]^ = fal^) & Is(t.a[i + 2], ".") & Is(t.a[i + 3], "check")
+			IF Is(t.a[i], "IF") & (i + 4 < to) & (fal # NIL) & (t.a[i + 1]^ = fal^) & Is(t.a[i + 2], ".") & Is(t.a[i + 3], "check")
 				& Is(t.a[i + 4], "THEN") THEN
 				j := i + 5; WHILE (j < to) & ~Is(t.a[j], "END") DO INC(j) END;
 				i := j
@@ -842,14 +873,14 @@ MODULE ObvStubGen;
 				privHit := NIL;
 				IF FOk(r.exprs.Get(0)(A.Expr), post, TRUE, A.NewNames(), names, modes, aliases, cnames, tnames, pureOk, used, t, bf, bt) THEN
 					FOR k := 0 TO used.n - 1 DO EmitPure(used.a[k], rel, o) END;
-					Note(o, rel, r.line, b.Done()^);
+					IF r.layer THEN LayerNote(o, r.line, ": annotation layer") ELSE Note(o, rel, r.line, b.Done()^) END;
 					o.Char(0AX); o.Add("    (*@ "); o.AddStr(Renamed(r.ann.Get(0)(A.Annotation).content)); o.Add(" *)");
 					INC(ncontracts)
 				ELSE
 					IF privHit # NIL THEN b.Add(" not carried: private field "); b.AddStr(privHit)
 					ELSE b.Add(" not carried: mentions state other than parameters/constants or a specification function that is not carried")
 					END;
-					Note(o, rel, r.line, b.Done()^)
+					IF r.layer THEN LayerNote(o, r.line, " (annotation layer): clause not carried") ELSE Note(o, rel, r.line, b.Done()^) END
 				END
 			END
 		END
@@ -933,7 +964,7 @@ MODULE ObvStubGen;
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
 		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr, openM: BOOLEAN;
 			imports: POINTER TO ARRAY OF Toks; nimp, i, depth, section: INTEGER; cur, imp, flags, recv, hdr, h, inner, body, names: Toks;
-			consts, types, vars, procs, mkinds: Toks; b, o: ObvStr.Builder;
+			consts, types, vars, procs, mkinds: Toks; b, o: ObvStr.Builder; lcar: A.List;
 			aliases, cnames, tnames, pnames, pmodes: Toks; pstart, hdrEnd, bodyEnd, typeKw, k, falias: INTEGER; cb: ObvStr.Builder;
 	BEGIN
 		bad := FALSE; name := empty; res := NIL;
@@ -961,11 +992,14 @@ MODULE ObvStubGen;
 				END
 			END
 		END;
-		fcar := NIL; ferr := NIL; fmod := name; falias := -1; ftypes := NIL;
+		fcar := NIL; ferr := NIL; fmod := name; falias := -1; ftypes := NIL; fal := NIL;
 		FOR i := 0 TO nimp - 1 DO IF Is(imports[i].a[imports[i].n - 1], "Formal") THEN falias := i END END;
 		IF falias >= 0 THEN	(* Tokenize выше уже прочитал аннотации; разбор не трогает лексемы p.t *)
-			fal := imports[falias].a[0]; FormalParse(text, n); PureTable
+			fal := imports[falias].a[0]; FormalParse(text, n)
 		END;
+		lcar := LayerCarry(text, n, name);	(* повторный разбор: F.Reset даёт новый список, fcar прежний *)
+		IF lcar # NIL THEN IF fcar = NIL THEN fcar := A.NewList() END; fcar.AddAll(lcar) END;
+		IF (falias >= 0) OR (lcar # NIL) THEN PureTable END;
 		section := 0;	(* 0 — None, 1 CONST, 2 TYPE, 3 VAR *)
 		WHILE ~bad & ~(Is(Peek(p, 0), "") OR Is(Peek(p, 0), "BEGIN") OR Is(Peek(p, 0), "CLOSE"))
 			& ~(Is(Peek(p, 0), "END") & (Peek(p, 1)^ = name^)) DO
@@ -1301,7 +1335,7 @@ MODULE ObvStubGen;
 	(** ObvStubGen.Run ROOT OUTDIR RESULT Module... (или @FILE со списком имён); статус 0, 2 — неверные параметры. *)
 		VAR par, text: Str; args, todo, imps: Toks; i, j: INTEGER; msgs: ObvStr.Builder; bytes: ObvBuf.Buffer;
 	BEGIN
-		imps := NewToks();
+		imps := NewToks(); annDir := "";
 		par := GetPar(); args := NewToks(); Words(par^, args);
 		IF args.n < 3 THEN ObvRun.SetStatus(2); RETURN END;
 		todo := NewToks();
@@ -1316,6 +1350,8 @@ MODULE ObvStubGen;
 		FOR i := 0 TO todo.n - 1 DO
 			IF (ObvStr.Len(todo.a[i]^) > 8) & (ObvStr.Sub(todo.a[i]^, 0, 8)^ = "--order=") THEN	(* --order=Mod,Mod64,ModActive,Mod64Active: порядок вариантов *)
 				SetOrder(todo.a[i]^)
+			ELSIF (ObvStr.Len(todo.a[i]^) > 14) & (ObvStr.Sub(todo.a[i]^, 0, 14)^ = "--annotations=") THEN	(* слой аннотаций (раздел 19) *)
+				annDir := ObvStr.Sub(todo.a[i]^, 14, ObvStr.Len(todo.a[i]^) - 14)$
 			ELSIF (ObvStr.Len(todo.a[i]^) > 13) & (ObvStr.Sub(todo.a[i]^, 0, 13)^ = "--imports-of=") THEN
 				(* --imports-of=FILE: модули из IMPORT файла FILE (verify --src-root) *)
 				IF ReadText(ObvStr.Sub(todo.a[i]^, 13, ObvStr.Len(todo.a[i]^) - 13)^, text) THEN ImportsOf(text, imps) END

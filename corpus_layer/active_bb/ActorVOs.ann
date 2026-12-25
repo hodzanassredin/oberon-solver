@@ -1,0 +1,7 @@
+(* Annotation layer for active_bb Actor/ModActive/VOs.cp (source not edited; formal-module.md, section 19).
+   Same policy as F.ModuleInvTrusted(hook # NIL, "...") in the module BEGIN and F.Requires(h # NIL) in Set
+   (copy tests/formal_minv/active_bb/Actor/ModActive/VOs.cp). *)
+(*@ trusted global invariant: hook # NIL *)
+(*@ trusted reason: set by the platform delegate (ActorVOs__Lin/ActorVOs__Win) that BEGIN loads with Kernel.LoadMod; the delegate calls Set from its own BEGIN *)
+(*@ procedure Set
+  requires: h # NIL *)

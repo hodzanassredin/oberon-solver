@@ -1,0 +1,9 @@
+Safety check of tests/formal_minv/layer/LayClient.cp (LayClient): parameters unconstrained
+  Bad
+    FAIL    tests/formal_minv/layer/LayClient.cp:19:3  precondition of callee
+       input: (no inputs)
+  5 check(s): 4 proved, 1 failed, 0 unknown
+
+  TRUSTED HookPlain (imported): (hook # NIL) -- set by the delegate that BEGIN loads by name
+Total: 4 proved, 1 failed, 0 unknown
+1

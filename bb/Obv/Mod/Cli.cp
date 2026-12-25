@@ -121,7 +121,7 @@ MODULE ObvCli;
 
 	PROCEDURE LoadLayer (IN path: ARRAY OF CHAR; m: ObvAst.Module; OUT err: ObvErrors.Error);
 	(* load_annotation_layer: файл или каталог с <Module>.ann (нет файла — нет блоков) *)
-		VAR text: ObvStr.Str; b: ObvStr.Builder; p: ObvStr.Str; blocks: ObvAst.List;
+		VAR text: ObvStr.Str; b: ObvStr.Builder; p: ObvStr.Str; blocks, extra, carried: ObvAst.List;
 	BEGIN
 		err := NIL;
 		IF ~ObvJsonIo.IsDir(path) THEN
@@ -135,7 +135,8 @@ MODULE ObvCli;
 			IF ~ReadText(p^, text) THEN RETURN END
 		END;
 		ObvO7Parse.AnnotationLayer(text, p^, blocks, err);
-		IF err = NIL THEN m.annotations.AddAll(blocks) END
+		IF err = NIL THEN ObvO7Parse.LayerPolicy(m, blocks, p^, extra, carried, err) END;	(* видимые клиентам конъюнкты инварианта (раздел 19) *)
+		IF err = NIL THEN m.annotations.AddAll(blocks); m.annotations.AddAll(extra) END
 	END LoadLayer;
 
 	PROCEDURE SetDialect (cp: BOOLEAN);
@@ -486,7 +487,7 @@ MODULE ObvCli;
 		choices.PutInt(key^, ch)
 	END NextChoice;
 
-	PROCEDURE VerifyPure (src: ObvStr.Str; stubs: ObvAst.Names; overflow: BOOLEAN; solver: ObvSmt.Solver;
+	PROCEDURE VerifyPure (src: ObvStr.Str; stubs, layers: ObvAst.Names; overflow: BOOLEAN; solver: ObvSmt.Solver;
 		OUT info: ObvSema.ModuleInfo; OUT res: ObvVc.Result; OUT reps: ObvAst.List; OUT err: ObvErrors.Error);
 	(* pure.verify_pure: перебор кандидатов decreases по вердиктам z3; reps — итоговые отчёты
 		(процедуры, не переделанные в раунде, сохраняют прежние вердикты) *)
@@ -502,6 +503,8 @@ MODULE ObvCli;
 			INC(done);
 			ObvTypes.Reset();
 			ObvO7Parse.ParseModule(src, m, err); IF err # NIL THEN RETURN END;
+			FOR i := 0 TO layers.len - 1 DO IF err = NIL THEN LoadLayer(layers.Get(i)^, m, err) END END;	(* слой (раздел 19) *)
+			IF err # NIL THEN RETURN END;
 			ObvPure.Purify(m, choices, pinfo, err); IF err # NIL THEN RETURN END;
 			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(stubs), info);
 			err := ObvTypes.err;
@@ -705,7 +708,7 @@ MODULE ObvCli;
 		ObvTypes.Reset(); info := NIL; res := NIL; reps := NIL; solver := NIL;
 		IF pure THEN
 			ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); NewEngine(solver, z3);
-			VerifyPure(src, stubs, overflow, solver, info, res, reps, err)
+			VerifyPure(src, stubs, layers, overflow, solver, info, res, reps, err)
 		ELSE
 			ObvO7Parse.ParseModule(src, m, err);
 			i := 0;

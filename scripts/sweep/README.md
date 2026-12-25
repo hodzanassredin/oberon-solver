@@ -21,6 +21,7 @@ JOBS=10 scripts/sweep/sweep.sh check verify report
 | `SWEEP_QUERIES` / `SWEEP_WORK` / `SWEEP_MWORK` | 4000 / 60 / 360 | `--query-budget` (запросов z3 на процедуру), `--work-budget` / `--module-work-budget` (мера работы на процедуру / модуль, с; ADR 0012 п. 54, 55) |
 | `VER_FLAGS` | — | лишние флаги `bin/obv verify` |
 | `SWEEP_BASE` | — | для `doc.py`: каталог прежнего прогона (его `summary.txt`) — строка сравнения в разделе |
+| `SWEEP_ANN` | `corpus_layer/active_bb` | слой аннотаций (`<Модуль>.ann`: политика модулей без `Formal`, formal-module.md, раздел 19) для `stubgen`, `check`, `verify`; пусто — без слоя |
 | `OBV_WORK` | `$SWEEP_OUT/bb` после `snapshot` | мир BlackBox, которым идёт проверка |
 
 Этапы (`sweep.sh [этап...]`):

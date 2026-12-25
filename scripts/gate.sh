@@ -822,6 +822,42 @@ grep -B4 '"status": "failed"' "$T/nc-vr.json" | grep -q '"proc": "Init"' && bad 
 grep -q 'ActorV.OnTrap (imported): nocallback -- hand-written stub' "$T/nc-vr.json" || bad "nocallback: hand-written nocallback not listed as trusted"
 echo "done"
 
+# --- политика модуля в слое аннотаций (formal-module.md, раздел 19): исходник без Formal, .ann с (trusted) global
+# invariant и requires; verify/stubgen выводят exported invariant так же, как F.ModuleInv/F.ModuleInvTrusted ------------
+section "annotation-layer"
+L=tests/formal_minv/layer
+rm -rf "$T/al-stubs" "$T/al-plain" "$T/al-src"; mkdir -p "$T/al-stubs" "$T/al-plain"
+"$OBV" stubgen "$L" "$T/al-stubs" "--annotations=$ROOT/$L/ann" HookPlain 2>/dev/null
+cmp -s "$G/formal_minv/HookPlain.def" "$T/al-stubs/HookPlain.def" || bad "annotation-layer: stubgen HookPlain.def differs"
+"$OBV" stubgen "$L" "$T/al-plain" HookPlain 2>/dev/null
+grep -q "exported" "$T/al-plain/HookPlain.def" && bad "annotation-layer: HookPlain.def without the layer has exported invariant"
+"$OBV" verify "$L/HookPlain.cp" --annotations "$L/ann" >"$T/al-HookPlain.json" 2>/dev/null; echo "$?" >>"$T/al-HookPlain.json"
+cmp -s "$G/formal_minv/HookPlain.json" "$T/al-HookPlain.json" || bad "annotation-layer: verify HookPlain.cp differs"
+grep -qF '"HookPlain: ((hook # NIL) & (calls >= 0)) -- set by the delegate' "$T/al-HookPlain.json" || bad "annotation-layer: HookPlain trusted list"
+"$OBV" verify "$L/LayClient.cp" --stubs "$T/al-stubs" --safety >"$T/al-LayClient.txt" 2>&1; echo "$?" >>"$T/al-LayClient.txt"
+cmp -s "$G/formal_minv/LayClient.txt" "$T/al-LayClient.txt" || bad "annotation-layer: verify LayClient.cp --safety differs"
+grep -q "^Total: 4 proved, 1 failed, 0 unknown" "$T/al-LayClient.txt" || bad "annotation-layer: LayClient: expected 4 proved, 1 failed (Bad)"
+grep -qF "TRUSTED HookPlain (imported): (hook # NIL)" "$T/al-LayClient.txt" || bad "annotation-layer: LayClient: imported trusted invariant not listed"
+"$OBV" verify "$L/LayClient.cp" --stubs "$T/al-plain" --safety 2>&1 | grep -q "^Total: 0 proved" || bad "annotation-layer: LayClient proved without the layer"
+for b in NoReason:"needs a reason" Writable:"exported writable" HandExported:"are derived from the global invariant" LoneReason:"must follow"; do
+	"$OBV" verify "$L/HookPlain.cp" --annotations "$L/bad/${b%%:*}.ann" 2>&1 | grep -qF "${b#*:}" || bad "annotation-layer: bad/${b%%:*}.ann not rejected"
+done
+[ "$("$OBV" verify "$L/HookPlain.cp" --annotations "$L/bad/Unproved.ann" 2>/dev/null | grep -c '"status": "failed"')" = 2 ] || bad "annotation-layer: bad/Unproved.ann: FAIL count != 2"
+# Os/ActorVOs: копия без строк Formal (= исходник active_bb) + corpus_layer/active_bb даёт то же, что копия с политикой Formal
+for p in System/ModActive/Os.cp:Os Actor/ModActive/VOs.cp:ActorVOs; do
+	f="${p%%:*}"; m="${p#*:}"; mkdir -p "$T/al-src/$(dirname "$f")"
+	grep -v "IF F.check" "tests/formal_minv/active_bb/$f" | grep -v "^(\* Копия active_bb" | sed 's/, F := Formal;/;/' >"$T/al-src/$f"
+	grep -q "Formal" "$T/al-src/$f" && bad "annotation-layer: $m: Formal left in the stripped copy"
+	a=$("$OBV" verify "tests/formal_minv/active_bb/$f" --dialect cp --safety --stubs "$L/stubs" 2>&1 | grep -E "^Total:|TRUSTED")
+	b=$("$OBV" verify "$T/al-src/$f" --dialect cp --safety --stubs "$L/stubs" --annotations "$ROOT/corpus_layer/active_bb" 2>&1 | grep -E "^Total:|TRUSTED")
+	[ -n "$a" ] && [ "$a" = "$b" ] || bad "annotation-layer: $m: layer differs from the Formal policy ($b vs $a)"
+	mkdir -p "$T/al-def-f" "$T/al-def-l"
+	"$OBV" stubgen tests/formal_minv/active_bb "$T/al-def-f" --order=ModActive "$m" 2>/dev/null
+	"$OBV" stubgen "$T/al-src" "$T/al-def-l" --order=ModActive "--annotations=$ROOT/corpus_layer/active_bb" "$m" 2>/dev/null
+	cmp -s <(grep "(\*@" "$T/al-def-f/$m.def") <(grep "(\*@" "$T/al-def-l/$m.def") || bad "annotation-layer: $m.def: layer annotations differ from the Formal policy"
+done
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null

@@ -1,0 +1,17 @@
+DEFINITION HookPlain;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb HookPlain.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (hook # NIL) *)
+  (*@ exported trusted: set by the delegate that BEGIN loads by name *)
+  (*@ method: open Hook_Do *)
+  TYPE
+    Hook = POINTER TO ABSTRACT RECORD END;
+    Loader = PROCEDURE ( IN name : ARRAY OF CHAR );
+  VAR
+    hook: Hook;
+    load: Loader;
+    open: INTEGER;
+  PROCEDURE Hook_Do ( h : Hook ; k : INTEGER ) : INTEGER;
+  PROCEDURE Set ( h : Hook );
+    (* HookPlain.ann:6: annotation layer *)
+    (*@ requires: (h # NIL) *)
+END HookPlain.

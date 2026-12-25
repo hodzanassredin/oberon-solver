@@ -1,0 +1,6 @@
+(* Слой аннотаций HookPlain (formal-module.md, раздел 19): то же, что F.ModuleInvTrusted((hook # NIL) & (calls >= 0), "...")
+   и F.Requires(h # NIL) в Set. Клиентам переносится только hook # NIL (calls скрыта). *)
+(*@ trusted global invariant: (hook # NIL) & (calls >= 0) *)
+(*@ trusted reason: set by the delegate that BEGIN loads by name *)
+(*@ procedure Set
+  requires: h # NIL *)

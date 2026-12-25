@@ -1067,3 +1067,75 @@ BEGIN
 FAIL ушло больше, чем строк с `Os.hook`: крючок, прочитанный в локальную переменную (`h := Os.hook; h.X()`), и
 следствия на последующих строках. У пяти модулей без изменений FAIL по крючку не было и до: после этапа 3
 (вызовы импортных методов) их обращения к `Os.hook` уже доказывались или пропускались по другим причинам.
+
+## 19. Политика модуля в слое аннотаций (`.ann`) — без правки исходника
+
+Исходники `active_bb` не меняются и `Formal` не импортируют. Политику разделов 17/18 для них можно задать во
+внешнем слое аннотаций (`--annotations PATH`, файл или каталог с `<Модуль>.ann`, README «Слой аннотаций»). Слой
+даёт те же внутренние аннотации, что политика `Formal`, поэтому семантика та же:
+
+| политика `Formal` | слой `.ann` |
+|---|---|
+| `F.ModuleInv(P)` | `(*@ global invariant: P *)` |
+| `F.ModuleInvTrusted(P, "R")` | `(*@ trusted global invariant: P *)` и сразу за ним `(*@ trusted reason: R *)` |
+| `F.Requires(c)` / `F.Ensures(c)` в процедуре `X` | `(*@ procedure X` / `requires: c` / `ensures: c *)` |
+
+**Видимые клиентам конъюнкты** выводятся так же, как в разделе 18 (`ObvFormal.LayerInvariant` — общая с политикой
+проверка `Visible`): `ObvO7Parse.LayerPolicy` после разбора слоя добавляет к модулю `(*@ exported invariant: .. *)`
+для каждого конъюнкта верхнего уровня из литералов и `x-`/экспортных констант. Текст инварианта нормализуется печатью
+выражения (`TRUSTED Os: (hook # NIL) -- ...`, как у копии с `Formal`). Ошибки слоя: `x*` в инварианте, `trusted
+global invariant` без следующего `trusted reason`, `trusted reason` без инварианта, `exported invariant`/`exported
+trusted`, написанные руками (их только выводят — иначе клиенту можно пообещать то, что модуль не держит).
+
+**Где слой читается.** `check`, `verify` (JSON — и в пути CP/`--pure`, раньше слой там пропускался), `verify --safety`.
+`stubgen ROOT OUT --annotations=DIR Модуль...` (DIR — абсолютный путь) берёт `DIR/<Модуль>.ann` и пишет в `.def` то
+же, что от политики `Formal`: `(*@ exported invariant: P *)`, `(*@ exported trusted: R *)` и `requires`/`ensures`
+экспортных процедур (по тем же правилам переноса `FOk`; пометка `(* Модуль.ann:строка: annotation layer *)`).
+Контракты методов (`procedure T.m`) и импортных процедур (`procedure Files.Status`) слой в `.def` не переносит.
+
+**Слой `active_bb`:** `corpus_layer/active_bb/Os.ann` и `ActorVOs.ann` — то же, что копии
+`tests/formal_minv/active_bb/` (`trusted global invariant: hook # NIL` с причиной копии, `requires: h # NIL` у
+`Set`). Ключ — имя модуля: в дереве один вариант `Os` (`System/ModActive`) и один `ActorVOs`; если появятся
+одноимённые модули других вариантов, слой применится ко всем. `scripts/sweep` подключает слой по умолчанию
+(`SWEEP_ANN`, пусто — без слоя): `stubgen --annotations=`, `check`/`verify --annotations`.
+
+**Проверка.** Настоящие `Os.cp`/`VOs.cp` (только чтение) со слоем: `TRUSTED Os: (hook # NIL) -- ...`, `Total: 7 proved,
+0 failed` (`ActorVOs`: 1 proved) — как копии с `Formal`; `.def` совпадают с заглушками копий во всех `(*@ *)`. Повтор
+замера раздела 18 (заглушки `.work/sweep/gen`, `Kernel.def` из `System/ModActive`, `Os.def`/`ActorVOs.def` — «до»:
+stubgen без слоя, «после»: stubgen `--annotations=corpus_layer/active_bb`, у клиента ещё `--annotations`; бюджеты
+прогона 11, текущий `main`):
+
+| модуль | FAIL до → после | FAIL на строках с `Os.hook`/`VOs.hook` |
+|---|---|---|
+| `Actor/ModActive/VJournal` | 36 → 25 | 11 → 0 |
+| `Kv/ModActive/Lin` | 8 → 1 | 5 → 0 |
+| `Obx/Mod64Active/AntsView` | 20 → 13 | 3 → 0 |
+| `Actor/ModActive/V` | 38 → 33 | 3 → 0 |
+| `Actor/ModActive/Dense` | 40 → 35 | 2 → 0 |
+| `Actor/ModActive/VNetTcp` | 26 → 20 | 1 → 0 |
+| `Web/ModActive/Connect` | 40 → 36 | 2 → 0 |
+| `Actor/ModActive/VRemind` | 34 → 31 | 3 → 0 |
+| `Obx/Mod64Active/File` | 3 → 0 | 3 → 0 |
+| `Actor/ModActive/VGrain` | 25 → 23 | 2 → 0 |
+| `Raft/ModActive/VNodeTcp` | 29 → 28 | 3 → 2 (`w = NIL` на той же строке) |
+| `Async/Mod64Active/Computon` | 23 → 22 | 1 → 0 |
+| `Web/ModActive/Static` | 10 → 9 | 1 → 0 |
+| `VNet`, `VTls`, `AntsNode`, `QuicServer` | 28, 7, 21, 9 — без изменений | 0 → 0 |
+| **всего** (17 модулей) | **397 → 341** (доказано 1304 → 1365, unknown 621 → 616) | **40 → 2** |
+
+`Web/ModActive/Server` с набором `gen` не проходит `check` (`WebEncoding.count`, нужен набор своего варианта) — в
+обоих прогонах, в сумму не входит. Абсолютные числа FAIL отличаются от раздела 18 (`main` с тех пор изменился), разница
+та же: −56 FAIL, крючок 40 → 2.
+
+**Не выражается в слое** (нужен `Formal` в исходнике или ручная заглушка): `Formal.Linear`/`Owner`/`Shared`
+(владение, раздел 15), `Formal.Range` (раздел 16), `Formal.DefaultModifies`, `Formal.NoCallback`, `Formal.Pure`,
+`Formal.Decreases`. Они либо требуют переписать тело (призрачные операции владения), либо перенос в `.def`
+идёт через записи stubgen, которые слою не нужны были для `Os`/`ActorVOs`; `modifies:` процедуры в слое
+верификатор модуля читает, но в `.def` она не переносится.
+
+**Тесты** (`tests/formal_minv/layer/`, раздел ворот `annotation-layer`): `HookPlain.cp` без `Formal` +
+`ann/HookPlain.ann` (`trusted global invariant: (hook # NIL) & (calls >= 0)`, `requires` у `Set`) — эталоны
+`HookPlain.json`, `HookPlain.def` (переносится только `hook # NIL`); `LayClient.cp` со сгенерированной заглушкой —
+4 proved, 1 FAIL (`P.Set(NIL)`), `TRUSTED HookPlain (imported)`; без слоя — 0 proved; `bad/*.ann` — четыре ошибки
+слоя и `Unproved.ann` (`global invariant` без доверия: 2 FAIL). Ворота ещё сравнивают копии `Os`/`ActorVOs` без строк
+`Formal` + `corpus_layer/active_bb` с копиями с политикой (`TRUSTED`, `Total`, все `(*@ *)` в `.def`).

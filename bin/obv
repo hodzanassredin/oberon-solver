@@ -28,6 +28,7 @@
 #       [--agent-timeout-ms N] [--timeout-ms N] [--max-attempts N] [--max-proof-nodes N]
 #                                                  # пакет передачи цели: движок доказательств (proof_cli.py, M7)
 #   bin/obv stubgen ROOT OUTDIR Module...           # заглушки DEFINITION из исходников CP (ObvStubGen; был cp_stubgen.py)
+#       [--order=V,..] [--annotations=DIR]          # DIR (абсолютный): слой <Module>.ann — exported invariant и requires в .def (formal-module.md, раздел 19)
 #   bin/obv setup [--force]                        # scripts/bb_setup.sh
 # OBV_WORK=DIR — другой мир BlackBox вместо .work/bb (снимок для долгих прогонов, scripts/sweep).
 #

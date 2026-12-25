@@ -1531,4 +1531,137 @@ MODULE ObvO7Parse;
 		END
 	END AnnotationLayer;
 
+	PROCEDURE LayerPolicy* (m: A.Module; blocks: A.List; IN path: ARRAY OF CHAR; OUT extra, carried: A.List;
+		OUT err: ObvErrors.Error);
+	(** политика модуля из слоя аннотаций (formal-module.md, раздел 19) — то же, что F.ModuleInv/F.ModuleInvTrusted
+		и F.Requires/F.Ensures: для (*@ global invariant: P *) и (*@ trusted global invariant: P *) + (*@ trusted reason: R *)
+		конъюнкты P, видимые клиентам, — в extra как (*@ exported invariant: .. *) (их добавляют к аннотациям модуля)
+		и в carried (ObvFormal.Carried "exported invariant", причина доверия в params) для ObvStubGen; предложения
+		requires/ensures блоков (*@ procedure Name ... *) — в carried ("requires"/"ensures", layer). x* в инварианте,
+		trusted без причины и написанные руками exported invariant/trusted — ошибка. *)
+		VAR i, j, k: INTEGER; a, nx: A.Annotation; c: Str; e: A.Expr; vis: A.List; bad, reason: Str; trusted: BOOLEAN;
+			r: ObvFormal.Carried; b: ObvStr.Builder;
+
+		PROCEDURE Fail (IN msg: ARRAY OF CHAR; x: Str; line, col: INTEGER);
+		BEGIN
+			b := ObvStr.NewBuilder(); b.Add(path); b.Add(": "); b.Add(msg); IF x # NIL THEN b.AddStr(x) END;
+			err := ObvErrors.New(ObvErrors.parse, b.Done(), line, col)
+		END Fail;
+
+		PROCEDURE Has (IN s, sub: ARRAY OF CHAR): BOOLEAN;
+			VAR i, k: INTEGER;
+		BEGIN
+			i := 0;
+			WHILE s[i] # 0X DO
+				k := 0; WHILE (sub[k] # 0X) & (s[i + k] = sub[k]) DO INC(k) END;
+				IF sub[k] = 0X THEN RETURN TRUE END;
+				INC(i)
+			END;
+			RETURN FALSE
+		END Has;
+
+		PROCEDURE NewCarried (proc: Str; IN kw: ARRAY OF CHAR; line: INTEGER): ObvFormal.Carried;
+			VAR r: ObvFormal.Carried;
+		BEGIN
+			NEW(r); r.proc := proc; r.kw := ObvStr.New(kw); r.ann := A.NewList(); r.exprs := A.NewList();
+			r.params := A.NewNames(); r.modes := A.NewNames(); r.line := line; r.layer := TRUE; carried.Add(r); RETURN r
+		END NewCarried;
+
+		PROCEDURE Key (IN c: ARRAY OF CHAR; j: INTEGER; OUT kw: INTEGER; OUT after: INTEGER): BOOLEAN;
+		(* предложение процедуры с позиции j: 1 requires, 2 ensures, 0 прочее (modifies, decreases, nocallback ...) *)
+			VAR q: INTEGER;
+		BEGIN
+			IF (j > 0) & (IsLetterCh(c[j - 1]) OR (c[j - 1] >= "0") & (c[j - 1] <= "9") OR (c[j - 1] = "_")) THEN RETURN FALSE END;
+			q := j; kw := -1;
+			IF Word(c, q, "requires") THEN kw := 1 ELSIF Word(c, q, "ensures") THEN kw := 2
+			ELSIF Word(c, q, "modifies") OR Word(c, q, "decreases") OR Word(c, q, "nocallback") OR Word(c, q, "returns") THEN kw := 0
+			END;
+			IF kw < 0 THEN RETURN FALSE END;
+			Ws(c, q); IF (c[q] # ":") & (kw # 0) THEN RETURN FALSE END;
+			IF c[q] = ":" THEN INC(q) END;
+			after := q; RETURN TRUE
+		END Key;
+
+		PROCEDURE Clauses (a: A.Annotation);
+			VAR c: Str; j, q, kw, after, kw2, after2, n: INTEGER; t: Str; e: A.Expr; r: ObvFormal.Carried; bb: ObvStr.Builder;
+		BEGIN
+			c := a.content; n := ObvStr.Len(c^); j := 0;
+			IF Has(a.target^, ".") THEN RETURN END;	(* методы: контракт только для верификатора модуля *)
+			WHILE (j < n) & (err = NIL) DO
+				IF Key(c^, j, kw, after) THEN
+					q := after; WHILE (q < n) & ~Key(c^, q, kw2, after2) DO INC(q) END;
+					IF kw > 0 THEN
+						t := Strip(c^, after, q);
+						ParseSpecExpression(t, a.line, e, err);
+						IF err = NIL THEN
+							IF kw = 1 THEN r := NewCarried(a.target, "requires", a.line) ELSE r := NewCarried(a.target, "ensures", a.line) END;
+							bb := ObvStr.NewBuilder(); bb.AddStr(r.kw); bb.Add(": "); bb.AddStr(ObvFormal.ExprText(e));
+							r.ann.Add(A.NewAnnotation(bb.Done(), a.line, a.col)); r.exprs.Add(e)
+						END
+					END;
+					j := q
+				ELSE INC(j)
+				END
+			END
+		END Clauses;
+
+	BEGIN
+		extra := A.NewList(); carried := A.NewList(); err := NIL;
+		FOR i := 0 TO blocks.len - 1 DO
+			IF err # NIL THEN RETURN END;
+			a := blocks.Get(i)(A.Annotation); c := a.content;
+			IF a.target # NIL THEN Clauses(a)
+			ELSE
+				j := 0; Ws(c^, j); trusted := FALSE;
+				IF Word(c^, j, "exported") THEN
+					Fail("'exported invariant' and 'exported trusted' are derived from the global invariant; do not write them in an annotation file", NIL, a.line, a.col)
+				ELSIF Word(c^, j, "trusted") & SkipWs(c^, j) & Word(c^, j, "reason") THEN
+					k := i - 1; nx := NIL; IF k >= 0 THEN nx := blocks.Get(k)(A.Annotation) END;
+					IF (nx = NIL) OR (nx.target # NIL) OR ~Has(nx.content^, "trusted global invariant") THEN
+						Fail("'trusted reason: ...' must follow '(*@ trusted global invariant: P *)'", NIL, a.line, a.col)
+					END
+				ELSE
+					j := 0; Ws(c^, j);
+					IF Word(c^, j, "trusted") THEN trusted := TRUE; IF ~SkipWs(c^, j) THEN j := -1 END END;
+					IF (j >= 0) & Word(c^, j, "global") & SkipWs(c^, j) & Word(c^, j, "invariant") THEN
+						Ws(c^, j); IF c[j] = ":" THEN INC(j) END;
+						ParseSpecExpression(Strip(c^, j, ObvStr.Len(c^)), a.line, e, err);
+						IF err # NIL THEN RETURN END;
+						b := ObvStr.NewBuilder(); IF trusted THEN b.Add("trusted ") END;	(* текст как у политики Formal (ClauseText) *)
+						b.Add("global invariant: "); b.AddStr(ObvFormal.ExprText(e)); a.content := b.Done();
+						reason := NIL;
+						IF trusted THEN
+							IF i + 1 < blocks.len THEN nx := blocks.Get(i + 1)(A.Annotation) ELSE nx := NIL END;
+							k := 0;
+							IF (nx # NIL) & (nx.target = NIL) THEN
+								Ws(nx.content^, k);
+								IF Word(nx.content^, k, "trusted") & SkipWs(nx.content^, k) & Word(nx.content^, k, "reason") THEN
+									Ws(nx.content^, k); IF nx.content[k] = ":" THEN INC(k) END;
+									reason := Strip(nx.content^, k, ObvStr.Len(nx.content^))
+								END
+							END;
+							IF (reason = NIL) OR (reason^ = "") THEN
+								Fail("'trusted global invariant' needs a reason: the next block must be '(*@ trusted reason: ... *)'", NIL, a.line, a.col);
+								RETURN
+							END
+						END;
+						vis := A.NewList(); bad := ObvFormal.LayerInvariant(m, e, vis);
+						IF bad # NIL THEN
+							b := ObvStr.NewBuilder(); b.AddStr(bad);
+							b.Add(" is exported writable (x*): other modules may break the invariant; export it read-only (x-)");
+							Fail("global invariant: ", b.Done(), a.line, a.col); RETURN
+						END;
+						FOR k := 0 TO vis.len - 1 DO
+							b := ObvStr.NewBuilder(); b.Add("exported invariant: "); b.AddStr(ObvFormal.ExprText(vis.Get(k)(A.Expr)));
+							extra.Add(A.NewAnnotation(b.Done(), a.line, a.col));
+							r := NewCarried(ObvStr.New(""), "exported invariant", a.line); r.exprs.Add(vis.Get(k));
+							r.ann.Add(A.NewAnnotation(ObvFormal.ExprText(vis.Get(k)(A.Expr)), a.line, a.col));
+							IF reason # NIL THEN r.params.Add(reason) END
+						END
+					END
+				END
+			END
+		END
+	END LayerPolicy;
+
 END ObvO7Parse.

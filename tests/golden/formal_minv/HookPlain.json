@@ -1,0 +1,28 @@
+{
+ "file": "tests/formal_minv/layer/HookPlain.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Set)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 19,
+   "col": 21,
+   "label": "procedure variable is not NIL"
+  }
+ ],
+ "trusted": [
+  "HookPlain: ((hook # NIL) & (calls >= 0)) -- set by the delegate that BEGIN loads by name"
+ ],
+ "errors": []
+}
+0

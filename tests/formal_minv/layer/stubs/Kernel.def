@@ -1,0 +1,4 @@
+DEFINITION Kernel;
+  (* рукописная заглушка для теста слоя Os/ActorVOs (formal-module.md, раздел 19): только то, что зовут их тела *)
+  PROCEDURE LoadMod ( IN name : ARRAY OF CHAR );
+END Kernel.
