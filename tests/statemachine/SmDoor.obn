@@ -1,0 +1,49 @@
+MODULE SmDoor;
+(* Typestate sugar in Oberon-07 (TASK.md 16.1, docs/discussion/state-machines.md): the same door as SmDoor.cp.
+   Bad walks the door into a closed door twice: FAIL "precondition #2 of Close". *)
+IMPORT Formal;
+CONST closed = 0; open = 1; locked = 2;
+TYPE Door* = POINTER TO RECORD st: INTEGER; key: INTEGER END;
+
+PROCEDURE Init*(d: Door; key: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Requires(d # NIL); Formal.Ensures(d.st = closed) END;
+  d.st := closed; d.key := key
+END Init;
+
+PROCEDURE Open*(d: Door);
+BEGIN
+  IF Formal.check THEN Formal.Requires(d # NIL); Formal.In(d.st, "closed"); Formal.To(d.st, "open") END;
+  d.st := open
+END Open;
+
+PROCEDURE Close*(d: Door);
+BEGIN
+  IF Formal.check THEN Formal.Requires(d # NIL); Formal.In(d.st, "open"); Formal.To(d.st, "closed") END;
+  d.st := closed
+END Close;
+
+PROCEDURE Lock*(d: Door; key: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Requires(d # NIL); Formal.In(d.st, "closed"); Formal.To(d.st, "closed locked") END;
+  IF key = d.key THEN d.st := locked END
+END Lock;
+
+PROCEDURE Walk*(key: INTEGER);
+  VAR d: Door;
+BEGIN
+  NEW(d); Init(d, key); Open(d); Close(d); Lock(d, key)
+END Walk;
+
+PROCEDURE Bad*(key: INTEGER);
+  VAR d: Door;
+BEGIN
+  NEW(d); Init(d, key); Open(d); Close(d); Close(d)
+END Bad;
+
+BEGIN
+  IF Formal.check THEN
+    Formal.States("Door", "closed open locked");
+    Formal.Transition("Door", "closed -> open | locked; open | locked -> closed")
+  END
+END SmDoor.

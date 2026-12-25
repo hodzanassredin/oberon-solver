@@ -1220,3 +1220,9 @@ stubgen без слоя, «после»: stubgen `--annotations=corpus_layer/act
 --since REV`). В `Formal` не записываются только диагностические случаи внутреннего формата: `old` указателя,
 `old result`, `LEN(old a)` открытого массива, равенство массивов/записей целиком (`r = old r`) — это входы тестов
 `bin/obv instrument` (`tests/instrument/{array_eq,bad_old_type,old_result,open_array,record_old}.obn`).
+
+## 22. Машины состояний (TASK.md 16)
+
+`States`/`Transition`/`In`/`To` (typestate), рёбра с видами сообщений и `Send`/`Recv`/`Msg` (диалоги),
+`SystemState`/`SystemInv`/`Step` (инвариант системы по всем шагам), `Refines`/`RefinesInit` (уточнение абстрактной
+машиной) — сахар `ObvFormal` в обоих диалектах; подробно — `docs/discussion/state-machines.md`.

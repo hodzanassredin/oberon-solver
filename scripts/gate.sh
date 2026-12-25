@@ -852,6 +852,26 @@ for stem in TsLoopReturn TsNilLocals TsStrArg TsFrames TsOverride TsGhost; do
 done
 echo "done"
 
+# --- машины состояний в Formal (TASK.md 16, docs/discussion/state-machines.md): typestate F.States/Transition/In/To (16.1),
+# инвариант системы F.SystemState/SystemInv/Step (16.3), уточнение F.Refines/RefinesInit (16.4), диалог F.Send/Recv (16.2);
+# CP и o7, сломанные двойники дают FAIL, ошибки описания — код 2
+section "state-machines"
+SM=tests/statemachine
+for f in SmDoor.cp SmDoorBad.cp SmDoor.obn; do
+	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
+	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
+done
+for f in SmDoor.cp; do
+	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
+done
+smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
+smfail SmDoorBad.cp 3; smfail SmDoor.obn 1
+for e in "SmBadState:no state ajar in the machine"; do
+	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
+	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"
+done
+echo "done"
+
 # --- инвариант модуля Formal.ModuleInv (formal-module.md, раздел 17): (*@ global invariant *) из политики модуля
 section "module-invariant"
 for stem in Hook HookBad HookInit; do

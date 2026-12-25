@@ -211,6 +211,44 @@ END DefaultModifies;
 PROCEDURE GhostField*(type, field, links, roots: ARRAY OF CHAR);
 END GhostField;
 
+(* State machines (TASK.md 16, docs/discussion/state-machines.md); the runtime does nothing. *)
+
+PROCEDURE States*(machine, states: ARRAY OF CHAR);
+END States;
+
+PROCEDURE Transition*(machine, edges: ARRAY OF CHAR);
+END Transition;
+
+PROCEDURE In*(state: INTEGER; set: ARRAY OF CHAR);
+END In;
+
+PROCEDURE To*(state: INTEGER; set: ARRAY OF CHAR);
+END To;
+
+PROCEDURE Msg*(state: INTEGER; msg: ARRAY OF CHAR);
+END Msg;
+
+PROCEDURE Send*(state: INTEGER; msg: ARRAY OF CHAR);
+END Send;
+
+PROCEDURE Recv*(state: INTEGER; msg: ARRAY OF CHAR);
+END Recv;
+
+PROCEDURE SystemState*(vars: ARRAY OF CHAR);
+END SystemState;
+
+PROCEDURE SystemInv*(cond: BOOLEAN);
+END SystemInv;
+
+PROCEDURE Step*;
+END Step;
+
+PROCEDURE Refines*(next: BOOLEAN);
+END Refines;
+
+PROCEDURE RefinesInit*(init: BOOLEAN);
+END RefinesInit;
+
 BEGIN
   opaque := FALSE
 END Formal.

@@ -342,6 +342,58 @@ MODULE Formal;
 		IF i < rngN THEN ASSERT((rngLo[i] <= v) & (v <= rngHi[i]), 122) END
 	END InRange;
 
+	(* --- машины состояний (TASK.md 16, docs/discussion/state-machines.md): только верификатору, во время выполнения
+		ничего не делают --- *)
+
+	PROCEDURE States* (IN machine, states: ARRAY OF CHAR);
+	(** политика модуля: машина machine, состояния — целые константы модуля через пробел *)
+	END States;
+
+	PROCEDURE Transition* (IN machine, edges: ARRAY OF CHAR);
+	(** политика модуля: рёбра "a | b -> c | d [: Msg1 | Msg2]; ..." *)
+	END Transition;
+
+	PROCEDURE In* (state: INTEGER; IN set: ARRAY OF CHAR);
+	(** контракт: на входе state — одно из состояний set ("[M:] s1 s2") *)
+	END In;
+
+	PROCEDURE To* (state: INTEGER; IN set: ARRAY OF CHAR);
+	(** контракт: на выходе state — одно из set, и old(state) -> state — ребро машины (или то же состояние) *)
+	END To;
+
+	PROCEDURE Msg* (state: INTEGER; IN msg: ARRAY OF CHAR);
+	(** контракт: шаг по сообщению msg — на входе источник ребра msg, на выходе — его цель *)
+	END Msg;
+
+	PROCEDURE Send* (state: INTEGER; IN msg: ARRAY OF CHAR);
+	(** как Msg: сторона-отправитель диалога *)
+	END Send;
+
+	PROCEDURE Recv* (state: INTEGER; IN msg: ARRAY OF CHAR);
+	(** как Msg: сторона-получатель диалога *)
+	END Recv;
+
+	PROCEDURE SystemState* (IN vars: ARRAY OF CHAR);
+	(** политика модуля: переменные модуля — состояние системы; менять их могут только шаги (Step) *)
+	END SystemState;
+
+	PROCEDURE SystemInv* (cond: BOOLEAN);
+	(** политика модуля: инвариант системы над SystemState, индуктивный по всем экспортным шагам *)
+	END SystemInv;
+
+	PROCEDURE Step*;
+	(** метка экспортной процедуры: шаг системы (охрана — Requires, действие — тело) *)
+	END Step;
+
+	PROCEDURE Refines* (next: BOOLEAN);
+	(** политика модуля: каждая экспортная процедура — разрешённый шаг абстрактной машины, next — отношение шага над
+		OldInt(abs) и abs (abs — функция абстракции состояния кода) *)
+	END Refines;
+
+	PROCEDURE RefinesInit* (init: BOOLEAN);
+	(** политика модуля: после тела модуля абстрактное состояние начальное *)
+	END RefinesInit;
+
 BEGIN
 	rngN := 0; opaque := FALSE
 END Formal.

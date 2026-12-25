@@ -1,0 +1,235 @@
+{
+ "file": "tests/statemachine/SmDoor.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 15,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 14,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 20,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Open",
+   "status": "proved",
+   "line": 20,
+   "col": 155,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 27,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 26,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Close",
+   "status": "proved",
+   "line": 26,
+   "col": 155,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 33,
+   "col": 12,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 33,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 32,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 32,
+   "col": 155,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 32,
+   "col": 18,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Lock",
+   "status": "proved",
+   "line": 32,
+   "col": 155,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Unlock",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Unlock",
+   "status": "proved",
+   "line": 38,
+   "col": 7,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Unlock",
+   "status": "proved",
+   "line": 38,
+   "col": 155,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 11,
+   "label": "precondition #1 of Init"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 25,
+   "label": "precondition #1 of Open"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 25,
+   "label": "precondition #2 of Open"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 34,
+   "label": "precondition #1 of Close"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 34,
+   "label": "precondition #2 of Close"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 44,
+   "label": "precondition #1 of Lock"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 46,
+   "col": 44,
+   "label": "precondition #2 of Lock"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 47,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 47,
+   "col": 25,
+   "label": "precondition #1 of Unlock"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 47,
+   "col": 25,
+   "label": "precondition #2 of Unlock"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 48,
+   "col": 3,
+   "label": "precondition #1 of Open"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 48,
+   "col": 3,
+   "label": "precondition #2 of Open"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 48,
+   "col": 3,
+   "label": "precondition #1 of Open"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 48,
+   "col": 3,
+   "label": "precondition #2 of Open"
+  }
+ ],
+ "errors": []
+}
+0
