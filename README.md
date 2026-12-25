@@ -62,6 +62,34 @@ unittest-тесты и `scripts/golden.py`/`scripts/freeze_goldens.py` оста�
 
 ## Пример
 
+Контракты в исходнике пишутся на внутреннем DSL `Formal` — обычными вызовами модуля `Formal` внутри
+`IF Formal.check THEN … END` (компилятор проверяет типы, при `Formal.check = FALSE` кода нет; модуль —
+[examples/formal/Formal.obn](examples/formal/Formal.obn) для Oberon-07 и
+[examples/formal/Formal.cp](examples/formal/Formal.cp) для Component Pascal):
+
+```oberon
+MODULE Loop; IMPORT Formal;
+
+PROCEDURE Count*(n: INTEGER; VAR i: INTEGER);
+BEGIN
+  IF Formal.check THEN Formal.Requires(n >= 0); Formal.Ensures(i = n) END;
+  i := 0;
+  WHILE i < n DO
+    IF Formal.check THEN Formal.Invariant((i >= 0) & (i <= n)) END;
+    i := i + 1
+  END
+END Count;
+```
+
+Комментарий `(*@ … *)` — **внутренний формат**: его пишет `bin/obv stubgen` в заглушки `.def`, его читают слои
+`.ann` для чужого кода, который не правится (`corpus_layer/`), и его печатают инструменты. В исходнике `.obn`/`.cp`
+`verify` и `check` предупреждают о нём (`warning: … (*@ ... *) in a source file`, TASK.md п. 17);
+`bin/obv migrate-formal FILE...` переводит такие контракты в `Formal` (`scripts/migrate_formal.sh` — со сверкой
+вердиктов до/после). Что в `Formal` не записать (функции спецификаций `function:`/`definition:` с `ITE`/`FORALL`,
+леммы, инварианты типов, `object invariant`/`ghost field`, теги ролей `ASSERT(c) (*@ requires *)`, `EXISTS`, `old`
+массива или записи) — пока остаётся в `(*@ *)` (список — TASK.md п. 17). Пример ниже — в прежней записи
+([examples/ring.obn](examples/ring.obn) переводу не поддаётся: теги ролей `ASSERT`, `old` массива):
+
 ```oberon
 PROCEDURE Push*(VAR r: Ring; x: INTEGER);
 (*@ requires: (r.count >= 0) & (r.count < Size) & (r.head >= 0) & (r.head < Size)

@@ -532,6 +532,11 @@ done
 [ $rc -eq 3 ] && grep -q 'annotation inside statements' "$T/migrate-ring.log" || bad "migrate-formal: examples/ring.obn not refused (rc $rc)"
 "$ROOT/scripts/migrate_formal.sh" tests/migrate/*.obn >"$T/migrate-check.log" 2>&1 || { cat "$T/migrate-check.log"; bad "migrate-formal: verdicts before/after differ"; }
 echo "$(grep -c '^SAME' "$T/migrate-check.log") same verdicts"
+# этап 2: (*@ *) в исходнике .obn/.cp — предупреждение в stderr (verify, check); переведённый — без него
+"$OBV" verify examples/ring.obn 2>&1 >/dev/null | grep -q '^examples/ring.obn:[0-9]*:[0-9]*: warning: .*(\*@ \.\.\. \*) in a source file' \
+	|| bad "migrate-formal: no warning for (*@ *) in examples/ring.obn (verify)"
+"$OBV" check examples/ring.obn 2>&1 >/dev/null | grep -q 'warning: .*in a source file' || bad "migrate-formal: no warning for (*@ *) in examples/ring.obn (check)"
+"$OBV" verify examples/loop.obn 2>&1 >/dev/null | grep -q 'warning:' && bad "migrate-formal: warning for a module without (*@ *)"
 
 # --- рамки (modifies, Formal.Modifies) -------------------------------------------
 section "frames"

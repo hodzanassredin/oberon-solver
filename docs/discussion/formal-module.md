@@ -1167,3 +1167,9 @@ stubgen без слоя, «после»: stubgen `--annotations=corpus_layer/act
 - инвариантов записей (`(*@ invariant: P *)` перед типом, `object invariant`) в `Formal` нет ни в CP, ни в o7;
 - кванторы — только всеобщности в положительной позиции (`AnyInt` квантифицирует всё предложение), `EXISTS` нет;
   `old`/`result` — только `INTEGER`/`BOOLEAN`.
+
+Миграция (TASK.md 17): `bin/obv migrate-formal [-o DIR] FILE...` переводит контракты `(*@ … *)` исходника в блоки
+`Formal` (контракт процедуры, голова цикла, инвариант модуля; `->`, `old`, `result`, `FORALL` в положительной позиции
+— через `Implies`, `OldInt`/`OldBool`, `ResultInt`/`ResultBool`, `AnyInt`), а что не переводится — перечисляет и
+оставляет файл как есть; `scripts/migrate_formal.sh` сверяет вердикты до и после. `(*@ *)` в исходнике `.obn`/`.cp`
+`verify` и `check` отмечают предупреждением; в заглушках `.def` и слоях `.ann` это штатный внутренний формат.

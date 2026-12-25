@@ -817,6 +817,12 @@ Oberon-07 + ASSERT/комментарии
     перенос `(*@ *)` исходника в заглушку (ADR 0012 п. 58): текст `.def` меняется (скобки, «Formal.Requires»),
     `tests/frames/src/FrSrc.cp` — источник заглушки с `modifies: n^.val`; `examples/formal/Formal.cp` и
     `tests/formal_rng/xmod/RecLib.cp` — `(*@` только в обычных комментариях.
+    Этап 2 сделан: `(*@ *)` в исходнике `.obn`/`.cp` — предупреждение `verify` и `check` в stderr
+    (`ФАЙЛ:L:C: warning: N contract comment(s) (*@ ... *) in a source file: write contracts with Formal …`,
+    `ObvMigrate.WarnSource`; вердикты и JSON не меняются); `.def`/`.ann` не затрагиваются. README: контракты пишутся
+    на `Formal`, `(*@ *)` — внутренний формат. Осталось: этап 3 (ошибка) — после того, как в `Formal` появятся
+    эквиваленты непереведённого (функции спецификаций для o7, леммы, инварианты типов, теги ролей `ASSERT`, `old`
+    составных значений) или эти файлы переедут в слои `.ann`.
 
 18. **[сделано, кроме TLAPS/Apalache] Модель Raft на TLA+** (решение пользователя 2026-12-25). Протокол Raft из
     active_bb (`Raft/Mod/Core.cp`, `VNode`, `VLog`, `VMembers`, `Sm`, `VStore`) описать моделью

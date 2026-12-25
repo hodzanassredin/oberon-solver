@@ -21,7 +21,7 @@ MODULE ObvCli;
 	"skipped" JSON / строки SKIPPED текста и статус 4, если иначе был бы 0
 	(--allow-skipped — 0); 1 и 2 старше 4. *)
 
-	IMPORT DevCommanders, TextModels, ObvFormal, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
+	IMPORT DevCommanders, TextModels, ObvFormal, ObvMigrate, ObvBuf, ObvStr, ObvMap, ObvErrors, ObvAst, ObvJsonIo, ObvO7Parse, ObvPrinter, ObvRun,
 		ObvTypes, ObvStubs, ObvSema, ObvSemDump, ObvPure, ObvSmt, ObvVc, ObvSafety, ObvFol, ObvPacket, ObvSmtFol, ObvEngine,
 		ObvAgent, ObvCertify, ObvFarkasFind, ObvAlethe, ObvSemCore, ObvCpLower, ObvLean, ObvLemmaProve;
 
@@ -239,7 +239,7 @@ MODULE ObvCli;
 			Token(par, i, tok)
 		END;
 		out := ObvStr.NewBuilder();
-		IF ReadText(in, src) THEN st := CheckSource(src, stubs, layers, pure, out)
+		IF ReadText(in, src) THEN ObvMigrate.WarnSource(src, in, ObvO7Parse.cpDialect); st := CheckSource(src, stubs, layers, pure, out)
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
 		SetDialect(FALSE);
@@ -1051,6 +1051,7 @@ MODULE ObvCli;
 			END;
 			out.Char(0AX); st := 2
 		ELSIF ReadText(in, src) THEN
+			ObvMigrate.WarnSource(src, in, ObvO7Parse.cpDialect);	(* (*@ *) в исходнике — предупреждение (TASK.md 17) *)
 			ObvSmt.SetBitvec(bitvecWidth); ObvVc.SetBitvec(bitvecWidth > 0);
 			IF ~smt & ~wall THEN ObvSmt.rlimitPerMs := rlimitPerMs END;	(* сроки z3 — счётчиком ресурсов (ADR 0012 п. 53) *)
 			IF safety THEN
