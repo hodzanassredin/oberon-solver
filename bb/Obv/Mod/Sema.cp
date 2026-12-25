@@ -82,6 +82,7 @@ MODULE ObvSema;
 			importInvariants*: A.List;	(** of ImportInvariant: (*@ exported invariant *) заглушек импорта — клиент предполагает (раздел 18) *)
 			exportedInvariant*: BOOLEAN;	(** часть инварианта видна клиентам ((*@ exported invariant *) в .def): он проверяется
 				и перед импортным вызовом с контрактом — чужой код может вызвать код клиента (раздел 18) *)
+			exportedInvs*: A.List;	(** выражения (*@ exported invariant *): их конъюнкты Vc проверяет перед импортом всегда *)
 			trusted*: A.Names;	(** допущения на доверии (свои и импортные) — печатаются в сводке и JSON "trusted" *)
 			objectInvariants*: A.List;
 			privateFields*: A.List;
@@ -2091,7 +2092,9 @@ MODULE ObvSema;
 				cls := C.SplitAnnotation(blk); IF ~Ok() THEN RETURN END;
 				FOR j := 0 TO cls.len - 1 DO
 					cl := cls.Get(j)(C.RawClause);
-					IF cl.keyword^ = "exported invariant" THEN info.exportedInvariant := TRUE	(* тот же global invariant, виден клиентам *)
+					IF cl.keyword^ = "exported invariant" THEN info.exportedInvariant := TRUE;	(* тот же global invariant, виден клиентам *)
+						e := ParseExpr(cl.text, cl.line); IF ~Ok() THEN RETURN END;
+						info.exportedInvs.Add(e)
 					ELSIF cl.keyword^ = "trusted reason" THEN
 						b := ObvStr.NewBuilder(); b.AddStr(info.name); b.Add(": ");
 						IF lastTrusted # NIL THEN b.AddStr(lastTrusted) END;
@@ -2518,7 +2521,7 @@ MODULE ObvSema;
 		info.specFunctions := spec; info.helperProcs := helperSet; info.importedVars := importedVars; info.lemmas := lemmas;
 		info.opaqueImports := opaque; info.unsupported := ObvMap.New(); info.importedRecords := records;
 		info.stubNotes := notes; info.moduleInvariants := A.NewList(); info.globalInvariants := A.NewList();
-		info.trustedInvariants := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted;
+		info.trustedInvariants := A.NewList(); info.exportedInvs := A.NewList(); info.importInvariants := impInvs; info.trusted := impTrusted;
 		info.objectInvariants := A.NewList();
 		TypeInvariants(m, types, constants, globals, procs, spec, system, info.typeInvariants, info.invariantProcs);
 		IF ~Ok() THEN RETURN END;

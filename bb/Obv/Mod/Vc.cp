@@ -139,6 +139,8 @@ MODULE ObvVc;
 		Verifier = POINTER TO RECORD
 			m: Sm.ModuleInfo;
 			invNames: Map;	(* имена в инвариантах модуля (ForeignKeepsGlobals), NIL — не собраны *)
+			cbFoot: ARRAY 2 OF Map;	(* CallbackFootprint: имена, которые трогают обратные вызовы ([1] — и методы модуля); NIL — не собраны *)
+			cbAll: ARRAY 2 OF BOOLEAN;	(* CallbackFootprint: оценить нельзя (неизвестный оператор) — проверять весь инвариант *)
 			inImpInv: BOOLEAN;	(* вычисляется инвариант импорта (AssumeImportInvariants): без рекурсии *)
 			noGInv: BOOLEAN;	(* вызов процедуры bodyOnly из тела модуля: глобальный инвариант перед вызовом не проверяется *)
 			p: C.ProcInfo;
@@ -196,6 +198,7 @@ MODULE ObvVc;
 
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
 		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
+		ConjVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map; heap: BOOLEAN END;	(* IndependentConj *)
 		GUse = POINTER TO RECORD path: A.List; direct: BOOLEAN END;	(* D1: обращение вызываемой к глобалу: Index/Field от корня; direct — индексы в области вызываемой *)
 		HUse = POINTER TO RECORD kind: INTEGER; rec: T.Record; name: Str; ptype: T.Type; base: A.Expr; direct: BOOLEAN; proc: C.ProcInfo END;	(* D1, куча: доступ вызываемой (HAccess) *)
 		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
@@ -5726,6 +5729,136 @@ MODULE ObvVc;
 		RETURN TRUE
 	END ForeignKeepsGlobals;
 
+	(* --- обратный вызов из импорта: какие конъюнкты инварианта он может прочитать (formal-module.md, раздел 17) --- *)
+
+	PROCEDURE FootStmts (l: A.List; nv: NameVis; VAR unknown: BOOLEAN);
+	(* имена в операторах l (как ObvScopes.VisitStmtExprs, но и LOOP, WITH, переменная FOR); неизвестный оператор — unknown *)
+		VAR i, j: INTEGER; s: A.Stmt; br: A.IfBranch; wb: A.WithBranch;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i)(A.Stmt);
+			WITH s: A.Assign DO ObvScopes.VisitExpr(s.target, nv, FALSE); ObvScopes.VisitExpr(s.value, nv, FALSE)
+			| s: A.CallStmt DO
+				ObvScopes.VisitExpr(s.callee, nv, TRUE);
+				FOR j := 0 TO s.args.len - 1 DO ObvScopes.VisitExpr(s.args.Get(j)(A.Expr), nv, FALSE) END
+			| s: A.Assert DO ObvScopes.VisitExpr(s.cond, nv, FALSE)
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					br := s.branches.Get(j)(A.IfBranch); ObvScopes.VisitExpr(br.cond, nv, FALSE); FootStmts(br.body, nv, unknown)
+				END;
+				FootStmts(s.elseBody, nv, unknown)
+			| s: A.While DO ObvScopes.VisitExpr(s.cond, nv, FALSE); FootStmts(s.body, nv, unknown)
+			| s: A.Repeat DO ObvScopes.VisitExpr(s.cond, nv, FALSE); FootStmts(s.body, nv, unknown)
+			| s: A.Case DO
+				ObvScopes.VisitExpr(s.expr, nv, FALSE);
+				FOR j := 0 TO s.branches.len - 1 DO FootStmts(s.branches.Get(j)(A.CaseBranch).body, nv, unknown) END;
+				FootStmts(s.elseBody, nv, unknown)
+			| s: A.For DO
+				ObvScopes.VisitExpr(s.var, nv, FALSE);
+				ObvScopes.VisitExpr(s.start, nv, FALSE); ObvScopes.VisitExpr(s.end, nv, FALSE); ObvScopes.VisitExpr(s.step, nv, FALSE);
+				FootStmts(s.body, nv, unknown)
+			| s: A.Return DO ObvScopes.VisitExpr(s.value, nv, FALSE)
+			| s: A.Loop DO FootStmts(s.body, nv, unknown)
+			| s: A.Exit DO
+			| s: A.With DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					wb := s.branches.Get(j)(A.WithBranch); ObvScopes.VisitExpr(wb.var, nv, FALSE); FootStmts(wb.body, nv, unknown)
+				END;
+				FootStmts(s.elseBody, nv, unknown)
+			ELSE unknown := TRUE
+			END
+		END
+	END FootStmts;
+
+	PROCEDURE IsMethodName (IN n: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE n[i] # 0X DO IF n[i] = "_" THEN RETURN TRUE END; INC(i) END;
+		RETURN FALSE
+	END IsMethodName;
+
+	PROCEDURE (v: Verifier) CallbackFootprint (methods: BOOLEAN; OUT all: BOOLEAN): Map, NEW;
+	(* имена (глобальные модуля и не только), которые может прочитать или записать код модуля, исполняемый обратным
+		вызовом из импорта: процедуры, ушедшие значением (escapes; как Reentrant), с methods — и методы модуля (вызов
+		импорта без контракта, HavocImportedState), и всё, что они зовут по имени (транзитивно). Если кто-то из них
+		сам зовёт чужой код (callsUnknown), к корням добавляются методы модуля. all — оценить нельзя *)
+		VAR k, i, j, n: INTEGER; key: ObvMap.Key; x: ANYPTR; lx: LONGINT; p, q: C.ProcInfo; work: A.List; seen: Map;
+			nv: NameVis; names: Names; own: A.List; again: BOOLEAN;
+	BEGIN
+		IF methods THEN k := 1 ELSE k := 0 END;
+		IF v.cbFoot[k] # NIL THEN all := v.cbAll[k]; RETURN v.cbFoot[k] END;
+		own := A.NewList();
+		FOR i := 0 TO v.m.procs.Slots() - 1 DO
+			IF v.m.procs.At(i, key, x, lx) & (x # NIL) & ~x(C.ProcInfo).isImported & ~x(C.ProcInfo).isModuleBody THEN own.Add(x) END
+		END;
+		REPEAT
+			again := FALSE; all := FALSE;
+			NEW(nv); nv.names := ObvMap.New(); seen := ObvMap.New(); work := A.NewList();
+			FOR i := 0 TO own.len - 1 DO
+				p := own.Get(i)(C.ProcInfo);
+				IF p.escapes OR methods & (p.parent = NIL) & IsMethodName(p.name^) THEN work.Add(p); seen.Put(p.name^, NIL) END
+			END;
+			n := 0;
+			WHILE n < work.len DO
+				p := work.Get(n)(C.ProcInfo); INC(n);
+				IF p.callsUnknown & ~methods THEN methods := TRUE; again := TRUE END;
+				FootStmts(p.body, nv, all);
+				IF p.contract # NIL THEN
+					FOR j := 0 TO p.contract.requires.len - 1 DO ObvScopes.VisitExpr(p.contract.requires.Get(j)(A.Expr), nv, FALSE) END;
+					FOR j := 0 TO p.contract.ensures.len - 1 DO ObvScopes.VisitExpr(p.contract.ensures.Get(j)(A.Expr), nv, FALSE) END
+				END;
+				names := C.Keys(nv.names);
+				FOR j := 0 TO own.len - 1 DO	(* вызовы и ссылки по имени (вложенные — и по исходному имени) *)
+					q := own.Get(j)(C.ProcInfo);
+					IF ~seen.Has(q.name^) & (nv.names.Has(q.name^) OR (q.sourceName # NIL) & nv.names.Has(q.sourceName^)
+						OR (q.parent # NIL) & (q.parent^ = p.name^)) THEN
+						work.Add(q); seen.Put(q.name^, NIL)
+					END
+				END
+			END
+		UNTIL ~again;
+		v.cbFoot[k] := nv.names; v.cbAll[k] := all;
+		RETURN nv.names
+	END CallbackFootprint;
+
+	PROCEDURE (v: Verifier) IndependentConj (e: A.Expr; foot: Map): BOOLEAN, NEW;
+	(* конъюнкт инварианта не зависит от обратных вызовов: только глобальные модуля (хотя бы одна) и константы, без
+		полей, разыменований, индексов, вызовов (куча и псевдонимы), ни одна глобальная не в foot и без SYSTEM.ADR *)
+		VAR cv: ConjVis; n: Names; i, g: INTEGER;
+	BEGIN
+		NEW(cv); cv.names := ObvMap.New(); cv.heap := FALSE;
+		ObvScopes.VisitExpr(e, cv, FALSE);
+		IF cv.heap THEN RETURN FALSE END;
+		n := C.Keys(cv.names); g := 0;
+		FOR i := 0 TO n.len - 1 DO
+			IF v.m.globals.Has(n.Get(i)^) THEN
+				INC(g);
+				IF foot.Has(n.Get(i)^) THEN RETURN FALSE END;
+				IF (v.m.adrTaken # NIL) & v.m.adrTaken.Has(n.Get(i)^) THEN RETURN FALSE END
+			END
+		END;
+		RETURN g > 0
+	END IndependentConj;
+
+	PROCEDURE SplitConj (e: A.Expr; out: A.List);
+	BEGIN
+		IF (e IS A.BinOp) & (e(A.BinOp).op^ = "&") THEN SplitConj(e(A.BinOp).left, out); SplitConj(e(A.BinOp).right, out)
+		ELSE out.Add(e)
+		END
+	END SplitConj;
+
+	PROCEDURE (v: Verifier) SplitInvs (invs: A.List; foot: Map; keep, free: A.List), NEW;
+		VAR i, j: INTEGER; parts: A.List;
+	BEGIN
+		FOR i := 0 TO invs.len - 1 DO
+			parts := A.NewList(); SplitConj(invs.Get(i)(A.Expr), parts);
+			FOR j := 0 TO parts.len - 1 DO
+				IF v.IndependentConj(parts.Get(j)(A.Expr), foot) THEN free.Add(parts.Get(j)) ELSE keep.Add(parts.Get(j)) END
+			END
+		END
+	END SplitInvs;
+
 	PROCEDURE (v: Verifier) CheckBeforeForeign (st: State; line, col: INTEGER; what: Str), NEW;
 	(* инвариант модуля перед чужим кодом, который может войти в модуль снова (formal-module.md, раздел 17) *)
 	BEGIN
@@ -5750,15 +5883,43 @@ MODULE ObvVc;
 		импортированных полей кучи. Инвариант модуля (formal-module.md, раздел 17): если чужой код может войти в модуль
 		снова (Reentrant; или CP-вызов без контракта и рамки — HavocImportedState считает, что он зовёт обратно), инвариант
 		проверяется перед вызовом и предполагается после *)
-		VAR st: State; res: Value; reent: BOOLEAN;
+		VAR st: State; res: Value; reent, split, all: BOOLEAN; foot: Map; keepM, keepG, free: A.List; pre, post: Names; what: Str;
+			i: INTEGER; nv: NameVis;
 	BEGIN
 		NEW(st); st.env := env; st.asm := asm;
 		reent := ~callee.dynSpec & ((v.m.moduleInvariants.len > 0) OR (v.m.globalInvariants.len > 0))
 			& (v.m.exportedInvariant OR v.Reentrant() OR cpDialect & (callee.frame = NIL)
 				& (callee.opaque OR (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)));	(* как HavocImportedState *)
-		IF reent THEN v.CheckBeforeForeign(st, line, col, Cat("call of ", callee.name^, " (imported; may call back)", "", "")) END;
+		split := FALSE;
+		IF reent THEN	(* только конъюнкты, которые обратный вызов может прочитать *)
+			foot := v.CallbackFootprint(cpDialect & (callee.frame = NIL) & (callee.opaque OR (callee.contract.requires.len = 0)
+				& (callee.contract.ensures.len = 0)), all);
+			IF ~all & v.m.exportedInvariant THEN	(* видимые клиентам конъюнкты читает код клиента: их имена — как прочитанные *)
+				foot := ObvScopes.CopyMap(foot); NEW(nv); nv.names := foot;
+				FOR i := 0 TO v.m.exportedInvs.len - 1 DO ObvScopes.VisitExpr(v.m.exportedInvs.Get(i)(A.Expr), nv, FALSE) END
+			END;
+			IF ~all THEN
+				keepM := A.NewList(); keepG := A.NewList(); free := A.NewList();
+				v.SplitInvs(v.m.moduleInvariants, foot, keepM, free); v.SplitInvs(v.GInvs(), foot, keepG, free);
+				split := free.len > 0
+			END
+		END;
+		IF split THEN
+			what := Cat("call of ", callee.name^, " (imported; may call back; callback-read part)", "", "");
+			v.CheckInvs(keepM, st, line, col, "module", what^); v.CheckInvs(keepG, st, line, col, "global", what^);
+			pre := v.InvTerms(free, env, asm)
+		ELSIF reent THEN v.CheckBeforeForeign(st, line, col, Cat("call of ", callee.name^, " (imported; may call back)", "", ""))
+		END;
 		res := v.ExecImportedCall0(callee, args, env, asm, line, col);
-		IF reent THEN v.AssumeAfterForeign(st, NIL, args) END;
+		IF split THEN
+			IF v.ForeignKeepsGlobals(NIL, args) THEN	(* проверенная часть сохраняется обратными вызовами; остальную они не трогают *)
+				IF keepM.len > 0 THEN AddAll(asm, v.InvTerms(keepM, env, asm)) END;
+				IF keepG.len > 0 THEN AddAll(asm, v.InvTerms(keepG, env, asm)) END;
+				post := v.InvTerms(free, env, asm);
+				FOR i := 0 TO pre.len - 1 DO asm.Add(Cat("(=> ", pre.Get(i)^, " ", post.Get(i)^, ")")) END
+			END
+		ELSIF reent THEN v.AssumeAfterForeign(st, NIL, args)
+		END;
 		RETURN res
 	END ExecImportedCall;
 
@@ -8429,6 +8590,18 @@ MODULE ObvVc;
 	END ApplyHelperDependencies;
 
 	(* --- object_invariant_irrelevant ------------------------------------------ *)
+
+	PROCEDURE (cv: ConjVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
+	BEGIN
+		WITH e: A.Ident DO cv.names.Put(e.name^, NIL)
+		| e: A.Field DO cv.heap := TRUE
+		| e: A.Deref DO cv.heap := TRUE
+		| e: A.Index DO cv.heap := TRUE
+		| e: A.TypeGuard DO cv.heap := TRUE
+		| e: A.CallExpr DO cv.heap := TRUE
+		ELSE
+		END
+	END Visit;
 
 	PROCEDURE (nv: NameVis) Visit- (e: A.Expr; isCallee: BOOLEAN);
 	BEGIN

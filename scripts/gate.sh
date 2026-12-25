@@ -737,6 +737,24 @@ for f in "$T"/xinv-stubs/*.def; do grep -v "exported" "$f" >"$T/xinv-noinv/$(bas
 grep -q '"trusted"' "$T/xinv-HookClient.json" || bad "exported-invariant: HookClient JSON without trusted"
 echo "done"
 
+# --- что читает обратный вызов (formal-module.md, раздел 17): перед импортным вызовом — только конъюнкты, которые
+# может прочитать код, достижимый из процедур, переданных значением ------------------------------------------------
+section "callback-read"
+rm -rf "$T/cb-stubs"; mkdir -p "$T/cb-stubs"
+"$OBV" stubgen tests/formal_minv/xmod "$T/cb-stubs" TrapReg 2>/dev/null
+for stem in CbRead CbReadBad; do
+	"$OBV" verify "tests/formal_minv/xmod/$stem.cp" --stubs "$T/cb-stubs" >"$T/cb-$stem.json" 2>/dev/null; echo "$?" >>"$T/cb-$stem.json"
+	cmp -s "$G/formal_minv/$stem.json" "$T/cb-$stem.json" || bad "callback-read: verify $stem.cp differs"
+done
+[ "$(tail -1 "$T/cb-CbRead.json")" = 0 ] || bad "callback-read: CbRead not proved (Init calls OnTrap(DropLk) before NEW(clock))"
+grep -q 'R.OnTrap (imported; may call back)' "$T/cb-CbRead.json" && bad "callback-read: CbRead: full invariant checked before OnTrap"
+"$OBV" verify tests/formal_minv/xmod/CbRead.cp --stubs "$T/cb-stubs" --safety 2>&1 | grep -q "^Total: .* 0 failed, 0 unknown" || bad "callback-read: CbRead --safety not proved"
+for p in Init BadDepth; do
+	grep -A4 "\"proc\": \"$p\"" "$T/cb-CbReadBad.json" | grep -q '"status": "failed"' || bad "callback-read: CbReadBad.$p not FAIL"
+done
+[ "$(grep -c '"status": "failed"' "$T/cb-CbReadBad.json")" = 2 ] || bad "callback-read: CbReadBad: FAIL count != 2"
+echo "done"
+
 # --- контрпримеры при рекурсивных спецфункциях (TASK.md 13.8): развёртка до --unfold-depth K (4) и точная перепроверка
 section "unfold-cex"
 "$OBV" verify examples/formal/SortPermBad.cp >"$T/uc-spb.json" 2>/dev/null

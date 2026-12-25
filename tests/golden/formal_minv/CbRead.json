@@ -1,0 +1,81 @@
+{
+ "file": "tests/formal_minv/xmod/CbRead.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Release",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Release)"
+  },
+  {
+   "proc": "Release",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Release)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "global invariant #1 (call of Release)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of DropLk)"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Init)"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 32,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Again",
+   "status": "proved",
+   "line": 29,
+   "col": 2,
+   "label": "global invariant #1 (exit of Again)"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 37,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Now",
+   "status": "proved",
+   "line": 37,
+   "col": 3,
+   "label": "global invariant #1 (exit of Now)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

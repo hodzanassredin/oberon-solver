@@ -1,0 +1,102 @@
+{
+ "file": "tests/formal_minv/xmod/CbReadBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 13,
+   "col": 30,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 11,
+   "col": 2,
+   "label": "global invariant #1 (exit of Tick)"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 11,
+   "col": 2,
+   "label": "global invariant #1 (exit of Tick)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "global invariant #1 (call of Tick)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 16,
+   "col": 2,
+   "label": "global invariant #1 (exit of DropLk)"
+  },
+  {
+   "proc": "DropLk",
+   "status": "proved",
+   "line": 16,
+   "col": 2,
+   "label": "global invariant #1 (exit of DropLk)"
+  },
+  {
+   "proc": "Init",
+   "status": "failed",
+   "line": 23,
+   "col": 3,
+   "label": "global invariant #1 (call of R.OnTrap (imported; may call back))"
+  },
+  {
+   "proc": "Init",
+   "status": "proved",
+   "line": 21,
+   "col": 2,
+   "label": "global invariant #1 (exit of Init)"
+  },
+  {
+   "proc": "BadDepth",
+   "status": "failed",
+   "line": 29,
+   "col": 16,
+   "label": "global invariant #1 (call of R.OnTrap (imported; may call back))"
+  },
+  {
+   "proc": "BadDepth",
+   "status": "proved",
+   "line": 27,
+   "col": 2,
+   "label": "global invariant #1 (exit of BadDepth)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1
