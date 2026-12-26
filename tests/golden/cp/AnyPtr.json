@@ -55,13 +55,6 @@
    "label": "array bounds"
   },
   {
-   "proc": "Handle [msg: Msg]",
-   "status": "proved",
-   "line": 38,
-   "col": 30,
-   "label": "array bounds"
-  },
-  {
    "proc": "Consts",
    "status": "proved",
    "line": 45,

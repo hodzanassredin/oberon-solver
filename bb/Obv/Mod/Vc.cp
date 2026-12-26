@@ -21,7 +21,7 @@ MODULE ObvVc;
 
 	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
 		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt, Services, ObvO7Parse, ObvPure, ObvPrinter,
-		F := ObvFol, SF := ObvSmtFol, ObvSpecFol, ObvIvl;
+		F := ObvFol, SF := ObvSmtFol, ObvSpecFol, ObvIvl, Console, Kernel;
 
 	CONST
 		wpTimeoutMs = 3000;	(* --ivl-wp: срок запроса WP процедуры (SolveWp) *)
@@ -214,6 +214,8 @@ MODULE ObvVc;
 		RawVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; out: A.List END;
 
 	VAR
+		traceWork*: BOOLEAN;	(** --trace-work: Trace печатает *)
+		traceT0: LONGINT;
 		unsupported: Str;
 		sysTemps: INTEGER;	(* счётчик $sysargN, SysTemps *)
 		layout: Layout;
@@ -312,6 +314,17 @@ MODULE ObvVc;
 	BEGIN
 		RETURN ObvStr.work DIV charsPerMs + S.zwork DIV rlimitPerMs + ObvMap.ops DIV mapOpsPerMs + A.ops DIV listOpsPerMs
 	END Work;
+
+	PROCEDURE Trace* (IN what, name: ARRAY OF CHAR);
+	(** --trace-work: строка «obv: note: trace <мс> <мера работы, мс> what name» (где уходит время вне меры работы) *)
+		VAR b: Builder;
+	BEGIN
+		IF ~traceWork THEN RETURN END;
+		IF traceT0 = 0 THEN traceT0 := Services.Ticks() END;
+		b := ObvStr.NewBuilder(); b.Add("obv: note: trace "); b.Int(Services.Ticks() - traceT0); b.Char(" "); b.Int(Work());
+		b.Add(" q="); b.Int(S.queries); b.Add(" heap="); b.Int(Kernel.Allocated() DIV 1000000); b.Char(" "); b.Add(what); b.Char(" "); b.Add(name);
+		Console.WriteStr(b.Done()^); Console.WriteLn
+	END Trace;
 
 	PROCEDURE ModQueryOver* (pct: INTEGER): BOOLEAN;
 	(** --module-query-budget / --module-work-budget: с начала модуля запросов (работы) больше pct% бюджета *)
@@ -9054,6 +9067,7 @@ MODULE ObvVc;
 			b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(": time budget exhausted (--deadline)"); res.skipped.Add(b.Done());
 			RETURN
 		END;
+		Trace("proc", name^);
 		REPEAT RunVerifier(v, m, p, overflow, dyn) UNTIL ~layoutGrew;
 		IF Ok() THEN res.reports.Add(NewReport(name, body, v))
 		ELSIF gKeepGoing & (unsupported = NIL) THEN
@@ -9063,9 +9077,116 @@ MODULE ObvVc;
 		END
 	END VerifyOne;
 
+	PROCEDURE GuardedX (e: A.Expr; IN x: ARRAY OF CHAR; tt: A.Names): BOOLEAN;
+	(* e = x или x(T1)(T2)…: TRUE, типы охран — в tt *)
+		VAR g: A.Names; i: INTEGER;
+	BEGIN
+		g := A.NewNames();
+		WHILE e IS A.TypeGuard DO g.Add(e(A.TypeGuard).typeName); e := e(A.TypeGuard).base END;
+		IF (e IS A.Ident) & (e(A.Ident).name^ = x) THEN
+			FOR i := 0 TO g.len - 1 DO tt.Add(g.Get(i)) END;
+			RETURN TRUE
+		END;
+		RETURN FALSE
+	END GuardedX;
+
+	PROCEDURE DynTestExpr (e: A.Expr; IN x: ARRAY OF CHAR; callee: BOOLEAN; tt: A.Names): BOOLEAN;
+	(* DynTests: обращения к параметру x в e — только x(T)…, x(T)… IS T, x(T)….f (поле, не вызов метода); иначе FALSE *)
+		VAR i: INTEGER; ok: BOOLEAN; se: A.SetElem;
+	BEGIN
+		IF e = NIL THEN RETURN TRUE END;
+		WITH e: A.Ident DO RETURN e.name^ # x
+		| e: A.Field DO
+			IF GuardedX(e.base, x, tt) THEN RETURN ~callee END;	(* вызов метода x.M: привязка по динамическому типу *)
+			RETURN DynTestExpr(e.base, x, FALSE, tt)
+		| e: A.TypeGuard DO
+			IF GuardedX(e, x, tt) THEN RETURN TRUE END;
+			RETURN DynTestExpr(e.base, x, FALSE, tt)
+		| e: A.Deref DO RETURN DynTestExpr(e.base, x, FALSE, tt)
+		| e: A.Index DO RETURN DynTestExpr(e.base, x, FALSE, tt) & DynTestExpr(e.index, x, FALSE, tt)
+		| e: A.CallExpr DO
+			ok := DynTestExpr(e.callee, x, TRUE, tt);
+			FOR i := 0 TO e.args.len - 1 DO ok := ok & DynTestExpr(e.args.Get(i)(A.Expr), x, FALSE, tt) END;
+			RETURN ok
+		| e: A.BinOp DO
+			IF (e.op^ = "IS") & (e.right IS A.Ident) & GuardedX(e.left, x, tt) THEN tt.Add(e.right(A.Ident).name); RETURN TRUE END;
+			RETURN DynTestExpr(e.left, x, FALSE, tt) & DynTestExpr(e.right, x, FALSE, tt)
+		| e: A.UnOp DO RETURN DynTestExpr(e.operand, x, FALSE, tt)
+		| e: A.OldExpr DO RETURN DynTestExpr(e.inner, x, FALSE, tt)
+		| e: A.QuantExpr DO RETURN DynTestExpr(e.domain, x, FALSE, tt) & DynTestExpr(e.body, x, FALSE, tt)
+		| e: A.SetLit DO
+			ok := TRUE;
+			FOR i := 0 TO e.elements.len - 1 DO
+				se := e.elements.Get(i)(A.SetElem); ok := ok & DynTestExpr(se.first, x, FALSE, tt) & DynTestExpr(se.last, x, FALSE, tt)
+			END;
+			RETURN ok
+		ELSE RETURN TRUE
+		END
+	END DynTestExpr;
+
+	PROCEDURE DynTestStmts (l: A.List; IN x: ARRAY OF CHAR; tt: A.Names): BOOLEAN;
+		VAR i, j: INTEGER; s: A.Stmt; ok: BOOLEAN; br: A.WithBranch;
+	BEGIN
+		IF l = NIL THEN RETURN TRUE END;
+		ok := TRUE; i := 0;
+		WHILE ok & (i < l.len) DO
+			s := l.Get(i)(A.Stmt);
+			WITH s: A.Assign DO ok := DynTestExpr(s.target, x, FALSE, tt) & DynTestExpr(s.value, x, FALSE, tt)
+			| s: A.CallStmt DO
+				ok := DynTestExpr(s.callee, x, TRUE, tt);
+				FOR j := 0 TO s.args.len - 1 DO ok := ok & DynTestExpr(s.args.Get(j)(A.Expr), x, FALSE, tt) END
+			| s: A.Assert DO ok := DynTestExpr(s.cond, x, FALSE, tt)
+			| s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					ok := ok & DynTestExpr(s.branches.Get(j)(A.IfBranch).cond, x, FALSE, tt) & DynTestStmts(s.branches.Get(j)(A.IfBranch).body, x, tt)
+				END;
+				ok := ok & DynTestStmts(s.elseBody, x, tt)
+			| s: A.While DO ok := DynTestExpr(s.cond, x, FALSE, tt) & DynTestStmts(s.body, x, tt) & (s.loopAnnotation = NIL)
+			| s: A.Repeat DO ok := DynTestExpr(s.cond, x, FALSE, tt) & DynTestStmts(s.body, x, tt) & (s.loopAnnotation = NIL)
+			| s: A.Case DO
+				ok := DynTestExpr(s.expr, x, FALSE, tt);
+				FOR j := 0 TO s.branches.len - 1 DO ok := ok & DynTestStmts(s.branches.Get(j)(A.CaseBranch).body, x, tt) END;
+				ok := ok & DynTestStmts(s.elseBody, x, tt)
+			| s: A.For DO
+				ok := (s.var.name^ # x) & DynTestExpr(s.start, x, FALSE, tt) & DynTestExpr(s.end, x, FALSE, tt)
+					& DynTestExpr(s.step, x, FALSE, tt) & DynTestStmts(s.body, x, tt) & (s.loopAnnotation = NIL)
+			| s: A.Return DO ok := DynTestExpr(s.value, x, FALSE, tt)
+			| s: A.Loop DO ok := DynTestStmts(s.body, x, tt)
+			| s: A.Exit DO
+			| s: A.With DO
+				FOR j := 0 TO s.branches.len - 1 DO
+					br := s.branches.Get(j)(A.WithBranch);
+					IF br.var.name^ = x THEN tt.Add(br.typeName) END;
+					ok := ok & DynTestStmts(br.body, x, tt)
+				END;
+				ok := ok & DynTestStmts(s.elseBody, x, tt)
+			ELSE ok := FALSE
+			END;
+			INC(i)
+		END;
+		RETURN ok
+	END DynTestStmts;
+
+	PROCEDURE DynTests (m: Sm.ModuleInfo; p: C.ProcInfo; IN x: ARRAY OF CHAR; OUT tt: A.Names): BOOLEAN;
+	(* Variants: динамический тип параметра-записи x виден телу p только через проверки x(T), x IS T, WITH x: T (типы — tt;
+		прочие обращения — поля x.f): тогда два динамических типа с одинаковым ответом «расширяет T» для каждого T из tt
+		неразличимы, и достаточно одного варианта на класс. Иначе (x целиком: аргумент, присваивание, вызов метода; вложенные
+		процедуры; контракт процедуры; аннотации циклов) — FALSE, перебор всех расширений *)
+		VAR i: INTEGER; k: ObvMap.Key; x2: ANYPTR; xi: LONGINT;
+	BEGIN
+		tt := A.NewNames();
+		IF (p.body = NIL) OR (p.contract # NIL) & ((p.contract.requires.len > 0) OR (p.contract.ensures.len > 0)) THEN RETURN FALSE END;
+		FOR i := 0 TO m.procs.Slots() - 1 DO
+			IF m.procs.At(i, k, x2, xi) & (x2 # NIL) & (x2 IS C.ProcInfo) & (x2(C.ProcInfo).parent # NIL)
+				& (x2(C.ProcInfo).parent^ = p.name^) THEN RETURN FALSE END
+		END;
+		RETURN DynTestStmts(p.body, x, tt)
+	END DynTests;
+
 	PROCEDURE Variants (m: Sm.ModuleInfo; p: C.ProcInfo; recs: A.List; overflow: BOOLEAN; res: Result);
 		VAR dp, exts: A.List; i, j, k: INTEGER; prm: T.Param; r, t: T.Record; idx: POINTER TO ARRAY OF INTEGER;
-			dyn: Map; b: Builder; first, done: BOOLEAN; e: A.List;
+			dyn: Map; b: Builder; first, done: BOOLEAN; e: A.List; tt: A.Names; tr, e2: A.List; known: BOOLEAN; keys: Map;
+			kb: Builder; key: Str;
 	BEGIN
 		dp := A.NewList(); exts := A.NewList();
 		FOR i := 0 TO p.params.len - 1 DO
@@ -9080,7 +9201,26 @@ MODULE ObvVc;
 						e.Set(k, r)
 					END
 				END;
-				IF e.len > 1 THEN dp.Add(prm); exts.Add(e) END
+				IF (e.len > 1) & DynTests(m, p, prm.name^, tt) THEN	(* один представитель на класс по ответам x IS T, T из tt *)
+					tr := A.NewList(); known := TRUE;
+					FOR j := 0 TO tt.len - 1 DO
+						t := NIL; FOR k := 0 TO recs.len - 1 DO IF recs.Get(k)(T.Record).name^ = tt.Get(j)^ THEN t := recs.Get(k)(T.Record) END END;
+						IF t = NIL THEN known := FALSE ELSE tr.Add(t) END
+					END;
+					IF known THEN
+						keys := ObvMap.New(); e2 := A.NewList();
+						FOR j := 0 TO e.len - 1 DO
+							r := e.Get(j)(T.Record); kb := ObvStr.NewBuilder(); kb.Char("k");
+							FOR k := 0 TO tr.len - 1 DO IF r.Extends(tr.Get(k)(T.Record)) THEN kb.Char("1") ELSE kb.Char("0") END END;
+							key := kb.Done();
+							IF ~keys.Has(key^) THEN keys.Put(key^, NIL); e2.Add(r) END
+						END;
+						IF e2.len < e.len THEN known := FALSE; e := e2; dp.Add(prm); exts.Add(e) END	(* и при одном классе: тип представителя *)
+					ELSE known := TRUE
+					END
+				ELSE known := TRUE
+				END;
+				IF known & (e.len > 1) THEN dp.Add(prm); exts.Add(e) END
 			END
 		END;
 		IF dp.len = 0 THEN VerifyOne(m, p, p.name, NIL, FALSE, overflow, res); RETURN END;

@@ -10,7 +10,7 @@
 #   bin/obv verify FILE [--check-overflow] [--pure] [--internal-format] [--dialect o7|cp] [--stubs DIR]... [--src-root DIR]... [--annotations F]... [--smt]
 #       --src-root DIR: заглушки импортов FILE генерируются из исходников DIR (ObvStubGen, с контрактами (*@ *) и ASSERT)
 #       в .work/srcstubs/ перед проверкой; ручные --stubs приоритетнее (слияние, ADR 0012 п. 40, п. 58)
-#       [--allow-skipped] [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved]
+#       [--allow-skipped] [--safety [--unroll N] [--no-confirm] [--assume-terminated-strings] [--keep-going] [--show-proved] [--trace-work]
 #        [--budget S] [--deadline S] [--query-budget N] [--module-query-budget M]]   # S секунд на процедуру / на модуль (страховка по часам), N/M запросов z3 на процедуру/модуль
 #                                                  # на процедуру (детерминированно): остаток — SKIPPED или unknown
 #       [--wall-timeouts]                          # сроки z3 по :timeout (без :rlimit, ADR 0012 п. 53)
@@ -155,7 +155,7 @@ case "$cmd" in
 			case "$1" in
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
-				--check-overflow|--smt|--dump-ivl|--no-ivl|--ivl-wp|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--trust-report|--internal-format) flags="$flags $1"; shift;;
+				--check-overflow|--smt|--dump-ivl|--no-ivl|--ivl-wp|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--trace-work|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--trust-report|--internal-format) flags="$flags $1"; shift;;
 				--lean-cache)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

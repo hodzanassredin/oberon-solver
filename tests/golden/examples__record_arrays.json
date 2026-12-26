@@ -170,20 +170,6 @@
    "line": 65,
    "col": 25,
    "label": "type guard"
-  },
-  {
-   "proc": "Handle",
-   "status": "proved",
-   "line": 65,
-   "col": 25,
-   "label": "type guard"
-  },
-  {
-   "proc": "Handle",
-   "status": "proved",
-   "line": 65,
-   "col": 25,
-   "label": "type guard"
   }
  ],
  "errors": []

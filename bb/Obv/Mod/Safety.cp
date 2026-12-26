@@ -177,9 +177,17 @@ MODULE ObvSafety;
 		RETURN X.ToStr(n)
 	END Norm;
 
+	PROCEDURE BigText (n: INTEGER): LONGINT;
+	(* мера работы текста запроса/модели get-value длины n сверх Sub: построение запроса (просмотры текста в
+		ObvSmt.Query) и разбор модели растут быстрее длины (замер Async_dev/Mod/Poller.cp, sweep_2026-12-26.md,
+		исправления: 1,6 Мб запроса + 0,5 Мб модели — около 16 с при 0,4 с в мере); n * n / 10^4 символов *)
+	BEGIN
+		RETURN LONG(n) * (n DIV 10000)
+	END BigText;
+
 	PROCEDURE GetValues (solver: S.Solver; b: S.SmtBuilder; asm: Names; goal: Str; terms: Names): ObvMap.Map;
 	(* _get_values: выполнимый запрос и (get-value ...); NIL — не sat *)
-		VAR all: Names; i, j, k: INTEGER; q: Builder; text: Str; nodes: A.List; n, pair: X.Node; out: ObvMap.Map; st: INTEGER;
+		VAR all: Names; i, j, k: INTEGER; q, lb: Builder; text, qt: Str; nodes: A.List; n, pair: X.Node; out: ObvMap.Map; st: INTEGER;
 	BEGIN
 		IF terms.len = 0 THEN terms := A.NewNames(); terms.Add(New("true")) END;
 		all := A.NewNames();
@@ -188,7 +196,9 @@ MODULE ObvSafety;
 		q := ObvStr.NewBuilder(); q.AddStr(b.Query(all, goal, solver.timeoutMs)); q.Add("(get-value (");
 		FOR i := 0 TO terms.len - 1 DO IF i > 0 THEN q.Char(" ") END; q.AddStr(terms.Get(i)) END;
 		q.Add("))"); q.Char(0AX);
-		st := solver.RunText(q.Done(), text);
+		qt := q.Done(); IF V.traceWork THEN lb := ObvStr.NewBuilder(); lb.Int(ObvStr.Len(qt^)); lb.Char(" "); lb.Int(all.len); V.Trace("gv-run", lb.Done()^) END;
+		ObvStr.Charge(BigText(ObvStr.Len(qt^)));
+		st := solver.RunText(qt, text); ObvStr.Charge(BigText(ObvStr.Len(text^))); IF V.traceWork THEN lb := ObvStr.NewBuilder(); lb.Int(ObvStr.Len(text^)); V.Trace("gv-ran", lb.Done()^) END;
 		IF st # S.failed THEN RETURN NIL END;
 		i := 0; WHILE (text[i] # 0X) & (text[i] # 0AX) DO INC(i) END;
 		nodes := X.Parse(ObvStr.Sub(text^, i, ObvStr.Len(text^) - i)^);
@@ -939,7 +949,7 @@ MODULE ObvSafety;
 		FOR i := 0 TO findings.len - 1 DO
 			f := findings.Get(i)(Finding);
 			IF ((f.status = S.failed) OR (f.status = S.unknown) & f.candidate) & ~V.PastDeadline() & ~V.ModQueryOver(110) THEN	(* --deadline / --module-query-budget: без входов *)
-				f.cex := ConcreteCex(solver, f.rep, f.ob);
+				V.Trace("cex", f.label^); f.cex := ConcreteCex(solver, f.rep, f.ob);
 				IF (c # NIL) & (f.kind^ # "module_invariant") & (f.kind^ # "proc_refinement") THEN
 					IF f.cex = NIL THEN f.confStatus := New(driverFailed); f.confDetail := New("no concrete counterexample")
 					ELSE

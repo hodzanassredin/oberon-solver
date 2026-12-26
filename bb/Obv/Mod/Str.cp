@@ -37,6 +37,12 @@ MODULE ObvStr;
 		RETURN n
 	END SafeLen;
 
+	PROCEDURE Charge* (n: LONGINT);
+	(** к мере работы work: стоимость, которую Sub не видит (ObvSafety.GetValues: разбор и построение больших текстов SMT) *)
+	BEGIN
+		IF n > 0 THEN INC(work, n) END
+	END Charge;
+
 	PROCEDURE Sub* (IN s: ARRAY OF CHAR; from, n: INTEGER): Str;
 	(** s[from..from+n) как новая строка. *)
 		VAR r: Str; i: INTEGER;

@@ -893,8 +893,8 @@ MODULE ObvCli;
 			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names; pb, cb, why: ObvStr.Str;
 	BEGIN
 		QidModule(name);
-		ObvTypes.Reset();
-		ObvO7Parse.ParseModule(src, m, err);
+		ObvTypes.Reset(); ObvVc.Trace("start", name);
+		ObvO7Parse.ParseModule(src, m, err); ObvVc.Trace("parsed", "");
 		IF (err = NIL) & ObvO7Parse.cpDialect THEN ObvCpLower.StripCodes(m) END;
 		i := 0;
 		WHILE (err = NIL) & (i < layers.len) DO LoadLayer(layers.Get(i)^, m, err); INC(i) END;
@@ -904,17 +904,21 @@ MODULE ObvCli;
 			ObvSema.sourceSummary := FALSE;
 			err := ObvTypes.err
 		END;
+		ObvVc.Trace("sema", "");
 		IF err # NIL THEN ObvErrors.Format(err, out); out.Char(0AX); RETURN 2 END;
 		ObvRun.Z3Path(z3); solver := ObvSmt.NewSolver(z3, 10000); engine := NIL;
-		res := ObvVc.VerifySafety(info, solver, unroll, assumeTerm, keepGoing);
+		res := ObvVc.VerifySafety(info, solver, unroll, assumeTerm, keepGoing); ObvVc.Trace("generated", "");
 		IF res.unsupported # NIL THEN
 			solver.Close; out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX); RETURN 3
 		END;
 		IF res.err # NIL THEN solver.Close; ObvErrors.Format(res.err, out); out.Char(0AX); RETURN 2 END;
-		FOR i := 0 TO res.reports.len - 1 DO SolveReport(res.reports.Get(i)(ObvVc.Report), solver) END;
+		FOR i := 0 TO res.reports.len - 1 DO
+			ObvVc.Trace("solve", res.reports.Get(i)(ObvVc.Report).name^); SolveReport(res.reports.Get(i)(ObvVc.Report), solver)
+		END;
+		ObvVc.Trace("solved", "");
 		ObvVc.ApplyHelperDependencies(info, res);
 		findings := ObvSafety.CollectFindings(res.reports);
-		ObvSafety.Analyse(findings, info, solver, src, confirm);
+		ObvSafety.Analyse(findings, info, solver, src, confirm); ObvVc.Trace("analysed", "");
 		solver.Close;
 		ObvSafety.Report(findings, info, name, showProved, out, p, f, u);
 		IF certLin THEN
@@ -1160,6 +1164,7 @@ MODULE ObvCli;
 			ELSIF tok = "--keep-going" THEN keepGoing := TRUE
 			ELSIF tok = "--allow-skipped" THEN allowSkipped := TRUE
 			ELSIF tok = "--show-proved" THEN showProved := TRUE
+			ELSIF tok = "--trace-work" THEN ObvVc.traceWork := TRUE	(* отладка: время и мера работы по фазам и процедурам *)
 			ELSIF tok = "--unroll" THEN
 				Token(par, i, tok); unroll := 0; k := 0;
 				IF tok = "" THEN ObvRun.SetStatus(2); RETURN END;

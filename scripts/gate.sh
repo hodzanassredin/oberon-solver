@@ -157,6 +157,10 @@ cmp -s "$G/cp/InitOnce.safety.txt" "$T/cp/InitOnce.safety.txt" || bad "cp: infer
 "$OBV" verify tests/cp_varglobal/VarGlob.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/VarGlob.safety.txt"
 cmp -s "$G/cp/VarGlob.safety.txt" "$T/cp/VarGlob.safety.txt" || bad "cp: VAR argument vs global via callback (tests/cp_varglobal) differs"
+# классы вариантов динамического типа (ObvVc.DynTests): один вариант на класс, вложенная проверка, вызов метода
+"$OBV" verify tests/cp_variants/DynClass.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/DynClass.safety.txt"
+cmp -s "$G/cp/DynClass.safety.txt" "$T/cp/DynClass.safety.txt" || bad "cp: dynamic type variant classes (tests/cp_variants) differs"
 # слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
 # ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
 for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \

@@ -171,15 +171,3 @@
 (assert false)
 (assert (not false))
 (check-sat)
-;; Handle 65:25 type guard
-(set-logic ALL)
-(set-option :produce-models true)
-(assert false)
-(assert (not false))
-(check-sat)
-;; Handle 65:25 type guard
-(set-logic ALL)
-(set-option :produce-models true)
-(assert false)
-(assert (not false))
-(check-sat)

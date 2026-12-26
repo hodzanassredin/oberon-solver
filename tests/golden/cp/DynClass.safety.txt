@@ -1,0 +1,15 @@
+  NestedBad [x: D]
+    FAIL    tests/cp_variants/DynClass.cp:22:19  ASSERT may fail
+  MethodBad
+    UNKNOWN tests/cp_variants/DynClass.cp:29:3  ASSERT may fail
+  MethodBad [x: B]
+    UNKNOWN tests/cp_variants/DynClass.cp:29:3  ASSERT may fail
+  MethodBad [x: C]
+    UNKNOWN tests/cp_variants/DynClass.cp:29:3  ASSERT may fail
+  MethodBad [x: D]
+    UNKNOWN tests/cp_variants/DynClass.cp:29:3  ASSERT may fail
+  MethodBad [x: E]
+    UNKNOWN tests/cp_variants/DynClass.cp:29:3  ASSERT may fail
+  PlainBad
+    FAIL    tests/cp_variants/DynClass.cp:34:3  ASSERT may fail
+Total: 4 proved, 2 failed, 5 unknown
