@@ -637,6 +637,7 @@ MODULE ObvCli;
 	(* TASK.md 13.7: модуль для имён :qid — имя файла без каталога и расширения *)
 		VAR i, k, n: INTEGER;
 	BEGIN
+		ObvSmt.ResetQuantLines;
 		i := 0; k := 0; WHILE name[i] # 0X DO IF name[i] = "/" THEN k := i + 1 END; INC(i) END;
 		n := 0;
 		WHILE (name[k] # 0X) & (name[k] # ".") & (n < LEN(ObvSmt.qidModule) - 1) DO ObvSmt.qidModule[n] := name[k]; INC(n); INC(k) END;
@@ -680,6 +681,28 @@ MODULE ObvCli;
 		RETURN r
 	END UniqueSkipped;
 
+	PROCEDURE SkipWithLine (s: ObvStr.Str; info: ObvSema.ModuleInfo): ObvStr.Str;
+	(* строка SKIPPED текста --safety: без (line N) в конце — строка объявления процедуры (как в JSON) *)
+		VAR n, k: INTEGER; nm: ObvStr.Str; x: ANYPTR; b: ObvStr.Builder;
+	BEGIN
+		n := LEN(s^$);
+		IF (n > 0) & (s[n - 1] = ")") THEN
+			k := n - 2; WHILE (k >= 0) & (s[k] >= "0") & (s[k] <= "9") DO DEC(k) END;
+			IF (k >= 5) & (s[k] = " ") & (s[k - 1] = "e") & (s[k - 5] = "(") THEN RETURN s END
+		END;
+		k := 0; WHILE (k + 1 < n) & ~((s[k] = ":") & (s[k + 1] = " ")) DO INC(k) END;
+		IF k + 1 >= n THEN k := n END;
+		nm := Sub(s, 0, k);
+		IF (info # NIL) & info.procs.Has(nm^) THEN
+			x := info.procs.Get(nm^);
+			IF (x # NIL) & (x IS ObvSemCore.ProcInfo) & (x(ObvSemCore.ProcInfo).line > 0) THEN
+				b := ObvStr.NewBuilder(); b.AddStr(s); b.Add(" (line "); b.Int(x(ObvSemCore.ProcInfo).line); b.Char(")");
+				RETURN b.Done()
+			END
+		END;
+		RETURN s
+	END SkipWithLine;
+
 	PROCEDURE SkippedJson (out: ObvStr.Builder; skipped: ObvAst.Names; info: ObvSema.ModuleInfo);
 	(* «имя: причина [(line N)]» (ObvVc.Result.skipped) -> {proc, status, line, reason}; без (line N) — строка
 		объявления процедуры (info.procs), иначе 0 *)
@@ -714,6 +737,31 @@ MODULE ObvCli;
 		END;
 		out.Add(" ],"); out.Char(0AX)
 	END SkippedJson;
+
+	PROCEDURE UnsupportedJson* (out: ObvStr.Builder; IN name: ARRAY OF CHAR; u: ObvStr.Str);
+	(** код 3 (модуль вне подмножества, TASK.md 13.12): {"file", "exit": 3, "unsupported": {"reason", "line"}, "obligations": []};
+		«причина (line N)» (ObvVc.Unsup) -> reason и line, без строки — line 0 *)
+		VAR n, d, e, line: INTEGER;
+	BEGIN
+		n := LEN(u^$); line := 0; e := n;
+		IF (n > 8) & (u[n - 1] = ")") THEN
+			d := n - 2; WHILE (d >= 0) & (u[d] >= "0") & (u[d] <= "9") DO DEC(d) END;
+			IF (d >= 6) & (d < n - 2) & (u[d] = " ") & (u[d - 1] = "e") & (u[d - 2] = "n") & (u[d - 3] = "i")
+				& (u[d - 4] = "l") & (u[d - 5] = "(") & (u[d - 6] = " ") THEN
+				FOR e := d + 1 TO n - 2 DO line := line * 10 + ORD(u[e]) - ORD("0") END;
+				e := d - 6
+			ELSE e := n
+			END
+		END;
+		out.Add("{"); out.Char(0AX); out.Add(' "file": '); JsonStr(out, ObvStr.New(name)); out.Char(","); out.Char(0AX);
+		out.Add(' "exit": 3,'); out.Char(0AX);
+		out.Add(' "unsupported": {'); out.Char(0AX);
+		out.Add('  "reason": '); JsonStr(out, Sub(u, 0, e)); out.Char(","); out.Char(0AX);
+		out.Add('  "line": '); out.Int(line); out.Char(0AX);
+		out.Add(' },'); out.Char(0AX);
+		out.Add(' "obligations": []'); out.Char(0AX);
+		out.Add("}"); out.Char(0AX)
+	END UnsupportedJson;
 
 	PROCEDURE LinChecked (rep: ObvVc.Report; o: ObvVc.Obligation): BOOLEAN;
 	(* --certify-lin: доказанное обязательство с сертификатом Фаркаша, проверенным ObvFarkas *)
@@ -880,7 +928,7 @@ MODULE ObvCli;
 			END
 		END;
 		sk := UniqueSkipped(res.skipped);
-		FOR i := 0 TO sk.len - 1 DO out.Add("  SKIPPED "); out.AddStr(sk.Get(i)); out.Char(0AX) END;
+		FOR i := 0 TO sk.len - 1 DO out.Add("  SKIPPED "); out.AddStr(SkipWithLine(sk.Get(i), info)); out.Char(0AX) END;
 		FOR i := 0 TO info.stubNotes.len - 1 DO
 			out.Add("  note: "); out.AddStr(info.stubNotes.Get(i)(ObvTypes.Name).s); out.Char(0AX)
 		END;
@@ -927,7 +975,10 @@ MODULE ObvCli;
 		END;
 		IF (err = NIL) & (res.unsupported # NIL) THEN
 			IF solver # NIL THEN solver.Close END;
-			out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX); RETURN 3
+			IF smt OR dumpIvl THEN out.Add("unsupported: "); out.AddStr(res.unsupported); out.Char(0AX)
+			ELSE UnsupportedJson(out, name, res.unsupported)
+			END;
+			RETURN 3
 		END;
 		IF dumpIvl & (err = NIL) THEN	(* TASK.md 13.6: программы IVL без решателя *)
 			IF solver # NIL THEN solver.Close END;

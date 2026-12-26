@@ -98,6 +98,7 @@ MODULE ObvSmt;
 		qiMatch*: ARRAY 256 OF CHAR;	(** --qi-match S: трассировать только запросы, чей контекст :qid содержит S *)
 		qiTraceN: INTEGER;
 		qN: INTEGER; axN: ARRAY 4 OF INTEGER;	(* Qids: номер квантора в запросе; счётчики аксиом преамбул *)
+		qLines: ObvMap.Map; qidProc: ARRAY 256 OF CHAR;	(* q_N квантора спецификации -> строка исходника (NoteQuantLine) *)
 
 	(* --- термы ---------------------------------------------------------- *)
 
@@ -1818,6 +1819,7 @@ MODULE ObvSmt;
 	(** контекст имён :qid: qidModule.proc.L<line>; proc = "" — сброс (имена aux/...) *)
 		VAR b: Builder; t: Str; i: INTEGER;
 	BEGIN
+		qidProc := proc$;
 		IF proc = "" THEN qidCtx := ""; RETURN END;
 		b := ObvStr.NewBuilder();
 		IF qidModule # "" THEN b.Add(qidModule); b.Char(".") END;
@@ -1829,6 +1831,28 @@ MODULE ObvSmt;
 		END;
 		qidCtx[i] := 0X
 	END SetQidContext;
+
+	PROCEDURE QKey (IN proc, var: ARRAY OF CHAR): Str;
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add(proc); b.Char("/"); b.Add(var); RETURN b.Done()
+	END QKey;
+
+	PROCEDURE NoteQuantLine* (IN proc, var: ARRAY OF CHAR; line: INTEGER);
+	(** переменная q_N квантора спецификации (ObvVc.EvalQuant) в обязательствах процедуры proc взята из выражения строки line: имя :qid — spec.L<line>;
+		line <= 0 — q_N не из квантора спецификации (ObvVc.FreshQ): отметка снимается *)
+		VAR b: BOOLEAN; k: Str;
+	BEGIN
+		IF qLines = NIL THEN qLines := ObvMap.New() END;
+		k := QKey(proc, var);
+		IF line > 0 THEN qLines.PutInt(k^, line) ELSIF qLines.Has(k^) THEN b := qLines.Delete(k^) END
+	END NoteQuantLine;
+
+	PROCEDURE ResetQuantLines*;
+	(** начало модуля: строк кванторов прежних модулей нет *)
+	BEGIN
+		qLines := NIL
+	END ResetQuantLines;
 
 	PROCEDURE QSkipWs (IN t: ARRAY OF CHAR; i: INTEGER): INTEGER;
 	BEGIN
@@ -1886,7 +1910,7 @@ MODULE ObvSmt;
 	(* ax.<f>/<k> — аксиомы преамбул (cnt_arr, reach_ll, llen_ll, closed_ll), иначе <ctx>/<вид>/<n>:
 		objinv — инвариант объекта, spec — квантор спецификации (q_N), lemma.<L>, perm — перестановка,
 		frame — аксиома рамки (rb), иначе имя связанной переменной; .<f> — голова первого шаблона *)
-		VAR h, k: INTEGER;
+		VAR h, k: INTEGER; ln: LONGINT;
 	BEGIN
 		h := -1;
 		IF (var = "m") OR (var = "a") THEN
@@ -1898,7 +1922,9 @@ MODULE ObvSmt;
 		IF qidCtx # "" THEN out.Add(qidCtx) ELSE out.Add("aux") END;
 		out.Char("/");
 		IF objinv THEN out.Add("objinv")
-		ELSIF QAt(var, 0, "q_") THEN out.Add("spec")
+		ELSIF QAt(var, 0, "q_") THEN
+			out.Add("spec");
+			IF (qLines # NIL) & qLines.GetInt(QKey(qidProc, var)^, ln) THEN out.Add(".L"); out.Int(ln) END
 		ELSIF QAt(var, 0, "lm_") THEN
 			out.Add("lemma."); k := 3; WHILE (var[k] # 0X) & (var[k] # "_") DO out.Char(var[k]); INC(k) END
 		ELSIF QAt(var, 0, "perm_") THEN out.Add("perm")

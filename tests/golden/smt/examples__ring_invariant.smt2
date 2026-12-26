@@ -226,7 +226,7 @@
 (declare-const v_Pop_r_data (Array Int Int))
 (declare-const v_Pop_r_head Int)
 (assert (and (> v_Pop_r_count 0) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= v_Pop_r_count 0) (<= v_Pop_r_count 16)) (and (>= v_Pop_r_head 0) (< v_Pop_r_head 16)) (and (>= (- v_Pop_r_count 1) 0) (<= (- v_Pop_r_count 1) 16)) (and (>= (mod (+ v_Pop_r_head 1) 16) 0) (< (mod (+ v_Pop_r_head 1) 16) 16))))
-(assert (not (forall ((q_1 Int)) (! (=> true (or (not (and (<= 0 q_1) (< q_1 16))) (= (select v_Pop_r_data q_1) (select v_Pop_r_data q_1)))) :qid ring_invariant.Pop.L55/spec/1))))
+(assert (not (forall ((q_1 Int)) (! (=> true (or (not (and (<= 0 q_1) (< q_1 16))) (= (select v_Pop_r_data q_1) (select v_Pop_r_data q_1)))) :qid ring_invariant.Pop.L55/spec.L55/1))))
 (check-sat)
 ;; Pop 44:1 type invariant Ring
 (set-logic ALL)

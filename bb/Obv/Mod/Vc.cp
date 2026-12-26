@@ -3575,7 +3575,7 @@ MODULE ObvVc;
 	BEGIN
 		LOOP
 			INC(v.qCounter); b := ObvStr.NewBuilder(); b.Add("q_"); b.Int(v.qCounter); n := b.Done();
-			IF ~v.b.decls.Has(n^) THEN RETURN n END
+			IF ~v.b.decls.Has(n^) THEN S.NoteQuantLine(v.root.name^, n^, 0); RETURN n END
 		END
 	END FreshQ;
 
@@ -3589,7 +3589,7 @@ MODULE ObvVc;
 				IF e.vars.Get(i)^ = e.vars.Get(j)^ THEN Fail("quantifier bound variables must be distinct", e.line, e.col); RETURN Dummy() END
 			END
 		END;
-		q := A.NewNames(); FOR i := 0 TO e.vars.len - 1 DO q.Add(v.FreshQ()) END;
+		q := A.NewNames(); FOR i := 0 TO e.vars.len - 1 DO q.Add(v.FreshQ()); S.NoteQuantLine(v.root.name^, q.Get(i)^, e.line) END;
 		env2 := ObvScopes.CopyMap(env); old2 := NIL; IF c.old # NIL THEN old2 := ObvScopes.CopyMap(c.old) END;
 		FOR i := 0 TO e.vars.len - 1 DO
 			IF v.m.specFunctions.Has(e.vars.Get(i)^) THEN Fail("quantifier variable collides with a specification function", e.line, e.col); RETURN Dummy() END;

@@ -11,7 +11,7 @@
 (declare-const v_IsSorted_a (Array Int Int))
 (declare-const v_IsSorted_a_len Int)
 (assert (>= v_IsSorted_a_len 0))
-(assert (not (forall ((q_1 Int)) (! (forall ((q_2 Int)) (! (=> true (or (not true) (or (not (and (and (and (<= 0 q_2) (< q_2 q_1)) (< q_1 1)) (< q_1 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_2) (select v_IsSorted_a q_1))))) :qid binary_search_spec.IsSorted.L21/spec/2)) :qid binary_search_spec.IsSorted.L21/spec/1))))
+(assert (not (forall ((q_1 Int)) (! (forall ((q_2 Int)) (! (=> true (or (not true) (or (not (and (and (and (<= 0 q_2) (< q_2 q_1)) (< q_1 1)) (< q_1 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_2) (select v_IsSorted_a q_1))))) :qid binary_search_spec.IsSorted.L21/spec.L21/2)) :qid binary_search_spec.IsSorted.L21/spec.L21/1))))
 (check-sat)
 ;; IsSorted 22:24 loop invariant entry
 (set-logic ALL)
@@ -28,7 +28,7 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L20/spec/2)) :qid binary_search_spec.IsSorted.L20/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L20/spec.L21/2)) :qid binary_search_spec.IsSorted.L20/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (assert (not (>= (- v_IsSorted_a_len v_IsSorted_k_loop) 0)))
 (check-sat)
 ;; IsSorted 25:12 array bounds
@@ -38,7 +38,7 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L25/spec/2)) :qid binary_search_spec.IsSorted.L25/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L25/spec.L21/2)) :qid binary_search_spec.IsSorted.L25/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (assert (not (and (>= (- v_IsSorted_k_loop 1) 0) (< (- v_IsSorted_k_loop 1) v_IsSorted_a_len))))
 (check-sat)
 ;; IsSorted 25:24 array bounds
@@ -48,7 +48,7 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L25/spec/2)) :qid binary_search_spec.IsSorted.L25/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L25/spec.L21/2)) :qid binary_search_spec.IsSorted.L25/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (assert (not (and (>= v_IsSorted_k_loop 0) (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (check-sat)
 ;; IsSorted 24:5 loop invariant preservation
@@ -58,7 +58,7 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L24/spec/2)) :qid binary_search_spec.IsSorted.L24/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L24/spec.L21/2)) :qid binary_search_spec.IsSorted.L24/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (assert (not (>= (+ v_IsSorted_k_loop 1) 1)))
 (check-sat)
 ;; IsSorted 21:24 loop invariant preservation
@@ -68,8 +68,8 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L21/spec/2)) :qid binary_search_spec.IsSorted.L21/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
-(assert (not (forall ((q_5 Int)) (! (forall ((q_6 Int)) (! (=> true (or (not (<= (select v_IsSorted_a (- v_IsSorted_k_loop 1)) (select v_IsSorted_a v_IsSorted_k_loop))) (or (not (and (and (and (<= 0 q_6) (< q_6 q_5)) (< q_5 (+ v_IsSorted_k_loop 1))) (< q_5 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_6) (select v_IsSorted_a q_5))))) :qid binary_search_spec.IsSorted.L21/spec/4)) :qid binary_search_spec.IsSorted.L21/spec/3))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L21/spec.L21/2)) :qid binary_search_spec.IsSorted.L21/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (not (forall ((q_5 Int)) (! (forall ((q_6 Int)) (! (=> true (or (not (<= (select v_IsSorted_a (- v_IsSorted_k_loop 1)) (select v_IsSorted_a v_IsSorted_k_loop))) (or (not (and (and (and (<= 0 q_6) (< q_6 q_5)) (< q_5 (+ v_IsSorted_k_loop 1))) (< q_5 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_6) (select v_IsSorted_a q_5))))) :qid binary_search_spec.IsSorted.L21/spec.L21/4)) :qid binary_search_spec.IsSorted.L21/spec.L21/3))))
 (check-sat)
 ;; IsSorted 22:24 loop invariant preservation
 (set-logic ALL)
@@ -78,7 +78,7 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L22/spec/2)) :qid binary_search_spec.IsSorted.L22/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L22/spec.L21/2)) :qid binary_search_spec.IsSorted.L22/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (assert (not (or (not (not (<= (select v_IsSorted_a (- v_IsSorted_k_loop 1)) (select v_IsSorted_a v_IsSorted_k_loop)))) (and (and (<= 2 (+ v_IsSorted_k_loop 1)) (<= (+ v_IsSorted_k_loop 1) v_IsSorted_a_len)) (> (select v_IsSorted_a (- (+ v_IsSorted_k_loop 1) 2)) (select v_IsSorted_a (- (+ v_IsSorted_k_loop 1) 1)))))))
 (check-sat)
 ;; IsSorted 20:7 loop variant decreases
@@ -88,7 +88,7 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L20/spec/2)) :qid binary_search_spec.IsSorted.L20/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L20/spec.L21/2)) :qid binary_search_spec.IsSorted.L20/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len))))
 (assert (not (< (- v_IsSorted_a_len (+ v_IsSorted_k_loop 1)) (- v_IsSorted_a_len v_IsSorted_k_loop))))
 (check-sat)
 ;; IsSorted 8:1 code agrees with explicit definition
@@ -98,8 +98,8 @@
 (declare-const v_IsSorted_a_len Int)
 (declare-const v_IsSorted_k_loop Int)
 (declare-const v_IsSorted_ok_loop Bool)
-(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L8/spec/2)) :qid binary_search_spec.IsSorted.L8/spec/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (not (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len)))))
-(assert (not (= v_IsSorted_ok_loop (forall ((q_7 Int)) (! (forall ((q_8 Int)) (! (=> (and (and (<= 0 q_7) (< q_7 q_8)) (< q_8 v_IsSorted_a_len)) (<= (select v_IsSorted_a q_7) (select v_IsSorted_a q_8))) :qid binary_search_spec.IsSorted.L8/spec/4)) :qid binary_search_spec.IsSorted.L8/spec/3)))))
+(assert (and (>= v_IsSorted_a_len 0) (>= v_IsSorted_k_loop 1) (forall ((q_3 Int)) (! (forall ((q_4 Int)) (! (=> true (or (not v_IsSorted_ok_loop) (or (not (and (and (and (<= 0 q_4) (< q_4 q_3)) (< q_3 v_IsSorted_k_loop)) (< q_3 v_IsSorted_a_len))) (<= (select v_IsSorted_a q_4) (select v_IsSorted_a q_3))))) :qid binary_search_spec.IsSorted.L8/spec.L21/2)) :qid binary_search_spec.IsSorted.L8/spec.L21/1)) (or (not (not v_IsSorted_ok_loop)) (and (and (<= 2 v_IsSorted_k_loop) (<= v_IsSorted_k_loop v_IsSorted_a_len)) (> (select v_IsSorted_a (- v_IsSorted_k_loop 2)) (select v_IsSorted_a (- v_IsSorted_k_loop 1))))) (not (and v_IsSorted_ok_loop (< v_IsSorted_k_loop v_IsSorted_a_len)))))
+(assert (not (= v_IsSorted_ok_loop (forall ((q_7 Int)) (! (forall ((q_8 Int)) (! (=> (and (and (<= 0 q_7) (< q_7 q_8)) (< q_8 v_IsSorted_a_len)) (<= (select v_IsSorted_a q_7) (select v_IsSorted_a q_8))) :qid binary_search_spec.IsSorted.L8/spec.L15/4)) :qid binary_search_spec.IsSorted.L8/spec.L15/3)))))
 (check-sat)
 ;; AllLess 46:5 loop invariant entry
 (set-logic ALL)
@@ -116,7 +116,7 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (assert (>= v_AllLess_a_len 0))
-(assert (not (forall ((q_1 Int)) (! (=> true (or (not true) (or (not (and (and (and (< (- v_AllLess_a_len 1) q_1) (<= v_AllLess_lo q_1)) (<= 0 q_1)) (< q_1 v_AllLess_a_len))) (< (select v_AllLess_a q_1) v_AllLess_key)))) :qid binary_search_spec.AllLess.L43/spec/1))))
+(assert (not (forall ((q_1 Int)) (! (=> true (or (not true) (or (not (and (and (and (< (- v_AllLess_a_len 1) q_1) (<= v_AllLess_lo q_1)) (<= 0 q_1)) (< q_1 v_AllLess_a_len))) (< (select v_AllLess_a q_1) v_AllLess_key)))) :qid binary_search_spec.AllLess.L43/spec.L43/1))))
 (check-sat)
 ;; AllLess 44:24 loop invariant entry
 (set-logic ALL)
@@ -137,7 +137,7 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L42/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L42/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
 (assert (not (>= (+ v_AllLess_i_loop 1) 0)))
 (check-sat)
 ;; AllLess 47:12 array bounds
@@ -149,7 +149,7 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L47/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L47/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
 (assert (not (and (>= v_AllLess_i_loop 0) (< v_AllLess_i_loop v_AllLess_a_len))))
 (check-sat)
 ;; AllLess 46:5 loop invariant preservation
@@ -161,7 +161,7 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L46/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L46/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
 (assert (not (< (- v_AllLess_i_loop 1) v_AllLess_a_len)))
 (check-sat)
 ;; AllLess 43:24 loop invariant preservation
@@ -173,8 +173,8 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L43/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
-(assert (not (forall ((q_3 Int)) (! (=> true (or (not (< (select v_AllLess_a v_AllLess_i_loop) v_AllLess_key)) (or (not (and (and (and (< (- v_AllLess_i_loop 1) q_3) (<= v_AllLess_lo q_3)) (<= 0 q_3)) (< q_3 v_AllLess_a_len))) (< (select v_AllLess_a q_3) v_AllLess_key)))) :qid binary_search_spec.AllLess.L43/spec/2))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L43/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
+(assert (not (forall ((q_3 Int)) (! (=> true (or (not (< (select v_AllLess_a v_AllLess_i_loop) v_AllLess_key)) (or (not (and (and (and (< (- v_AllLess_i_loop 1) q_3) (<= v_AllLess_lo q_3)) (<= 0 q_3)) (< q_3 v_AllLess_a_len))) (< (select v_AllLess_a q_3) v_AllLess_key)))) :qid binary_search_spec.AllLess.L43/spec.L43/2))))
 (check-sat)
 ;; AllLess 44:24 loop invariant preservation
 (set-logic ALL)
@@ -185,7 +185,7 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L44/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L44/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
 (assert (not (or (not (not (< (select v_AllLess_a v_AllLess_i_loop) v_AllLess_key))) (and (and (and (<= v_AllLess_lo (+ (- v_AllLess_i_loop 1) 1)) (<= 0 (+ (- v_AllLess_i_loop 1) 1))) (< (+ (- v_AllLess_i_loop 1) 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ (- v_AllLess_i_loop 1) 1)) v_AllLess_key)))))
 (check-sat)
 ;; AllLess 42:7 loop variant decreases
@@ -197,7 +197,7 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L42/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L42/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0))))
 (assert (not (< (+ (- v_AllLess_i_loop 1) 1) (+ v_AllLess_i_loop 1))))
 (check-sat)
 ;; AllLess 31:1 code agrees with explicit definition
@@ -209,8 +209,8 @@
 (declare-const v_AllLess_key Int)
 (declare-const v_AllLess_lo Int)
 (declare-const v_AllLess_ok_loop Bool)
-(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L31/spec/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (not (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0)))))
-(assert (not (= v_AllLess_ok_loop (forall ((q_4 Int)) (! (=> (and (and (<= v_AllLess_lo q_4) (<= 0 q_4)) (< q_4 v_AllLess_a_len)) (< (select v_AllLess_a q_4) v_AllLess_key)) :qid binary_search_spec.AllLess.L31/spec/2)))))
+(assert (and (>= v_AllLess_a_len 0) (< v_AllLess_i_loop v_AllLess_a_len) (forall ((q_2 Int)) (! (=> true (or (not v_AllLess_ok_loop) (or (not (and (and (and (< v_AllLess_i_loop q_2) (<= v_AllLess_lo q_2)) (<= 0 q_2)) (< q_2 v_AllLess_a_len))) (< (select v_AllLess_a q_2) v_AllLess_key)))) :qid binary_search_spec.AllLess.L31/spec.L43/1)) (or (not (not v_AllLess_ok_loop)) (and (and (and (<= v_AllLess_lo (+ v_AllLess_i_loop 1)) (<= 0 (+ v_AllLess_i_loop 1))) (< (+ v_AllLess_i_loop 1) v_AllLess_a_len)) (>= (select v_AllLess_a (+ v_AllLess_i_loop 1)) v_AllLess_key))) (not (and (and v_AllLess_ok_loop (>= v_AllLess_i_loop v_AllLess_lo)) (>= v_AllLess_i_loop 0)))))
+(assert (not (= v_AllLess_ok_loop (forall ((q_4 Int)) (! (=> (and (and (<= v_AllLess_lo q_4) (<= 0 q_4)) (< q_4 v_AllLess_a_len)) (< (select v_AllLess_a q_4) v_AllLess_key)) :qid binary_search_spec.AllLess.L31/spec.L37/2)))))
 (check-sat)
 ;; BinarySearchStep 59:3 ASSERT
 (set-logic ALL)
@@ -221,6 +221,6 @@
 (declare-const v_BinarySearchStep_key Int)
 (declare-const v_BinarySearchStep_lo Int)
 (declare-const v_BinarySearchStep_mid Int)
-(assert (and (>= v_BinarySearchStep_a_len 0) (and (and (and (and (and (and (<= 0 v_BinarySearchStep_lo) (< v_BinarySearchStep_mid v_BinarySearchStep_hi)) (<= v_BinarySearchStep_hi v_BinarySearchStep_a_len)) (<= v_BinarySearchStep_lo v_BinarySearchStep_mid)) (forall ((q_1 Int)) (! (forall ((q_2 Int)) (! (=> (and (and (<= 0 q_1) (< q_1 q_2)) (< q_2 v_BinarySearchStep_a_len)) (<= (select v_BinarySearchStep_a q_1) (select v_BinarySearchStep_a q_2))) :qid binary_search_spec.BinarySearchStep.L59/spec/2)) :qid binary_search_spec.BinarySearchStep.L59/spec/1))) (forall ((q_3 Int)) (! (=> (and (and (<= v_BinarySearchStep_lo q_3) (<= 0 q_3)) (< q_3 v_BinarySearchStep_a_len)) (< (select v_BinarySearchStep_a q_3) v_BinarySearchStep_key)) :qid binary_search_spec.BinarySearchStep.L59/spec/3))) (< (select v_BinarySearchStep_a v_BinarySearchStep_mid) v_BinarySearchStep_key))))
-(assert (not (forall ((q_4 Int)) (! (=> (and (and (<= (+ v_BinarySearchStep_mid 1) q_4) (<= 0 q_4)) (< q_4 v_BinarySearchStep_a_len)) (< (select v_BinarySearchStep_a q_4) v_BinarySearchStep_key)) :qid binary_search_spec.BinarySearchStep.L59/spec/4))))
+(assert (and (>= v_BinarySearchStep_a_len 0) (and (and (and (and (and (and (<= 0 v_BinarySearchStep_lo) (< v_BinarySearchStep_mid v_BinarySearchStep_hi)) (<= v_BinarySearchStep_hi v_BinarySearchStep_a_len)) (<= v_BinarySearchStep_lo v_BinarySearchStep_mid)) (forall ((q_1 Int)) (! (forall ((q_2 Int)) (! (=> (and (and (<= 0 q_1) (< q_1 q_2)) (< q_2 v_BinarySearchStep_a_len)) (<= (select v_BinarySearchStep_a q_1) (select v_BinarySearchStep_a q_2))) :qid binary_search_spec.BinarySearchStep.L59/spec.L15/2)) :qid binary_search_spec.BinarySearchStep.L59/spec.L15/1))) (forall ((q_3 Int)) (! (=> (and (and (<= v_BinarySearchStep_lo q_3) (<= 0 q_3)) (< q_3 v_BinarySearchStep_a_len)) (< (select v_BinarySearchStep_a q_3) v_BinarySearchStep_key)) :qid binary_search_spec.BinarySearchStep.L59/spec.L37/3))) (< (select v_BinarySearchStep_a v_BinarySearchStep_mid) v_BinarySearchStep_key))))
+(assert (not (forall ((q_4 Int)) (! (=> (and (and (<= (+ v_BinarySearchStep_mid 1) q_4) (<= 0 q_4)) (< q_4 v_BinarySearchStep_a_len)) (< (select v_BinarySearchStep_a q_4) v_BinarySearchStep_key)) :qid binary_search_spec.BinarySearchStep.L59/spec.L37/4))))
 (check-sat)

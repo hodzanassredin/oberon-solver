@@ -46,6 +46,29 @@ MODULE Obv_devVc;
 			+ "(assert (not (= v_F_x v_F_x)))" + 0AX + "(check-sat)" + 0AX, "запрос")
 	END TestVerifySmt;
 
+	PROCEDURE TestUnsupportedJson*;
+	(* TASK.md 13.12: код 3 в JSON — причина и строка из «причина (line N)» *)
+		VAR out: ObvStr.Builder; nl: ARRAY 2 OF CHAR;
+	BEGIN
+		nl[0] := 0AX; nl[1] := 0X;
+		out := ObvStr.NewBuilder(); ObvCli.UnsupportedJson(out, "m.obn", ObvStr.New("assignment target (line 12)"));
+		UnitAssert.True(out.Done()^ = "{" + nl + ' "file": "m.obn",' + nl + ' "exit": 3,' + nl + ' "unsupported": {' + nl
+			+ '  "reason": "assignment target",' + nl + '  "line": 12' + nl + ' },' + nl + ' "obligations": []' + nl + "}" + nl, "со строкой");
+		out := ObvStr.NewBuilder(); ObvCli.UnsupportedJson(out, "m.obn", ObvStr.New("unsupported type"));
+		UnitAssert.True(out.Done()^ = "{" + nl + ' "file": "m.obn",' + nl + ' "exit": 3,' + nl + ' "unsupported": {' + nl
+			+ '  "reason": "unsupported type",' + nl + '  "line": 0' + nl + ' },' + nl + ' "obligations": []' + nl + "}" + nl, "без строки")
+	END TestUnsupportedJson;
+
+	PROCEDURE TestQidSpecLine*;
+	(* TASK.md 13.7: квантор спецификации — :qid с его строкой исходника (spec.L<строка>) *)
+		VAR q: ObvStr.Str;
+	BEGIN
+		ObvSmt.qidModule := "M"; ObvSmt.SetQidContext("P", 7); ObvSmt.NoteQuantLine("P", "q_901", 3);
+		q := ObvSmt.Qids(ObvStr.New("(assert (forall ((q_901 Int)) (> q_901 0)))"));
+		UnitAssert.EqualStr("(assert (forall ((q_901 Int)) (! (> q_901 0) :qid M.P.L7/spec.L3/1)))", q^, "spec.L3");
+		ObvSmt.SetQidContext("", 0); ObvSmt.qidModule := ""
+	END TestQidSpecLine;
+
 	PROCEDURE TestFunDefs*;
 	(* M5 (ADR 0006): define-fun-rec по used_functions (зависимости первыми) и запрос с одной развёрткой *)
 		VAR b: ObvSmt.SmtBuilder; fn, fs, n: ObvAst.Names; q: ObvStr.Str; nl: ARRAY 2 OF CHAR;

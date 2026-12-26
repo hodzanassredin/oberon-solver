@@ -162,5 +162,5 @@
 (declare-const v_Pop_r_data (Array Int Int))
 (declare-const v_Pop_r_head Int)
 (assert (and (and (and (> v_Pop_r_count 0) (<= v_Pop_r_count 16)) (>= v_Pop_r_head 0)) (< v_Pop_r_head 16)))
-(assert (not (forall ((q_1 Int)) (! (=> true (or (not (and (<= 0 q_1) (< q_1 16))) (= (select v_Pop_r_data q_1) (select v_Pop_r_data q_1)))) :qid ring.Pop.L47/spec/1))))
+(assert (not (forall ((q_1 Int)) (! (=> true (or (not (and (<= 0 q_1) (< q_1 16))) (= (select v_Pop_r_data q_1) (select v_Pop_r_data q_1)))) :qid ring.Pop.L47/spec.L47/1))))
 (check-sat)
