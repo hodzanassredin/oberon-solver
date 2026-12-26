@@ -149,6 +149,10 @@ grep -q 'SKIPPED \(GuidOk\|PadOk\|DerefOk\|AdrOk\|PtrEqOk\)' "$T/cp/ArgCompat.sa
 "$OBV" verify tests/cp_thisarray/ThisArr.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ThisArr.safety.txt"
 cmp -s "$G/cp/ThisArr.safety.txt" "$T/cp/ThisArr.safety.txt" || bad "cp: SYSTEM.THISARRAY VAR argument (tests/cp_thisarray) differs"
+# выводимый инвариант x # NIL из тела модуля (ObvVc.InitOnce, sweep_2026-12-26.md, исправления)
+"$OBV" verify tests/cp_initonce/InitOnce.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/InitOnce.safety.txt"
+cmp -s "$G/cp/InitOnce.safety.txt" "$T/cp/InitOnce.safety.txt" || bad "cp: inferred module invariant (tests/cp_initonce) differs"
 # слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
 # ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
 for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \

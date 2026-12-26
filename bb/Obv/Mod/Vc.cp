@@ -142,6 +142,8 @@ MODULE ObvVc;
 
 		Verifier = POINTER TO RECORD
 			m: Sm.ModuleInfo;
+			bodyRoot: BOOLEAN;	(* проверяется тело модуля *)
+			initOnce: Names;	(* InitOnce: указатели, которые тело модуля ставит NEW до любого вызова; NIL — не собраны *)
 			invNames: Map;	(* имена в инвариантах модуля (ForeignKeepsGlobals), NIL — не собраны *)
 			methName: Str;	(* HavocMethodCall: имя вызываемого метода (InitSpared), иначе NIL *)
 			cbFoot: ARRAY 2 OF Map;	(* CallbackFootprint: имена, которые трогают обратные вызовы ([1] — и методы модуля); NIL — не собраны *)
@@ -4573,9 +4575,90 @@ MODULE ObvVc;
 		v.AssumeObjectInvariants(st)
 	END AssumeGlobalInvariant;
 
+	PROCEDURE^ GUseExpr (e: A.Expr; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
+	PROCEDURE^ GUseStmts (l: A.List; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
+
+	PROCEDURE (v: Verifier) InitOnce (): Names, NEW;
+	(* --dialect cp: выводимый инвариант модуля «x # NIL» (docs/findings/sweep_2026-12-26.md, исправления): глобал x типа
+		указатель, который
+		1) тело модуля ставит NEW(x) / NEW(x, n) оператором верхнего уровня, и до этого оператора (и в нём) тело не зовёт
+			ничего, кроме NEW, — ни одна процедура модуля (в том числе обратным вызовом) не может выполниться до записи x;
+		2) больше нигде не пишется: в теле модуля это единственное вхождение x как цели присваивания или аргумента вызова,
+			ни одна процедура модуля не пишет x (modified, транзитивно), x без экспорта * (writable) и без SYSTEM.ADR.
+		Тогда x # NIL верно на входе каждой процедуры модуля, кроме тела модуля, и после любого вызова. *)
+		VAR body, all, uses, calls, one: A.List; i, j, cnt: INTEGER; bp, q: C.ProcInfo; k: ObvMap.Key; x: ANYPTR; xi: LONGINT;
+			st: A.Stmt; c: A.CallStmt; name: Str; vi: C.VarInfo; ok: BOOLEAN; cand: A.List; e: A.Expr;
+	BEGIN
+		IF v.initOnce # NIL THEN RETURN v.initOnce END;
+		v.initOnce := A.NewNames();
+		IF ~cpDialect THEN RETURN v.initOnce END;
+		bp := v.m.moduleBody;
+		IF (bp = NIL) OR (bp.body = NIL) THEN RETURN v.initOnce END;
+		body := bp.body; cand := A.NewList();
+		LOOP
+			IF cand.len >= body.len THEN EXIT END;
+			i := cand.len; cand.Add(T.Box(New("")));
+			st := body.Get(i)(A.Stmt); one := A.NewList(); one.Add(st); uses := A.NewList(); calls := A.NewList();
+			IF (st IS A.CallStmt) & (st(A.CallStmt).callee IS A.Ident) & (st(A.CallStmt).callee(A.Ident).name^ = "NEW")
+				& (st(A.CallStmt).args.len >= 1) & (st(A.CallStmt).args.len <= 2) & (st(A.CallStmt).args.Get(0) IS A.Ident) THEN
+				c := st(A.CallStmt);
+				IF c.args.len = 2 THEN GUseExpr(c.args.Get(1)(A.Expr), "", TRUE, uses, calls) END;
+				IF calls.len > 0 THEN EXIT END;
+				cand.Set(i, T.Box(c.args.Get(0)(A.Ident).name))
+			ELSE
+				GUseStmts(one, "", TRUE, uses, calls);
+				IF calls.len > 0 THEN EXIT END
+			END
+		END;
+		all := ObvScopes.AllStmts(body);
+		FOR i := 0 TO cand.len - 1 DO
+			name := cand.Get(i)(T.Name).s;
+			IF (name^ # "") & v.m.globals.Has(name^) THEN
+				vi := v.m.globals.Get(name^)(C.VarInfo);
+				ok := (vi.type IS T.Pointer) & ~vi.writable & ((v.m.adrTaken = NIL) OR ~v.m.adrTaken.Has(name^));
+				cnt := 0;
+				FOR j := 0 TO all.len - 1 DO
+					st := all.Get(j)(A.Stmt);
+					IF st IS A.Assign THEN
+						e := st(A.Assign).target;
+						WHILE e IS A.TypeGuard DO e := e(A.TypeGuard).base END;
+						IF (e IS A.Ident) & (e(A.Ident).name^ = name^) THEN INC(cnt) END
+					ELSIF st IS A.CallStmt THEN
+						c := st(A.CallStmt);
+						FOR xi := 0 TO c.args.len - 1 DO
+							e := c.args.Get(SHORT(xi))(A.Expr);
+							IF (e IS A.Ident) & (e(A.Ident).name^ = name^) THEN INC(cnt) END
+						END
+					END
+				END;
+				ok := ok & (cnt = 1);
+				FOR j := 0 TO v.m.procs.Slots() - 1 DO
+					IF v.m.procs.At(j, k, x, xi) & (x # NIL) & (x IS C.ProcInfo) THEN
+						q := x(C.ProcInfo);
+						IF ~q.isModuleBody & ~q.isImported & q.modified.Has(name^) THEN ok := FALSE END
+					END
+				END;
+				IF ok THEN v.initOnce.Add(name) END
+			END
+		END;
+		RETURN v.initOnce
+	END InitOnce;
+
+	PROCEDURE (v: Verifier) AssumeInitOnce (st: State), NEW;
+		VAR l: Names; i: INTEGER; x: ANYPTR;
+	BEGIN
+		IF v.p.isModuleBody OR v.bodyRoot THEN RETURN END;	(* тело модуля и вызовы, встроенные в него, — без допущения *)
+		l := v.InitOnce();
+		FOR i := 0 TO l.len - 1 DO
+			x := st.env.Get(l.Get(i)^);
+			IF (x # NIL) & (x IS Scalar) THEN st.asm.Add(Cat("(not (= ", x(Scalar).term^, " 0))", "", "")) END
+		END
+	END AssumeInitOnce;
+
 	PROCEDURE (v: Verifier) AssumeModuleInvariant (st: State), NEW;
 	BEGIN
-		IF v.m.moduleInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.moduleInvariants, st.env, st.asm)) END
+		IF v.m.moduleInvariants.len > 0 THEN AddAll(st.asm, v.InvTerms(v.m.moduleInvariants, st.env, st.asm)) END;
+		v.AssumeInitOnce(st)
 	END AssumeModuleInvariant;
 
 	PROCEDURE (v: Verifier) CheckExitInvariants (st: State; res: Value; line, col: INTEGER), NEW;
@@ -8493,7 +8576,7 @@ MODULE ObvVc;
 	PROCEDURE NewVerifier (m: Sm.ModuleInfo; p: C.ProcInfo; overflow: BOOLEAN; dyn: Map): Verifier;
 		VAR v: Verifier;
 	BEGIN
-		NEW(v); v.m := m; v.p := p; v.b := S.NewBuilder(); v.ivl := ObvIvl.New(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
+		NEW(v); v.m := m; v.p := p; v.bodyRoot := p.isModuleBody; v.b := S.NewBuilder(); v.ivl := ObvIvl.New(); v.factNames := A.NewNames(); v.factTerms := A.NewNames();
 		v.obligations := A.NewList(); v.pureTerm := ObvMap.New(); v.qCounter := 0; v.forCounter := 0; v.overflow := overflow; v.dyn := dyn;
 		v.helpersUsed := ObvMap.New(); v.specStack := A.NewNames(); v.open := ObvMap.New(); v.tinv := NIL;
 		v.lemArrs := A.NewList(); v.lemArrKeys := ObvMap.New(); v.lemInst := ObvMap.New();
@@ -8783,7 +8866,7 @@ MODULE ObvVc;
 			req := v.p.contract.requires.Get(i)(A.Expr);
 			st.asm.Add(RequireBool(v.Eval(req, pre, st.asm, SpecCx(NIL, NIL, NIL)), req))
 		END;
-		IF EntryPoint(v.p) THEN v.AssumeModuleInvariant(st) END;
+		IF EntryPoint(v.p) THEN v.AssumeModuleInvariant(st) ELSE v.AssumeInitOnce(st) END;
 		IF ~v.p.isModuleBody & v.p.bodyOnly THEN v.AssumeObjectInvariants(st)
 		ELSIF ~v.p.isModuleBody THEN v.AssumeGlobalInvariant(st)
 		ELSIF v.m.objectInvariants.len > 0 THEN

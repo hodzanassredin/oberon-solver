@@ -1,0 +1,9 @@
+  UseB
+    FAIL    tests/cp_initonce/InitOnce.cp:19:44  NIL dereference
+  UseC
+    FAIL    tests/cp_initonce/InitOnce.cp:21:44  NIL dereference
+  UseD
+    FAIL    tests/cp_initonce/InitOnce.cp:23:44  NIL dereference
+  UseE
+    FAIL    tests/cp_initonce/InitOnce.cp:25:44  NIL dereference
+Total: 4 proved, 4 failed, 0 unknown
