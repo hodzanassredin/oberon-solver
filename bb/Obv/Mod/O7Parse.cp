@@ -234,7 +234,7 @@ MODULE ObvO7Parse;
 		ELSIF Word(c, i, "exported") THEN ok := SkipWs(c, i) & (Word(c, i, "invariant") OR Word(c, i, "trusted"))	(* инвариант, видимый клиентам, в заглушке (ObvStubGen, formal-module.md, раздел 18) *)
 		ELSIF Word(c, i, "trusted") THEN ok := SkipWs(c, i) & (Word(c, i, "reason") OR Word(c, i, "global") & SkipWs(c, i) & Word(c, i, "invariant"))	(* инвариант модуля на доверии (Formal.ModuleInvTrusted, раздел 18) *)
 		ELSIF Word(c, i, "machine") THEN	(* машина состояний и сторона диалога в заглушке (ObvStubGen, TASK.md 16, state-machines.md) *)
-			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "side") OR Word(c, i, "step") OR Word(c, i, "init") OR Word(c, i, "state") END
+			ok := TRUE; IF c[i] = "-" THEN INC(i); ok := Word(c, i, "side") OR Word(c, i, "step") OR Word(c, i, "init") OR Word(c, i, "inv") OR Word(c, i, "state") END
 		ELSIF Word(c, i, "method") THEN ok := TRUE	(* вид привязки метода в заглушке (ObvStubGen, ObvStubs.methods) *)
 		ELSIF Word(c, i, "ghost") OR Word(c, i, "init") THEN	(* init field T.f: W1, W2 — поле f- пишет лишь инициализация (ObvStubs.initFields) *)
 			ok := SkipWs(c, i) & Word(c, i, "field") & SkipWs(c, i) & Name(c, i);

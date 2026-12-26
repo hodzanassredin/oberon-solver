@@ -115,6 +115,11 @@ MODULE ObvFormal;
 		refines, refInit: A.Expr; refLine, refCol, initLine, initCol: INTEGER;	(* Formal.Refines / Formal.RefinesInit (16.4) *)
 		specExpr*: PROCEDURE (text: Str; line: INTEGER): A.Expr;	(** ObvO7Parse: разбор выражения спецификации (NIL — ошибка) *)
 		refMod: Str; refModLine, refModCol: INTEGER; absN: A.Names; absE: A.List;	(* Formal.RefinesModule("A") / Formal.AbsVar("v", e) (16.4) *)
+		refProcs: A.Names;	(* Formal.RefinesModule("A", "P1 P2"): уточнение только у этих процедур (без проверки init); NIL — у всех экспортных *)
+		absHid: A.Names;	(* Formal.AbsHidden("v w"): переменные A без образа в коде (история спецификации) *)
+		rsProc, rsStep: A.Names; rsArgs: A.List;	(* Formal.RefinesStep("P", e1, ...) процедуры: свидетели параметров шага P *)
+		riProc: A.Names; riE: A.List;	(* Formal.RefinesIf(cond): допущение окружения на входе *)
+		rpProc: A.Names; rpE: A.List;	(* Formal.RefinesPremise(cond): следует из SystemInv A и RefinesIf (обязательство) *)
 		tellP, tellM: A.Names;	(* Formal.Tells("Tell", "M"): процедура отправки письма акторам машины M (16.4) *)
 		liveGoal*, liveMeas*: A.Expr; liveFair*: Str; liveLine, liveCol: INTEGER;	(** Formal.Eventually/Progress/Fair (16.5) *)
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
@@ -146,6 +151,8 @@ MODULE ObvFormal;
 		defMod := NIL;
 		machines := A.NewList(); pending := A.NewList(); sysVars := A.NewNames(); steps := A.NewNames();
 		refines := NIL; refInit := NIL; refMod := NIL; absN := A.NewNames(); absE := A.NewList(); sysInv := NIL;
+		refProcs := NIL; absHid := A.NewNames(); rsProc := A.NewNames(); rsStep := A.NewNames(); rsArgs := A.NewList();
+		riProc := A.NewNames(); riE := A.NewList(); rpProc := A.NewNames(); rpE := A.NewList();
 		tellP := A.NewNames(); tellM := A.NewNames(); liveGoal := NIL; liveMeas := NIL; liveFair := NIL
 	END Reset;
 
@@ -929,12 +936,28 @@ MODULE ObvFormal;
 						Fail('Formal.In/To/Msg/Send/Recv expect a state expression and a string literal: Formal.In(e, "open closed")', line, col); RETURN
 					END;
 					pend := NewPending(c, callee, args, line, col)
+				ELSIF (IsF(callee, "RefinesStep") OR IsF(callee, "RefinesIf") OR IsF(callee, "RefinesPremise")) & (args.len >= 1) THEN
+					(* 16.4 между модулями: F.RefinesStep("P", e1, ...) — шаг P абстрактной машины с параметрами e1... (значения на входе)
+						разрешён этой процедуре; F.RefinesIf(c) — допущение окружения на входе; F.RefinesPremise(c) — c следует из
+						SystemInv абстрактной машины и RefinesIf (отдельное обязательство "machine: refines premise of P") *)
+					IF ~top THEN Fail("Formal.RefinesStep/RefinesIf/RefinesPremise are allowed only at the top level of a procedure body", line, col); RETURN END;
+					IF IsF(callee, "RefinesStep") THEN
+						IF StrOf(Arg(args, 0)) = NIL THEN Fail('Formal.RefinesStep expects a step name and its arguments: Formal.RefinesStep("P", e1, e2)', line, col); RETURN END;
+						rsProc.Add(c.pr.name); rsStep.Add(StrOf(Arg(args, 0))); rsArgs.Add(args)
+					ELSIF args.len # 1 THEN Fail("Formal.RefinesIf/RefinesPremise expect one boolean expression", line, col); RETURN
+					ELSIF IsF(callee, "RefinesIf") THEN
+						IF riProc.Index(c.pr.name^) >= 0 THEN Fail("Formal.RefinesIf: a second assumption in the procedure", line, col); RETURN END;
+						riProc.Add(c.pr.name); riE.Add(Arg(args, 0))
+					ELSE
+						IF rpProc.Index(c.pr.name^) >= 0 THEN Fail("Formal.RefinesPremise: a second premise in the procedure", line, col); RETURN END;
+						rpProc.Add(c.pr.name); rpE.Add(Arg(args, 0))
+					END
 				ELSIF IsF(callee, "Step") & (args.len = 0) THEN
 					(* шаг системы (16.3): процедура меняет переменные Formal.SystemState *)
 					IF ~top OR ~c.pr.exported THEN Fail("Formal.Step is allowed only at the top level of an exported procedure", line, col); RETURN END;
 					steps.Add(c.pr.name)
 				ELSIF IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState") OR IsF(callee, "SystemInv")
-					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
+					OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar") OR IsF(callee, "AbsHidden")
 					OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol")
 					OR IsF(callee, "Eventually") OR IsF(callee, "Progress") OR IsF(callee, "Fair") THEN
 					Fail("Formal.States/Transition/SystemState/SystemInv/Refines/RefinesInit/RefinesModule/AbsVar are allowed only in the first IF Formal.check block of the module body (module policy)", line, col); RETURN
@@ -3270,9 +3293,19 @@ MODULE ObvFormal;
 				t := Tok(StrOf(Arg(args, 0)), i)
 			END
 		ELSIF IsF(callee, "RefinesModule") THEN
-			IF (args.len # 1) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.RefinesModule expects a module name: Formal.RefinesModule("Spec")', line, col); RETURN END;
+			IF (args.len < 1) OR (args.len > 2) OR (StrOf(Arg(args, 0)) = NIL) OR (args.len = 2) & (StrOf(Arg(args, 1)) = NIL) THEN
+				Fail('Formal.RefinesModule expects a module name and optionally the refining procedures: Formal.RefinesModule("Spec", "P1 P2")', line, col); RETURN
+			END;
 			IF refMod # NIL THEN Fail("Formal.RefinesModule: a second abstract machine in the module policy", line, col); RETURN END;
-			refMod := StrOf(Arg(args, 0)); refModLine := line; refModCol := col
+			refMod := StrOf(Arg(args, 0)); refModLine := line; refModCol := col;
+			IF args.len = 2 THEN
+				refProcs := A.NewNames(); i := 0; t := Tok(StrOf(Arg(args, 1)), i);
+				WHILE t # NIL DO refProcs.Add(t); t := Tok(StrOf(Arg(args, 1)), i) END
+			END
+		ELSIF IsF(callee, "AbsHidden") THEN
+			IF (args.len # 1) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.AbsHidden expects a list of variable names: Formal.AbsHidden("v w")', line, col); RETURN END;
+			i := 0; t := Tok(StrOf(Arg(args, 0)), i);
+			WHILE t # NIL DO absHid.Add(t); t := Tok(StrOf(Arg(args, 0)), i) END
 		ELSIF IsF(callee, "AbsVar") THEN
 			IF (args.len # 2) OR (StrOf(Arg(args, 0)) = NIL) THEN Fail('Formal.AbsVar expects a variable name and an expression: Formal.AbsVar("v", e)', line, col); RETURN END;
 			IF absN.Index(StrOf(Arg(args, 0))^) >= 0 THEN FailN("Formal.AbsVar: a second abstraction of ", StrOf(Arg(args, 0)), "", line, col); RETURN END;
@@ -3546,48 +3579,87 @@ MODULE ObvFormal;
 		RETURN TRUE
 	END InitRel;
 
+	PROCEDURE StubText (m: A.Module; e: A.Expr; b: ObvStr.Builder);
+	(* выражение машины для заглушки: константы — литералы, "$EXCEPT"/"$ARR" (массивы, F.tlaArrays) — EXCEPT/ARR *)
+		VAR nn: A.Names; nv: A.List;
+	BEGIN
+		nn := A.NewNames(); nv := A.NewList();
+		nn.Add(ObvStr.New("$EXCEPT")); nv.Add(A.NewIdent(ObvStr.New("EXCEPT"), e.line, e.col));
+		nn.Add(ObvStr.New("$ARR")); nv.Add(A.NewIdent(ObvStr.New("ARR"), e.line, e.col));
+		Text(Subst(FoldConsts(m, e), nn, nv), b)
+	END StubText;
+
+	PROCEDURE HasArr (e: A.Expr): BOOLEAN;
+	(* в e есть "$EXCEPT"/"$ARR" *)
+		VAR nn: A.Names;
+	BEGIN
+		nn := A.NewNames(); nn.Add(ObvStr.New("$EXCEPT")); nn.Add(ObvStr.New("$ARR"));
+		RETURN UsesIn(e, nn) # NIL
+	END HasArr;
+
 	PROCEDURE CarrySteps (m: A.Module);
-	(* 16.3 в заглушку: (*@ machine-state: v1 v2 *), (*@ machine-init: v1 := e1; ... *), (*@ machine-step: P | охрана | v := e; ... *)
-		(уточнение между модулями: Formal.RefinesModule клиента, 16.4) *)
-		VAR i, k: INTEGER; b: ObvStr.Builder; pd: A.ProcDecl; g, ens, x: A.Expr; vals, olds: A.List; why: Str; r: Carried; first: BOOLEAN;
+	(* 16.3 в заглушку: (*@ machine-state: v1 a[n] *), (*@ machine-init: v1 := e1; ... *), (*@ machine-step: P(p1, p2) | охрана | v := e; ... *),
+		(*@ machine-inv: SystemInv *) (уточнение между модулями: Formal.RefinesModule клиента, 16.4); массивы и шаги с
+		параметрами — символьное выполнение как в extract-tla (a[i] := v — EXCEPT(a, i, v), начальный массив — ARR(n)) *)
+		VAR i, k: INTEGER; b: ObvStr.Builder; pd: A.ProcDecl; g, ens, x: A.Expr; vals, olds: A.List; why: Str; r: Carried; first, arr, tla0: BOOLEAN;
 			oe: A.OldExpr;
 	BEGIN
-		b := ObvStr.NewBuilder(); FOR k := 0 TO sysVars.len - 1 DO IF k > 0 THEN b.Char(" ") END; b.AddStr(sysVars.Get(k)) END;
+		tla0 := tlaArrays; tlaArrays := TRUE;
+		b := ObvStr.NewBuilder();
+		FOR k := 0 TO sysVars.len - 1 DO
+			IF k > 0 THEN b.Char(" ") END; b.AddStr(sysVars.Get(k));
+			IF ArrLen(m, sysVars.Get(k)^) > 0 THEN b.Char("["); b.Int(ArrLen(m, sysVars.Get(k)^)); b.Char("]") END
+		END;
 		r := Carry(ObvStr.New("system"), "machine-state", m.line); r.ann.Add(A.NewAnnotation(b.Done(), m.line, m.col));
 		IF InitRel(m, vals, why) THEN
 			b := ObvStr.NewBuilder(); first := TRUE;
 			FOR k := 0 TO sysVars.len - 1 DO
 				IF vals.Get(k) # NIL THEN
 					IF ~first THEN b.Add("; ") END; first := FALSE;
-					b.AddStr(sysVars.Get(k)); b.Add(" := "); Text(FoldConsts(m, vals.Get(k)(A.Expr)), b)
+					b.AddStr(sysVars.Get(k)); b.Add(" := "); StubText(m, vals.Get(k)(A.Expr), b)
 				END
 			END;
 			r := Carry(ObvStr.New("system"), "machine-init", m.line); r.ann.Add(A.NewAnnotation(b.Done(), m.line, m.col))
 		END;
+		IF sysInv # NIL THEN
+			b := ObvStr.NewBuilder(); StubText(m, sysInv, b);
+			r := Carry(ObvStr.New("system"), "machine-inv", m.line); r.ann.Add(A.NewAnnotation(b.Done(), m.line, m.col))
+		END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
 			IF pd.exported & (steps.Index(pd.name^) >= 0) & StepRel(m, pd, g, vals, why) THEN
-				b := ObvStr.NewBuilder(); b.AddStr(pd.name); b.Add(" | ");
-				IF g = NIL THEN b.Add("TRUE") ELSE Text(FoldConsts(m, g), b) END;
-				b.Add(" |"); first := TRUE;
+				b := ObvStr.NewBuilder(); b.AddStr(pd.name);
+				IF pd.params.len > 0 THEN
+					b.Char("(");
+					FOR k := 0 TO pd.params.len - 1 DO IF k > 0 THEN b.Add(", ") END; b.AddStr(pd.params.Get(k)(A.Param).name) END;
+					b.Char(")")
+				END;
+				b.Add(" | ");
+				IF g = NIL THEN b.Add("TRUE") ELSE StubText(m, g, b) END;
+				b.Add(" |"); first := TRUE; arr := FALSE;
 				FOR k := 0 TO sysVars.len - 1 DO
 					IF ~((vals.Get(k) IS A.Ident) & (vals.Get(k)(A.Ident).name^ = sysVars.Get(k)^)) THEN
 						IF ~first THEN b.Char(";") END; first := FALSE;
-						b.Char(" "); b.AddStr(sysVars.Get(k)); b.Add(" := "); Text(FoldConsts(m, vals.Get(k)(A.Expr)), b)
+						b.Char(" "); b.AddStr(sysVars.Get(k)); b.Add(" := "); StubText(m, vals.Get(k)(A.Expr), b);
+						IF HasArr(vals.Get(k)(A.Expr)) THEN arr := TRUE END
 					END
 				END;
 				r := Carry(pd.name, "machine-step", pd.line); r.ann.Add(A.NewAnnotation(b.Done(), pd.line, pd.col));
-				(* действие шага — постусловие для клиентов заглушки (выведено из тела; сам модуль его не проверяет — это его тело) *)
-				olds := A.NewList();
-				FOR k := 0 TO sysVars.len - 1 DO NEW(oe); oe.inner := A.NewIdent(sysVars.Get(k), pd.line, pd.col); A.SetPos(oe, pd.line, pd.col); olds.Add(oe) END;
-				ens := NIL;
-				FOR k := 0 TO sysVars.len - 1 DO
-					x := Eq(A.NewIdent(sysVars.Get(k), pd.line, pd.col), Subst(FoldConsts(m, vals.Get(k)(A.Expr)), sysVars, olds), pd.line, pd.col);
-					IF ens = NIL THEN ens := x ELSE ens := A.NewBinOp(ObvStr.New("&"), ens, x, pd.line, pd.col) END
-				END;
-				IF ens # NIL THEN r := Carry(pd.name, "ensures", pd.line); r.ann.Add(ClauseText("ensures", ens)); r.exprs.Add(ens) END
+				(* действие шага — постусловие для клиентов заглушки (выведено из тела; сам модуль его не проверяет — это его тело);
+					шаг над массивами — только machine-step *)
+				IF ~arr THEN
+					olds := A.NewList();
+					FOR k := 0 TO sysVars.len - 1 DO NEW(oe); oe.inner := A.NewIdent(sysVars.Get(k), pd.line, pd.col); A.SetPos(oe, pd.line, pd.col); olds.Add(oe) END;
+					ens := NIL;
+					FOR k := 0 TO sysVars.len - 1 DO
+						x := Eq(A.NewIdent(sysVars.Get(k), pd.line, pd.col), Subst(FoldConsts(m, vals.Get(k)(A.Expr)), sysVars, olds), pd.line, pd.col);
+						IF ens = NIL THEN ens := x ELSE ens := A.NewBinOp(ObvStr.New("&"), ens, x, pd.line, pd.col) END
+					END;
+					IF ens # NIL THEN r := Carry(pd.name, "ensures", pd.line); r.ann.Add(ClauseText("ensures", ens)); r.exprs.Add(ens) END
+				END
 			END
-		END
+		END;
+		tlaArrays := tla0
 	END CarrySteps;
 
 	PROCEDURE AddWord (l: A.Names; k: INTEGER; w: Str);
@@ -3863,11 +3935,20 @@ MODULE ObvFormal;
 	END Assigns;
 
 	PROCEDURE RefinesModule (m: A.Module);
-	(* 16.4 между модулями: Formal.RefinesModule("A") + Formal.AbsVar("v", e) — абстрактная машина — модуль 16.3 A (его заглушка
-		A.def в каталогах --stubs: (*@ machine-state/init/step *)); каждая экспортная процедура — шаг A на месте или разрешённый
-		шаг (охрана и действие над значениями абстракции на входе); тело модуля — начальное состояние A *)
-		VAR d, n, i, j, k, st, line: INTEGER; dir, text, w, name: Str; raw: ObvBuf.Buffer; b: ObvStr.Builder; found: BOOLEAN;
-			avars, steps: A.Names; oldv, newv, vals: A.List; r, conj, g: A.Expr; c: Ctx; pd: A.ProcDecl; initT: Str;
+	(* 16.4 между модулями: Formal.RefinesModule("A"[, "P1 P2"]) + Formal.AbsVar("v", e) — абстрактная машина — модуль 16.3 A (его
+		заглушка A.def в каталогах --stubs: (*@ machine-state/init/inv/step *)); каждая экспортная процедура (или только P1, P2) — шаг A
+		на месте или разрешённый шаг (охрана и действие над значениями абстракции на входе): шаги без параметров — всегда, шаг с
+		параметрами — со свидетелями Formal.RefinesStep("P", e1, ...) процедуры. Массив a[n] машины — n переменных a[0]..a[n-1]
+		(Formal.AbsVar("a[k]", e) или Formal.AbsVar("a", arr) — a[k] = arr[k]); индекс-выражение — цепочка ITE по элементам.
+		Formal.AbsHidden("h") — переменная A без образа в коде (история спецификации): её старое значение — любое (FORALL),
+		новое не сравнивается (прямая симуляция с отношением, не функцией). Допущения: SystemInv A на входе (доказан в A:
+		абстракция достижимого состояния кода — достижимое состояние A) и Formal.RefinesIf(c) процедуры. Тело модуля — начальное
+		состояние A (не при списке процедур). Formal.RefinesPremise(c) — обязательство "machine: refines premise of P":
+		SystemInv A и RefinesIf влекут c (отдельная процедура P_premise с параметрами P) *)
+		VAR d, n, i, j, k, st, line, col, ne: INTEGER; dir, text, w, name, hdr: Str; raw: ObvBuf.Buffer; b: ObvStr.Builder; found, cur: BOOLEAN;
+			avars, steps, hidN, ename: A.Names; alen, efirst: POINTER TO ARRAY OF INTEGER; eOld, eNew: A.List;
+			stName: A.Names; stPar, stG, stV: A.List; vals: A.List; r, conj, g, inv, hyp, body, stut, base: A.Expr; c: Ctx; pd, pp: A.ProcDecl;
+			initT, invT: Str; pars: A.Names; args: A.List; pk: A.Assert; v: LONGINT; ix: A.Index;
 
 		PROCEDURE At (p: INTEGER; IN pat: ARRAY OF CHAR): BOOLEAN;
 			VAR q: INTEGER;
@@ -3878,12 +3959,137 @@ MODULE ObvFormal;
 
 		PROCEDURE And (a, z: A.Expr): A.Expr;
 		BEGIN
-			IF a = NIL THEN RETURN z END; RETURN A.NewBinOp(ObvStr.New("&"), a, z, refModLine, refModCol)
+			IF a = NIL THEN RETURN z END; IF z = NIL THEN RETURN a END; RETURN A.NewBinOp(ObvStr.New("&"), a, z, line, col)
 		END And;
 
+		PROCEDURE Callee (e: A.Expr): Str;
+		BEGIN
+			IF (e IS A.CallExpr) & (e(A.CallExpr).callee IS A.Ident) THEN RETURN e(A.CallExpr).callee(A.Ident).name END;
+			RETURN NIL
+		END Callee;
+
+		PROCEDURE ArrVar (e: A.Expr): INTEGER;
+		(* индекс массива машины, если e — его имя; иначе -1 *)
+			VAR k: INTEGER;
+		BEGIN
+			IF e IS A.Ident THEN k := avars.Index(e(A.Ident).name^); IF (k >= 0) & (alen[k] > 0) THEN RETURN k END END;
+			RETURN -1
+		END ArrVar;
+
+		PROCEDURE Len (e: A.Expr): INTEGER;
+		(* длина значения-массива (имя, EXCEPT, ITE, ARR); 0 — не массив *)
+			VAR f: Str; k: INTEGER;
+		BEGIN
+			k := ArrVar(e); IF k >= 0 THEN RETURN alen[k] END;
+			f := Callee(e);
+			IF f = NIL THEN RETURN 0 END;
+			IF (f^ = "EXCEPT") & (e(A.CallExpr).args.len = 3) THEN RETURN Len(e(A.CallExpr).args.Get(0)(A.Expr)) END;
+			IF (f^ = "ITE") & (e(A.CallExpr).args.len = 3) THEN RETURN Len(e(A.CallExpr).args.Get(1)(A.Expr)) END;
+			IF (f^ = "ARR") & (e(A.CallExpr).args.len = 1) & ConstVal(m, e(A.CallExpr).args.Get(0)(A.Expr), v, 0) THEN RETURN SHORT(v) END;
+			RETURN 0
+		END Len;
+
+		PROCEDURE ^ Ex (e: A.Expr): A.Expr;
+
+		PROCEDURE Cell (k: INTEGER): A.Expr;
+		(* элемент k машины: старое значение (значение кода на входе; скрытое — связанная переменная) или текущее (cur) *)
+		BEGIN
+			IF cur & (eNew.Get(k) # NIL) THEN RETURN eNew.Get(k)(A.Expr) END;
+			RETURN eOld.Get(k)(A.Expr)
+		END Cell;
+
+		PROCEDURE Elem (a: A.Expr; c: INTEGER): A.Expr;
+		(* элемент c значения-массива a *)
+			VAR f: Str; k: INTEGER; ce: A.CallExpr; ix: A.Expr;
+		BEGIN
+			k := ArrVar(a);
+			IF k >= 0 THEN IF (c >= 0) & (c < alen[k]) THEN RETURN Cell(efirst[k] + c) END; RETURN IntL(0, line, col) END;
+			f := Callee(a); ce := a(A.CallExpr);
+			IF f^ = "EXCEPT" THEN
+				ix := Ex(ce.args.Get(1)(A.Expr));
+				IF ConstVal(m, ix, v, 0) THEN
+					IF v = c THEN RETURN Ex(ce.args.Get(2)(A.Expr)) END; RETURN Elem(ce.args.Get(0)(A.Expr), c)
+				END;
+				RETURN ITE(Eq(ix, IntL(c, line, col), line, col), Ex(ce.args.Get(2)(A.Expr)), Elem(ce.args.Get(0)(A.Expr), c))
+			ELSIF f^ = "ITE" THEN
+				RETURN ITE(Ex(ce.args.Get(0)(A.Expr)), Elem(ce.args.Get(1)(A.Expr), c), Elem(ce.args.Get(2)(A.Expr), c))
+			END;
+			RETURN IntL(0, line, col)	(* ARR(n): элемент не задан (машина задаёт все) *)
+		END Elem;
+
+		PROCEDURE ArrAt (a, ix: A.Expr): A.Expr;
+			VAR r: A.Expr; c, len: INTEGER;
+		BEGIN
+			len := Len(a);
+			IF ConstVal(m, ix, v, 0) THEN RETURN Elem(a, SHORT(v)) END;
+			r := Elem(a, len - 1);
+			FOR c := len - 2 TO 0 BY -1 DO r := ITE(Eq(ix, IntL(c, line, col), line, col), Elem(a, c), r) END;
+			RETURN r
+		END ArrAt;
+
+		PROCEDURE Ex (e: A.Expr): A.Expr;
+		(* выражение машины -> выражение кода (переменные машины — образы абстракции) *)
+			VAR k, i: INTEGER; ce: A.CallExpr; al: A.List;
+		BEGIN
+			IF e = NIL THEN RETURN NIL END;
+			WITH e: A.Ident DO
+				k := avars.Index(e.name^);
+				IF (k >= 0) & (alen[k] = 0) THEN RETURN Cell(efirst[k]) END;
+				RETURN e
+			| e: A.Index DO
+				IF Len(e.base) > 0 THEN RETURN ArrAt(e.base, Ex(e.index)) END;
+				Fail("Formal.RefinesModule: an index of something other than an array of the machine in the stub", line, col); RETURN e
+			| e: A.BinOp DO RETURN A.NewBinOp(e.op, Ex(e.left), Ex(e.right), e.line, e.col)
+			| e: A.UnOp DO RETURN A.NewUnOp(e.op, Ex(e.operand), e.line, e.col)
+			| e: A.CallExpr DO
+				al := A.NewList(); FOR i := 0 TO e.args.len - 1 DO al.Add(Ex(e.args.Get(i)(A.Expr))) END;
+				NEW(ce); ce^ := e^; ce.args := al; RETURN ce
+			ELSE RETURN e
+			END
+		END Ex;
+
+		PROCEDURE StepConj (s: INTEGER; wargs: A.List): A.Expr;
+		(* охрана и действие шага s над образами; wargs — свидетели параметров (выражения кода на входе) *)
+			VAR k, c, e0: INTEGER; nn: A.Names; nv, fv: A.List; conj, val: A.Expr; prs: A.Names;
+		BEGIN
+			prs := stPar.Get(s)(A.Names); nn := A.NewNames(); nv := A.NewList(); fv := A.NewList();
+			FOR k := 0 TO prs.len - 1 DO
+				nn.Add(prs.Get(k)); nv.Add(A.NewIdent(NewNameS("fsp"), line, col)); fv.Add(OldOf(wargs.Get(k + 1)(A.Expr), line, col))
+			END;
+			conj := Ex(Subst(stG.Get(s)(A.Expr), nn, nv));
+			FOR k := 0 TO avars.len - 1 DO
+				val := Subst(stV.Get(s)(A.List).Get(k)(A.Expr), nn, nv);
+				IF alen[k] = 0 THEN
+					IF eNew.Get(efirst[k]) # NIL THEN conj := And(conj, Eq(eNew.Get(efirst[k])(A.Expr), Ex(val), line, col)) END
+				ELSE
+					FOR c := 0 TO alen[k] - 1 DO
+						e0 := efirst[k] + c;
+						IF eNew.Get(e0) # NIL THEN conj := And(conj, Eq(eNew.Get(e0)(A.Expr), Elem(val, c), line, col)) END
+					END
+				END
+			END;
+			FOR k := 0 TO nv.len - 1 DO nn.Set(k, nv.Get(k)(A.Ident).name) END;
+			RETURN Subst(conj, nn, fv)
+		END StepConj;
+
+		PROCEDURE Hidden (e: A.Expr): A.Expr;
+		(* FORALL скрытые: e *)
+			VAR q: A.QuantExpr;
+		BEGIN
+			IF hidN.len = 0 THEN RETURN e END;
+			NEW(q); q.kind := ObvStr.New("forall"); q.vars := hidN; A.SetPos(q, line, col); q.domain := BoolL(TRUE, line, col); q.body := e;
+			RETURN q
+		END Hidden;
+
+		PROCEDURE ProcExpr (l: A.Names; el: A.List; p: Str): A.Expr;
+			VAR k: INTEGER;
+		BEGIN
+			k := l.Index(p^); IF k >= 0 THEN RETURN el.Get(k)(A.Expr) END; RETURN NIL
+		END ProcExpr;
+
 	BEGIN
-		line := refModLine;
-		IF specExpr = NIL THEN Fail("Formal.RefinesModule: no expression parser", line, refModCol); RETURN END;
+		line := refModLine; col := refModCol; cur := FALSE;
+		IF specExpr = NIL THEN Fail("Formal.RefinesModule: no expression parser", line, col); RETURN END;
 		found := FALSE; d := 0; text := NIL;
 		WHILE ~found & (stubDirs # NIL) & (d < stubDirs.len) DO
 			dir := stubDirs.Get(d); n := ObvStr.Len(dir^);
@@ -3892,59 +4098,152 @@ MODULE ObvFormal;
 			IF ObvJsonIo.ReadFile(b.Done()^, raw) THEN found := TRUE; text := ObvStr.Decode(raw, TRUE) END;
 			INC(d)
 		END;
-		IF ~found THEN FailN("Formal.RefinesModule: no stub ", refMod, ".def of the abstract machine in the --stubs directories", line, refModCol); RETURN END;
-		avars := A.NewNames(); initT := NIL; steps := A.NewNames(); n := ObvStr.Len(text^); i := 0;
+		IF ~found THEN FailN("Formal.RefinesModule: no stub ", refMod, ".def of the abstract machine in the --stubs directories", line, col); RETURN END;
+		avars := A.NewNames(); initT := NIL; invT := NIL; steps := A.NewNames(); n := ObvStr.Len(text^); i := 0; ename := A.NewNames();
+		NEW(alen, 256); NEW(efirst, 256); ne := 0;
 		WHILE i < n DO
 			IF At(i, "(*@") THEN
 				j := i + 3; WHILE (j < n) & ~At(j, "*)") DO INC(j) END;
 				k := i + 3; WHILE (k < j) & ObvStr.IsSpace(text[k]) DO INC(k) END;
 				IF At(k, "machine-state:") THEN
 					w := ObvStr.Sub(text^, k + 14, j - k - 14); st := 0; name := Tok(w, st);
-					WHILE name # NIL DO avars.Add(name); name := Tok(w, st) END
+					WHILE (name # NIL) & (avars.len < 256) DO
+						avars.Add(name); alen[avars.len - 1] := 0; efirst[avars.len - 1] := ne;
+						d := st; hdr := Tok(w, d);
+						IF (hdr # NIL) & (hdr^ = "[") THEN
+							hdr := Tok(w, d); alen[avars.len - 1] := 0;
+							IF hdr # NIL THEN FOR st := 0 TO ObvStr.Len(hdr^) - 1 DO alen[avars.len - 1] := alen[avars.len - 1] * 10 + ORD(hdr[st]) - ORD("0") END END;
+							hdr := Tok(w, d); st := d;
+							FOR k := 0 TO alen[avars.len - 1] - 1 DO
+								b := ObvStr.NewBuilder(); b.AddStr(name); b.Char("["); b.Int(k); b.Char("]"); ename.Add(b.Done()); INC(ne)
+							END
+						ELSE ename.Add(name); INC(ne)
+						END;
+						name := Tok(w, st)
+					END
 				ELSIF At(k, "machine-init:") THEN initT := ObvStr.Sub(text^, k + 13, j - k - 13)
+				ELSIF At(k, "machine-inv:") THEN invT := ObvStr.Sub(text^, k + 12, j - k - 12)
 				ELSIF At(k, "machine-step:") THEN steps.Add(ObvStr.Sub(text^, k + 13, j - k - 13))
 				END;
 				i := j + 2
 			ELSE INC(i)
 			END
 		END;
-		IF avars.len = 0 THEN FailN("Formal.RefinesModule: ", refMod, ".def has no (*@ machine-state *) (not a Formal.SystemState module)", line, refModCol); RETURN END;
-		oldv := A.NewList(); newv := A.NewList();
+		IF avars.len = 0 THEN FailN("Formal.RefinesModule: ", refMod, ".def has no (*@ machine-state *) (not a Formal.SystemState module)", line, col); RETURN END;
+		(* образы элементов: AbsVar("a[k]") / AbsVar("a") / AbsHidden *)
+		eOld := A.NewList(); eNew := A.NewList(); hidN := A.NewNames();
 		FOR k := 0 TO avars.len - 1 DO
-			j := absN.Index(avars.Get(k)^);
-			IF j < 0 THEN FailN("Formal.RefinesModule: no Formal.AbsVar for the abstract variable ", avars.Get(k), "", line, refModCol); RETURN END;
-			newv.Add(absE.Get(j)); oldv.Add(OldOf(absE.Get(j)(A.Expr), line, refModCol))
+			FOR st := 0 TO MAX(alen[k], 1) - 1 DO
+				j := absN.Index(ename.Get(efirst[k] + st)^);
+				IF absHid.Index(avars.Get(k)^) >= 0 THEN
+					IF (j >= 0) OR (absN.Index(avars.Get(k)^) >= 0) THEN FailN("Formal.AbsHidden: ", avars.Get(k), " also has a Formal.AbsVar", line, col); RETURN END;
+					name := NewNameS("fhid"); hidN.Add(name); eOld.Add(A.NewIdent(name, line, col)); eNew.Add(NIL)
+				ELSIF j >= 0 THEN eNew.Add(absE.Get(j)); eOld.Add(OldOf(absE.Get(j)(A.Expr), line, col))
+				ELSIF (alen[k] > 0) & (absN.Index(avars.Get(k)^) >= 0) THEN
+					NEW(ix); ix.base := absE.Get(absN.Index(avars.Get(k)^))(A.Expr); ix.index := IntL(st, line, col); A.SetPos(ix, line, col); g := ix;
+					eNew.Add(g); eOld.Add(OldOf(g, line, col))
+				ELSE FailN("Formal.RefinesModule: no Formal.AbsVar (or Formal.AbsHidden) for the abstract variable ", ename.Get(efirst[k] + st), "", line, col); RETURN
+				END
+			END
 		END;
 		FOR k := 0 TO absN.len - 1 DO
-			IF avars.Index(absN.Get(k)^) < 0 THEN FailN("Formal.AbsVar: ", absN.Get(k), " is not a system state variable of the abstract machine", line, refModCol); RETURN END
+			IF (avars.Index(absN.Get(k)^) < 0) & (ename.Index(absN.Get(k)^) < 0) THEN FailN("Formal.AbsVar: ", absN.Get(k), " is not a system state variable of the abstract machine", line, col); RETURN END
 		END;
-		r := NIL; FOR k := 0 TO avars.len - 1 DO r := And(r, Eq(newv.Get(k)(A.Expr), oldv.Get(k)(A.Expr), line, refModCol)) END;
+		FOR k := 0 TO absHid.len - 1 DO
+			IF avars.Index(absHid.Get(k)^) < 0 THEN FailN("Formal.AbsHidden: ", absHid.Get(k), " is not a system state variable of the abstract machine", line, col); RETURN END
+		END;
+		(* шаги: "P(p1, p2) | охрана | v := e; ..." *)
+		stName := A.NewNames(); stPar := A.NewList(); stG := A.NewList(); stV := A.NewList();
 		FOR i := 0 TO steps.len - 1 DO
 			w := steps.Get(i);
 			j := 0; WHILE (w[j] # 0X) & (w[j] # "|") DO INC(j) END; k := j + 1; WHILE (w[k] # 0X) & (w[k] # "|") DO INC(k) END;
-			IF (w[j] = 0X) OR (w[k] = 0X) THEN FailN("Formal.RefinesModule: malformed (*@ machine-step *) in ", refMod, ".def", line, refModCol); RETURN END;
-			g := specExpr(ObvStr.Sub(w^, j + 1, k - j - 1), line);
-			vals := A.NewList(); FOR st := 0 TO avars.len - 1 DO vals.Add(A.NewIdent(avars.Get(st), line, refModCol)) END;
-			IF (g = NIL) OR ~Assigns(ObvStr.Sub(w^, k + 1, ObvStr.Len(w^) - k - 1), avars, vals, line) THEN
-				FailN("Formal.RefinesModule: cannot read a (*@ machine-step *) of ", refMod, ".def", line, refModCol); RETURN
+			IF (w[j] = 0X) OR (w[k] = 0X) THEN FailN("Formal.RefinesModule: malformed (*@ machine-step *) in ", refMod, ".def", line, col); RETURN END;
+			hdr := ObvStr.Sub(w^, 0, j); st := 0; name := Tok(hdr, st); pars := A.NewNames();
+			IF name = NIL THEN FailN("Formal.RefinesModule: malformed (*@ machine-step *) in ", refMod, ".def", line, col); RETURN END;
+			d := st; w := Tok(hdr, d);
+			IF (w # NIL) & (w^ = "(") THEN
+				w := Tok(hdr, d); WHILE (w # NIL) & (w^ # ")") DO pars.Add(w); w := Tok(hdr, d) END
 			END;
-			conj := Subst(g, avars, oldv);
-			FOR st := 0 TO avars.len - 1 DO conj := And(conj, Eq(newv.Get(st)(A.Expr), Subst(vals.Get(st)(A.Expr), avars, oldv), line, refModCol)) END;
-			r := Or(r, conj, line, refModCol)
+			w := steps.Get(i);
+			g := specExpr(ObvStr.Sub(w^, j + 1, k - j - 1), line);
+			vals := A.NewList(); FOR st := 0 TO avars.len - 1 DO vals.Add(A.NewIdent(avars.Get(st), line, col)) END;
+			IF (g = NIL) OR ~Assigns(ObvStr.Sub(w^, k + 1, ObvStr.Len(w^) - k - 1), avars, vals, line) THEN
+				FailN("Formal.RefinesModule: cannot read a (*@ machine-step *) of ", refMod, ".def", line, col); RETURN
+			END;
+			stName.Add(name); stPar.Add(pars); stG.Add(g); stV.Add(vals)
+		END;
+		inv := NIL;
+		IF invT # NIL THEN
+			g := specExpr(invT, line); IF g = NIL THEN FailN("Formal.RefinesModule: cannot read (*@ machine-inv *) of ", refMod, ".def", line, col); RETURN END;
+			inv := Ex(g); IF err # NIL THEN RETURN END
+		END;
+		(* заикание: образы не меняются; шаги без параметров — всегда *)
+		stut := NIL; FOR k := 0 TO ename.len - 1 DO IF eNew.Get(k) # NIL THEN stut := And(stut, Eq(eNew.Get(k)(A.Expr), eOld.Get(k)(A.Expr), line, col)) END END;
+		IF stut = NIL THEN stut := BoolL(TRUE, line, col) END;
+		base := stut; args := A.NewList(); args.Add(NIL);
+		FOR i := 0 TO stName.len - 1 DO IF stPar.Get(i)(A.Names).len = 0 THEN base := Or(base, StepConj(i, args), line, col) END END;
+		IF err # NIL THEN RETURN END;
+		FOR k := 0 TO rsProc.len - 1 DO
+			IF FindProc(m, rsProc.Get(k)) = NIL THEN RETURN END;
+			i := stName.Index(rsStep.Get(k)^);
+			IF i < 0 THEN FailN("Formal.RefinesStep: no step ", rsStep.Get(k), " in the abstract machine", line, col); RETURN END;
+			IF stPar.Get(i)(A.Names).len # rsArgs.Get(k)(A.List).len - 1 THEN FailN("Formal.RefinesStep: wrong number of arguments of the step ", rsStep.Get(k), "", line, col); RETURN END
 		END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
-			IF pd.exported THEN
-				c := NewCtx(pd); ContractClause(c, "ensures", StepMark(r), TRUE, line); IF err # NIL THEN RETURN END;
+			IF pd.exported & ((refProcs = NIL) OR (refProcs.Index(pd.name^) >= 0)) THEN
+				r := base;
+				FOR k := 0 TO rsProc.len - 1 DO
+					IF rsProc.Get(k)^ = pd.name^ THEN r := Or(r, StepConj(stName.Index(rsStep.Get(k)^), rsArgs.Get(k)(A.List)), line, col) END
+				END;
+				hyp := inv; g := ProcExpr(riProc, riE, pd.name);
+				IF g # NIL THEN args := A.NewList(); args.Add(g); hyp := And(hyp, NewCall(QName("OldBool")^, args, line, col)) END;
+				IF hyp # NIL THEN body := A.NewBinOp(ObvStr.New("->"), hyp, r, line, col) ELSE body := r END;
+				c := NewCtx(pd); ContractClause(c, "ensures", StepMark(Hidden(body)), TRUE, line); IF err # NIL THEN RETURN END;
 				CarryParams(pd)
 			END
 		END;
-		IF initT # NIL THEN
+		IF refProcs # NIL THEN
+			FOR k := 0 TO refProcs.len - 1 DO
+				pd := FindProc(m, refProcs.Get(k));
+				IF (pd = NIL) OR ~pd.exported THEN FailN("Formal.RefinesModule: no exported procedure ", refProcs.Get(k), " in this module", line, col); RETURN END
+			END
+		END;
+		(* RefinesPremise: процедура P_premise с параметрами P, тело — призрачная проверка FORALL скрытые: inv & RefinesIf -> c (inv над текущими образами) *)
+		cur := TRUE;
+		IF invT # NIL THEN inv := Ex(specExpr(invT, line)) END;
+		FOR k := 0 TO rpProc.len - 1 DO
+			pd := FindProc(m, rpProc.Get(k));
+			IF pd # NIL THEN
+				hyp := inv; g := ProcExpr(riProc, riE, pd.name); hyp := And(hyp, g);
+				IF hyp # NIL THEN body := A.NewBinOp(ObvStr.New("->"), hyp, rpE.Get(k)(A.Expr), line, col) ELSE body := rpE.Get(k)(A.Expr) END;
+				NEW(pp); A.SetPos(pp, pd.line, pd.col);
+				b := ObvStr.NewBuilder(); b.AddStr(pd.name); b.Add("_premise"); pp.name := b.Done();
+				pp.params := pd.params; pp.vars := pd.vars; pp.consts := A.NewList(); pp.types := A.NewList(); pp.body := A.NewList();
+				pp.annotations := A.NewList(); pp.nested := A.NewList(); pp.exported := FALSE;
+				c := NewCtx(pp); g := Clause(c, Hidden(body), FALSE, FALSE); IF err # NIL THEN RETURN END;
+				NEW(pk); pk.cond := g; pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, pd.line, pd.col);
+				b := ObvStr.NewBuilder(); b.Add("machine: refines premise of "); b.AddStr(pd.name); pk.tag := b.Done();
+				pp.body.Add(pk); m.procs.Add(pp)
+			END
+		END;
+		cur := FALSE;
+		IF (initT # NIL) & (refProcs = NIL) THEN
 			vals := A.NewList(); FOR st := 0 TO avars.len - 1 DO vals.Add(NIL) END;
-			IF ~Assigns(initT, avars, vals, line) THEN FailN("Formal.RefinesModule: cannot read (*@ machine-init *) of ", refMod, ".def", line, refModCol); RETURN END;
+			IF ~Assigns(initT, avars, vals, line) THEN FailN("Formal.RefinesModule: cannot read (*@ machine-init *) of ", refMod, ".def", line, col); RETURN END;
 			conj := NIL;
-			FOR st := 0 TO avars.len - 1 DO IF vals.Get(st) # NIL THEN conj := And(conj, Eq(newv.Get(st)(A.Expr), vals.Get(st)(A.Expr), line, refModCol)) END END;
-			IF conj # NIL THEN InitCheck(m, conj, line, refModCol) END
+			FOR st := 0 TO avars.len - 1 DO
+				IF vals.Get(st) # NIL THEN
+					IF alen[st] = 0 THEN
+						IF eNew.Get(efirst[st]) # NIL THEN conj := And(conj, Eq(eNew.Get(efirst[st])(A.Expr), vals.Get(st)(A.Expr), line, col)) END
+					ELSE
+						FOR k := 0 TO alen[st] - 1 DO
+							IF eNew.Get(efirst[st] + k) # NIL THEN conj := And(conj, Eq(eNew.Get(efirst[st] + k)(A.Expr), Elem(vals.Get(st)(A.Expr), k), line, col)) END
+						END
+					END
+				END
+			END;
+			IF conj # NIL THEN InitCheck(m, conj, line, col) END
 		END
 	END RefinesModule;
 
@@ -4197,7 +4496,7 @@ MODULE ObvFormal;
 		FOR j := 0 TO body.len - 1 DO
 			x := body.Get(j);
 			IF CallOf(x, callee, args) & (IsF(callee, "States") OR IsF(callee, "Transition") OR IsF(callee, "SystemState")
-				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar")
+				OR IsF(callee, "Refines") OR IsF(callee, "RefinesInit") OR IsF(callee, "RefinesModule") OR IsF(callee, "AbsVar") OR IsF(callee, "AbsHidden")
 				OR IsF(callee, "StateField") OR IsF(callee, "Tells") OR IsF(callee, "Protocol")
 				OR IsF(callee, "Eventually") OR IsF(callee, "Progress") OR IsF(callee, "Fair")) THEN
 				MachinePolicy(m, callee, args, x(A.Node).line, x(A.Node).col); IF err # NIL THEN RETURN END

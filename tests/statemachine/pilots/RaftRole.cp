@@ -9,11 +9,14 @@ MODULE RaftRole;
 	Inv: лидер и кандидат голосовали за себя, лидер знает себя лидером, applied <= commit <= last — requires/ensures
 	входов (Tick, Step-обработчики, Advance). Локально commit <= last в HandleAppend не сохраняется (Truncate(i - 1) при
 	конфликте записи i <= commit); это исключает свойство кластера: письмо лидера срока узла не расходится с журналом
-	узла до commit — требование HandleAppend. Оно не допущение: шаг RaftCluster.Append — этот же код (StepHigher +
-	HandleAppend) на массивах модели кластера — доказывает его из SystemInv (ASSERT перед кодом), уточняет Replicate
-	(ASSERT после) и сохраняет SystemInv. Доверенным остаётся только перенос кода: узел здесь (Node в куче, maxLog,
-	любое число узлов) и узел в RaftCluster (массивы, N = 3, L = 2) — текстовая копия, не F.RefinesModule
-	(docs/discussion/state-machines.md, 7). С требованием доказано всё. *)
+	узла до commit — требование HandleAppend. Уточнение модели кластера машинно (16.4, state-machines.md 6.4 и 7):
+	Formal.RefinesModule("RaftCluster", "HandleAppend") против заглушки модели — абстракция cl[0..2] (вид кластера, код
+	его не пишет) в массивы модели (N = 3, termOf[0..2]: L = 2), история модели — Formal.AbsHidden; при письме лидера
+	(Formal.RefinesIf: текущее состояние лидера from, весь его хвост одного срока eterm, хвост узла не длиннее)
+	HandleAppend — шаг Replicate(from, id), StepDown(from, id) или на месте, а требование HandleAppend следует из
+	SystemInv модели (Formal.RefinesPremise — обязательство). Доверенным остаются: остальные операции узла не
+	проверены на уточнение (допущение «состояние кода — достижимое состояние модели»), атомарность письма и границы
+	модели. Для доказательства добавлены только спецификации (инварианты цикла, рамка Truncate по объектам cl). *)
 
 	IMPORT F := Formal;
 
@@ -30,6 +33,9 @@ MODULE RaftRole;
 			elapsed, timeout: INTEGER;
 			preVote: BOOLEAN
 		END;
+
+	VAR
+		cl: ARRAY 3 OF Node;	(* вид кластера для абстракции (16.4): узлы 0..2 модели RaftCluster; код его не пишет *)
 
 	PROCEDURE SetTerm (nd: Node; term: INTEGER);
 	BEGIN
@@ -144,7 +150,10 @@ MODULE RaftRole;
 	PROCEDURE Truncate (nd: Node; last: INTEGER);
 	(* отбросить записи после last *)
 	BEGIN
-		IF F.check THEN F.Requires((nd # NIL) & (last >= 0)); F.Ensures(nd.last = last) END;
+		IF F.check THEN F.Requires((nd # NIL) & (last >= 0)); F.Modifies("nd^.last, nd^.stable"); F.Ensures(nd.last = last);
+			(* рамка по объектам для вида кластера (рамка modifies — по полю): у других узлов cl last не меняется *)
+			F.Ensures(((cl[0] = nd) OR (cl[0].last = F.OldInt(cl[0].last))) & ((cl[1] = nd) OR (cl[1].last = F.OldInt(cl[1].last)))
+				& ((cl[2] = nd) OR (cl[2].last = F.OldInt(cl[2].last)))) END;
 		nd.last := last;
 		IF nd.stable > last THEN nd.stable := last END
 	END Truncate;
@@ -162,7 +171,16 @@ MODULE RaftRole;
 			F.Requires(((nd.role # leader) OR (nd.leader = nd.id) & (nd.vote = nd.id)) & ((nd.role # candidate) OR (nd.vote = nd.id))
 				& (0 <= nd.applied) & (nd.applied <= nd.commit) & (nd.commit <= nd.last));
 			F.Ensures(((nd.role # leader) OR (nd.leader = nd.id) & (nd.vote = nd.id)) & ((nd.role # candidate) OR (nd.vote = nd.id))
-				& (0 <= nd.applied) & (nd.applied <= nd.commit) & (nd.commit <= nd.last))
+				& (0 <= nd.applied) & (nd.applied <= nd.commit) & (nd.commit <= nd.last));
+			(* уточнение RaftCluster (16.4): письмо — то, что шлёт лидер from узлу nd = cl[nd.id] в шаге модели (срок, prev/pterm,
+				весь хвост журнала лидера одного срока eterm, commit лидера), хвост узла не длиннее хвоста лидера *)
+			F.RefinesIf((nd # NIL) & (0 <= nd.id) & (nd.id < 3) & (0 <= from) & (from < 3) & (from # nd.id)
+				& (cl[0] # NIL) & (cl[1] # NIL) & (cl[2] # NIL) & (cl[0] # cl[1]) & (cl[0] # cl[2]) & (cl[1] # cl[2]) & (cl[nd.id] = nd)
+				& (cl[from].role = leader) & (term = cl[from].term) & (0 <= prev) & (prev <= cl[from].last) & (n = cl[from].last - prev)
+				& (pterm = cl[from].termOf[prev]) & (mcommit = cl[from].commit) & (nd.last <= cl[from].last)
+				& F.AllInt(j, F.Implies((prev < j) & (j <= prev + n), cl[from].termOf[j] = eterm)));
+			F.RefinesStep("Replicate", from, nd.id); F.RefinesStep("StepDown", from, nd.id);
+			F.RefinesPremise((term # nd.term) OR F.AllInt(j, F.Implies((prev < j) & (j <= prev + n) & (j <= nd.commit) & (j <= nd.last), nd.termOf[j] = eterm)))
 		END;
 		IF term = nd.term THEN
 			IF nd.role # follower THEN nd.role := follower END;
@@ -172,7 +190,16 @@ MODULE RaftRole;
 				WHILE k < n DO
 					IF F.check THEN F.Invariant((k >= 0) & (k <= n) & (nd.last >= prev + k) & ((nd.last <= last0) OR (nd.last <= prev + k))
 						& (nd.applied <= nd.commit) & (0 <= nd.applied) & (nd.role = follower) & (nd.commit <= nd.last)
-						& F.AllInt(j, F.Implies((prev + k < j) & (j <= prev + n) & (j <= nd.commit) & (j <= nd.last), nd.termOf[j] = eterm))); F.Decreases(n - k) END;
+						& F.AllInt(j, F.Implies((prev + k < j) & (j <= prev + n) & (j <= nd.commit) & (j <= nd.last), nd.termOf[j] = eterm)));
+						(* для уточнения: last — prev + k или прежний, записи prev+1..prev+k — eterm, остальные не тронуты *)
+						F.Invariant(((nd.last = prev + k) OR (nd.last = last0) & (last0 >= prev + k))
+							& F.AllInt(j, F.Implies((prev < j) & (j <= prev + k), nd.termOf[j] = eterm))
+							& F.AllInt(j, F.Implies((j <= prev) OR (j > prev + k), nd.termOf[j] = F.OldInt(nd.termOf[j])))
+							& (nd.term = F.OldInt(nd.term)) & (nd.commit = F.OldInt(nd.commit))
+							& ((cl[0] = nd) OR (cl[0].last = F.OldInt(cl[0].last)) & (cl[0].termOf[0] = F.OldInt(cl[0].termOf[0])) & (cl[0].termOf[1] = F.OldInt(cl[0].termOf[1])) & (cl[0].termOf[2] = F.OldInt(cl[0].termOf[2])))
+							& ((cl[1] = nd) OR (cl[1].last = F.OldInt(cl[1].last)) & (cl[1].termOf[0] = F.OldInt(cl[1].termOf[0])) & (cl[1].termOf[1] = F.OldInt(cl[1].termOf[1])) & (cl[1].termOf[2] = F.OldInt(cl[1].termOf[2])))
+							& ((cl[2] = nd) OR (cl[2].last = F.OldInt(cl[2].last)) & (cl[2].termOf[0] = F.OldInt(cl[2].termOf[0])) & (cl[2].termOf[1] = F.OldInt(cl[2].termOf[1])) & (cl[2].termOf[2] = F.OldInt(cl[2].termOf[2]))));
+						F.Decreases(n - k) END;
 					i := prev + 1 + k;
 					IF i <= nd.last THEN
 						IF nd.termOf[i] # eterm THEN Truncate(nd, i - 1); INC(nd.last); nd.termOf[i] := eterm END
@@ -205,6 +232,17 @@ BEGIN
 	IF F.check THEN
 		F.States("Role", "follower candidate leader preCandidate");
 		F.Transition("Role", "-> follower; follower -> preCandidate | candidate; preCandidate -> preCandidate | candidate | follower; candidate -> candidate | preCandidate | leader | follower; leader -> follower");
-		F.StateField("Role", "Node.role")
+		F.StateField("Role", "Node.role");
+		(* уточнение модели кластера (16.4): HandleAppend — шаг RaftCluster.Replicate или StepDown (или на месте); абстракция — узлы
+			cl[0..2] в массивы модели (N = 3, журнал 0..L = 2: termOf[0..2]); история модели — скрытые переменные *)
+		F.RefinesModule("RaftCluster", "HandleAppend");
+		F.AbsVar("term[0]", cl[0].term); F.AbsVar("term[1]", cl[1].term); F.AbsVar("term[2]", cl[2].term);
+		F.AbsVar("role[0]", cl[0].role); F.AbsVar("role[1]", cl[1].role); F.AbsVar("role[2]", cl[2].role);
+		F.AbsVar("last[0]", cl[0].last); F.AbsVar("last[1]", cl[1].last); F.AbsVar("last[2]", cl[2].last);
+		F.AbsVar("commit[0]", cl[0].commit); F.AbsVar("commit[1]", cl[1].commit); F.AbsVar("commit[2]", cl[2].commit);
+		F.AbsVar("lg[0]", cl[0].termOf[0]); F.AbsVar("lg[1]", cl[0].termOf[1]); F.AbsVar("lg[2]", cl[0].termOf[2]);
+		F.AbsVar("lg[3]", cl[1].termOf[0]); F.AbsVar("lg[4]", cl[1].termOf[1]); F.AbsVar("lg[5]", cl[1].termOf[2]);
+		F.AbsVar("lg[6]", cl[2].termOf[0]); F.AbsVar("lg[7]", cl[2].termOf[1]); F.AbsVar("lg[8]", cl[2].termOf[2]);
+		F.AbsHidden("cw vf ld tlast cm ack tlog")
 	END
 END RaftRole.

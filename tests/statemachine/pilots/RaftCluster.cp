@@ -3,7 +3,8 @@ MODULE RaftCluster;
 	журнал до L записей. Шаги — атомарные: тайм-аут (кандидат следующего срока), голос (RequestVote с ответом:
 	проверка срока, одного голоса в сроке и свежести журнала), победа (голос ещё одного узла — большинство из трёх),
 	запрос клиента (запись лидера), репликация (AppendEntries лидера: последователь принимает журнал лидера целиком
-	и поднимает commit), фиксация (лидер фиксирует запись своего срока, которая есть ещё у одного узла).
+	и поднимает commit), отказ письму лидера того же срока (StepDown: узел — последователь; код узла RaftRole.HandleAppend
+	уточняет Replicate/StepDown через Formal.RefinesModule против заглушки этой модели, 16.4), фиксация (лидер фиксирует запись своего срока, которая есть ещё у одного узла).
 	Призрачные переменные — история: vf (голос узла в сроке), ld (лидер срока), tlog/tlast (журнал лидера срока),
 	cm/ack (наибольшая фиксация лидера срока и узел, подтвердивший её), cw (срок фиксации, от которой commit узла).
 	Formal.SystemInv — индуктивный инвариант: Election Safety, Log Matching (через историю журналов) и Leader
@@ -67,49 +68,13 @@ MODULE RaftCluster;
 		IF commit[l] > commit[f] THEN commit[f] := commit[l]; cw[f] := cw[l] END
 	END Replicate;
 
-	PROCEDURE Append* (l, f, p: INTEGER);
-	(* Код узла вместо Replicate (16.4): RaftRole.StepHigher + RaftRole.HandleAppend узла f на письме лидера l (prev = p,
-		pterm = lg[l, p], записи p + 1..last[l] из журнала лидера, mcommit = commit[l]), перенесённые на массивы модели;
-		цикл по записям развёрнут (L = 2), Truncate не обнуляет хвост (как в коде). Охрана — проверка prev/pterm кода и
-		last[f] <= last[l] (письмо несёт весь хвост лидера). Доказано: (1) предусловие RaftRole.HandleAppend (AppendSafe
-		письма) следует из SystemInv — ASSERT в начале, не допущение; (2) результат — ровно шаг Replicate (уточнение:
-		ASSERT в конце); (3) SystemInv сохраняется (как у любого шага). *)
-		VAR n, k, i, e, mc, lg1, lg2, last1, c1: INTEGER;
+	PROCEDURE StepDown* (l, f: INTEGER);	(* AppendEntries лидера l узлу f того же срока, не прошедший проверку prev/pterm: f — последователь *)
 	BEGIN
 		IF F.check THEN F.Step;
-			F.Requires((0 <= l) & (l < N) & (0 <= f) & (f < N) & (l # f) & (role[l] = leader) & (term[f] <= term[l])
-				& (0 <= p) & (p <= last[l]) & (p <= last[f]) & (lg[f * L1 + p] = lg[l * L1 + p]) & (last[f] <= last[l]))
+			F.Requires((0 <= l) & (l < N) & (0 <= f) & (f < N) & (l # f) & (role[l] = leader) & (term[f] = term[l]))
 		END;
-		(* предусловие RaftRole.HandleAppend для этого письма: записи письма с индексом <= commit узла совпадают с журналом узла *)
-		ASSERT(~((p < 1) & (1 <= last[l]) & (1 <= commit[f]) & (1 <= last[f])) OR (lg[f * L1 + 1] = lg[l * L1 + 1]));
-		ASSERT(~((p < 2) & (2 <= last[l]) & (2 <= commit[f]) & (2 <= last[f])) OR (lg[f * L1 + 2] = lg[l * L1 + 2]));
-		(* что дал бы Replicate *)
-		lg1 := lg[l * L1 + 1]; lg2 := lg[l * L1 + 2]; last1 := last[l];
-		IF commit[l] > commit[f] THEN c1 := commit[l] ELSE c1 := commit[f] END;
-		n := last[l] - p; mc := commit[l];
-		term[f] := term[l]; role[f] := follower;	(* StepHigher / HandleAppend: последователь срока лидера *)
-		k := 0;
-		IF k < n THEN	(* тело цикла HandleAppend, k = 0 *)
-			i := p + 1 + k; e := lg[l * L1 + i];
-			IF i <= last[f] THEN
-				IF lg[f * L1 + i] # e THEN last[f] := i - 1; last[f] := last[f] + 1; lg[f * L1 + i] := e END
-			ELSE last[f] := last[f] + 1; lg[f * L1 + i] := e
-			END;
-			k := k + 1
-		END;
-		IF k < n THEN	(* k = 1 *)
-			i := p + 1 + k; e := lg[l * L1 + i];
-			IF i <= last[f] THEN
-				IF lg[f * L1 + i] # e THEN last[f] := i - 1; last[f] := last[f] + 1; lg[f * L1 + i] := e END
-			ELSE last[f] := last[f] + 1; lg[f * L1 + i] := e
-			END;
-			k := k + 1
-		END;
-		IF mc < p + n THEN i := mc ELSE i := p + n END;
-		IF i > commit[f] THEN commit[f] := i; cw[f] := cw[l] END;
-		(* уточнение: состояние после кода — состояние после Replicate(l, f) *)
-		ASSERT((lg[f * L1 + 1] = lg1) & (lg[f * L1 + 2] = lg2) & (last[f] = last1) & (commit[f] = c1))
-	END Append;
+		role[f] := follower
+	END StepDown;
 
 	PROCEDURE Commit* (l, k, f: INTEGER);	(* лидер l фиксирует запись k своего срока, она есть и у f *)
 	BEGIN

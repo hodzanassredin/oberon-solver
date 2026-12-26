@@ -1,0 +1,151 @@
+{
+ "file": "tests/statemachine/xmod/SmArrImplBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "SetX",
+   "status": "proved",
+   "line": 15,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetX",
+   "status": "proved",
+   "line": 12,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetX)"
+  },
+  {
+   "proc": "SetX",
+   "status": "failed",
+   "line": 39,
+   "col": 1,
+   "label": "machine: refines step SetX"
+  },
+  {
+   "proc": "SetWrong",
+   "status": "proved",
+   "line": 21,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetWrong",
+   "status": "proved",
+   "line": 18,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetWrong)"
+  },
+  {
+   "proc": "SetWrong",
+   "status": "failed",
+   "line": 39,
+   "col": 1,
+   "label": "machine: refines step SetWrong"
+  },
+  {
+   "proc": "ShiftLost",
+   "status": "proved",
+   "line": 27,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "ShiftLost",
+   "status": "proved",
+   "line": 24,
+   "col": 2,
+   "label": "global invariant #1 (exit of ShiftLost)"
+  },
+  {
+   "proc": "ShiftLost",
+   "status": "failed",
+   "line": 39,
+   "col": 1,
+   "label": "machine: refines step ShiftLost"
+  },
+  {
+   "proc": "PeekNeg",
+   "status": "proved",
+   "line": 33,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "PeekNeg",
+   "status": "proved",
+   "line": 33,
+   "col": 3,
+   "label": "global invariant #1 (exit of PeekNeg)"
+  },
+  {
+   "proc": "PeekNeg",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: refines step PeekNeg"
+  },
+  {
+   "proc": "PeekNeg_premise",
+   "status": "failed",
+   "line": 30,
+   "col": 2,
+   "label": "machine: refines premise of PeekNeg"
+  },
+  {
+   "proc": "PeekNeg_premise",
+   "status": "proved",
+   "line": 30,
+   "col": 2,
+   "label": "global invariant #1 (exit of PeekNeg_premise)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 43,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 43,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 40,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 40,
+   "col": 43,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "failed",
+   "line": 39,
+   "col": 3,
+   "label": "machine: refines init"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

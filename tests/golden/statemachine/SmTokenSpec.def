@@ -7,6 +7,7 @@ DEFINITION SmTokenSpec;
   (*@ exported invariant: ((((hasA + hasB) + netAB) + netBA) = 1) *)
   (*@ machine-state: hasA hasB netAB netBA *)
   (*@ machine-init: hasA := 1; hasB := 0; netAB := 0; netBA := 0 *)
+  (*@ machine-inv: (((((hasA >= 0) & (hasB >= 0)) & (netAB >= 0)) & (netBA >= 0)) & ((((hasA + hasB) + netAB) + netBA) = 1)) *)
   (*@ machine-step: SendA | (hasA = 1) | hasA := 0; netAB := (netAB + 1) *)
   (*@ machine-step: RecvB | (netAB > 0) | hasB := 1; netAB := (netAB - 1) *)
   (*@ machine-step: SendB | (hasB = 1) | hasB := 0; netBA := (netBA + 1) *)

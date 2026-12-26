@@ -868,11 +868,11 @@ for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProto
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
+smlabel() { grep -A3 '"status": "failed"' "$T/sm-$1.json" | grep -qF "\"label\": \"$2\"" || bad "state-machines: $1: no FAIL \"$2\""; }
 smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmToken.obn 1
 smfail SmQueueBad.cp 3; smfail SmQueue.obn 1; smfail SmDialogBad.cp 3; smfail SmDialog.obn 1
 smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2; smfail SmTellBad.cp 3; smfail SmProtocolBad.cp 5; smfail SmLiveBad.cp 2
 smlabel SmLiveBad.cp "machine: liveness progress of Grow"; smlabel SmLiveBad.cp "machine: liveness enabled after Pause"
-smlabel() { grep -A3 '"status": "failed"' "$T/sm-$1.json" | grep -qF "\"label\": \"$2\"" || bad "state-machines: $1: no FAIL \"$2\""; }
 smlabel SmTokenBad.cp "global invariant #1 (exit of Dup)"
 smlabel SmQueueBad.cp "machine: refines init"; smlabel SmQueueBad.cp "machine: refines step Clear"
 smlabel SmEdgeBad.cp "machine: edge Door (st)"
@@ -887,20 +887,23 @@ for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.Sys
 	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"
 done
-# между модулями: заглушки SmLib (машины Door/Chan, сторона Server, призрачные поля) и SmTokenSpec (машина-модуль 16.3)
+# между модулями: заглушки SmLib (машины Door/Chan, сторона Server, призрачные поля), SmTokenSpec (машина-модуль 16.3) и
+# SmArrSpec (массив и шаги с параметрами: machine-state a[3], EXCEPT, machine-inv; AbsHidden, RefinesStep/If/Premise)
 rm -rf "$T/sm-stubs"; mkdir -p "$T/sm-stubs"
-"$OBV" stubgen "$SM/xmod" "$T/sm-stubs" SmLib SmTokenSpec 2>/dev/null
-for d in SmLib SmTokenSpec; do
+"$OBV" stubgen "$SM/xmod" "$T/sm-stubs" SmLib SmTokenSpec SmArrSpec 2>/dev/null
+for d in SmLib SmTokenSpec SmArrSpec; do
 	cmp -s "$G/statemachine/$d.def" "$T/sm-stubs/$d.def" || bad "state-machines: stubgen $d.def differs"
 done
-for f in SmLib SmTokenSpec SmClient SmClientBad SmTokenImpl SmTokenImplBad SmTokenUse; do
+for f in SmLib SmTokenSpec SmClient SmClientBad SmTokenImpl SmTokenImplBad SmTokenUse SmArrSpec SmArrImpl SmArrImplBad; do
 	"$OBV" verify "$SM/xmod/$f.cp" --stubs "$T/sm-stubs" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify xmod/$f.cp differs"
 done
-for f in SmLib SmTokenSpec SmClient SmTokenImpl; do
+for f in SmLib SmTokenSpec SmClient SmTokenImpl SmArrSpec SmArrImpl; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: xmod/$f not fully proved"
 done
-smfail SmClientBad 3; smfail SmTokenImplBad 2; smfail SmTokenUse 1
+smfail SmClientBad 3; smfail SmTokenImplBad 2; smfail SmTokenUse 1; smfail SmArrImplBad 5
+smlabel SmArrImplBad "machine: refines step SetX"; smlabel SmArrImplBad "machine: refines step SetWrong"
+smlabel SmArrImplBad "machine: refines step ShiftLost"; smlabel SmArrImplBad "machine: refines premise of PeekNeg"; smlabel SmArrImplBad "machine: refines init"
 smlabel SmClientBad "precondition #2 of L.Open"
 smlabel SmClientBad "machine: dual L.Chan: Client receives Busy, L.Server does not send it"
 smlabel SmTokenImplBad "machine: refines step Back"; smlabel SmTokenImplBad "machine: refines init"
@@ -918,21 +921,23 @@ for x in tla cfg; do cmp -s "$G/statemachine/SmLive.cp.$x" "$T/sm-tla/SmLive.$x"
 "$OBV" extract-tla "$SM/SmQueue.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 [ $rc -eq 3 ] && grep -qF "no Formal.SystemState" "$T/sm-err.txt" || bad "state-machines: extract-tla SmQueue.cp not rejected (rc $rc)"
 # пилоты на копиях active_bb (state-machines.md, 7): ActorV — поколение номера запроса (1 FAIL); RaftCluster — модель
-# кластера Raft (Election Safety, Log Matching, Leader Completeness индуктивно), RaftCore — commit <= last по свойству
-# кластера (доказано); модель TLA+ кластера (массивы, шаги с параметрами) — сверка текста
+# кластера Raft (Election Safety, Log Matching, Leader Completeness индуктивно); RaftRole — роли и инвариант узла, а
+# HandleAppend уточняет RaftCluster.Replicate/StepDown через F.RefinesModule против заглушки модели (посылка — обязательство);
+# модель TLA+ кластера (массивы, шаги с параметрами) — сверка текста
+rm -rf "$T/sm-pstubs"; mkdir -p "$T/sm-pstubs"
+"$OBV" stubgen "$SM/pilots" "$T/sm-pstubs" RaftCluster 2>/dev/null
 for f in ActorVReq RaftRole RaftCluster; do
-	"$OBV" verify "$SM/pilots/$f.cp" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
+	"$OBV" verify "$SM/pilots/$f.cp" --stubs "$T/sm-pstubs" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify pilots/$f.cp differs"
 done
 smfail ActorVReq 1; smlabel ActorVReq "ASSERT"
 for f in RaftRole RaftCluster; do [ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: pilots/$f.cp not fully proved"; done
-# код узла в модели (RaftCluster.Append = RaftRole.StepHigher + HandleAppend, 16.4): без проверки prev/pterm кода
-# уточнение Replicate (ASSERT после кода) не доказывается; предусловие HandleAppend (ASSERT до кода) — по-прежнему из SystemInv
-mkdir -p "$T/sm-mut"; sed 's/ \& (lg\[f \* L1 + p\] = lg\[l \* L1 + p\]) \& (last\[f\] <= last\[l\]))/ \& (last[f] <= last[l]))/' "$SM/pilots/RaftCluster.cp" >"$T/sm-mut/RaftCluster.cp"
-cmp -s "$SM/pilots/RaftCluster.cp" "$T/sm-mut/RaftCluster.cp" && bad "state-machines: RaftCluster Append mutant not made"
-"$OBV" verify "$T/sm-mut/RaftCluster.cp" >"$T/sm-mutRaft.json" 2>/dev/null
-grep -A4 '"status": "failed"' "$T/sm-mutRaft.json" | grep -q '"label": "ASSERT"' || bad "state-machines: RaftCluster Append mutant: no FAIL ASSERT (refines Replicate)"
-grep -A1 '"status": "failed"' "$T/sm-mutRaft.json" | grep -q '"line": 8[45],' && bad "state-machines: RaftCluster Append mutant: HandleAppend precondition failed"
+grep -qF '"label": "machine: refines premise of HandleAppend"' "$T/sm-RaftRole.json" || bad "state-machines: RaftRole: no premise obligation"
+# мутант кода узла: без проверки pterm в HandleAppend — FAIL уточнения RaftCluster (дешёвый: модель не перепроверяется)
+mkdir -p "$T/sm-mut"; sed 's/IF (prev <= nd.last) \& (nd.termOf\[prev\] = pterm) THEN/IF prev <= nd.last THEN/' "$SM/pilots/RaftRole.cp" >"$T/sm-mut/RaftRole.cp"
+cmp -s "$SM/pilots/RaftRole.cp" "$T/sm-mut/RaftRole.cp" && bad "state-machines: RaftRole HandleAppend mutant not made"
+"$OBV" verify "$T/sm-mut/RaftRole.cp" --stubs "$T/sm-pstubs" >"$T/sm-mutRaft.json" 2>/dev/null
+grep -A4 '"status": "failed"' "$T/sm-mutRaft.json" | grep -q '"label": "machine: refines step HandleAppend"' || bad "state-machines: RaftRole HandleAppend mutant: no FAIL refines step"
 rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/pilots/RaftCluster.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla RaftCluster.cp rc"
 for x in tla cfg; do
 	cmp -s "$G/statemachine/RaftCluster.cp.$x" "$T/sm-tla/RaftCluster.$x" || bad "state-machines: extract-tla RaftCluster.cp: RaftCluster.$x differs"

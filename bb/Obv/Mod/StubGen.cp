@@ -955,7 +955,7 @@ MODULE ObvStubGen;
 			r := fcar.Get(i)(F.Carried);
 			IF Is(r.kw, "linear") OR Is(r.kw, "owner") THEN
 				o.Add("  (*@ ownership: "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
-			ELSIF Is(r.kw, "machine") OR Is(r.kw, "machine-side") OR Is(r.kw, "machine-step") OR Is(r.kw, "machine-init")
+			ELSIF Is(r.kw, "machine") OR Is(r.kw, "machine-side") OR Is(r.kw, "machine-step") OR Is(r.kw, "machine-init") OR Is(r.kw, "machine-inv")
 				OR Is(r.kw, "machine-state") THEN	(* машина состояний (TASK.md 16, state-machines.md): ObvFormal клиента — ScanPolicy *)
 				o.Add("  (*@ "); o.AddStr(r.kw); o.Add(": "); o.AddStr(r.ann.Get(0)(A.Annotation).content); Line(o, " *)")
 			ELSIF Is(r.kw, "range") THEN	(* диапазон типа (Formal.Range, TASK.md 13.11): ObvFormal клиента — ScanPolicy *)

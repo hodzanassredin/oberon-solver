@@ -1,0 +1,20 @@
+DEFINITION SmArrSpec;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb SmArrSpec.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (n >= 0) *)
+  (*@ machine-state: a[3] n *)
+  (*@ machine-init: a := EXCEPT(EXCEPT(EXCEPT(ARR(3), 0, 0), 1, 0), 2, 0); n := 0 *)
+  (*@ machine-inv: ((((a[0] >= 0) & (a[1] >= 0)) & (a[2] >= 0)) & (n >= 0)) *)
+  (*@ machine-step: Put(i, v) | (((0 <= i) & (i < 3)) & (v >= 0)) | a := EXCEPT(a, i, v); n := (n + 1) *)
+  (*@ machine-step: Move(i, j) | (((((0 <= i) & (i < 3)) & (0 <= j)) & (j < 3)) & (i # j)) | a := EXCEPT(EXCEPT(a, j, a[i]), i, 0); n := (n + 1) *)
+  CONST
+    K = 3;
+  VAR
+    a: ARRAY K OF INTEGER;
+    n: INTEGER;
+  PROCEDURE Put ( i , v : INTEGER );
+    (* SmArrSpec.cp:15: Formal.Requires *)
+    (*@ requires: (((0 <= i) & (i < K)) & (v >= 0)) *)
+  PROCEDURE Move ( i , j : INTEGER );
+    (* SmArrSpec.cp:21: Formal.Requires *)
+    (*@ requires: (((((0 <= i) & (i < K)) & (0 <= j)) & (j < K)) & (i # j)) *)
+END SmArrSpec.

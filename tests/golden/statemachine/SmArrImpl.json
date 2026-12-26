@@ -1,0 +1,137 @@
+{
+ "file": "tests/statemachine/xmod/SmArrImpl.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "SetX",
+   "status": "proved",
+   "line": 16,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetX",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of SetX)"
+  },
+  {
+   "proc": "SetX",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: refines step SetX"
+  },
+  {
+   "proc": "ShiftY",
+   "status": "proved",
+   "line": 22,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "ShiftY",
+   "status": "proved",
+   "line": 22,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "ShiftY",
+   "status": "proved",
+   "line": 19,
+   "col": 2,
+   "label": "global invariant #1 (exit of ShiftY)"
+  },
+  {
+   "proc": "ShiftY",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: refines step ShiftY"
+  },
+  {
+   "proc": "Peek",
+   "status": "proved",
+   "line": 28,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Peek",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "global invariant #1 (exit of Peek)"
+  },
+  {
+   "proc": "Peek",
+   "status": "proved",
+   "line": 34,
+   "col": 1,
+   "label": "machine: refines step Peek"
+  },
+  {
+   "proc": "Peek_premise",
+   "status": "proved",
+   "line": 25,
+   "col": 2,
+   "label": "machine: refines premise of Peek"
+  },
+  {
+   "proc": "Peek_premise",
+   "status": "proved",
+   "line": 25,
+   "col": 2,
+   "label": "global invariant #1 (exit of Peek_premise)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 38,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 38,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 35,
+   "col": 20,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 35,
+   "col": 43,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 34,
+   "col": 3,
+   "label": "machine: refines init"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

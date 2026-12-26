@@ -1,0 +1,60 @@
+{
+ "file": "tests/statemachine/xmod/SmArrSpec.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 16,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Put",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Put)"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 22,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 22,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 22,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 19,
+   "col": 2,
+   "label": "global invariant #1 (exit of Move)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0
