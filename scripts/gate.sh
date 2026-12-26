@@ -325,6 +325,49 @@ grep -q "agent timed out" "$T/kill.out" || bad "prove: agent timeout message"
 sleep 2.5
 [ ! -e "$marker" ] || bad "prove: agent process group survived the timeout"
 
+# --- prove --lean (TASK.md 10.1, открытая задача 10): пакеты FOL -> теорема Lean 4 ----------------
+section "prove lean (tests/golden/prove_lean)"
+PL="$G/prove_lean"; mkdir -p "$T/prove_lean"
+# перевод (--lean-out) и вердикт без Lean — всегда; divvar: деление на переменную не переводится (причина в сообщении)
+for stem in translation mono divvar; do
+	OBV_LEAN=none "$OBV" prove "$PL/$stem.json" --lean --lean-out "$T/prove_lean/$stem.lean" >"$T/prove_lean/$stem.out" 2>"$T/prove_lean/$stem.err"
+	echo "$?" >"$T/prove_lean/$stem.rc"
+	cmp -s "$PL/$stem.nolean.out" "$T/prove_lean/$stem.out" || bad "prove lean $stem: stdout without Lean differs"
+	cmp -s "$PL/$stem.nolean.rc" "$T/prove_lean/$stem.rc" || bad "prove lean $stem: exit without Lean differs"
+	if [ -e "$PL/$stem.lean" ]; then cmp -s "$PL/$stem.lean" "$T/prove_lean/$stem.lean" || bad "prove lean $stem: Lean theorem differs"; fi
+done
+grep -q "lean is not available" "$T/prove_lean/mono.err" || bad "prove lean: no warning without Lean"
+echo "translation: ok"
+PLEAN="${OBV_LEAN:-}"
+if [ -z "$PLEAN" ]; then
+	if command -v lean >/dev/null 2>&1; then PLEAN="$(command -v lean)"; elif [ -x "$HOME/.elan/bin/lean" ]; then PLEAN="$HOME/.elan/bin/lean"; fi
+fi
+[ "$PLEAN" = none ] && PLEAN=""
+if [ -n "$PLEAN" ]; then
+	# тактики из файла: Z3/ядро не доказали (индукция), Lean доказал; затем кэш без тактик; агент; ложный пакет — нет
+	"$OBV" prove "$PL/mono.json" --lean --lean-tactics "$PL/mono.tactics" --lean-cache "$T/prove_lean/cache.json" >"$T/prove_lean/mono.tactics.out" 2>/dev/null
+	echo "$?" >"$T/prove_lean/mono.tactics.rc"
+	cmp -s "$PL/mono.tactics.out" "$T/prove_lean/mono.tactics.out" || bad "prove lean: mono with tactics: stdout differs"
+	cmp -s "$PL/mono.tactics.rc" "$T/prove_lean/mono.tactics.rc" || bad "prove lean: mono with tactics: exit differs"
+	grep -q '"lean": "Lean' "$T/prove_lean/cache.json" || bad "prove lean: cache without Lean version"
+	"$OBV" prove "$PL/mono.json" --lean --lean-cache "$T/prove_lean/cache.json" --json >"$T/prove_lean/mono.cache.json" 2>/dev/null; rc=$?
+	[ $rc -eq 0 ] && grep -q 'tactics: lemma cache' "$T/prove_lean/mono.cache.json" && grep -q '"prover": "lean"' "$T/prove_lean/mono.cache.json" \
+		|| bad "prove lean: cached tactics not reused (rc $rc)"
+	cat >"$T/prove_lean/agent.sh" <<AGENT
+#!/bin/sh
+cat >/dev/null
+printf '{"lean": "%s"}\n' "\$(sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g' '$PL/mono.tactics' | awk '{printf "%s\\\\n", \$0}')"
+AGENT
+	chmod +x "$T/prove_lean/agent.sh"
+	"$OBV" prove "$PL/mono.json" --lean --lean-agent-cmd "$T/prove_lean/agent.sh" --json >"$T/prove_lean/mono.agent.json" 2>/dev/null; rc=$?
+	[ $rc -eq 0 ] && grep -q 'tactics: agent' "$T/prove_lean/mono.agent.json" || bad "prove lean: agent tactics not accepted (rc $rc)"
+	"$OBV" prove "${PK[false]}" --lean --json >"$T/prove_lean/false.json" 2>/dev/null; rc=$?
+	[ $rc -eq 1 ] && ! grep -q '"prover": "lean"' "$T/prove_lean/false.json" || bad "prove lean: false packet proved by Lean (rc $rc)"
+	echo "lean: tactics file, cache, agent, false packet: ok"
+else
+	echo "SKIP prove lean: lean is not installed"
+fi
+
 # --- certify (нужен cvc5) -------------------------------------------------------
 section "certify"
 if command -v cvc5 >/dev/null 2>&1 || [ -x "$HOME/.local/bin/cvc5" ] || [ -n "${CVC5:-}" ]; then

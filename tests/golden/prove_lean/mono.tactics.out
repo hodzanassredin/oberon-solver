@@ -1,0 +1,17 @@
+Packet: mono_shift
+Classification: agent (the goal or an assumption contains quantifiers after unfolding definitions)
+Result: PROVED by lean
+Attempts: 2
+Oracle SMT checks: 0
+Message: proved by the Lean 4 kernel (tactics: tactics file); Z3 and the proof kernel did not prove the packet
+Lean tactics:   intro a hmono k hk
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le hk
+  induction n with
+  | zero => intro i; simp
+  | succ n ih =>
+    intro i
+    have h1 := ih (by omega) i
+    have h2 := hmono (i + n)
+    have e : i + ((n + 1 : Nat) : Int) = i + n + 1 := by omega
+    rw [e]; omega
+

@@ -1,0 +1,6 @@
+Packet: mono_shift
+Classification: agent (the goal or an assumption contains quantifiers after unfolding definitions)
+Result: UNPROVEN by agent+kernel
+Attempts: 2
+Oracle SMT checks: 0
+Message: agent attempted, no proof: SMT step failed: counterexample (sat) model: sat ( (define-fun v_a () (Array Int Int) (let ((a!1 (store (store (store ((as const (Array Int Int)) 0) 8855 (- 8365)) 24294 2997) (- 8364) 30612))) (let ((a!2 (store (store (store (store a!1 16575 (- 8366)) (- 8365) (- 5853)) 0 (- 21238)) 16576 28100))) (let ((a!3 (store (store (store (store a!2 2 2437) (- 8366) (- 26829)) 7721 10450) 15438 15921))) (let ((a!4 (store (store (store (store a!3 7719 (- 10192)) 8856 11797) 16574 20537) (- 646) 26285))) (store (store a!4 (- 647) 14680) 15439 8945)))))) (define-fun v_ind_k_0 () Int 7719) (define-fun v_i_c_1 () Int 8855) (define-fun len ((x!0 (Array Int Int))) Int 0) )

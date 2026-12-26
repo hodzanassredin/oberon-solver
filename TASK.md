@@ -349,7 +349,11 @@ Oberon-07 + ASSERT/комментарии
           (`--lean-cache`, версия Lean в записи), агент (`--agent-cmd`); проверка —
           процесс `lean` (срок, убийство группы), `#print axioms`; затем лемма —
           аксиома Z3; вердикт `"prover": "lean"`. Структурное ядро CP — быстрый путь.
-          Осталось: пакеты `bin/obv prove` (FOL) через Lean.
+          Пакеты `bin/obv prove` (FOL) через Lean — **сделано** (2026-12-26, открытая задача 10):
+          `--lean` (`--lean-tactics`, `--lean-cache`, `--lean-agent-cmd`, `--lean-out`, `--lean-timeout-ms`),
+          пакет, не доказанный Z3/ядром, — теорема Lean (`ObvFolLean`), проверка `ObvLean.ProveSource`;
+          `tests/golden/prove_lean` (индукция `mono_shift` — только Lean; перевод; отказ на `mod` по переменной),
+          раздел гейта «prove lean» (без Lean — только перевод и вердикты).
     10.2. **[сделано, ADR 0013] Рекурсивные `definition:`** с `measure:` (проверка
           Z3, `define-fun-rec`) и `ITE` в спецификациях; `examples/rattle/huffman.obn`
           без двойников-кода. Параметры спецфункций и лемм — также ARRAY OF CHAR;
@@ -1138,7 +1142,8 @@ L — неделя и больше; И — инженерная, Р — иссл
    **Сделано** (2026-12-26): экземпляры `Vc.LemmaInstanceN` (`AdjFrom`), обобщение в `ObvLemmaProve` (Cut/Weaken/AndE
    в ядре), `CountUpd` и `NextS` ядром CP, 8 из 15 лемм корпуса без Lean. Хвост: `KraftS` (обобщение константы),
    `SDown`/`BelowLt` (поиск вспомогательных лемм), `COUNT` в ядре CP — M, Р.
-10. **Lean для пакетов `bin/obv prove` (FOL)** (10.1) — M, И.
+10. **[сделано 2026-12-26] Lean для пакетов `bin/obv prove` (FOL)** (10.1): `--lean`, `ObvFolLean`, кэш тактик
+    как у лемм, агент; `tests/golden/prove_lean`, раздел гейта «prove lean».
 11. ~~**Каркас BlackBox, этапы 2–5**~~ **Сделано** (2026-12-26, 16.6: bbfw_undo/structure/stores.md; две находки каркаса). (16.6: `Do; Do` = тождество, сообщения контроллера/свойств, структура документа
     через `F.Owner`, `Internalize∘Externalize`) — L, И/Р; плюс `Views.Frame` и 11 FAIL «путь в куче» этапа 1 — M, И.
 12. ~~**Уточнение Raft без доверенного тождества:** `F.RefinesModule` с массивами/параметрами в заглушке (16.4) — M, И.~~

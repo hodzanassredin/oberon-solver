@@ -29,6 +29,8 @@
 #   bin/obv instrument FILE [-o OUT]               # ASSERT времени выполнения из контрактов (ObvInstrument.Run, M6)
 #   bin/obv prove PACKET [--cache F] [--json] [--show-proof] [--proof-out F] [--agent-cmd CMD]
 #       [--agent-timeout-ms N] [--timeout-ms N] [--max-attempts N] [--max-proof-nodes N]
+#       [--lean [--lean-cache F] [--lean-timeout-ms N] [--lean-tactics F] [--lean-agent-cmd CMD] [--lean-out F]]
+#                                                  # не доказано Z3/ядром — теорема Lean 4 (TASK.md 10.1, ObvFolLean)
 #                                                  # пакет передачи цели: движок доказательств (proof_cli.py, M7)
 #   bin/obv stubgen ROOT OUTDIR Module...           # заглушки DEFINITION из исходников CP (ObvStubGen; был cp_stubgen.py)
 #       [--order=V,..] [--annotations=DIR]          # DIR (абсолютный): слой <Module>.ann — exported invariant и requires в .def (formal-module.md, раздел 19)
@@ -347,15 +349,23 @@ case "$cmd" in
 		file="$1"; shift
 		case "$file" in /*) src="$file";; *) src="$(pwd)/$file";; esac
 		res="$(mktemp "${TMPDIR:-/tmp}/obv-prove.XXXXXX")"; errf="$(mktemp "${TMPDIR:-/tmp}/obv-prove.XXXXXX")"
-		agentf="$(mktemp "${TMPDIR:-/tmp}/obv-prove.XXXXXX")"
-		trap 'rm -f "$out" "$res" "$errf" "$agentf"' EXIT
+		agentf="$(mktemp "${TMPDIR:-/tmp}/obv-prove.XXXXXX")"; lagentf="$(mktemp "${TMPDIR:-/tmp}/obv-prove.XXXXXX")"
+		trap 'rm -f "$out" "$res" "$errf" "$agentf" "$lagentf"' EXIT
 		flags=""
 		while [ $# -gt 0 ]; do
 			case "$1" in
-				--json|--show-proof) flags="$flags $1"; shift;;
-				--timeout-ms|--max-attempts|--max-proof-nodes|--agent-timeout-ms)
+				--json|--show-proof|--lean) flags="$flags $1"; shift;;
+				--timeout-ms|--max-attempts|--max-proof-nodes|--agent-timeout-ms|--lean-timeout-ms)
 					[ $# -ge 2 ] || { echo "obv: prove: $1 без значения" >&2; exit 2; }
 					flags="$flags $1 $2"; shift 2;;
+				--lean-cache|--lean-out|--lean-tactics)
+					[ $# -ge 2 ] || { echo "obv: prove: $1 без значения" >&2; exit 2; }
+					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac
+					f="$1"; [ "$f" = --lean-tactics ] && f=--lean-tactics-file
+					flags="$flags $f $p"; shift 2;;
+				--lean-agent-cmd)
+					[ $# -ge 2 ] || { echo "obv: prove: $1 без значения" >&2; exit 2; }
+					printf '%s' "$2" >"$lagentf"; flags="$flags --lean-agent-cmd-file $lagentf"; shift 2;;
 				--cache|--proof-out)
 					[ $# -ge 2 ] || { echo "obv: prove: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

@@ -39,6 +39,7 @@ bin/obv instrument examples/ring.obn -o /tmp/ring_rt.obn
 # Фаза 3: доказательство цели с кванторами через handoff packet
 bin/obv prove examples/binary_search_goal114.json
 bin/obv prove examples/binary_search_goal114.json --cache .proof-cache.json --proof-out proof114.json
+bin/obv prove tests/golden/prove_lean/mono.json --lean --lean-tactics tests/golden/prove_lean/mono.tactics   # не доказано Z3/ядром — Lean 4 (TASK.md 10.1)
 
 scripts/gate.sh                  # ворота: Unit-тесты CP, все эталоны, CLI, OBNC — без Python
 ```

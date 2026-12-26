@@ -1,0 +1,11 @@
+{"version": 1, "metadata": {"name": "mono_shift"}, "variables": {"a": "ArrayIntInt"}, "definitions": [],
+ "assumptions": {"mono": {"node": "quant", "kind": "forall", "var": {"name": "i", "sort": "Int"}, "body": {"node": "app", "name": "<=", "sort": "Bool", "args": [
+   {"node": "app", "name": "select", "sort": "Int", "args": [{"node": "var", "name": "a", "sort": "ArrayIntInt"}, {"node": "var", "name": "i", "sort": "Int"}]},
+   {"node": "app", "name": "select", "sort": "Int", "args": [{"node": "var", "name": "a", "sort": "ArrayIntInt"}, {"node": "app", "name": "+", "sort": "Int", "args": [{"node": "var", "name": "i", "sort": "Int"}, {"node": "int", "value": 1}]}]}]}}},
+ "lemmas": {}, "axioms": {},
+ "goal": {"node": "quant", "kind": "forall", "var": {"name": "k", "sort": "Int"}, "body": {"node": "app", "name": "=>", "sort": "Bool", "args": [
+   {"node": "app", "name": ">=", "sort": "Bool", "args": [{"node": "var", "name": "k", "sort": "Int"}, {"node": "int", "value": 0}]},
+   {"node": "quant", "kind": "forall", "var": {"name": "i", "sort": "Int"}, "body": {"node": "app", "name": "<=", "sort": "Bool", "args": [
+     {"node": "app", "name": "select", "sort": "Int", "args": [{"node": "var", "name": "a", "sort": "ArrayIntInt"}, {"node": "var", "name": "i", "sort": "Int"}]},
+     {"node": "app", "name": "select", "sort": "Int", "args": [{"node": "var", "name": "a", "sort": "ArrayIntInt"}, {"node": "app", "name": "+", "sort": "Int", "args": [{"node": "var", "name": "i", "sort": "Int"}, {"node": "var", "name": "k", "sort": "Int"}]}]}]}}]}},
+ "constraints": {}}

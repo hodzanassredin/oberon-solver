@@ -672,10 +672,11 @@ MODULE ObvLean;
 
 	(* --- доказательство леммы ---------------------------------------------------- *)
 
-	PROCEDURE Prove* (b: S.SmtBuilder; goal: Str; IN name: ARRAY OF CHAR; script, agentCmd, cachePath: Str;
+	PROCEDURE ProveSource* (pre: Str; IN name: ARRAY OF CHAR; script, agentCmd, cachePath: Str;
 		timeoutMs, agentTimeoutMs: INTEGER; OUT used: Str; OUT msg: Str): BOOLEAN;
-	(** TRUE — лемма goal доказана Lean (used — принятые тактики); msg — причина отказа или источник тактик *)
-		VAR pre, err, key, cached, cand, feedback, m: Str; cache, lemmas, e, ver: J.Obj; tried: Map; attempt, i: INTEGER;
+	(** pre — текст Lean до «:= by» включительно с теоремой name (ObvFolLean: пакеты prove, TASK.md 10.1);
+		попытки: клауза script, кэш (ключ — sha256 pre), агент, встроенные тактики *)
+		VAR err, key, cached, cand, feedback, m: Str; cache, lemmas, e, ver: J.Obj; tried: Map; attempt, i: INTEGER;
 			builtin: ARRAY 4 OF ARRAY 64 OF CHAR; s: Builder; ok: BOOLEAN;
 
 		PROCEDURE Try (c: Str; IN source: ARRAY OF CHAR): BOOLEAN;
@@ -696,8 +697,6 @@ MODULE ObvLean;
 	BEGIN
 		used := NIL; msg := NIL; m := NIL; feedback := NIL;
 		IF leanPath = "" THEN msg := ObvStr.New("lean is not available"); RETURN FALSE END;
-		pre := Translate(b, goal, name, err);
-		IF pre = NIL THEN msg := ObvStr.New("lemma cannot be stated in Lean: "); s := ObvStr.NewBuilder(); s.AddStr(msg); s.AddStr(err); msg := s.Done(); RETURN FALSE END;
 		key := ObvSha256.OfString(pre^);
 		cache := ReadCache(cachePath); lemmas := J.AsObj(cache.Get("lemmas"));
 		cached := NIL; e := J.AsObj(lemmas.Get(key^));
@@ -729,6 +728,18 @@ MODULE ObvLean;
 		END;
 		msg := m; IF msg = NIL THEN msg := ObvStr.New("no Lean tactics to try") END;
 		RETURN FALSE
+	END ProveSource;
+
+	PROCEDURE Prove* (b: S.SmtBuilder; goal: Str; IN name: ARRAY OF CHAR; script, agentCmd, cachePath: Str;
+		timeoutMs, agentTimeoutMs: INTEGER; OUT used: Str; OUT msg: Str): BOOLEAN;
+	(** TRUE — лемма goal доказана Lean (used — принятые тактики); msg — причина отказа или источник тактик *)
+		VAR pre, err: Str; s: Builder;
+	BEGIN
+		used := NIL; msg := NIL;
+		IF leanPath = "" THEN msg := ObvStr.New("lean is not available"); RETURN FALSE END;
+		pre := Translate(b, goal, name, err);
+		IF pre = NIL THEN s := ObvStr.NewBuilder(); s.Add("lemma cannot be stated in Lean: "); s.AddStr(err); msg := s.Done(); RETURN FALSE END;
+		RETURN ProveSource(pre, name, script, agentCmd, cachePath, timeoutMs, agentTimeoutMs, used, msg)
 	END Prove;
 
 BEGIN

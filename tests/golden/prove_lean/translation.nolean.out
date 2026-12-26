@@ -1,0 +1,6 @@
+Packet: translation
+Classification: agent (the goal or an assumption contains quantifiers after unfolding definitions)
+Result: PROVED by agent+kernel
+Attempts: 1
+Oracle SMT checks: 1
+Proof nodes: 71
