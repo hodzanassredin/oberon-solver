@@ -661,6 +661,12 @@ for stem in SpecFrame SpecFrameBad; do
 	cmp -s "$G/frames/$stem.safety.txt" "$T/sf-$stem.txt" || bad "spec-frames: verify tests/frames/spec/$stem.cp --safety differs"
 done
 
+section "var-alias"
+# VAR-VAR алиасинг обязательством вместо отказа (TASK.md 18)
+"$OBV" verify tests/frames/alias/VarAlias.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/va.txt"
+cmp -s "$G/frames/VarAlias.safety.txt" "$T/va.txt" || bad "var-alias: verify tests/frames/alias/VarAlias.cp --safety differs"
+
 section "default-modifies"
 for stem in DmLib DmLibBad; do
 	"$OBV" verify "tests/frames/defmod/$stem.cp" >"$T/dm-$stem.json" 2>/dev/null; echo "$?" >>"$T/dm-$stem.json"

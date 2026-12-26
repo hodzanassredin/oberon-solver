@@ -62,7 +62,7 @@
 |---|---|---|---|
 | Value-параметр | Значение копируется в EvalArg (2490) | Kutter O4.M.4 (ValueParamObj: CREATE+COPY) | = |
 | VAR-параметр | `Freeze` и запись обратно, `ExecCall` 4962–5099 | O4.M.4 (VariableParamObj: AssocOBJ := actual.AssocOBJ, то есть ссылка) | = при отсутствии алиасинга |
-| Алиасинг VAR и VAR | 4996–5005 (и 6568–6575): `ChainsAlias` → «aliasing VAR arguments are not supported» | Naumann rule (call): result-аргументы попарно различны | = |
+| Алиасинг VAR и VAR | 4996–5005 (и 6568–6575): `ChainsAlias` → обязательство «VAR arguments #i and #j of P are distinct» (`ObvVc.VarDistinct`: разные поля, `i # j`, `p # q`; было — отказ «aliasing VAR arguments are not supported», TASK.md 18) | Naumann rule (call): result-аргументы попарно различны | = |
 | **Алиасинг VAR и глобала, который пишет вызываемая процедура** | **Не проверяется.** Контрактный вызов (4962–5099) хавочит глобалы и VAR-аргумент как независимые ячейки, затем предполагает `ensures` | Naumann rule (call): «no aliasing between w and externals of e». Kutter O4.M.4: VAR — это ссылка, обе записи идут в одну ячейку | **≠ (высокая, корректность).** См. D1. |
 | Процедурная переменная | `ExecIndirectCall` 2546: обязательство «procedure variable is not NIL», затем контракт типа (`pt.contract`) | Naumann разд. 6.2, 8.3: вызов переменной через wp её значения, рассуждение через спецификацию типа. Kutter 4.4: процедурный тип ведёт себя как ground type | = (если контракт типа выполняется для всех присваиваемых значений; это проверяет `EmitRefinement` 2334) |
 | Методы (CP) | `HavocMethodCall` 4920; NIL-проверка получателя 4931 | — (у Kutter и Naumann нет методов, связанных с типом) | — |

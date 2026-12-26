@@ -1,0 +1,7 @@
+  B1
+    FAIL    tests/frames/alias/VarAlias.cp:15:31  VAR arguments #1 and #2 of Swap are distinct (no aliasing)
+  B2
+    FAIL    tests/frames/alias/VarAlias.cp:16:101  VAR arguments #1 and #2 of Swap are distinct (no aliasing)
+  B3
+    FAIL    tests/frames/alias/VarAlias.cp:17:74  VAR arguments #1 and #2 of Swap are distinct (no aliasing)
+Total: 12 proved, 3 failed, 0 unknown

@@ -6229,6 +6229,45 @@ MODULE ObvVc;
 		RETURN TRUE
 	END ChainsAlias;
 
+	PROCEDURE VarDistinct (a, b: A.Expr): Str;
+	(* TASK.md 18: условие, при котором замороженные (Freeze) VAR-аргументы a и b не пересекаются; NIL — пересекаются
+		всегда (одно обозначение или одно содержит другое). Разные поля — разная память (и разных объектов: типизированная
+		память, ADR 0012 п. 57); a[i] и b[j] — i # j или основания не пересекаются; p^ и q^, p.f и q.f — p # q *)
+		VAR d: Str;
+		PROCEDURE Ptr (e: A.Expr): Str;
+		BEGIN
+			IF (e IS Frozen) & (e(Frozen).value IS Scalar) & (e(Frozen).value.type IS T.Pointer) THEN RETURN e(Frozen).value(Scalar).term END;
+			RETURN NIL
+		END Ptr;
+		PROCEDURE Ne (x, y: Str): Str;
+		BEGIN
+			RETURN S.Not(S.App("=", x, y))
+		END Ne;
+		PROCEDURE Or (x, y: Str): Str;
+		BEGIN
+			IF y = NIL THEN RETURN x END;
+			RETURN Cat("(or ", x^, " ", y^, ")")
+		END Or;
+	BEGIN
+		IF a IS A.TypeGuard THEN RETURN VarDistinct(a(A.TypeGuard).base, b) END;
+		IF b IS A.TypeGuard THEN RETURN VarDistinct(a, b(A.TypeGuard).base) END;
+		IF (a IS A.Ident) & (b IS A.Ident) THEN
+			IF a(A.Ident).name^ = b(A.Ident).name^ THEN RETURN NIL END;
+			RETURN New("true")
+		ELSIF (a IS A.Field) & (b IS A.Field) THEN
+			IF a(A.Field).name^ # b(A.Field).name^ THEN RETURN New("true") END;
+			IF (Ptr(a(A.Field).base) # NIL) & (Ptr(b(A.Field).base) # NIL) THEN RETURN Ne(Ptr(a(A.Field).base), Ptr(b(A.Field).base)) END;
+			RETURN VarDistinct(a(A.Field).base, b(A.Field).base)
+		ELSIF (a IS A.Index) & (b IS A.Index) & (a(A.Index).index IS Frozen) & (b(A.Index).index IS Frozen)
+				& (a(A.Index).index(Frozen).value IS Scalar) & (b(A.Index).index(Frozen).value IS Scalar) THEN
+			d := VarDistinct(a(A.Index).base, b(A.Index).base);
+			RETURN Or(Ne(a(A.Index).index(Frozen).value(Scalar).term, b(A.Index).index(Frozen).value(Scalar).term), d)
+		ELSIF (a IS A.Deref) & (b IS A.Deref) & (Ptr(a(A.Deref).base) # NIL) & (Ptr(b(A.Deref).base) # NIL) THEN
+			RETURN Ne(Ptr(a(A.Deref).base), Ptr(b(A.Deref).base))
+		END;
+		RETURN NIL
+	END VarDistinct;
+
 	PROCEDURE (v: Verifier) Freeze (e: A.Expr; env: Map; asm: Names): A.Expr, NEW;
 		VAR f: A.Field; ix: A.Index; fr: Frozen; base: A.Expr; val: Value; dr: A.Deref; tg: A.TypeGuard;
 	BEGIN
@@ -6256,6 +6295,20 @@ MODULE ObvVc;
 		END;
 		RETURN e
 	END Freeze;
+
+	PROCEDURE (v: Verifier) VarAliasObligation (fargs: A.List; i, j: INTEGER; asm: Names; callee: C.ProcInfo), NEW;
+	(* TASK.md 18: два VAR-аргумента, которые могут обозначать одну память (тот же корень, ObvVc.ChainsAlias), —
+		обязательство «VAR arguments #i and #j of P are distinct» вместо отказа; дальше вызов проверяется при условии
+		непересечения (допущение) *)
+		VAR d: Str; b: Builder; e: A.Expr;
+	BEGIN
+		d := VarDistinct(fargs.Get(i)(A.Expr), fargs.Get(j)(A.Expr)); IF d = NIL THEN d := New("false") END;
+		e := fargs.Get(j)(A.Expr);
+		b := ObvStr.NewBuilder(); b.Add("VAR arguments #"); b.Int(i + 1); b.Add(" and #"); b.Int(j + 1); b.Add(" of ");
+		b.AddStr(callee.name); b.Add(" are distinct (no aliasing)");
+		v.AddObligation(e.line, e.col, asm, d, b.Done());
+		asm.Add(d)
+	END VarAliasObligation;
 
 	PROCEDURE RootIdent (e: A.Expr): A.Ident;
 	(* root_ident *)
@@ -6791,7 +6844,7 @@ MODULE ObvVc;
 				FOR j := i + 1 TO callee.params.len - 1 DO
 					IF (roots.Get(j) # NIL) & ChainsAlias(roots.Get(i)(T.Name).s, chains.Get(i)(Names),
 							roots.Get(j)(T.Name).s, chains.Get(j)(Names)) THEN
-						Fail("aliasing VAR arguments are not supported", fargs.Get(j)(A.Expr).line, fargs.Get(j)(A.Expr).col); RETURN
+						v.VarAliasObligation(fargs, i, j, st.asm, callee); IF ~Ok() THEN RETURN END
 					END
 				END
 			END
@@ -8536,8 +8589,7 @@ MODULE ObvVc;
 				FOR j := i + 1 TO callee.params.len - 1 DO
 					IF (roots.Get(j) # NIL) & ChainsAlias(roots.Get(i)(T.Name).s, chains.Get(i)(Names),
 							roots.Get(j)(T.Name).s, chains.Get(j)(Names)) THEN
-						Fail("aliasing VAR arguments are not supported in the prototype", fargs.Get(j)(A.Expr).line, fargs.Get(j)(A.Expr).col);
-						RETURN NIL
+						v.VarAliasObligation(fargs, i, j, asm, callee); IF ~Ok() THEN RETURN NIL END
 					END
 				END
 			END
