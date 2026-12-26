@@ -495,6 +495,14 @@ done
 "$OBV" verify tests/for_bound/ModifyBoundCp.cp --safety --keep-going 2>&1 | grep -E 'error:|^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^Total' >"$T/for_bound/ModifyBoundCp.txt"
 cmp -s "$G/for_bound/ModifyBoundCp.txt" "$T/for_bound/ModifyBoundCp.txt" && echo "ok ModifyBoundCp" || { diff "$G/for_bound/ModifyBoundCp.txt" "$T/for_bound/ModifyBoundCp.txt"; bad "for bound: ModifyBoundCp"; }
 
+# --- контракт oberonc Files.ReadAsciiStr (TASK.md открытая задача 21): заглушка corpus_layer/stubs/oberonc/Files.def
+section "corpus files"
+mkdir -p "$T/corpus_files"
+"$OBV" verify tests/corpus_files/ReadStr.obn --safety --keep-going --no-confirm --stubs corpus_layer/stubs/oberonc 2>&1 \
+	| grep -E 'error:|^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^Total' >"$T/corpus_files/ReadStr.txt"
+cmp -s "$G/corpus_files/ReadStr.txt" "$T/corpus_files/ReadStr.txt" && echo "ok ReadStr" \
+	|| { diff "$G/corpus_files/ReadStr.txt" "$T/corpus_files/ReadStr.txt"; bad "corpus files: ReadStr"; }
+
 # --- аксиомы COUNT (Smt.CountPreamble) доказаны в Lean: lean/CountAxioms.lean -------
 section "count axioms"
 "$OBV" verify tests/wirth_ads/PermSpec.obn --smt 2>/dev/null \

@@ -1,0 +1,5 @@
+  FirstEmpty
+    FAIL    tests/corpus_files/ReadStr.obn:19:38  ASSERT may fail
+  Overwrite
+    FAIL    tests/corpus_files/ReadStr.obn:24:54  ASSERT may fail
+Total: 2 proved, 2 failed, 0 unknown

@@ -1,0 +1,21 @@
+(* Second annotation layer for Project Oberon Texts.Mod, used together with
+   corpus_layer/Texts.ann for the whole module (--annotations corpus_layer/Texts.ann
+   --annotations corpus_layer/Texts.calls.ann).  It is separate because
+   Texts.ann is also applied to the slice tests/sema/Texts.obn, which has
+   no Store/Insert. *)
+(* Calls by contract (TASK.md open task 21, time of Texts): Close is Store
+   plus two Files calls, Append is Insert at T.len; inlining repeated every
+   check of Store/Insert inside Close/Append (about 600 and 300 solver
+   queries, a quarter of the module).  With "calls: contract" the bodies of
+   Store and Insert are checked once, against these preconditions, and a
+   call checks the precondition.  The preconditions are what the bodies
+   dereference: an opened text (FindPiece, T.trailer) and, for Insert, an
+   opened buffer (B.header; B.last follows from the Buffer invariant). *)
+(*@ procedure Store
+      calls: contract
+      requires: (T # NIL) & (T.trailer # NIL)
+      ensures: TRUE *)
+(*@ procedure Insert
+      calls: contract
+      requires: (T # NIL) & (T.trailer # NIL) & (B # NIL) & (B.header # NIL)
+      ensures: TRUE *)

@@ -808,3 +808,101 @@ finding line):
   queries (weak, instances, pinned, two strengthenings, full).  Reducing
   this (cheaper confirmation of counterexamples, typed choice of the
   instance terms) is open.
+
+## Eighth round (2026-12-26): `Files.ReadAsciiStr`, where the time of Texts goes
+
+All numbers of this round come from the CP verifier (`bin/obv verify FILE
+--safety --keep-going --no-confirm`), one whole-module run, one Z3 process,
+on a 24-core machine (earlier rounds used the Python prototype one procedure
+at a time, so their times are not comparable).  OJB: `--stubs
+corpus_layer/stubs/oberonc --stubs <oberonc src: Files, OJS, Os, Out,
+Strings> --annotations corpus_layer/OJB.ann`.  Texts: `--stubs
+corpus_layer/stubs/po --stubs <PO Sources> --annotations
+corpus_layer/Texts.ann` (and, after this round, `--annotations
+corpus_layer/Texts.calls.ann`).
+
+**`Files.ReadAsciiStr` (oberonc).**  The hand-written interface
+`corpus_layer/stubs/oberonc/Files.def` gives it an exact contract taken from
+`src/java/Files.java`: either `str` is unchanged (the file is in error or
+`LEN(str) = 0`), or there is an index `i < LEN(str)` with `str[i] = 0X`, no
+0X before it and every position after it unchanged.  Each disjunct is
+realised by some file, so a counterexample through the call is exact.
+`tests/corpus_files/ReadStr.obn` (gate section "corpus files"): 2 PROVED
+(the last element stays 0X; positions after the terminator are kept), 2
+exact FAIL (an erroneous file leaves `name[0]` arbitrary; a file `aaaaa`
+overwrites `name[5]`); without the contract all four are UNKNOWN.
+
+| OJB + layer | before | with the contract |
+|---|---|---|
+| proved / failed / unknown | 1349 / 71 / 173 | 1349 / 114 / 130 |
+| UNKNOWN that name `ReadAsciiStr` in the reason | 64 | 0 |
+| time | 23 min 41 s | 23 min 35 s |
+
+All 43 new FAILs are row 17 (`InMod` l.290 `LModtab[-ref]` and its overflow
+from a corrupt symbol file, a NIL module in `InsertImport`, inlined into
+`InType`/`Import` l.313-405); no FAIL disappeared.
+
+**Profile of Texts.**  A run with `--dump-queries` (every Z3 query with its
+answer and `:rlimit` work) and `--budget` (work accounting) before the
+changes: 2 h 3 min (2 h 15 min with the dumps), 910 proved / 67 failed / 509
+unknown, 10880 queries, 52.8 G rlimit of Z3 work and about as much string
+work of the verifier itself (building, parsing and rewriting the queries:
+`Budget:` line, 31 G characters).  Per procedure (owner of the heap arrays
+of the query): `Read [R: Scanner]`/`Scan` 1350+ queries, `Store` 623 and
+`Close` 628 (Close inlines Store, so every check of Store is done twice),
+`Delete` 451, `ChangeLooks` 497, `Save` 301, `Insert` 303 and `Append` 309
+(Append is Insert at `T.len`), `WriteRealFix` about 28 min of wall time
+(REAL is not interpreted, four loops and about 20 inlined `Write`s, each
+with the object- and global-invariant checks).  By kind of query:
+
+* 1639 finite-universe queries (the strengthening that turns a
+  counterexample of the weak query into a real one) cost 15.9 G rlimit,
+  30 % of all Z3 work.  Only `sat` is useful there.  Of the strengthenings
+  of the *pinned* query, the 273 that follow an `unsat` pinned query are
+  all `unsat` (a strengthening of an unsatisfiable query is
+  unsatisfiable); of the 722 strengthenings of the *full* query one was
+  `sat` (|U| = 13).  No strengthening with more than 32 universe terms was
+  `sat` in Texts (40 on a slice with only the writers), and the 983 with
+  more than 48 terms cost 9.6 G rlimit.
+* The 37 mutator FAILs of the 6th round that became UNKNOWN: their weak
+  query is `sat` within its budget; the pinned query with the quantified
+  invariants (3 s) and the strengthenings do not finish (rlimit
+  exhausted, `canceled`), so the verdict stays UNKNOWN.  More time does
+  not help much: the light queries of `Store` that end `unknown` at 10 M
+  rlimit need 1.8 s and become `sat` only with about 2x the budget, but
+  the pinned queries of `Insert` stay `unknown` at 3x (3 s) and at 20x
+  their rlimit (18-23 s).  Confirming these FAILs needs a cheaper
+  confirmation (fewer instances, typed universes), not a larger budget.
+
+**Changes.**
+
+* `ObvSmt.Check`: no finite-universe strengthening of a pinned query that
+  is already `unsat` (no loss: the strengthening would be `unsat` too).
+* `ObvSmt.FiniteUniverse`: at most 48 universe terms (was 400).  This can
+  only lose a FAIL confirmation (a `sat` strengthening), never a proof.
+* `corpus_layer/Texts.calls.ann`: `Store` and `Insert` are called by
+  contract (`calls: contract`, preconditions: an opened text, and for
+  `Insert` an opened buffer).  Their bodies are checked once against the
+  precondition; `Close` and `Append` check the precondition at the call
+  instead of repeating every check of the callee.  A separate file because
+  `Texts.ann` is also applied to the slice `tests/sema/Texts.obn`, which
+  has no `Store`/`Insert`.
+
+**Results (Texts, whole module, one Z3 process).**
+
+| run | time | proved / failed / unknown |
+|---|---|---|
+| before | 2 h 3 min 31 s | 910 / 67 / 509 |
+| verifier changes only (no pinned-unsat strengthening, at most 48 universe terms) | 1 h 22 min 18 s | 910 / 67 / 509 (every finding line identical) |
+| and `Texts.calls.ann` | 1 h 16 min 58 s | 878 / 62 / 467 |
+
+With the calls layer, every finding outside `Store`, `Insert`, `Close`,
+`Append` is unchanged.  `Close` (21 UNKNOWN: inlined copies of the checks
+of `Store` and the invariant checks at its exit) and `Append` (6 FAIL, 18
+UNKNOWN: inlined copies of `Insert`, `FindPiece`, `SplitPiece`) now have
+one finding each, the precondition of the callee (`Append`: FAIL, a NIL
+text; `Close`: UNKNOWN, through the uncontracted `Files` calls).  `Store`
+and `Insert` lose the NIL dereferences of `T.trailer`/`B.header` (2 + 2
+UNKNOWN) and the FAIL of `Insert` at l.231 (`FindPiece`'s precondition),
+which are now the precondition.  The 37 mutator UNKNOWNs (6th-round FAILs)
+are unchanged: confirming them needs a cheaper confirmation, see above.

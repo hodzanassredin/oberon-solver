@@ -24,6 +24,11 @@ MODULE ObvSmt;
 		allocPerRlimit = 500; allocCap = 4200000000;
 		maxQueryChars* = 4000000;	(** trackWork: запрос длиннее — unknown без z3 *)
 		capZ3* = 0; capDeadline* = 1; capHoudini* = 2;	(** rlimitPerMs > 0: страховочный :timeout — во столько раз дольше срока *)
+		(* TASK.md открытая задача 21: конечная вселенная больше fuMaxNodes термов не строится. На PO Texts из 931
+			запросов конечной вселенной ни один с |U| > 32 не дал sat (единственный полезный ответ — sat, настоящий
+			контрпример; на срезе Write/WriteRealFix — до |U| = 40), а 983 запроса с |U| > 48 стоили 9.6 млрд
+			rlimit без единого sat *)
+		fuMaxNodes = 48;
 
 	CONST
 		CntBody = "(ite (<= hi lo) 0 (+ (cnt_arr a v lo (- hi 1)) (ite (= (select a (- hi 1)) v) 1 0)))";	(* lean/CountAxioms.lean: cnt_arr *)
@@ -1229,7 +1234,7 @@ MODULE ObvSmt;
 			t, v: Str; placed: BOOLEAN; key: ObvMap.Key; val: ANYPTR; xi: LONGINT;
 	BEGIN
 		IF ~ObjinvParts(script^, nodes, quants, others, u) THEN RETURN NIL END;
-		IF (u.nodes.len = 0) OR (u.nodes.len > 400) THEN RETURN NIL END;
+		IF (u.nodes.len = 0) OR (u.nodes.len > fuMaxNodes) THEN RETURN NIL END;
 		arrays := ObvMap.New();
 		FOR i := 0 TO nodes.len - 1 DO
 			n := nodes.Get(i)(X.Node);
@@ -2329,7 +2334,8 @@ MODULE ObvSmt;
 				pinned := b.PinnedQuery(assumptions, goal, firstOut, MinT(s.timeoutMs, 3000));
 				st := s.RunText(pinned, text);
 				IF CleanSat(text) THEN s.output := firstOut; RETURN failed END;
-				strong := FiniteUniverse(pinned);
+				(* TASK.md открытая задача 21: конечная вселенная — усиление закреплённого запроса; он unsat — она тоже *)
+				IF st = proved THEN strong := NIL ELSE strong := FiniteUniverse(pinned) END;
 				IF strong # NIL THEN
 					st := s.RunText(strong, text);
 					IF CleanSat(text) THEN s.output := firstOut; RETURN failed END

@@ -29,9 +29,11 @@
    that a counterexample through these calls is exact (not "stub without
    contract"):  Status returns file.err (OK, EOF, IOERROR or UTF8ERROR);
    ReadNum/ReadInt decode any INTEGER from the file; Open/Create return NIL
-   or a file; the writers change only the file.  ReadAsciiStr is left
-   without a contract: it leaves str unchanged when file.err # OK, so "any
-   content" would not be exact. *)
+   or a file; the writers change only the file.  ReadAsciiStr has an exact
+   contract in the interface corpus_layer/stubs/oberonc/Files.def (str is
+   unchanged, or 0X-terminated with the positions after the terminator
+   unchanged; TASK.md open task 21): with it 43 UNKNOWNs of InMod/InType/
+   Import became the known FAILs of row 17. *)
 (*@ procedure Files.Status
       ensures: (result = OK) OR (result = EOF) OR (result = IOERROR) OR (result = UTF8ERROR) *)
 (*@ procedure Files.ReadNum

@@ -1,0 +1,26 @@
+MODULE ReadStr;
+(* Contract of oberonc Files.ReadAsciiStr (corpus_layer/stubs/oberonc/Files.def, TASK.md open task 21). *)
+  IMPORT Files;
+  VAR name: ARRAY 32 OF CHAR;
+
+  (* the last element is 0X before the call: it is 0X after it (unchanged, or the terminator at 31) *)
+  PROCEDURE LastStays*(f: Files.File);
+  BEGIN name[31] := 0X; Files.ReadAsciiStr(f, name); ASSERT(name[31] = 0X)
+  END LastStays;
+
+  (* positions after the terminator are not written: name[31] keeps "x" unless the terminator is at 30 or 31 *)
+  PROCEDURE Tail*(f: Files.File);
+  BEGIN name[30] := 0X; name[31] := "x"; Files.ReadAsciiStr(f, name);
+    ASSERT((name[31] = "x") OR (name[31] = 0X) & (name[30] # 0X))
+  END Tail;
+
+  (* FAIL: an erroneous file leaves str unchanged, so name[0] is anything *)
+  PROCEDURE FirstEmpty*(f: Files.File);
+  BEGIN Files.ReadAsciiStr(f, name); ASSERT(name[0] = 0X)
+  END FirstEmpty;
+
+  (* FAIL: a file "aaaaa" overwrites name[5] with the terminator *)
+  PROCEDURE Overwrite*(f: Files.File);
+  BEGIN name[5] := "a"; Files.ReadAsciiStr(f, name); ASSERT(name[5] = "a")
+  END Overwrite;
+END ReadStr.
