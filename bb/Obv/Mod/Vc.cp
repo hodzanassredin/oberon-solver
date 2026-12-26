@@ -5968,6 +5968,7 @@ MODULE ObvVc;
 			IF x # NIL THEN head.env.Put(name^, v.Havoc(x(Value), v.Hint(name^, "_loop")^)) END
 		END;
 		v.HavocEnd(head.asm, hs, hm, ha, ObvIvl.hLoop, NIL, s.line, s.col);
+		v.AssumeInitOnce(head);	(* выводимые инварианты модуля верны в любой точке процедуры: после хавока цикла снова *)
 		FOR i := 0 TO names.len - 1 DO
 			name := names.Get(i); x := head.env.Get(name^);
 			IF (x # NIL) & (v.m.globals.Has(name^) OR IsParam(v.p, name^)) & ~v.open.Has(name^) THEN v.AssumeInvariantsOfValue(x(Value), head.env, head.asm) END
@@ -7497,6 +7498,7 @@ MODULE ObvVc;
 			IF x # NIL THEN head.env.Put(name^, v.Havoc(x(Value), v.Hint(name^, "_loop")^)) END
 		END;
 		v.HavocEnd(head.asm, hs, hm, ha, ObvIvl.hLoop, NIL, s.line, s.col);
+		v.AssumeInitOnce(head);	(* выводимые инварианты модуля верны в любой точке процедуры: после хавока цикла снова *)
 		FOR i := 0 TO sc.invs.len - 1 DO head.asm.Add(v.InvTerm(sc.invs.Get(i)(SafeInv), head.env, head.asm)) END;
 		vh := NIL; vl := s.line; vc := s.col;
 		IF sc.variant # NIL THEN

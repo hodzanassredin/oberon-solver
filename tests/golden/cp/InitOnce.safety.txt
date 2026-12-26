@@ -6,4 +6,8 @@
     FAIL    tests/cp_initonce/InitOnce.cp:23:44  NIL dereference
   UseE
     FAIL    tests/cp_initonce/InitOnce.cp:25:44  NIL dereference
-Total: 4 proved, 4 failed, 0 unknown
+  Pump
+    UNKNOWN tests/cp_initonce/InitOnce.cp:32:19  loop termination
+    FAIL    tests/cp_initonce/InitOnce.cp:32:35  destination array too short for assignment
+    FAIL    tests/cp_initonce/InitOnce.cp:32:45  array index out of bounds
+Total: 8 proved, 6 failed, 1 unknown
