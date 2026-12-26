@@ -292,6 +292,7 @@ instrument	instr__rec_spec	tests/instrument/rec_spec.obn
 instrument	instr__result_in_requires	tests/instrument/result_in_requires.obn	
 instrument	instr__simple	tests/instrument/simple.obn	
 instrument	instr__system_old	tests/instrument/system_old.obn	
+instrument	wirth_ads__PermSpec	tests/wirth_ads/PermSpec.obn	
 smt	examples__arrays	examples/arrays.obn	
 verdict	examples__arrays	examples/arrays.obn	
 smt	examples__bad	examples/bad.obn	
@@ -452,6 +453,9 @@ verdict	refsem__var_record_is	tests/refsem/var_record_is.obn
 print	wirth_ads__StraightSpec	tests/wirth_ads/StraightSpec.obn	
 verdict	wirth_ads__StraightSpec	tests/wirth_ads/StraightSpec.obn	--check-overflow
 verdict	wirth_ads__PermSpec	tests/wirth_ads/PermSpec.obn	
+verdict	wirth_ads__InsertShakerSpec	tests/wirth_ads/InsertShakerSpec.obn	
+verdict	wirth_ads__ShellSpec	tests/wirth_ads/ShellSpec.obn	
+verdict	wirth_ads__ShellSpecBad	tests/wirth_ads/ShellSpecBad.obn	
 # Formal pilot (docs/discussion/formal-module.md): internal contract DSL as a plain CP module; SortPerm/SortPermBad verdicts (Lean): scripts/gate.sh, section "formal"
 sema	formal__constructs	examples/formal/Constructs.cp	--dialect=cp
 verdict	formal__constructs	examples/formal/Constructs.cp	--dialect=cp

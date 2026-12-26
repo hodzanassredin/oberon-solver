@@ -740,6 +740,13 @@ MODULE ObvSafety;
 		L("PROCEDURE Implies*(a, b: BOOLEAN): BOOLEAN; RETURN ~a OR b END Implies;");
 		L("PROCEDURE AnyInt*(): INTEGER; RETURN 0 END AnyInt;"); L("PROCEDURE ResultInt*(): INTEGER; RETURN 0 END ResultInt;");
 		L("PROCEDURE ResultBool*(): BOOLEAN; RETURN FALSE END ResultBool;");
+		L("PROCEDURE OldChar*(x: CHAR): CHAR; RETURN x END OldChar;");
+		L("PROCEDURE IteInt*(c: BOOLEAN; a, b: INTEGER): INTEGER; BEGIN IF c THEN b := a END RETURN b END IteInt;");
+		L("PROCEDURE IteBool*(c, a, b: BOOLEAN): BOOLEAN; RETURN c & a OR ~c & b END IteBool;");
+		L("PROCEDURE AllInt*(VAR x: INTEGER; c: BOOLEAN): BOOLEAN; RETURN c END AllInt;");
+		L("PROCEDURE ExistsInt*(VAR x: INTEGER; c: BOOLEAN): BOOLEAN; RETURN c END ExistsInt;");
+		L("PROCEDURE Perm*(a, b: ARRAY OF INTEGER; lo, hi: INTEGER): BOOLEAN; RETURN TRUE END Perm;");	(* COUNT/PERM (TASK.md 10.11) *)
+		L("PROCEDURE Count*(a: ARRAY OF INTEGER; v, lo, hi: INTEGER): INTEGER; RETURN 0 END Count;");
 		L("PROCEDURE OldInt*(x: INTEGER): INTEGER; RETURN x END OldInt;"); L("PROCEDURE OldBool*(x: BOOLEAN): BOOLEAN; RETURN x END OldBool;");
 		L("PROCEDURE Pure*; END Pure;"); L("PROCEDURE Lemma*; END Lemma;"); L("PROCEDURE Contract*; END Contract;");
 		L("PROCEDURE Lean*(tactics: ARRAY OF CHAR); END Lean;"); L("PROCEDURE Linear*(type: ARRAY OF CHAR); END Linear;");

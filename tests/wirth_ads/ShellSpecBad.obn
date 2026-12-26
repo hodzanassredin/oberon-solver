@@ -1,0 +1,122 @@
+MODULE ShellSpecBad; IMPORT Formal;
+(* Broken twins of ShellSpec.obn (TASK.md 10.11), each with exactly the
+   specification of ShellSort: BadGaps ends with the increment 2 instead of 1
+   (the result need not be sorted; its invariants say h[3] = 2,
+   the pass loop has no sortedness invariant), BadLose drops x in the last branch
+   (a[j] := a[j+k] instead of a[j] := x, the result is not a permutation).
+   Both must FAIL with a counterexample, not be proved. *)
+
+CONST NMAX = 1000;
+TYPE Item = INTEGER; Items = ARRAY NMAX OF Item;
+VAR a: Items; n: INTEGER;
+
+PROCEDURE BadGaps*;
+  CONST T = 4;
+  VAR i, j, k, m, s: INTEGER;
+    x: Item;
+    h: ARRAY T OF INTEGER;
+    a0: Items; v: INTEGER;
+    qp1, qq2, qp3, qq4, qp5, qq6, qp7, qq8, qp9, qq10, qq11, qp12, qq13: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    qp1 := Formal.AnyInt(); qq2 := Formal.AnyInt(); qp3 := Formal.AnyInt(); qq4 := Formal.AnyInt();
+    qp5 := Formal.AnyInt(); qq6 := Formal.AnyInt(); qp7 := Formal.AnyInt(); qq8 := Formal.AnyInt();
+    qp9 := Formal.AnyInt(); qq10 := Formal.AnyInt(); qq11 := Formal.AnyInt();
+    qp12 := Formal.AnyInt(); qq13 := Formal.AnyInt();
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.Implies((0 <= qp1) & (qp1 <= qq2) & (qq2 < n), a[qp1] <= a[qq2]));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n))
+  END;
+  h[0] := 9; h[1] := 5; h[2] := 3; h[3] := 2;
+  FOR m := 0 TO T-1 DO
+    IF Formal.check THEN
+      Formal.Invariant((h[0] = 9) & (h[1] = 5) & (h[2] = 3) & (h[3] = 2) & (0 <= m));
+      Formal.Invariant(Formal.Perm(a, a0, 0, n))
+    END;
+    k := h[m];
+    FOR i := k TO n-1 DO
+      IF Formal.check THEN
+        Formal.Invariant((1 <= k) & (k <= i) & (k = h[m]) & (h[3] = 2));
+        Formal.Invariant(Formal.Perm(a, a0, 0, n));
+        Formal.Invariant(Formal.Implies((k = 1) & (0 <= qp3) & (qp3 <= qq4) & (qq4 < i) & (qq4 < n), a[qp3] <= a[qq4]))
+      END;
+       x := a[i]; j := i-k;
+       WHILE (j >= k) & (x < a[j]) DO
+          IF Formal.check THEN
+            Formal.Decreases(j);
+            Formal.Invariant((0 <= j) & (j + k <= i) & (i < n) & (1 <= k));
+            Formal.Invariant(Formal.AllInt(v, Formal.Count(a, v, 0, n) + Formal.IteInt(x = v, 1, 0) - Formal.IteInt(a[j+k] = v, 1, 0) = Formal.Count(a0, v, 0, n)));
+            Formal.Invariant(Formal.Implies((k = 1) & (0 <= qp5) & (qp5 <= qq6) & (qq6 <= j), a[qp5] <= a[qq6]));
+            Formal.Invariant(Formal.Implies((k = 1) & (j + 2 <= qp7) & (qp7 <= qq8) & (qq8 <= i), a[qp7] <= a[qq8]));
+            Formal.Invariant(Formal.Implies((k = 1) & (0 <= qp9) & (qp9 <= j) & (j + 2 <= qq10) & (qq10 <= i), a[qp9] <= a[qq10]));
+            Formal.Invariant(Formal.Implies((k = 1) & (j + 2 <= qq11) & (qq11 <= i), x < a[qq11]))
+          END;
+          a[j+k] := a[j]; j := j-k
+       END;
+       IF (j >= k) OR (x >= a[j]) THEN
+        a[j+k] := x
+      ELSE
+        a[j+k] := a[j];
+        a[j] := x
+      END
+    END
+  END
+END BadGaps;
+
+PROCEDURE BadLose*;
+  CONST T = 4;
+  VAR i, j, k, m, s: INTEGER;
+    x: Item;
+    h: ARRAY T OF INTEGER;
+    a0: Items; v: INTEGER;
+    qp1, qq2, qp3, qq4, qp5, qq6, qp7, qq8, qp9, qq10, qq11, qp12, qq13: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    qp1 := Formal.AnyInt(); qq2 := Formal.AnyInt(); qp3 := Formal.AnyInt(); qq4 := Formal.AnyInt();
+    qp5 := Formal.AnyInt(); qq6 := Formal.AnyInt(); qp7 := Formal.AnyInt(); qq8 := Formal.AnyInt();
+    qp9 := Formal.AnyInt(); qq10 := Formal.AnyInt(); qq11 := Formal.AnyInt();
+    qp12 := Formal.AnyInt(); qq13 := Formal.AnyInt();
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.Implies((0 <= qp1) & (qp1 <= qq2) & (qq2 < n), a[qp1] <= a[qq2]));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n))
+  END;
+  h[0] := 9; h[1] := 5; h[2] := 3; h[3] := 1;
+  FOR m := 0 TO T-1 DO
+    IF Formal.check THEN
+      Formal.Invariant((h[0] = 9) & (h[1] = 5) & (h[2] = 3) & (h[3] = 1) & (0 <= m));
+      Formal.Invariant(Formal.Perm(a, a0, 0, n));
+      Formal.Invariant(Formal.Implies((m >= T) & (0 <= qp12) & (qp12 <= qq13) & (qq13 < n), a[qp12] <= a[qq13]))
+    END;
+    k := h[m];
+    FOR i := k TO n-1 DO
+      IF Formal.check THEN
+        Formal.Invariant((1 <= k) & (k <= i) & (k = h[m]) & (h[3] = 1));
+        Formal.Invariant(Formal.Perm(a, a0, 0, n));
+        Formal.Invariant(Formal.Implies((k = 1) & (0 <= qp3) & (qp3 <= qq4) & (qq4 < i) & (qq4 < n), a[qp3] <= a[qq4]))
+      END;
+       x := a[i]; j := i-k;
+       WHILE (j >= k) & (x < a[j]) DO
+          IF Formal.check THEN
+            Formal.Decreases(j);
+            Formal.Invariant((0 <= j) & (j + k <= i) & (i < n) & (1 <= k));
+            Formal.Invariant(Formal.AllInt(v, Formal.Count(a, v, 0, n) + Formal.IteInt(x = v, 1, 0) - Formal.IteInt(a[j+k] = v, 1, 0) = Formal.Count(a0, v, 0, n)));
+            Formal.Invariant(Formal.Implies((k = 1) & (0 <= qp5) & (qp5 <= qq6) & (qq6 <= j), a[qp5] <= a[qq6]));
+            Formal.Invariant(Formal.Implies((k = 1) & (j + 2 <= qp7) & (qp7 <= qq8) & (qq8 <= i), a[qp7] <= a[qq8]));
+            Formal.Invariant(Formal.Implies((k = 1) & (0 <= qp9) & (qp9 <= j) & (j + 2 <= qq10) & (qq10 <= i), a[qp9] <= a[qq10]));
+            Formal.Invariant(Formal.Implies((k = 1) & (j + 2 <= qq11) & (qq11 <= i), x < a[qq11]))
+          END;
+          a[j+k] := a[j]; j := j-k
+       END;
+       IF (j >= k) OR (x >= a[j]) THEN
+        a[j+k] := x
+      ELSE
+        a[j+k] := a[j];
+        a[j] := a[j+k]
+      END
+    END
+  END
+END BadLose;
+
+END ShellSpecBad.

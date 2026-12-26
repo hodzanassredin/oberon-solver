@@ -1,0 +1,108 @@
+MODULE InsertShakerSpec; IMPORT Formal;
+(* Full specifications of BinaryInsertion and ShakerSort from Sorts.obn
+   (Wirth, AD, sect. 2.2, pp. 54, 57-58), TASK.md 10.11: each sort ends with
+   a[0..n) sorted AND Formal.Perm(a, a0, 0, n) for the snapshot a0 := a (old a).
+   Procedure texts are verbatim; only IF Formal.check blocks are added.
+
+   BinaryInsertion: the shift loop keeps the multiset of a with x in place of
+   the hole a[j] (as StraightInsertion in PermSpec.obn) and sortedness of
+   a[0..i] without the hole.  ShakerSort: a[0..L-1) is final (each element is
+   not greater than any later one), a(R..n) is final (not smaller than any
+   earlier one); the downward pass keeps the minimum of a[j..R] at j and the
+   final run [j, k) since the last exchange k, the upward pass symmetrically.
+   A REPEAT invariant is checked after every pass, also the last one, hence
+   the weak bounds 0 <= L, -2 <= R. *)
+
+CONST NMAX = 1000;
+TYPE Item = INTEGER; Items = ARRAY NMAX OF INTEGER;
+VAR a: Items; n: INTEGER;
+
+PROCEDURE BinaryInsertion*;
+  VAR i, j, m, L, R: INTEGER; x: Item; a0: Items; p, q, k, v: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (q < n), a[p] <= a[q]))));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n))
+  END;
+  FOR i := 1 TO n-1 DO
+    IF Formal.check THEN
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (q < i) & (q < n), a[p] <= a[q]))));
+      Formal.Invariant(Formal.Perm(a, a0, 0, n))
+    END;
+    x := a[i]; L := 0; R := i;
+    WHILE L < R DO
+      IF Formal.check THEN
+        Formal.Decreases(R - L);
+        Formal.Invariant((0 <= L) & (L <= R) & (R <= i));
+        Formal.Invariant(Formal.AllInt(k, Formal.Implies((0 <= k) & (k < L), a[k] <= x)));
+        Formal.Invariant(Formal.AllInt(k, Formal.Implies((R <= k) & (k < i), x < a[k])))
+      END;
+       m := (L+R) DIV 2;
+       IF a[m] <= x THEN L := m+1 ELSE R := m END
+    END;
+    FOR j := i TO R+1 BY -1 DO
+      IF Formal.check THEN
+        Formal.Invariant((R <= j) & (j <= i));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (q <= i) & (p # j) & (q # j), a[p] <= a[q]))));
+        Formal.Invariant(Formal.AllInt(k, Formal.Implies((0 <= k) & (k < R), a[k] <= x)));
+        Formal.Invariant(Formal.AllInt(k, Formal.Implies((R <= k) & (k <= i) & (k # j), x < a[k])));
+        Formal.Invariant(Formal.AllInt(v, Formal.Count(a, v, 0, n) + Formal.IteInt(x = v, 1, 0) - Formal.IteInt(a[j] = v, 1, 0) = Formal.Count(a0, v, 0, n)))
+      END;
+      a[j] := a[j-1]
+    END;
+    a[R] := x
+  END
+END BinaryInsertion;
+
+PROCEDURE ShakerSort*;
+  VAR j, k, L, R: INTEGER; x: Item; a0: Items; p, q, m: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (q < n), a[p] <= a[q]))));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n))
+  END;
+  L := 1; R := n-1; k := R;
+  REPEAT
+    IF Formal.check THEN
+      Formal.Decreases(R - L + 2);
+      Formal.Invariant((0 <= L) & (L <= R + 2) & (-2 <= R) & Formal.Implies(L < 1, R < L) & (R < n) & (R <= k) & (k <= R + 1) & (k < n));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p < L - 1) & (p <= q) & (q < n), a[p] <= a[q]))));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (R < q) & (q < n), a[p] <= a[q]))));
+      Formal.Invariant(Formal.Perm(a, a0, 0, n))
+    END;
+     FOR j := R TO L BY -1 DO
+      IF Formal.check THEN
+        Formal.Invariant(Formal.Implies(L <= R, L - 1 <= j) & (j <= R) & (j <= k) & (k <= R + 1) & (k < n));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p < L - 1) & (p <= q) & (q < n), a[p] <= a[q]))));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (R < q) & (q < n), a[p] <= a[q]))));
+        Formal.Invariant(Formal.AllInt(m, Formal.Implies((j <= m) & (m <= R), a[j] <= a[m])));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((j <= p) & (p < k) & (p <= q) & (q < n), a[p] <= a[q]))));
+        Formal.Invariant(Formal.Perm(a, a0, 0, n))
+      END;
+       IF a[j-1] > a[j] THEN
+         x := a[j-1]; a[j-1] := a[j]; a[j] := x; k := j
+       END
+    END;
+    L := k+1;
+    FOR j := L TO R BY +1 DO
+      IF Formal.check THEN
+        Formal.Invariant((L <= j) & Formal.Implies(L <= R, j <= R + 1) & (L - 1 <= k) & (k <= j - 1) & (k < n));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p < L - 1) & (p <= q) & (q < n), a[p] <= a[q]))));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (R < q) & (q < n), a[p] <= a[q]))));
+        Formal.Invariant(Formal.AllInt(m, Formal.Implies((L - 1 <= m) & (m <= j - 1), a[m] <= a[j - 1])));
+        Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (k <= q) & (q < j) & (q < n), a[p] <= a[q]))));
+        Formal.Invariant(Formal.Perm(a, a0, 0, n))
+      END;
+       IF a[j-1] > a[j] THEN
+         x := a[j-1]; a[j-1] := a[j]; a[j] := x; k := j
+       END
+    END;
+    R := k-1
+  UNTIL L > R
+END ShakerSort;
+
+END InsertShakerSpec.

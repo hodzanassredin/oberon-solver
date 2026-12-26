@@ -1,0 +1,80 @@
+{
+ "file": "examples/lean/count_perm.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 47,
+   "col": 44,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 46,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 49,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 47,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 46,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 47,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 46,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "CountOf",
+   "status": "proved",
+   "line": 41,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CountStep",
+   "status": "proved",
+   "line": 16,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  },
+  {
+   "proc": "PermTrans",
+   "status": "proved",
+   "line": 26,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  }
+ ],
+ "errors": []
+}

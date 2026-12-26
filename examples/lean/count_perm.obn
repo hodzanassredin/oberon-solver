@@ -1,0 +1,55 @@
+MODULE CountPerm; IMPORT Formal;
+
+(* COUNT in a module lemma proved by the Lean 4 kernel (TASK.md 10.11).
+
+   Formal.Count(a, v, lo, hi) is the number of k in [lo, hi) with a[k] = v;
+   Z3 knows only the two trusted axioms of Smt.CountPreamble (empty range,
+   point write), proved in lean/CountAxioms.lean.  Extending the range by one
+   element is not a point write, so it is a lemma.  The verifier translates
+   COUNT into the Lean definition cnt_arr (the same as lean/CountAxioms.lean)
+   and puts it into the Lean text with its theorems cnt_arr_step,
+   cnt_arr_empty, cnt_arr_store (the two axioms, re-proved in every run) and
+   cnt_arr_split; Formal.Perm is a quantifier over cnt_arr (PermTrans).
+
+   CountOf counts v in a[0..n) by a loop; its invariant step needs CountStep. *)
+
+PROCEDURE CountStep(a: ARRAY OF INTEGER; v, lo, hi: INTEGER);
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies(lo <= hi, Formal.Count(a, v, lo, hi + 1) = Formal.Count(a, v, lo, hi) + Formal.IteInt(a[hi] = v, 1, 0)));
+    Formal.Lean("intro a a_len v lo hi _ h; rw [cnt_arr_step a v lo (hi + 1) (by omega)]; simp")
+  END
+END CountStep;
+
+(* PERM is a quantifier over cnt_arr in Lean too. *)
+PROCEDURE PermTrans(a, b, c: ARRAY OF INTEGER; lo, hi: INTEGER);
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies(Formal.Perm(a, b, lo, hi) & Formal.Perm(b, c, lo, hi), Formal.Perm(a, c, lo, hi)));
+    Formal.Lean("intro a a_len b b_len c c_len lo hi; intros; simp_all")
+  END
+END PermTrans;
+
+(* The number of elements of a[0..n) equal to v. *)
+PROCEDURE CountOf*(VAR a: ARRAY OF INTEGER; v, n: INTEGER): INTEGER;
+  VAR i, c: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.ResultInt() = Formal.Count(a, v, 0, n))
+  END;
+  i := 0; c := 0;
+  WHILE i < n DO
+    IF Formal.check THEN
+      Formal.Decreases(n - i);
+      Formal.Invariant((0 <= i) & (i <= n) & (c = Formal.Count(a, v, 0, i)))
+    END;
+    IF a[i] = v THEN c := c + 1 END;
+    i := i + 1
+  END
+  RETURN c
+END CountOf;
+
+END CountPerm.

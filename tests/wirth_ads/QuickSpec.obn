@@ -1,0 +1,188 @@
+MODULE QuickSpec;
+(* Quicksort of Sorts.obn (Wirth, AD, sect. 2.3.3, pp. 65-67) with full
+   contracts, TASK.md 10.11.  Procedure texts are verbatim; only the
+   IF Formal.check blocks are added.
+
+   sort(L, R) sorts a[L..R], leaves a outside [L, R] unchanged and keeps
+   the multiset of every range a[lo..hi) that contains [L, R]
+   (Formal.Perm(a, a0, lo, hi), a0 := a is old a; with lo = 0, hi = n the
+   whole array).  It also states that every element of the result range
+   occurs in the original range (Count >= 1): the caller needs it to keep
+   the two partitions apart after a recursive call (an element of the left
+   part after sort(L, j) is an element of the left part before, so <= x).
+   Partition invariants are Hoare's: the sentinel of each scan is a[m] = x
+   on the first pass and the element just swapped later.  A REPEAT
+   invariant is checked after every pass, the exit pass included.
+
+   Two COUNT lemmas with one array parameter (instantiated on every array
+   of a procedure, TASK.md 10.10) are proved by the Lean 4 kernel:
+   CntSelf - an element is counted in a range containing it,
+   CntPos - a value counted in a range occurs there.
+
+   Sortedness is stated as in the book, by adjacent pairs a[p-1] <= a[p]
+   (the pairwise form multiplies quantifier instances beyond the solver
+   budget).  QuickSort requires n >= 1: for n = 0 sort(0, -1) reads
+   a[(0 + (-1)) DIV 2] = a[-1].
+
+   Find(k) (p. 69-70): the multiset is kept; the partition property
+   (a[q] <= a[k] for q < k, a[k] <= a[q] for q > k) is not stated: with the
+   loop guard L < R-1 of the text it does not hold for a two-element range,
+   e.g. n = 2, k = 0, a = [5, 3] (the loop is not entered).
+
+   NonRecursiveQuickSort (p. 66-67) is not here: its index stack has
+   M = 12 entries and the right partition is always stacked, so for n > 12
+   the stack can overflow; with n <= 12 as a precondition the multiset and
+   index bounds are provable in principle, but the three nested REPEAT
+   loops give over 1400 obligations, several beyond the solver budget. *)
+
+IMPORT Formal;
+
+CONST NMAX = 1000;
+TYPE Item = INTEGER; Items = ARRAY NMAX OF INTEGER;
+VAR a: Items; n: INTEGER;
+
+PROCEDURE CntSelf(a: ARRAY OF INTEGER);
+  VAR lo, hi, k: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.AllInt(lo, Formal.AllInt(hi, Formal.AllInt(k, Formal.Implies((lo <= k) & (k < hi), Formal.Count(a, a[k], lo, hi) >= 1)))));
+    Formal.Lean("intro a a_len _ lo hi k h; have nn : ∀ d : Nat, ∀ r : Int, (r - lo).toNat = d → 0 ≤ cnt_arr a (a k) lo r := (by intro d; induction d with | zero => (intro r hr; rw [cnt_arr_empty a (a k) lo r (by omega)]; omega) | succ d ih => (intro r hr; rw [cnt_arr_step a (a k) lo r (by omega)]; have := ih (r - 1) (by omega); split <;> omega)); have key : ∀ d : Nat, ∀ r : Int, (r - (k + 1)).toNat = d → k < r → 1 ≤ cnt_arr a (a k) lo r := (by intro d; induction d with | zero => (intro r hr hk; rw [cnt_arr_step a (a k) lo r (by omega)]; have e : r - 1 = k := (by omega); rw [e]; have := nn _ k rfl; simp; omega) | succ d ih => (intro r hr hk; rw [cnt_arr_step a (a k) lo r (by omega)]; have := ih (r - 1) (by omega) (by omega); split <;> omega)); have := key _ hi rfl h.2; omega")
+  END
+END CntSelf;
+
+PROCEDURE CntPos(a: ARRAY OF INTEGER);
+  VAR v, lo, hi, k: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.AllInt(v, Formal.AllInt(lo, Formal.AllInt(hi, Formal.Implies(Formal.Count(a, v, lo, hi) >= 1, Formal.ExistsInt(k, (lo <= k) & (k < hi) & (a[k] = v)))))));
+    Formal.Lean("intro a a_len _ v lo hi; have key : ∀ d : Nat, ∀ r : Int, (r - lo).toNat = d → cnt_arr a v lo r ≥ 1 → ∃ k, (lo ≤ k ∧ k < r) ∧ a k = v := (by intro d; induction d with | zero => (intro r hr hc; rw [cnt_arr_empty a v lo r (by omega)] at hc; omega) | succ d ih => (intro r hr hc; rw [cnt_arr_step a v lo r (by omega)] at hc; by_cases e : a (r - 1) = v; exact ⟨r - 1, ⟨by omega, by omega⟩, e⟩; (simp [e] at hc; obtain ⟨k, hk, hv⟩ := ih (r - 1) (by omega) hc; exact ⟨k, ⟨by omega, by omega⟩, hv⟩))); intro hc; obtain ⟨k, hk, hv⟩ := key _ hi rfl hc; exact ⟨k, trivial, hk, hv⟩")
+  END
+END CntPos;
+
+(* p. 65-66 *)
+PROCEDURE sort (L, R: INTEGER);
+  VAR i, j: INTEGER; w, x: Item;
+    a0: Items; m, lo, hi, p, q, k, k1, i0, j0: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a; m := (L+R) DIV 2; k1 := Formal.AnyInt();
+    Formal.Requires((0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a)));
+    Formal.Decreases(R - L);
+    Formal.Ensures(Formal.AllInt(lo, Formal.AllInt(hi, Formal.Implies((0 <= lo) & (lo <= L) & (R < hi) & (hi <= LEN(a)), Formal.Perm(a, a0, lo, hi)))));
+    Formal.Ensures(Formal.Implies((0 <= k1) & (k1 < LEN(a)) & ((k1 < L) OR (R < k1)), a[k1] = a0[k1]));
+    Formal.Ensures(Formal.AllInt(p, Formal.Implies((L < p) & (p <= R), a[p-1] <= a[p])));
+    Formal.Ensures(Formal.AllInt(k, Formal.Implies((L <= k) & (k <= R), Formal.Count(a0, a[k], L, R+1) >= 1)))
+  END;
+  i := L; j := R;
+  x := a[(L+R) DIV 2];
+  REPEAT
+    IF Formal.check THEN
+      i0 := i; j0 := j;
+      Formal.Decreases(j - i + 2);
+      Formal.Invariant((L <= i) & (j <= R) & (L <= m) & (m <= R));
+      Formal.Invariant(((i = L) & (j = R) & (a[m] = x)) OR ((L < i) & (j < R)));
+      Formal.Invariant(Formal.AllInt(k, Formal.Implies((L <= k) & (k < i), a[k] <= x)));
+      Formal.Invariant(Formal.AllInt(k, Formal.Implies((j < k) & (k <= R), a[k] >= x)));
+      Formal.Invariant(Formal.AllInt(lo, Formal.AllInt(hi, Formal.Implies((0 <= lo) & (lo <= L) & (R < hi) & (hi <= LEN(a)), Formal.Perm(a, a0, lo, hi)))));
+      Formal.Invariant(Formal.Implies((0 <= k1) & (k1 < LEN(a)) & ((k1 < L) OR (R < k1)), a[k1] = a0[k1]));
+      Formal.Invariant(Formal.AllInt(k, Formal.Implies((L <= k) & (k <= R), Formal.Count(a0, a[k], L, R+1) >= 1)))
+    END;
+    WHILE a[i] < x DO
+      IF Formal.check THEN
+        Formal.Decreases(R - i);
+        Formal.Invariant((L <= i) & (i0 <= i));
+        Formal.Invariant(((j = R) & (a[m] = x) & (i <= m)) OR ((j < R) & (L < i) & (i <= j + 1)));
+        Formal.Invariant(Formal.AllInt(k, Formal.Implies((L <= k) & (k < i), a[k] <= x)))
+      END;
+      i := i+1
+    END;
+    WHILE x < a[j] DO
+      IF Formal.check THEN
+        Formal.Decreases(j - L);
+        Formal.Invariant((j <= R) & (j <= j0) & (i0 <= i));
+        Formal.Invariant(((a[m] = x) & (i <= m) & (m <= j)) OR ((L < i) & (i - 1 <= j) & (j < R)));
+        Formal.Invariant(Formal.AllInt(k, Formal.Implies((j < k) & (k <= R), a[k] >= x)))
+      END;
+      j := j-1
+    END;
+    IF i <= j THEN
+       w := a[i]; a[i] := a[j]; a[j] := w;
+       i := i+1; j := j-1
+    END
+  UNTIL i > j;
+  IF L < j THEN sort(L, j) END;
+  IF i < R THEN sort(i, R) END
+END sort;
+
+PROCEDURE QuickSort*;
+  VAR a0: Items; p: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    Formal.Requires((0 < n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n));
+    Formal.Ensures(Formal.AllInt(p, Formal.Implies((0 < p) & (p < n), a[p-1] <= a[p])))
+  END;
+  sort(0, n-1)
+END QuickSort;
+
+(* p. 69-70 *)
+PROCEDURE Find* (k: INTEGER);
+  (*reorder a such that a[k] is k-th largest*)
+  VAR L, R, i, j: INTEGER; w, x: Item;
+    a0: Items; i0, j0, q: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    Formal.Requires((0 <= n) & (n <= LEN(a)) & (0 <= k) & (k < n));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n))
+  END;
+  L := 0; R := n-1;
+  WHILE L < R-1 DO
+     IF Formal.check THEN
+       Formal.Decreases(R - L);
+       Formal.Invariant((0 <= L) & (R < n) & (((L <= k) & (k <= R)) OR (R < L)));
+       Formal.Invariant(Formal.Perm(a, a0, 0, n))
+     END;
+     x := a[k]; i := L; j := R;
+     REPEAT
+        IF Formal.check THEN
+          i0 := i; j0 := j;
+          Formal.Decreases(j - i + 2);
+          Formal.Invariant((L <= i) & (j <= R));
+          Formal.Invariant(((i = L) & (j = R) & (a[k] = x)) OR ((L < i) & (j < R)));
+          Formal.Invariant(Formal.AllInt(q, Formal.Implies((L <= q) & (q < i), a[q] <= x)));
+          Formal.Invariant(Formal.AllInt(q, Formal.Implies((j < q) & (q <= R), a[q] >= x)));
+          Formal.Invariant(Formal.Perm(a, a0, 0, n))
+        END;
+        WHILE a[i] < x DO
+          IF Formal.check THEN
+            Formal.Decreases(R - i);
+            Formal.Invariant((L <= i) & (i0 <= i));
+            Formal.Invariant(((j = R) & (a[k] = x) & (i <= k)) OR ((j < R) & (L < i) & (i <= j + 1)));
+            Formal.Invariant(Formal.AllInt(q, Formal.Implies((L <= q) & (q < i), a[q] <= x)))
+          END;
+          i := i+1
+        END;
+        WHILE x < a[j] DO
+          IF Formal.check THEN
+            Formal.Decreases(j - L);
+            Formal.Invariant((j <= R) & (j <= j0) & (i0 <= i));
+            Formal.Invariant(((a[k] = x) & (i <= k) & (k <= j)) OR ((L < i) & (i - 1 <= j) & (j < R)));
+            Formal.Invariant(Formal.AllInt(q, Formal.Implies((j < q) & (q <= R), a[q] >= x)))
+          END;
+          j := j-1
+        END;
+        IF i <= j THEN
+          w := a[i]; a[i] := a[j]; a[j] := w;
+          i := i+1; j := j-1
+        END
+     UNTIL i > j;
+     IF j < k THEN L := i END;
+     IF k < i THEN R := j END
+  END
+END Find;
+
+END QuickSpec.

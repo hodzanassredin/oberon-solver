@@ -56,6 +56,7 @@ MODULE ObvInstrument;
 		genOrder: A.List;	(** C.SpecFunction: процедуры для вставки, зависимости раньше *)
 		genNames: Map;	(** имя спецфункции -> T.Name: имя сгенерированной процедуры rt<Имя> *)
 		genTaken: Map;
+		needCount, needPerm: BOOLEAN;	(** контракт вызывает COUNT/PERM: вставить rtCount/rtPerm (TASK.md 10.11) *)
 
 	(* --- ошибки и конструкторы ---------------------------------------- *)
 
@@ -728,6 +729,11 @@ MODULE ObvInstrument;
 		| e: A.Index DO RETURN NewIndex(ToCode(e.base, oldMap, result), ToCode(e.index, oldMap, result), e.line, e.col)
 		| e: A.CallExpr DO
 			l := ToCode(e.callee, oldMap, result);
+			IF (e.callee IS A.Ident) & ((e.callee(A.Ident).name^ = "COUNT") OR (e.callee(A.Ident).name^ = "PERM")) THEN
+				IF e.callee(A.Ident).name^ = "COUNT" THEN needCount := TRUE; l := A.NewIdent(ObvStr.New("rtCount"), e.callee.line, e.callee.col)
+				ELSE needCount := TRUE; needPerm := TRUE; l := A.NewIdent(ObvStr.New("rtPerm"), e.callee.line, e.callee.col)
+				END
+			END;
 			IF (genNames # NIL) & (e.callee IS A.Ident) & genNames.Has(e.callee(A.Ident).name^) THEN
 				l := A.NewIdent(genNames.Get(e.callee(A.Ident).name^)(T.Name).s, e.callee.line, e.callee.col)
 			END;
@@ -1151,6 +1157,33 @@ MODULE ObvInstrument;
 		d.body := codeReq; d.body.AddAll(snaps); d.body.AddAll(body)
 	END InstrumentProc;
 
+	PROCEDURE InsertMultiset (m: A.Module);
+	(* COUNT(a, v, lo, hi) и PERM(a, b, lo, hi) контрактов (TASK.md 10.11) исполняются процедурами rtCount/rtPerm:
+		число k из [lo, hi) с a[k] = v; PERM — для каждого a[k] из отрезка счёт в a и в b совпадает (длины отрезков
+		равны, поэтому в b нет других значений). Текст разбирается ObvO7Parse и вставляется в начало процедур. *)
+		VAR b: Builder; h: A.Module; err: ObvErrors.Error; i: INTEGER;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("MODULE rtMultiset;"); b.Char(0AX);
+		b.Add("PROCEDURE rtCount(a: ARRAY OF INTEGER; v, lo, hi: INTEGER): INTEGER;"); b.Char(0AX);
+		b.Add("  VAR k, c: INTEGER;"); b.Char(0AX);
+		b.Add("BEGIN c := 0; k := lo;"); b.Char(0AX);
+		b.Add("  WHILE k < hi DO IF a[k] = v THEN INC(c) END; INC(k) END"); b.Char(0AX);
+		b.Add("  RETURN c"); b.Char(0AX);
+		b.Add("END rtCount;"); b.Char(0AX);
+		IF needPerm THEN
+			b.Add("PROCEDURE rtPerm(a, b: ARRAY OF INTEGER; lo, hi: INTEGER): BOOLEAN;"); b.Char(0AX);
+			b.Add("  VAR k: INTEGER; ok: BOOLEAN;"); b.Char(0AX);
+			b.Add("BEGIN ok := TRUE; k := lo;"); b.Char(0AX);
+			b.Add("  WHILE ok & (k < hi) DO ok := rtCount(a, a[k], lo, hi) = rtCount(b, a[k], lo, hi); INC(k) END"); b.Char(0AX);
+			b.Add("  RETURN ok"); b.Char(0AX);
+			b.Add("END rtPerm;"); b.Char(0AX)
+		END;
+		b.Add("END rtMultiset."); b.Char(0AX);
+		ObvO7Parse.ParseModule(b.Done(), h, err);
+		IF err # NIL THEN Fail("internal: COUNT/PERM helpers do not parse", 0, 0); RETURN END;
+		FOR i := 0 TO h.procs.len - 1 DO Insert(m.procs, i, h.procs.Get(i)) END
+	END InsertMultiset;
+
 	PROCEDURE InstrumentSource* (src: Str; out: Builder): INTEGER;
 	(** instrument_source: разбор, семантика, инструментирование и печать;
 		в out — текст или строка ошибки с LF. 0 или 1. *)
@@ -1163,7 +1196,7 @@ MODULE ObvInstrument;
 			ObvSema.Analyze(m, ObvStr.New("<input>"), ObvStubs.NewLoader(A.NewNames()), info);
 			err := T.err
 		END;
-		genSeen := C.NewSet(); genOrder := A.NewList(); genNames := ObvMap.New(); genTaken := C.NewSet();
+		genSeen := C.NewSet(); genOrder := A.NewList(); genNames := ObvMap.New(); genTaken := C.NewSet(); needCount := FALSE; needPerm := FALSE;
 		IF err = NIL THEN
 			i := 0;
 			WHILE Ok() & (i < m.procs.len) DO
@@ -1176,6 +1209,7 @@ MODULE ObvInstrument;
 			WHILE Ok() & (i < genOrder.len) DO
 				Insert(m.procs, i, SpecProc(genOrder.Get(i)(C.SpecFunction), info, NIL)); INC(i)
 			END;
+			IF Ok() & needCount THEN InsertMultiset(m) END;
 			err := T.err
 		END;
 		IF err = NIL THEN

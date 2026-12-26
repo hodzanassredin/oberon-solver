@@ -1,0 +1,101 @@
+MODULE HeapSpec;
+(* HeapSort of Sorts.obn (Wirth, AD, sect. 2.3.2, p. 63) with its full
+   specification, TASK.md 10.11: HeapSort leaves a[0..n) sorted and a
+   permutation of the input (Formal.Perm, see PermSpec.obn).  Procedure texts
+   are verbatim; only IF Formal.check blocks are added.
+
+   Heap on [L, R]: every k >= L with a child 2k+1 or 2k+2 inside [L, R] is not
+   smaller than the child.  sift(L, R) makes [L, R] a heap when [L+1, R] is
+   one, permutes a[0..n), keeps a outside [L, R], and keeps an upper bound
+   a[R+1] of the range (the sorted suffix in the second phase).  Heap0Max is
+   the induction lemma "the root of a heap is its maximum", proved by the
+   Lean 4 kernel (TASK.md 10.1). *)
+
+IMPORT Formal;
+
+CONST NMAX = 1000;
+TYPE Item = INTEGER; Items = ARRAY NMAX OF Item;
+VAR a: Items; n: INTEGER;
+
+PROCEDURE Heap0Max(a: ARRAY OF INTEGER; r: INTEGER);
+  VAR p, c, m: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Requires(0 <= r);
+    Formal.Requires(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies((0 <= p) & (c <= r) & ((c = 2*p+1) OR (c = 2*p+2)), a[c] <= a[p]))));
+    Formal.Ensures(Formal.AllInt(m, Formal.Implies((0 <= m) & (m <= r), a[m] <= a[0])));
+    Formal.Lean("intro a a_len r _ ⟨hr0, hh⟩; have key : ∀ d : Nat, ∀ m : Int, m.toNat ≤ d → 0 ≤ m → m ≤ r → a m ≤ a 0 := (by intro d; induction d with | zero => (intro m hm h0 hr; have e : m = 0 := (by omega); subst e; exact Int.le_refl _) | succ d ih => (intro m hm h0 hr; by_cases hz : m = 0; (subst hz; exact Int.le_refl _); have hp := ih ((m - 1) / 2) (by omega) (by omega) (by omega); exact Int.le_trans (hh ((m - 1) / 2) m (by omega)) hp)); intro m hm; exact key m.toNat m (Nat.le_refl _) hm.1 hm.2")
+  END
+END Heap0Max;
+
+PROCEDURE sift (L, R: INTEGER);
+  VAR i, j: INTEGER; x: Item; a0: Items; k, v, kf, p, c: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    kf := Formal.AnyInt();
+    a0 := a;
+    Formal.Requires((0 <= L) & (L <= R) & (R < n) & (0 <= n) & (n <= LEN(a)));
+    Formal.Requires(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies((L < p) & (c <= R) & ((c = 2*p+1) OR (c = 2*p+2)), a[c] <= a[p]))));
+    Formal.Requires(Formal.Implies(R + 1 < n, Formal.AllInt(k, Formal.Implies((L <= k) & (k <= R), a[k] <= a[R+1]))));
+    Formal.Ensures(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies((L <= p) & (c <= R) & ((c = 2*p+1) OR (c = 2*p+2)), a[c] <= a[p]))));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n));
+    Formal.Ensures(Formal.Implies((kf < L) OR (R < kf), a[kf] = a0[kf]));
+    Formal.Ensures(Formal.Implies(R + 1 < n, Formal.AllInt(k, Formal.Implies((L <= k) & (k <= R), a[k] <= a[R+1]))))
+  END;
+  i := L; j := 2*i+1; x := a[i];
+  IF (j < R) & (a[j] < a[j+1]) THEN j := j+1 END;
+  WHILE (j <= R) & (x < a[j]) DO
+    IF Formal.check THEN
+      Formal.Decreases(R - i);
+      Formal.Invariant((L <= i) & (i <= R) & ((j = 2*i+1) OR (j = 2*i+2) & (j <= R)));
+      Formal.Invariant(Formal.Implies(2*i+1 <= R, a[2*i+1] <= a[j]) & Formal.Implies(2*i+2 <= R, a[2*i+2] <= a[j]));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies(((L < p) OR (p = L) & (i # L)) & (c <= R) & (c = 2*p+1), a[c] <= a[p]))));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies(((L < p) OR (p = L) & (i # L)) & (c <= R) & (c = 2*p+2), a[c] <= a[p]))));
+      Formal.Invariant(Formal.Implies((L < i) & (j <= R), a[j] <= a[i]));
+      Formal.Invariant(Formal.AllInt(k, Formal.Implies((L <= k) & ((2*k+1 = i) OR (2*k+2 = i)), (x <= a[k]) & (a[i] <= a[k]))));
+      Formal.Invariant(Formal.AllInt(k, Formal.Implies((k < L) OR (R < k), a[k] = a0[k])));
+      Formal.Invariant(Formal.AllInt(v, Formal.Count(a, v, 0, n) + Formal.IteInt(x = v, 1, 0) - Formal.IteInt(a[i] = v, 1, 0) = Formal.Count(a0, v, 0, n)));
+      Formal.Invariant(Formal.Implies(R + 1 < n, (x <= a[R+1]) & Formal.AllInt(k, Formal.Implies((L <= k) & (k <= R), a[k] <= a[R+1]))))
+    END;
+     a[i] := a[j]; i := j; j := 2*j+1;
+     IF (j < R) & (a[j] < a[j+1]) THEN j := j+1 END
+  END;
+  a[i] := x
+END sift;
+
+PROCEDURE HeapSort*;
+  VAR L, R: INTEGER; x: Item; a0: Items; p, q, c: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    a0 := a;
+    Formal.Requires((0 <= n) & (n <= LEN(a)));
+    Formal.Ensures(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((0 <= p) & (p <= q) & (q < n), a[p] <= a[q]))));
+    Formal.Ensures(Formal.Perm(a, a0, 0, n))
+  END;
+  L := n DIV 2; R := n-1;
+  WHILE L > 0 DO
+    IF Formal.check THEN
+      Formal.Decreases(L);
+      Formal.Invariant((0 <= L) & (L <= n DIV 2) & (R = n-1));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies((L <= p) & (c <= R) & ((c = 2*p+1) OR (c = 2*p+2)), a[c] <= a[p]))));
+      Formal.Invariant(Formal.Perm(a, a0, 0, n))
+    END;
+     DEC(L); sift(L, R)
+  END;
+  WHILE R > 0 DO
+    IF Formal.check THEN
+      Formal.Decreases(R);
+      Formal.Invariant((L = 0) & (-1 <= R) & (R < n));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(c, Formal.Implies((0 <= p) & (c <= R) & ((c = 2*p+1) OR (c = 2*p+2)), a[c] <= a[p]))));
+      Formal.Invariant(Formal.AllInt(p, Formal.AllInt(q, Formal.Implies((R < p) & (p <= q) & (q < n), a[p] <= a[q]))));
+      Formal.Invariant(Formal.Implies(R + 1 < n, Formal.AllInt(p, Formal.Implies((0 <= p) & (p <= R), a[p] <= a[R+1]))));
+      Formal.Invariant(Formal.Perm(a, a0, 0, n))
+    END;
+    IF Formal.check THEN Heap0Max(a, R) END;
+    x := a[0]; a[0] := a[R]; a[R] := x;
+    DEC(R); sift(L, R)
+  END
+END HeapSort;
+
+END HeapSpec.

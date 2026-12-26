@@ -364,6 +364,13 @@ if [ -n "$LEANBIN" ]; then
 		"$OBV" verify "$f" --no-kernel-cp >"$T/lean/$stem.json" 2>/dev/null	# ядро Lean, не ядро CP (14.4)
 		lcmds+=("Obv_devGolden.Match json lean:$stem $G/lean/$stem.json $T/lean/$stem.json")
 	done
+	# сортировки книги Вирта с леммами на Lean (TASK.md 10.11): HeapSort — Heap0Max (вершина кучи — максимум),
+	# QuickSort/Find — CntSelf, CntPos (COUNT: элемент в отрезке посчитан; посчитанное значение встречается)
+	for f in tests/wirth_ads/HeapSpec.obn tests/wirth_ads/QuickSpec.obn; do
+		stem="wirth_ads__$(basename "$f" .obn)"
+		"$OBV" verify "$f" --no-kernel-cp >"$T/lean/$stem.json" 2>/dev/null
+		lcmds+=("Obv_devGolden.Match json lean:$stem $G/lean/$stem.json $T/lean/$stem.json")
+	done
 	"$OBV" run "${lcmds[@]}" >"$T/lean-match.log" 2>&1
 	grep -c '^ok ' "$T/lean-match.log" | sed 's/$/ match/'
 	if grep '^DIFF ' "$T/lean-match.log"; then fail=1; fi
@@ -1278,6 +1285,47 @@ else "$ROOT/scripts/check_obnc.sh" >"$T/obnc.log" 2>&1 || { cat "$T/obnc.log"; b
 		&& grep -qx "1110 6 -1 30720 incomplete" "$R/run.out" \
 		&& grep -q 'assertion failure (HuffmanBad.obn:178)' "$R/run.out"; then echo "instrument run: huffman ok, huffman_bad ASSERT trap"
 	else cat "$R/run.out"; bad "instrument run: expected huffman output and HuffmanBad ASSERT trap (rc $rc)"; fi
+	# COUNT/PERM в контрактах исполняются процедурами rtCount/rtPerm (TASK.md 10.11): сортировки PermSpec проходят ensures,
+	# Swap тоже, Bad (a[0] := a[1]) падает на ASSERT ensures #1; доступ к a, n — процедуры, дописанные к выходу instrument
+	R="$T/instr_perm"; mkdir -p "$R"
+	"$OBV" instrument tests/wirth_ads/PermSpec.obn -o "$R/PermSpec.obn" >/dev/null 2>&1 || bad "instrument PermSpec"
+	sed -i -e '/^BEGIN$/{N;/\nEND PermSpec\.$/d}' -e '/^END PermSpec\.$/d' "$R/PermSpec.obn"
+	printf '%s\n' 'PROCEDURE Set*(i, v: INTEGER); BEGIN a[i] := v END Set;' 'PROCEDURE SetN*(k: INTEGER); BEGIN n := k END SetN;' \
+		'PROCEDURE Get*(i: INTEGER): INTEGER; RETURN a[i] END Get;' 'END PermSpec.' >>"$R/PermSpec.obn"
+	pline="$(grep -n 'ASSERT(rtPerm(a, rtOld1, 0, n))' "$R/PermSpec.obn" | tail -1 | cut -d: -f1)"
+	cat >"$R/PDrv.obn" <<-'EOF'
+	MODULE PDrv;
+	IMPORT Out, PermSpec;
+	VAR i: INTEGER;
+	PROCEDURE Fill;
+	BEGIN PermSpec.SetN(6);
+	  PermSpec.Set(0, 5); PermSpec.Set(1, 3); PermSpec.Set(2, 5); PermSpec.Set(3, -1); PermSpec.Set(4, 0); PermSpec.Set(5, 3)
+	END Fill;
+	PROCEDURE Show;
+	BEGIN FOR i := 0 TO 5 DO Out.Int(PermSpec.Get(i), 0); Out.Char(" ") END; Out.Ln
+	END Show;
+	BEGIN
+	  Fill; PermSpec.StraightInsertion; Show;
+	  Fill; PermSpec.StraightSelection; Show;
+	  Fill; PermSpec.BubbleSort; Show;
+	  Fill; PermSpec.Swap(0, 3); Show;
+	  Fill; PermSpec.Bad; Show
+	END PDrv.
+	EOF
+	(
+		if [ -f "$HOME/.local/include/gc.h" ]; then
+			export CFLAGS="${CFLAGS:-} -I$HOME/.local/include" LDFLAGS="${LDFLAGS:-} -L$HOME/.local/lib -Wl,-rpath,$HOME/.local/lib"
+		fi
+		cd "$R" && "${OBNC:-$(command -v obnc || echo "$HOME/.local/bin/obnc")}" PDrv.obn >build.log 2>&1
+	) || { cat "$R/build.log"; bad "instrument perm: obnc build"; }
+	(cd "$R" && ./PDrv >run.out 2>&1); rc=$?
+	if [ $rc -ne 0 ] && [ "$(grep -cx -- '-1 0 3 3 5 5 ' "$R/run.out")" -eq 3 ] && grep -qx -- '-1 3 5 5 0 3 ' "$R/run.out" \
+		&& grep -q "assertion failure (PermSpec.obn:$pline)" "$R/run.out"; then echo "instrument run: PermSpec sorts ok, Bad ASSERT trap (rtPerm)"
+	else cat "$R/run.out"; bad "instrument run: expected PermSpec output and Bad ASSERT trap (rc $rc)"; fi
+	# --safety: драйвер OBNC собирается с Formal.Perm/Count/AllInt/IteInt в заглушке Formal (Safety.FormalStub, TASK.md 10.11)
+	"$OBV" verify tests/wirth_ads/PermSpec.obn --safety >"$R/safety.txt" 2>&1
+	if ! grep -q 'DRIVER FAILED' "$R/safety.txt" && [ "$(grep -c 'NOT REPRODUCED' "$R/safety.txt")" -ge 1 ]; then echo "safety: PermSpec OBNC drivers build (Formal.Perm in the stub)"
+	else grep -m3 'DRIVER\|NOT REPRO' "$R/safety.txt"; bad "safety: PermSpec confirmation drivers"; fi
 fi
 
 section "raft TLA+ (models/raft, TASK.md 18)"

@@ -40,7 +40,8 @@ MODULE ObvLean;
 			inDef: BOOLEAN;	(* тело определения: ite/and/or/=> — зависимые if (условия видны decreasing_by) *)
 			fresh: INTEGER;
 			lprefix: Str;	(* lm_<лемма>_ — префикс переменных леммы *)
-			reserved: Map	(* имена определений Lean: связанные переменные не могут их заслонить *)
+			reserved: Map;	(* имена определений Lean: связанные переменные не могут их заслонить *)
+			cnt: BOOLEAN	(* встречен cnt_arr (COUNT/PERM, TASK.md 10.11): в текст — определение и леммы CntPrelude *)
 		END;
 
 	VAR
@@ -323,6 +324,17 @@ MODULE ObvLean;
 			out.Add(", "); s1 := t.Term(n.Kid(2), env2, names2, out); out.Char(")");
 			RETURN ObvStr.New("Bool")
 		END;
+		IF h^ = "cnt_arr" THEN	(* COUNT(a, v, lo, hi), PERM — квантор над ним (TASK.md 10.11) *)
+			IF n.Len() # 5 THEN t.Fail("wrong arity of ", h^); RETURN NIL END;
+			t.cnt := TRUE; out.Add("(cnt_arr");
+			FOR i := 1 TO 4 DO
+				out.Char(" "); s1 := t.Term(n.Kid(i), env, names, out);
+				IF (t.err = NIL) & ((s1 = NIL) OR ((i = 1) # (s1^ = "(Array Int Int)")) OR ((i > 1) & (s1^ # "Int"))) THEN
+					t.Fail("sort mismatch in ", X.ToStr(n)^)
+				END
+			END;
+			out.Char(")"); RETURN ObvStr.New("Int")
+		END;
 		f := t.b.Fun(h^);
 		IF (f # NIL) & (StripPrefix(h^, "sf_") # NIL) THEN
 			IF n.Len() - 1 # f.fnames.len THEN t.Fail("wrong arity of ", h^); RETURN NIL END;
@@ -368,18 +380,93 @@ MODULE ObvLean;
 		out.Add("decreasing_by all_goals (first | omega | (simp_wf; omega))"); out.Char(0AX); out.Char(0AX)
 	END Def;
 
+	PROCEDURE CntPrelude (out: Builder);
+	(* cnt_arr — число k из [lo, hi) с a k = v (то же определение, что lean/CountAxioms.lean и Smt.CntBody);
+		две доверенные аксиомы ObvSmt.CountPreamble здесь — теоремы cnt_arr_empty, cnt_arr_store (доказаны
+		в тексте, Lean их перепроверяет), плюс cnt_arr_step и cnt_arr_split для тактик лемм (TASK.md 10.11) *)
+		PROCEDURE L (IN s: ARRAY OF CHAR);
+		BEGIN
+			out.Add(s); out.Char(0AX)
+		END L;
+	BEGIN
+		L("def cnt_arr (a : Int -> Int) (v lo hi : Int) : Int :=");
+		L("  if h : hi <= lo then 0 else cnt_arr a v lo (hi - 1) + (if a (hi - 1) = v then 1 else 0)");
+		L("termination_by (hi - lo).toNat");
+		L("decreasing_by omega");
+		L("");
+		L("theorem cnt_arr_step (a : Int -> Int) (v lo hi : Int) (h : Not (hi <= lo)) :");
+		L("    cnt_arr a v lo hi = cnt_arr a v lo (hi - 1) + (if a (hi - 1) = v then 1 else 0) := by");
+		L("  rw [cnt_arr]; simp [h]");
+		L("");
+		L("theorem cnt_arr_empty (a : Int -> Int) (v lo hi : Int) (h : hi <= lo) : cnt_arr a v lo hi = 0 := by");
+		L("  rw [cnt_arr]; simp [h]");
+		L("");
+		L("theorem cnt_arr_store_aux (a : Int -> Int) (i w v lo : Int) :");
+		L("    forall (n : Nat) (hi : Int), (hi - lo).toNat = n ->");
+		L("    cnt_arr (fun k => if k = i then w else a k) v lo hi =");
+		L("      cnt_arr a v lo hi + (if lo <= i /\ i < hi then (if w = v then 1 else 0) - (if a i = v then 1 else 0) else 0) := by");
+		L("  intro n");
+		L("  induction n with");
+		L("  | zero =>");
+		L("    intro hi hn");
+		L("    have h : hi <= lo := by omega");
+		L("    rw [cnt_arr_empty _ _ _ _ h, cnt_arr_empty _ _ _ _ h]");
+		L("    have : Not (lo <= i /\ i < hi) := by omega");
+		L("    simp [this]");
+		L("  | succ n ih =>");
+		L("    intro hi hn");
+		L("    have h : Not (hi <= lo) := by omega");
+		L("    rw [cnt_arr_step _ _ _ _ h, cnt_arr_step _ _ _ _ h, ih (hi - 1) (by omega)]");
+		L("    by_cases hk : hi - 1 = i");
+		L("    . subst hk");
+		L("      have h1 : Not (lo <= hi - 1 /\ hi - 1 < hi - 1) := by omega");
+		L("      have h2 : lo <= hi - 1 /\ hi - 1 < hi := by omega");
+		L("      by_cases hw : w = v <;> by_cases ha : a (hi - 1) = v <;> simp [h2, hw, ha] <;> omega");
+		L("    . by_cases hr : lo <= i /\ i < hi - 1");
+		L("      . have h2 : lo <= i /\ i < hi := by omega");
+		L("        simp [hk, hr, h2]; omega");
+		L("      . have h2 : Not (lo <= i /\ i < hi) := by omega");
+		L("        simp [hk, hr, h2]");
+		L("");
+		L("theorem cnt_arr_store (a : Int -> Int) (i w v lo hi : Int) :");
+		L("    cnt_arr (fun k => if k = i then w else a k) v lo hi =");
+		L("      cnt_arr a v lo hi + (if lo <= i /\ i < hi then (if w = v then 1 else 0) - (if a i = v then 1 else 0) else 0) :=");
+		L("  cnt_arr_store_aux a i w v lo _ hi rfl");
+		L("");
+		L("theorem cnt_arr_split_aux (a : Int -> Int) (v lo m : Int) (hm : lo <= m) :");
+		L("    forall (n : Nat) (hi : Int), (hi - m).toNat = n -> m <= hi ->");
+		L("    cnt_arr a v lo hi = cnt_arr a v lo m + cnt_arr a v m hi := by");
+		L("  intro n");
+		L("  induction n with");
+		L("  | zero =>");
+		L("    intro hi hn hh");
+		L("    have e : hi = m := by omega");
+		L("    subst e; rw [cnt_arr_empty a v hi hi (by omega)]; omega");
+		L("  | succ n ih =>");
+		L("    intro hi hn hh");
+		L("    rw [cnt_arr_step a v lo hi (by omega), cnt_arr_step a v m hi (by omega), ih (hi - 1) (by omega) (by omega)]; omega");
+		L("");
+		L("theorem cnt_arr_split (a : Int -> Int) (v lo m hi : Int) (h1 : lo <= m) (h2 : m <= hi) :");
+		L("    cnt_arr a v lo hi = cnt_arr a v lo m + cnt_arr a v m hi :=");
+		L("  cnt_arr_split_aux a v lo m h1 _ hi rfl h2");
+		L("")
+	END CntPrelude;
+
 	PROCEDURE Translate (b: S.SmtBuilder; goal: Str; IN name: ARRAY OF CHAR; OUT err: Str): Str;
 	(** текст Lean до «:= by» включительно; NIL — отказ (err) *)
-		VAR t: Tr; out, s: Builder; funs: A.List; i: INTEGER; node: X.Node; srt, base: Str;
+		VAR t: Tr; out, s, hd: Builder; funs: A.List; i: INTEGER; node: X.Node; srt, base: Str;
 	BEGIN
-		NEW(t); t.b := b; t.err := NIL; t.inDef := FALSE; t.fresh := 0; t.reserved := ObvMap.New();
+		NEW(t); t.b := b; t.err := NIL; t.inDef := FALSE; t.fresh := 0; t.reserved := ObvMap.New(); t.cnt := FALSE;
+		t.reserved.Put("cnt_arr", NIL); t.reserved.Put("cnt_arr_step", NIL); t.reserved.Put("cnt_arr_empty", NIL);
+		t.reserved.Put("cnt_arr_store", NIL); t.reserved.Put("cnt_arr_store_aux", NIL); t.reserved.Put("cnt_arr_split", NIL); t.reserved.Put("cnt_arr_split_aux", NIL);
 		s := ObvStr.NewBuilder(); s.Add("lm_"); s.Add(name); s.Char("_"); t.lprefix := s.Done();
 		IF ~PlainName(name) OR IsKeyword(name) THEN err := ObvStr.New("lemma name cannot be used in Lean"); RETURN NIL END;
+		hd := ObvStr.NewBuilder();
+		hd.Add("set_option autoImplicit false"); hd.Char(0AX);
+		hd.Add("set_option maxHeartbeats 400000"); hd.Char(0AX);
+		hd.Add("set_option linter.unusedVariables false"); hd.Char(0AX);
+		hd.Add("open Classical"); hd.Char(0AX); hd.Char(0AX);
 		out := ObvStr.NewBuilder();
-		out.Add("set_option autoImplicit false"); out.Char(0AX);
-		out.Add("set_option maxHeartbeats 400000"); out.Char(0AX);
-		out.Add("set_option linter.unusedVariables false"); out.Char(0AX);
-		out.Add("open Classical"); out.Char(0AX); out.Char(0AX);
 		funs := b.UsedFunctions(goal^);
 		FOR i := 0 TO funs.len - 1 DO
 			base := StripPrefix(funs.Get(i)(S.FunDef).name^, "sf_"); IF base # NIL THEN t.reserved.Put(base^, NIL) END
@@ -394,7 +481,9 @@ MODULE ObvLean;
 		out.Add(" := by"); out.Char(0AX);
 		err := t.err;
 		IF err # NIL THEN RETURN NIL END;
-		RETURN out.Done()
+		IF t.cnt THEN CntPrelude(hd) END;
+		hd.AddStr(out.Done());
+		RETURN hd.Done()
 	END Translate;
 
 	(* --- проверка тактик ------------------------------------------------------ *)

@@ -1,0 +1,2117 @@
+{
+ "file": "tests/wirth_ads/QuickSpec.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 79,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 95,
+   "col": 35,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 96,
+   "col": 60,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 97,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 92,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 94,
+   "col": 9,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 95,
+   "col": 35,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 96,
+   "col": 60,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 97,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 94,
+   "col": 9,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 104,
+   "col": 47,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 105,
+   "col": 61,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 106,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 101,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 103,
+   "col": 9,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 104,
+   "col": 47,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 105,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 106,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 103,
+   "col": 9,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 14,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 84,
+   "col": 55,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 85,
+   "col": 57,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 86,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 87,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 88,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 89,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 95,
+   "col": 35,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 96,
+   "col": 60,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 97,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 92,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 94,
+   "col": 9,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 95,
+   "col": 35,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 96,
+   "col": 60,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 97,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 94,
+   "col": 9,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 104,
+   "col": 47,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 105,
+   "col": 61,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 106,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 101,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 103,
+   "col": 9,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 104,
+   "col": 47,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 105,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 106,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 103,
+   "col": 9,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 14,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 84,
+   "col": 55,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 85,
+   "col": 57,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 86,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 87,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 88,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 89,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 84,
+   "col": 55,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 85,
+   "col": 57,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 86,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 87,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 88,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 89,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 84,
+   "col": 55,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 85,
+   "col": 57,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 86,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 87,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 88,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 89,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 95,
+   "col": 35,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 96,
+   "col": 60,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 97,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 92,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 94,
+   "col": 9,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 95,
+   "col": 35,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 96,
+   "col": 60,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 97,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 94,
+   "col": 9,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 104,
+   "col": 47,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 105,
+   "col": 61,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 106,
+   "col": 26,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 101,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 103,
+   "col": 9,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 104,
+   "col": 47,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 105,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 106,
+   "col": 26,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 103,
+   "col": 9,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 14,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 111,
+   "col": 34,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 84,
+   "col": 55,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 85,
+   "col": 57,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 86,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 87,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 88,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 89,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 84,
+   "col": 55,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 85,
+   "col": 57,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 86,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 87,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 88,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 89,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 83,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 115,
+   "col": 17,
+   "label": "recursion measure non-negative (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 115,
+   "col": 17,
+   "label": "recursion measure decreases (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 115,
+   "col": 17,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 115,
+   "col": 17,
+   "label": "recursion measure non-negative (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 115,
+   "col": 17,
+   "label": "recursion measure decreases (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 115,
+   "col": 17,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure non-negative (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure decreases (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure non-negative (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure decreases (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure non-negative (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure decreases (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure non-negative (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "recursion measure decreases (call of sort)"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 116,
+   "col": 17,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 74,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 75,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sort",
+   "status": "proved",
+   "line": 76,
+   "col": 2,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "QuickSort",
+   "status": "proved",
+   "line": 128,
+   "col": 3,
+   "label": "precondition #1 of sort"
+  },
+  {
+   "proc": "QuickSort",
+   "status": "proved",
+   "line": 125,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "QuickSort",
+   "status": "proved",
+   "line": 126,
+   "col": 2,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 149,
+   "col": 12,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 163,
+   "col": 39,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 164,
+   "col": 64,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 165,
+   "col": 30,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 160,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 162,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 163,
+   "col": 39,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 164,
+   "col": 64,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 165,
+   "col": 30,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 162,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 172,
+   "col": 51,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 173,
+   "col": 65,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 174,
+   "col": 30,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 169,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 171,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 172,
+   "col": 51,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 173,
+   "col": 65,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 174,
+   "col": 30,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 171,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 17,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 154,
+   "col": 37,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 155,
+   "col": 61,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 156,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 157,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 158,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 163,
+   "col": 39,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 164,
+   "col": 64,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 165,
+   "col": 30,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 160,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 162,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 163,
+   "col": 39,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 164,
+   "col": 64,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 165,
+   "col": 30,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 162,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 172,
+   "col": 51,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 173,
+   "col": 65,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 174,
+   "col": 30,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 169,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 171,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 172,
+   "col": 51,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 173,
+   "col": 65,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 174,
+   "col": 30,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 171,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 17,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 154,
+   "col": 37,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 155,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 156,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 157,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 158,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 154,
+   "col": 37,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 155,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 156,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 157,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 158,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 154,
+   "col": 37,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 155,
+   "col": 61,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 156,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 157,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 158,
+   "col": 28,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 163,
+   "col": 39,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 164,
+   "col": 64,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 165,
+   "col": 30,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 160,
+   "col": 16,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 162,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 163,
+   "col": 39,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 164,
+   "col": 64,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 165,
+   "col": 30,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 162,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 172,
+   "col": 51,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 173,
+   "col": 65,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 174,
+   "col": 30,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 169,
+   "col": 20,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 171,
+   "col": 13,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 172,
+   "col": 51,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 173,
+   "col": 65,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 174,
+   "col": 30,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 171,
+   "col": 13,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 17,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 23,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 179,
+   "col": 37,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 154,
+   "col": 37,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 155,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 156,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 157,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 158,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 154,
+   "col": 37,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 155,
+   "col": 61,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 156,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 157,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 158,
+   "col": 28,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 153,
+   "col": 11,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 146,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 147,
+   "col": 25,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 145,
+   "col": 8,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Find",
+   "status": "proved",
+   "line": 140,
+   "col": 1,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "CntSelf",
+   "status": "proved",
+   "line": 44,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  },
+  {
+   "proc": "CntPos",
+   "status": "proved",
+   "line": 54,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  }
+ ],
+ "errors": []
+}

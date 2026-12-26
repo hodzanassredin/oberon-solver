@@ -1,0 +1,814 @@
+{
+ "file": "tests/wirth_ads/HeapSpec.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 46,
+   "col": 29,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 47,
+   "col": 18,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 47,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 51,
+   "col": 44,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 52,
+   "col": 69,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 53,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 56,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 57,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 58,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 48,
+   "col": 26,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 61,
+   "col": 15,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 61,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 62,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 62,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 51,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 52,
+   "col": 69,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 53,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 56,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 57,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 58,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 51,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 52,
+   "col": 69,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 53,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 56,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 57,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 58,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 51,
+   "col": 44,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 52,
+   "col": 69,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 53,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 56,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 57,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 58,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 48,
+   "col": 26,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 61,
+   "col": 15,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 61,
+   "col": 7,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 62,
+   "col": 21,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 62,
+   "col": 28,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 51,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 52,
+   "col": 69,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 53,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 56,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 57,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 58,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 51,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 52,
+   "col": 69,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 53,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 54,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 55,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 56,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 57,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 58,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 59,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 50,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 64,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 64,
+   "col": 4,
+   "label": "array bounds"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 41,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 42,
+   "col": 1,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 43,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 44,
+   "col": 16,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 41,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 42,
+   "col": 1,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 43,
+   "col": 2,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "sift",
+   "status": "proved",
+   "line": 44,
+   "col": 16,
+   "label": "postcondition #4"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 80,
+   "col": 50,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 81,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 82,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 79,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 84,
+   "col": 14,
+   "label": "precondition #1 of sift"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 84,
+   "col": 14,
+   "label": "precondition #2 of sift"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 84,
+   "col": 14,
+   "label": "precondition #3 of sift"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 80,
+   "col": 50,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 81,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 82,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 79,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 89,
+   "col": 44,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 91,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 92,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 93,
+   "col": 24,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 88,
+   "col": 7,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 95,
+   "col": 26,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 96,
+   "col": 25,
+   "label": "array bounds"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 96,
+   "col": 31,
+   "label": "array bounds"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 97,
+   "col": 13,
+   "label": "precondition #1 of sift"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 97,
+   "col": 13,
+   "label": "precondition #2 of sift"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 97,
+   "col": 13,
+   "label": "precondition #3 of sift"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 89,
+   "col": 44,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 90,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 91,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 92,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 93,
+   "col": 24,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 88,
+   "col": 7,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 73,
+   "col": 2,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "HeapSort",
+   "status": "proved",
+   "line": 74,
+   "col": 1,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Heap0Max",
+   "status": "proved",
+   "line": 20,
+   "col": 1,
+   "label": "lemma",
+   "prover": "lean"
+  }
+ ],
+ "errors": []
+}
