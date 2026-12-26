@@ -1,0 +1,19 @@
+(* Client of the Project Oberon Graphics/GraphicFrames stubs (corpus_layer/stubs/po):
+   type CASE over imported record types.  A Macro object matches no label: trap. *)
+MODULE UseGraphics;
+IMPORT Graphics, GraphicFrames;
+
+PROCEDURE Width*(F: GraphicFrames.Frame; obj: Graphics.Object): INTEGER;
+  VAR w: INTEGER;
+BEGIN w := 0;
+  IF (F # NIL) & (obj # NIL) THEN
+    CASE obj OF
+      Graphics.Line: w := obj.w
+    | Graphics.Caption: w := obj.len
+    END;
+    GraphicFrames.DrawObj(F, obj)
+  END
+  RETURN w
+END Width;
+
+END UseGraphics.

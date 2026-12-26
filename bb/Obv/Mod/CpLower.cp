@@ -1220,4 +1220,131 @@ MODULE ObvCpLower;
 		StripList(m.body)
 	END StripCodes;
 
+	(* --- o7: CASE по типам (TASK.md 7, открытая задача 20) ---------------- *)
+
+	PROCEDURE VarType (sc: Scope; m: A.Module; IN name: ARRAY OF CHAR): A.TypeExpr;
+	(* объявленный тип переменной/параметра name в видимой области; NIL — не найдено *)
+		VAR i: INTEGER; x: ANYPTR;
+	BEGIN
+		WHILE sc # NIL DO
+			FOR i := 0 TO sc.pd.params.len - 1 DO
+				x := sc.pd.params.Get(i);
+				IF (x IS A.Param) & (x(A.Param).name^ = name) THEN RETURN x(A.Param).type END
+			END;
+			IF sc.pd.vars # NIL THEN
+				FOR i := 0 TO sc.pd.vars.len - 1 DO
+					x := sc.pd.vars.Get(i);
+					IF (x IS A.VarDecl) & (x(A.VarDecl).name^ = name) THEN RETURN x(A.VarDecl).type END
+				END
+			END;
+			sc := sc.up
+		END;
+		IF m.vars # NIL THEN
+			FOR i := 0 TO m.vars.len - 1 DO
+				x := m.vars.Get(i);
+				IF (x IS A.VarDecl) & (x(A.VarDecl).name^ = name) THEN RETURN x(A.VarDecl).type END
+			END
+		END;
+		RETURN NIL
+	END VarType;
+
+	PROCEDURE LocalType (sc: Scope; m: A.Module; IN name: ARRAY OF CHAR): A.TypeExpr;
+		VAR t: A.TypeExpr;
+	BEGIN
+		WHILE sc # NIL DO t := FindType(sc.pd.types, name); IF t # NIL THEN RETURN t END; sc := sc.up END;
+		RETURN FindType(m.types, name)
+	END LocalType;
+
+	PROCEDURE Builtin (IN n: ARRAY OF CHAR): BOOLEAN;
+	BEGIN
+		RETURN (n = "INTEGER") OR (n = "CHAR") OR (n = "BYTE") OR (n = "BOOLEAN") OR (n = "SET") OR (n = "REAL")
+			OR (n = "LONGINT") OR (n = "SHORTINT") OR (n = "LONGREAL") OR (n = "SHORTCHAR")
+	END Builtin;
+
+	PROCEDURE HasDot (IN n: ARRAY OF CHAR): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		i := 0; WHILE (n[i] # 0X) & (n[i] # ".") DO INC(i) END;
+		RETURN n[i] = "."
+	END HasDot;
+
+	PROCEDURE IsTypeCase (s: A.Case; sc: Scope; m: A.Module): BOOLEAN;
+	(* CASE v OF T1: ... | T2: ... END: v — имя переменной, каждая метка — одно имя без диапазона; хотя бы одна метка —
+		тип своего модуля, или метки импортные (M.T), а v объявлена не встроенным типом (указатель/запись) *)
+		VAR i, j: INTEGER; br: A.CaseBranch; lab: A.CaseLabel; any, qual: BOOLEAN; vt: A.TypeExpr; t: A.TypeExpr;
+	BEGIN
+		IF ~(s.expr IS A.Ident) OR (s.branches.len = 0) THEN RETURN FALSE END;
+		any := FALSE; qual := FALSE;
+		FOR i := 0 TO s.branches.len - 1 DO
+			br := s.branches.Get(i)(A.CaseBranch);
+			FOR j := 0 TO br.labels.len - 1 DO
+				lab := br.labels.Get(j)(A.CaseLabel);
+				IF (lab.end # NIL) OR ~(lab.start IS A.Ident) THEN RETURN FALSE END;
+				IF br.labels.len # 1 THEN RETURN FALSE END;
+				t := LocalType(sc, m, lab.start(A.Ident).name^);
+				IF t # NIL THEN any := TRUE
+				ELSIF HasDot(lab.start(A.Ident).name^) THEN qual := TRUE
+				END
+			END
+		END;
+		IF any THEN RETURN TRUE END;
+		IF qual THEN
+			vt := VarType(sc, m, s.expr(A.Ident).name^);
+			RETURN (vt # NIL) & ~((vt IS A.NamedType) & Builtin(vt(A.NamedType).name^))
+		END;
+		RETURN FALSE
+	END IsTypeCase;
+
+	PROCEDURE TcList (l: A.List; sc: Scope; m: A.Module);
+		VAR i, j: INTEGER; s: A.Stmt; br: A.IfBranch; w: A.With; wb: A.WithBranch; cb: A.CaseBranch;
+			c: Ctx; out: A.List; v: A.Ident;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		FOR i := 0 TO l.len - 1 DO
+			s := l.Get(i)(A.Stmt);
+			WITH s: A.If DO
+				FOR j := 0 TO s.branches.len - 1 DO br := s.branches.Get(j)(A.IfBranch); TcList(br.body, sc, m) END;
+				TcList(s.elseBody, sc, m)
+			| s: A.While DO TcList(s.body, sc, m)
+			| s: A.Repeat DO TcList(s.body, sc, m)
+			| s: A.For DO TcList(s.body, sc, m)
+			| s: A.Case DO
+				FOR j := 0 TO s.branches.len - 1 DO TcList(s.branches.Get(j)(A.CaseBranch).body, sc, m) END;
+				TcList(s.elseBody, sc, m);
+				IF IsTypeCase(s, sc, m) THEN
+					v := s.expr(A.Ident);
+					NEW(w); A.SetPos(w, s.line, s.col); w.branches := A.NewList(); w.hasElse := FALSE; w.elseBody := A.NewList();
+					FOR j := 0 TO s.branches.len - 1 DO
+						cb := s.branches.Get(j)(A.CaseBranch);
+						NEW(wb); wb.var := A.NewIdent(v.name, v.line, v.col);
+						wb.typeName := cb.labels.Get(0)(A.CaseLabel).start(A.Ident).name; wb.body := cb.body;
+						w.branches.Add(wb)
+					END;
+					c := NewCtx(A.NewList()); out := A.NewList(); c.Stmt(w, out);
+					l.Set(i, out.Get(0))
+				END
+			ELSE
+			END
+		END
+	END TcList;
+
+	PROCEDURE TcProc (pd: A.ProcDecl; up: Scope; m: A.Module);
+		VAR sc: Scope; i: INTEGER;
+	BEGIN
+		NEW(sc); sc.pd := pd; sc.up := up;
+		TcList(pd.body, sc, m);
+		IF pd.nested # NIL THEN
+			FOR i := 0 TO pd.nested.len - 1 DO TcProc(pd.nested.Get(i)(A.ProcDecl), sc, m) END
+		END
+	END TcProc;
+
+	PROCEDURE LowerTypeCase* (m: A.Module);
+	(** Oberon-07: CASE v OF T1: S1 | T2: S2 END по типам — как WITH в CP: IF v IS T1 THEN S1[v := v(T1)] ELSIF ...
+		ELSE ASSERT(FALSE) END (ни одна метка не подошла — трап). Метка — одно имя типа на ветвь. *)
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO m.procs.len - 1 DO TcProc(m.procs.Get(i)(A.ProcDecl), NIL, m) END;
+		TcList(m.body, NIL, m)
+	END LowerTypeCase;
+
 END ObvCpLower.

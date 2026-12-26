@@ -1,0 +1,62 @@
+MODULE TypeCase;
+TYPE
+  Shape* = POINTER TO ShapeDesc;
+  ShapeDesc* = RECORD
+  id*: INTEGER
+END;
+  Circle* = POINTER TO CircleDesc;
+  CircleDesc* = RECORD (ShapeDesc)
+  r*: INTEGER
+END;
+  Rect* = POINTER TO RectDesc;
+  RectDesc* = RECORD (ShapeDesc)
+  w*: INTEGER;
+  h*: INTEGER
+END;
+(*@requires: ((s # NIL) & ((s IS Circle) OR (s IS Rect)))*)
+PROCEDURE Size*(s: Shape): INTEGER;
+VAR
+  n: INTEGER;
+BEGIN
+  n := 0;
+  IF (s IS Circle) THEN
+    IF (s(Circle).r > 0) THEN
+      n := s(Circle).r;
+    ELSE
+      n := 0;
+    END;
+  ELSIF (s IS Rect) THEN
+    n := 1;
+  ELSE
+    ASSERT(FALSE);
+  END;
+  RETURN n
+END Size;
+(*@requires: ((s # NIL) & (s IS Circle))*)
+(*@ensures: (s(Circle).r = v)*)
+PROCEDURE SetR*(s: Shape; v: INTEGER);
+BEGIN
+  IF (s IS Circle) THEN
+    s(Circle).r := v;
+  ELSE
+    ASSERT(FALSE);
+  END;
+END SetR;
+(*@requires: ((((((s # NIL) & (s IS Rect)) & (s(Rect).w >= 0)) & (s(Rect).w <= 100)) & (s(Rect).h >= 0)) & (s(Rect).h <= 100))*)
+(*@ensures: (result >= 0)*)
+PROCEDURE Area*(s: Shape): INTEGER;
+VAR
+  a: INTEGER;
+BEGIN
+  a := 0;
+  IF (s IS Circle) THEN
+    a := 0;
+  ELSIF (s IS Rect) THEN
+    a := (s(Rect).w * s(Rect).h);
+  ELSE
+    ASSERT(FALSE);
+  END;
+  RETURN a
+END Area;
+BEGIN
+END TypeCase.

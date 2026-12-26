@@ -1457,6 +1457,7 @@ MODULE ObvO7Parse;
 			ObvCpLower.LinkContracts(m, p.methNames, p.methTypes, p.methKinds, p.absHeads, msg, line, col);
 			IF msg # NIL THEN p.FailS(msg^, line, col) END
 		END;
+		IF ~cpDialect & p.Ok() THEN ObvCpLower.LowerTypeCase(m) END;	(* o7: CASE по типам -> IF/IS с охраной *)
 		IF cpDialect & p.Ok() THEN ObvCpLower.LowerCom(m); ObvCpLower.ResolveMethods(m, p.methNames, p.methTypes, p.methKinds); ObvCpLower.ExpandPredicates(m) END;
 		RETURN m
 	END Module;

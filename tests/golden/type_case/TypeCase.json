@@ -1,0 +1,135 @@
+{
+ "file": "tests/type_case/TypeCase.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Size",
+   "status": "proved",
+   "line": 21,
+   "col": 16,
+   "label": "type guard"
+  },
+  {
+   "proc": "Size",
+   "status": "proved",
+   "line": 21,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Size",
+   "status": "proved",
+   "line": 21,
+   "col": 34,
+   "label": "type guard"
+  },
+  {
+   "proc": "Size",
+   "status": "proved",
+   "line": 21,
+   "col": 34,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Size",
+   "status": "proved",
+   "line": 20,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetR",
+   "status": "proved",
+   "line": 31,
+   "col": 13,
+   "label": "type guard"
+  },
+  {
+   "proc": "SetR",
+   "status": "proved",
+   "line": 31,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "SetR",
+   "status": "proved",
+   "line": 30,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "SetR",
+   "status": "proved",
+   "line": 29,
+   "col": 14,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "SetR",
+   "status": "proved",
+   "line": 29,
+   "col": 14,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 42,
+   "col": 16,
+   "label": "type guard"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 42,
+   "col": 16,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 42,
+   "col": 22,
+   "label": "type guard"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 42,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 38,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 38,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Area",
+   "status": "proved",
+   "line": 38,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+0

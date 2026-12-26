@@ -822,6 +822,24 @@ for c in NzClientBadGlobal NzClientBadField; do
 done
 echo "done"
 
+# --- type CASE (Oberon-07, TASK.md 7, открытая задача 20): CASE v OF T1: ... | T2: ... END — как WITH в CP:
+# ветвь сужает тип v, несовпадение — трап (ASSERT(FALSE)); метки импортных типов — по заглушкам (Graphics.def)
+section "type-case"
+"$OBV" print tests/type_case/TypeCase.obn >"$T/tc-print.txt" 2>&1
+cmp -s "$G/type_case/TypeCase.print" "$T/tc-print.txt" || bad "type-case: print TypeCase.obn differs"
+for f in TypeCase TypeCaseBad; do
+	"$OBV" verify "tests/type_case/$f.obn" >"$T/tc-$f.json" 2>/dev/null; echo "$?" >>"$T/tc-$f.json"
+	cmp -s "$G/type_case/$f.json" "$T/tc-$f.json" || bad "type-case: verify $f.obn differs"
+done
+[ "$(tail -1 "$T/tc-TypeCase.json")" = 0 ] || bad "type-case: TypeCase not proved"
+grep -A4 '"proc": "NoMatch"' "$T/tc-TypeCaseBad.json" | grep -A3 '"status": "failed"' | grep -q '"label": "ASSERT"' || bad "type-case: NoMatch (no label matches) not FAIL"
+grep -A4 '"proc": "WrongPost"' "$T/tc-TypeCaseBad.json" | grep -A3 '"status": "failed"' | grep -q '"label": "postcondition' || bad "type-case: WrongPost not FAIL"
+"$OBV" verify tests/type_case/UseGraphics.obn --stubs corpus_layer/stubs/po --safety >"$T/tc-graphics.txt" 2>&1; rc=$?
+[ $rc -eq 1 ] || bad "type-case: UseGraphics --safety rc $rc != 1"
+grep -q 'FAIL    tests/type_case/UseGraphics.obn:10:5  ASSERT may fail' "$T/tc-graphics.txt" || bad "type-case: UseGraphics: unmatched imported type not FAIL"
+grep -q '^Total: 4 proved, 1 failed, 0 unknown' "$T/tc-graphics.txt" || bad "type-case: UseGraphics totals differ"
+echo "done"
+
 # --- typestate (TASK.md 16.1, docs/discussion/typestate.md): состояния потока HTTP/2 (RFC 9113, 5.1) на ядре WebH2.
 # TsH2Streams — верная копия ядра: 2 FAIL (находки: HEADERS после нашего RST_STREAM -> GOAWAY; второй ответ 431);
 # TsH2Fixed — с исправлениями: PROVED; TsH2ClientBad — DATA в закрытый поток и после END_STREAM: 2 FAIL.

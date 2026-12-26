@@ -1,0 +1,72 @@
+{
+ "file": "tests/type_case/TypeCaseBad.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "NoMatch",
+   "status": "failed",
+   "line": 20,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 30,
+   "col": 13,
+   "label": "type guard"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 30,
+   "col": 13,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 31,
+   "col": 11,
+   "label": "type guard"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 31,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 29,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "failed",
+   "line": 28,
+   "col": 14,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 28,
+   "col": 14,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "WrongPost",
+   "status": "proved",
+   "line": 28,
+   "col": 14,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+1
