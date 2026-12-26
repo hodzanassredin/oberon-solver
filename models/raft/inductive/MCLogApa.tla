@@ -101,11 +101,14 @@ N_VoteResp == \E i \in Server, m \in msgs : LHandleVoteResp(i, m)
 N_AppReq == \E i \in Server, m \in amsgs : HandleAppReq(i, m)
 N_AppResp == \E i \in Server, m \in amsgs : HandleAppResp(i, m)
 
-\* LIndInvLog without its five costliest conjuncts (checked one per run for BecomeLeader)
-LIndInvLogCheap ==
-    /\ LTypeOK /\ LogInv
-    /\ ReqInv /\ VotedLLink /\ VoteUp /\ VotedEarly
-    /\ Mono /\ ElectLog /\ AppReqCommit /\ CommitBound /\ CommitInv /\ CommitInTlog
+\* BecomeLeader consecution, one run per group of conjuncts of LIndInvLog'
+\* (the whole LIndInvLog' does not finish in 68 min); ElectedLInv' for
+\* BecomeLeader is proved by TLAPS (RaftLogCommitProofs.tla,
+\* BecomeLeaderElectedL), the rest: BLG1..BLG3, MatchInv, AppRespInv,
+\* LeaderCompleteT, CommitQ (scripts/raft_apalache_log.sh)
+BLG1 == LTypeOK /\ LogInv
+BLG2 == ReqInv /\ VotedLLink /\ VoteUp /\ VotedEarly
+BLG3 == Mono /\ ElectLog /\ AppReqCommit /\ CommitBound /\ CommitInv /\ CommitInTlog
 
 \* vacuity: IndInit reaches a state with a committed entry, two leaders of
 \* different terms and an AppReq in flight; Apalache must report a

@@ -340,8 +340,23 @@ Checks:
   bound on messages: `Simulation` (every `RaftLog` step is a `RaftElection` step) brings the proved
   `IndInv` of the election fragment over (`StepInv` of `RaftElectionProofs`; tlapm 1.6 cannot use
   theorems of an `INSTANCE` with substitutions, hence `EXTENDS`), then `LogInv` is proved inductive
-  per action. 1591 obligations, no `OMITTED`, about 85 s from scratch. LeaderCompleteness and
-  StateMachineSafety are not proved in TLAPS.
+  per action. 1591 obligations, no `OMITTED`, about 85 s from scratch.
+- `inductive/RaftLogCommitProofs.tla` + `scripts/raft_tlaps.sh commit` (TLAPS, same generality):
+  `LIndInv => LeaderCompleteness /\ StateMachineSafety` (`PropsFromInv`; two committed entries at
+  one index are equal by `CommitInTlog` and `LeaderCompleteT`), initiation `LInit => LIndInv`,
+  and consecution of the whole `LIndInv` for 9 of the 11 action groups: Campaign, VoteReq,
+  VoteResp, AdoptTerm, Demote, Restart, Send, AppResp, Propose (`StepCampaignC`, `StepVoteReqC`,
+  `StepEvars`, `StepSendC`, `StepAppRespC`, `StepProposeC`; `AckVote`: a new early vote of a
+  server for its own log keeps its `AckOK`, by `MonoLast`, proved by induction; for Propose `Has`
+  only gains `<<len+1, term>>` in `tlog[term]`, so `LackBetween` and `AckOK` are kept), plus
+  `ElectedLInv'` for BecomeLeader (`BecomeLeaderElectedL`: `votes[i]` is the quorum witness; a
+  candidate's term has no leader log yet, `CandNoTlog`, by quorum intersection with the
+  `ElectedInv` quorum of any leader of that term), and `SafetyIfInductive`: `LSpec /\ [](LIndInv
+  /\ [LNext]_allvars => LIndInv') => [](LeaderCompleteness /\ StateMachineSafety)`. Not proved in
+  TLAPS (not stated, so no `OMITTED` step): consecution for LeaderCommit, HandleAppReq and the
+  conjuncts of BecomeLeader other than `ElectedLInv` (the new committed entries and the new leader
+  log need the "smallest later leader lacking the entry" argument of `CommitQ`/`LeaderCompleteT`,
+  a well-founded induction over terms). 1496 obligations, about 80 s from scratch.
 - `inductive/MCLogApa.tla` + `scripts/raft_apalache_log.sh [-j JOBS] [S|3] [ACTION...]`: Apalache
   checks initiation (`LInit => LIndInv`), the properties (`LIndInv => LogMatching /\
   LeaderCompleteness /\ StateMachineSafety`, at state 0 of `IndInit`), vacuity (an `IndInit` state
@@ -353,23 +368,33 @@ Checks:
   result). Results 2026-12-26, config `S` (MaxTerm 3, MaxLog 2, K 3), 8 runs at a time on 24
   cores: initiation 12 s, properties 42 s, vacuity 32 s; consecution Campaign 413 s, Propose 398 s,
   Demote/Restart 559 s, AdoptTerm 370 s, Commit 833 s, Send 314 s, VoteReq 465 s, VoteResp 328 s,
-  AppReq 535 s, AppResp 385 s, BecomeLeader is not finished: the whole `LIndInvLog'` did not
-  finish in 68 min; checked one conjunct per run, `CommitInv` (25 s), `MatchInv` (290 s),
-  `AppRespInv` (436 s), `LeaderCompleteT` (1058 s), `CommitQ` (1242 s) hold, `ElectedLInv` and the
-  rest did not finish in 40 min (`SUBSET Server` and the new `electedL`/`tlog` records; config `T`
-  with K 2 was not faster). So consecution of `LIndInv` is checked for 10 of 11 actions and partly
-  for BecomeLeader. (An earlier run with the full `LIndInv'` passed the same 10 actions.) A mutation (grant a vote without the
+  AppReq 535 s, AppResp 385 s. BecomeLeader: the whole `LIndInvLog'` did not finish in 68 min, so
+  it is decomposed, one run per group of conjuncts (`scripts/raft_apalache_log.sh S BecomeLeader`
+  starts 7 runs): `BLG1` = `LTypeOK /\ LogInv` (550 s), `BLG2` = `ReqInv /\ VotedLLink /\ VoteUp
+  /\ VotedEarly` (19 s), `BLG3` = `Mono /\ ElectLog /\ AppReqCommit /\ CommitBound /\
+  CommitInv /\ CommitInTlog` (259 s), `MatchInv` (290 s), `AppRespInv` (436 s), `LeaderCompleteT`
+  (1058 s), `CommitQ` (1242 s); `ElectedLInv'` (its `SUBSET Server` witness made the solver
+  stall: 40 min without result) is proved by TLAPS instead (`BecomeLeaderElectedL` above). So
+  consecution of `LIndInv` is checked by Apalache for all 11 actions (the BecomeLeader groups ran 2 at a time
+  for the BecomeLeader groups). (An earlier run with the full `LIndInv'` passed the same 10 actions.) A mutation (grant a vote without the
   up-to-date check) makes the VoteReq consecution fail on `VoteUp` (21 min).
 - Iterations: the first consecution runs found two missing conjuncts, both now in `LIndInv`: a
   `vinfo` record of a term above the candidate's term (`r[2] <= term[r[1]]`), a vote for a candidate
   in a term above the candidate's (`term[v[3]] >= v[2]` in `VoteUp`).
 - Gate: the section "raft inductive invariant" runs the election Apalache check (N=3), the log
-  initiation/properties/vacuity checks and both TLAPS proofs; the log consecution (minutes per
-  action) is left to `scripts/raft_apalache_log.sh`.
+  initiation/properties/vacuity checks and the three TLAPS proofs (`raft_tlaps.sh`: election, log,
+  commit); the log consecution with Apalache (minutes per action) is left to
+  `scripts/raft_apalache_log.sh`.
+- Combined: for any number of servers and any bounds, TLAPS proves that the properties follow from
+  `LIndInv` and that `LIndInv` is preserved by 9 of 11 action groups (and `ElectedLInv` by the
+  10th); the remaining steps (LeaderCommit, HandleAppReq, BecomeLeader without `ElectedLInv`) are
+  checked by Apalache for 3 servers, MaxTerm 3, MaxLog 2, K 3.
 
 Not done: the inductive invariant with snapshots and membership changes (quorums of different
 configurations intersect only under the one-change-at-a-time rule, which needs log invariants of
-configuration entries), TLAPS proofs of LeaderCompleteness and StateMachineSafety (the invariant is
-checked by Apalache only for 3 servers and small bounds), and Apalache for `Raft.tla` itself (it
+configuration entries), TLAPS consecution of `LIndInv` for LeaderCommit, HandleAppReq and
+BecomeLeader (except `ElectedLInv`), which would make LeaderCompleteness and StateMachineSafety
+unbounded (`SafetyIfInductive` is the remaining step; today these three actions are checked by
+Apalache only for 3 servers and small bounds), and Apalache for `Raft.tla` itself (it
 uses `RECURSIVE Fold` and `CHOOSE`-based `MaxOf`; with `Membership = Snapshots = FALSE` the
 fragment above covers it, so no Apalache-friendly variant of `Raft.tla` was written).

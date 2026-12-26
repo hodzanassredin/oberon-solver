@@ -6,7 +6,8 @@
 # Initiation (LInit => LIndInv), vacuity (IndInit has a rich state), the
 # properties (LIndInv => LogMatching /\ LeaderCompleteness /\ StateMachineSafety) and
 # consecution (LIndInv /\ N_ACTION => LIndInvLog') for every action of LNext
-# (IndInv' of the election part is proved by TLAPS, RaftLogProofs.tla),
+# (IndInv' of the election part is proved by TLAPS, RaftLogProofs.tla; for
+# BecomeLeader one run per group of conjuncts, ElectedLInv' by TLAPS),
 # JOBS Apalache processes at a time (default 6, about 4 GB each).
 # ACTION: Campaign BecomeLeader Propose Demote AdoptTerm Commit Send VoteReq
 # VoteResp AppReq AppResp (default: all; none = no consecution).  Needs vendor/apalache; exit 2 = SKIP.
@@ -42,7 +43,14 @@ export -f one
   echo "vac$C Error --init=IndInit --next=LNext --inv=NotRich --length=0"
   echo "props$C NoError --init=IndInit --next=LNext --inv=Props --length=0"
   for a in "${acts[@]+"${acts[@]}"}"; do
-    echo "step$C-$a NoError --init=IndInit --next=N_$a --inv=LIndInvLog --length=1 --no-deadlock --tuning-options=search.invariantFilter=1->.*"
+    if [[ "$a" == BecomeLeader ]]; then
+      # one run per group (ElectedLInv': TLAPS, RaftLogCommitProofs.tla BecomeLeaderElectedL)
+      for g in BLG1 BLG2 BLG3 MatchInv AppRespInv LeaderCompleteT CommitQ; do
+        echo "step$C-$a-$g NoError --init=IndInit --next=N_$a --inv=$g --length=1 --no-deadlock --tuning-options=search.invariantFilter=1->.*"
+      done
+    else
+      echo "step$C-$a NoError --init=IndInit --next=N_$a --inv=LIndInvLog --length=1 --no-deadlock --tuning-options=search.invariantFilter=1->.*"
+    fi
   done
 } | xargs -P "$JOBS" -L 1 bash -c 'one "$@"' _ | tee "$WORK/summary$C.txt"
 ! grep -q '^FAIL' "$WORK/summary$C.txt"

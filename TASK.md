@@ -1148,8 +1148,18 @@ Oberon-07 + ASSERT/комментарии
     свойств, невакуумность и шаг по 10 действиям из 11 (`scripts/raft_apalache_log.sh`, 3 узла, MaxTerm 3,
     MaxLog 2); для BecomeLeader проверены пять конъюнктов (в т.ч. LeaderCompleteT и CommitQ), остальные
     (ElectedLInv и др.) за 40–68 мин не досчитались. Попутно: в фрагменте выборов не было шага Candidate → Follower при AppReq своего срока
-    (`Demote` добавлен, доказательство выборов обновлено, 267 обязательств). Осталось: снимки и смена
-    состава, TLAPS для LeaderCompleteness — см. models/raft/README.md.
+    (`Demote` добавлен, доказательство выборов обновлено, 267 обязательств).
+    2026-12-26 (продолжение): шаг BecomeLeader в Apalache разбит на 7 прогонов по группам конъюнктов
+    (`BLG1..BLG3`, MatchInv, AppRespInv, LeaderCompleteT, CommitQ; 19 с – 21 мин), `ElectedLInv'` для
+    BecomeLeader доказан TLAPS (свидетель кворума — `votes[i]`; у кандидата нет журнала лидера своего
+    срока — пересечение кворумов) — шаг `LIndInv` проверен для всех 11 действий. TLAPS
+    (`RaftLogCommitProofs.tla`, 1496 обязательств, без OMITTED): `LIndInv => LeaderCompleteness /\
+    StateMachineSafety`, начало, шаг `LIndInv` для 9 групп действий из 11 (Campaign, VoteReq, VoteResp,
+    AdoptTerm, Demote, Restart, Send, AppResp, Propose) и `SafetyIfInductive`; не доказан в TLAPS шаг
+    для LeaderCommit, HandleAppReq и остальных конъюнктов BecomeLeader (индукция по «наименьшему
+    позднему лидеру без записи»). Ворота: три доказательства TLAPS с повторным использованием
+    отпечатков (~50 с). Осталось: снимки и смена состава, TLAPS-шаг для трёх действий — см.
+    models/raft/README.md.
 19. **[объединено в п. 16]** Модель протокола в коде через `Formal` — см. 16.3–16.4.
 20. **[объединено в п. 16]** Протоколы в коде: typestate и диалоги — см. 16.1–16.2.
 
@@ -1202,8 +1212,9 @@ L — неделя и больше; И — инженерная, Р — иссл
     (16.5, state-machines.md, 10.1); остаётся общая LTL и сильная справедливость — L, Р.
 14. **[выборы и журнал сделаны 2026-12-26] Raft TLA+: TLAPS (индуктивный инвариант без границ), Apalache** (18):
     журнал без снимков и смены состава — LogMatching доказан TLAPS, LeaderCompleteness/StateMachineSafety —
-    индуктивный инвариант, проверенный Apalache для N = 3; осталось: снимки, смена состава, TLAPS для
-    LeaderCompleteness — L, Р.
+    индуктивный инвариант, проверенный Apalache для N = 3 (все 11 действий); TLAPS: свойства из
+    инварианта, начало и шаг для 9 из 11 групп действий; осталось: снимки, смена состава, TLAPS-шаг для
+    LeaderCommit, HandleAppReq, BecomeLeader — L, Р.
 15. **Владение:** займы дольше вызова, рантайм передачи писем в `ActorV`, передача владения цепочкой в Texts (7b, 13.10)
     — L, Р.
 16. **[сделано 2026-12-26, кроме переноса в заглушки] Pack/unpack для объектов кучи** (`Unpack(p^)`, `Formal.PackedObjectInv`

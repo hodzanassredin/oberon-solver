@@ -1644,10 +1644,10 @@ else cat "$T/raft_apa.log"; bad "raft: Apalache inductive invariant"; fi
 if [ $rc -eq 2 ]; then cat "$T/raft_apalog.log"
 elif [ $rc -eq 0 ]; then echo "raft apalache log fragment: $(grep -c '^OK' "$T/raft_apalog.log") OK"
 else cat "$T/raft_apalog.log"; bad "raft: Apalache log fragment (init/props/vacuity)"; fi
-"$ROOT/scripts/raft_tlaps.sh" >"$T/raft_tlaps.log" 2>&1; rc=$?
+RAFT_TLAPS_KEEPFP=1 "$ROOT/scripts/raft_tlaps.sh" >"$T/raft_tlaps.log" 2>&1; rc=$?
 if [ $rc -eq 2 ]; then cat "$T/raft_tlaps.log"
 elif [ $rc -eq 0 ]; then echo "raft tlaps: $(tr '\n' ' ' <"$T/raft_tlaps.log")"
-else cat "$T/raft_tlaps.log"; bad "raft: TLAPS proofs (ElectionSafety, LogMatching)"; fi
+else cat "$T/raft_tlaps.log"; bad "raft: TLAPS proofs (ElectionSafety, LogMatching, log invariant)"; fi
 
 section "result"
 if [ $fail -eq 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi
