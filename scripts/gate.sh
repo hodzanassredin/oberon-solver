@@ -1281,6 +1281,34 @@ for p in Balanced Nested BranchBegin CallInside ReadConnected WriteConnected; do
 done
 echo "done"
 
+# --- каркас BlackBox, этап 3 (TASK.md 16.6, docs/findings/bbfw_undo.md): Do; Do = тождество для копий операций
+# TextModels/FormModels/StdDocuments/StdLinks, Undo; Redo у копии StdSequencer (и находка: грязность после отмены за
+# точку сохранения), протокол сообщений свойств StdLinks (опрос не меняет вид, установка — одной отменяемой операцией)
+section "bbfw-undo"
+U=tests/golden/bbfw/undo
+bbfw_proc() {	# файл вывода, процедура, ожидание: ok (ни FAIL, ни UNKNOWN) | fail (есть FAIL)
+	local r; r=$(awk -v p="  $2" '$0==p{f=1;next} /^  [A-Za-z]/{f=0} f&&/FAIL|UNKNOWN/{print}' "$1")
+	if [ "$3" = ok ]; then [ -z "$r" ] || bad "bbfw: $2 not proved"; else echo "$r" | grep -q FAIL || bad "bbfw: $2 expected FAIL"; fi
+}
+for m in BbfwUndo BbfwSeq BbfwProps; do
+	"$OBV" verify "tests/bbfw/undo/$m.cp" --dialect cp --safety --keep-going >"$T/bbfw-$m.txt" 2>&1; echo "$?" >>"$T/bbfw-$m.txt"
+	cmp -s "$U/$m.txt" "$T/bbfw-$m.txt" || bad "bbfw-undo: verify $m differs"
+done
+for p in ResizeViewTwice TReplaceViewTwice ResizeTwice FReplaceViewTwice SetRectTwice SetPageTwice DReplaceViewTwice LinkTwice TargetTwice; do
+	bbfw_proc "$T/bbfw-BbfwUndo.txt" "$p" ok
+done
+bbfw_proc "$T/bbfw-BbfwUndo.txt" BadResizeTwice fail
+grep -q "^Total: 418 proved, 1 failed, 0 unknown" "$T/bbfw-BbfwUndo.txt" || bad "bbfw-undo: BbfwUndo totals"
+for p in PollKeeps SetUndo PollSet; do bbfw_proc "$T/bbfw-BbfwProps.txt" "$p" ok; done
+bbfw_proc "$T/bbfw-BbfwProps.txt" SetDirectUndo fail
+grep -q "^Total: 437 proved, 1 failed, 0 unknown" "$T/bbfw-BbfwProps.txt" || bad "bbfw-undo: BbfwProps totals"
+# UndoRedo/RedoUndo: только незавершаемость циклов стека (ацикличность списков не выражена); находка — FAIL
+for p in UndoRedo RedoUndo; do
+	awk -v p="  $p" '$0==p{f=1;next} /^  [A-Za-z]/{f=0} f&&/FAIL|UNKNOWN/{print}' "$T/bbfw-BbfwSeq.txt" | grep -v "loop termination" | grep -q . && bad "bbfw-undo: $p not proved"
+done
+for p in UndoPastSave RedoToSave; do bbfw_proc "$T/bbfw-BbfwSeq.txt" "$p" fail; done
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

@@ -1,0 +1,8 @@
+Safety check of tests/bbfw/undo/BbfwUndo.cp (BbfwUndo): parameters unconstrained
+  BadResizeTwice
+    FAIL    tests/bbfw/undo/BbfwUndo.cp:257:3  ASSERT may fail
+       input: (could not extract concrete values)
+  419 check(s): 418 proved, 1 failed, 0 unknown
+
+Total: 418 proved, 1 failed, 0 unknown
+1

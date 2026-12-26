@@ -902,7 +902,7 @@ Oberon-07 + ASSERT/комментарии
           `F.Progress(v)`, `F.Fair("F")` — в каждом достижимом состоянии `goal OR v >= 0 & охрана F`, шаги не
           увеличивают `v`, F строго уменьшает (`SmLive*`); `extract-tla` даёт `WF_vars(F)` и `<>(goal)` для TLC.
           Не сделано: несколько справедливых шагов/целей, шаги с параметрами, общая LTL.
-    16.6. **[частично: этап 1 сделан, этапы 2–5 открыты] Каркас BlackBox (Views / Models / Stores / Documents)** (решение пользователя 2026-12-25).
+    16.6. **[частично: этапы 1–3 сделаны, этапы 4–5 открыты] Каркас BlackBox (Views / Models / Stores / Documents)** (решение пользователя 2026-12-25).
           Этапы: (1) typestate каркаса — парность и вложенность `Models.BeginScript/EndScript`,
           `BeginModification/EndModification`, протокол `Stores.Reader/Writer` (`ConnectTo` до
           чтения/записи), жизненный цикл `Views.Frame`; проверка на клиентах `Text`/`Std`/`Form`
@@ -950,6 +950,15 @@ Oberon-07 + ASSERT/комментарии
           тест `TsReadOnly`). Протокол 12 FAIL / 24 UNKNOWN: сняты 8 мест (`Form/Cmds.Move`, `InsertAround`,
           `Text/Cmds.InsertParagraph/InsertRuler`); 11 «путь в куче» остались — своё поле в модуле-владельце,
           своя глобальная `layout*`, свой помощник с чужим кодом.
+          **Этап 3 (отмена и сообщения) — сделан** (2026-12-26, `docs/findings/bbfw_undo.md`, ворота `bbfw-undo`): копии
+          `Do` каркаса (`TextModels` Resize/ReplaceView, `FormModels` Resize/ReplaceView, `StdDocuments` SetRect/SetPage/
+          ReplaceView, `StdLinks.ChangeAttrOp`) — `Do; Do` = тождество доказано для 9 операций (сломанный двойник FAIL);
+          копия `StdSequencer.Undo/Redo` — `Undo; Redo` и `Redo; Undo` возвращают стеки, модель и `modLevel` (при
+          `modLevel > 0`); протокол свойств `StdLinks` (опрос не меняет вид, установка — одной отменяемой операцией).
+          **Находка (ошибка каркаса):** `Undo` за точку сохранения насыщает `modLevel` в 0 — окно с отменённой правкой
+          «чистое», закрытие без вопроса теряет отмену; `Redo` обратно делает совпадающее с файлом окно грязным
+          (`BbfwSeq.UndoPastSave/RedoToSave` FAIL, правка — счётчик со знаком). Не выражено: `EditOp`/`SetAttrOp`/`FormOp`
+          (нужны последовательности), `Script.Do` (лемма по спискам).
     Пилоты: 16.1 — HTTP/2; 16.2–16.4 — протокол акторов active_bb (`ActorV` запрос-ответ с
     повтором или `VRemind`), затем Raft — перенос модели п. 18 (её инварианты — эталон) в `Formal`
     с уточнением кода `RaftCore`. Сломанные двойники дают FAIL с трассой.

@@ -1,0 +1,8 @@
+Safety check of tests/bbfw/undo/BbfwProps.cp (BbfwProps): parameters unconstrained
+  SetDirectUndo
+    FAIL    tests/bbfw/undo/BbfwProps.cp:159:3  ASSERT may fail
+       input: (could not extract concrete values)
+  438 check(s): 437 proved, 1 failed, 0 unknown
+
+Total: 437 proved, 1 failed, 0 unknown
+1

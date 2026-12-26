@@ -1,0 +1,63 @@
+Safety check of tests/bbfw/undo/BbfwSeq.cp (BbfwSeq): parameters unconstrained
+  Push
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:33:3  NIL dereference
+       input: list = NIL; e = NIL
+  Pop
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:38:22  NIL dereference
+       input: list = NIL; e = NIL
+  Do
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:43:3  INTEGER overflow
+       input: (could not extract concrete values)
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:43:7  NIL dereference
+       input: s = NIL; op = NIL
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:44:5  ASSERT may fail in Operation_Do (line 25)
+       input: (could not extract concrete values)
+  StdSequencer_SetDirty
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:55:17  INTEGER overflow
+       input: (could not extract concrete values)
+  StdSequencer_Undo
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:62:4  loop termination
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:63:21  INTEGER overflow in Do (line 43)
+       input: (could not extract concrete values)
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:63:21  ASSERT may fail in Operation_Do (line 25)
+       input: (could not extract concrete values)
+  StdSequencer_Redo
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:75:20  INTEGER overflow in Do (line 43)
+       input: (could not extract concrete values)
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:75:20  ASSERT may fail in Operation_Do (line 25)
+       input: (could not extract concrete values)
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:76:4  loop termination
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:77:21  INTEGER overflow in Do (line 43)
+       reason: counterexample found only through an over-approximation (loop at line 76 abstracted after 3 unrolled iteration(s)); it may be spurious
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:77:21  ASSERT may fail in Operation_Do (line 25)
+       input: (could not extract concrete values)
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:80:5  INTEGER overflow
+       input: (could not extract concrete values)
+  UndoRedo
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:94:4  loop termination in StdSequencer_Undo (line 62)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:94:12  loop termination in StdSequencer_Redo (line 76)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+  RedoUndo
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:107:4  loop termination in StdSequencer_Redo (line 76)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:107:12  loop termination in StdSequencer_Undo (line 62)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+  UndoPastSave
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:121:4  loop termination in StdSequencer_Undo (line 62)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:122:3  ASSERT may fail
+       input: (could not extract concrete values)
+  RedoToSave
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:132:4  loop termination in StdSequencer_Undo (line 62)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    UNKNOWN tests/bbfw/undo/BbfwSeq.cp:132:12  loop termination in StdSequencer_Redo (line 76)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    FAIL    tests/bbfw/undo/BbfwSeq.cp:133:3  ASSERT may fail
+       input: (could not extract concrete values)
+  288 check(s): 264 proved, 14 failed, 10 unknown
+
+Total: 264 proved, 14 failed, 10 unknown
+1
