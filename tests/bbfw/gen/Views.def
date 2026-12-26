@@ -1,10 +1,18 @@
 DEFINITION Views;
   (* reduced, stubgen format (TASK.md 16.6 gate test) *)
-  IMPORT Stores, Models;
+  IMPORT Stores, Models, Ports;
   TYPE
     View = POINTER TO ABSTRACT RECORD ( Stores . Store ) END;
+    Frame = POINTER TO ABSTRACT RECORD ( Ports . Frame ) l-, t-, r-, b- : INTEGER ; view- : View ; front-, mark- : BOOLEAN ; END;
+    RootFrame = POINTER TO RECORD ( Frame ) flags- : SET ; END;
+  PROCEDURE View_Restore ( v : View ; f : Frame ; l , t , r , b : INTEGER );
   PROCEDURE BeginScript ( v : View ; name : Stores . OpName ; OUT script : Stores . Operation );
   PROCEDURE EndScript ( v : View ; script : Stores . Operation );
   PROCEDURE BeginModification ( type : INTEGER ; v : View );
   PROCEDURE EndModification ( type : INTEGER ; v : View );
+  PROCEDURE RootOf ( f : Frame ) : RootFrame;
+  PROCEDURE InstallFrame ( host : Frame ; view : View ; x , y , level : INTEGER ; focus : BOOLEAN );
+  PROCEDURE RemoveFrame ( host , f : Frame );
+  PROCEDURE ThisFrame ( host : Frame ; view : View ) : Frame;
+  PROCEDURE ForwardCtrlMsg ( f : Frame ; VAR msg : INTEGER );
 END Views.

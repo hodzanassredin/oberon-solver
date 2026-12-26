@@ -1,0 +1,6 @@
+DEFINITION Ports;
+  (* reduced, stubgen format (TASK.md 16.6 gate test) *)
+  TYPE
+    Rider = POINTER TO ABSTRACT RECORD END;
+    Frame = POINTER TO ABSTRACT RECORD unit-, dot- : INTEGER ; rider- : Rider ; gx-, gy- : INTEGER ; END;
+END Ports.

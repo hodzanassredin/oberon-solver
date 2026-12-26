@@ -1325,6 +1325,21 @@ for p in InsertTwice ReplaceKeep SwapAlias; do bbfw_proc "$T/bbfw-BbfwOwnCanon.t
 [ "$(grep -c 'FAIL .*ownership:' "$T/bbfw-BbfwOwn.txt")" = 4 ] || bad "bbfw-structure: BbfwOwn expected 4 ownership FAIL"
 echo "done"
 
+# --- каркас BlackBox, этап 5 (TASK.md 16.6, docs/findings/bbfw_stores.md): Internalize(Externalize(a)) = a для копии
+# TextModels.Attributes над призрачным потоком (находка: WriteXString теряет символы > 0FFX) и жизненный цикл
+# Views.Frame в спецификации заглушек (поле obvOpen, specstubs.py patch_frame)
+section "bbfw-stores"
+"$OBV" verify tests/bbfw/store/BbfwStore.cp --dialect cp --safety --keep-going --unroll 4 >"$T/bbfw-BbfwStore.txt" 2>&1; echo "$?" >>"$T/bbfw-BbfwStore.txt"
+cmp -s tests/golden/bbfw/store/BbfwStore.txt "$T/bbfw-BbfwStore.txt" || bad "bbfw-stores: verify BbfwStore differs"
+awk '$0=="  RoundTrip"{f=1;next} /^  [A-Za-z]/{f=0} f&&/FAIL|UNKNOWN/{print}' "$T/bbfw-BbfwStore.txt" | grep -v "loop termination" | grep -q . && bad "bbfw-stores: RoundTrip not proved"
+bbfw_proc "$T/bbfw-BbfwStore.txt" RoundTripWide fail
+"$OBV" verify tests/bbfw/BbfwFrame.cp --dialect cp --stubs tests/golden/bbfw/spec --safety --keep-going >"$T/bbfw-BbfwFrame.txt" 2>&1; echo "$?" >>"$T/bbfw-BbfwFrame.txt"
+cmp -s tests/golden/bbfw/BbfwFrame.txt "$T/bbfw-BbfwFrame.txt" || bad "bbfw-stores: verify BbfwFrame differs"
+for p in V_Restore Child Forward Root RemoveOther; do bbfw_proc "$T/bbfw-BbfwFrame.txt" "$p" ok; done
+for p in UseRemoved Unknown; do bbfw_proc "$T/bbfw-BbfwFrame.txt" "$p" fail; done
+grep -q "^Total: 20 proved, 2 failed, 0 unknown" "$T/bbfw-BbfwFrame.txt" || bad "bbfw-stores: BbfwFrame totals"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }

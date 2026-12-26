@@ -1,0 +1,12 @@
+Safety check of tests/bbfw/BbfwFrame.cp (BbfwFrame): parameters unconstrained
+  UseRemoved
+    FAIL    tests/bbfw/BbfwFrame.cp:56:14  precondition of callee
+       input: (could not extract concrete values)
+  Unknown
+    FAIL    tests/bbfw/BbfwFrame.cp:63:13  precondition of callee
+       input: (could not extract concrete values)
+  22 check(s): 20 proved, 2 failed, 0 unknown
+
+  note: V_Restore: contract inherited from Views.View_Restore
+Total: 20 proved, 2 failed, 0 unknown
+1

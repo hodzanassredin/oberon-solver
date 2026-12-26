@@ -1,10 +1,16 @@
 DEFINITION Views;
   (* reduced, stubgen format (TASK.md 16.6 gate test) *)
-  IMPORT Stores, Models;
+  IMPORT Stores, Models, Ports;
   (*@ ghost field View.obvScripts: spec *)
   (*@ ghost field View.obvMods: spec *)
+  (*@ ghost field Frame.obvOpen: spec *)
   TYPE
     View = POINTER TO ABSTRACT RECORD ( Stores . Store ) obvScripts- : INTEGER ; obvMods- : INTEGER ; END; (* bbfw typestate spec, scripts/bbfw/specstubs.py *)
+    Frame = POINTER TO ABSTRACT RECORD ( Ports . Frame ) l-, t-, r-, b- : INTEGER ; view- : View ; front-, mark- : BOOLEAN ; obvOpen- : INTEGER ; END; (* bbfw typestate spec, scripts/bbfw/specstubs.py *)
+    RootFrame = POINTER TO RECORD ( Frame ) flags- : SET ; END;
+  PROCEDURE View_Restore ( v : View ; f : Frame ; l , t , r , b : INTEGER );
+    (*@ requires: ((f = NIL) OR (f.obvOpen = 1)) *)
+    (*@ ensures: ((f = NIL) OR (f.obvOpen = 1)) *)
   PROCEDURE BeginScript ( v : View ; name : ARRAY OF CHAR ; OUT script : Stores . Operation );
     (*@ ensures: (v = NIL) OR ((v.obvScripts = old(v.obvScripts) + 1) & (v.obvScripts > 0) & (v.obvMods = old(v.obvMods))) *)
   PROCEDURE EndScript ( v : View ; script : Stores . Operation );
@@ -15,4 +21,22 @@ DEFINITION Views;
   PROCEDURE EndModification ( type : INTEGER ; v : View );
     (*@ requires: (v = NIL) OR (v.obvMods > 0) *)
     (*@ ensures: (v = NIL) OR ((v.obvMods = old(v.obvMods) - 1) & (v.obvScripts = old(v.obvScripts))) *)
+  PROCEDURE RootOf ( f : Frame ) : RootFrame;
+    (*@ ensures: ((result = NIL) OR (result.obvOpen = 1)) *)
+    (*@ requires: ((f = NIL) OR (f.obvOpen = 1)) *)
+    (*@ ensures: ((f = NIL) OR (f.obvOpen = 1)) *)
+  PROCEDURE InstallFrame ( host : Frame ; view : View ; x , y , level : INTEGER ; focus : BOOLEAN );
+    (*@ requires: ((host = NIL) OR (host.obvOpen = 1)) *)
+    (*@ ensures: ((host = NIL) OR (host.obvOpen = 1)) *)
+  PROCEDURE RemoveFrame ( host , f : Frame );
+    (*@ requires: ((host = NIL) OR (host.obvOpen = 1)) *)
+    (*@ ensures: ((host = NIL) OR (host.obvOpen = 1)) *)
+    (*@ ensures: (f = NIL) OR (f IS RootFrame) OR (f.obvOpen = 0) *)
+  PROCEDURE ThisFrame ( host : Frame ; view : View ) : Frame;
+    (*@ requires: ((host = NIL) OR (host.obvOpen = 1)) *)
+    (*@ ensures: ((host = NIL) OR (host.obvOpen = 1)) *)
+    (*@ ensures: ((result = NIL) OR (result.obvOpen = 1)) *)
+  PROCEDURE ForwardCtrlMsg ( f : Frame ; VAR msg : INTEGER );
+    (*@ requires: ((f = NIL) OR (f.obvOpen = 1)) *)
+    (*@ ensures: ((f = NIL) OR (f.obvOpen = 1)) *)
 END Views.

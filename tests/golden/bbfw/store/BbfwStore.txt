@@ -1,0 +1,41 @@
+Safety check of tests/bbfw/store/BbfwStore.cp (BbfwStore): parameters unconstrained
+  Writer_WriteXString
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:81:23  loop termination
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    FAIL    tests/bbfw/store/BbfwStore.cp:81:42  precondition of callee
+       input: wr = {rider: NIL}; x = ARRAY 2 OF CHAR "''"
+    FAIL    tests/bbfw/store/BbfwStore.cp:81:74  array index out of bounds
+       input: (could not extract concrete values)
+    FAIL    tests/bbfw/store/BbfwStore.cp:82:5  precondition of callee
+       input: wr = {rider: NIL}; x = ARRAY 2 OF CHAR "<0X>&"
+  Reader_ReadXString
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:116:11  loop termination
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    FAIL    tests/bbfw/store/BbfwStore.cp:116:20  precondition of callee
+       input: rd = {rider: NIL, pos: 0, cancelled: FALSE}; x = ARRAY 2 OF CHAR "&'"
+    FAIL    tests/bbfw/store/BbfwStore.cp:116:37  array index out of bounds
+       input: (could not extract concrete values)
+  Attributes_Internalize
+    FAIL    tests/bbfw/store/BbfwStore.cp:139:5  array index out of bounds in Reader_ReadXString (line 116)
+       input: (could not extract concrete values)
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:139:5  loop termination in Reader_ReadXString (line 116)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+  Attributes_Externalize
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:155:5  loop termination in Writer_WriteXString (line 81)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+  RoundTrip
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:167:4  loop termination in Writer_WriteXString (line 81)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:170:4  loop termination in Reader_ReadXString (line 116)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+  RoundTripWide
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:182:4  loop termination in Writer_WriteXString (line 81)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    UNKNOWN tests/bbfw/store/BbfwStore.cp:185:4  loop termination in Reader_ReadXString (line 116)
+       reason: no (*@ decreases: V *) hint, and no ranking function guessed from the loop condition was proved: termination is not checked
+    FAIL    tests/bbfw/store/BbfwStore.cp:186:3  ASSERT may fail
+       input: (could not extract concrete values)
+  370 check(s): 355 proved, 7 failed, 8 unknown
+
+Total: 355 proved, 7 failed, 8 unknown
+1

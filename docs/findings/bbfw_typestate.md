@@ -75,7 +75,7 @@
   любого модуля `requires`/`ensures: rd.rider # NIL`, переопределение у клиента берёт контракт ближайшего импортного предка
   (formal-module.md, раздел 11); `Views.ReadView/WriteView/ReadFont/WriteFont` — то же. Свои помощники с `VAR rd`
   без контракта (`TextModels.ReadAttr/WriteAttr/WriteAttributes`) по-прежнему FAIL: им контракт не написать (active_bb только для чтения).
-- Жизненный цикл `Views.Frame` (открыт/закрыт) не выражен. Кадры создаёт и закрывает сам каркас
+- Жизненный цикл `Views.Frame` (открыт/закрыт) выражен на этапе 5 (`docs/findings/bbfw_stores.md`, поле `obvOpen`); ниже — состояние до него. Кадры создаёт и закрывает сам каркас
   (`Views`/`Windows`/`Containers`, `Ports.Frame.ConnectTo`); клиенты `Text`/`Std`/`Form`/`Dev` получают
   кадр параметром `Restore`/`HandleCtrlMsg` и не меняют его состояние. Клиентов протокола в этих каталогах нет.
 - `Begin` на выражении с вызовом (`Views.BeginScript(c.ThisView(), ...)`, `Dev/Cmds`) проверкой

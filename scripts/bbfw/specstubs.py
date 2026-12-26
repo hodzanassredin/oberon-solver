@@ -15,6 +15,10 @@ specstubs.py GEN OUT -- copies GEN/*.def to OUT and adds to Models.def, Views.de
     Containers.Controller.InitView): `(*@ init field Controller.form: InitView2, InitView *)` (trusted, stage 2);
   * every stub method Internalize/Externalize(2) of every module and Views.ReadView/WriteView/ReadFont/WriteFont
     require and ensure rd.rider # NIL / wr.rider # NIL (a client override inherits it, formal-module.md 11).
+  * Views.Frame lifecycle (stage 5): spec-only field `obvOpen-` (1 -- open; the framework's private `state`):
+    the frame handed to View.Restore/RestoreMarks/HandleViewMsg/HandleCtrlMsg is open and stays open (overrides
+    inherit it); Views procedures that ASSERT(f.state = open, 21) require it; ThisFrame/FrameAt/RootOf give an open
+    frame (or NIL); RemoveFrame closes the removed frame (a RootFrame is obscured instead, still open).
 The layer `.ann` cannot carry this (no ghost variables, method contracts are not carried into `.def`),
 see docs/findings/bbfw_typestate.md."""
 import os, re, shutil, sys
@@ -114,9 +118,37 @@ def patch_init_fields(mod, fields):
     assert n == 1, (mod, "TYPE")
     open(p, "w").write(s)
 
+def patch_frame():
+    """Views.Frame lifecycle over a spec-only field obvOpen- (docs/findings/bbfw_stores.md)"""
+    p = os.path.join(OUT, "Views.def")
+    s = open(p).read()
+    s, n = re.subn(r"(\n    Frame = POINTER TO ABSTRACT RECORD \( Ports \. Frame \) [^\n]*?)END;", r"\1obvOpen- : INTEGER ; END; " + TAG, s)
+    if n == 0:
+        return
+    s = re.sub(r"\n  TYPE\n", "\n  (*@ ghost field Frame.obvOpen: spec *)\n  TYPE\n", s, count=1)
+    def op(v): return "((%s = NIL) OR (%s.obvOpen = 1))" % (v, v)
+    def add(name, c):
+        nonlocal s
+        m = re.search(r"\n  PROCEDURE %s \([^\n]*\)( : \w+)?;\n" % name, s)
+        if m:
+            s = s[:m.end()] + c + s[m.end():]
+    keep = lambda v: "    (*@ requires: %s *)\n    (*@ ensures: %s *)\n" % (op(v), op(v))
+    for meth in ("View_Restore", "View_RestoreMarks", "View_HandleViewMsg", "View_HandleCtrlMsg"):
+        add(meth, keep("f"))
+    for name in ("RootOf", "IsPrinterFrame", "BroadcastModelMsg", "BroadcastViewMsg", "ForwardCtrlMsg"):
+        add(name, keep("f"))
+    for name in ("InstallFrame", "RemoveFrames"):
+        add(name, keep("host"))
+    for name in ("ThisFrame", "FrameAt"):
+        add(name, keep("host") + "    (*@ ensures: %s *)\n" % op("result"))
+    add("RootOf", "    (*@ ensures: %s *)\n" % op("result"))
+    add("RemoveFrame", keep("host") + "    (*@ ensures: (f = NIL) OR (f IS RootFrame) OR (f.obvOpen = 0) *)\n")
+    open(p, "w").write(s)
+
 patch_init_fields("FormControllers", ["form", "view"])
 patch_init_fields("TextControllers", ["view", "text"])
 patch_counters("Models", "Model", "m", "m")
 patch_counters("Views", "View", "v", "v")
 patch_stores()
 patch_internalize()
+patch_frame()
