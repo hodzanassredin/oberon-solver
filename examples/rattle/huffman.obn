@@ -43,7 +43,7 @@ MODULE Huffman; IMPORT Formal;
    strictly past each symbol of that length); it is proved by the Lean 4
    kernel in examples/lean/code_unique.obn, kept apart so that this file
    needs no lean.  Symbol therefore returns the least matching symbol.
-   Not proved: that a code fits in its length (needs used(ls) <= 2^15). *)
+   That a code fits in its length if used(ls) <= 2^15: examples/lean/code_fits.obn. *)
 
 CONST
   MaxSyms = 320;          (* Rattle's Fits: length ls <= 320 *)

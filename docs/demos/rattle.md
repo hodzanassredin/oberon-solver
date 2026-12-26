@@ -58,7 +58,7 @@ Times are for the whole file: wall clock on this machine, Z3 4.8.12, default 10 
 | step 3: `code_of`, `word`, `symbol` (TASK.md 10.4) | yes | yes: `CodeOf` = `CodeR`, `WordBit` = bit j of the code, MSB first, `Symbol` = least symbol with that length and code (`NoneBelowR`) | posts |  |
 | codes of one length are distinct | yes | yes, induction lemma `BelowMono` on Lean 4 (`examples/lean/code_unique.obn`) | 1 lemma | |
 | Kraft `used`/`is_complete` | yes | yes: `Used` = `KraftR` (Σ 2^(15−len)), `IsComplete` ⇔ = 2^15 | | |
-| a code fits in its length (needs used ≤ 2^15) | yes | **no** | – | |
+| a code fits in its length (needs used ≤ 2^15) | yes | yes: `Fits` — `KraftR ≤ 2^15` ⇒ `CodeR < 2^len`, four induction lemmas on Lean 4 (`examples/lean/code_fits.obn`) | 4 lemmas + 1 post | |
 | **Inflate: stored + fixed blocks, zlib wrapper** `inflate.obn` (total) | | | **503** | **8 s** |
 | bounds (input bits, output buffer, back-reference) | yes | yes | 7 bounds + 51 call preconditions | |
 | no overflow, shift counts, `CHR` range, `CASE` exhaustive | yes | yes | 80 + 3 + 2 + 2 | |
@@ -120,8 +120,8 @@ Broken twins (`examples/rattle/*_bad.obn`):
    The block loops call `NextSym`/`Bits`, wrappers of `DecodeLit`/`GetBits`
    without the bit-level postconditions: with `MsbR`/`LsbR` in the context Z3
    returned UNKNOWN instead of the counterexample for `inflate_bad.obn`.
-5. **Huffman.** Step 3 and Kraft are ported (TASK.md 10.4); not proved:
-   that a code fits in its length (needs used ≤ 2^15).
+5. **Huffman.** Step 3, Kraft and "a code fits in its length" (used ≤ 2^15,
+   `examples/lean/code_fits.obn`, lemmas on Lean 4) are proved (TASK.md 10.4).
 6. **Automation limits.**
    * Quantified obligations that mention recursive helpers cannot go to the
      proof pipeline (`FOL bridge rejected ... h_*_loop`).

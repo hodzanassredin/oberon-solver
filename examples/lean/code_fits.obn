@@ -1,0 +1,117 @@
+MODULE CodeFits; IMPORT Formal;
+
+(* RFC 1951 3.2.2, step 3 (TASK.md 10.4): a code fits in its length.  If
+   used(ls) <= 2^15 (the code is not over-subscribed; Rattle's used, KraftR
+   here as in examples/rattle/huffman.obn), the code of every symbol with a
+   length l in 1..15 is below 2^l.
+
+   With S(b) = sum over j = 1..b of count(ls, j) * 2^(b - j) (SR, the counts
+   taken from symbol i on):
+     next_code(ls, b + 1) = 2 * S(b)                      (NextS)
+     used(ls) = S(15)                                     (KraftS)
+     S(15) <= 2^15 implies S(l) <= 2^l, since S(b+1) >= 2 * S(b)   (SDown)
+     BelowR(ls, ls[n], n) < count(ls, ls[n])              (BelowLt)
+   so code_of(ls, n) = next_code(ls, l) + BelowR(ls, l, n)
+                     <= 2 * S(l - 1) + count(ls, l) - 1 = S(l) - 1 < 2^l.
+   The four lemmas are inductions, proved by the Lean 4 kernel (10.1); Z3
+   combines them for the postcondition of Fits. *)
+
+CONST MaxBits = 15;
+
+PROCEDURE CountR(ls: ARRAY OF INTEGER; n, i: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(LEN(ls) - i) END
+  RETURN Formal.IteInt((i < 0) OR (i >= LEN(ls)), 0, Formal.IteInt(ls[i] = n, 1, 0) + CountR(ls, n, i + 1))
+END CountR;
+
+PROCEDURE BlCountR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN Formal.IteInt(b = 0, 0, CountR(ls, b, 0))
+END BlCountR;
+
+PROCEDURE NextCodeR(ls: ARRAY OF INTEGER; b: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(b) END
+  RETURN Formal.IteInt(b <= 0, 0, (NextCodeR(ls, b - 1) + BlCountR(ls, b - 1)) * 2)
+END NextCodeR;
+
+PROCEDURE BelowR(ls: ARRAY OF INTEGER; v, n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(n) END
+  RETURN Formal.IteInt((n <= 0) OR (n > LEN(ls)), 0, BelowR(ls, v, n - 1) + Formal.IteInt(ls[n - 1] = v, 1, 0))
+END BelowR;
+
+PROCEDURE CodeR(ls: ARRAY OF INTEGER; n: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure END
+  RETURN Formal.IteInt((n < 0) OR (n >= LEN(ls)), 0, NextCodeR(ls, ls[n]) + BelowR(ls, ls[n], n))
+END CodeR;
+
+PROCEDURE Pow2R(k: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(k) END
+  RETURN Formal.IteInt(k <= 0, 1, 2 * Pow2R(k - 1))
+END Pow2R;
+
+PROCEDURE KraftR(ls: ARRAY OF INTEGER; i: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(LEN(ls) - i) END
+  RETURN Formal.IteInt((i < 0) OR (i >= LEN(ls)), 0, Formal.IteInt((1 <= ls[i]) & (ls[i] <= MaxBits), Pow2R(MaxBits - ls[i]), 0) + KraftR(ls, i + 1))
+END KraftR;
+
+(* S(b) with the counts taken over the symbols i, i+1, ... *)
+PROCEDURE SR(ls: ARRAY OF INTEGER; b, i: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Pure; Formal.Decreases(b) END
+  RETURN Formal.IteInt(b <= 0, 0, 2 * SR(ls, b - 1, i) + CountR(ls, b, i))
+END SR;
+
+PROCEDURE NextS(ls: ARRAY OF INTEGER; b: INTEGER);
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies(0 <= b, NextCodeR(ls, b + 1) = 2 * SR(ls, b, 0)));
+    Formal.Lean("intro ls ls_len b _ hb; have key : ∀ d : Nat, NextCodeR ls ls_len ((d : Int) + 1) = 2 * SR ls ls_len (d : Int) 0 := (by intro d; induction d with | zero => (rw [NextCodeR, NextCodeR, SR]; simp) | succ d ih => (rw [NextCodeR, SR]; simp only [show ¬ ((((d + 1 : Nat) : Int) + 1) ≤ 0) by omega, show ¬ (((d + 1 : Nat) : Int) ≤ 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]; have e : ((d + 1 : Nat) : Int) + 1 - 1 = (d : Int) + 1 := (by omega); have e2 : ((d + 1 : Nat) : Int) - 1 = (d : Int) := (by omega); rw [e, e2, ih]; simp only [show ¬ ((d : Int) + 1 = 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]; have e3 : ((d + 1 : Nat) : Int) = (d : Int) + 1 := (by omega); rw [e3]; omega)); have := key b.toNat; rwa [Int.toNat_of_nonneg hb] at this")
+  END
+END NextS;
+
+PROCEDURE KraftS(ls: ARRAY OF INTEGER; i: INTEGER);
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies((0 <= i) & (i <= LEN(ls)), KraftR(ls, i) = SR(ls, MaxBits, i)));
+    Formal.Lean("intro ls ls_len i _ hi; have cstep : ∀ (v j : Int), 0 ≤ j → j < ls_len → CountR ls ls_len v j = (if ls j = v then 1 else 0) + CountR ls ls_len v (j + 1) := (by intro v j h1 h2; rw [CountR]; simp only [show ¬ (j < 0 ∨ j ≥ ls_len) by omega, dite_false, dite_eq_ite, ↓reduceIte]); have cend : ∀ v : Int, CountR ls ls_len v ls_len = 0 := (by intro v; rw [CountR]; simp); have send : ∀ d : Nat, SR ls ls_len (d : Int) ls_len = 0 := (by intro d; induction d with | zero => (rw [SR]; simp) | succ d ih => (rw [SR]; simp only [show ¬ (((d + 1 : Nat) : Int) ≤ 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]; rw [show ((d + 1 : Nat) : Int) - 1 = (d : Int) by omega, ih, cend]; omega)); have p2 : ∀ k : Int, 0 < k → Pow2R k = 2 * Pow2R (k - 1) := (by intro k hk; rw [Pow2R]; simp only [show ¬ (k ≤ 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]); have p0 : Pow2R 0 = 1 := (by rw [Pow2R]; simp); have sr0 : ∀ j : Int, SR ls ls_len 0 j = 0 := (by intro j; rw [SR]; simp); have srs : ∀ (b j : Int), 0 < b → SR ls ls_len b j = 2 * SR ls ls_len (b - 1) j + CountR ls ls_len b j := (by intro b j hb; rw [SR]; simp only [show ¬ (b ≤ 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]); have sstep : ∀ (j : Int), 0 ≤ j → j < ls_len → ∀ d : Nat, SR ls ls_len (d : Int) j = SR ls ls_len (d : Int) (j + 1) + (if 1 ≤ ls j ∧ ls j ≤ (d : Int) then Pow2R ((d : Int) - ls j) else 0) := (by intro j h1 h2 d; induction d with | zero => (have : ¬ (1 ≤ ls j ∧ ls j ≤ 0) := (by omega); simp only [Int.natCast_zero, sr0, if_neg this]; omega) | succ d ih => (rw [srs _ j (by omega), srs _ (j + 1) (by omega)]; rw [show ((d + 1 : Nat) : Int) - 1 = (d : Int) by omega, ih, cstep _ j h1 h2]; by_cases hx : 1 ≤ ls j ∧ ls j ≤ (d : Int); { have hx2 : 1 ≤ ls j ∧ ls j ≤ ((d + 1 : Nat) : Int) := (by omega); have hne : ¬ (ls j = ((d + 1 : Nat) : Int)) := (by omega); rw [if_pos hx, if_pos hx2, if_neg hne, p2 (((d + 1 : Nat) : Int) - ls j) (by omega), show ((d + 1 : Nat) : Int) - ls j - 1 = (d : Int) - ls j by omega]; omega }; { rw [if_neg hx]; by_cases he : ls j = ((d + 1 : Nat) : Int); { have hx2 : 1 ≤ ls j ∧ ls j ≤ ((d + 1 : Nat) : Int) := (by omega); rw [if_pos he, if_pos hx2, show ((d + 1 : Nat) : Int) - ls j = 0 by omega, p0]; omega }; { have hx2 : ¬ (1 ≤ ls j ∧ ls j ≤ ((d + 1 : Nat) : Int)) := (by omega); rw [if_neg he, if_neg hx2]; omega } })); have key : ∀ m : Nat, ∀ j : Int, ls_len - j = (m : Int) → 0 ≤ j → KraftR ls ls_len j = SR ls ls_len 15 j := (by intro m; induction m with | zero => (intro j hj h0; rw [show j = ls_len by omega, KraftR]; simp only [show ls_len ≥ ls_len by omega, or_true, dite_true]; have := send 15; simpa using this.symm) | succ m ih => (intro j hj h0; rw [KraftR]; simp only [show ¬ (j < 0 ∨ j ≥ ls_len) by omega, dite_false, dite_eq_ite, ↓reduceIte]; rw [ih (j + 1) (by omega) (by omega)]; have := sstep j h0 (by omega) 15; have h15 : ((15 : Nat) : Int) = 15 := rfl; rw [h15] at this; rw [this]; omega)); exact key (ls_len - i).toNat i (by omega) hi.1")
+  END
+END KraftS;
+
+PROCEDURE SDown(ls: ARRAY OF INTEGER; l: INTEGER);
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies((0 <= l) & (l <= MaxBits) & (SR(ls, MaxBits, 0) <= Pow2R(MaxBits)), SR(ls, l, 0) <= Pow2R(l)));
+    Formal.Lean("intro ls ls_len l _ h; have cnn : ∀ (v : Int) (m : Nat) (j : Int), ls_len - j = (m : Int) → 0 ≤ CountR ls ls_len v j := (by intro v m; induction m with | zero => (intro j hj; rw [CountR]; simp only [show j ≥ ls_len by omega, or_true, dite_true]; omega) | succ m ih => (intro j hj; rw [CountR]; by_cases hc : j < 0 ∨ j ≥ ls_len; { simp only [hc, dite_true]; omega }; { simp only [hc, dite_false, dite_eq_ite, ↓reduceIte]; have := ih (j + 1) (by omega); split <;> omega })); have cn : ∀ (v j : Int), 0 ≤ CountR ls ls_len v j := (by intro v j; by_cases hj : j ≤ ls_len; { exact cnn v (ls_len - j).toNat j (by omega) }; { rw [CountR]; simp only [show j < 0 ∨ j ≥ ls_len by omega, dite_true]; omega }); have srs : ∀ (b : Int), 0 < b → SR ls ls_len b 0 = 2 * SR ls ls_len (b - 1) 0 + CountR ls ls_len b 0 := (by intro b hb; rw [SR]; simp only [show ¬ (b ≤ 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]); have p2 : ∀ k : Int, 0 < k → Pow2R k = 2 * Pow2R (k - 1) := (by intro k hk; rw [Pow2R]; simp only [show ¬ (k ≤ 0) by omega, dite_false, dite_eq_ite, ↓reduceIte]); have key : ∀ m : Nat, ∀ b : Int, 15 - b = (m : Int) → 0 ≤ b → SR ls ls_len b 0 ≤ Pow2R b := (by intro m; induction m with | zero => (intro b hb _; rw [show b = 15 by omega]; exact h.2) | succ m ih => (intro b hb h0; have h1 := ih (b + 1) (by omega) (by omega); rw [srs (b + 1) (by omega), p2 (b + 1) (by omega), show b + 1 - 1 = b by omega] at h1; have := cn (b + 1) 0; omega)); exact key (15 - l).toNat l (by omega) h.1.1")
+  END
+END SDown;
+
+PROCEDURE BelowLt(ls: ARRAY OF INTEGER; n: INTEGER);
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies((0 <= n) & (n < LEN(ls)), BelowR(ls, ls[n], n) + 1 <= CountR(ls, ls[n], 0)));
+    Formal.Lean("intro ls ls_len n _ hn; have cnn : ∀ (v : Int) (m : Nat) (j : Int), ls_len - j = (m : Int) → 0 ≤ CountR ls ls_len v j := (by intro v m; induction m with | zero => (intro j hj; rw [CountR]; simp only [show j ≥ ls_len by omega, or_true, dite_true]; omega) | succ m ih => (intro j hj; rw [CountR]; by_cases hc : j < 0 ∨ j ≥ ls_len; { simp only [hc, dite_true]; omega }; { simp only [hc, dite_false, dite_eq_ite, ↓reduceIte]; have := ih (j + 1) (by omega); split <;> omega })); have cstep : ∀ (v j : Int), 0 ≤ j → j < ls_len → CountR ls ls_len v j = (if ls j = v then 1 else 0) + CountR ls ls_len v (j + 1) := (by intro v j h1 h2; rw [CountR]; simp only [show ¬ (j < 0 ∨ j ≥ ls_len) by omega, dite_false, dite_eq_ite, ↓reduceIte]); have sum : ∀ (v : Int) (k : Nat), (k : Int) ≤ ls_len → BelowR ls ls_len v (k : Int) + CountR ls ls_len v (k : Int) = CountR ls ls_len v 0 := (by intro v k; induction k with | zero => (intro _; rw [BelowR]; simp) | succ k ih => (intro hk; have h1 := ih (by omega); rw [BelowR]; simp only [show ¬ (((k + 1 : Nat) : Int) ≤ 0 ∨ ((k + 1 : Nat) : Int) > ls_len) by omega, dite_false, dite_eq_ite, ↓reduceIte]; rw [cstep v (k : Int) (by omega) (by omega)] at h1; rw [show ((k + 1 : Nat) : Int) - 1 = (k : Int) by omega, show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega]; omega)); have h1 := sum (ls n) n.toNat (by omega); rw [Int.toNat_of_nonneg hn.1, cstep (ls n) n hn.1 hn.2] at h1; simp only [if_true] at h1; have := cnn (ls n) (ls_len - (n + 1)).toNat (n + 1) (by omega); omega")
+  END
+END BelowLt;
+
+(* The code of symbol n (length l = ls[n] in 1..15) is below 2^l when
+   used(ls) <= 2^15. *)
+PROCEDURE Fits*(ls: ARRAY OF INTEGER; n: INTEGER): BOOLEAN;
+BEGIN
+  IF Formal.check THEN
+    Formal.Requires((0 <= n) & (n < LEN(ls)) & (1 <= ls[n]) & (ls[n] <= MaxBits) & (KraftR(ls, 0) <= 32768));
+    Formal.Ensures(Formal.ResultBool() & (CodeR(ls, n) < Pow2R(ls[n])))
+  END;
+  RETURN TRUE
+END Fits;
+
+END CodeFits.
