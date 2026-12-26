@@ -23,7 +23,7 @@
 #       (--trust-report, TASK.md 14.5: у обязательств proved_by/checked_by, сводка "trust" в JSON и строка Trust: в --safety;
 #        включает --certify-lin и Alethe на CP при найденном cvc5, OBV_TRUST_ALETHE=0 — без cvc5)
 #       (--no-kernel-cp: леммы без ядра CP ObvLemmaKernel, TASK.md 14.4)
-#       [--dump-ivl] [--no-ivl] [--ivl-wp] [--no-ivl-wp]                  # TASK.md 13.6: программы IVL процедур без решателя; прежний путь допущений (сверка)
+#       [--dump-ivl] [--no-ivl] [--ivl-wp] [--no-ivl-wp] [--lean-wp]                  # TASK.md 13.6: программы IVL процедур без решателя; прежний путь допущений (сверка)
 #                                                  # вердикты z3 по обязательствам, JSON как tests/golden/*.json
 #                                                  # (ObvCli.Verify, M4); --smt — запросы SMT-LIB без решателя
 #   bin/obv instrument FILE [-o OUT]               # ASSERT времени выполнения из контрактов (ObvInstrument.Run, M6)
@@ -157,7 +157,7 @@ case "$cmd" in
 			case "$1" in
 				--dialect=*) dialect="${1#--dialect=}"; shift;;
 				--dialect) [ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }; dialect="$2"; shift 2;;
-				--check-overflow|--smt|--dump-ivl|--no-ivl|--ivl-wp|--no-ivl-wp|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--trace-work|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--trust-report|--internal-format) flags="$flags $1"; shift;;
+				--check-overflow|--smt|--dump-ivl|--no-ivl|--ivl-wp|--no-ivl-wp|--lean-wp|--pure|--safety|--no-confirm|--assume-terminated-strings|--keep-going|--allow-skipped|--show-proved|--trace-work|--reasons|--wall-timeouts|--no-lean|--no-kernel-cp|--certify-lin|--trust-report|--internal-format) flags="$flags $1"; shift;;
 				--lean-cache)
 					[ $# -ge 2 ] || { echo "obv: verify: $1 без значения" >&2; exit 2; }
 					case "$2" in /*) p="$2";; *) p="$(pwd)/$2";; esac

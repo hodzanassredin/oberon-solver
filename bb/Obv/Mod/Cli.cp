@@ -954,6 +954,39 @@ MODULE ObvCli;
 		RETURN SkippedExit(0, sk.len)
 	END SafetySource;
 
+	PROCEDURE LeanWp (res: ObvVc.Result; out: ObvStr.Builder): INTEGER;
+	(* TASK.md 13.6, этап 4 (--lean-wp): по процедуре — теорема Lean «факты => WP программы IVL» (ObvLean.WpTheorem)
+		и попытка доказательства встроенными тактиками (ObvLean.ProveWp; без Lean — только текст). Код 0 — все
+		процедуры с проверками доказаны Lean, 1 — иначе *)
+		VAR i, k, exit: INTEGER; rep: ObvVc.Report; facts: ObvAst.Names; wp, text, err, used, msg, name: ObvStr.Str; nb: ObvStr.Builder;
+	BEGIN
+		exit := 0;
+		FOR i := 0 TO res.reports.len - 1 DO
+			rep := res.reports.Get(i)(ObvVc.Report);
+			wp := ObvVc.WpGoal(rep, 1, facts);
+			out.Add("-- procedure "); out.AddStr(rep.name); out.Add(": ");
+			IF wp = NIL THEN out.Add("no checks"); out.Char(0AX)
+			ELSE
+				nb := ObvStr.NewBuilder(); nb.Add("wp_");
+				FOR k := 0 TO ObvStr.Len(rep.name^) - 1 DO
+					IF rep.name[k] = "." THEN nb.Char("_") ELSE nb.Char(rep.name[k]) END
+				END;
+				name := nb.Done();
+				text := ObvLean.WpTheorem(rep.builder, facts, wp, name^, err);
+				IF text = NIL THEN out.Add("cannot be stated in Lean: "); out.AddStr(err); out.Char(0AX); exit := 1
+				ELSIF ~leanOn THEN
+					out.Add("not attempted: lean is not available"); out.Char(0AX); out.AddStr(text); out.Add("  sorry"); out.Char(0AX); exit := 1
+				ELSIF ObvLean.ProveWp(text, name^, leanTimeoutMs, used, msg) THEN
+					out.Add("proved by Lean ("); out.AddStr(msg); out.Char(")"); out.Char(0AX); out.AddStr(text); out.Add("  "); out.AddStr(used); out.Char(0AX)
+				ELSE
+					out.Add("not proved by Lean built-in tactics"); out.Char(0AX); out.AddStr(text); out.Add("  sorry"); out.Char(0AX); exit := 1;
+					IF msg # NIL THEN k := ObvStr.Len(msg^); IF k > 300 THEN k := 300 END; ObvRun.Note(ObvStr.Sub(msg^, 0, k)^) END
+				END
+			END
+		END;
+		RETURN exit
+	END LeanWp;
+
 	PROCEDURE VerifySource* (src: ObvStr.Str; IN name: ARRAY OF CHAR; overflow, smt, pure: BOOLEAN; stubs, layers: ObvAst.Names;
 		out: ObvStr.Builder): INTEGER;
 	(** verify в JSON (или печать запросов при smt); результат — код выхода, 3 — вне подмножества.
@@ -997,6 +1030,10 @@ MODULE ObvCli;
 				IF rep.ivl # NIL THEN rep.ivl.Dump(out, 1) END
 			END;
 			RETURN 0
+		END;
+		IF ObvVc.leanWp & (err = NIL) THEN	(* TASK.md 13.6, этап 4: --lean-wp — теоремы Lean вместо проверки *)
+			IF solver # NIL THEN solver.Close END;
+			RETURN LeanWp(res, out)
 		END;
 		IF smt & (err = NIL) THEN
 			IF solver # NIL THEN solver.Close END;
@@ -1221,6 +1258,7 @@ MODULE ObvCli;
 			ELSIF tok = "--dump-ivl" THEN dumpIvl := TRUE	(* TASK.md 13.6 *)
 			ELSIF tok = "--no-ivl" THEN ObvVc.noIvl := TRUE	(* TASK.md 13.6: прежний путь допущений (сверка scripts/ivl_agree.sh) *)
 			ELSIF tok = "--ivl-wp" THEN ObvVc.ivlWp := TRUE	(* TASK.md 13.6, этап 3: WP программы процедуры (scripts/ivl_wp.sh) *)
+			ELSIF tok = "--lean-wp" THEN ObvVc.leanWp := TRUE	(* TASK.md 13.6, этап 4: WP процедур — теоремы Lean (LeanWp) *)
 			ELSIF tok = "--no-ivl-wp" THEN noWp := TRUE	(* TASK.md 13.6, этап 4: --safety без WP процедур (сверка scripts/safety_wp.sh) *)
 			ELSIF tok = "--pure" THEN pure := TRUE
 			ELSIF tok = "--internal-format" THEN internal := TRUE	(* входы тестов внутреннего формата (*@ *) (TASK.md 17) *)
@@ -1289,7 +1327,7 @@ MODULE ObvCli;
 			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE); ObvSmt.rlimitPerMs := 0
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
-		dumpIvl := FALSE; ObvVc.noIvl := FALSE; ObvVc.ivlWp := FALSE; noWp := FALSE;
+		dumpIvl := FALSE; ObvVc.noIvl := FALSE; ObvVc.ivlWp := FALSE; noWp := FALSE; ObvVc.leanWp := FALSE;
 		bytes := ObvBuf.New(); out.Encode(bytes);
 		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN st := 2 END;
 		ObvRun.SetStatus(st)

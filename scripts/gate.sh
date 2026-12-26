@@ -1392,6 +1392,26 @@ scripts/safety_wp.sh "tests/safety/S.obn|--show-proved" "examples/formal/Pixels.
 tail -1 "$T/safety-wp.log"
 "$OBV" verify examples/formal/Pixels.cp --safety --trace-work 2>&1 | grep -q ' wp 9 tried, 9 proved$' || bad "safety-wp: Pixels: WP not tried/proved for 9 procedures"
 
+# --- TASK.md 13.6, этап 4: --lean-wp — WP процедуры как теорема Lean (перевод без Lean — эталон; с Lean — 2 доказаны) ---
+section "lean-wp"
+OBV_LEAN=none "$OBV" verify tests/lean_wp/Wp.obn --lean-wp >"$T/lean-wp.txt" 2>/dev/null; rc=$?
+[ $rc -eq 1 ] || bad "lean-wp: exit without Lean $rc != 1"
+cmp -s "$G/lean_wp/Wp.txt" "$T/lean-wp.txt" || bad "lean-wp: theorems of tests/lean_wp/Wp.obn differ"
+LWP="${OBV_LEAN:-}"
+if [ -z "$LWP" ]; then
+	if command -v lean >/dev/null 2>&1; then LWP="$(command -v lean)"; elif [ -x "$HOME/.elan/bin/lean" ]; then LWP="$HOME/.elan/bin/lean"; fi
+fi
+[ "$LWP" = none ] && LWP=""
+if [ -n "$LWP" ]; then
+	"$OBV" verify tests/lean_wp/Wp.obn --lean-wp >"$T/lean-wp-run.txt" 2>/dev/null
+	[ "$(grep -c '^-- procedure [A-Za-z]*: proved by Lean' "$T/lean-wp-run.txt")" = 2 ] || bad "lean-wp: Abs and Fill not proved by Lean"
+	grep -q '^-- procedure Square: not proved by Lean' "$T/lean-wp-run.txt" || bad "lean-wp: Square (nonlinear) not reported unproved"
+	grep -q '^  intros; omega$' "$T/lean-wp-run.txt" || bad "lean-wp: tactic not printed"
+	echo "lean: ok"
+else
+	echo "lean: SKIP (no lean)"
+fi
+
 # --- TASK.md 14.1: сертификаты Фаркаша, проверка на CP (--certify-lin) ----------
 section "farkas"
 for f in arrays loop control_flow ring; do

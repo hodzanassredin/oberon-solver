@@ -252,6 +252,7 @@ MODULE ObvVc;
 		gModW0, gProcW0: LONGINT;
 		gBitvec: BOOLEAN;	(* --bitvec (SetBitvec, M7) *)
 		ivlWp*: BOOLEAN;	(** TASK.md 13.6, этап 3: --ivl-wp — сначала одно условие WP программы процедуры (SolveWp) *)
+		leanWp*: BOOLEAN;	(** TASK.md 13.6, этап 4: --lean-wp — факты обязательств для WpGoal (теоремы Lean процедур) *)
 		ivlFallbacks-: INTEGER;	(** обязательства, путь которых пришлось восстанавливать Sync (список допущений — не курсор программы) *)
 		wpTried-, wpProved-: INTEGER;	(** --ivl-wp: запросы WP процедур / доказанные одним запросом *)
 		noIvl*: BOOLEAN;	(** TASK.md 13.6: --no-ivl — допущения пути обязательства из списка генератора (прежний путь); FALSE — из программы IVL *)
@@ -845,7 +846,7 @@ MODULE ObvVc;
 			ELSE v.ivl.Sync(asm); n := v.ivl.Assert(goal, label, line, col); INC(ivlFallbacks)
 			END;
 			o.node := n;
-			IF ivlWp THEN o.facts := CopyNames(o.asm); v.AddLemmaFacts(o.facts) END;
+			IF ivlWp OR leanWp THEN o.facts := CopyNames(o.asm); v.AddLemmaFacts(o.facts) END;
 			ObvIvl.PathAssumptions(n, o.asm)
 		ELSE AddAll(o.asm, asm)
 		END;

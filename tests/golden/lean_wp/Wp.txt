@@ -1,0 +1,25 @@
+-- procedure Abs: not attempted: lean is not available
+set_option autoImplicit false
+set_option maxHeartbeats 400000
+set_option linter.unusedVariables false
+open Classical
+
+theorem wp_Abs (c_v_Abs_x : Int) : ((c_v_Abs_x > (-(1000 : Int))) -> (((c_v_Abs_x < (0 : Int)) -> (((-c_v_Abs_x) >= (0 : Int)) /\ (((-c_v_Abs_x) = c_v_Abs_x) \/ ((-c_v_Abs_x) = (-c_v_Abs_x))))) /\ ((Not (c_v_Abs_x < (0 : Int))) -> ((c_v_Abs_x >= (0 : Int)) /\ ((c_v_Abs_x = c_v_Abs_x) \/ (c_v_Abs_x = (-c_v_Abs_x))))))) := by
+  sorry
+-- procedure Fill: not attempted: lean is not available
+set_option autoImplicit false
+set_option maxHeartbeats 400000
+set_option linter.unusedVariables false
+open Classical
+
+theorem wp_Fill (c_v_Fill_a_len : Int) (c_v_Fill_i_loop : Int) : ((c_v_Fill_a_len >= (0 : Int)) -> ((((0 : Int) >= (0 : Int)) /\ ((0 : Int) <= c_v_Fill_a_len)) /\ (((c_v_Fill_i_loop >= (0 : Int)) /\ (c_v_Fill_i_loop <= c_v_Fill_a_len)) -> ((c_v_Fill_i_loop < c_v_Fill_a_len) -> (((c_v_Fill_a_len - c_v_Fill_i_loop) >= (0 : Int)) /\ ((c_v_Fill_i_loop >= (0 : Int)) /\ (c_v_Fill_i_loop < c_v_Fill_a_len)) /\ (((c_v_Fill_i_loop + (1 : Int)) >= (0 : Int)) /\ ((c_v_Fill_i_loop + (1 : Int)) <= c_v_Fill_a_len)) /\ ((c_v_Fill_a_len - (c_v_Fill_i_loop + (1 : Int))) < (c_v_Fill_a_len - c_v_Fill_i_loop))))))) := by
+  sorry
+-- procedure Square: not attempted: lean is not available
+set_option autoImplicit false
+set_option maxHeartbeats 400000
+set_option linter.unusedVariables false
+open Classical
+
+theorem wp_Square (c_v_Square_x : Int) : (((c_v_Square_x > (-(100 : Int))) /\ (c_v_Square_x < (100 : Int))) -> ((c_v_Square_x * c_v_Square_x) >= (0 : Int))) := by
+  sorry
+-- procedure Quot: cannot be stated in Lean: div/mod by a non-constant or zero divisor is not translated to Lean: (div v_Quot_x v_Quot_d)

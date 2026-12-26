@@ -452,9 +452,28 @@ MODULE ObvLean;
 		L("")
 	END CntPrelude;
 
-	PROCEDURE Translate (b: S.SmtBuilder; goal: Str; IN name: ARRAY OF CHAR; OUT err: Str): Str;
-	(** текст Lean до «:= by» включительно; NIL — отказ (err) *)
-		VAR t: Tr; out, s, hd: Builder; funs: A.List; i: INTEGER; node: X.Node; srt, base: Str;
+	PROCEDURE LeanConst (IN smt: ARRAY OF CHAR; names: Map; t: Tr): Str;
+	(* имя Lean свободной константы SMT (TASK.md 13.6, --lean-wp): буквы, цифры, «_», префикс c_, без совпадений *)
+		VAR b: Builder; i, k: INTEGER; ch: CHAR; base, nm: Str;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("c_");
+		FOR i := 0 TO ObvStr.Len(smt) - 1 DO
+			ch := smt[i];
+			IF (ch >= "A") & (ch <= "Z") OR (ch >= "a") & (ch <= "z") OR (ch >= "0") & (ch <= "9") THEN b.Char(ch)
+			ELSIF ch # "|" THEN b.Char("_")
+			END
+		END;
+		base := b.Done(); nm := base; k := 0;
+		WHILE t.reserved.Has(nm^) OR Taken(names, nm^) DO
+			INC(k); b := ObvStr.NewBuilder(); b.AddStr(base); b.Char("_"); b.Int(k); nm := b.Done()
+		END;
+		RETURN nm
+	END LeanConst;
+
+	PROCEDURE Translate (b: S.SmtBuilder; goal: Str; IN name: ARRAY OF CHAR; free: A.Names; OUT err: Str): Str;
+	(** текст Lean до «:= by» включительно; NIL — отказ (err). free — свободные константы SMT goal (сорта из
+		b.decls): параметры теоремы (TASK.md 13.6, --lean-wp); NIL — замкнутая формула (леммы) *)
+		VAR t: Tr; out, s, hd: Builder; funs: A.List; i: INTEGER; node: X.Node; srt, base, ls, nm: Str; env, names: Map;
 	BEGIN
 		NEW(t); t.b := b; t.err := NIL; t.inDef := FALSE; t.fresh := 0; t.reserved := ObvMap.New(); t.cnt := FALSE;
 		t.reserved.Put("cnt_arr", NIL); t.reserved.Put("cnt_arr_step", NIL); t.reserved.Put("cnt_arr_empty", NIL);
@@ -475,8 +494,21 @@ MODULE ObvLean;
 		FOR i := 0 TO funs.len - 1 DO t.Def(funs.Get(i)(S.FunDef), out) END;
 		node := X.ParseOne(goal^);
 		IF node = NIL THEN t.Fail("cannot parse the lemma formula", "") END;
-		out.Add("theorem "); t.Ident(name, out); out.Add(" : ");
-		IF t.err = NIL THEN srt := t.Term(node, ObvMap.New(), ObvMap.New(), out) END;
+		out.Add("theorem "); t.Ident(name, out);
+		env := ObvMap.New(); names := ObvMap.New();
+		IF free # NIL THEN
+			FOR i := 0 TO free.len - 1 DO
+				srt := b.DeclSort(free.Get(i)^); ls := NIL; IF srt # NIL THEN ls := LeanSort(srt^) END;
+				IF ls = NIL THEN
+					IF srt = NIL THEN t.Fail("undeclared symbol: ", free.Get(i)^) ELSE t.Fail("unsupported sort in Lean translation: ", srt^) END
+				ELSE
+					nm := LeanConst(free.Get(i)^, names, t); PutSort(env, free.Get(i)^, srt^); PutSort(names, free.Get(i)^, nm^);
+					out.Add(" ("); out.AddStr(nm); out.Add(" : "); out.AddStr(ls); out.Char(")")
+				END
+			END
+		END;
+		out.Add(" : ");
+		IF t.err = NIL THEN srt := t.Term(node, env, names, out) END;
 		IF (t.err = NIL) & ((srt = NIL) OR (srt^ # "Bool")) THEN t.Fail("lemma is not a formula", "") END;
 		out.Add(" := by"); out.Char(0AX);
 		err := t.err;
@@ -737,10 +769,33 @@ MODULE ObvLean;
 	BEGIN
 		used := NIL; msg := NIL;
 		IF leanPath = "" THEN msg := ObvStr.New("lean is not available"); RETURN FALSE END;
-		pre := Translate(b, goal, name, err);
+		pre := Translate(b, goal, name, NIL, err);
 		IF pre = NIL THEN s := ObvStr.NewBuilder(); s.Add("lemma cannot be stated in Lean: "); s.AddStr(err); msg := s.Done(); RETURN FALSE END;
 		RETURN ProveSource(pre, name, script, agentCmd, cachePath, timeoutMs, agentTimeoutMs, used, msg)
 	END Prove;
+
+	PROCEDURE WpTheorem* (b: S.SmtBuilder; facts: A.Names; wp: Str; IN name: ARRAY OF CHAR; OUT err: Str): Str;
+	(** TASK.md 13.6 (--lean-wp): условие процедуры «факты => WP программы IVL» как теорема Lean (текст до «:= by»);
+		свободные константы SMT (значения SSA, havoc) — параметры теоремы; NIL — вне фрагмента перевода (err) *)
+		VAR g: Builder; i: INTEGER; goal: Str;
+	BEGIN
+		g := ObvStr.NewBuilder();
+		IF (facts # NIL) & (facts.len > 0) THEN
+			g.Add("(=> (and true");
+			FOR i := 0 TO facts.len - 1 DO g.Char(" "); g.AddStr(facts.Get(i)) END;
+			g.Add(") "); g.AddStr(wp); g.Char(")")
+		ELSE g.AddStr(wp)
+		END;
+		goal := g.Done();
+		IF ~PlainName(name) OR IsKeyword(name) THEN err := ObvStr.New("procedure name cannot be used in Lean"); RETURN NIL END;
+		RETURN Translate(b, goal, name, b.UsedNames(goal^), err)
+	END WpTheorem;
+
+	PROCEDURE ProveWp* (pre: Str; IN name: ARRAY OF CHAR; timeoutMs: INTEGER; OUT used, msg: Str): BOOLEAN;
+	(** теорема WpTheorem встроенными тактиками (без кэша и агента); TRUE — принята ядром Lean *)
+	BEGIN
+		RETURN ProveSource(pre, name, NIL, NIL, NIL, timeoutMs, 0, used, msg)
+	END ProveWp;
 
 BEGIN
 	leanPath := ""; versionCache := NIL; tmpSeq := 0

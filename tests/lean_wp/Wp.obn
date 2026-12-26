@@ -1,0 +1,34 @@
+MODULE Wp; IMPORT Formal;
+(* TASK.md 13.6, этап 4: verify --lean-wp — условие процедуры (WP программы IVL) как теорема Lean *)
+
+PROCEDURE Abs*(x: INTEGER): INTEGER;
+VAR r: INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Requires(x > -1000); Formal.Ensures((Formal.ResultInt() >= 0) & ((Formal.ResultInt() = x) OR (Formal.ResultInt() = -x))) END;
+  IF x < 0 THEN r := -x ELSE r := x END
+  RETURN r
+END Abs;
+
+PROCEDURE Fill*(VAR a: ARRAY OF INTEGER; v: INTEGER);
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE i < LEN(a) DO
+    IF Formal.check THEN Formal.Invariant((i >= 0) & (i <= LEN(a))); Formal.Decreases(LEN(a) - i) END;
+    a[i] := v; INC(i)
+  END
+END Fill;
+
+PROCEDURE Square*(x: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Requires((x > -100) & (x < 100)); Formal.Ensures(Formal.ResultInt() >= 0) END
+  RETURN x * x
+END Square;
+
+PROCEDURE Quot*(x, d: INTEGER): INTEGER;
+BEGIN
+  IF Formal.check THEN Formal.Requires((d > 0) & (x >= 0)); Formal.Ensures(Formal.ResultInt() >= 0) END
+  RETURN x DIV d
+END Quot;
+
+END Wp.
