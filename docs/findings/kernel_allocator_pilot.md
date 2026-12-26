@@ -96,6 +96,37 @@ ADR 0012 п. 57:
 - Слой `calls: contract`: вызов по контракту вместо встраивания (`examples/cp/CallsContract.cp`).
 - Контрпример при входах-указателях ищется сначала с `NIL` (иначе «could not extract concrete values»).
 
+## Инвариант объекта кластера (pack/unpack, TASK.md 16, 2026-12-26)
+
+`tests/cp_real/kernel/KernelAllocPack.cp` — копия `KernelAllocFix.cp`: в `MakeFreeMulticluster` записи `next`
+окружены `Formal.Unpack(x^)`/`Formal.Pack(x^)` (под `IF Formal.check`, код не меняется). Слой
+`KernelAllocPack.ann` — `KernelAlloc.ann` плюс
+
+```
+(*@ packed object invariant Cluster: (SYSTEM.VAL(LONGINT, self) MOD 4096 = 0) & ((self.next = NIL) OR PACKED(self.next)) *)
+```
+
+(выравнивание кластера и «следующий тоже упакован» — так свойство переходит по списку), `AllocateCluster` обещает
+выравнивание результата, `MakeFreeMulticluster`/`NewBlock` требуют `(root = NIL) OR PACKED(root)`. Houdini
+предлагает для `c` кандидат `PACKED(c)`; инвариант объекта даёт `c MOD 4096 = 0`, вместе с `c < new` — `DISJOINT`.
+Результат (`--safety --query-budget 80`, ~45 с, эталон `tests/golden/cp/KernelAllocPack.ann.safety.txt`):
+
+| | доказано | FAIL | UNKNOWN |
+|---|---|---|---|
+| `KernelAllocFix` (бюджет 40) | 74 | 3 | 4 |
+| `KernelAllocPack` | 101 | 5 | 1 |
+
+- Постусловие `MakeFreeMulticluster` и оба переполнения строки 250 доказаны; `Pack(c^)`, `Pack(new^)` и
+  непересечение записи `FreeDesc.size` в `MakeFree` с упакованными кластерами — тоже.
+- Остался UNKNOWN завершения обхода (нужна ацикличность — её инвариант объекта не даёт: «следующий упакован»
+  выполняется и на цикле).
+- Новые FAIL — цена модели: записи в другие сырые записи (`Insert`: `FreeDesc.size`; `Erase`: данные `IntArr`)
+  обязаны не пересекаться с упакованными кластерами, а что свободный блок лежит внутри кластера, но не на его
+  заголовке, — это инвариант кучи сборщика (см. ниже). Это настоящий пробел в рассуждении, а не ложная тревога модели.
+- Для решателя понадобилось брать цепочки рамок сырых записей (факты `(forall ((rb Int)) …` и монотонность closed)
+  транзитивно (`ObvVc.IsChainFact` в `RelevantFacts`, только при packed-инвариантах в модуле): иначе после второй
+  записи в окне значение поля терялось из среза фактов.
+
 ## Пределы
 
 - Тело `GetOldFreeBlock` не доказано (без бюджета: постусловие FAIL, `ASSERT 34` FAIL, разыменования `NIL`
@@ -103,7 +134,8 @@ ADR 0012 п. 57:
   `size MOD 16 = 8`, списки ацикличны и кончаются `sentinel`, бит `nonEmpty` ⇔ `free[i] # sentinel`. Их пришлось бы
   выразить объектными/модульными инвариантами (`Reach`, `FORALL` по бакетам) и доказывать в `Insert`, `Sweep`,
   `GetOldFreeBlock`, `LastBlock` — то есть в сборщике.
-- Завершение обхода цепочки кластеров в `MakeFreeMulticluster` — UNKNOWN (нужна ацикличность `root`).
+- Завершение обхода цепочки кластеров в `MakeFreeMulticluster` — UNKNOWN (нужна ацикличность `root`). Постусловие и
+  переполнения строки 237/238 доказываются с инвариантом объекта кластера (`KernelAllocPack.cp`, раздел выше).
 - `Erase` (`POINTER TO ARRAY [untagged] OF INTEGER`) — FAIL по индексам: у `[untagged]`-массива нет длины, верификатор
   её не знает; нужен контракт «`adr .. adr + 4*words` внутри блока».
 - `MakeFreeMonocluster` (Windows, монокластерная куча: `platform.Commit`, `LastBlock`, редукторы) вне среза; там
