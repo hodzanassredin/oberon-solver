@@ -1,0 +1,11 @@
+  Log_Put
+    FAIL    tests/cp_varglobal/VarGlob.cp:13:55  NIL dereference
+  WrapBad
+    FAIL    tests/cp_varglobal/VarGlob.cp:25:28  VAR argument distinct from global res used by callee Wrap
+  Say
+    FAIL    tests/cp_varglobal/VarGlob.cp:27:27  NIL dereference in Log_Put (line 13)
+  RdBad
+    FAIL    tests/cp_varglobal/VarGlob.cp:29:35  ASSERT may fail
+  IncBad
+    FAIL    tests/cp_varglobal/VarGlob.cp:31:27  VAR argument distinct from global res used by callee Bump
+Total: 12 proved, 5 failed, 0 unknown

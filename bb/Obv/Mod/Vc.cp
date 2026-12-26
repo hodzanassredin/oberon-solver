@@ -207,7 +207,8 @@ MODULE ObvVc;
 		MVis = POINTER TO RECORD (ObvScopes.Visitor) v: Verifier; out: Map END;
 		NameVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map END;
 		ConjVis = POINTER TO RECORD (ObvScopes.Visitor) names: Map; heap: BOOLEAN END;	(* IndependentConj *)
-		GUse = POINTER TO RECORD path: A.List; direct: BOOLEAN END;	(* D1: обращение вызываемой к глобалу: Index/Field от корня; direct — индексы в области вызываемой *)
+		GUse = POINTER TO RECORD path: A.List; direct, cb: BOOLEAN END;	(* D1: обращение вызываемой к глобалу: Index/Field от корня; direct — индексы в области вызываемой;
+			cb — только запись через обратный вызов (callee.modified), синтаксического обращения нет *)
 		HUse = POINTER TO RECORD kind: INTEGER; rec: T.Record; name: Str; ptype: T.Type; base: A.Expr; direct: BOOLEAN; proc: C.ProcInfo END;	(* D1, куча: доступ вызываемой (HAccess) *)
 		HitVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; names, out: Map; hit: BOOLEAN END;
 		RawVis = POINTER TO RECORD (ObvScopes.Visitor) m: Sm.ModuleInfo; p: C.ProcInfo; out: A.List END;
@@ -5374,9 +5375,64 @@ MODULE ObvVc;
 			END;
 			INC(k)
 		END;
-		IF (out.len = 0) & callee.modified.Has(g) THEN NEW(u); u.path := A.NewList(); u.direct := FALSE; out.Add(u) END;
+		IF (out.len = 0) & callee.modified.Has(g) THEN NEW(u); u.path := A.NewList(); u.direct := FALSE; u.cb := TRUE; out.Add(u) END;
 		RETURN out
 	END GlobalUses;
+
+	PROCEDURE (v: Verifier) ParamCbSafe (q: C.ProcInfo; IN f: ARRAY OF CHAR): BOOLEAN, NEW;
+	(* D1, глобал g на месте VAR-параметра f, вызываемая обращается к g только через обратный вызов (GUse.cb): разница
+		ссылки и копирования (вход/выход) — лишь в том, что обратный вызов пишет g, а тело q этого не видит. Безопасно, если
+		тело читает f только до первого оператора с вызовом (или в обозначении f.p самого этого вызова-оператора — вызов
+		через поле-процедуру f, аргументы без f и без вызовов), а после — только присваивает f целиком (p := e, e без f); без RETURN/EXIT/LOOP/WITH и
+		вложенных процедур. Тогда q от записей обратного вызова не зависит, а итог g после вызова — значение q или
+		записанное обратным вызовом: вызывающая забывает g после вызова (InlineCall0) *)
+		VAR top, all, uses, calls, fl: A.List; i, j: INTEGER; s: A.Stmt; seenCall, hasCall, found: BOOLEAN; one: A.List; it: ObvMap.Key;
+			x: ANYPTR; xi: LONGINT; e: A.Expr; pt: T.Type;
+	BEGIN
+		IF (q.body = NIL) OR q.isImported OR q.isModuleBody OR (q.ret # NIL) THEN RETURN FALSE END;
+		FOR i := 0 TO v.m.procs.Slots() - 1 DO
+			IF v.m.procs.At(i, it, x, xi) & (x # NIL) & (x IS C.ProcInfo) & (x(C.ProcInfo).parent # NIL)
+				& (x(C.ProcInfo).parent^ = q.name^) THEN RETURN FALSE END
+		END;
+		all := ObvScopes.AllStmts(q.body);
+		FOR i := 0 TO all.len - 1 DO
+			s := all.Get(i)(A.Stmt);
+			IF (s IS A.Return) OR (s IS A.Exit) OR (s IS A.Loop) OR (s IS A.With) THEN RETURN FALSE END
+		END;
+		top := q.body; seenCall := FALSE;
+		FOR i := 0 TO top.len - 1 DO
+			s := top.Get(i)(A.Stmt); one := A.NewList(); one.Add(s);
+			uses := A.NewList(); calls := A.NewList();
+			IF (s IS A.Assign) & (s(A.Assign).target IS A.Ident) & (s(A.Assign).target(A.Ident).name^ = f) THEN
+				GUseExpr(s(A.Assign).value, f, TRUE, uses, calls)
+			ELSE GUseStmts(one, f, TRUE, uses, calls)
+			END;
+			hasCall := calls.len > 0;
+			IF uses.len > 0 THEN
+				IF seenCall THEN RETURN FALSE END;
+				IF hasCall THEN	(* только f.p(args): вызов через поле-процедуру f, args без f и без вызовов (f не уходит по ссылке) *)
+					IF ~(s IS A.CallStmt) THEN RETURN FALSE END;
+					uses := A.NewList(); calls := A.NewList();
+					FOR j := 0 TO s(A.CallStmt).args.len - 1 DO GUseExpr(s(A.CallStmt).args.Get(j)(A.Expr), f, TRUE, uses, calls) END;
+					IF (uses.len > 0) OR (calls.len > 0) THEN RETURN FALSE END;
+					e := s(A.CallStmt).callee;
+					IF ~((e IS A.Field) & (e(A.Field).base IS A.Ident) & (e(A.Field).base(A.Ident).name^ = f)) THEN RETURN FALSE END;
+					pt := NIL;
+					FOR j := 0 TO q.params.len - 1 DO
+						IF q.params.Get(j)(T.Param).name^ = f THEN pt := q.params.Get(j)(T.Param).type END
+					END;
+					IF (pt = NIL) OR ~(pt IS T.Record) THEN RETURN FALSE END;
+					fl := Fields(pt(T.Record)); found := FALSE;
+					FOR j := 0 TO fl.len - 1 DO
+						IF (fl.Get(j)(T.Field).name^ = e(A.Field).name^) & (fl.Get(j)(T.Field).type IS T.Proc) THEN found := TRUE END
+					END;
+					IF ~found THEN RETURN FALSE END
+				END
+			END;
+			IF hasCall THEN seenCall := TRUE END
+		END;
+		RETURN TRUE
+	END ParamCbSafe;
 
 	PROCEDURE ParamWritten (q: C.ProcInfo; IN name: ARRAY OF CHAR): BOOLEAN;
 	(* параметр-значение может меняться в теле: присваивание, аргумент вызова (консервативно), переменная FOR *)
@@ -5597,8 +5653,10 @@ MODULE ObvVc;
 	END VarHeapObligation;
 
 	PROCEDURE (v: Verifier) VarGlobalObligations (callee: C.ProcInfo; args, roots, vals: A.List; env: Map; asm: Names;
-		line, col: INTEGER), NEW;
-	(* D1: VAR-аргумент, обозначающий (часть) глобала g, которым пользуется вызываемая, — обязательство
+		line, col: INTEGER; cbOk: BOOLEAN; OUT forget: Names), NEW;
+	(* cbOk (InlineCall0): обращение только через обратный вызов при ParamCbSafe — без обязательства, g в forget
+		(вызывающая забывает g после вызова).
+		D1: VAR-аргумент, обозначающий (часть) глобала g, которым пользуется вызываемая, — обязательство
 		«VAR-аргумент не пересекается с g в вызываемой»: для каждого обращения вызываемой — различие индексов на
 		общем префиксе пути (разные поля — непересечение без обязательства); весь g или неизвестный индекс без
 		другого различия — false (FAIL), не отказ *)
@@ -5613,12 +5671,16 @@ MODULE ObvVc;
 			bb.Char(")"); RETURN bb.Done()
 		END Join;
 	BEGIN
+		forget := A.NewNames();
 		FOR i := 0 TO roots.len - 1 DO
 			IF (roots.Get(i) # NIL) & Ok() THEN
 				r := roots.Get(i)(T.Name).s;
 				IF r^ = "$heap" THEN v.VarHeapObligation(callee, args.Get(i)(A.Expr), vals, env, asm, line, col) END;
 				IF (r^ # "$heap") & v.m.globals.Has(r^) & ~v.p.locals.Has(r^) & ~IsParam(v.p, r^) THEN
 					uses := v.GlobalUses(callee, r^);
+					IF cbOk & (uses.len = 1) & uses.Get(0)(GUse).cb & v.ParamCbSafe(callee, callee.params.Get(i)(T.Param).name^) THEN
+						forget.Add(r); uses := A.NewList()
+					END;
 					IF uses.len > 0 THEN
 						apath := A.NewList(); aterms := A.NewList(); x := args.Get(i)(A.Expr);
 						WHILE (x IS A.Field) OR (x IS A.Index) OR (x IS A.TypeGuard) DO
@@ -6619,7 +6681,7 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ExecCall0 (calleeE: A.Expr; args: A.List; st: State; line, col: INTEGER), NEW;
 		VAR callee: C.ProcInfo; vals, chains, roots, fargs: A.List; i, j: INTEGER; f: T.Param; val, res, post: Value; root: Str;
 			chain: Names; preG, preEnv, postEnv, oldEnv, postVals: Map; req: A.Expr; term: Str; b: Builder;
-			havoc: Map; names: Names; name: Str; x: ANYPTR; arg: A.Expr; lenOv: Str; rb: T.Name; hs: Names; hm, ha: INTEGER;
+			havoc: Map; names, forget: Names; name: Str; x: ANYPTR; arg: A.Expr; lenOv: Str; rb: T.Name; hs: Names; hm, ha: INTEGER;
 	BEGIN
 		IF ~(calleeE IS A.Ident) THEN Fail("method calls are not supported", calleeE.line, calleeE.col); RETURN END;
 		callee := Sm.ResolveProcName(v.m, calleeE(A.Ident).name, calleeE.line, calleeE.col);
@@ -6660,7 +6722,7 @@ MODULE ObvVc;
 				END
 			END
 		END;
-		v.VarGlobalObligations(callee, args, roots, vals, st.env, st.asm, line, col); IF ~Ok() THEN RETURN END;
+		v.VarGlobalObligations(callee, args, roots, vals, st.env, st.asm, line, col, FALSE, forget); IF ~Ok() THEN RETURN END;
 		v.RecursionTermination(callee, vals, st.env, st.asm, line, col); IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO vals.len - 1 DO v.AssertInvariantsOfValue(vals.Get(i)(Value), st.env, st.asm, line, col, TRUE) END;
 		preG := v.GlobalsWithMemory(st.env);
@@ -8365,7 +8427,7 @@ MODULE ObvVc;
 	(** inline_call: тело вызываемой процедуры вместо вызова; проверки — в месте внешнего вызова, пути сливаются *)
 		VAR vals, chains, roots, fargs, finals: A.List; i, j, size, baseLen: INTEGER; f: T.Param; arg: A.Expr; val, post, res, actual: Value;
 			chain: Names; root, name: Str; wrapper, state, merged: State; shared, keys: Names; child: Map; x: ANYPTR;
-			saved: C.ProcInfo; base, terms: Names; req: A.Expr; b: Builder; why: Str; lv: C.VarInfo; lnames: Names;
+			saved: C.ProcInfo; base, terms: Names; req: A.Expr; b: Builder; why: Str; lv: C.VarInfo; lnames, forget: Names; inl: BOOLEAN;
 	BEGIN
 		IF callee.isModuleBody THEN Fail("cannot call the module body", line, col); RETURN NIL END;
 		IF callee.isImported THEN RETURN v.ExecImportedCall(callee, args, env, asm, line, col) END;
@@ -8405,7 +8467,11 @@ MODULE ObvVc;
 				END
 			END
 		END;
-		v.VarGlobalObligations(callee, args, roots, vals, env, asm, line, col); IF ~Ok() THEN RETURN NIL END;
+		size := StatementCount(callee.body);
+		IF callee.parent # NIL THEN size := 0 END;
+		inl := ~(callee.contract.modular & (callee.parent = NIL)) & ~v.InStack(callee.name) & (v.inlineStack.len < maxInlineDepth)
+			& ~((v.inlineStack.len > 0) & (size > maxInlinedCalleeSize)) & (v.inlineSpent + size <= inlineBudget);
+		v.VarGlobalObligations(callee, args, roots, vals, env, asm, line, col, inl, forget); IF ~Ok() THEN RETURN NIL END;
 		v.RecursionTermination(callee, vals, env, asm, line, col); IF ~Ok() THEN RETURN NIL END;
 		wrapper := NewState(env, asm);
 		IF callee.contract.modular & (callee.parent = NIL) THEN	(* слой: «calls: contract» — вызов по контракту (тело проверяется отдельно) *)
@@ -8500,6 +8566,10 @@ MODULE ObvVc;
 				END;
 				v.Write(wrapper, fargs.Get(i)(A.Expr), post, TRUE)
 			END
+		END;
+		FOR i := 0 TO forget.len - 1 DO	(* ParamCbSafe: обратный вызов мог записать g после последней записи параметра *)
+			x := env.Get(forget.Get(i)^);
+			IF (x # NIL) & (x IS Value) THEN env.Put(forget.Get(i)^, v.Havoc(x(Value), v.Hint(forget.Get(i)^, Cat("_cb_", callee.name^, "", "", "")^)^)) END
 		END;
 		IF callee.ret # NIL THEN
 			x := merged.env.Get(resultVar);

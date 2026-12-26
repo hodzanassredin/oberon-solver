@@ -153,6 +153,10 @@ cmp -s "$G/cp/ThisArr.safety.txt" "$T/cp/ThisArr.safety.txt" || bad "cp: SYSTEM.
 "$OBV" verify tests/cp_initonce/InitOnce.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/InitOnce.safety.txt"
 cmp -s "$G/cp/InitOnce.safety.txt" "$T/cp/InitOnce.safety.txt" || bad "cp: inferred module invariant (tests/cp_initonce) differs"
+# глобал на месте VAR-параметра, обращение вызываемой только через обратный вызов (ObvVc.ParamCbSafe)
+"$OBV" verify tests/cp_varglobal/VarGlob.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/VarGlob.safety.txt"
+cmp -s "$G/cp/VarGlob.safety.txt" "$T/cp/VarGlob.safety.txt" || bad "cp: VAR argument vs global via callback (tests/cp_varglobal) differs"
 # слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
 # ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
 for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \
