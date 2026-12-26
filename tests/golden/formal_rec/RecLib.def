@@ -1,0 +1,16 @@
+DEFINITION RecLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb RecLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  PROCEDURE Next ( n : INTEGER ) : INTEGER;
+    (* RecLib.cp:19: Formal.Requires *)
+    (*@ requires: (n >= 0) *)
+    (* RecLib.cp:11: Formal.Pure Odd *)
+    (*@ function: RecLib_Odd(n: INTEGER): BOOLEAN *)
+    (*@ definition: RecLib_Odd(n) = ITE((n <= 0), FALSE, RecLib_Even((n - 1))) *)
+    (*@ measure: RecLib_Odd(n) = n *)
+    (* RecLib.cp:6: Formal.Pure Even *)
+    (*@ function: RecLib_Even(n: INTEGER): BOOLEAN *)
+    (*@ definition: RecLib_Even(n) = ITE((n <= 0), TRUE, RecLib_Odd((n - 1))) *)
+    (*@ measure: RecLib_Even(n) = n *)
+    (* RecLib.cp:20: Formal.Ensures *)
+    (*@ ensures: ((result = (n + 1)) & (RecLib_Even(result) = RecLib_Odd(n))) *)
+END RecLib.

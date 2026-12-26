@@ -659,7 +659,7 @@ MODULE ObvSema;
 		IF st = 2 THEN RETURN END;
 		IF st = 1 THEN
 			fn := functions.Get(name^)(C.SpecFunction);
-			T.FailB(C.Msg("recursive specification function ", name, " is not supported (only direct recursion with 'measure:' is)"), fn.line, fn.col); RETURN
+			T.FailB(C.Msg("recursive specification function ", name, " is not supported (recursion needs 'measure:' on every function of its cycle)"), fn.line, fn.col); RETURN
 		END;
 		state.PutInt(name^, 1);
 		d := C.SortedKeys(deps.Get(name^)(Map));
@@ -674,11 +674,11 @@ MODULE ObvSema;
 	BEGIN
 		IF (e = NIL) OR ~Ok() THEN RETURN END;
 		WITH e: A.CallExpr DO
-			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = fn.name^) & banned THEN
-				T.FailB(C.Msg("recursive call of ", fn.name, " in a condition, an argument of itself or under a quantifier is not supported"), e.line, e.col);
+			IF (e.callee IS A.Ident) & fn.cycle.Has(e.callee(A.Ident).name^) & banned THEN
+				T.FailB(C.Msg("recursive call of ", e.callee(A.Ident).name, " in a condition, an argument of itself or under a quantifier is not supported"), e.line, e.col);
 				RETURN
 			END;
-			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = fn.name^) THEN	(* F(F(x)): мера аргумента опиралась бы на F *)
+			IF (e.callee IS A.Ident) & fn.cycle.Has(e.callee(A.Ident).name^) THEN	(* F(F(x)), F(G(x)): мера аргумента опиралась бы на цикл *)
 				FOR i := 0 TO e.args.len - 1 DO CheckRecPositions(e.args.Get(i)(A.Expr), fn, TRUE) END
 			ELSIF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & (e.args.len = 3) THEN
 				CheckRecPositions(e.args.Get(0)(A.Expr), fn, TRUE);
@@ -708,7 +708,17 @@ MODULE ObvSema;
 			name: Str; params: A.List; ret: A.TypeExpr; args: A.Names; body: A.Expr; err: ObvErrors.Error;
 			sig: SigRec; def: DefRec; missing, extra: A.Names; b: Builder; fl, fc: INTEGER; prm: A.Param;
 			pnames: A.Names; dup: BOOLEAN; pt, rt, bt: T.Type; infos: A.List; fn: C.SpecFunction; ownerB: Builder;
-			key: ObvMap.Key; v: ANYPTR; x: LONGINT; tp: T.Param; first: BOOLEAN; sorted: A.Names;
+			key: ObvMap.Key; v: ANYPTR; x: LONGINT; tp: T.Param; first: BOOLEAN; sorted, cn: A.Names; reach, cyc: Map; allMeas: BOOLEAN;
+
+		PROCEDURE Reach (n: Str; deps, out: Map);
+			VAR ks: A.Names; q: INTEGER; y: ANYPTR;
+		BEGIN
+			y := deps.Get(n^); IF y = NIL THEN RETURN END;
+			ks := C.Keys(y(Map));
+			FOR q := 0 TO ks.len - 1 DO
+				IF ~out.Has(ks.Get(q)^) THEN C.Incl(out, ks.Get(q)); Reach(ks.Get(q), deps, out) END
+			END
+		END Reach;
 
 		PROCEDURE SameNames (a, b: A.Names): BOOLEAN;
 			VAR q: INTEGER;
@@ -912,13 +922,31 @@ MODULE ObvSema;
 				fn.measure := def.body
 			END
 		END;
-		FOR i := 0 TO functions.Slots() - 1 DO
-			IF functions.At(i, key, v, x) THEN
-				fn := v(C.SpecFunction); dset := deps.Get(fn.name^)(Map);
-				IF dset.Has(fn.name^) & (fn.measure # NIL) THEN
-					fn.recursive := TRUE; IF dset.Delete(fn.name^) THEN END;
-					CheckRecPositions(fn.body, fn, FALSE); IF ~Ok() THEN RETURN functions END
-				END
+		(* 10.2, 13.9: цикл графа зависимостей (сильно связная компонента), у каждой функции которого есть мера, —
+			рекурсивные определения (define-fun-rec / define-funs-rec) с проверкой меры по каждому вызову цикла *)
+		reach := ObvMap.New(); sorted := C.SortedKeys(functions);
+		FOR i := 0 TO sorted.len - 1 DO
+			dset := C.NewSet(); Reach(sorted.Get(i), deps, dset); reach.Put(sorted.Get(i)^, dset)
+		END;
+		FOR i := 0 TO sorted.len - 1 DO
+			fn := functions.Get(sorted.Get(i)^)(C.SpecFunction); dset := reach.Get(fn.name^)(Map);
+			IF dset.Has(fn.name^) THEN
+				cyc := C.NewSet(); allMeas := TRUE;
+				FOR j := 0 TO sorted.len - 1 DO
+					IF dset.Has(sorted.Get(j)^) & reach.Get(sorted.Get(j)^)(Map).Has(fn.name^) THEN
+						C.Incl(cyc, sorted.Get(j));
+						IF functions.Get(sorted.Get(j)^)(C.SpecFunction).measure = NIL THEN allMeas := FALSE END
+					END
+				END;
+				IF allMeas THEN fn.recursive := TRUE; fn.cycle := cyc END
+			END
+		END;
+		FOR i := 0 TO sorted.len - 1 DO
+			fn := functions.Get(sorted.Get(i)^)(C.SpecFunction);
+			IF fn.recursive THEN
+				dset := deps.Get(fn.name^)(Map); cn := C.Keys(fn.cycle);
+				FOR j := 0 TO cn.len - 1 DO IF dset.Delete(cn.Get(j)^) THEN END END;
+				CheckRecPositions(fn.body, fn, FALSE); IF ~Ok() THEN RETURN functions END
 			END
 		END;
 		state := ObvMap.New(); sorted := C.SortedKeys(functions);

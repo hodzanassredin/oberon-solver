@@ -8926,8 +8926,8 @@ MODULE ObvVc;
 		END
 	END Strengthening;
 
-	PROCEDURE CollectRecCalls (e: A.Expr; name: Str; conds: A.List; pos: Names; out: A.List);
-	(* рекурсивные вызовы name с условиями пути: ITE, правая часть &, OR, -> *)
+	PROCEDURE CollectRecCalls (e: A.Expr; name: Map; conds: A.List; pos: Names; out: A.List);
+	(* вызовы функций цикла name (13.9: взаимная рекурсия) с условиями пути: ITE, правая часть &, OR, -> *)
 		VAR i: INTEGER; rc: RecCall; c2: A.List; p2: Names;
 
 		PROCEDURE With (x: A.Expr; IN sign: ARRAY OF CHAR);
@@ -8939,7 +8939,7 @@ MODULE ObvVc;
 	BEGIN
 		IF e = NIL THEN RETURN END;
 		WITH e: A.CallExpr DO
-			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = name^) THEN
+			IF (e.callee IS A.Ident) & name.Has(e.callee(A.Ident).name^) THEN
 				NEW(rc); rc.call := e; rc.conds := conds; rc.pos := pos; out.Add(rc)
 			END;
 			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "ITE") & (e.args.len = 3) THEN
@@ -8967,7 +8967,7 @@ MODULE ObvVc;
 		мера(args) < мера(params). Пока не доказано, define-fun-rec F может быть противоречивым — обязательства,
 		опирающиеся на F, снимаются до unknown (ApplyHelperDependencies) *)
 		VAR p: C.ProcInfo; v: Verifier; env, argEnv: Map; asm, asm2: Names; i, j: INTEGER; prm: T.Param; c: Ctx; mt, mc, t, sym: Str;
-			calls: A.List; rc: RecCall; x: A.Expr;
+			calls: A.List; rc: RecCall; x: A.Expr; g: C.SpecFunction;
 	BEGIN
 		p := C.NewProcInfo(fn.name, fn.line, fn.col); p.consts := m.constants; p.types := m.types;
 		v := NewVerifier(m, p, overflow, NIL); v.lemmaLimit := 0;
@@ -8980,7 +8980,7 @@ MODULE ObvVc;
 		END;
 		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := m.constants;
 		mt := RequireInt(v.Eval(fn.measure, env, asm, c), fn.measure); IF ~Ok() THEN RETURN END;
-		calls := A.NewList(); CollectRecCalls(fn.body, fn.name, A.NewList(), A.NewNames(), calls);
+		calls := A.NewList(); CollectRecCalls(fn.body, fn.cycle, A.NewList(), A.NewNames(), calls);
 		FOR i := 0 TO calls.len - 1 DO
 			rc := calls.Get(i)(RecCall);
 			asm2 := CopyNames(asm);
@@ -8991,13 +8991,14 @@ MODULE ObvVc;
 				asm2.Add(t)
 			END;
 			v.AddObligation(rc.call.line, rc.call.col, asm2, Cat("(<= 0 ", mt^, ")", "", ""), New("definition measure non-negative"));
-			argEnv := ObvMap.New();
-			FOR j := 0 TO fn.params.len - 1 DO
-				prm := fn.params.Get(j)(T.Param);
+			argEnv := ObvMap.New(); g := m.specFunctions.Get(rc.call.callee(A.Ident).name^)(C.SpecFunction);	(* 13.9: мера вызываемой функции цикла *)
+			IF rc.call.args.len # g.params.len THEN Fail("specification function: wrong number of arguments", rc.call.line, rc.call.col); RETURN END;
+			FOR j := 0 TO g.params.len - 1 DO
+				prm := g.params.Get(j)(T.Param);
 				argEnv.Put(prm.name^, v.Eval(rc.call.args.Get(j)(A.Expr), env, asm2, c))
 			END;
 			IF ~Ok() THEN RETURN END;
-			mc := RequireInt(v.Eval(fn.measure, argEnv, asm2, c), fn.measure); IF ~Ok() THEN RETURN END;
+			mc := RequireInt(v.Eval(g.measure, argEnv, asm2, c), g.measure); IF ~Ok() THEN RETURN END;
 			v.AddObligation(rc.call.line, rc.call.col, asm2, Cat("(< ", mc^, " ", mt^, ")"), New("definition measure decreases"))
 		END;
 		IF Ok() THEN res.reports.Add(NewReport(fn.name, FALSE, v)) END
@@ -9016,6 +9017,7 @@ MODULE ObvVc;
 			v.AddObligation(lm.line, 1, v.NewAsm(), term, New("lemma"));
 			IF ~Ok() THEN RETURN END;
 			r := NewReport(lm.name, FALSE, v); r.lemma := lm; res.reports.Add(r)
+			END
 		END
 	END LemmaReports;
 

@@ -1,0 +1,53 @@
+{
+ "file": "tests/formal_rec/PureMutual.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "P",
+   "status": "proved",
+   "line": 21,
+   "col": 16,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "P",
+   "status": "proved",
+   "line": 22,
+   "col": 26,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Even",
+   "status": "proved",
+   "line": 7,
+   "col": 31,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Even",
+   "status": "proved",
+   "line": 7,
+   "col": 31,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "Odd",
+   "status": "proved",
+   "line": 12,
+   "col": 34,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Odd",
+   "status": "proved",
+   "line": 12,
+   "col": 34,
+   "label": "definition measure decreases"
+  }
+ ],
+ "errors": []
+}
+0

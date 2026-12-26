@@ -584,8 +584,19 @@ END IsEven;
 
 **Функции спецификаций** (`function:`/`definition:` и `Formal.Pure`) становятся аксиомами (`define-fun-rec`), и
 незавершающееся определение противоречиво. Прямая рекурсия допускается только с `measure:`/`Formal.Decreases`
-(проверка меры — раздел 10.2 TASK.md), взаимная отвергается: «recursive specification function ... is not
-supported» (`tests/formal_rec/PureMutual.cp`).
+(проверка меры — раздел 10.2 TASK.md). **Взаимная рекурсия** (открытая задача 4, 2026-12-26): цикл графа
+зависимостей функций (сильно связная компонента), у каждой функции которого есть мера, — рекурсивные определения;
+в запросе цикл — одна `define-funs-rec` (функции, зависимости первыми; тело со ссылкой вперёд открывает группу).
+Отчёт каждой функции F цикла даёт для каждого вызова G(args) функции того же цикла под условиями пути
+«definition measure non-negative» (`0 <= мера_F(params)`) и «definition measure decreases»
+(`мера_G(args) < мера_F(params)`) — меры разных функций сравниваются, поэтому `Odd(n)` может звать `Even(n)` на
+том же `n` при мерах `2n+2` и `2n+1`. Вызов функции цикла в условии, аргументе вызова цикла и под квантором
+запрещён, как для прямой рекурсии. Мера не у всех функций цикла — отказ «recursive specification function ... is
+not supported (recursion needs 'measure:' on every function of its cycle)». Пока мера не доказана, обязательства,
+опирающиеся на функцию цикла, — UNKNOWN. Развёртка контрпримеров (13.8) уводит вызовы функций не раньше текущей
+на уровень ниже. stubgen переносит цикл с мерами в заглушку (`tests/formal_rec/xmod/RecLib`), клиент берёт его на
+веру. Примеры: `tests/formal_rec/PureMutual.cp` (доказан), `PureMutualBad.cp` (FAIL меры и постусловия, UNKNOWN
+постусловия над непроверенным циклом), `PureMutualHalf.cp` (код 2).
 
 **Примеры.** `examples/formal/MutualRec.cp` (доказан: `IsEven`/`IsOdd`, разбор `Expr`/`Term`/`Factor`) и
 сломанный близнец `examples/formal/MutualRecBad.cp` (FAIL: мера не убывает, уходит ниже нуля, разбор не

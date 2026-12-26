@@ -647,23 +647,59 @@ MODULE ObvSmt;
 		s.Char(0AX)
 	END CountPreamble;
 
-	PROCEDURE FunDefs (s: Builder; funs: A.List);
-		VAR i, j: INTEGER; f: FunDef;
+	PROCEDURE FunSig (s: Builder; f: FunDef);
+	(* ((x Int) ...) Ret *)
+		VAR j: INTEGER;
 	BEGIN
-		FOR i := 0 TO funs.len - 1 DO
-			f := funs.Get(i)(FunDef);
-			s.Add("(define-fun-rec "); s.AddStr(f.name); s.Add(" (");
-			FOR j := 0 TO f.fnames.len - 1 DO
-				IF j > 0 THEN s.Char(" ") END;
-				s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" ");
-				IF bvWidth > 0 THEN s.AddStr(BvSort(f.fsorts.Get(j)^)) ELSE s.AddStr(f.fsorts.Get(j)) END;
-				s.Char(")")
+		s.Char("(");
+		FOR j := 0 TO f.fnames.len - 1 DO
+			IF j > 0 THEN s.Char(" ") END;
+			s.Char("("); s.AddStr(f.fnames.Get(j)); s.Char(" ");
+			IF bvWidth > 0 THEN s.AddStr(BvSort(f.fsorts.Get(j)^)) ELSE s.AddStr(f.fsorts.Get(j)) END;
+			s.Char(")")
+		END;
+		s.Add(") ");
+		IF bvWidth > 0 THEN s.AddStr(BvSort(f.ret^)) ELSE s.AddStr(f.ret) END
+	END FunSig;
+
+	PROCEDURE FunBody (s: Builder; f: FunDef);
+	BEGIN
+		IF bvWidth > 0 THEN s.AddStr(BvTerm(f.body^)) ELSE s.AddStr(f.body) END
+	END FunBody;
+
+	PROCEDURE ForwardRef (funs: A.List; i: INTEGER): INTEGER;
+	(* наибольший индекс j > i функции, которую упоминает тело funs[i]; i — нет *)
+		VAR w: ObvMap.Map; j, r: INTEGER;
+	BEGIN
+		w := ObvMap.New(); Words(funs.Get(i)(FunDef).body^, w); r := i;
+		FOR j := i + 1 TO funs.len - 1 DO IF w.Has(funs.Get(j)(FunDef).name^) THEN r := j END END;
+		RETURN r
+	END ForwardRef;
+
+	PROCEDURE FunDefs (s: Builder; funs: A.List);
+	(* зависимости первыми (UsedFunctions); тело, ссылающееся вперёд, — взаимная рекурсия (13.9): группа до
+		последней упомянутой функции (с замыканием) — одна define-funs-rec *)
+		VAR i, j, hi, r: INTEGER; f: FunDef;
+	BEGIN
+		i := 0;
+		WHILE i < funs.len DO
+			hi := ForwardRef(funs, i); j := i + 1;
+			WHILE j <= hi DO r := ForwardRef(funs, j); IF r > hi THEN hi := r END; INC(j) END;
+			IF hi = i THEN
+				f := funs.Get(i)(FunDef);
+				s.Add("(define-fun-rec "); s.AddStr(f.name); s.Char(" "); FunSig(s, f); s.Char(" "); FunBody(s, f);
+				s.Char(")"); s.Char(0AX)
+			ELSE
+				s.Add("(define-funs-rec (");
+				FOR j := i TO hi DO
+					f := funs.Get(j)(FunDef); IF j > i THEN s.Char(" ") END;
+					s.Char("("); s.AddStr(f.name); s.Char(" "); FunSig(s, f); s.Char(")")
+				END;
+				s.Add(") (");
+				FOR j := i TO hi DO IF j > i THEN s.Char(" ") END; FunBody(s, funs.Get(j)(FunDef)) END;
+				s.Add("))"); s.Char(0AX)
 			END;
-			s.Add(") ");
-			IF bvWidth > 0 THEN s.AddStr(BvSort(f.ret^)); s.Char(" "); s.AddStr(BvTerm(f.body^))
-			ELSE s.AddStr(f.ret); s.Char(" "); s.AddStr(f.body)
-			END;
-			s.Char(")"); s.Char(0AX)
+			i := hi + 1
 		END
 	END FunDefs;
 
@@ -1564,15 +1600,16 @@ MODULE ObvSmt;
 	END LevelName;
 
 	PROCEDURE LevelBody (body, self: Str; names: ObvMap.Map; lvl, k: INTEGER): Str;
-	(* тело на уровне lvl: вызов самой себя -> уровень lvl - 1, других функций развёртки -> уровень lvl *)
-		VAR i, j, n: INTEGER; o: Builder; w: Str;
+	(* тело на уровне lvl: вызов самой себя и функций развёртки не раньше её (names: имя -> индекс; взаимная
+		рекурсия, 13.9) -> уровень lvl - 1, прежних -> уровень lvl *)
+		VAR i, j, n: INTEGER; o: Builder; w: Str; wi, si: LONGINT;
 	BEGIN
 		n := ObvStr.Len(body^); o := ObvStr.NewBuilder(); i := 0;
 		WHILE i < n DO
 			IF IsWord(body[i]) OR (body[i] = "$") THEN
 				j := i; WHILE (j < n) & (IsWord(body[j]) OR (body[j] = "$")) DO INC(j) END;
 				w := ObvStr.Sub(body^, i, j - i);
-				IF w^ = self^ THEN LevelName(w, lvl - 1, k, o)
+				IF (w^ = self^) OR names.GetInt(w^, wi) & names.GetInt(self^, si) & (wi >= si) THEN LevelName(w, lvl - 1, k, o)
 				ELSIF names.Has(w^) THEN LevelName(w, lvl, k, o)
 				ELSE o.AddStr(w)
 				END;
@@ -1614,7 +1651,7 @@ MODULE ObvSmt;
 			cl := A.NewList(); cl.Add(f); FOR i := 0 TO funs.len - 1 DO cl.Add(funs.Get(i)) END; funs := cl
 		END;
 		FOR i := 0 TO funs.len - 1 DO
-			f := funs.Get(i)(FunDef); names.Put(f.name^, NIL); IF SelfRef(f) THEN rec := TRUE END
+			f := funs.Get(i)(FunDef); names.PutInt(f.name^, i); IF SelfRef(f) OR (ForwardRef(funs, i) > i) THEN rec := TRUE END
 		END;
 		IF ~rec THEN RETURN NIL END;
 		used := b.UsedNames(all^);

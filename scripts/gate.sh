@@ -624,9 +624,27 @@ for stem in MutualRecBad OneSided Arity; do [ "$(tail -1 "$T/rec-$stem.json")" =
 "$OBV" verify tests/formal_rec/NoMeasure.cp --safety >"$T/rec-safety.txt" 2>&1
 [ "$(grep -c 'UNKNOWN .*recursion termination$' "$T/rec-safety.txt")" = 2 ] || bad "recursion: NoMeasure --safety: recursion is not UNKNOWN"
 grep -q ' PASS .*recursion\| PROVED .*recursion' "$T/rec-safety.txt" && bad "recursion: NoMeasure --safety: recursion PROVED"
-"$OBV" verify tests/formal_rec/PureMutual.cp >/dev/null 2>"$T/rec-pure.err"; rc=$?
-[ $rc -eq 2 ] || bad "recursion: mutual Formal.Pure: rc $rc != 2"
-grep -q "recursive specification function 'Even' is not supported" "$T/rec-pure.err" || bad "recursion: mutual Formal.Pure not rejected"
+# взаимная рекурсия функций спецификаций Formal.Pure с мерами (открытая задача 4): цикл — одна define-funs-rec, у каждого
+# вызова цикла мера вызываемой на аргументах меньше меры вызывающей; мера не у всех функций цикла — отказ (код 2)
+for stem in PureMutual PureMutualBad; do
+	"$OBV" verify "tests/formal_rec/$stem.cp" >"$T/rec-$stem.json" 2>/dev/null; echo "$?" >>"$T/rec-$stem.json"
+	cmp -s "$G/formal_rec/$stem.json" "$T/rec-$stem.json" || bad "recursion: verify tests/formal_rec/$stem.cp differs"
+done
+[ "$(tail -1 "$T/rec-PureMutual.json")" = 0 ] || bad "recursion: mutual Formal.Pure not fully proved"
+[ "$(grep -c '"status": "failed"' "$T/rec-PureMutualBad.json")" = 2 ] || bad "recursion: PureMutualBad: not 2 FAIL"
+grep -B4 '"label": "postcondition #2"' "$T/rec-PureMutualBad.json" | grep -q '"status": "unknown"' || bad "recursion: PureMutualBad: postcondition over an unchecked definition not UNKNOWN"
+"$OBV" verify tests/formal_rec/PureMutual.cp --smt 2>/dev/null | grep -q '^(define-funs-rec ((sf_Odd' || bad "recursion: mutual Formal.Pure: no define-funs-rec"
+"$OBV" verify tests/formal_rec/PureMutualHalf.cp >/dev/null 2>"$T/rec-pure.err"; rc=$?
+[ $rc -eq 2 ] || bad "recursion: mutual Formal.Pure with one measure: rc $rc != 2"
+grep -q "recursive specification function 'Even' is not supported (recursion needs 'measure:' on every function of its cycle)" "$T/rec-pure.err" || bad "recursion: mutual Formal.Pure with one measure not rejected"
+# через заглушку: stubgen переносит цикл с мерами, клиент доказан по нему
+RX=tests/formal_rec/xmod
+rm -rf "$T/rec-stubs"; mkdir -p "$T/rec-stubs"
+"$OBV" stubgen "$RX" "$T/rec-stubs" RecLib 2>/dev/null
+cmp -s "$G/formal_rec/RecLib.def" "$T/rec-stubs/RecLib.def" || bad "recursion: stubgen of mutual Formal.Pure ($RX/RecLib.cp) differs"
+for stem in RecLib RecUse; do
+	"$OBV" verify "$RX/$stem.cp" --src-root "$RX" >/dev/null 2>&1 || bad "recursion: $RX/$stem.cp not proved"
+done
 echo "done"
 
 # --- владение в духе Rust (TASK.md 13.10, formal-module.md раздел 15) ------------------------------------
