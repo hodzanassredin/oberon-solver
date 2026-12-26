@@ -1,0 +1,151 @@
+{
+ "file": "tests/statemachine/SmLiveLeadsBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 11,
+   "col": 2,
+   "label": "global invariant #1 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness enabled after Request"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness progress of Request"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of Serve)"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of Serve)"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Cancel",
+   "status": "proved",
+   "line": 24,
+   "col": 2,
+   "label": "global invariant #1 (exit of Cancel)"
+  },
+  {
+   "proc": "Cancel",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness enabled after Cancel"
+  },
+  {
+   "proc": "Cancel",
+   "status": "failed",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness progress of Cancel"
+  },
+  {
+   "proc": "Stall",
+   "status": "proved",
+   "line": 30,
+   "col": 2,
+   "label": "global invariant #1 (exit of Stall)"
+  },
+  {
+   "proc": "Stall",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness enabled after Stall"
+  },
+  {
+   "proc": "Stall",
+   "status": "failed",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness progress of Stall"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 36,
+   "col": 2,
+   "label": "global invariant #1 (exit of Reset)"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness enabled after Reset"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 47,
+   "col": 1,
+   "label": "machine: liveness progress of Reset"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 47,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

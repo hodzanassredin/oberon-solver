@@ -90,7 +90,7 @@ MODULE ObvTla;
 
 	PROCEDURE Extract0 (m: A.Module; rel: Str; OUT tla, cfg: Str; OUT msg: Str): INTEGER;
 		VAR b, c: ObvStr.Builder; i, k, j: INTEGER; pd: A.ProcDecl;
-			g: A.Expr; vals: A.List; changed: A.Names; acts: A.Names; w: Str; cb: ObvStr.Builder;
+			g: A.Expr; vals: A.List; changed: A.Names; acts: A.Names; w: Str; cb: ObvStr.Builder; lg: F.LiveGoal;
 	BEGIN
 		IF (F.sysVars = NIL) OR (F.sysVars.len = 0) THEN msg := ObvStr.New("no Formal.SystemState in the module policy (TASK.md 16.3)"); RETURN 3 END;
 		b := ObvStr.NewBuilder();
@@ -148,10 +148,39 @@ MODULE ObvTla;
 		b.Add("Next =="); FOR k := 0 TO acts.len - 1 DO IF k > 0 THEN b.Add(" \/") END; b.Char(" "); b.AddStr(acts.Get(k)) END; b.Char(0AX);
 		b.Add("Spec == Init /\ [][Next]_vars"); b.Char(0AX); b.Char(0AX);
 		b.Add("Inv == "); IF F.sysInv # NIL THEN Expr(F.FoldConsts(m, F.sysInv), b) ELSE b.Add("TRUE") END; b.Char(0AX);
-		IF F.liveGoal # NIL THEN	(* 16.5: живость для TLC — слабая справедливость шага Formal.Fair, цель Formal.Eventually *)
-			b.Add("Fairness == WF_vars("); b.AddStr(F.liveFair); b.Add(")"); b.Char(0AX);
+		IF F.lives.len > 0 THEN	(* 16.5: живость для TLC — WF множества справедливых шагов каждой цели, <>(goal) / (pre ~> goal) *)
+			b.Add("Fairness == ");
+			FOR i := 0 TO F.lives.len - 1 DO
+				lg := F.lives.Get(i)(F.LiveGoal); IF i > 0 THEN b.Add(" /\ ") END; b.Add("WF_vars(");
+				FOR k := 0 TO lg.fair.len - 1 DO
+					IF k > 0 THEN b.Add(" \/ ") END;
+					pd := NIL; FOR j := 0 TO m.procs.len - 1 DO IF m.procs.Get(j)(A.ProcDecl).name^ = lg.fair.Get(k)^ THEN pd := m.procs.Get(j)(A.ProcDecl) END END;
+					IF (pd = NIL) OR (pd.params.len = 0) THEN b.AddStr(lg.fair.Get(k))
+					ELSE	(* справедливость действия как целого: \E p : F(p) *)
+						b.Add("(\E ");
+						FOR j := 0 TO pd.params.len - 1 DO IF j > 0 THEN b.Add(", ") END; b.AddStr(pd.params.Get(j)(A.Param).name) END;
+						b.Add(" \in -Bound..Bound : "); b.AddStr(pd.name); b.Char("(");
+						FOR j := 0 TO pd.params.len - 1 DO IF j > 0 THEN b.Add(", ") END; b.AddStr(pd.params.Get(j)(A.Param).name) END;
+						b.Add("))")
+					END
+				END;
+				b.Char(")")
+			END;
+			b.Char(0AX);
 			b.Add("LiveSpec == Spec /\ Fairness"); b.Char(0AX);
-			b.Add("Live == <>("); Expr(F.FoldConsts(m, F.liveGoal), b); b.Add(")"); b.Char(0AX)
+			FOR i := 0 TO F.lives.len - 1 DO
+				lg := F.lives.Get(i)(F.LiveGoal);
+				IF F.lives.len = 1 THEN b.Add("Live == ") ELSE b.Add("Live"); b.Int(i + 1); b.Add(" == ") END;
+				IF lg.pre = NIL THEN b.Add("<>("); Expr(F.FoldConsts(m, lg.goal), b); b.Char(")")
+				ELSE b.Char("("); Expr(F.FoldConsts(m, lg.pre), b); b.Add(" ~> "); Expr(F.FoldConsts(m, lg.goal), b); b.Char(")")
+				END;
+				b.Char(0AX)
+			END;
+			IF F.lives.len > 1 THEN
+				b.Add("Live ==");
+				FOR i := 0 TO F.lives.len - 1 DO IF i > 0 THEN b.Add(" /\") END; b.Add(" Live"); b.Int(i + 1) END;
+				b.Char(0AX)
+			END
 		END;
 		b.Add("Small ==");
 		FOR k := 0 TO F.sysVars.len - 1 DO
@@ -165,7 +194,7 @@ MODULE ObvTla;
 		tla := b.Done();
 		c := ObvStr.NewBuilder(); c.Add("INIT Init"); c.Char(0AX); c.Add("NEXT Next"); c.Char(0AX); c.Add("INVARIANT Inv"); c.Char(0AX);
 		c.Add("CONSTRAINT Small"); c.Char(0AX);
-		IF F.liveGoal # NIL THEN
+		IF F.lives.len > 0 THEN
 			c.Add("\* liveness (Formal.Eventually): replace INIT/NEXT by SPECIFICATION LiveSpec and add PROPERTY Live;"); c.Char(0AX);
 			c.Add("\* drop CONSTRAINT Small for it (a constraint cuts behaviours, TLC does not check liveness soundly under it)"); c.Char(0AX)
 		END;

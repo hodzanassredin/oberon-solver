@@ -1,0 +1,88 @@
+{
+ "file": "tests/statemachine/SmLiveWitBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 10,
+   "col": 2,
+   "label": "global invariant #1 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "failed",
+   "line": 28,
+   "col": 1,
+   "label": "machine: liveness enabled after Request"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 28,
+   "col": 1,
+   "label": "machine: liveness progress of Request"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 16,
+   "col": 2,
+   "label": "global invariant #1 (exit of Serve)"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 28,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 28,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 16,
+   "col": 2,
+   "label": "global invariant #1 (exit of Serve)"
+  },
+  {
+   "proc": "Serve",
+   "status": "failed",
+   "line": 28,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 28,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 28,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

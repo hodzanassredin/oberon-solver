@@ -1,0 +1,109 @@
+{
+ "file": "tests/statemachine/SmLiveSetBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 11,
+   "col": 2,
+   "label": "global invariant #1 (exit of Work)"
+  },
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness enabled after Work"
+  },
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness progress of Work"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 17,
+   "col": 2,
+   "label": "global invariant #1 (exit of Refill)"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness enabled after Refill"
+  },
+  {
+   "proc": "Refill",
+   "status": "failed",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness progress of Refill"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 23,
+   "col": 2,
+   "label": "global invariant #1 (exit of Finish)"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness enabled after Finish"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness progress of Finish"
+  },
+  {
+   "proc": "Spoil",
+   "status": "proved",
+   "line": 29,
+   "col": 2,
+   "label": "global invariant #1 (exit of Spoil)"
+  },
+  {
+   "proc": "Spoil",
+   "status": "proved",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness enabled after Spoil"
+  },
+  {
+   "proc": "Spoil",
+   "status": "failed",
+   "line": 39,
+   "col": 1,
+   "label": "machine: liveness progress of Spoil"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 39,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+1

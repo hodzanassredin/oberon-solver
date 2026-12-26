@@ -1,0 +1,277 @@
+{
+ "file": "tests/statemachine/SmLiveMulti.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 16,
+   "col": 2,
+   "label": "global invariant #1 (exit of Work)"
+  },
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Work"
+  },
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Work"
+  },
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Work"
+  },
+  {
+   "proc": "Work",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Work"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 22,
+   "col": 2,
+   "label": "global invariant #1 (exit of Refill)"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Refill"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Refill"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Refill"
+  },
+  {
+   "proc": "Refill",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Refill"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 28,
+   "col": 2,
+   "label": "global invariant #1 (exit of Finish)"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Finish"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Finish"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Finish"
+  },
+  {
+   "proc": "Finish",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Finish"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 34,
+   "col": 2,
+   "label": "global invariant #1 (exit of Request)"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Request"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Request"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Request"
+  },
+  {
+   "proc": "Request",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Request"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 40,
+   "col": 2,
+   "label": "global invariant #1 (exit of Serve)"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 40,
+   "col": 2,
+   "label": "global invariant #1 (exit of Serve)"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Serve"
+  },
+  {
+   "proc": "Serve",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Serve"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 47,
+   "col": 2,
+   "label": "global invariant #1 (exit of Reset)"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness enabled after Reset"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 59,
+   "col": 1,
+   "label": "machine: liveness progress of Reset"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness enabled after Reset"
+  },
+  {
+   "proc": "Reset",
+   "status": "proved",
+   "line": 62,
+   "col": 1,
+   "label": "machine: liveness progress of Reset"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 59,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 62,
+   "col": 3,
+   "label": "machine: liveness enabled (init)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

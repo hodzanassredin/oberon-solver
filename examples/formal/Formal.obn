@@ -237,6 +237,12 @@ END Progress;
 PROCEDURE Fair*(step: ARRAY OF CHAR);
 END Fair;
 
+PROCEDURE LeadsTo*(pre, goal: BOOLEAN);
+END LeadsTo;
+
+PROCEDURE FairAt*(step: ARRAY OF CHAR; witness: INTEGER);
+END FairAt;
+
 PROCEDURE In*(state: INTEGER; set: ARRAY OF CHAR);
 END In;
 

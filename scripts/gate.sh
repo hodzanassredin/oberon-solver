@@ -1048,11 +1048,12 @@ echo "done"
 section "state-machines"
 SM=tests/statemachine
 for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn \
-	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp SmProtocol.cp SmProtocolBad.cp SmLive.cp SmLiveBad.cp SmTlaLocal.cp; do
+	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp SmProtocol.cp SmProtocolBad.cp SmLive.cp SmLiveBad.cp SmTlaLocal.cp \
+	SmLiveMulti.cp SmLiveSetBad.cp SmLiveLeadsBad.cp SmLiveWitBad.cp; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProtocol.cp SmLive.cp SmTlaLocal.cp; do
+for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProtocol.cp SmLive.cp SmTlaLocal.cp SmLiveMulti.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
@@ -1061,6 +1062,11 @@ smfail SmDoorBad.cp 3; smfail SmDoor.obn 1; smfail SmTokenBad.cp 2; smfail SmTok
 smfail SmQueueBad.cp 3; smfail SmQueue.obn 1; smfail SmDialogBad.cp 3; smfail SmDialog.obn 1
 smfail SmEdgeBad.cp 2; smfail SmDualBad.cp 2; smfail SmTellBad.cp 3; smfail SmProtocolBad.cp 5; smfail SmLiveBad.cp 2
 smlabel SmLiveBad.cp "machine: liveness progress of Grow"; smlabel SmLiveBad.cp "machine: liveness enabled after Pause"
+# живость, расширенные формы (16.5): множество справедливых шагов и лексикографическая мера, LeadsTo, шаг с параметром и свидетель FairAt
+smfail SmLiveSetBad.cp 2; smfail SmLiveLeadsBad.cp 2; smfail SmLiveWitBad.cp 2
+smlabel SmLiveSetBad.cp "machine: liveness progress of Refill"; smlabel SmLiveSetBad.cp "machine: liveness progress of Spoil"
+smlabel SmLiveLeadsBad.cp "machine: liveness progress of Cancel"; smlabel SmLiveLeadsBad.cp "machine: liveness progress of Stall"
+smlabel SmLiveWitBad.cp "machine: liveness enabled after Request"; smlabel SmLiveWitBad.cp "machine: liveness enabled after Serve"
 smlabel SmTokenBad.cp "global invariant #1 (exit of Dup)"
 smlabel SmQueueBad.cp "machine: refines init"; smlabel SmQueueBad.cp "machine: refines step Clear"
 smlabel SmEdgeBad.cp "machine: edge Door (st)"
@@ -1072,7 +1078,8 @@ smlabel SmTellBad.cp "machine: tell Chan: message to Client not accepted"; smlab
 for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.SystemState" "SmBadState:no state ajar in the machine" \
 	"SmProtocolNoGive:the message Req carries Buf (Formal.Protocol)" "SmProtocolSyntax:Formal.Protocol: cannot read the protocol of Chan" \
 	"SmTellNoGive:the send procedure must take the message (Formal.Give)" \
-	"SmRefNoModule:need an abstract machine: Formal.RefinesModule in the module policy"; do
+	"SmRefNoModule:need an abstract machine: Formal.RefinesModule in the module policy" \
+	"SmLiveNoWit:the fair step Serve needs one witness per parameter"; do
 	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"
 done
@@ -1107,6 +1114,10 @@ done
 # живость (16.5): WF шага Formal.Fair и <>(цель) в модели для TLC
 rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/SmLive.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla SmLive.cp rc"
 for x in tla cfg; do cmp -s "$G/statemachine/SmLive.cp.$x" "$T/sm-tla/SmLive.$x" || bad "state-machines: extract-tla SmLive.cp: SmLive.$x differs"; done
+# две цели: WF множества (Work \/ Refill \/ Finish), WF действия с параметром (\E k : Serve(k)), <>(goal) и (p ~> q);
+# TLC на этих моделях — scripts/live_tlc.sh (вне ворот)
+rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/SmLiveMulti.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla SmLiveMulti.cp rc"
+for x in tla cfg; do cmp -s "$G/statemachine/SmLiveMulti.cp.$x" "$T/sm-tla/SmLiveMulti.$x" || bad "state-machines: extract-tla SmLiveMulti.cp: SmLiveMulti.$x differs"; done
 # скалярная локальная шага (промежуточное значение) и ASSERT шага (обязательство, не в модели) — машина с массивом
 rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/SmTlaLocal.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla SmTlaLocal.cp rc"
 for x in tla cfg; do cmp -s "$G/statemachine/SmTlaLocal.cp.$x" "$T/sm-tla/SmTlaLocal.$x" || bad "state-machines: extract-tla SmTlaLocal.cp: SmTlaLocal.$x differs"; done
