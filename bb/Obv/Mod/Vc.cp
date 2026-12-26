@@ -163,7 +163,8 @@ MODULE ObvVc;
 			dyn: Map;	(* имя параметра -> T.Record *)
 			helpersUsed: Map;	(* множество имён помощников *)
 			specStack: Names;	(* _spec_call_stack *)
-			open: Map;	(* 13.5: переменные в явном окне Formal.Unpack .. Formal.Pack (лексически, ExecBlock) *)
+			open: Map;	(* 13.5: переменные в явном окне Formal.Unpack .. Formal.Pack (лексически, ExecBlock); "p^" — окно объекта (16) *)
+			wasm: Names;	(* TASK.md 16: допущения пути текущей записи в кучу (обязательства packed object invariant в HeapStoreField) *)
 			tinv: Sm.InvariantInfo;	(* вычисляется инвариант типа: чтение кучи — отказ (допустимость) *)
 			extArr: Map;	(* tid -> T.Name *)
 			rawSizes: Map;	(* T.Record.name#id -> T.Name: константа «размер раскладки» сырой записи (DISJOINT, рамка записи в сырую) *)
@@ -224,6 +225,7 @@ MODULE ObvVc;
 		layoutGrew: BOOLEAN;	(* lazy: процедура прочла неактивную карту — повтор с ней *)
 		procIds, procSigs: Map;	(* _proc_value_ids, _proc_value_sigs *)
 		irrelevant: Map;	(* object_invariant_irrelevant *)
+		packedInvs: A.List;	(* TASK.md 16: инварианты объектов с флагом closed (Sm.ObjectInvariant.packed) *)
 		gSafety, gAssumeTerm, gHoudini: BOOLEAN;	(* параметры VerifySafety для NewVerifier *)
 		gUnroll: INTEGER;
 		gSolver: S.Solver;
@@ -677,6 +679,14 @@ MODULE ObvVc;
 			& (f[7] = "d") & (f[8] = "e") & (f[9] = "f")
 	END IsDefFact;
 
+	PROCEDURE IsChainFact (f: Str): BOOLEAN;
+	(* TASK.md 16: рамки записей в сырые записи и монотонность closed — цепочки свежих карт («(forall ((rb Int))» /
+		«(forall ((co Int))»): с packed object invariant факты берутся транзитивно, иначе после второй записи значение
+		поля объекта терялось бы *)
+	BEGIN
+		RETURN (ObvStr.Len(f^) > 16) & (ObvStr.Eq(ObvStr.Sub(f^, 0, 16), "(forall ((rb Int") OR ObvStr.Eq(ObvStr.Sub(f^, 0, 16), "(forall ((co Int"))
+	END IsChainFact;
+
 	PROCEDURE (v: Verifier) Define (term: Str; t: T.Type; IN sort: ARRAY OF CHAR): Str, NEW;
 	(** --dialect cp: свежая константа с определяющим равенством среди фактов (RelevantFacts берёт факты имён
 		из определения транзитивно) — большой терм в путях и значениях не копируется *)
@@ -730,7 +740,7 @@ MODULE ObvVc;
 			FOR j := 0 TO toks.len - 1 DO found.Put(toks.Get(j)^, NIL) END;
 			i := 0;
 			WHILE i < facts.len DO
-				IF IsDefFact(facts.Get(i)) THEN
+				IF IsDefFact(facts.Get(i)) OR (packedInvs # NIL) & (packedInvs.len > 0) & IsChainFact(facts.Get(i)) THEN
 					toks := A.NewNames(); Tokens(facts.Get(i), toks);
 					FOR j := 0 TO toks.len - 1 DO
 						t := toks.Get(j);
@@ -1411,11 +1421,46 @@ MODULE ObvVc;
 		RETURN l
 	END BuildLayout;
 
+	(* --- TASK.md 16: флаг closed объектов с packed object invariant ------------------------------------------- *)
+
+	PROCEDURE ClosedKey (oi: Sm.ObjectInvariant): Str;
+	(* призрачная карта «объект хотя бы раз упакован» (Formal.Packed) типа oi: адрес -> Bool, монотонна *)
+	BEGIN
+		RETURN Cat("$closed:", oi.typeName^, "", "", "")
+	END ClosedKey;
+
+	PROCEDURE AddClosedKeys (n: Names);
+		VAR i: INTEGER;
+	BEGIN
+		IF packedInvs # NIL THEN FOR i := 0 TO packedInvs.len - 1 DO n.Add(ClosedKey(packedInvs.Get(i)(Sm.ObjectInvariant))) END END
+	END AddClosedKeys;
+
+	PROCEDURE AddClosedOut (out: Map);
+	(* рамка цикла: флаг closed меняют Pack(p^) и любой вызов (вызываемая может упаковать объект) *)
+		VAR n: Names; i: INTEGER;
+	BEGIN
+		n := A.NewNames(); AddClosedKeys(n);
+		FOR i := 0 TO n.len - 1 DO out.Put(n.Get(i)^, NIL) END
+	END AddClosedOut;
+
+	PROCEDURE PackedFor (r: T.Record): Sm.ObjectInvariant;
+	(* packed object invariant записи r (тип объекта — ровно r или её расширение) *)
+		VAR i: INTEGER; oi: Sm.ObjectInvariant;
+	BEGIN
+		IF (packedInvs = NIL) OR (r = NIL) THEN RETURN NIL END;
+		FOR i := 0 TO packedInvs.len - 1 DO
+			oi := packedInvs.Get(i)(Sm.ObjectInvariant);
+			IF (oi.ptype.target = r) OR r.Extends(oi.ptype.target) THEN RETURN oi END
+		END;
+		RETURN NIL
+	END PackedFor;
+
 	PROCEDURE HeapKeys (): Names;
 		VAR n: Names;
 	BEGIN
 		n := CopyNames(layout.keyList);
 		IF layout.hasHeap THEN n.Add(New(tagVar)) END;
+		AddClosedKeys(n);
 		RETURN n
 	END HeapKeys;
 
@@ -1610,6 +1655,24 @@ MODULE ObvVc;
 		RETURN x(HeapVal)
 	END HeapMap;
 
+	PROCEDURE (v: Verifier) HavocClosed (env: Map), NEW;
+	(* TASK.md 16: после вызова флаг closed может только вырасти (вызываемая могла упаковать объекты; Unpack флаг не
+		сбрасывает) *)
+		VAR i: INTEGER; key, fresh: Str; hm: HeapVal; b: Builder;
+	BEGIN
+		IF packedInvs = NIL THEN RETURN END;
+		FOR i := 0 TO packedInvs.len - 1 DO
+			key := ClosedKey(packedInvs.Get(i)(Sm.ObjectInvariant));
+			IF env.Has(key^) THEN
+				hm := HeapMap(env, key); fresh := v.b.Declare("closed_call", hm.sort^);
+				b := ObvStr.NewBuilder(); b.Add("(forall ((co Int)) (! (=> (select "); b.AddStr(hm.term); b.Add(" co) (select ");
+				b.AddStr(fresh); b.Add(" co)) :pattern ((select "); b.AddStr(fresh); b.Add(" co))))");
+				v.AddFact(fresh, b.Done());
+				env.Put(key^, NewHeap(fresh, hm.sort))
+			END
+		END
+	END HavocClosed;
+
 	PROCEDURE NoField (r: T.Record; IN name: ARRAY OF CHAR; line, col: INTEGER);
 		VAR b: Builder;
 	BEGIN
@@ -1713,18 +1776,39 @@ MODULE ObvVc;
 		RETURN FALSE
 	END RawAny;
 
-	PROCEDURE (v: Verifier) ForgetAliases (env: Map; decl: T.Record), NEW;
+	PROCEDURE^ (v: Verifier) RawSize (r: T.Record): Str, NEW;
+	PROCEDURE^ DisjTerm2 (a, sa, c, sc: Str): Str;
+
+	PROCEDURE (v: Verifier) ForgetAliases (env: Map; decl: T.Record; addr: Str), NEW;
 	(* SYSTEM.VAL(P, a) (layout.raw не пуст): объект сырой записи по произвольному адресу может перекрывать объекты
 		других записей. После записи в поле записи decl: decl сырая — забываются карты всех остальных записей; decl
 		обычная — карты сырых записей. Забыть — свежая константа-карта. Объекты ОДНОЙ записи по разным адресам считаются
 		непересекающимися (допущение «типизированной памяти», ADR 0012 п. 57): карты decl не забываются. *)
-		VAR j: INTEGER; key: Str; hm: HeapVal; raw: BOOLEAN;
+		VAR j, i: INTEGER; key, fresh: Str; hm: HeapVal; raw: BOOLEAN; oi: Sm.ObjectInvariant; b: Builder;
 	BEGIN
 		raw := Contains(layout.raw, decl);
 		FOR j := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(j);
 			IF env.Has(key^) & (key^ # tagVar) & ~RawKey(decl, key^) & (raw OR RawAny(key^)) THEN
-				hm := HeapMap(env, key); env.Put(key^, NewHeap(v.b.Declare("rawheap", hm.sort^), hm.sort))
+				hm := HeapMap(env, key); fresh := v.b.Declare("rawheap", hm.sort^);
+				IF packedInvs # NIL THEN
+					(* TASK.md 16: карты записи с packed object invariant сохраняются у объектов, не пересекающихся с записанным
+						(запись в [addr, addr + SIZE(decl)) других байт не трогает); без этого инвариант закрытых объектов терялся бы
+						после каждой записи в другую сырую запись. Непересечение с закрытыми объектами — обязательство (HeapStoreField) *)
+					FOR i := 0 TO packedInvs.len - 1 DO
+						oi := packedInvs.Get(i)(Sm.ObjectInvariant);
+						IF RawKey(oi.ptype.target, key^) THEN
+							b := ObvStr.NewBuilder(); b.Add("(forall ((rb Int)) (! (=> ");
+							b.AddStr(DisjTerm2(New("rb"), v.RawSize(oi.ptype.target), addr, v.RawSize(decl)));
+							b.Add(" (= (select "); b.AddStr(fresh); b.Add(" rb) (select "); b.AddStr(hm.term); b.Add(" rb))) :pattern ((select ");
+							b.AddStr(fresh); b.Add(" rb))))");
+							v.AddFact(fresh, b.Done());
+							v.AddFact(fresh, v.rawSizes.Get(v.RawSize(oi.ptype.target)^)(T.Name).s);
+							v.AddFact(fresh, v.rawSizes.Get(v.RawSize(decl)^)(T.Name).s)
+						END
+					END
+				END;
+				env.Put(key^, NewHeap(fresh, hm.sort))
 			END
 		END
 	END ForgetAliases;
@@ -1771,6 +1855,16 @@ MODULE ObvVc;
 		RETURN b.Done()
 	END DisjTerm;
 
+	PROCEDURE DisjTerm2 (a, sa, c, sc: Str): Str;
+	(* объект размера sa по адресу a и объект размера sc по адресу c не пересекаются *)
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder();
+		b.Add("(or (<= (+ "); b.AddStr(a); b.Char(" "); b.AddStr(sa); b.Add(") "); b.AddStr(c); b.Add(") (<= (+ "); b.AddStr(c);
+		b.Char(" "); b.AddStr(sc); b.Add(") "); b.AddStr(a); b.Add("))");
+		RETURN b.Done()
+	END DisjTerm2;
+
 	PROCEDURE (v: Verifier) RawFrame (env: Map; decl: T.Record; addr: Str), NEW;
 	(* запись в поле объекта сырой записи decl по адресу addr: объекты decl по другим адресам, пересекающиеся с ним,
 		могли измениться — каждая карта decl заменяется свежей, совпадающей со старой только в addr (другие поля того же
@@ -1792,6 +1886,22 @@ MODULE ObvVc;
 			END
 		END
 	END RawFrame;
+
+	PROCEDURE (v: Verifier) EvalPacked (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
+	(* PACKED(p) (Formal.Packed, TASK.md 16): призрачный флаг closed объекта p типа с packed object invariant *)
+		VAR pv: Value; oi: Sm.ObjectInvariant; x: ANYPTR;
+	BEGIN
+		IF e.args.len # 1 THEN Fail("PACKED expects one pointer", e.line, e.col); RETURN Dummy() END;
+		pv := v.Eval(e.args.Get(0)(A.Expr), env, asm, c); IF ~Ok() THEN RETURN Dummy() END;
+		IF ~(pv IS Scalar) OR ~(pv.type IS T.Pointer) OR (pv.type(T.Pointer).target = NIL) THEN
+			Fail("PACKED expects a pointer to a record with a packed object invariant", e.line, e.col); RETURN Dummy()
+		END;
+		oi := PackedFor(pv.type(T.Pointer).target);
+		IF oi = NIL THEN Fail("PACKED: the record has no packed object invariant (Formal.PackedObjectInv)", e.line, e.col); RETURN Dummy() END;
+		x := env.Get(ClosedKey(oi)^);
+		IF (x = NIL) OR ~(x IS HeapVal) THEN Fail("PACKED: no closed map here", e.line, e.col); RETURN Dummy() END;
+		RETURN NewScalar(Cat("(select ", x(HeapVal).term^, " ", pv(Scalar).term^, ")"), T.boolT)
+	END EvalPacked;
 
 	PROCEDURE (v: Verifier) EvalDisjoint (e: A.CallExpr; env: Map; asm: Names; c: Ctx): Value, NEW;
 	(* DISJOINT(p, q) (Formal.Disjoint): объекты записи T (тип p) по адресам p и q не пересекаются:
@@ -1831,24 +1941,75 @@ MODULE ObvVc;
 			RETURN
 		END;
 		IF Inactive(decl, path^) THEN	(* карту не читают *)
-			IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl) END;
+			IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl, addr) END;
 			IF Contains(layout.raw, decl) THEN v.RawFrame(env, decl, addr) END;
 			RETURN
 		END;
 		key := KeyOf(decl, path^);
 		IF key = NIL THEN Fail(Cat("internal: no heap map for ", decl.name^, ".", path^, "")^, 0, 0); RETURN END;
-		IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl) END;
+		IF layout.raw.len > 0 THEN v.ForgetAliases(env, decl, addr) END;
 		IF Contains(layout.raw, decl) THEN v.RawFrame(env, decl, addr) END;
 		hm := HeapMap(env, key);
 		b := ObvStr.NewBuilder(); b.Add("(store "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Char(" "); b.AddStr(TermOf(val)); b.Char(")");
 		env.Put(key^, NewHeap(b.Done(), hm.sort))
 	END HeapStorePath;
 
+	PROCEDURE^ (v: Verifier) ObjectInvariantTerm (oi: Sm.ObjectInvariant; addr: Str; env: Map; asm: Names): Str, NEW;
+
+	PROCEDURE (v: Verifier) PackedStoreChecks (env: Map; r, decl: T.Record; name: Str; addr: Str; line, col: INTEGER), NEW;
+	(* TASK.md 16, запись в поле name объекта addr (статический тип r, поле объявлено в decl):
+		- поле читает packed object invariant типа объекта: объект открыт — в окне Unpack (адрес окна) или ни разу не упакован;
+		- сырые записи: запись не задевает закрытые объекты записи с packed object invariant по другим адресам *)
+		VAR i: INTEGER; oi: Sm.ObjectInvariant; asm, names: Names; x: ANYPTR; hm: HeapVal; b: Builder; goal, inv: Str; rt: T.Record;
+	BEGIN
+		IF (packedInvs = NIL) OR (packedInvs.len = 0) THEN RETURN END;
+		asm := v.wasm; IF asm = NIL THEN asm := v.NewAsm() END;
+		oi := PackedFor(r);
+		IF (oi # NIL) & (oi.reads # NIL) & oi.reads.Has(name^) THEN
+			hm := HeapMap(env, ClosedKey(oi));
+			b := ObvStr.NewBuilder(); b.Add("(or (not (select "); b.AddStr(hm.term); b.Char(" "); b.AddStr(addr); b.Add("))");
+			names := C.SortedKeys(v.open);
+			FOR i := 0 TO names.len - 1 DO
+				x := env.Get(Cat("$open:", names.Get(i)^, "", "", "")^);
+				IF (x # NIL) & (x IS Scalar) THEN b.Add(" (= "); b.AddStr(addr); b.Char(" "); b.AddStr(x(Scalar).term); b.Char(")") END
+			END;
+			b.Char(")"); goal := b.Done();
+			b := ObvStr.NewBuilder(); b.Add("packed object invariant of "); b.AddStr(oi.typeName); b.Add(": field "); b.AddStr(name);
+			b.Add(" is written only in an unpacked object (Formal.Unpack)");
+			v.AddObligation(line, col, asm, goal, b.Done())
+		END;
+		IF layout.raw.len = 0 THEN RETURN END;
+		FOR i := 0 TO packedInvs.len - 1 DO
+			oi := packedInvs.Get(i)(Sm.ObjectInvariant); rt := oi.ptype.target;
+			hm := HeapMap(env, ClosedKey(oi));
+			IF (decl = rt) & Contains(layout.raw, rt) OR (decl # rt) & (Contains(layout.raw, decl) OR Contains(layout.raw, rt)) THEN
+				(* закрытый po удовлетворяет инварианту (он предполагается для всех закрытых): P(po) — в посылке, это даёт
+					решателю экземпляр без шаблона по флагу closed *)
+				inv := v.ObjectInvariantTerm(oi, New("po"), env, v.NewAsm()); IF ~Ok() THEN RETURN END;
+				b := ObvStr.NewBuilder(); b.Add("(forall ((po Int)) (=> (and (> po 0) (select "); b.AddStr(hm.term); b.Add(" po) ");
+				b.AddStr(inv);
+				IF decl = rt THEN
+					b.Add(" (not (= po "); b.AddStr(addr); b.Add("))) "); b.AddStr(DisjTerm(New("po"), addr, v.RawSize(rt)))
+				ELSE b.Add(") "); b.AddStr(DisjTerm2(New("po"), v.RawSize(rt), addr, v.RawSize(decl)))
+				END;
+				b.Add("))")
+			ELSE b := NIL
+			END;
+			IF b # NIL THEN
+				goal := b.Done();
+				b := ObvStr.NewBuilder(); b.Add("packed object invariant of "); b.AddStr(oi.typeName); b.Add(": write to ");
+				b.AddStr(decl.name); b.Char("."); b.AddStr(name); b.Add(" does not overlap a packed object");
+				v.AddObligation(line, col, asm, goal, b.Done())
+			END
+		END
+	END PackedStoreChecks;
+
 	PROCEDURE (v: Verifier) HeapStoreField (env: Map; r: T.Record; name: Str; addr: Str; val: Value; line, col: INTEGER), NEW;
 		VAR decl: T.Record;
 	BEGIN
 		decl := DeclaringRecord(r, name^);
 		IF decl = NIL THEN NoField(r, name^, line, col); RETURN END;
+		v.PackedStoreChecks(env, r, decl, name, addr, line, col); IF ~Ok() THEN RETURN END;
 		v.HeapStorePath(env, decl, name, OwnField(decl, name^).type, addr, val)
 	END HeapStoreField;
 
@@ -2166,6 +2327,11 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) ObjectGuard (oi: Sm.ObjectInvariant; addr: Str; env: Map): Str, NEW;
 		VAR x: ANYPTR; typed, key: Str; i: INTEGER; g: Sm.GhostOwner; b: Builder;
 	BEGIN
+		IF oi.packed THEN	(* TASK.md 16: инвариант — у закрытых (упакованных) объектов, тег не нужен (сырые записи) *)
+			x := env.Get(ClosedKey(oi)^);
+			IF (x = NIL) OR ~(x IS HeapVal) THEN Fail(Cat("packed object invariant of ", oi.typeName^, ": no closed map", "", "")^, oi.line, oi.col); RETURN New("false") END;
+			RETURN Cat("(and (> ", addr^, " 0) ", Cat("(select ", x(HeapVal).term^, " ", addr^, "))")^, "")
+		END;
 		x := env.Get(tagVar);
 		IF (x = NIL) OR ~(x IS HeapVal) OR (oi.ptype.target = NIL) THEN
 			Fail(Cat("object invariant of ", oi.typeName^, ": no heap model", "", "")^, oi.line, oi.col); RETURN New("false")
@@ -2216,8 +2382,23 @@ MODULE ObvVc;
 		RETURN NIL
 	END FieldReadPattern;
 
+	PROCEDURE AllFieldReads (n: X.Node; IN bound: ARRAY OF CHAR; out: Names);
+	(* все (select M bound), M не упоминает bound — по одному шаблону квантора на каждое (packed: инвариант доступен
+		по чтению любого поля объекта, без цепочек по указателям — шаблон не порождает новых термов того же вида) *)
+		VAR i, j: INTEGER; r: Str; dup: BOOLEAN;
+	BEGIN
+		IF n.atom # NIL THEN RETURN END;
+		IF (n.Len() = 3) & n.Kid(0).Is("select") & n.Kid(2).Is(bound) & ~X.Mentions(n.Kid(1), bound) THEN
+			r := X.ToStr(n); dup := FALSE;
+			FOR j := 0 TO out.len - 1 DO IF out.Get(j)^ = r^ THEN dup := TRUE END END;
+			IF ~dup THEN out.Add(r) END;
+			RETURN
+		END;
+		FOR i := 0 TO n.Len() - 1 DO AllFieldReads(n.Kid(i), bound, out) END
+	END AllFieldReads;
+
 	PROCEDURE (v: Verifier) ObjectInvariantAssumptions (env: Map): Names, NEW;
-		VAR out, scratch: Names; i, j, nd, ne: INTEGER; oi: Sm.ObjectInvariant; bound, term, pat, key: Str; avoid: Map;
+		VAR out, scratch, pats: Names; i, j, nd, ne: INTEGER; oi: Sm.ObjectInvariant; bound, term, pat, key: Str; avoid: Map;
 			g: Sm.GhostOwner; node: X.Node; b: Builder;
 	BEGIN
 		out := A.NewNames();
@@ -2243,9 +2424,18 @@ MODULE ObvVc;
 				pat := FieldReadPattern(node, bound^, avoid);
 				IF pat = NIL THEN pat := FieldReadPattern(node, bound^, NIL) END
 			END;
-			IF pat = NIL THEN pat := Cat("(select ", Get(env, tagVar)(HeapVal).term^, " ", bound^, ")") END;
+			IF oi.packed & (node # NIL) THEN	(* TASK.md 16: шаблон на каждое чтение поля объекта и на флаг closed *)
+				pats := A.NewNames(); AllFieldReads(node, bound^, pats);
+				b := ObvStr.NewBuilder();
+				FOR j := 0 TO pats.len - 1 DO b.Add(" :pattern ("); b.AddStr(pats.Get(j)); b.Char(")") END;
+				IF pats.len = 0 THEN b.Add(" :pattern ((select "); b.AddStr(HeapMap(env, ClosedKey(oi)).term); b.Char(" "); b.AddStr(bound); b.Add("))") END;
+				pat := b.Done()
+			ELSE
+				IF pat = NIL THEN pat := Cat("(select ", Get(env, tagVar)(HeapVal).term^, " ", bound^, ")") END;
+				pat := Cat(" :pattern (", pat^, ")", "", "")
+			END;
 			b := ObvStr.NewBuilder(); b.Add("(forall (("); b.AddStr(bound); b.Add(" Int)) (! (=> "); b.AddStr(v.ObjectGuard(oi, bound, env));
-			b.Char(" "); b.AddStr(term); b.Add(") :pattern ("); b.AddStr(pat); b.Add(") :qid objinv))");
+			b.Char(" "); b.AddStr(term); b.Char(")"); b.AddStr(pat); b.Add(" :qid objinv))");
 			out.Add(b.Done())
 		END;
 		RETURN out
@@ -2262,6 +2452,8 @@ MODULE ObvVc;
 		IF ~v.ObjInvApply() THEN RETURN END;
 		FOR i := 0 TO v.m.objectInvariants.len - 1 DO
 			oi := v.m.objectInvariants.Get(i)(Sm.ObjectInvariant);
+			IF oi.packed THEN (* TASK.md 16: не видимые состояния — держится по дисциплине записи (окна, Pack) *)
+			ELSE
 			b := ObvStr.NewBuilder(); b.AddStr(v.p.name); b.Add("_obj_"); b.AddStr(oi.typeName);
 			c := v.b.Declare(b.Done()^, "Int");
 			asm := CopyNames(st.asm);
@@ -2270,6 +2462,7 @@ MODULE ObvVc;
 			b := ObvStr.NewBuilder(); b.Add("object invariant #"); b.Int(i + 1); b.Add(" of "); b.AddStr(oi.typeName); b.Add(" (");
 			b.Add(what); b.Char(")");
 			v.AddObligation(line, col, asm, Cat("(=> ", v.ObjectGuard(oi, c, st.env)^, " ", term^, ")"), b.Done())
+			END
 		END
 	END CheckObjectInvariants;
 
@@ -2305,7 +2498,7 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO v.m.objectInvariants.len - 1 DO
 			oi := v.m.objectInvariants.Get(i)(Sm.ObjectInvariant);
-			IF oi.clientAllocatable THEN
+			IF oi.clientAllocatable & ~oi.packed THEN	(* packed: новый объект открыт, пока его не упакуют *)
 				r := oi.ptype.target;
 				c := v.b.Declare(Cat("fresh_obj_", oi.typeName^, "", "", "")^, "Int");
 				env := ObvScopes.CopyMap(st.env);
@@ -3085,7 +3278,7 @@ MODULE ObvVc;
 			v.AddObligation(line, col, asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN Dummy() END;
-		v.HavocBegin(asm, hs, hm, ha);
+		v.HavocBegin(asm, hs, hm, ha); v.HavocClosed(env);
 		mod := C.NewSet(); v.EscapingEffects(mod, memory);
 		(* CP: значение процедурного типа может быть процедурой другого модуля (крючки, обработчики), а та —
 			звать обратно любую процедуру этого модуля: рамка — все свои глобальные, как у импортной без контракта
@@ -3832,7 +4025,8 @@ MODULE ObvVc;
 		IF (op^ = "+") OR (op^ = "-") OR (op^ = "*") OR (op^ = "DIV") OR (op^ = "MOD") THEN
 			a := RequireInt(l, e.left); b := RequireInt(r, e.right);
 			IF ~Ok() THEN RETURN Dummy() END;
-			IF v.safety THEN RETURN v.SafetyArith(e, op, a, b, asm, emit, ArithType(l, r)) END;
+			IF v.safety & ~((v.objinv # NIL) & v.objinv.packed) THEN RETURN v.SafetyArith(e, op, a, b, asm, emit, ArithType(l, r)) END;
+			(* packed object invariant (TASK.md 16) и в --safety — математическая арифметика: квантор без вспомогательных констант *)
 			IF (op^ = "DIV") OR (op^ = "MOD") THEN
 				IF emit & (~S.LiteralInt(b, x) OR (x <= 0)) THEN
 					v.AddObligation(e.line, e.col, asm, Cat("(> ", b^, " 0)", "", ""), New("positive divisor"))
@@ -4059,6 +4253,7 @@ MODULE ObvVc;
 		END;
 		IF cpDialect & (target = T.longT) & (val IS Scalar) & (val.type IS T.Pointer) THEN
 			(* SYSTEM.VAL(LONGINT, p): адрес = терм указателя; адрес пользовательского пространства amd64 < 2^47 *)
+			IF (v.objinv # NIL) & v.objinv.packed THEN RETURN NewScalar(val(Scalar).term, target) END;	(* квантор инварианта: без констант *)
 			name := v.b.Declare("ptraddr", "Int");
 			b := ObvStr.NewBuilder(); b.Add("(and (= "); b.AddStr(name); b.Char(" "); b.AddStr(val(Scalar).term);
 			b.Add(") (< "); b.AddStr(name); b.Add(" 140737488355328))"); v.AddFact(name, b.Done());
@@ -4349,6 +4544,9 @@ MODULE ObvVc;
 			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "DISJOINT") & ~v.m.procs.Has("DISJOINT") THEN
 				RETURN v.EvalDisjoint(e, env, asm, c)
 			END;
+			IF (e.callee IS A.Ident) & (e.callee(A.Ident).name^ = "PACKED") & ~v.m.procs.Has("PACKED") THEN
+				RETURN v.EvalPacked(e, env, asm, c)
+			END;
 			IF (e.callee IS A.Ident) & ((e.callee(A.Ident).name^ = "Reach") OR (e.callee(A.Ident).name^ = "ListLen"))
 				& ~v.m.procs.Has(e.callee(A.Ident).name^) THEN
 				RETURN v.EvalReach(e, env, asm, c)
@@ -4586,9 +4784,12 @@ MODULE ObvVc;
 		RETURN out
 	END GInvs;
 
+	PROCEDURE^ (v: Verifier) AssertOpenObjs (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
+
 	PROCEDURE (v: Verifier) CheckGlobalInvariant (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
 	BEGIN
 		IF (what[0] = "c") & (what[1] = "a") THEN v.AssertOpenAtCall(st, line, col, what) END;	(* "call of", "call through" *)
+		v.AssertOpenObjs(st, line, col, what);
 		v.CheckObjectInvariants(st, line, col, what);
 		IF ~v.noGInv THEN v.CheckInvs(v.GInvs(), st, line, col, "global", what) END
 	END CheckGlobalInvariant;
@@ -5005,8 +5206,11 @@ MODULE ObvVc;
 	END WriteImpl;
 
 	PROCEDURE (v: Verifier) Write (st: State; target: A.Expr; val: Value; allowOpen: BOOLEAN), NEW;
+		VAR saved: Names;
 	BEGIN
+		saved := v.wasm; v.wasm := st.asm;
 		v.WriteImpl(st, target, val, allowOpen);
+		v.wasm := saved;
 		IF Ok() THEN v.Compact(st, target) END
 	END Write;
 
@@ -5047,13 +5251,24 @@ MODULE ObvVc;
 		- объекты в куче (p^, p.f) — прежняя проверка при каждом присваивании (без модели «закрыт» для кучи). *)
 
 	PROCEDURE PackKind (s: ANYPTR): INTEGER;
-	(* 1 — Formal.Unpack(x), 2 — Formal.Pack(x) (призрачный ASSERT от ObvFormal), 0 — другое *)
+	(* 1 — Formal.Unpack(x), 2 — Formal.Pack(x) (призрачный ASSERT от ObvFormal), 3 — Formal.Unpack(p^), 4 — Formal.Pack(p^)
+		(объект в куче, TASK.md 16), 0 — другое *)
 	BEGIN
 		IF (s # NIL) & (s IS A.Assert) & s(A.Assert).ghost & (s(A.Assert).tag # NIL) & (s(A.Assert).cond IS A.Ident) THEN
 			IF s(A.Assert).tag^ = "unpack" THEN RETURN 1 ELSIF s(A.Assert).tag^ = "pack" THEN RETURN 2 END
+		ELSIF (s # NIL) & (s IS A.Assert) & s(A.Assert).ghost & (s(A.Assert).tag # NIL) & (s(A.Assert).cond IS A.Deref)
+			& (s(A.Assert).cond(A.Deref).base IS A.Ident) THEN
+			IF s(A.Assert).tag^ = "unpackobj" THEN RETURN 3 ELSIF s(A.Assert).tag^ = "packobj" THEN RETURN 4 END
 		END;
 		RETURN 0
 	END PackKind;
+
+	PROCEDURE WindowName (s: ANYPTR): Str;
+	(* имя окна: x или "p^" *)
+	BEGIN
+		IF s(A.Assert).cond IS A.Ident THEN RETURN s(A.Assert).cond(A.Ident).name END;
+		RETURN Cat(s(A.Assert).cond(A.Deref).base(A.Ident).name^, "^", "", "", "")
+	END WindowName;
 
 	PROCEDURE (v: Verifier) ImplicitOpen (IN name: ARRAY OF CHAR): BOOLEAN, NEW;
 	BEGIN
@@ -5106,10 +5321,76 @@ MODULE ObvVc;
 		END
 	END AssertOpenAtCall;
 
+	PROCEDURE (v: Verifier) PackedTerm (oi: Sm.ObjectInvariant; addr: Str; st: State; asm: Names): Str, NEW;
+	(* инвариант oi объекта по адресу addr в текущей куче *)
+	BEGIN
+		RETURN v.ObjectInvariantTerm(oi, addr, st.env, asm)
+	END PackedTerm;
+
+	PROCEDURE (v: Verifier) ExecPackObj (s: A.Assert; st: State), NEW;
+	(* TASK.md 16: Formal.Unpack(p^) — окно объекта (адрес замораживается в "$open:p^"); Formal.Pack(p^) — инвариант
+		объекта окна (или p, если окна нет: первая упаковка) и closed := TRUE *)
+		VAR name, wname, addr, term, key: Str; pv: Value; oi: Sm.ObjectInvariant; x: ANYPTR; asm: Names; b: Builder; hm: HeapVal;
+	BEGIN
+		name := s.cond(A.Deref).base(A.Ident).name; wname := WindowName(s);
+		pv := v.Eval(s.cond(A.Deref).base, st.env, st.asm, Cx(FALSE)); IF ~Ok() THEN RETURN END;
+		oi := NIL;
+		IF (pv IS Scalar) & (pv.type IS T.Pointer) THEN oi := PackedFor(pv.type(T.Pointer).target) END;
+		IF oi = NIL THEN
+			b := ObvStr.NewBuilder(); b.Add("Formal."); IF PackKind(s) = 3 THEN b.Add("Unpack(") ELSE b.Add("Pack(") END;
+			b.AddStr(wname); b.Add("): not an object whose type has a packed object invariant (Formal.PackedObjectInv)");
+			v.Violation(st, s, b); RETURN
+		END;
+		key := Cat("$open:", wname^, "", "", "");
+		IF PackKind(s) = 3 THEN
+			v.NilCheck(pv(Scalar).term, s.line, s.col, st.asm, TRUE);
+			st.env.Put(key^, NewScalar(pv(Scalar).term, pv.type));
+			RETURN
+		END;
+		x := st.env.Get(key^);
+		IF v.open.Has(wname^) & (x # NIL) & (x IS Scalar) THEN
+			addr := x(Scalar).term;
+			b := ObvStr.NewBuilder(); b.Add("Formal.Pack("); b.AddStr(wname); b.Add(") packs the object of Formal.Unpack("); b.AddStr(wname); b.Char(")");
+			v.AddObligation(s.line, s.col, st.asm, Cat("(= ", pv(Scalar).term^, " ", addr^, ")"), b.Done())
+		ELSE
+			addr := pv(Scalar).term; v.NilCheck(addr, s.line, s.col, st.asm, TRUE)
+		END;
+		asm := CopyNames(st.asm);
+		term := v.PackedTerm(oi, addr, st, asm); IF ~Ok() THEN RETURN END;
+		b := ObvStr.NewBuilder(); b.Add("packed object invariant of "); b.AddStr(oi.typeName); b.Add(" (Formal.Pack("); b.AddStr(wname); b.Add("))");
+		v.AddObligation(s.line, s.col, asm, term, b.Done());
+		hm := HeapMap(st.env, ClosedKey(oi));
+		st.env.Put(ClosedKey(oi)^, NewHeap(Cat("(store ", hm.term^, " ", addr^, " true)"), hm.sort))
+	END ExecPackObj;
+
+	PROCEDURE (v: Verifier) AssertOpenObjs (st: State; line, col: INTEGER; IN what: ARRAY OF CHAR), NEW;
+	(* TASK.md 16: вызов (вызываемая предполагает инварианты закрытых объектов) или выход внутри окна Unpack(p^):
+		инвариант объекта окна — обязательство *)
+		VAR names: Names; i: INTEGER; name, term: Str; x: ANYPTR; oi: Sm.ObjectInvariant; asm: Names; b: Builder;
+	BEGIN
+		IF v.open.Count() = 0 THEN RETURN END;
+		names := C.SortedKeys(v.open);
+		FOR i := 0 TO names.len - 1 DO
+			name := names.Get(i);
+			x := st.env.Get(Cat("$open:", name^, "", "", "")^);
+			IF (x # NIL) & (x IS Scalar) & (x(Scalar).type IS T.Pointer) THEN
+				oi := PackedFor(x(Scalar).type(T.Pointer).target);
+				IF oi # NIL THEN
+					asm := CopyNames(st.asm);
+					term := v.PackedTerm(oi, x(Scalar).term, st, asm); IF ~Ok() THEN RETURN END;
+					b := ObvStr.NewBuilder(); b.Add("packed object invariant of "); b.AddStr(oi.typeName); b.Add(" ("); b.AddStr(name);
+					b.Add(" is unpacked at "); b.Add(what); b.Char(")");
+					v.AddObligation(line, col, asm, term, b.Done())
+				END
+			END
+		END
+	END AssertOpenObjs;
+
 	PROCEDURE (v: Verifier) ExecPack (s: A.Assert; st: State), NEW;
 	(* Formal.Unpack(x) / Formal.Pack(x): окно ведёт ExecBlock; здесь — проверка аргумента и обязательство Pack *)
 		VAR name: Str; x: ANYPTR; b: Builder;
 	BEGIN
+		IF PackKind(s) >= 3 THEN v.ExecPackObj(s, st); RETURN END;
 		IF v.safety THEN RETURN END;	(* --safety инвариантов типов не проверяет *)
 		name := s.cond(A.Ident).name; x := st.env.Get(name^);
 		IF (x = NIL) OR ~(x IS Value) OR (v.InvariantFor(x(Value).type) = NIL) THEN
@@ -5134,19 +5415,21 @@ MODULE ObvVc;
 	(* окна в одной последовательности: Unpack(x) .. Pack(x), без повторного Unpack и Pack без Unpack *)
 		VAR i, j, k: INTEGER; n: Str; open: Map; found: BOOLEAN; b: Builder;
 	BEGIN
-		IF v.safety THEN RETURN END;
 		open := ObvMap.New();
 		FOR i := 0 TO stmts.len - 1 DO
 			k := PackKind(stmts.Get(i));
+			IF v.safety & (k < 3) THEN k := 0 END;	(* --safety: окна записей-переменных не проверяются; окна объектов — да *)
 			IF k # 0 THEN
-				n := stmts.Get(i)(A.Assert).cond(A.Ident).name;
-				IF (k = 1) & (open.Has(n^) OR v.open.Has(n^)) THEN
+				n := WindowName(stmts.Get(i));
+				IF k = 3 THEN k := 1 ELSIF k = 4 THEN k := 2 END;
+				IF (k = 2) & ~open.Has(n^) & (PackKind(stmts.Get(i)) = 4) THEN	(* Pack(p^) без окна — первая упаковка *)
+				ELSIF (k = 1) & (open.Has(n^) OR v.open.Has(n^)) THEN
 					b := ObvStr.NewBuilder(); b.Add("Formal.Unpack("); b.AddStr(n); b.Add("): already unpacked");
 					v.Violation(st, stmts.Get(i), b); open.Put(n^, NIL)
 				ELSIF k = 1 THEN
 					found := FALSE; j := i + 1;
 					WHILE ~found & (j < stmts.len) DO
-						found := (PackKind(stmts.Get(j)) = 2) & (stmts.Get(j)(A.Assert).cond(A.Ident).name^ = n^); INC(j)
+						found := ((PackKind(stmts.Get(j)) = 2) OR (PackKind(stmts.Get(j)) = 4)) & (WindowName(stmts.Get(j))^ = n^); INC(j)
 					END;
 					IF ~found THEN
 						b := ObvStr.NewBuilder(); b.Add("Formal.Unpack("); b.AddStr(n); b.Add(") has no matching Formal.Pack("); b.AddStr(n);
@@ -5809,8 +6092,9 @@ MODULE ObvVc;
 	BEGIN
 		WITH e: A.CallExpr DO
 			IF ~((e.callee IS A.Ident) & mv.v.m.procs.Has(e.callee(A.Ident).name^)) THEN
-				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN
+				IF mv.v.Indirect(e.callee, e.args, mv.out) THEN AddClosedOut(mv.out)
 				ELSIF cpDialect & (e.callee IS A.Field) THEN	(* метод без привязки: MethodInExpr *)
+					AddClosedOut(mv.out);
 					C.InclKeys(mv.out, mv.v.m.importedVars); C.InclKeys(mv.out, mv.v.m.globals);
 					mv.v.methName := e.callee(A.Field).name; mv.v.AddHeapForeign(mv.out, FALSE, NIL); mv.v.methName := NIL; mv.v.AddMemory(mv.out);
 					IF Sm.RootIdent(e.callee(A.Field).base) # NIL THEN mv.v.WriteName(e.callee(A.Field).base, mv.out) END;
@@ -5822,7 +6106,7 @@ MODULE ObvVc;
 			END;
 			x := mv.v.m.procs.Get(e.callee(A.Ident).name^);
 			IF x # NIL THEN
-				callee := x(C.ProcInfo);
+				callee := x(C.ProcInfo); AddClosedOut(mv.out);
 				IF callee.isImported & Framed(callee) THEN mv.v.FrameEffects(callee, mv.out)
 				ELSIF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.ImportFrame(callee, mv.out)
 				END;
@@ -5858,11 +6142,12 @@ MODULE ObvVc;
 					IF (sys^ = "PUT") OR (sys^ = "MOVE") OR (sys^ = "COPY") THEN out.Put(memoryVar, NIL) END;
 					IF (sys^ = "GET") & (s.args.len >= 2) THEN v.WriteName(s.args.Get(1)(A.Expr), out) END
 				ELSIF (s.callee IS A.Ident) & v.m.invariantProcs.Has(s.callee(A.Ident).name^) THEN
-				ELSIF v.Indirect(s.callee, s.args, out) THEN
+				ELSIF v.Indirect(s.callee, s.args, out) THEN AddClosedOut(out)
 				ELSIF s.callee IS A.Ident THEN
 					callee := Sm.ResolveProcName(v.m, s.callee(A.Ident).name, s.callee.line, s.callee.col);
-					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out) END
+					IF callee # NIL THEN v.CalleeEffects(callee, s.args, out); AddClosedOut(out) END
 				ELSIF cpDialect & (s.callee IS A.Field) THEN	(* метод без привязки: HavocMethodCall *)
+					AddClosedOut(out);
 					C.InclKeys(out, v.m.importedVars); C.InclKeys(out, v.m.globals);
 					v.methName := s.callee(A.Field).name; v.AddHeapForeign(out, FALSE, NIL); v.methName := NIL; v.AddMemory(out);
 					IF Sm.RootIdent(s.callee(A.Field).base) # NIL THEN v.WriteName(s.callee(A.Field).base, out) END;
@@ -5880,6 +6165,7 @@ MODULE ObvVc;
 				v.Walk(s.elseBody, out)
 			| s: A.For DO out.Put(s.var.name^, NIL); v.Walk(s.body, out)
 			| s: A.Repeat DO v.Walk(s.body, out)
+			| s: A.Assert DO IF PackKind(s) = 4 THEN AddClosedOut(out) END
 			ELSE
 			END
 		END
@@ -6651,7 +6937,7 @@ MODULE ObvVc;
 	BEGIN
 		NEW(st); st.env := env; st.asm := asm;
 		IF callee.opaque THEN
-			v.HavocBegin(asm, hs, hm, ha);
+			v.HavocBegin(asm, hs, hm, ha); v.HavocClosed(env);
 			b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line);
 			b.Add(" (no stub: signature and effects unknown)");
 			sel := v.b.NewAbstraction(b.Done()^);
@@ -6712,7 +6998,7 @@ MODULE ObvVc;
 			v.AddObligation(line, col, asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN NIL END;
-		v.HavocBegin(asm, hs, hm, ha);
+		v.HavocBegin(asm, hs, hm, ha); v.HavocClosed(env);
 		IF (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0) THEN
 			b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line);
 			b.Add(" (stub without contract)");
@@ -6774,7 +7060,7 @@ MODULE ObvVc;
 			IF ~(arg IS A.StrLit) THEN val := v.Eval(arg, st.env, st.asm, Cx(TRUE)); IF ~Ok() THEN RETURN END END
 		END;
 		root := RootIdent(base);
-		v.HavocBegin(st.asm, hs, hm, ha);
+		v.HavocBegin(st.asm, hs, hm, ha); v.HavocClosed(st.env);
 		IF (recv IS RecVal) & (root # NIL) & st.env.Has(root.name^) & ~v.m.importedVars.Has(root.name^) THEN
 			v.Write(st, base, v.Havoc(recv, hint^), TRUE); IF ~Ok() THEN RETURN END
 		END;
@@ -6866,7 +7152,7 @@ MODULE ObvVc;
 			v.AddObligation(line, col, st.asm, term, b.Done())
 		END;
 		IF ~Ok() THEN RETURN END;
-		v.HavocBegin(st.asm, hs, hm, ha);
+		v.HavocBegin(st.asm, hs, hm, ha); v.HavocClosed(st.env);
 		havoc := C.NewSet(); C.InclKeys(havoc, callee.modified);
 		FOR i := 0 TO callee.params.len - 1 DO
 			IF (roots.Get(i) # NIL) & v.m.globals.Has(roots.Get(i)(T.Name).s^) THEN havoc.Put(roots.Get(i)(T.Name).s^, NIL) END
@@ -6950,7 +7236,7 @@ MODULE ObvVc;
 
 	PROCEDURE (v: Verifier) ExecNew (target: A.Expr; pt: T.Pointer; st: State; OUT addr: Str), NEW;
 	(* exec_new: новый объект по адресу heap_top + k; поля-указатели NIL, прочие неизвестны *)
-		VAR r: T.Record; b: Builder; x: ANYPTR; fl: A.List; i: INTEGER; f: T.Field;
+		VAR r: T.Record; b: Builder; x: ANYPTR; fl: A.List; i: INTEGER; f: T.Field; oi: Sm.ObjectInvariant; hm: HeapVal;
 	BEGIN
 		r := pt.target;
 		b := ObvStr.NewBuilder(); b.Add("(+ "); b.AddStr(v.heapTop); b.Char(" "); b.Int(v.allocCount); b.Char(")"); addr := b.Done();
@@ -6964,6 +7250,11 @@ MODULE ObvVc;
 		fl := Fields(r);
 		FOR i := 0 TO fl.len - 1 DO
 			f := fl.Get(i)(T.Field); v.NilPointerLeaves(st.env, DeclaringRecord(r, f.name^), f.name, f.type, addr)
+		END;
+		oi := PackedFor(r);
+		IF (oi # NIL) & st.env.Has(ClosedKey(oi)^) THEN	(* TASK.md 16: новый объект открыт (ни разу не упакован) *)
+			hm := HeapMap(st.env, ClosedKey(oi));
+			st.env.Put(ClosedKey(oi)^, NewHeap(Cat("(store ", hm.term^, " ", addr^, " false)"), hm.sort))
 		END;
 		v.Write(st, target, NewScalar(addr, pt), FALSE)
 	END ExecNew;
@@ -7332,11 +7623,11 @@ MODULE ObvVc;
 		saved := ObvScopes.CopyMap(v.open);
 		FOR i := 0 TO stmts.len - 1 DO
 			k := PackKind(stmts.Get(i));
-			IF k = 1 THEN v.open.Put(stmts.Get(i)(A.Assert).cond(A.Ident).name^, NIL) END;
+			IF (k = 1) OR (k = 3) THEN v.open.Put(WindowName(stmts.Get(i))^, NIL) END;
 			next := A.NewList();
 			FOR j := 0 TO states.len - 1 DO next.AddAll(v.ExecStmt(stmts.Get(i)(A.Stmt), states.Get(j)(State))) END;
 			states := next;
-			IF k = 2 THEN ok := v.open.Delete(stmts.Get(i)(A.Assert).cond(A.Ident).name^) END;
+			IF (k = 2) OR (k = 4) THEN ok := v.open.Delete(WindowName(stmts.Get(i))^) END;
 			IF (states.len = 0) OR ~Ok() THEN v.open := saved; RETURN states END
 		END;
 		v.open := saved;
@@ -7767,6 +8058,14 @@ MODULE ObvVc;
 		RETURN e
 	END Call3;
 
+	PROCEDURE Call1 (IN fn: ARRAY OF CHAR; a: A.Expr; line, col: INTEGER): A.CallExpr;
+		VAR e: A.CallExpr;
+	BEGIN
+		NEW(e); e.callee := NewIdent(fn, line, col); e.args := A.NewList(); e.args.Add(a);
+		A.SetPos(e, line, col);
+		RETURN e
+	END Call1;
+
 	PROCEDURE KeyStr (line, col: INTEGER; IN kind, a, b, c: ARRAY OF CHAR): Str;
 	(* candidate_key: «строка:колонка:вид:...» (в Python — кортеж) *)
 		VAR s: Builder;
@@ -8152,7 +8451,11 @@ MODULE ObvVc;
 					val := x(Value);
 					IF val.type IS T.Pointer THEN
 						e := NewBin("#", NewIdent(name^, s.line, s.col), NilAt(s.line, s.col), s.line, s.col);
-						out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "nonnil", name^, "", "")))
+						out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "nonnil", name^, "", "")));
+						IF (val.type(T.Pointer).target # NIL) & (PackedFor(val.type(T.Pointer).target) # NIL) THEN	(* TASK.md 16: обход упакованных объектов *)
+							e := Call1("PACKED", NewIdent(name^, s.line, s.col), s.line, s.col);
+							out.Add(NewSafeInv(e, s.line, s.col, FALSE, KeyStr(s.line, s.col, "packed", name^, "", "")))
+						END
 					ELSIF Kind(val) = T.int THEN
 						NEW(lit); lit.value := 0; A.SetPos(lit, s.line, s.col);
 						e := NewBin(">=", NewIdent(name^, s.line, s.col), lit, s.line, s.col);
@@ -8502,7 +8805,7 @@ MODULE ObvVc;
 		FOR i := 0 TO shared.len - 1 DO x := st.env.Get(shared.Get(i)^); IF x # NIL THEN pre.Put(shared.Get(i)^, x) END END;
 		b := ObvStr.NewBuilder(); b.Add("call of "); b.AddStr(callee.name); b.Add(" at line "); b.Int(line); b.Add(" not inlined (");
 		b.Add(why); b.Char(")");
-		v.HavocBegin(st.asm, hs, hm, ha);
+		v.HavocBegin(st.asm, hs, hm, ha); v.HavocClosed(st.env);
 		IF ~callee.contract.modular THEN sel := v.b.NewAbstraction(b.Done()^); st.asm.Add(sel) END;	(* «calls: contract»: вердикт относительно контракта, не «неизвестно» *)
 		names := C.SortedKeys(callee.modified);
 		FOR i := 0 TO names.len - 1 DO
@@ -8907,6 +9210,12 @@ MODULE ObvVc;
 		END;
 		IF layout.hasHeap THEN
 			v.tagEntry := v.b.Declare(v.Hint("tag", "")^, "(Array Int Int)"); env.Put(tagVar, NewHeap(v.tagEntry, New("(Array Int Int)")))
+		END;
+		IF packedInvs # NIL THEN	(* TASK.md 16: флаг closed — призрачная карта, как тег *)
+			FOR i := 0 TO packedInvs.len - 1 DO
+				key := ClosedKey(packedInvs.Get(i)(Sm.ObjectInvariant));
+				env.Put(key^, NewHeap(v.b.Declare(v.Hint("closed", "")^, "(Array Int Bool)"), New("(Array Int Bool)")))
+			END
 		END;
 		n := C.Keys(v.m.globals); AddAll(n, C.Keys(v.m.importedVars)); AddAll(n, C.Keys(v.p.outer));
 		FOR i := 0 TO v.p.params.len - 1 DO n.Add(v.p.params.Get(i)(T.Param).name) END;
@@ -9654,12 +9963,22 @@ MODULE ObvVc;
 		RETURN hv.hit
 	END ProcHits;
 
+	PROCEDURE PackedInvariants (m: Sm.ModuleInfo): A.List;
+		VAR out: A.List; i: INTEGER; oi: Sm.ObjectInvariant;
+	BEGIN
+		out := A.NewList();
+		FOR i := 0 TO m.objectInvariants.len - 1 DO
+			oi := m.objectInvariants.Get(i)(Sm.ObjectInvariant); IF oi.packed THEN out.Add(oi) END
+		END;
+		RETURN out
+	END PackedInvariants;
+
 	PROCEDURE ComputeIrrelevant (m: Sm.ModuleInfo): Map;
 		VAR names, relevant, res: Map; nv: NameVis; i, j: INTEGER; oi: Sm.ObjectInvariant; g: Sm.GhostOwner; pnames: Names;
 			calls: A.List; k: ObvMap.Key; x: ANYPTR; n: LONGINT; p: C.ProcInfo; out: Map; changed: BOOLEAN; cn: Names;
 	BEGIN
 		res := ObvMap.New();
-		IF m.objectInvariants.len = 0 THEN RETURN res END;
+		IF (m.objectInvariants.len = 0) OR (packedInvs.len > 0) THEN RETURN res END;	(* packed: обязательства записи нужны везде *)
 		names := ObvMap.New(); NEW(nv); nv.names := names;
 		FOR i := 0 TO m.objectInvariants.len - 1 DO
 			oi := m.objectInvariants.Get(i)(Sm.ObjectInvariant); ObvScopes.VisitExpr(oi.expr, nv, FALSE)
@@ -9720,7 +10039,7 @@ MODULE ObvVc;
 		NEW(res); res.reports := A.NewList(); res.skipped := A.NewNames();
 		gSafety := FALSE; gAssumeTerm := FALSE; gHoudini := FALSE; gUnroll := 3; gSolver := NIL; gKeepGoing := cpDialect;	(* CP: неподдержанная процедура пропускается (ADR 0012) *)
 		procIds := NIL; procSigs := NIL;
-		layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
+		packedInvs := PackedInvariants(m); layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
 		recs := CollectRecordTypes(m);
 		i := 0;
 		WHILE Ok() & (i < m.procOrder.len) DO
@@ -9801,7 +10120,7 @@ MODULE ObvVc;
 		gSafety := TRUE; gAssumeTerm := assumeTerminated; gHoudini := TRUE; gUnroll := unroll; gSolver := solver;
 		gKeepGoing := keepGoing;
 		procIds := NIL; procSigs := NIL;
-		layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
+		packedInvs := PackedInvariants(m); layout := BuildLayout(m); irrelevant := ComputeIrrelevant(m);
 		recs := CollectRecordTypes(m);
 		solver.timeoutMs := 10000;
 		InferReturnFacts(m, solver);

@@ -312,6 +312,7 @@ MODULE ObvSemDump;
 		END;
 		FOR i := 0 TO info.objectInvariants.len - 1 DO
 			oi := info.objectInvariants.Get(i)(ObvSema.ObjectInvariant);
+			IF oi.packed THEN b.Add("packed ") END;
 			b.Add("object invariant "); b.AddStr(oi.typeName); b.Char(" "); Pos(oi.line, oi.col, b);
 			IF oi.clientAllocatable THEN b.Add(" [allocatable]") END;
 			b.Add(": "); Src(oi.expr, b); Ln(b)

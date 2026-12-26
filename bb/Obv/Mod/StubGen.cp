@@ -362,7 +362,7 @@ MODULE ObvStubGen;
 
 	PROCEDURE Builtin (s: Str): BOOLEAN;
 	BEGIN
-		RETURN Is(s, "LEN") OR Is(s, "DISJOINT") OR Is(s, "ABS") OR Is(s, "ODD") OR Is(s, "ORD") OR Is(s, "CHR") OR Is(s, "MIN")
+		RETURN Is(s, "LEN") OR Is(s, "DISJOINT") OR Is(s, "PACKED") OR Is(s, "ABS") OR Is(s, "ODD") OR Is(s, "ORD") OR Is(s, "CHR") OR Is(s, "MIN")
 			OR Is(s, "MAX") OR Is(s, "ENTIER") OR Is(s, "SHORT") OR Is(s, "LONG") OR Is(s, "ASH") OR Is(s, "CAP")
 			OR Is(s, "BITS") OR Is(s, "SIZE") OR Is(s, "OR") OR Is(s, "DIV") OR Is(s, "MOD") OR Is(s, "IN") OR Is(s, "IS")
 			OR Is(s, "NIL") OR Is(s, "TRUE") OR Is(s, "FALSE") OR Is(s, "INF")

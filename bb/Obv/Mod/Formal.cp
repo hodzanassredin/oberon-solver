@@ -518,6 +518,9 @@ MODULE ObvFormal;
 		| e: A.CallExpr DO
 			IF IsF(e.callee, "Implies") & (e.args.len = 2) THEN
 				RETURN A.NewBinOp(ObvStr.New("->"), Conv(c, Arg(e.args, 0)), Conv(c, Arg(e.args, 1)), e.line, e.col)
+			ELSIF IsF(e.callee, "Packed") & (e.args.len = 1) THEN	(* PACKED(p): объект упакован (TASK.md 16) *)
+				NEW(ce); ce^ := e^; ce.callee := A.NewIdent(ObvStr.New("PACKED"), e.callee.line, e.callee.col); ce.args := ConvList(c, e.args);
+				RETURN ce
 			ELSIF IsF(e.callee, "Disjoint") & (e.args.len = 2) THEN
 				NEW(ce); ce^ := e^; ce.callee := A.NewIdent(ObvStr.New("DISJOINT"), e.callee.line, e.callee.col); ce.args := ConvList(c, e.args);
 				RETURN ce
@@ -962,11 +965,13 @@ MODULE ObvFormal;
 				ELSIF (IsF(callee, "Unpack") OR IsF(callee, "Pack")) & (args.len = 1) THEN
 					(* окно распаковки записи с инвариантом (13.5): призрачный ASSERT с меткой unpack/pack, cond — обозначение
 						переменной (не условие); его разбирает ObvVc (ExecBlock/ExecStmt) *)
-					IF ~(Arg(args, 0) IS A.Ident) THEN
-						Fail("Formal.Unpack/Formal.Pack expect a variable name (a record variable with a type invariant)", line, col); RETURN
+					IF ~(Arg(args, 0) IS A.Ident) & ~((Arg(args, 0) IS A.Deref) & (Arg(args, 0)(A.Deref).base IS A.Ident)) THEN
+						Fail("Formal.Unpack/Formal.Pack expect a variable name (a record variable with a type invariant) or p^ (an object with a packed object invariant)", line, col); RETURN
 					END;
 					NEW(pk); pk.cond := Arg(args, 0); pk.trap := NIL; pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, line, col);
-					IF IsF(callee, "Unpack") THEN pk.tag := ObvStr.New("unpack") ELSE pk.tag := ObvStr.New("pack") END;
+					IF Arg(args, 0) IS A.Deref THEN	(* объект в куче (TASK.md 16): окно над p^ *)
+						IF IsF(callee, "Unpack") THEN pk.tag := ObvStr.New("unpackobj") ELSE pk.tag := ObvStr.New("packobj") END
+					ELSIF IsF(callee, "Unpack") THEN pk.tag := ObvStr.New("unpack") ELSE pk.tag := ObvStr.New("pack") END;
 					out.Add(pk)
 				ELSIF IsF(callee, "Contract") & (args.len = 0) & c.spec & top & leading THEN	(* метка процедуры-контракта *)
 				ELSIF (IsF(callee, "In") OR IsF(callee, "To") OR IsF(callee, "Msg") OR IsF(callee, "Send") OR IsF(callee, "Recv")) & (args.len = 2) THEN
@@ -1271,12 +1276,12 @@ MODULE ObvFormal;
 		END;
 		blk := BlockBody(body.Get(0));
 		FOR j := 0 TO blk.len - 1 DO
-			IF ~(CallOf(blk.Get(j), callee, args) & IsF(callee, "ObjectInv")) THEN
-				Fail("Formal.ObjectInv: the leading block may contain only Formal.ObjectInv", blk.Get(j)(A.Node).line, blk.Get(j)(A.Node).col); RETURN
+			IF ~(CallOf(blk.Get(j), callee, args) & (IsF(callee, "ObjectInv") OR IsF(callee, "PackedObjectInv"))) THEN
+				Fail("Formal.ObjectInv: the leading block may contain only Formal.ObjectInv (or Formal.PackedObjectInv)", blk.Get(j)(A.Node).line, blk.Get(j)(A.Node).col); RETURN
 			END
 		END;
 		def := PureExpr(c, Rest(body, 1, NIL), pr.line, pr.col); IF err # NIL THEN RETURN END;
-		b := ObvStr.NewBuilder(); b.Add("object invariant "); b.AddStr(prm.type(A.NamedType).name); b.Add(": "); Text(def, b);
+		b := ObvStr.NewBuilder(); IF Marker(body, "PackedObjectInv") THEN b.Add("packed ") END; b.Add("object invariant "); b.AddStr(prm.type(A.NamedType).name); b.Add(": "); Text(def, b);
 		objInvs.Add(A.NewAnnotation(b.Done(), pr.line, 1));
 		removed.Add(pr.name)
 	END ObjInvProc;
@@ -1328,9 +1333,9 @@ MODULE ObvFormal;
 			body := Rest(body, 1, NIL);
 			RETURN
 		END;
-		IF Marker(body, "ObjectInv") OR Marker(body, "Reach") OR Marker(body, "ListLen") THEN
+		IF Marker(body, "ObjectInv") OR Marker(body, "PackedObjectInv") OR Marker(body, "Reach") OR Marker(body, "ListLen") THEN
 			IF ~top THEN Fail("Formal: object invariants and Reach/ListLen procedures must be declared at module level", pr.line, pr.col); RETURN END;
-			IF Marker(body, "ObjectInv") THEN ObjInvProc(c, pr, body) ELSE AliasProc(pr, body) END;
+			IF Marker(body, "ObjectInv") OR Marker(body, "PackedObjectInv") THEN ObjInvProc(c, pr, body) ELSE AliasProc(pr, body) END;
 			RETURN
 		END;
 		IF Marker(body, "Pure") OR Marker(body, "Lemma") THEN

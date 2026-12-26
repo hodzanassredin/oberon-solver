@@ -1,0 +1,333 @@
+{
+ "file": "tests/formal_objpack/ObjPack.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 29,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 29,
+   "col": 12,
+   "label": "packed object invariant of Node: field lo is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 29,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 29,
+   "col": 23,
+   "label": "packed object invariant of Node: field hi is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 29,
+   "col": 37,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 29,
+   "col": 38,
+   "label": "packed object invariant of Node: field lo is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 30,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Make",
+   "status": "proved",
+   "line": 30,
+   "col": 24,
+   "label": "packed object invariant of Node (Formal.Pack(n^))"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 37,
+   "col": 82,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 38,
+   "col": 4,
+   "label": "packed object invariant of Node: field lo is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 38,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 38,
+   "col": 19,
+   "label": "packed object invariant of Node: field hi is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 38,
+   "col": 29,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 38,
+   "col": 30,
+   "label": "packed object invariant of Node: field lo is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 39,
+   "col": 24,
+   "label": "Formal.Pack(n^) packs the object of Formal.Unpack(n^)"
+  },
+  {
+   "proc": "Set",
+   "status": "proved",
+   "line": 39,
+   "col": 24,
+   "label": "packed object invariant of Node (Formal.Pack(n^))"
+  },
+  {
+   "proc": "Tag",
+   "status": "proved",
+   "line": 46,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Width",
+   "status": "proved",
+   "line": 53,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Width",
+   "status": "proved",
+   "line": 53,
+   "col": 17,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Width",
+   "status": "proved",
+   "line": 52,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Link",
+   "status": "proved",
+   "line": 59,
+   "col": 102,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Link",
+   "status": "proved",
+   "line": 60,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Link",
+   "status": "proved",
+   "line": 60,
+   "col": 4,
+   "label": "packed object invariant of Node: field next is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Link",
+   "status": "proved",
+   "line": 61,
+   "col": 24,
+   "label": "Formal.Pack(a^) packs the object of Formal.Unpack(a^)"
+  },
+  {
+   "proc": "Link",
+   "status": "proved",
+   "line": 61,
+   "col": 24,
+   "label": "packed object invariant of Node (Formal.Pack(a^))"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 72,
+   "col": 4,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 71,
+   "col": 82,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 70,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 71,
+   "col": 97,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 73,
+   "col": 9,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 72,
+   "col": 4,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 71,
+   "col": 82,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 71,
+   "col": 97,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 75,
+   "col": 10,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 75,
+   "col": 18,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Walk",
+   "status": "proved",
+   "line": 75,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "After",
+   "status": "proved",
+   "line": 84,
+   "col": 10,
+   "label": "precondition #1 of Width"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 90,
+   "col": 95,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 91,
+   "col": 11,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 91,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 91,
+   "col": 4,
+   "label": "packed object invariant of Node: field hi is written only in an unpacked object (Formal.Unpack)"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "packed object invariant of Node (n^ is unpacked at call of Note)"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 93,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 94,
+   "col": 24,
+   "label": "Formal.Pack(n^) packs the object of Formal.Unpack(n^)"
+  },
+  {
+   "proc": "Shift",
+   "status": "proved",
+   "line": 94,
+   "col": 24,
+   "label": "packed object invariant of Node (Formal.Pack(n^))"
+  }
+ ],
+ "errors": []
+}
+0

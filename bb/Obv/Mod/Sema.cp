@@ -27,7 +27,9 @@ MODULE ObvSema;
 			ptype*: T.Pointer;
 			expr*: A.Expr;
 			line*, col*: INTEGER;
-			clientAllocatable*: BOOLEAN
+			clientAllocatable*: BOOLEAN;
+			packed*: BOOLEAN;	(** TASK.md 16 (13.5): pack/unpack — призрачный флаг closed, инвариант у закрытых объектов *)
+			reads*: Map	(** packed: поля self, которые читает инвариант (окна по полю: запись в другие поля без Unpack) *)
 		END;
 
 		GhostSpec = POINTER TO RECORD
@@ -2371,11 +2373,103 @@ MODULE ObvSema;
 		END
 	END TypeInvariants;
 
-	PROCEDURE ObjInvMatch (IN s: ARRAY OF CHAR; OUT tname: Str; OUT start: INTEGER): BOOLEAN;
-	(* _OBJINV_RE: object invariant Name: хвост, без учёта регистра *)
-		VAR i: INTEGER;
+	(* --- packed object invariant (TASK.md 16): допустимость и поля чтения ---------------------------------- *)
+
+	PROCEDURE IsPackedCall (e: A.Expr): BOOLEAN;
 	BEGIN
-		i := 0; Ws(s, i);
+		RETURN (e # NIL) & (e IS A.CallExpr) & (e(A.CallExpr).callee IS A.Ident) & (e(A.CallExpr).callee(A.Ident).name^ = "PACKED")
+	END IsPackedCall;
+
+	PROCEDURE PackedFail (IN tname, msg: ARRAY OF CHAR; line, col: INTEGER);
+		VAR b: Builder;
+	BEGIN
+		b := ObvStr.NewBuilder(); b.Add("packed object invariant of "); b.Add(tname); b.Add(": "); b.Add(msg); T.FailB(b, line, col)
+	END PackedFail;
+
+	PROCEDURE PackedWalk (e: A.Expr; pos, logical: BOOLEAN; r: T.Record; IN tname: ARRAY OF CHAR; spec, reads: Map);
+	(* pos — полярность (PACKED только положительно: флаг монотонен, Pack не ломает чужие инварианты);
+		logical — позиция логической связки (вне её PACKED запрещён: сравнение, аргумент и т. п.);
+		поля — только объекта self (неявное разыменование — только у self) *)
+		VAR i: INTEGER; root: A.Expr; chain: A.List; t: T.Type; f: T.Field; first: Str;
+	BEGIN
+		IF ~Ok() OR (e = NIL) THEN RETURN END;
+		IF IsPackedCall(e) THEN
+			IF ~logical OR ~pos THEN PackedFail(tname, "PACKED (Formal.Packed) is allowed only positively (not under ~, on the left of ->, in comparisons)", e.line, e.col); RETURN END;
+			IF e(A.CallExpr).args.len # 1 THEN PackedFail(tname, "PACKED expects one pointer", e.line, e.col); RETURN END;
+			PackedWalk(e(A.CallExpr).args.Get(0)(A.Expr), TRUE, FALSE, r, tname, spec, reads); RETURN
+		END;
+		WITH e: A.BinOp DO
+			IF (e.op^ = "&") OR (e.op^ = "OR") THEN
+				PackedWalk(e.left, pos, logical, r, tname, spec, reads); PackedWalk(e.right, pos, logical, r, tname, spec, reads)
+			ELSIF e.op^ = "->" THEN
+				PackedWalk(e.left, ~pos, logical, r, tname, spec, reads); PackedWalk(e.right, pos, logical, r, tname, spec, reads)
+			ELSE PackedWalk(e.left, pos, FALSE, r, tname, spec, reads); PackedWalk(e.right, pos, FALSE, r, tname, spec, reads)
+			END
+		| e: A.UnOp DO
+			IF e.op^ = "~" THEN PackedWalk(e.operand, ~pos, logical, r, tname, spec, reads)
+			ELSE PackedWalk(e.operand, pos, FALSE, r, tname, spec, reads)
+			END
+		| e: A.QuantExpr DO
+			PackedWalk(e.domain, ~pos, logical, r, tname, spec, reads); PackedWalk(e.body, pos, logical, r, tname, spec, reads)
+		| e: A.CallExpr DO
+			IF (e.callee IS A.Ident) & ((spec # NIL) & spec.Has(e.callee(A.Ident).name^)
+				OR (e.callee(A.Ident).name^ = "Reach") OR (e.callee(A.Ident).name^ = "ListLen")) THEN
+				PackedFail(tname, "calls of specification functions and Reach/ListLen are not allowed (they may read other objects)", e.line, e.col); RETURN
+			END;
+			IF ~(e.callee IS A.Ident) & ~((e.callee IS A.Field) & (e.callee(A.Field).base IS A.Ident)) THEN
+				PackedWalk(e.callee, pos, FALSE, r, tname, spec, reads)
+			END;
+			FOR i := 0 TO e.args.len - 1 DO PackedWalk(e.args.Get(i)(A.Expr), pos, FALSE, r, tname, spec, reads) END
+		| e: A.Field DO
+			(* цепочка полей/индексов до корня: корень — self (или self^), промежуточных указателей нет *)
+			chain := A.NewList(); root := e;
+			WHILE (root IS A.Field) OR (root IS A.Index) DO
+				chain.Add(root);
+				IF root IS A.Field THEN root := root(A.Field).base ELSE PackedWalk(root(A.Index).index, pos, FALSE, r, tname, spec, reads); root := root(A.Index).base END
+			END;
+			IF root IS A.Deref THEN root := root(A.Deref).base END;
+			IF ~((root IS A.Ident) & (root(A.Ident).name^ = "self")) THEN
+				PackedFail(tname, "the invariant may read only fields of self (other objects may be unpacked and changed)", e.line, e.col); RETURN
+			END;
+			t := r; first := NIL;
+			FOR i := chain.len - 1 TO 0 BY -1 DO
+				IF chain.Get(i) IS A.Field THEN
+					IF ~(t IS T.Record) THEN PackedFail(tname, "the invariant may read only fields of self (no dereference of its fields)", e.line, e.col); RETURN END;
+					f := t(T.Record).FieldOf(chain.Get(i)(A.Field).name^);
+					IF ~T.Ok() OR (f = NIL) THEN T.SetErr(NIL); PackedFail(tname, "unknown field", e.line, e.col); RETURN END;
+					IF first = NIL THEN first := f.name END;
+					t := f.type
+				ELSE
+					IF ~(t IS T.Array) THEN PackedFail(tname, "the invariant may read only fields of self (no dereference of its fields)", e.line, e.col); RETURN END;
+					t := t(T.Array).elem
+				END
+			END;
+			IF first # NIL THEN reads.Put(first^, NIL) END
+		| e: A.Index DO PackedWalk(e.base, pos, FALSE, r, tname, spec, reads); PackedWalk(e.index, pos, FALSE, r, tname, spec, reads)
+		| e: A.Deref DO
+			IF ~((e.base IS A.Ident) & (e.base(A.Ident).name^ = "self")) THEN
+				PackedFail(tname, "the invariant may read only fields of self", e.line, e.col)
+			END
+		| e: A.TypeGuard DO PackedWalk(e.base, pos, FALSE, r, tname, spec, reads)
+		| e: A.OldExpr DO PackedFail(tname, "old is not allowed", e.line, e.col)
+		ELSE
+		END
+	END PackedWalk;
+
+	PROCEDURE PackedAdmissible (e: A.Expr; pt: T.Pointer; tname: Str; spec: Map): Map;
+		VAR reads: Map;
+	BEGIN
+		reads := ObvMap.New();
+		PackedWalk(e, TRUE, TRUE, pt.target, tname^, spec, reads);
+		RETURN reads
+	END PackedAdmissible;
+
+	PROCEDURE ObjInvMatch (IN s: ARRAY OF CHAR; OUT tname: Str; OUT start: INTEGER; OUT packed: BOOLEAN): BOOLEAN;
+	(* _OBJINV_RE: [packed] object invariant Name: хвост, без учёта регистра *)
+		VAR i, j: INTEGER;
+	BEGIN
+		i := 0; Ws(s, i); packed := FALSE;
+		j := i; IF Lit(s, j, "packed", TRUE) & Ws1(s, j) THEN packed := TRUE; i := j END;
 		IF ~(Lit(s, i, "object", TRUE) & Ws1(s, i) & Lit(s, i, "invariant", TRUE) & Ws1(s, i)) THEN RETURN FALSE END;
 		IF ~Name(s, i, tname) THEN RETURN FALSE END;
 		Ws(s, i); IF s[i] # ":" THEN RETURN FALSE END;
@@ -2385,13 +2479,13 @@ MODULE ObvSema;
 
 	PROCEDURE ModuleAnnotations (m: A.Module; types, constants, globals, spec: Map; system: BOOLEAN; info: ModuleInfo);
 		VAR i, j, k, line, n: INTEGER; blk: A.Annotation; tname, text: Str; c: Str; x, y: ANYPTR; pt: T.Pointer;
-			e: A.Expr; allowed: Map; alloc: BOOLEAN; td: A.TypeDecl; oi: ObjectInvariant; cls: A.List; cl: C.RawClause;
-			b: Builder; lastTrusted: Str;
+			e: A.Expr; allowed: Map; alloc, packed: BOOLEAN; td: A.TypeDecl; oi: ObjectInvariant; cls: A.List; cl: C.RawClause;
+			b: Builder; lastTrusted: Str; reads: Map;
 	BEGIN
 		lastTrusted := NIL;
 		FOR i := 0 TO m.annotations.len - 1 DO
 			blk := m.annotations.Get(i)(A.Annotation); c := blk.content;
-			IF ObjInvMatch(c^, tname, k) THEN
+			IF ObjInvMatch(c^, tname, k, packed) THEN
 				n := ObvStr.Len(c^);
 				line := blk.line; FOR j := 0 TO k - 1 DO IF c[j] = 0AX THEN INC(line) END END;
 				x := types.Get(tname^);
@@ -2409,6 +2503,8 @@ MODULE ObvSema;
 				C.CheckContractExpr(e, allowed, C.NewSet(), FALSE, FALSE, C.Cat("object invariant of ", tname^), TypeNames(types),
 					system, spec);
 				IF ~Ok() THEN RETURN END;
+				reads := NIL;
+				IF packed THEN reads := PackedAdmissible(e, pt, tname, spec); IF ~Ok() THEN RETURN END END;
 				alloc := FALSE;
 				FOR j := 0 TO m.types.len - 1 DO
 					td := m.types.Get(j)(A.TypeDecl);
@@ -2418,7 +2514,7 @@ MODULE ObvSema;
 					END
 				END;
 				NEW(oi); oi.typeName := tname; oi.ptype := pt; oi.expr := e; oi.line := line; oi.col := blk.col;
-				oi.clientAllocatable := alloc; info.objectInvariants.Add(oi)
+				oi.clientAllocatable := alloc; oi.packed := packed; oi.reads := reads; info.objectInvariants.Add(oi)
 			ELSE
 				cls := C.SplitAnnotation(blk); IF ~Ok() THEN RETURN END;
 				FOR j := 0 TO cls.len - 1 DO

@@ -1248,6 +1248,11 @@ MODULE ObvSemCore;
 				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound); CheckRec(c, e.args.Get(1)(A.Expr), inOld, bound);
 				RETURN
 			END;
+			IF (name # NIL) & (name^ = "PACKED") & ~c.spec.Has(name^) THEN	(* PACKED(p): объект упакован (Formal.Packed, TASK.md 16) *)
+				IF e.args.len # 1 THEN T.FailS("PACKED expects one pointer", e.line, e.col); RETURN END;
+				CheckRec(c, e.args.Get(0)(A.Expr), inOld, bound);
+				RETURN
+			END;
 			IF (name # NIL) & ((name^ = "Reach") OR (name^ = "ListLen")) & ~c.spec.Has(name^) THEN
 				IF (e.args.len # 3) OR ~(e.args.Get(2) IS A.Ident) THEN
 					b := ObvStr.NewBuilder(); b.AddStr(name); b.Add(" expects (x, y, field): two pointers and a pointer field name");

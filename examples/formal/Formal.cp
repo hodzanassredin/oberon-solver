@@ -74,7 +74,8 @@ MODULE Formal;
 
 	(** Инварианты записей (pack/unpack): окно, в котором инвариант типа переменной x может не держаться.
 		Unpack и парный Pack — в одной последовательности операторов (как expose-блок Spec#); Pack доказывает
-		инвариант. Аргумент — имя переменной-записи с инвариантом <T>Inv. Во время выполнения ничего не делают. *)
+		инвариант. Аргумент — имя переменной-записи с инвариантом <T>Inv или p^ — объект с инвариантом
+		Formal.PackedObjectInv (Pack без Unpack — первая упаковка нового объекта). Во время выполнения ничего не делают. *)
 
 	PROCEDURE Unpack* (VAR x: ANYREC);
 	END Unpack;
@@ -110,6 +111,14 @@ MODULE Formal;
 	BEGIN
 		RETURN p # q
 	END Disjoint;
+
+	PROCEDURE Packed* (p: ANYPTR): BOOLEAN;
+	(** Объект p^ хотя бы раз упакован (Formal.Pack(p^)) для типа с инвариантом Formal.PackedObjectInv: вне окна
+		Unpack(p^) .. Pack(p^) его инвариант верен. Флаг призрачный и монотонный (TASK.md 16, formal-module.md
+		раздел 13). Во время выполнения — TRUE. *)
+	BEGIN
+		RETURN TRUE
+	END Packed;
 
 	PROCEDURE AnyInt* (): INTEGER;
 	(** Любое целое: в контракте — переменная под квантором всеобщности (над всем предложением).
@@ -228,6 +237,13 @@ MODULE Formal;
 		держится для каждого размещённого объекта указательного типа T на входе и выходе каждой процедуры (TCB.md).
 		Из модуля удаляется (сама не вызывается). *)
 	END ObjectInv;
+
+	PROCEDURE PackedObjectInv*;
+	(** Инвариант объекта по методике pack/unpack: PROCEDURE Name (self: T): BOOLEAN с PackedObjectInv в ведущем
+		блоке; держится для каждого упакованного объекта (Formal.Packed) вне окна Formal.Unpack(p^) .. Formal.Pack(p^);
+		запись в поле, которое он читает, — только в открытый (распакованный или ни разу не упакованный) объект.
+		Читает только поля self, адрес self и Formal.Packed (положительно). formal-module.md, раздел 13. *)
+	END PackedObjectInv;
 
 	PROCEDURE Reach* (IN field: ARRAY OF CHAR);
 	(** PROCEDURE Name (x, y: P): BOOLEAN с Reach("f") в ведущем блоке: вызов Name(x, y) в контракте — встроенный
