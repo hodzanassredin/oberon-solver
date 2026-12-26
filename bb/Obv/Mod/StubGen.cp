@@ -14,7 +14,7 @@ MODULE ObvStubGen;
 	он сам сгенерирован (содержит "cp_stubgen.py"). Сообщения (как stderr Python) — в RESULT.
 	Контракты из исходника — ADR 0012 п. 58 (ниже, «контракты из исходника»): тогда вывод расходится с cp_stubgen.py. *)
 
-	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun, ObvO7Parse, ObvErrors, A := ObvAst, F := ObvFormal;
+	IMPORT DevCommanders, TextModels, ObvStr, ObvBuf, ObvJsonIo, ObvRun, ObvO7Parse, ObvErrors, A := ObvAst, F := ObvFormal, ObvModInv;
 
 	CONST marker = "cp_stubgen.py";
 
@@ -22,6 +22,10 @@ MODULE ObvStubGen;
 		Str = ObvStr.Str;
 		Toks = POINTER TO RECORD a: POINTER TO ARRAY OF Str; n: INTEGER END;
 		P = POINTER TO RECORD t: Toks; i: INTEGER END;
+		GOracle = POINTER TO RECORD (ObvModInv.Oracle)	(* InferredInvariants *)
+			m: A.Module;
+			procs: A.List	(* of A.ProcDecl: все процедуры модуля, вложенные тоже *)
+		END;
 
 	VAR
 		bad: BOOLEAN;	(* исключение Python (IndexError, AssertionError): модуль пропускается *)
@@ -1030,6 +1034,128 @@ MODULE ObvStubGen;
 		END
 	END GhostWanted;
 
+	(* --- выводимые инварианты модуля для клиентов (ObvModInv; sweep_2026-12-26.md, раздел 7) ------------------- *)
+
+	PROCEDURE (o: GOracle) TypeKind (t: A.TypeExpr; depth: INTEGER): INTEGER, NEW;
+		VAR i: INTEGER; td: A.TypeDecl; n: Str;
+	BEGIN
+		IF (t = NIL) OR (depth > 8) THEN RETURN ObvModInv.none END;
+		WITH t: A.PointerType DO RETURN ObvModInv.ptr
+		| t: A.ProcType DO RETURN ObvModInv.proc
+		| t: A.NamedType DO
+			n := t.name;
+			IF Is(n, "INTEGER") OR Is(n, "LONGINT") OR Is(n, "SHORTINT") OR Is(n, "BYTE") THEN RETURN ObvModInv.int END;
+			FOR i := 0 TO o.m.types.len - 1 DO
+				td := o.m.types.Get(i)(A.TypeDecl);
+				IF td.name^ = n^ THEN RETURN o.TypeKind(td.type, depth + 1) END
+			END
+		ELSE
+		END;
+		RETURN ObvModInv.none
+	END TypeKind;
+
+	PROCEDURE (o: GOracle) Kind* (name: Str): INTEGER;
+		VAR i: INTEGER; vd: A.VarDecl;
+	BEGIN
+		FOR i := 0 TO o.m.vars.len - 1 DO
+			vd := o.m.vars.Get(i)(A.VarDecl); IF vd.name^ = name^ THEN RETURN o.TypeKind(vd.type, 0) END
+		END;
+		RETURN ObvModInv.none
+	END Kind;
+
+	PROCEDURE (o: GOracle) IsVar (n: Str): BOOLEAN, NEW;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO o.m.vars.len - 1 DO IF o.m.vars.Get(i)(A.VarDecl).name^ = n^ THEN RETURN TRUE END END;
+		RETURN FALSE
+	END IsVar;
+
+	PROCEDURE (o: GOracle) ProcOf (e: A.Expr): A.ProcDecl, NEW;
+	(* единственная процедура модуля с этим именем (не переменная); иначе NIL *)
+		VAR i: INTEGER; r, pd: A.ProcDecl;
+	BEGIN
+		IF ~(e IS A.Ident) OR o.IsVar(e(A.Ident).name) THEN RETURN NIL END;
+		r := NIL;
+		FOR i := 0 TO o.procs.len - 1 DO
+			pd := o.procs.Get(i)(A.ProcDecl);
+			IF pd.name^ = e(A.Ident).name^ THEN IF r # NIL THEN RETURN NIL END; r := pd END
+		END;
+		RETURN r
+	END ProcOf;
+
+	PROCEDURE (o: GOracle) ByRef* (callee: A.Expr; i: INTEGER): BOOLEAN;
+		VAR pd: A.ProcDecl; prm: A.Param;
+	BEGIN
+		pd := o.ProcOf(callee);
+		IF (pd = NIL) OR (pd.method # NIL) OR (i >= pd.params.len) THEN RETURN TRUE END;
+		prm := pd.params.Get(i)(A.Param);
+		RETURN prm.byVar & ~prm.inMode
+	END ByRef;
+
+	PROCEDURE (o: GOracle) ProcConst* (e: A.Expr): BOOLEAN;
+	BEGIN
+		RETURN o.ProcOf(e) # NIL
+	END ProcConst;
+
+	PROCEDURE (o: GOracle) ConstInt* (e: A.Expr; OUT val: LONGINT): BOOLEAN;
+		VAR i: INTEGER; cd: A.ConstDecl;
+	BEGIN
+		val := 0;
+		IF e IS A.IntLit THEN val := e(A.IntLit).value; RETURN TRUE
+		ELSIF (e IS A.UnOp) & (e(A.UnOp).op^ = "-") & ~(e(A.UnOp).operand IS A.UnOp) & o.ConstInt(e(A.UnOp).operand, val) THEN
+			val := -val; RETURN TRUE
+		ELSIF (e IS A.Ident) & ~o.IsVar(e(A.Ident).name) THEN
+			FOR i := 0 TO o.m.consts.len - 1 DO
+				cd := o.m.consts.Get(i)(A.ConstDecl);
+				IF (cd.name^ = e(A.Ident).name^) & (cd.expr IS A.IntLit) THEN val := cd.expr(A.IntLit).value; RETURN TRUE END
+			END
+		END;
+		RETURN FALSE
+	END ConstInt;
+
+	PROCEDURE CollectBodies (l: A.List; up: A.Names; bodies, procs: A.List);
+	(* процедуры l и вложенные; затенение — параметры, локальные, константы, типы и вложенные процедуры объемлющих *)
+		VAR i, j: INTEGER; pd: A.ProcDecl; sh: A.Names; bd: ObvModInv.Body;
+	BEGIN
+		IF l = NIL THEN RETURN END;
+		FOR i := 0 TO l.len - 1 DO
+			pd := l.Get(i)(A.ProcDecl); procs.Add(pd);
+			sh := A.NewNames(); FOR j := 0 TO up.len - 1 DO sh.Add(up.Get(j)) END;
+			FOR j := 0 TO pd.params.len - 1 DO sh.Add(pd.params.Get(j)(A.Param).name) END;
+			IF pd.vars # NIL THEN FOR j := 0 TO pd.vars.len - 1 DO sh.Add(pd.vars.Get(j)(A.VarDecl).name) END END;
+			IF pd.consts # NIL THEN FOR j := 0 TO pd.consts.len - 1 DO sh.Add(pd.consts.Get(j)(A.ConstDecl).name) END END;
+			IF pd.nested # NIL THEN FOR j := 0 TO pd.nested.len - 1 DO sh.Add(pd.nested.Get(j)(A.ProcDecl).name) END END;
+			IF pd.body # NIL THEN NEW(bd); bd.stmts := pd.body; bd.shadow := sh; bodies.Add(bd) END;
+			CollectBodies(pd.nested, sh, bodies, procs)
+		END
+	END CollectBodies;
+
+	PROCEDURE InferredInvariants (IN text: ARRAY OF CHAR; n: INTEGER; o: ObvStr.Builder);
+	(* переменные x- (экспорт только для чтения) с выводимым инвариантом — (*@ exported invariant: P *): клиент
+		предполагает P при чтении (formal-module.md, раздел 18). P следует из текста модуля (каждая запись сохраняет P,
+		начальный отрезок тела без вызовов), а не из его проверки, — без exported trusted *)
+		VAR m: A.Module; err: ObvErrors.Error; saved: BOOLEAN; cands: A.Names; i: INTEGER; vd: A.VarDecl; g: GOracle;
+			bodies, invs: A.List; inv: ObvModInv.Inv; bd: ObvModInv.Body;
+	BEGIN
+		saved := ObvO7Parse.cpDialect; ObvO7Parse.cpDialect := TRUE;
+		ObvO7Parse.ParseModule(ObvStr.Sub(text, 0, n), m, err);
+		ObvO7Parse.cpDialect := saved;
+		IF (err # NIL) OR (m = NIL) OR (m.vars = NIL) THEN RETURN END;
+		cands := A.NewNames();
+		FOR i := 0 TO m.vars.len - 1 DO
+			vd := m.vars.Get(i)(A.VarDecl); IF vd.exported & ~vd.writable THEN cands.Add(vd.name) END
+		END;
+		IF cands.len = 0 THEN RETURN END;
+		NEW(g); g.m := m; g.procs := A.NewList(); bodies := A.NewList();
+		CollectBodies(m.procs, A.NewNames(), bodies, g.procs);
+		IF m.close # NIL THEN NEW(bd); bd.stmts := m.close; bd.shadow := NIL; bodies.Add(bd) END;
+		invs := ObvModInv.Infer(cands, m.body, bodies, g);
+		FOR i := 0 TO invs.len - 1 DO
+			inv := invs.Get(i)(ObvModInv.Inv);
+			o.Add("  (*@ exported invariant: "); o.AddStr(ObvModInv.Text(inv)); Line(o, " *)")
+		END
+	END InferredInvariants;
+
 	PROCEDURE Gen (IN text: ARRAY OF CHAR; n: INTEGER; rel: Str; OUT name: Str; OUT res: Str; deps: Toks);
 	(* gen(path): текст заглушки в res, импорты (настоящие имена) в deps; bad — модуль пропускается *)
 		VAR p: P; s, x, pname, tname: Str; foreign, fwd, method, exported, code, nobody, abstract, emptyAttr, openM: BOOLEAN;
@@ -1234,6 +1360,7 @@ MODULE ObvStubGen;
 		END;
 		IF cb.len > 0 THEN o.AddStr(ObvStr.Sub(cb.Done()^, 1, cb.len - 1)); o.Char(0AX) END;
 		OwnershipPolicy(o);
+		InferredInvariants(text, n, o);
 		FOR i := 0 TO ghostAnn.n - 1 DO Line(o, ghostAnn.a[i]^) END;
 		FOR i := 0 TO mkinds.n - 1 DO Line(o, mkinds.a[i]^) END;
 		IF consts.n > 0 THEN Line(o, "  CONST"); FOR i := 0 TO consts.n - 1 DO o.Add("    "); o.AddStr(consts.a[i]); o.Char(0AX) END END;

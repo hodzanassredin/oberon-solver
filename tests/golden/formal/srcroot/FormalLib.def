@@ -1,5 +1,6 @@
 DEFINITION FormalLib;
   (* сгенерировано scripts/cp_stubgen.py из active_bb FormalLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (misses >= 0) & (misses <= 0) *)
   CONST
     max = 100;
   TYPE

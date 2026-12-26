@@ -1,0 +1,9 @@
+(* Annotation layer for active_bb System/Mod/Files.cp (source not edited; formal-module.md, sections 18-19;
+   docs/findings/sweep_2026-12-26.md, section 7). Files.dir is set by a setter, not by the module body: the inference
+   of ObvModInv does not apply (the default is NIL). Trusted: the platform module HostFiles (Lin/Win/Fbsd/Nbsd
+   Mod/Files.cp) calls Files.SetDir from its BEGIN, and the startup loads it before any client of Files.dir runs.
+   SetDir keeps the invariant: ASSERT(d # NIL, 20) is its precondition, stdDir is set only from d. *)
+(*@ trusted global invariant: dir # NIL *)
+(*@ trusted reason: set by the platform module HostFiles, whose BEGIN calls Files.SetDir; the startup loads it before any client of Files.dir runs *)
+(*@ trusted global invariant: stdDir # NIL *)
+(*@ trusted reason: set together with dir by the first Files.SetDir (HostFiles BEGIN) and never reset *)

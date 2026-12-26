@@ -1,5 +1,6 @@
 DEFINITION DmLibBad;
   (* сгенерировано scripts/cp_stubgen.py из active_bb DmLibBad.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  (*@ exported invariant: (other >= 0) & (other <= 2) *)
   VAR
     count, other: INTEGER;
   PROCEDURE Inc ;

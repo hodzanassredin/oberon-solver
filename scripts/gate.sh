@@ -157,6 +157,10 @@ cmp -s "$G/cp/InitOnce.safety.txt" "$T/cp/InitOnce.safety.txt" || bad "cp: infer
 "$OBV" verify tests/cp_modinv/ModInv.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ModInv.safety.txt"
 cmp -s "$G/cp/ModInv.safety.txt" "$T/cp/ModInv.safety.txt" || bad "cp: inferred module invariants (tests/cp_modinv) differ"
+# выводимый инвариант переменной x- в заглушке (ObvStubGen.InferredInvariants, раздел 7): клиент предполагает его
+"$OBV" verify tests/cp_modinv/src/InvUse.cp --src-root tests/cp_modinv/src --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/InvUse.safety.txt"
+cmp -s "$G/cp/InvUse.safety.txt" "$T/cp/InvUse.safety.txt" || bad "cp: inferred invariant of x- through the stub (tests/cp_modinv/src) differs"
 # глобал на месте VAR-параметра, обращение вызываемой только через обратный вызов (ObvVc.ParamCbSafe)
 "$OBV" verify tests/cp_varglobal/VarGlob.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/VarGlob.safety.txt"

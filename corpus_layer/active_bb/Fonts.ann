@@ -1,0 +1,5 @@
+(* Annotation layer for active_bb System/Mod/Fonts.cp (source not edited; formal-module.md, sections 18-19;
+   docs/findings/sweep_2026-12-26.md, section 7). Fonts.dir is set by a setter (default NIL), not inferred. Trusted: the
+   platform module HostFonts (Lin/Win Mod/Fonts.cp) calls Fonts.SetDir from its BEGIN; SetDir has ASSERT(d # NIL, 20). *)
+(*@ trusted global invariant: dir # NIL *)
+(*@ trusted reason: set by the platform module HostFonts, whose BEGIN calls Fonts.SetDir; the startup loads it before any client of Fonts.dir runs *)

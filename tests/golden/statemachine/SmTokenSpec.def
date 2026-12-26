@@ -12,6 +12,8 @@ DEFINITION SmTokenSpec;
   (*@ machine-step: RecvB | (netAB > 0) | hasB := 1; netAB := (netAB - 1) *)
   (*@ machine-step: SendB | (hasB = 1) | hasB := 0; netBA := (netBA + 1) *)
   (*@ machine-step: RecvA | (netBA > 0) | hasA := 1; netBA := (netBA - 1) *)
+  (*@ exported invariant: (hasA >= 0) & (hasA <= 1) *)
+  (*@ exported invariant: (hasB >= 0) & (hasB <= 1) *)
   VAR
     hasA, hasB, netAB, netBA: INTEGER;
   PROCEDURE SendA ;

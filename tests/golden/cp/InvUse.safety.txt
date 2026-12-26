@@ -1,0 +1,3 @@
+  LogTicks
+    FAIL    tests/cp_modinv/src/InvUse.cp:10:48  NIL dereference
+Total: 2 proved, 1 failed, 0 unknown
