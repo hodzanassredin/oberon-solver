@@ -1,0 +1,67 @@
+{
+ "file": "tests/statemachine/SmTlaLocal.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 17,
+   "col": 9,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 17,
+   "col": 18,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 17,
+   "col": 35,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Move",
+   "status": "proved",
+   "line": 13,
+   "col": 2,
+   "label": "global invariant #1 (exit of Move)"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 24,
+   "col": 32,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 24,
+   "col": 24,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Fill",
+   "status": "proved",
+   "line": 20,
+   "col": 2,
+   "label": "global invariant #1 (exit of Fill)"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 1,
+   "col": 1,
+   "label": "global invariant #1 (module body)"
+  }
+ ],
+ "errors": []
+}
+0

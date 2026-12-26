@@ -3,8 +3,11 @@ MODULE RaftCluster;
 	журнал до L записей. Шаги — атомарные: тайм-аут (кандидат следующего срока), голос (RequestVote с ответом:
 	проверка срока, одного голоса в сроке и свежести журнала), победа (голос ещё одного узла — большинство из трёх),
 	запрос клиента (запись лидера), репликация (AppendEntries лидера: последователь принимает журнал лидера целиком
-	и поднимает commit), отказ письму лидера того же срока (StepDown: узел — последователь; код узла RaftRole.HandleAppend
-	уточняет Replicate/StepDown через Formal.RefinesModule против заглушки этой модели, 16.4), фиксация (лидер фиксирует запись своего срока, которая есть ещё у одного узла).
+	и поднимает commit), отказ письму лидера того же срока (StepDown: узел — последователь), фиксация (лидер фиксирует
+	запись своего срока, которая есть ещё у одного узла). Шаги под поведение кода узла (RaftRole уточняет эту модель
+	всеми операциями и init через Formal.RefinesModule против её заглушки, 16.4): PreVote (уход в PreVote — последователь
+	без смены срока), Observe (письмо большего срока без журнала), WinNoop (победа и пустая запись своего срока),
+	ReplicateMatch (журнал узла уже содержит журнал лидера и длиннее: хвост остаётся).
 	Призрачные переменные — история: vf (голос узла в сроке), ld (лидер срока), tlog/tlast (журнал лидера срока),
 	cm/ack (наибольшая фиксация лидера срока и узел, подтвердивший её), cw (срок фиксации, от которой commit узла).
 	Formal.SystemInv — индуктивный инвариант: Election Safety, Log Matching (через историю журналов) и Leader
@@ -75,6 +78,38 @@ MODULE RaftCluster;
 		END;
 		role[f] := follower
 	END StepDown;
+
+	PROCEDURE PreVote* (i: INTEGER);	(* узел i начинает PreVote: без смены срока — последователь (код: preCandidate) *)
+	BEGIN
+		IF F.check THEN F.Step; F.Requires((0 <= i) & (i < N) & (role[i] # leader)) END;
+		role[i] := follower
+	END PreVote;
+
+	PROCEDURE Observe* (i, t: INTEGER);	(* письмо большего срока t (без журнала): i — последователь срока t *)
+	BEGIN
+		IF F.check THEN F.Step; F.Requires((0 <= i) & (i < N) & (term[i] < t) & (t <= MT)) END;
+		term[i] := t; role[i] := follower
+	END Observe;
+
+	PROCEDURE WinNoop* (j, v: INTEGER);	(* Win и пустая запись своего срока (BecomeLeader кода) *)
+	BEGIN
+		IF F.check THEN F.Step;
+			F.Requires((0 <= j) & (j < N) & (0 <= v) & (v < N) & (v # j) & (role[j] = candidate) & (vf[v * T1 + term[j]] = j) & (last[j] < L))
+		END;
+		role[j] := leader; ld[term[j]] := j;
+		tlog[term[j] * L1 + 1] := lg[j * L1 + 1]; tlog[term[j] * L1 + 2] := lg[j * L1 + 2];
+		last[j] := last[j] + 1; lg[j * L1 + last[j]] := term[j]; tlog[term[j] * L1 + last[j]] := term[j]; tlast[term[j]] := last[j]
+	END WinNoop;
+
+	PROCEDURE ReplicateMatch* (l, f: INTEGER);	(* AppendEntries лидера l узлу f, журнал которого уже содержит журнал лидера (хвост f длиннее и остаётся) *)
+	BEGIN
+		IF F.check THEN F.Step;
+			F.Requires((0 <= l) & (l < N) & (0 <= f) & (f < N) & (l # f) & (role[l] = leader) & (term[f] <= term[l]) & (last[f] >= last[l])
+				& ((1 > last[l]) OR (lg[f * L1 + 1] = lg[l * L1 + 1])) & ((2 > last[l]) OR (lg[f * L1 + 2] = lg[l * L1 + 2])))
+		END;
+		term[f] := term[l]; role[f] := follower;
+		IF commit[l] > commit[f] THEN commit[f] := commit[l]; cw[f] := cw[l] END
+	END ReplicateMatch;
 
 	PROCEDURE Commit* (l, k, f: INTEGER);	(* лидер l фиксирует запись k своего срока, она есть и у f *)
 	BEGIN

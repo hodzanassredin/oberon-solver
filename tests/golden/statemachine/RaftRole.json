@@ -8,1892 +8,3208 @@
   {
    "proc": "SetTerm",
    "status": "proved",
-   "line": 43,
+   "line": 50,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "SetTerm",
    "status": "proved",
-   "line": 43,
+   "line": 50,
    "col": 20,
    "label": "NIL dereference"
   },
   {
    "proc": "SetTerm",
    "status": "proved",
-   "line": 42,
+   "line": 46,
    "col": 19,
    "label": "postcondition #1"
   },
   {
-   "proc": "BecomeFollower",
+   "proc": "SetTerm",
    "status": "proved",
    "line": 49,
+   "col": 104,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "BecomeFollower",
+   "status": "proved",
+   "line": 60,
    "col": 13,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 49,
+   "line": 60,
    "col": 26,
    "label": "precondition #1 of SetTerm"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 5,
    "label": "machine: edge Role (role)"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 5,
    "label": "machine: edge Role (role)"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 24,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 24,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 43,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 50,
+   "line": 61,
    "col": 43,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 48,
-   "col": 23,
+   "line": 56,
+   "col": 44,
    "label": "postcondition #1"
   },
   {
    "proc": "BecomeFollower",
    "status": "proved",
-   "line": 48,
-   "col": 23,
+   "line": 59,
+   "col": 174,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "BecomeFollower",
+   "status": "proved",
+   "line": 56,
+   "col": 44,
    "label": "postcondition #1"
   },
   {
+   "proc": "BecomeFollower",
+   "status": "proved",
+   "line": 59,
+   "col": 174,
+   "label": "postcondition #2"
+  },
+  {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 5,
    "label": "machine: edge Role (role)"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 35,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 22,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 58,
+   "line": 74,
    "col": 42,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 39,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 17,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 26,
    "label": "array bounds"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 59,
+   "line": 75,
    "col": 17,
    "label": "NIL dereference"
   },
   {
    "proc": "BecomeLeader",
    "status": "proved",
-   "line": 57,
-   "col": 148,
+   "line": 70,
+   "col": 212,
    "label": "postcondition #1"
+  },
+  {
+   "proc": "BecomeLeader",
+   "status": "proved",
+   "line": 73,
+   "col": 444,
+   "label": "postcondition #2"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 68,
+   "line": 90,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 68,
+   "line": 90,
    "col": 3,
    "label": "precondition #1 of SetTerm"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 68,
+   "line": 90,
    "col": 40,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 68,
+   "line": 90,
    "col": 29,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 91,
+   "col": 7,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 91,
+   "col": 24,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 91,
+   "col": 60,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 91,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 91,
+   "col": 48,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 91,
+   "col": 47,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 91,
+   "col": 42,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 5,
    "label": "machine: edge Role (role)"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 5,
+   "label": "machine: edge Role (role)"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 69,
+   "line": 92,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 92,
    "col": 44,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 70,
+   "line": 92,
+   "col": 44,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 93,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 71,
+   "line": 93,
+   "col": 3,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 94,
    "col": 6,
    "label": "NIL dereference"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 71,
+   "line": 94,
    "col": 22,
    "label": "precondition #1 of BecomeLeader"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 71,
+   "line": 94,
    "col": 22,
    "label": "precondition #2 of BecomeLeader"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 67,
-   "col": 157,
+   "line": 94,
+   "col": 6,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 94,
+   "col": 22,
+   "label": "precondition #1 of BecomeLeader"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 94,
+   "col": 22,
+   "label": "precondition #2 of BecomeLeader"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 86,
+   "col": 354,
    "label": "postcondition #1"
   },
   {
    "proc": "Campaign",
    "status": "proved",
-   "line": 67,
-   "col": 157,
+   "line": 89,
+   "col": 810,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 86,
+   "col": 354,
    "label": "postcondition #1"
   },
   {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 89,
+   "col": 810,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 86,
+   "col": 354,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 89,
+   "col": 810,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 86,
+   "col": 354,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Campaign",
+   "status": "proved",
+   "line": 89,
+   "col": 810,
+   "label": "postcondition #2"
+  },
+  {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 5,
    "label": "machine: edge Role (role)"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 28,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 80,
+   "line": 110,
    "col": 47,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 81,
+   "line": 111,
    "col": 6,
    "label": "NIL dereference"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 81,
+   "line": 111,
    "col": 22,
    "label": "precondition #1 of Campaign"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 81,
+   "line": 111,
    "col": 22,
    "label": "precondition #2 of Campaign"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 79,
-   "col": 187,
+   "line": 106,
+   "col": 580,
    "label": "postcondition #1"
   },
   {
    "proc": "StartPreVote",
    "status": "proved",
-   "line": 79,
-   "col": 187,
+   "line": 109,
+   "col": 810,
+   "label": "postcondition #2"
+  },
+  {
+   "proc": "StartPreVote",
+   "status": "proved",
+   "line": 106,
+   "col": 580,
    "label": "postcondition #1"
   },
   {
+   "proc": "StartPreVote",
+   "status": "proved",
+   "line": 109,
+   "col": 810,
+   "label": "postcondition #2"
+  },
+  {
    "proc": "Tick",
    "status": "proved",
-   "line": 94,
+   "line": 131,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 94,
+   "line": 131,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 95,
+   "line": 132,
    "col": 6,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 96,
+   "line": 133,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 96,
+   "line": 133,
    "col": 28,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 97,
+   "line": 134,
    "col": 9,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 97,
+   "line": 134,
    "col": 23,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 98,
+   "line": 135,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 98,
+   "line": 135,
    "col": 23,
    "label": "precondition #1 of StartPreVote"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 98,
+   "line": 135,
    "col": 23,
    "label": "precondition #2 of StartPreVote"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 98,
+   "line": 135,
    "col": 45,
    "label": "precondition #1 of Campaign"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 98,
+   "line": 135,
    "col": 45,
    "label": "precondition #2 of Campaign"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 92,
-   "col": 169,
+   "line": 125,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 92,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Tick"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 125,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 92,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Tick"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 125,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 92,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Tick"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 125,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "Tick",
    "status": "proved",
-   "line": 92,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Tick"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 125,
+   "col": 265,
    "label": "postcondition #1"
+  },
+  {
+   "proc": "Tick",
+   "status": "proved",
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Tick"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 114,
+   "line": 158,
    "col": 9,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 114,
+   "line": 158,
    "col": 19,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 114,
+   "line": 158,
    "col": 18,
    "label": "array bounds"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 115,
+   "line": 159,
    "col": 60,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 116,
+   "line": 160,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 116,
+   "line": 160,
    "col": 35,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 117,
+   "line": 161,
    "col": 14,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 117,
+   "line": 162,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 162,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 163,
+   "col": 8,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 163,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 163,
+   "col": 43,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 163,
    "col": 49,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 117,
-   "col": 66,
+   "line": 163,
+   "col": 48,
+   "label": "array bounds"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 163,
+   "col": 43,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 112,
-   "col": 169,
+   "line": 151,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleVote",
    "status": "proved",
-   "line": 112,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step HandleVote"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 151,
+   "col": 265,
    "label": "postcondition #1"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step HandleVote"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 151,
+   "col": 265,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "HandleVote",
+   "status": "proved",
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step HandleVote"
   },
   {
    "proc": "StepHigher",
    "status": "proved",
-   "line": 130,
+   "line": 184,
    "col": 18,
    "label": "precondition #1 of BecomeFollower"
   },
   {
    "proc": "StepHigher",
    "status": "proved",
-   "line": 130,
+   "line": 184,
    "col": 54,
    "label": "precondition #1 of BecomeFollower"
   },
   {
    "proc": "StepHigher",
    "status": "proved",
-   "line": 128,
-   "col": 169,
+   "line": 178,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "StepHigher",
    "status": "proved",
-   "line": 128,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step StepHigher"
+  },
+  {
+   "proc": "StepHigher",
+   "status": "proved",
+   "line": 178,
+   "col": 265,
    "label": "postcondition #1"
+  },
+  {
+   "proc": "StepHigher",
+   "status": "proved",
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step StepHigher"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 144,
+   "line": 207,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 144,
+   "line": 207,
    "col": 38,
    "label": "NIL dereference"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 145,
+   "line": 208,
    "col": 8,
    "label": "NIL dereference"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 145,
+   "line": 208,
    "col": 8,
    "label": "NIL dereference"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 146,
+   "line": 209,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 146,
+   "line": 209,
    "col": 19,
    "label": "NIL dereference"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 146,
+   "line": 209,
    "col": 31,
    "label": "precondition #1 of BecomeLeader"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 146,
+   "line": 209,
    "col": 31,
    "label": "precondition #2 of BecomeLeader"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 142,
-   "col": 169,
+   "line": 199,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 142,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step VoteResp"
+  },
+  {
+   "proc": "VoteResp",
+   "status": "proved",
+   "line": 199,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "VoteResp",
    "status": "proved",
-   "line": 142,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step VoteResp"
+  },
+  {
+   "proc": "VoteResp",
+   "status": "proved",
+   "line": 199,
+   "col": 265,
    "label": "postcondition #1"
+  },
+  {
+   "proc": "VoteResp",
+   "status": "proved",
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step VoteResp"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 157,
+   "line": 231,
+   "col": 5,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 225,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 232,
+   "col": 5,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 233,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 233,
+   "col": 13,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 233,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 231,
+   "col": 5,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 232,
+   "col": 5,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 235,
    "col": 3,
    "label": "NIL dereference"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 158,
+   "line": 236,
    "col": 6,
    "label": "NIL dereference"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 158,
+   "line": 236,
    "col": 28,
    "label": "NIL dereference"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 153,
+   "line": 217,
    "col": 10,
    "label": "postcondition #1"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 156,
-   "col": 104,
+   "line": 219,
+   "col": 71,
    "label": "postcondition #2"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 153,
+   "line": 223,
+   "col": 374,
+   "label": "postcondition #3"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 217,
    "col": 10,
    "label": "postcondition #1"
   },
   {
    "proc": "Truncate",
    "status": "proved",
-   "line": 156,
-   "col": 104,
+   "line": 219,
+   "col": 71,
    "label": "postcondition #2"
+  },
+  {
+   "proc": "Truncate",
+   "status": "proved",
+   "line": 223,
+   "col": 374,
+   "label": "postcondition #3"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 185,
+   "line": 266,
    "col": 13,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 7,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 33,
    "label": "machine: edge Role (role)"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 186,
+   "line": 267,
    "col": 31,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 187,
+   "line": 268,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 187,
+   "line": 268,
    "col": 4,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 187,
+   "line": 268,
    "col": 23,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 187,
+   "line": 268,
    "col": 23,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 188,
+   "line": 269,
    "col": 16,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 188,
+   "line": 269,
    "col": 28,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 188,
+   "line": 269,
    "col": 37,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 189,
+   "line": 270,
    "col": 22,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant entry"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant entry"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 204,
+   "line": 290,
    "col": 14,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 10,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 19,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 36,
    "label": "precondition #1 of Truncate"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 61,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 61,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 71,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 80,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 71,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 34,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 188,
+   "line": 269,
    "col": 16,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 188,
+   "line": 269,
    "col": 28,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 188,
+   "line": 269,
    "col": 37,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 189,
+   "line": 270,
    "col": 22,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant entry"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant entry"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant non-negative"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 204,
+   "line": 290,
    "col": 14,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 10,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 19,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 36,
    "label": "precondition #1 of Truncate"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 61,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 61,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 71,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 80,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 205,
+   "line": 291,
    "col": 71,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 15,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 34,
    "label": "array bounds"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 206,
+   "line": 292,
    "col": 25,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 193,
+   "line": 274,
    "col": 7,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 201,
+   "line": 287,
    "col": 8,
    "label": "loop invariant preservation"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 202,
+   "line": 288,
    "col": 7,
    "label": "loop variant decreases"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 12,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 212,
+   "line": 298,
    "col": 27,
    "label": "NIL dereference"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 174,
-   "col": 169,
+   "line": 254,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "HandleAppend",
    "status": "proved",
-   "line": 238,
+   "line": 328,
    "col": 1,
    "label": "machine: refines step HandleAppend"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 228,
+   "line": 317,
    "col": 16,
    "label": "NIL dereference"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 228,
+   "line": 317,
    "col": 32,
    "label": "NIL dereference"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 226,
-   "col": 169,
+   "line": 315,
+   "col": 265,
    "label": "postcondition #1"
   },
   {
    "proc": "Advance",
    "status": "proved",
-   "line": 226,
-   "col": 169,
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Advance"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 315,
+   "col": 265,
    "label": "postcondition #1"
+  },
+  {
+   "proc": "Advance",
+   "status": "proved",
+   "line": 328,
+   "col": 1,
+   "label": "machine: refines step Advance"
   },
   {
    "proc": "HandleAppend_premise",
    "status": "proved",
-   "line": 161,
+   "line": 239,
    "col": 2,
    "label": "machine: refines premise of HandleAppend"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 343,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 343,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 343,
+   "col": 36,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 343,
+   "col": 56,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 343,
+   "col": 80,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 40,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 60,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 123,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 344,
+   "col": 123,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 345,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 346,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 346,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 346,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 346,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 346,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 347,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 347,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 347,
+   "col": 36,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 347,
+   "col": 56,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 347,
+   "col": 80,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 40,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 60,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 123,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 348,
+   "col": 123,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 349,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 350,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 350,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 350,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 350,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 350,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 351,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 351,
+   "col": 19,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 351,
+   "col": 36,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 351,
+   "col": 56,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 351,
+   "col": 80,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 21,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 40,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 60,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 123,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 352,
+   "col": 123,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 46,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 353,
+   "col": 67,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 354,
+   "col": 4,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 354,
+   "col": 22,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 354,
+   "col": 38,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 354,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 354,
+   "col": 79,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 329,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 329,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 329,
+   "col": 91,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 330,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 330,
+   "col": 64,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 330,
+   "col": 103,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 331,
+   "col": 25,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 331,
+   "col": 58,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 331,
+   "col": 91,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 332,
+   "col": 27,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 332,
+   "col": 64,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 332,
+   "col": 101,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 333,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 333,
+   "col": 59,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 333,
+   "col": 95,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 334,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 334,
+   "col": 59,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 334,
+   "col": 95,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 335,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 335,
+   "col": 59,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 335,
+   "col": 95,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 336,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 336,
+   "col": 55,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 336,
+   "col": 87,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 336,
+   "col": 119,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 337,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 337,
+   "col": 55,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 337,
+   "col": 87,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 337,
+   "col": 119,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 338,
+   "col": 23,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 338,
+   "col": 55,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 338,
+   "col": 88,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 338,
+   "col": 121,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "module body",
+   "status": "proved",
+   "line": 328,
+   "col": 3,
+   "label": "machine: refines init"
   }
  ],
  "errors": []

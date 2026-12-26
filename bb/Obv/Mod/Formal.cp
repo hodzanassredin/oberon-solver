@@ -4202,7 +4202,6 @@ MODULE ObvFormal;
 		FOR i := 0 TO stName.len - 1 DO IF stPar.Get(i)(A.Names).len = 0 THEN base := Or(base, StepConj(i, args), line, col) END END;
 		IF err # NIL THEN RETURN END;
 		FOR k := 0 TO rsProc.len - 1 DO
-			IF FindProc(m, rsProc.Get(k)) = NIL THEN RETURN END;
 			i := stName.Index(rsStep.Get(k)^);
 			IF i < 0 THEN FailN("Formal.RefinesStep: no step ", rsStep.Get(k), " in the abstract machine", line, col); RETURN END;
 			IF stPar.Get(i)(A.Names).len # rsArgs.Get(k)(A.List).len - 1 THEN FailN("Formal.RefinesStep: wrong number of arguments of the step ", rsStep.Get(k), "", line, col); RETURN END
@@ -4446,7 +4445,12 @@ MODULE ObvFormal;
 			END
 		END;
 		IF refInit # NIL THEN InitCheck(m, refInit, initLine, initCol); IF err # NIL THEN RETURN END END;
-		IF refMod # NIL THEN RefinesModule(m); IF err # NIL THEN RETURN END END;
+		IF refMod # NIL THEN RefinesModule(m); IF err # NIL THEN RETURN END
+		ELSIF (rsProc.len > 0) OR (riProc.len > 0) OR (rpProc.len > 0) THEN
+			(* RefinesStep/RefinesIf/RefinesPremise — только при абстрактной машине Formal.RefinesModule *)
+			IF rsProc.len > 0 THEN e := rsArgs.Get(0)(A.List).Get(0)(A.Expr) ELSIF riProc.len > 0 THEN e := riE.Get(0)(A.Expr) ELSE e := rpE.Get(0)(A.Expr) END;
+			Fail("Formal.RefinesStep/RefinesIf/RefinesPremise need an abstract machine: Formal.RefinesModule in the module policy", e.line, e.col); RETURN
+		END;
 		IF (liveGoal # NIL) OR (liveMeas # NIL) OR (liveFair # NIL) THEN Live(m); IF err # NIL THEN RETURN END END;
 		IF tellP.len > 0 THEN
 			(* 16.2 + 13.10: письмо линейного типа (Formal.Linear) — передача владения: процедура отправки забирает его (Formal.Give) *)

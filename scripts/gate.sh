@@ -902,11 +902,11 @@ echo "done"
 section "state-machines"
 SM=tests/statemachine
 for f in SmDoor.cp SmDoorBad.cp SmDoor.obn SmToken.cp SmTokenBad.cp SmToken.obn SmQueue.cp SmQueueBad.cp SmQueue.obn SmDialog.cp SmDialogBad.cp SmDialog.obn \
-	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp SmProtocol.cp SmProtocolBad.cp SmLive.cp SmLiveBad.cp; do
+	SmEdge.cp SmEdgeBad.cp SmDualBad.cp SmTell.cp SmTellBad.cp SmProtocol.cp SmProtocolBad.cp SmLive.cp SmLiveBad.cp SmTlaLocal.cp; do
 	"$OBV" verify "$SM/$f" >"$T/sm-$f.json" 2>/dev/null; echo "$?" >>"$T/sm-$f.json"
 	cmp -s "$G/statemachine/$f.json" "$T/sm-$f.json" || bad "state-machines: verify $f differs"
 done
-for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProtocol.cp SmLive.cp; do
+for f in SmDoor.cp SmToken.cp SmQueue.cp SmDialog.cp SmEdge.cp SmTell.cp SmProtocol.cp SmLive.cp SmTlaLocal.cp; do
 	[ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: $f not fully proved"
 done
 smfail() { [ "$(grep -c '"status": "failed"' "$T/sm-$1.json")" = "$2" ] || bad "state-machines: $1: FAIL count != $2"; }
@@ -925,7 +925,8 @@ smlabel SmProtocolBad.cp "ownership: b used after it was moved or given away"
 smlabel SmTellBad.cp "machine: tell Chan: message to Client not accepted"; smlabel SmTellBad.cp "machine: tell Chan: message to Server not accepted"
 for e in "SmNoStep:is not a step (Formal.Step)" "SmInvScope:is not in Formal.SystemState" "SmBadState:no state ajar in the machine" \
 	"SmProtocolNoGive:the message Req carries Buf (Formal.Protocol)" "SmProtocolSyntax:Formal.Protocol: cannot read the protocol of Chan" \
-	"SmTellNoGive:the send procedure must take the message (Formal.Give)"; do
+	"SmTellNoGive:the send procedure must take the message (Formal.Give)" \
+	"SmRefNoModule:need an abstract machine: Formal.RefinesModule in the module policy"; do
 	"$OBV" verify "$SM/${e%%:*}.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 	[ $rc -eq 2 ] && grep -qF "${e#*:}" "$T/sm-err.txt" || bad "state-machines: ${e%%:*}.cp not rejected (rc $rc)"
 done
@@ -960,11 +961,16 @@ done
 # живость (16.5): WF шага Formal.Fair и <>(цель) в модели для TLC
 rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/SmLive.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla SmLive.cp rc"
 for x in tla cfg; do cmp -s "$G/statemachine/SmLive.cp.$x" "$T/sm-tla/SmLive.$x" || bad "state-machines: extract-tla SmLive.cp: SmLive.$x differs"; done
+# скалярная локальная шага (промежуточное значение) и ASSERT шага (обязательство, не в модели) — машина с массивом
+rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/SmTlaLocal.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla SmTlaLocal.cp rc"
+for x in tla cfg; do cmp -s "$G/statemachine/SmTlaLocal.cp.$x" "$T/sm-tla/SmTlaLocal.$x" || bad "state-machines: extract-tla SmTlaLocal.cp: SmTlaLocal.$x differs"; done
 "$OBV" extract-tla "$SM/SmQueue.cp" >/dev/null 2>"$T/sm-err.txt"; rc=$?
 [ $rc -eq 3 ] && grep -qF "no Formal.SystemState" "$T/sm-err.txt" || bad "state-machines: extract-tla SmQueue.cp not rejected (rc $rc)"
 # пилоты на копиях active_bb (state-machines.md, 7): ActorV — поколение номера запроса (1 FAIL); RaftCluster — модель
 # кластера Raft (Election Safety, Log Matching, Leader Completeness индуктивно); RaftRole — роли и инвариант узла, а
-# HandleAppend уточняет RaftCluster.Replicate/StepDown через F.RefinesModule против заглушки модели (посылка — обязательство);
+# все операции узла и тело модуля уточняют RaftCluster через F.RefinesModule против заглушки модели (Tick — Timeout/PreVote,
+# HandleVote — Vote, StepHigher — Observe, VoteResp — WinNoop, HandleAppend — Replicate/ReplicateMatch/StepDown, init;
+# посылка HandleAppend — обязательство);
 # модель TLA+ кластера (массивы, шаги с параметрами) — сверка текста
 rm -rf "$T/sm-pstubs"; mkdir -p "$T/sm-pstubs"
 "$OBV" stubgen "$SM/pilots" "$T/sm-pstubs" RaftCluster 2>/dev/null
@@ -975,11 +981,21 @@ done
 smfail ActorVReq 1; smlabel ActorVReq "ASSERT"
 for f in RaftRole RaftCluster; do [ "$(tail -1 "$T/sm-$f.json")" = 0 ] || bad "state-machines: pilots/$f.cp not fully proved"; done
 grep -qF '"label": "machine: refines premise of HandleAppend"' "$T/sm-RaftRole.json" || bad "state-machines: RaftRole: no premise obligation"
-# мутант кода узла: без проверки pterm в HandleAppend — FAIL уточнения RaftCluster (дешёвый: модель не перепроверяется)
-mkdir -p "$T/sm-mut"; sed 's/IF (prev <= nd.last) \& (nd.termOf\[prev\] = pterm) THEN/IF prev <= nd.last THEN/' "$SM/pilots/RaftRole.cp" >"$T/sm-mut/RaftRole.cp"
-cmp -s "$SM/pilots/RaftRole.cp" "$T/sm-mut/RaftRole.cp" && bad "state-machines: RaftRole HandleAppend mutant not made"
+grep -qF '"label": "machine: refines init"' "$T/sm-RaftRole.json" || bad "state-machines: RaftRole: no init refinement"
+# мутанты кода узла одним прогоном (дешёвые: модель не перепроверяется), у каждого — FAIL уточнения своей операции:
+# HandleAppend без проверки pterm, HandleVote без одного голоса в сроке, VoteResp без ok, StepHigher с чужим сроком,
+# Tick с двумя Campaign, тело модуля со сроком 1 у узла 1
+mkdir -p "$T/sm-mut"; sed -e 's/IF (prev <= nd.last) \& (nd.termOf\[prev\] = pterm) THEN/IF prev <= nd.last THEN/' \
+	-e 's/canVote := (nd.vote = none) OR (nd.vote = from);/canVote := TRUE;/' \
+	-e 's/IF (nd.role = candidate) \& (term = nd.term) \& ok THEN/IF (nd.role = candidate) \& (term = nd.term) THEN/' \
+	-e 's/ELSE BecomeFollower(nd, term, none) END/ELSE BecomeFollower(nd, term + 1, none) END/' \
+	-e 's/IF nd.preVote THEN StartPreVote(nd) ELSE Campaign(nd) END/IF nd.preVote THEN StartPreVote(nd) ELSE Campaign(nd); Campaign(nd) END/' \
+	-e 's/cl\[1\].id := 1; cl\[1\].term := 0;/cl[1].id := 1; cl[1].term := 1;/' "$SM/pilots/RaftRole.cp" >"$T/sm-mut/RaftRole.cp"
+[ "$(diff "$SM/pilots/RaftRole.cp" "$T/sm-mut/RaftRole.cp" | grep -c '^>')" = 6 ] || bad "state-machines: RaftRole mutants not made (6 lines)"
 "$OBV" verify "$T/sm-mut/RaftRole.cp" --stubs "$T/sm-pstubs" >"$T/sm-mutRaft.json" 2>/dev/null
-grep -A4 '"status": "failed"' "$T/sm-mutRaft.json" | grep -q '"label": "machine: refines step HandleAppend"' || bad "state-machines: RaftRole HandleAppend mutant: no FAIL refines step"
+for p in "step HandleAppend" "step HandleVote" "step VoteResp" "step StepHigher" "step Tick" "init"; do
+	grep -A4 '"status": "failed"' "$T/sm-mutRaft.json" | grep -qF "\"label\": \"machine: refines $p\"" || bad "state-machines: RaftRole mutant: no FAIL refines $p"
+done
 rm -rf "$T/sm-tla"; "$OBV" extract-tla "$SM/pilots/RaftCluster.cp" -o "$T/sm-tla" >/dev/null 2>&1 || bad "state-machines: extract-tla RaftCluster.cp rc"
 for x in tla cfg; do
 	cmp -s "$G/statemachine/RaftCluster.cp.$x" "$T/sm-tla/RaftCluster.$x" || bad "state-machines: extract-tla RaftCluster.cp: RaftCluster.$x differs"
