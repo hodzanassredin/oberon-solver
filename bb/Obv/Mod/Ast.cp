@@ -121,6 +121,7 @@ MODULE ObvAst;
 			consts*, types*, vars*, procs*, body*: List;
 			importAliases*, importReals*: Names;	(** import_map: alias -> модуль *)
 			isDefinition*: BOOLEAN;
+			close*: List;	(** --dialect cp: операторы CLOSE (не проверяются; их записи глобалов видит ObvModInv); NIL — нет *)
 			annotations*: List
 		END;
 

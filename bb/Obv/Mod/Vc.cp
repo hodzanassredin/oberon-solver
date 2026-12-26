@@ -19,7 +19,7 @@ MODULE ObvVc;
 	встретив такое, генератор запоминает причину (Unsupported) и прекращает работу.
 	Семантические ошибки — ObvTypes.Fail (первая), как SemanticError. *)
 
-	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema,
+	IMPORT ObvStr, ObvMap, ObvErrors, A := ObvAst, T := ObvTypes, C := ObvSemCore, Sm := ObvSema, ObvModInv,
 		ObvScopes, ObvRoles, ObvHelpers, X := ObvSexp, S := ObvSmt, Services, ObvO7Parse, ObvPure, ObvPrinter,
 		F := ObvFol, SF := ObvSmtFol, ObvSpecFol, ObvIvl, Console, Kernel;
 
@@ -140,10 +140,12 @@ MODULE ObvVc;
 			skipped-: A.Names	(** --keep-going: «имя: причина» пропущенных процедур *)
 		END;
 
+		InvOracle = POINTER TO RECORD (ObvModInv.Oracle) m: Sm.ModuleInfo END;	(* InitOnce: типы глобалов и режимы параметров *)
+
 		Verifier = POINTER TO RECORD
 			m: Sm.ModuleInfo;
 			bodyRoot: BOOLEAN;	(* проверяется тело модуля *)
-			initOnce: Names;	(* InitOnce: указатели, которые тело модуля ставит NEW до любого вызова; NIL — не собраны *)
+			initOnce: A.List;	(* InitOnce: выводимые инварианты модуля (ObvModInv.Inv); NIL — не собраны *)
 			invNames: Map;	(* имена в инвариантах модуля (ForeignKeepsGlobals), NIL — не собраны *)
 			methName: Str;	(* HavocMethodCall: имя вызываемого метода (InitSpared), иначе NIL *)
 			cbFoot: ARRAY 2 OF Map;	(* CallbackFootprint: имена, которые трогают обратные вызовы ([1] — и методы модуля); NIL — не собраны *)
@@ -4592,80 +4594,115 @@ MODULE ObvVc;
 	PROCEDURE^ GUseExpr (e: A.Expr; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
 	PROCEDURE^ GUseStmts (l: A.List; IN g: ARRAY OF CHAR; direct: BOOLEAN; out, calls: A.List);
 
-	PROCEDURE (v: Verifier) InitOnce (): Names, NEW;
-	(* --dialect cp: выводимый инвариант модуля «x # NIL» (docs/findings/sweep_2026-12-26.md, исправления): глобал x типа
-		указатель, который
-		1) тело модуля ставит NEW(x) / NEW(x, n) оператором верхнего уровня, и до этого оператора (и в нём) тело не зовёт
-			ничего, кроме NEW, — ни одна процедура модуля (в том числе обратным вызовом) не может выполниться до записи x;
-		2) больше нигде не пишется: в теле модуля это единственное вхождение x как цели присваивания или аргумента вызова,
-			ни одна процедура модуля не пишет x (modified, транзитивно), x без экспорта * (writable) и без SYSTEM.ADR.
-		Тогда x # NIL верно на входе каждой процедуры модуля, кроме тела модуля, и после любого вызова. *)
-		VAR body, all, uses, calls, one: A.List; i, j, cnt: INTEGER; bp, q: C.ProcInfo; k: ObvMap.Key; x: ANYPTR; xi: LONGINT;
-			st: A.Stmt; c: A.CallStmt; name: Str; vi: C.VarInfo; ok: BOOLEAN; cand: A.List; e: A.Expr;
+	PROCEDURE (o: InvOracle) Kind* (name: Str): INTEGER;
+		VAR x: ANYPTR; t: T.Type;
+	BEGIN
+		x := o.m.globals.Get(name^); IF (x = NIL) OR ~(x IS C.VarInfo) THEN RETURN ObvModInv.none END;
+		t := x(C.VarInfo).type;
+		IF t IS T.Pointer THEN RETURN ObvModInv.ptr
+		ELSIF t IS T.Proc THEN RETURN ObvModInv.proc
+		ELSIF (t = T.intT) OR (t = T.longT) OR (t = T.shortT) OR (t = T.byteT) THEN RETURN ObvModInv.int
+		END;
+		RETURN ObvModInv.none
+	END Kind;
+
+	PROCEDURE (o: InvOracle) ProcOf (e: A.Expr): C.ProcInfo, NEW;
+	(* процедура, которую называет e (имя или L.P), не переменная *)
+		VAR x: ANYPTR; b: Builder;
+	BEGIN
+		IF e IS A.Ident THEN
+			IF o.m.globals.Has(e(A.Ident).name^) THEN RETURN NIL END;
+			x := o.m.procs.Get(e(A.Ident).name^)
+		ELSIF (e IS A.Field) & (e(A.Field).base IS A.Ident) & (o.m.imports.Index(e(A.Field).base(A.Ident).name^) >= 0) THEN
+			b := ObvStr.NewBuilder(); b.AddStr(e(A.Field).base(A.Ident).name); b.Char("."); b.AddStr(e(A.Field).name);
+			x := o.m.procs.Get(b.Done()^)
+		ELSE x := NIL
+		END;
+		IF (x # NIL) & (x IS C.ProcInfo) & ~x(C.ProcInfo).isModuleBody THEN RETURN x(C.ProcInfo) END;
+		RETURN NIL
+	END ProcOf;
+
+	PROCEDURE (o: InvOracle) ByRef* (callee: A.Expr; i: INTEGER): BOOLEAN;
+		VAR p: C.ProcInfo; prm: T.Param;
+	BEGIN
+		p := o.ProcOf(callee);
+		IF (p = NIL) OR (i >= p.params.len) THEN RETURN TRUE END;
+		prm := p.params.Get(i)(T.Param);
+		RETURN prm.byVar & ~prm.inMode
+	END ByRef;
+
+	PROCEDURE (o: InvOracle) ProcConst* (e: A.Expr): BOOLEAN;
+	BEGIN
+		RETURN o.ProcOf(e) # NIL
+	END ProcConst;
+
+	PROCEDURE (o: InvOracle) ConstInt* (e: A.Expr; OUT val: LONGINT): BOOLEAN;
+		VAR x: ANYPTR;
+	BEGIN
+		val := 0;
+		IF e IS A.IntLit THEN val := e(A.IntLit).value; RETURN TRUE
+		ELSIF (e IS A.UnOp) & (e(A.UnOp).op^ = "-") & o.ConstInt(e(A.UnOp).operand, val) THEN val := -val; RETURN TRUE
+		ELSIF (e IS A.Ident) & ~o.m.globals.Has(e(A.Ident).name^) THEN
+			x := o.m.constants.Get(e(A.Ident).name^);
+			IF (x # NIL) & (x IS C.ConstValue) & (x(C.ConstValue).type # NIL) & (x(C.ConstValue).type.kind = T.int) THEN
+				val := x(C.ConstValue).int; RETURN TRUE
+			END
+		END;
+		RETURN FALSE
+	END ConstInt;
+
+	PROCEDURE (v: Verifier) InitOnce (): A.List, NEW;
+	(* --dialect cp: выводимые инварианты модуля (ObvModInv; docs/findings/sweep_2026-12-26.md, разделы 2 и 6): глобал без
+		экспорта * и без SYSTEM.ADR, каждая запись которого в теле и процедурах модуля сохраняет x # NIL (указатель,
+		процедурная переменная) или lo <= x <= hi (целое, записи — константы), и P верно к концу начального отрезка тела
+		без вызовов. Тогда P верно в любой точке процедуры модуля (кроме тела модуля и встроенных в него вызовов). *)
+		VAR cands: A.Names; g: Names; i: INTEGER; j: INTEGER; k: ObvMap.Key; x: ANYPTR; xi: LONGINT; q: C.ProcInfo;
+			bodies: A.List; bd: ObvModInv.Body; o: InvOracle; vi: C.VarInfo; body: A.List;
 	BEGIN
 		IF v.initOnce # NIL THEN RETURN v.initOnce END;
-		v.initOnce := A.NewNames();
+		v.initOnce := A.NewList();
 		IF ~cpDialect THEN RETURN v.initOnce END;
-		bp := v.m.moduleBody;
-		IF (bp = NIL) OR (bp.body = NIL) THEN RETURN v.initOnce END;
-		body := bp.body; cand := A.NewList();
-		LOOP
-			IF cand.len >= body.len THEN EXIT END;
-			i := cand.len; cand.Add(T.Box(New("")));
-			st := body.Get(i)(A.Stmt); one := A.NewList(); one.Add(st); uses := A.NewList(); calls := A.NewList();
-			IF (st IS A.CallStmt) & (st(A.CallStmt).callee IS A.Ident) & (st(A.CallStmt).callee(A.Ident).name^ = "NEW")
-				& (st(A.CallStmt).args.len >= 1) & (st(A.CallStmt).args.len <= 2) & (st(A.CallStmt).args.Get(0) IS A.Ident) THEN
-				c := st(A.CallStmt);
-				IF c.args.len = 2 THEN GUseExpr(c.args.Get(1)(A.Expr), "", TRUE, uses, calls) END;
-				IF calls.len > 0 THEN EXIT END;
-				cand.Set(i, T.Box(c.args.Get(0)(A.Ident).name))
-			ELSE
-				GUseStmts(one, "", TRUE, uses, calls);
-				IF calls.len > 0 THEN EXIT END
+		cands := A.NewNames(); g := C.SortedKeys(v.m.globals);
+		FOR i := 0 TO g.len - 1 DO
+			vi := v.m.globals.Get(g.Get(i)^)(C.VarInfo);
+			IF ~vi.writable & ((v.m.adrTaken = NIL) OR ~v.m.adrTaken.Has(g.Get(i)^)) THEN cands.Add(g.Get(i)) END
+		END;
+		bodies := A.NewList();
+		FOR j := 0 TO v.m.procs.Slots() - 1 DO
+			IF v.m.procs.At(j, k, x, xi) & (x # NIL) & (x IS C.ProcInfo) THEN
+				q := x(C.ProcInfo);
+				IF ~q.isModuleBody & ~q.isImported & (q.body # NIL) THEN NEW(bd); bd.stmts := q.body; bd.shadow := NIL; bodies.Add(bd) END
 			END
 		END;
-		all := ObvScopes.AllStmts(body);
-		FOR i := 0 TO cand.len - 1 DO
-			name := cand.Get(i)(T.Name).s;
-			IF (name^ # "") & v.m.globals.Has(name^) THEN
-				vi := v.m.globals.Get(name^)(C.VarInfo);
-				ok := (vi.type IS T.Pointer) & ~vi.writable & ((v.m.adrTaken = NIL) OR ~v.m.adrTaken.Has(name^));
-				cnt := 0;
-				FOR j := 0 TO all.len - 1 DO
-					st := all.Get(j)(A.Stmt);
-					IF st IS A.Assign THEN
-						e := st(A.Assign).target;
-						WHILE e IS A.TypeGuard DO e := e(A.TypeGuard).base END;
-						IF (e IS A.Ident) & (e(A.Ident).name^ = name^) THEN INC(cnt) END
-					ELSIF st IS A.CallStmt THEN
-						c := st(A.CallStmt);
-						FOR xi := 0 TO c.args.len - 1 DO
-							e := c.args.Get(SHORT(xi))(A.Expr);
-							IF (e IS A.Ident) & (e(A.Ident).name^ = name^) THEN INC(cnt) END
-						END
-					END
-				END;
-				ok := ok & (cnt = 1);
-				FOR j := 0 TO v.m.procs.Slots() - 1 DO
-					IF v.m.procs.At(j, k, x, xi) & (x # NIL) & (x IS C.ProcInfo) THEN
-						q := x(C.ProcInfo);
-						IF ~q.isModuleBody & ~q.isImported & q.modified.Has(name^) THEN ok := FALSE END
-					END
-				END;
-				IF ok THEN v.initOnce.Add(name) END
-			END
-		END;
+		IF v.m.closeBody # NIL THEN NEW(bd); bd.stmts := v.m.closeBody; bd.shadow := NIL; bodies.Add(bd) END;	(* CLOSE: записи тоже должны сохранять P *)
+		body := NIL; IF (v.m.moduleBody # NIL) THEN body := v.m.moduleBody.body END;
+		NEW(o); o.m := v.m;
+		v.initOnce := ObvModInv.Infer(cands, body, bodies, o);
 		RETURN v.initOnce
 	END InitOnce;
 
 	PROCEDURE (v: Verifier) AssumeInitOnce (st: State), NEW;
-		VAR l: Names; i: INTEGER; x: ANYPTR;
+		VAR l: A.List; i: INTEGER; inv: ObvModInv.Inv; id: A.Ident; e: A.Expr; nl: A.NilLit; lo, hi: A.IntLit;
 	BEGIN
 		IF v.p.isModuleBody OR v.bodyRoot THEN RETURN END;	(* тело модуля и вызовы, встроенные в него, — без допущения *)
 		l := v.InitOnce();
 		FOR i := 0 TO l.len - 1 DO
-			x := st.env.Get(l.Get(i)^);
-			IF (x # NIL) & (x IS Scalar) THEN st.asm.Add(Cat("(not (= ", x(Scalar).term^, " 0))", "", "")) END
+			inv := l.Get(i)(ObvModInv.Inv);
+			IF st.env.Get(inv.name^) # NIL THEN
+				id := A.NewIdent(inv.name, v.p.line, v.p.col);
+				IF inv.kind = ObvModInv.int THEN
+					IF inv.lo = inv.hi THEN	(* одно значение — равенство (два неравенства сбивают z3 в codegen/Push) *)
+						NEW(lo); lo.value := inv.lo; A.SetPos(lo, v.p.line, v.p.col); e := A.NewBinOp(New("="), id, lo, v.p.line, v.p.col)
+					ELSE
+						NEW(lo); lo.value := inv.lo; A.SetPos(lo, v.p.line, v.p.col); NEW(hi); hi.value := inv.hi; A.SetPos(hi, v.p.line, v.p.col);
+						e := A.NewBinOp(New("&"), A.NewBinOp(New(">="), id, lo, v.p.line, v.p.col),
+							A.NewBinOp(New("<="), A.NewIdent(inv.name, v.p.line, v.p.col), hi, v.p.line, v.p.col), v.p.line, v.p.col)
+					END
+				ELSE
+					NEW(nl); A.SetPos(nl, v.p.line, v.p.col); e := A.NewBinOp(New("#"), id, nl, v.p.line, v.p.col)
+				END;
+				st.asm.Add(RequireBool(v.Eval(e, st.env, st.asm, SpecCx(NIL, NIL, v.m.constants)), e))
+			END
 		END
 	END AssumeInitOnce;
 

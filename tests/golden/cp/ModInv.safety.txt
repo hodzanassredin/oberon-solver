@@ -1,0 +1,23 @@
+  Inc
+    FAIL    tests/cp_modinv/ModInv.cp:28:24  INTEGER overflow
+  Lp
+    UNKNOWN tests/cp_modinv/ModInv.cp:30:23  loop termination
+  UseSet
+    FAIL    tests/cp_modinv/ModInv.cp:39:46  NIL dereference
+  UseN2
+    FAIL    tests/cp_modinv/ModInv.cp:40:48  array index out of bounds
+  UseInc
+    FAIL    tests/cp_modinv/ModInv.cp:41:49  array index out of bounds
+  UseVr
+    FAIL    tests/cp_modinv/ModInv.cp:42:48  array index out of bounds
+  UseEx
+    FAIL    tests/cp_modinv/ModInv.cp:43:45  NIL dereference
+  UseLate
+    FAIL    tests/cp_modinv/ModInv.cp:44:47  NIL dereference
+  UsePre
+    FAIL    tests/cp_modinv/ModInv.cp:45:46  NIL dereference
+  UseLp
+    FAIL    tests/cp_modinv/ModInv.cp:46:45  NIL dereference
+  UseCl
+    FAIL    tests/cp_modinv/ModInv.cp:47:45  NIL dereference
+Total: 10 proved, 10 failed, 1 unknown

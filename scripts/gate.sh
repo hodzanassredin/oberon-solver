@@ -153,6 +153,10 @@ cmp -s "$G/cp/ThisArr.safety.txt" "$T/cp/ThisArr.safety.txt" || bad "cp: SYSTEM.
 "$OBV" verify tests/cp_initonce/InitOnce.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/InitOnce.safety.txt"
 cmp -s "$G/cp/InitOnce.safety.txt" "$T/cp/InitOnce.safety.txt" || bad "cp: inferred module invariant (tests/cp_initonce) differs"
+# выводимые инварианты модуля: x # NIL, lo <= x <= hi по всем записям (ObvModInv, sweep_2026-12-26.md, раздел 6)
+"$OBV" verify tests/cp_modinv/ModInv.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ModInv.safety.txt"
+cmp -s "$G/cp/ModInv.safety.txt" "$T/cp/ModInv.safety.txt" || bad "cp: inferred module invariants (tests/cp_modinv) differ"
 # глобал на месте VAR-параметра, обращение вызываемой только через обратный вызов (ObvVc.ParamCbSafe)
 "$OBV" verify tests/cp_varglobal/VarGlob.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/VarGlob.safety.txt"

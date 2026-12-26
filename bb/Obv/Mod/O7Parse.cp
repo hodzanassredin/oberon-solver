@@ -1437,7 +1437,7 @@ MODULE ObvO7Parse;
 		ELSIF p.Accept(S.begin) THEN m.body := p.StmtList(tEnd)
 		END;
 		IF cpDialect & p.Ok() THEN
-			IF p.AtIdent("CLOSE") THEN p.Skip; x := p.StmtList(tEnd) END;	(* CLOSE: при выгрузке модуля, не проверяется *)
+			IF p.AtIdent("CLOSE") THEN p.Skip; m.close := p.StmtList(tEnd) END;	(* CLOSE: при выгрузке модуля, не проверяется (ObvModInv видит записи) *)
 			ObvCpLower.LowerBody(m.vars, m.body, m.body, msg, line, col);
 			IF msg # NIL THEN p.FailS(msg^, line, col) END
 		END;

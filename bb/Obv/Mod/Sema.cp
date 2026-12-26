@@ -68,6 +68,7 @@ MODULE ObvSema;
 			constants*, types*, globals*, procs*: Map;
 			procOrder*: A.Names;
 			moduleBody*: C.ProcInfo;
+			closeBody*: A.List;	(** --dialect cp: операторы CLOSE (A.Module.close) — для ObvModInv; NIL — нет *)
 			imports*: A.Names;
 			typeInvariants*: A.List;	(** InvariantInfo в порядке объявления *)
 			invariantProcs*: Map;	(** имя -> InvariantInfo *)
@@ -3011,7 +3012,7 @@ MODULE ObvSema;
 		ModuleAnnotations(m, types, constants, globals, spec, system, info); IF ~Ok() THEN RETURN END;
 		pinfo := C.NewProcInfo(C.S("<module>"), m.line, m.col);
 		pinfo.consts := constants; pinfo.types := types; pinfo.body := m.body; pinfo.isModuleBody := TRUE;
-		info.moduleBody := pinfo;
+		info.moduleBody := pinfo; info.closeBody := m.close;
 		info.procOrder := A.NewNames();
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
