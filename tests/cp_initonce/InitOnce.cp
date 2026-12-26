@@ -2,7 +2,7 @@ MODULE InitOnce;
 (* Выводимый инвариант «x # NIL» (docs/findings/sweep_2026-12-26.md, исправления; ObvVc.InitOnce): a — NEW в теле модуля
 	до любого вызова и больше нигде не пишется — на входе процедур a # NIL (UseA доказана); b — NEW после вызова (обратный
 	вызов мог застать b = NIL), c — пишется процедурой (c := NIL), d — экспорт * (пишут другие модули): без допущения
-	(UseB, UseC, UseD не доказаны); e — NEW дважды: каждая запись — NEW, с ObvModInv доказана (UseE); после хавока цикла допущение повторяется (Pump: buf # NIL) *)
+	(UseB, UseC, UseD не доказаны); e — NEW дважды: каждая запись — NEW, с ObvModInv доказана (UseE); после хавока цикла допущение повторяется (Pump: buf # NIL; buf^ на месте VAR-параметра — длина не хавочится, VarDeref.cp) *)
 
 	TYPE R = POINTER TO RECORD n: INTEGER END; S = POINTER TO ABSTRACT RECORD END;
 

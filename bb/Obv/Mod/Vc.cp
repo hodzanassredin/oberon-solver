@@ -1909,12 +1909,25 @@ MODULE ObvVc;
 		END
 	END GhostClaims;
 
+	PROCEDURE LenKey (IN key: ARRAY OF CHAR): BOOLEAN;
+	(* карта длин носителей POINTER TO ARRAY ("...$len"): длина размещённого массива после NEW не меняется, поэтому
+		вызов чужого кода её не хавочит (иначе p^ на месте VAR-параметра давал ложное «destination array too short»:
+		обратная запись сравнивала прежнюю длину с хавоченной). Хавок цикла карту хавочит (NEW в теле) *)
+		VAR n, m, i: INTEGER; lf: ARRAY 8 OF CHAR;
+	BEGIN
+		lf := T.lenField; n := ObvStr.Len(key); m := ObvStr.Len(lf);
+		IF n <= m THEN RETURN FALSE END;
+		IF key[n - m - 1] # "." THEN RETURN FALSE END;
+		FOR i := 0 TO m - 1 DO IF key[n - m + i] # lf[i] THEN RETURN FALSE END END;
+		RETURN TRUE
+	END LenKey;
+
 	PROCEDURE (v: Verifier) HavocHeap (env: Map; IN hint: ARRAY OF CHAR; importedOnly: BOOLEAN), NEW;
 		VAR i: INTEGER; key: Str; old: HeapVal;
 	BEGIN
 		FOR i := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(i);
-			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) THEN
+			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) & ~LenKey(key^) THEN
 				old := HeapMap(env, key);
 				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
 			END
@@ -1958,7 +1971,7 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(i);
-			IF env.Has(key^) & FieldsHit(key^, fields) THEN
+			IF env.Has(key^) & FieldsHit(key^, fields) & ~LenKey(key^) THEN
 				old := HeapMap(env, key);
 				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
 			END
@@ -2059,7 +2072,7 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(i);
-			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) & ~v.GhostSpared(key^, callee) & ~v.InitSpared(key^, callee) THEN
+			IF (~importedOnly OR layout.imported.Has(key^)) & env.Has(key^) & ~v.GhostSpared(key^, callee) & ~v.InitSpared(key^, callee) & ~LenKey(key^) THEN
 				old := HeapMap(env, key);
 				env.Put(key^, NewHeap(v.b.Declare(Cat(hint, "_heap", "", "", "")^, old.sort^), old.sort))
 			END
@@ -2075,7 +2088,7 @@ MODULE ObvVc;
 	BEGIN
 		FOR i := 0 TO layout.keyList.len - 1 DO
 			key := layout.keyList.Get(i);
-			IF (~importedOnly OR layout.imported.Has(key^)) & ~v.GhostSpared(key^, callee) & ~v.InitSpared(key^, callee) THEN out.Put(key^, NIL) END
+			IF (~importedOnly OR layout.imported.Has(key^)) & ~v.GhostSpared(key^, callee) & ~v.InitSpared(key^, callee) & ~LenKey(key^) THEN out.Put(key^, NIL) END
 		END;
 		IF ~importedOnly & layout.hasHeap THEN out.Put(tagVar, NIL) END
 	END AddHeapForeign;

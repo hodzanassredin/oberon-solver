@@ -153,6 +153,10 @@ cmp -s "$G/cp/ThisArr.safety.txt" "$T/cp/ThisArr.safety.txt" || bad "cp: SYSTEM.
 "$OBV" verify tests/cp_initonce/InitOnce.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/InitOnce.safety.txt"
 cmp -s "$G/cp/InitOnce.safety.txt" "$T/cp/InitOnce.safety.txt" || bad "cp: inferred module invariant (tests/cp_initonce) differs"
+# p^ на месте VAR-параметра метода: длина массива не хавочится вызовом (ObvVc.LenKey), настоящее копирование — FAIL
+"$OBV" verify tests/cp_initonce/VarDeref.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/VarDeref.safety.txt"
+cmp -s "$G/cp/VarDeref.safety.txt" "$T/cp/VarDeref.safety.txt" || bad "cp: p^ as a VAR argument of a method (tests/cp_initonce/VarDeref.cp) differs"
 # выводимые инварианты модуля: x # NIL, lo <= x <= hi по всем записям (ObvModInv, sweep_2026-12-26.md, раздел 6)
 "$OBV" verify tests/cp_modinv/ModInv.cp --safety --keep-going 2>&1 \
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ModInv.safety.txt"
