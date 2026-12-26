@@ -1,0 +1,11 @@
+  Erase
+    FAIL    tests/cp_real/kernel/KernelAllocPack.cp:79:23  INTEGER overflow
+    FAIL    tests/cp_real/kernel/KernelAllocPack.cp:79:30  NIL dereference
+    FAIL    tests/cp_real/kernel/KernelAllocPack.cp:79:31  array index out of bounds
+    FAIL    tests/cp_real/kernel/KernelAllocPack.cp:79:31  packed object invariant of Cluster: write to Erase.IntArr^.$data does not overlap a packed object
+  Insert
+    FAIL    tests/cp_real/kernel/KernelAllocPack.cp:178:6  packed object invariant of Cluster: write to FreeDesc.size does not overlap a packed object
+  MakeFreeMulticluster
+    UNKNOWN tests/cp_real/kernel/KernelAllocPack.cp:241:5  loop termination
+  SKIPPED GetOldFreeBlock: query budget exhausted (--query-budget) (line 157)
+Total: 101 proved, 5 failed, 1 unknown

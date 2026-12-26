@@ -264,6 +264,14 @@ for f in tests/cp_real/kernel/KernelAlloc.cp tests/cp_real/kernel/KernelAllocFix
 done
 grep -q '^    FAIL .*KernelAlloc.cp:275:4  ASSERT may fail' "$T/cp/KernelAlloc.ann.safety.txt" || bad "cp: kernel pilot: NewBlock ASSERT 22 not FAIL before the fix"
 grep -q 'KernelAllocFix.cp:277:4 ' "$T/cp/KernelAllocFix.ann.safety.txt" && bad "cp: kernel pilot: NewBlock ASSERT 22 not proved after the fix"
+# тот же пилот с инвариантом объекта кластера по методике pack/unpack (TASK.md 16): выравнивание каждого кластера списка
+# даёт DISJOINT(c, new) — постусловие MakeFreeMulticluster и переполнения строки 250 доказаны; цена — обязательства
+# непересечения записей FreeDesc/IntArr с упакованными кластерами в Insert/Erase (нужны инварианты кучи)
+"$OBV" verify tests/cp_real/kernel/KernelAllocPack.cp --stubs tests/cp_real/kernel/stubs --annotations tests/cp_real/kernel/KernelAllocPack.ann \
+	--safety --keep-going --query-budget 80 2>&1 | grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/KernelAllocPack.ann.safety.txt"
+cmp -s "$G/cp/KernelAllocPack.ann.safety.txt" "$T/cp/KernelAllocPack.ann.safety.txt" || bad "cp: kernel allocator pack pilot differs"
+grep -qE 'KernelAllocPack.cp:(36:37|250:[0-9]+) ' "$T/cp/KernelAllocPack.ann.safety.txt" && bad "cp: kernel pack pilot: MakeFreeMulticluster postcondition/overflow not proved"
+grep -q 'KernelAllocPack.cp:289:4 ' "$T/cp/KernelAllocPack.ann.safety.txt" && bad "cp: kernel pack pilot: NewBlock ASSERT 22 not proved"
 # пилот «уровень 2» на кодогенераторе amd64 (docs/findings/codegen_amd64_pilot.md): срез DevCPLamd64.GenPush до и после
 # А9 с контрактами Formal; до — FAIL «не читать за конец значения», после — доказано; «прочитать целиком» после — UNKNOWN
 # (Real64 через mov r11d — 4 байта из 8, подтверждено прогоном). AllocAndInitPtrs1 (А1) — минуты: только GATE_SLOW
@@ -706,6 +714,23 @@ for f in InvGlobal InvDeref InvHeap; do
 	"$OBV" verify "tests/formal_pack/$f.cp" >/dev/null 2>"$T/pack-$f.err"; rc=$?
 	[ $rc -eq 2 ] || bad "pack: inadmissible invariant tests/formal_pack/$f.cp: rc $rc != 2"
 	grep -q "a record invariant may read only its own record" "$T/pack-$f.err" || bad "pack: tests/formal_pack/$f.cp: no admissibility error"
+done
+echo "done"
+
+# --- инварианты объектов в куче: pack/unpack (TASK.md 16, formal-module.md 13.1) ---------------------
+section "object pack/unpack"
+for stem in ObjPack ObjPackBad; do
+	"$OBV" verify "tests/formal_objpack/$stem.cp" >"$T/opk-$stem.json" 2>/dev/null; echo "$?" >>"$T/opk-$stem.json"
+	cmp -s "$G/formal_objpack/$stem.json" "$T/opk-$stem.json" || bad "object pack: verify tests/formal_objpack/$stem.cp differs"
+done
+[ "$(tail -1 "$T/opk-ObjPack.json")" = 0 ] || bad "object pack: ObjPack not fully proved"
+[ "$(grep -c '"status": "failed"' "$T/opk-ObjPackBad.json")" -ge 8 ] || bad "object pack: ObjPackBad: fewer than 8 FAIL"
+grep -q 'field lo is written only in an unpacked object' "$T/opk-ObjPackBad.json" || bad "object pack: write to a packed object not FAIL"
+grep -q 'packed object invariant of Node (Formal.Pack(n^))' "$T/opk-ObjPackBad.json" || bad "object pack: Pack with a broken invariant not FAIL"
+for f in InvOther InvNeg; do
+	"$OBV" verify "tests/formal_objpack/$f.cp" >/dev/null 2>"$T/opk-$f.err"; rc=$?
+	[ $rc -eq 2 ] || bad "object pack: inadmissible invariant tests/formal_objpack/$f.cp: rc $rc != 2"
+	grep -q "packed object invariant of Node:" "$T/opk-$f.err" || bad "object pack: tests/formal_objpack/$f.cp: no admissibility error"
 done
 echo "done"
 
