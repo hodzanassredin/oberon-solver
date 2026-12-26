@@ -1542,6 +1542,16 @@ else
 	[ $rc -eq 1 ] && echo "raft trace s1bad: rejected" || { cat "$T/raft_trb.log"; bad "raft: tampered trace not rejected (rc $rc)"; }
 fi
 
+section "raft inductive invariant (models/raft/inductive: Apalache, TLAPS; TASK.md 18)"
+"$ROOT/scripts/raft_apalache.sh" 3 >"$T/raft_apa.log" 2>&1; rc=$?
+if [ $rc -eq 2 ]; then cat "$T/raft_apa.log"
+elif [ $rc -eq 0 ]; then echo "raft apalache N=3: $(grep -c '^OK' "$T/raft_apa.log") OK"
+else cat "$T/raft_apa.log"; bad "raft: Apalache inductive invariant"; fi
+"$ROOT/scripts/raft_tlaps.sh" >"$T/raft_tlaps.log" 2>&1; rc=$?
+if [ $rc -eq 2 ]; then cat "$T/raft_tlaps.log"
+elif [ $rc -eq 0 ]; then echo "raft tlaps: $(cat "$T/raft_tlaps.log")"
+else cat "$T/raft_tlaps.log"; bad "raft: TLAPS proof of ElectionSafety"; fi
+
 section "result"
 if [ $fail -eq 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi
 exit $fail

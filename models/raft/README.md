@@ -228,3 +228,41 @@ together with clock steps that can happen at any time, makes the state space gro
   8 min per model before the fix (22-25M states each), 90 s per model after it. No violation.
 - **Guided models**: see the table above. Membership and snapshots are now covered: the witnesses show
   that the paths are reached, and the `MCG_Safe*` runs check every behaviour up to the bound.
+
+## Inductive invariant: Apalache and TLAPS (election fragment)
+
+`inductive/` holds unbounded results for the election part of the model:
+
+- `inductive/RaftElection.tla` is the election fragment of `Raft.tla` with a fixed configuration
+  (`Membership = FALSE`). It over-approximates `Raft.tla`: PreVote, the vote lease and the log
+  up-to-date check are dropped (they only disable steps), every way of learning a higher term is
+  `AdoptTerm` with an arbitrary higher term, StepDown and Restart keep `term` and `vote`. Terms and
+  messages are unbounded. A ghost `voted` records every granted vote `<<voter, term, candidate>>`.
+  Variables carry Apalache type annotations (comments, ignored by TLC and TLAPS).
+- `IndInv` = `TypeOK /\ VotedLink /\ VotedUnique /\ RespInv /\ VotesInv /\ ElectedInv /\ ElectionSafety`:
+  a granted vote stays recorded and the voter's term never drops below it (while in that term its
+  vote is that candidate); one vote per voter and term; every granted VoteResp in flight and every
+  vote counted by a candidate/leader is recorded; every elected `<<t, i>>` has a quorum of recorded
+  votes for `i` in `t`. ElectionSafety follows from quorum intersection.
+- `inductive/MCElectionApa.tla` + `scripts/raft_apalache.sh [N...]`: Apalache 0.63 checks
+  initiation (`--init=Init --inv=IndInv --length=0`) and consecution (`--init=IndInit --inv=IndInv
+  --length=1`, where `IndInit` is an arbitrary state satisfying `IndInv`: terms are unbounded
+  integers, up to K messages / elected records and 2K vote records), plus a vacuity check (an
+  `IndInit` state with two leaders and a granted response in flight exists). Results 2026-12-26:
+  N=3 (K=6) consecution 16 s, N=5 (K=8) 12 min; N=7 (`ConstInit7`) did not finish in 10 min.
+  A mutation
+  (grant without the `vote = Nil \/ vote = from` check) makes consecution fail.
+- `inductive/RaftElectionProofs.tla` + `scripts/raft_tlaps.sh`: TLAPS (tlapm 1.6.0-pre) proves
+  `Init => IndInv`, `IndInv /\ [Next]_vars => IndInv'` and `Spec => []ElectionSafety` for any finite
+  `Server` (assumptions: `IsFiniteSet(Server)`, `Nil \notin Server`); quorum intersection is proved
+  from `FiniteSetTheorems`. 212 obligations, no `OMITTED`, about 15 s.
+- Tools: `scripts/fetch_apalache_tlaps.sh` puts Apalache, a JDK 21 (Apalache needs Java 21) and
+  tlapm into `vendor/`. The gate section "raft inductive invariant" runs N=3 and the TLAPS proof and
+  SKIPs when the tools are absent. Apalache, tlapm and its backends (Zenon, Isabelle, Z3) join the
+  trusted base of these results.
+
+Not done: the inductive invariant of the whole `Raft.tla` (LogMatching, LeaderCompleteness and
+StateMachineSafety need invariants about logs in AppendEntries messages, `matchI`, commit, snapshots
+and configuration changes; `Raft.tla` uses `RECURSIVE Fold` and `CHOOSE`-based `MaxOf`, which Apalache
+does not take as is) and the election proof with membership changes (quorums of different
+configurations intersect only under the one-change-at-a-time rule, which needs log invariants too).
