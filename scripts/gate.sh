@@ -145,6 +145,10 @@ cmp -s "$G/cp/Merge.safety.txt" "$T/cp/Merge.safety.txt" || bad "cp: stub merge 
 	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ArgCompat.safety.txt"
 cmp -s "$G/cp/ArgCompat.safety.txt" "$T/cp/ArgCompat.safety.txt" || bad "cp: parameter compatibility (tests/cp_argcompat) differs"
 grep -q 'SKIPPED \(GuidOk\|PadOk\|DerefOk\|AdrOk\|PtrEqOk\)' "$T/cp/ArgCompat.safety.txt" && bad "cp: compatible argument skipped (tests/cp_argcompat)"
+# SYSTEM.THISARRAY(a, n) на месте VAR-параметра: открытый массив длины n, n >= 0 — обязательство (sweep_2026-12-26.md)
+"$OBV" verify tests/cp_thisarray/ThisArr.cp --safety --keep-going 2>&1 \
+	| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/cp/ThisArr.safety.txt"
+cmp -s "$G/cp/ThisArr.safety.txt" "$T/cp/ThisArr.safety.txt" || bad "cp: SYSTEM.THISARRAY VAR argument (tests/cp_thisarray) differs"
 # слои аннотаций (ADR 0012 п. 52): FORALL в объектном инварианте, кандидаты «поиск»/«заполнение» под постусловие,
 # ацикличность списков CasStore (завершение Find/FindRef при CasHash.Equal с контрактом заглушки)
 for pair in examples/cp/ObjInvForall.cp:examples/cp/ObjInvForall.ann examples/cp/ScanFill.cp:examples/cp/ScanFill.ann \

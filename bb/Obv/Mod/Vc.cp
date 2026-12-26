@@ -2958,8 +2958,9 @@ MODULE ObvVc;
 	PROCEDURE (v: Verifier) EvalSysVarArg (arg: A.Expr; t: T.Type; env: Map; asm: Names): Value, NEW;
 	(* Sm.SysVarArg > 0: значение на входе — свежее типа формального (содержимое по адресу неизвестно); выражения
 		внутри (обозначение d в SYSTEM.VAL(T, d), адрес и тег THISRECORD) вычисляются ради их проверок *)
-		VAR inner: A.Expr; c: A.CallExpr; i: INTEGER; x: Value;
+		VAR inner: A.Expr; c: A.CallExpr; i: INTEGER; x: Value; len: Str;
 	BEGIN
+		c := NIL;
 		IF Sm.SysVarArg(arg, inner) = 2 THEN x := v.Eval(inner, env, asm, Cx(TRUE))
 		ELSIF arg IS A.CallExpr THEN
 			c := arg(A.CallExpr);
@@ -2969,6 +2970,14 @@ MODULE ObvVc;
 			END
 		END;
 		IF ~Ok() THEN RETURN Dummy() END;
+		IF (c # NIL) & (c.callee(A.Field).name^ = "THISARRAY") & (c.args.len = 2) & (t IS T.Array) & t(T.Array).open THEN
+			(* SYSTEM.THISARRAY(a, n): открытый массив длины n над памятью по адресу a — содержимое свежее, n >= 0 *)
+			len := RequireInt(v.Eval(c.args.Get(1)(A.Expr), env, asm, Cx(TRUE)), c.args.Get(1)(A.Expr));
+			IF ~Ok() THEN RETURN Dummy() END;
+			v.AddObligation(arg.line, arg.col, asm, Cat("(>= ", len^, " 0)", "", ""), New("THISARRAY length is non-negative"));
+			IF asm # NIL THEN asm.Add(Cat("(>= ", len^, " 0)", "", "")) END;
+			RETURN v.Fresh(t, v.Hint("sysarg", "_pre")^, NIL, len)
+		END;
 		RETURN v.Fresh(t, v.Hint("sysarg", "_pre")^, NIL, NIL)
 	END EvalSysVarArg;
 

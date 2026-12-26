@@ -172,7 +172,7 @@ MODULE ObvSema;
 	PROCEDURE SysVarArg* (e: A.Expr; OUT inner: A.Expr): INTEGER;
 	(** --dialect cp: фактический VAR-параметр импортной процедуры или вызова через процедурную переменную, что не
 		обозначение (ADR 0012 п. 35): 1 — NIL (флаг [nil]: писать некуда), 2 — SYSTEM.VAL(T, d) с обозначением d (пишет
-		d — хавок всего корня d), 3 — SYSTEM.THISRECORD(…) или SYSTEM.VAL от не-обозначения (пишет память по адресу —
+		d — хавок всего корня d), 3 — SYSTEM.THISRECORD(…), SYSTEM.THISARRAY(a, n) или SYSTEM.VAL от не-обозначения (пишет память по адресу —
 		хавок кучи и памяти); 0 — иное (ошибка). *)
 		VAR c: A.CallExpr; n: Str;
 	BEGIN
@@ -185,7 +185,7 @@ MODULE ObvSema;
 			RETURN 0
 		END;
 		n := c.callee(A.Field).name;
-		IF n^ = "THISRECORD" THEN RETURN 3 END;
+		IF (n^ = "THISRECORD") OR (n^ = "THISARRAY") THEN RETURN 3 END;
 		IF (n^ = "VAL") & (c.args.len = 2) THEN
 			IF RootIdent(c.args.Get(1)(A.Expr)) # NIL THEN inner := c.args.Get(1)(A.Expr); RETURN 2 END;
 			RETURN 3

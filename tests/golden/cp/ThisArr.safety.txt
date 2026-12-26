@@ -1,0 +1,5 @@
+  LenBad
+    FAIL    tests/cp_thisarray/ThisArr.cp:26:18  THISARRAY length is non-negative
+  ContentBad
+    FAIL    tests/cp_thisarray/ThisArr.cp:31:3  ASSERT may fail
+Total: 4 proved, 2 failed, 0 unknown
