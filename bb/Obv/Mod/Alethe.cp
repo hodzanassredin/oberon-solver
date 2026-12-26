@@ -63,6 +63,7 @@ MODULE ObvAlethe;
 			bind: BOOLEAN;	(* у якоря есть :args — подвывод под связанными переменными *)
 			identity: BOOLEAN;	(* все подстановки (:= (x S) x) *)
 			vars: A.List;	(* of Term — (x S) *)
+			snames: A.Names; svals: Terms;	(* подстановка контекста (:= (x S) t), t # x — сколемизация *)
 			steps: ObvMap.Map;	(* имя -> Clause *)
 			assumes: A.Names;	(* — имена локальных допущений по порядку *)
 			asmTerms: A.List;	(* of Term *)
@@ -709,11 +710,16 @@ MODULE ObvAlethe;
 
 	PROCEDURE (c: Ctx) DivMod (t: Term; ax: A.List; seen: ObvMap.Map), NEW;
 	(* аксиомы div/mod с ненулевым числовым делителем d для подтермов t (верны при любом x):
-		d·(div x d) <= x < d·(div x d) + |d|,  (mod x d) = x - d·(div x d) *)
+		d·(div x d) <= x < d·(div x d) + |d|,  (mod x d) = x - d·(div x d); и определение abs *)
 		VAR i: INTEGER; r: F.Rat; q, dq, ad: Term; b: ObvStr.Builder;
 	BEGIN
 		IF t.atom # NIL THEN RETURN END;
 		FOR i := 0 TO t.n - 1 DO c.DivMod(t.k[i], ax, seen) END;
+		IF t.Head("abs") & (t.n = 2) & ~seen.Has(Key(t)^) THEN	(* |u| >= u, |u| >= -u, |u| = u или |u| = -u *)
+			seen.PutInt(Key(t)^, 1); q := c.L2(c.Atom("-"), t.k[1]);
+			ax.Add(c.L3(c.Atom(">="), t, t.k[1])); ax.Add(c.L3(c.Atom(">="), t, q));
+			ax.Add(c.L3(c.tOr, c.L3(c.tEq, t, t.k[1]), c.L3(c.tEq, t, q)))
+		END;
 		IF (t.Head("div") OR t.Head("mod")) & (t.n = 3) & ConstOf(t.k[2], r) & F.IsInt(r) & (F.Sign(r) # 0) & ~seen.Has(Key(t)^) THEN
 			seen.PutInt(Key(t)^, 1);
 			q := c.L3(c.Atom("div"), t.k[1], t.k[2]); dq := c.L3(c.Atom("*"), t.k[2], q);
@@ -1098,6 +1104,72 @@ MODULE ObvAlethe;
 		RETURN (e = c.L3(c.tEq, e1, c.tFalse)) OR (e = c.L3(c.tEq, e2, c.tFalse)) OR (e = c.L2(c.tNot, e1)) OR (e = c.L2(c.tNot, e2))
 	END Distinct;
 
+	PROCEDURE ModCong (a, b, m: Term): BOOLEAN;
+	(* a ≡ b (mod m) по строению: совпадают, или одна сторона — (mod u m) с u ≡ другой, или одинаковые +, -, *
+		с попарно сравнимыми аргументами (над Int сравнимость сохраняется сложением и умножением) *)
+		VAR i: INTEGER;
+	BEGIN
+		IF a = b THEN RETURN TRUE END;
+		IF a.Head("mod") & (a.n = 3) & (a.k[2] = m) & ModCong(a.k[1], b, m) THEN RETURN TRUE END;
+		IF b.Head("mod") & (b.n = 3) & (b.k[2] = m) & ModCong(a, b.k[1], m) THEN RETURN TRUE END;
+		IF (a.atom = NIL) & (b.atom = NIL) & (a.n = b.n) & (a.n >= 2) & (a.k[0] = b.k[0]) & (a.Head("+") OR a.Head("-") OR a.Head("*")) THEN
+			FOR i := 1 TO a.n - 1 DO IF ~ModCong(a.k[i], b.k[i], m) THEN RETURN FALSE END END;
+			RETURN TRUE
+		END;
+		RETURN FALSE
+	END ModCong;
+
+	PROCEDURE (c: Ctx) ModOverMod (t: Term): BOOLEAN, NEW;
+	(* (= (mod A m) (mod B m)), m — ненулевое целое число, A ≡ B (mod m) по строению (arith-mod-over-mod) *)
+		VAR a, b: Term; r: F.Rat;
+	BEGIN
+		IF ~IsEq(t, a, b) OR ~a.Head("mod") OR ~b.Head("mod") OR (a.n # 3) OR (b.n # 3) OR (a.k[2] # b.k[2]) THEN RETURN FALSE END;
+		IF ~ConstOf(a.k[2], r) OR ~F.IsInt(r) OR (F.Sign(r) = 0) THEN RETURN FALSE END;
+		IF (c.SortOf(a.k[1]) # c.tInt) OR (c.SortOf(b.k[1]) # c.tInt) THEN RETURN FALSE END;
+		RETURN ModCong(a.k[1], b.k[1], a.k[2])
+	END ModOverMod;
+
+	PROCEDURE Factor (m: Term; fs: A.List);
+	(* сомножители произведения (вложенные * раскрываются) *)
+		VAR i: INTEGER;
+	BEGIN
+		IF m.Head("*") & (m.n >= 3) THEN FOR i := 1 TO m.n - 1 DO Factor(m.k[i], fs) END
+		ELSE fs.Add(m)
+		END
+	END Factor;
+
+	PROCEDURE (c: Ctx) MultSign (t: Term): BOOLEAN, NEW;
+	(* ARITH_MULT_SIGN: (=> H (R m 0)), H — литерал или (and литералы) вида (> v 0), (< v 0), (not (= v 0));
+		каждый сомножитель m покрыт литералом (у (not (= v 0)) — чётная степень); каждое вхождение сомножителя
+		с v < 0 меняет знак; > 0 — R есть >, < 0 — R есть < *)
+		VAR h, g, v, l, z, w: Term; lits, fs: A.List; i, j, e, sgn, kind: INTEGER; r: F.Rat;
+	BEGIN
+		IF ~t.Head("=>") OR (t.n # 3) THEN RETURN FALSE END;
+		h := t.k[1]; g := t.k[2]; lits := A.NewList();
+		IF h.Head("and") THEN FOR i := 1 TO h.n - 1 DO lits.Add(h.k[i]) END ELSE lits.Add(h) END;
+		IF (g.n # 3) OR ~(g.Head(">") OR g.Head("<")) OR ~ConstOf(g.k[2], r) OR (F.Sign(r) # 0) THEN RETURN FALSE END;
+		fs := A.NewList(); Factor(g.k[1], fs); IF fs.len < 2 THEN RETURN FALSE END;
+		sgn := 1;
+		FOR i := 0 TO fs.len - 1 DO
+			v := fs.Get(i)(Term); e := 0;
+			FOR j := 0 TO fs.len - 1 DO IF fs.Get(j) = v THEN INC(e) END END;
+			kind := 0;	(* 1: v > 0, 2: v < 0, 3: v # 0 *)
+			FOR j := 0 TO lits.len - 1 DO
+				l := lits.Get(j)(Term);
+				IF (l.n = 3) & (l.k[1] = v) & (l.Head(">") OR l.Head("<")) & ConstOf(l.k[2], r) & (F.Sign(r) = 0) THEN
+					IF l.Head(">") THEN kind := 1 ELSE kind := 2 END
+				ELSIF (kind = 0) & l.Head("not") & (l.n = 2) & IsEq(l.k[1], z, w) & (z = v) & ConstOf(w, r) & (F.Sign(r) = 0) THEN
+					kind := 3
+				END
+			END;
+			IF kind = 0 THEN RETURN FALSE
+			ELSIF kind = 3 THEN IF ODD(e) THEN RETURN FALSE END
+			ELSIF kind = 2 THEN sgn := -sgn
+			END
+		END;
+		IF sgn > 0 THEN RETURN g.Head(">") ELSE RETURN g.Head("<") END
+	END MultSign;
+
 	PROCEDURE (c: Ctx) RareTemplate (IN name: ARRAY OF CHAR; args: Term; prem: A.List): Term, NEW;
 	(* заключение правила RARE cvc5 для аргументов args (args.k[0] — имя) или NIL; каждое — тождество
 		(для правил с пометкой Int — только при целых аргументах) *)
@@ -1112,6 +1184,13 @@ MODULE ObvAlethe;
 			RETURN c.L3(eq, c.L3(le, a[1], a[2]), c.L2(c.tNot, c.L3(ge, a[1], c.L3(c.Atom("+"), a[2], one))))
 		ELSIF (name = "arith-geq-tighten") & (n = 2) & (c.SortOf(a[1]) = c.tInt) & (c.SortOf(a[2]) = c.tInt) THEN
 			RETURN c.L3(eq, c.L2(c.tNot, c.L3(ge, a[1], a[2])), c.L3(ge, a[2], c.L3(c.Atom("+"), a[1], one)))
+		ELSIF (name = "arith-abs-eq") & (n = 2) THEN
+			RETURN c.L3(eq, c.L3(eq, c.L2(c.Atom("abs"), a[1]), c.L2(c.Atom("abs"), a[2])), c.L3(c.tOr, c.L3(eq, a[1], a[2]), c.L3(eq, a[1], c.L2(c.Atom("-"), a[2]))))
+		ELSIF (name = "arith-abs-int-gt") & (n = 2) THEN
+			RETURN c.L3(eq, c.L3(gt, c.L2(c.Atom("abs"), a[1]), c.L2(c.Atom("abs"), a[2])),
+				c.L4(c.tIte, c.L3(ge, a[1], c.Atom("0")),
+					c.L4(c.tIte, c.L3(ge, a[2], c.Atom("0")), c.L3(gt, a[1], a[2]), c.L3(gt, a[1], c.L2(c.Atom("-"), a[2]))),
+					c.L4(c.tIte, c.L3(ge, a[2], c.Atom("0")), c.L3(gt, c.L2(c.Atom("-"), a[1]), a[2]), c.L3(gt, c.L2(c.Atom("-"), a[1]), c.L2(c.Atom("-"), a[2])))))
 		ELSIF (name = "bool-double-not-elim") & (n = 1) THEN RETURN c.L3(eq, c.L2(c.tNot, c.L2(c.tNot, a[1])), a[1])
 		ELSIF (name = "ite-not-cond") & (n = 3) THEN RETURN c.L3(eq, c.L4(c.tIte, c.L2(c.tNot, a[1]), a[2], a[3]), c.L4(c.tIte, a[1], a[3], a[2]))
 		ELSIF (name = "ite-eq-branch") & (n = 2) THEN RETURN c.L3(eq, c.L4(c.tIte, a[1], a[2], a[2]), a[2])
@@ -1129,6 +1208,46 @@ MODULE ObvAlethe;
 		RETURN NIL
 	END RareTemplate;
 
+	PROCEDURE OrList (t: Term; l: A.List);
+	(* дизъюнкты t (вложенные or раскрываются) *)
+		VAR i: INTEGER;
+	BEGIN
+		IF t.Head("or") THEN FOR i := 1 TO t.n - 1 DO OrList(t.k[i], l) END ELSE l.Add(t) END
+	END OrList;
+
+	PROCEDURE InList (t: ANYPTR; l: A.List): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		FOR i := 0 TO l.len - 1 DO IF l.Get(i) = t THEN RETURN TRUE END END;
+		RETURN FALSE
+	END InList;
+
+	PROCEDURE MiniScope (l, r: Term): BOOLEAN;
+	(* l = (forall B (or ...)), r = (or ... (forall B (or ...))): дизъюнкты r вне квантора не содержат имён
+		переменных B, вместе с дизъюнктами под квантором r — те же, что под квантором l (forall x (A ∨ C) ≡ A ∨ forall x C) *)
+		VAR L, R, O, I: A.List; i, j: INTEGER; q, u: Term; b: Term;
+	BEGIN
+		IF ~l.Head("forall") OR (l.n # 3) OR (l.k[1].atom # NIL) OR ~r.Head("or") THEN RETURN FALSE END;
+		b := l.k[1];
+		L := A.NewList(); OrList(l.k[2], L); R := A.NewList(); OrList(r, R); O := A.NewList(); q := NIL;
+		FOR i := 0 TO R.len - 1 DO
+			u := R.Get(i)(Term);
+			IF (q = NIL) & u.Head("forall") & (u.n = 3) & (u.k[1] = b) THEN q := u ELSE O.Add(u) END
+		END;
+		IF q = NIL THEN RETURN FALSE END;
+		I := A.NewList(); OrList(q.k[2], I);
+		FOR i := 0 TO O.len - 1 DO
+			u := O.Get(i)(Term);
+			FOR j := 0 TO b.n - 1 DO
+				IF (b.k[j].atom # NIL) OR (b.k[j].n # 2) OR (b.k[j].k[0].atom = NIL) OR Occurs(u, b.k[j].k[0].atom^) THEN RETURN FALSE END
+			END;
+			IF ~InList(u, L) THEN RETURN FALSE END
+		END;
+		FOR i := 0 TO I.len - 1 DO IF ~InList(I.Get(i), L) THEN RETURN FALSE END END;
+		FOR i := 0 TO L.len - 1 DO IF ~InList(L.Get(i), O) & ~InList(L.Get(i), I) THEN RETURN FALSE END END;
+		RETURN TRUE
+	END MiniScope;
+
 	PROCEDURE (c: Ctx) HoleCheck (prem: A.List; concl: Clause): INTEGER, NEW;
 	(* частые дыры cvc5, проверяемые по форме: аксиома ite (ite C (= T a) (= T b)), T = (ite C a b);
 		чтение после записи: (= (select (store a i e) i) e); (= (select (store a i e) j) (select a j)) при i # j;
@@ -1136,6 +1255,8 @@ MODULE ObvAlethe;
 		VAR t, cnd, x, y, st, p: Term;
 	BEGIN
 		IF ~Unit(concl, t) THEN RETURN hole END;
+		IF c.MultSign(t) THEN RETURN ok END;
+		IF IsEq(t, x, y) & (MiniScope(x, y) OR MiniScope(y, x)) THEN RETURN ok END;
 		IF t.Head("ite") & (t.n = 4) & IsEq(t.k[2], x, y) & IsEq(t.k[3], st, p) & (x = st) & x.Head("ite") & (x.n = 4)
 			& (x.k[1] = t.k[1]) & (x.k[2] = y) & (x.k[3] = p) THEN RETURN ok END;
 		IF IsEq(t, x, y) & x.Head("select") & (x.n = 3) & x.k[1].Head("store") & (x.k[1].n = 4) THEN
@@ -1169,6 +1290,7 @@ MODULE ObvAlethe;
 		IF e # NIL THEN IF e = t THEN RETURN ok ELSE RETURN bad END END;
 		(* шаблоны, при несовпадении которых — семантическая проверка (форма аргументов может отличаться) *)
 		IF c.RareTemplate(name, args, prem) = t THEN RETURN ok END;
+		IF (name = "arith-mod-over-mod") & c.ModOverMod(t) THEN RETURN ok END;
 		(* правила без шаблона: заключение проверяется семантически *)
 		r := c.PropAny(prem, concl); IF r = ok THEN RETURN ok END;
 		r := c.Arith(prem, concl); IF r = ok THEN RETURN ok END;
@@ -1263,11 +1385,18 @@ MODULE ObvAlethe;
 	BEGIN
 		NEW(s); s.anchor := anchor; s.steps := ObvMap.New(); s.assumes := A.NewNames(); s.asmTerms := A.NewList();
 		s.vars := A.NewList(); s.last := NIL; s.up := c.top; s.bind := args # NIL; s.identity := TRUE;
+		s.snames := A.NewNames(); s.svals := NIL; IF args # NIL THEN NEW(s.svals, args.n + 1) END;
 		IF args # NIL THEN
 			FOR i := 0 TO args.n - 1 DO
 				a := args.k[i];
 				IF a.Head(":=") & (a.n = 3) THEN
-					IF ~((a.k[1].atom = NIL) & (a.k[1].n = 2) & (a.k[1].k[0] = a.k[2]) OR (a.k[1] = a.k[2])) THEN s.identity := FALSE END
+					IF ~((a.k[1].atom = NIL) & (a.k[1].n = 2) & (a.k[1].k[0] = a.k[2]) OR (a.k[1] = a.k[2])) THEN
+						s.identity := FALSE;
+						IF (a.k[1].atom = NIL) & (a.k[1].n = 2) & (a.k[1].k[0].atom # NIL) THEN
+							s.svals[s.snames.len] := a.k[2]; s.snames.Add(a.k[1].k[0].atom)
+						ELSE s.snames.Add(ObvStr.New(" "))	(* не переменная — подстановка не разбирается *)
+						END
+					END
 				ELSIF (a.atom = NIL) & (a.n = 2) & (a.k[0].atom # NIL) THEN s.vars.Add(a); c.RegVar(a.k[0].atom^, a.k[1])
 				ELSE s.identity := FALSE
 				END
@@ -1288,6 +1417,36 @@ MODULE ObvAlethe;
 		IF (l.k[2] = a) & (r.k[2] = b) THEN RETURN ok END;
 		RETURN bad
 	END Bind;
+
+	PROCEDURE (c: Ctx) CtxRefl (s: Scope; e: Term): BOOLEAN, NEW;
+	(* e = (= a b) верно в контексте подстановки s: a[σ] совпадает с b (только подстановка самого s, объемлющие —
+		тождественные, без захвата) *)
+		VAR a, b, u: Term; capture: BOOLEAN; t: Scope; i: INTEGER;
+	BEGIN
+		IF ~IsEq(e, a, b) OR (s.snames.len = 0) THEN RETURN FALSE END;
+		FOR i := 0 TO s.snames.len - 1 DO IF s.svals[i] = NIL THEN RETURN FALSE END END;
+		t := s.up; WHILE t # NIL DO IF ~t.identity THEN RETURN FALSE END; t := t.up END;
+		capture := FALSE; u := c.Subst(a, s.snames, s.svals, capture);
+		RETURN ~capture & (u = b)
+	END CtxRefl;
+
+	PROCEDURE (c: Ctx) Sko (s: Scope; concl: Clause; forall: BOOLEAN): INTEGER, NEW;
+	(* sko_forall / sko_exists (Alethe): (= (Q ((x S)) φ) ψ) из подвывода с подстановкой x := (choice ((x S)) ¬φ)
+		(у exists — (choice ((x S)) φ)), последний шаг которого — (= φ ψ) в контексте, т. е. φ[σ] = ψ (проверяется
+		заново, не по правилам подвывода). Одна переменная; иначе — дыра *)
+		VAR t, l, r, inner, a, b, body, want: Term;
+	BEGIN
+		IF ~Unit(concl, t) OR ~IsEq(t, l, r) THEN RETURN bad END;
+		IF (s.snames.len # 1) OR (s.vars.len # 0) OR (s.svals[0] = NIL) OR (s.last = NIL) OR ~Unit(s.last, inner) OR ~IsEq(inner, a, b) THEN RETURN hole END;
+		IF forall & ~l.Head("forall") OR ~forall & ~l.Head("exists") OR (l.n # 3) OR (l.k[1].atom # NIL) OR (l.k[1].n # 1) THEN RETURN bad END;
+		IF (l.k[1].k[0].atom # NIL) OR (l.k[1].k[0].n # 2) OR (l.k[1].k[0].k[0].atom = NIL) OR (l.k[1].k[0].k[0].atom^ # s.snames.Get(0)^) THEN RETURN bad END;
+		body := l.k[2];
+		IF forall THEN want := c.L3(c.Atom("choice"), l.k[1], c.L2(c.tNot, body)) ELSE want := c.L3(c.Atom("choice"), l.k[1], body) END;
+		IF s.svals[0] # want THEN RETURN bad END;	(* выбор — не свидетель отрицания тела *)
+		IF (a # body) OR (b # r) THEN RETURN bad END;
+		IF c.CtxRefl(s, inner) THEN RETURN ok END;
+		RETURN hole
+	END Sko;
 
 	PROCEDURE (c: Ctx) Subproof (s: Scope; concl: Clause; dis: Term): INTEGER, NEW;
 		VAR want: Clause; i, j, n: INTEGER; f: BOOLEAN;
@@ -1314,6 +1473,8 @@ MODULE ObvAlethe;
 		IF closed # NIL THEN
 			IF rule = "subproof" THEN RETURN c.Subproof(closed, concl, dis)
 			ELSIF rule = "bind" THEN RETURN c.Bind(closed, concl)
+			ELSIF rule = "sko_forall" THEN RETURN c.Sko(closed, concl, TRUE)
+			ELSIF rule = "sko_exists" THEN RETURN c.Sko(closed, concl, FALSE)
 			ELSE RETURN hole
 			END
 		END;
@@ -1337,7 +1498,10 @@ MODULE ObvAlethe;
 			RETURN hole
 		ELSIF rule = "refl" THEN
 			IF Unit(concl, t) & t.Head("=") & (t.n = 3) & (t.k[1] = t.k[2]) THEN RETURN ok END;
-			IF ~c.top.identity THEN RETURN hole END;	(* refl под подстановкой сколемизации — не разбирается *)
+			IF ~c.top.identity THEN	(* refl под подстановкой сколемизации: a[σ] = b *)
+				IF Unit(concl, t) & c.CtxRefl(c.top, t) THEN RETURN ok END;
+				RETURN hole
+			END;
 			RETURN bad
 		ELSIF rule = "symm" THEN RETURN Symm(prem, concl, FALSE)
 		ELSIF rule = "not_symm" THEN RETURN Symm(prem, concl, TRUE)

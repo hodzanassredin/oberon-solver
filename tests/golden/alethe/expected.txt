@@ -5,7 +5,7 @@ checked	CP: valid (30 steps)	examples__control_flow_q00001.alethe
 checked	CP: valid (72 steps)	trust_holey.alethe
 checked	CP: valid (74 steps)	examples__ring_invariant_q00022.alethe
 holey	CP: valid with 1 unchecked step(s), first: assumption a0 is not an assertion of the query	forged_query.alethe
-holey	CP: valid with 2 unchecked step(s), first: refl at t4.t0	sko_holey.alethe
+holey	CP: valid with 1 unchecked step(s), first: bind at t4	sko_holey.alethe
 rejected	step t1 (rare_rewrite array-read-over-write) does not follow	forged_rare.alethe
 rejected	step t7 (evaluate) does not follow	forged_evaluate.alethe
 rule	and	25	25	0	0
@@ -50,7 +50,7 @@ rule	rare_rewrite bool-double-not-elim	9	9	0	0
 rule	rare_rewrite bool-impl-true2	1	1	0	0
 rule	rare_rewrite eq-refl	3	3	0	0
 rule	rare_rewrite ite-true-cond	2	2	0	0
-rule	refl	66	65	1	0
+rule	refl	66	66	0	0
 rule	reordering	9	9	0	0
 rule	resolution	85	85	0	0
 rule	subproof	5	5	0	0

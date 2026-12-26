@@ -107,6 +107,49 @@ MODULE Obv_devAlethe;
 		Is(AL.holey, b + "(assert (= z 0))", "(assume a5 (= z 0))" + bpre + "(step t2.t1 (cl (= (+ z 1) (+ 1 z))) :rule poly_simp :premises (a5))" + bpost, "bind: посылка снаружи с переменной z — дыра")
 	END TestQuantifiers;
 
+	PROCEDURE TestSkolem*;
+	(* sko_forall / sko_exists: x := (choice ((x S)) ¬φ), последний шаг подвывода — φ[σ] = ψ; refl в контексте подстановки *)
+		CONST
+			ch = "(choice ((z Int)) (not (> z a)))";
+			anc = "(anchor :step t2 :args ((:= (z Int) " + ch + ")))";
+			body = "(step t2.t1 (cl (= (> z a) (> " + ch + " a))) :rule refl)";
+	BEGIN
+		Step(AL.checked, anc + body + "(step t2 (cl (= (forall ((z Int)) (> z a)) (> " + ch + " a))) :rule sko_forall)", "sko_forall");
+		Step(AL.checked, "(anchor :step t2 :args ((:= (z Int) (choice ((z Int)) (> z a)))))(step t2.t1 (cl (= (> z a) (> (choice ((z Int)) (> z a)) a))) :rule refl)(step t2 (cl (= (exists ((z Int)) (> z a)) (> (choice ((z Int)) (> z a)) a))) :rule sko_exists)", "sko_exists");
+		Step(AL.rejected, "(anchor :step t2 :args ((:= (z Int) (choice ((z Int)) (> z a)))))(step t2.t1 (cl (= (> z a) (> (choice ((z Int)) (> z a)) a))) :rule refl)(step t2 (cl (= (forall ((z Int)) (> z a)) (> (choice ((z Int)) (> z a)) a))) :rule sko_forall)", "sko_forall: выбор не свидетель отрицания — подделка");
+		Step(AL.rejected, anc + body + "(step t2 (cl (= (forall ((z Int)) (> z a)) (> b a))) :rule sko_forall)", "sko_forall: заключение не из подвывода — подделка");
+		Step(AL.holey, anc + "(step t2.t1 (cl (= (> z a) (> b a))) :rule refl)(step t2 (cl (= (forall ((z Int)) (> z a)) (> b a))) :rule sko_forall)", "refl в контексте: a[σ] # b — не принят");
+		Step(AL.rejected, anc + body + "(step t2 (cl (= (forall ((z Int)) (> z b)) (> " + ch + " a))) :rule sko_forall)", "sko_forall: другое тело — подделка")
+	END TestSkolem;
+
+	PROCEDURE TestArithHoles*;
+	(* mod поверх mod, abs, знак произведения *)
+	BEGIN
+		Step(AL.checked, '(step t1 (cl (= (mod (+ a (mod (+ b c) 7)) 7) (mod (+ a (+ b c)) 7))) :rule rare_rewrite :args ("arith-mod-over-mod" 7 (rare-list a) (+ b c) rare-list))', "arith-mod-over-mod");
+		Step(AL.checked, '(step t1 (cl (= (mod (* 3 (mod b 7)) 7) (mod (* 3 b) 7))) :rule rare_rewrite :args ("arith-mod-over-mod" 7 b))', "arith-mod-over-mod под умножением");
+		Step(AL.holey, '(step t1 (cl (= (mod (+ a (mod b 5)) 7) (mod (+ a b) 7))) :rule rare_rewrite :args ("arith-mod-over-mod" 7 (rare-list a) b rare-list))', "arith-mod-over-mod: другой модуль — не принят");
+		Step(AL.holey, '(step t1 (cl (= (mod (div (mod b 7) 2) 7) (mod (div b 2) 7))) :rule rare_rewrite :args ("arith-mod-over-mod" 7 b))', "arith-mod-over-mod под div — не принят");
+		Step(AL.checked, '(step t1 (cl (= (= (abs a) (abs b)) (or (= a b) (= a (- b))))) :rule rare_rewrite :args ("arith-abs-eq" a b))', "arith-abs-eq");
+		Step(AL.holey, '(step t1 (cl (= (= (abs a) (abs b)) (= a b))) :rule rare_rewrite :args ("arith-abs-eq" a b))', "arith-abs-eq подделка — не принят");
+		Step(AL.checked, '(step t1 (cl (= (> (abs a) (abs b)) (ite (>= a 0) (ite (>= b 0) (> a b) (> a (- b))) (ite (>= b 0) (> (- a) b) (> (- a) (- b)))))) :rule rare_rewrite :args ("arith-abs-int-gt" a b))', "arith-abs-int-gt");
+		Step(AL.holey, '(step t1 (cl (= (> (abs a) (abs b)) (ite (>= a 0) (ite (>= b 0) (> a b) (> a b)) (ite (>= b 0) (> (- a) b) (> (- a) (- b)))))) :rule rare_rewrite :args ("arith-abs-int-gt" a b))', "arith-abs-int-gt подделка — не принят");
+		Step(AL.checked, '(step t1 (cl (>= (abs (- a 1)) (- 1 a))) :rule rare_rewrite :args ("arith-abs-ge" a))', "abs по определению (Фаркаш)");
+		Step(AL.checked, '(step t1 (cl (=> (not (= a 0)) (> (* a a) 0))) :rule hole :args ("ARITH_MULT_SIGN" (not (= a 0)) (* a a)))', "ARITH_MULT_SIGN, чётная степень");
+		Step(AL.checked, '(step t1 (cl (=> (and (< a 0) (> b 0)) (< (* a b) 0))) :rule hole :args ("ARITH_MULT_SIGN" (and (< a 0) (> b 0)) (* a b)))', "ARITH_MULT_SIGN, разные знаки");
+		Step(AL.holey, '(step t1 (cl (=> (not (= a 0)) (> (* a b) 0))) :rule hole :args ("ARITH_MULT_SIGN" (not (= a 0)) (* a b)))', "ARITH_MULT_SIGN: сомножитель без литерала — не принят");
+		Step(AL.holey, '(step t1 (cl (=> (< a 0) (> (* a a a) 0))) :rule hole :args ("ARITH_MULT_SIGN" (< a 0) (* a a a)))', "ARITH_MULT_SIGN: неверный знак — не принят");
+		Step(AL.holey, '(step t1 (cl (=> (not (= a 0)) (> (* a a a) 0))) :rule hole :args ("ARITH_MULT_SIGN" (not (= a 0)) (* a a a)))', "ARITH_MULT_SIGN: нечётная степень при a # 0 — не принят")
+	END TestArithHoles;
+
+	PROCEDURE TestMiniscope*;
+	(* дыра cvc5 без идентификатора: вынос дизъюнкта без связанных переменных из-под forall *)
+	BEGIN
+		Step(AL.checked, "(step t1 (cl (= (forall ((z Int)) (or p (or (> z a) (< z b)))) (or p (forall ((z Int)) (or (> z a) (< z b)))))) :rule hole)", "миниатюризация");
+		Step(AL.checked, "(step t1 (cl (= (or p (forall ((z Int)) (or (> z a) (< z b)))) (forall ((z Int)) (or p (> z a) (< z b))))) :rule hole)", "миниатюризация, обратное равенство");
+		Step(AL.holey, "(step t1 (cl (= (forall ((z Int)) (or (> z 0) (or (> z a) (< z b)))) (or (> z 0) (forall ((z Int)) (or (> z a) (< z b)))))) :rule hole)", "вынесен дизъюнкт со связанной переменной — не принят");
+		Step(AL.holey, "(step t1 (cl (= (forall ((z Int)) (or p (> z a))) (or p (forall ((z Int)) (or (> z a) (< z b)))))) :rule hole)", "лишний дизъюнкт под квантором — не принят")
+	END TestMiniscope;
+
 	PROCEDURE TestSubproof*;
 		CONST q = pq + "(assert (and p (not p)))";
 	BEGIN

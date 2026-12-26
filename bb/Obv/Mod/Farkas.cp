@@ -65,7 +65,9 @@ MODULE ObvFarkas;
 		END;
 
 		Cert* = POINTER TO RECORD
-			split-: INTEGER;	(** -1 — лист; -2 — отсечение (Derive по idx/lam, одно поддерево kids[0]); >= 0 — номер дизъюнкции *)
+			split-: INTEGER;	(** -1 — лист; -2 — отсечение (Derive по idx/lam, одно поддерево kids[0]);
+				-3 — ветвление по целому (branch-and-bound): x_bv <= bk | x_bv >= bk + 1, kids[0], kids[1]; >= 0 — номер дизъюнкции *)
+			bv-: INTEGER; bk-: Rat;	(** ветвление по целому: целая переменная и целая граница *)
 			kids-: A.List;	(** of Cert, по альтернативам *)
 			n-: INTEGER; idx-: Ints; lam-: Rats	(** лист: λ у литерала idx[i] *)
 		END;
@@ -815,6 +817,28 @@ MODULE ObvFarkas;
 		RETURN c
 	END NewSplit;
 
+	PROCEDURE NewIntSplit* (v: INTEGER; IN k: Rat; lo, hi: Cert): Cert;
+	(** ветвление по целому: lo — сертификат контекста с x_v - k <= 0, hi — с k + 1 - x_v <= 0 (литерал добавляется
+		последним, как Extend) *)
+		VAR c: Cert;
+	BEGIN
+		NEW(c); c.split := -3; c.kids := A.NewList(); c.kids.Add(lo); c.kids.Add(hi); c.n := 0; c.bv := v; c.bk := k;
+		RETURN c
+	END NewIntSplit;
+
+	PROCEDURE (c: Context) Bound* (v: INTEGER; IN k: Rat; upper: BOOLEAN): Lin, NEW;
+	(** литерал ветви: upper — x_v - k <= 0, иначе k + 1 - x_v <= 0; NIL — v не целая переменная, k не целое или ovf *)
+		VAR l: Lin; one: Rat;
+	BEGIN
+		IF ~c.IsIntVar(v) OR ~Valid(k) OR ~IsInt(k) THEN RETURN NIL END;
+		ovf := FALSE; NEW(l); l.n := 1; NEW(l.var, 1); NEW(l.c, 1); l.var[0] := v; l.rel := le;
+		IF upper THEN Int(1, l.c[0]); Neg(k, l.k)
+		ELSE Int(-1, l.c[0]); Int(1, one); Add(k, one, l.k)
+		END;
+		IF ovf THEN ovf := FALSE; RETURN NIL END;
+		RETURN l
+	END Bound;
+
 	PROCEDURE (c: Cert) AddKid* (k: Cert), NEW;
 	BEGIN
 		c.kids.Add(k)
@@ -855,6 +879,14 @@ MODULE ObvFarkas;
 			IF (cert.kids.len # 1) OR (cert.kids.Get(0) = NIL) OR ~(cert.kids.Get(0) IS Cert) THEN RETURN FALSE END;
 			l := c.Derive(cert.n, cert.idx, cert.lam); IF l = NIL THEN RETURN FALSE END;
 			RETURN Check(c.Extend(l), cert.kids.Get(0)(Cert))
+		END;
+		IF cert.split = -3 THEN	(* x <= k или x >= k + 1 — для целого x и целого k одно из двух верно *)
+			IF (cert.kids.len # 2) OR (cert.kids.Get(0) = NIL) OR ~(cert.kids.Get(0) IS Cert)
+				OR (cert.kids.Get(1) = NIL) OR ~(cert.kids.Get(1) IS Cert) THEN RETURN FALSE END;
+			l := c.Bound(cert.bv, cert.bk, TRUE); IF l = NIL THEN RETURN FALSE END;
+			IF ~Check(c.Extend(l), cert.kids.Get(0)(Cert)) THEN RETURN FALSE END;
+			l := c.Bound(cert.bv, cert.bk, FALSE); IF l = NIL THEN RETURN FALSE END;
+			RETURN Check(c.Extend(l), cert.kids.Get(1)(Cert))
 		END;
 		IF cert.split < 0 THEN RETURN FALSE END;
 		IF (cert.split >= c.disj.len) OR (cert.kids.len # c.Alts(cert.split)) THEN RETURN FALSE END;

@@ -1,6 +1,6 @@
 {
  "file": "examples/binary_search_spec.obn",
  "flags": [],
- "summary": "certify: 22 proved obligation(s); doubly confirmed (Z3 + cvc5): 6 [Alethe proof checked in CP: 4 valid, 2 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 16",
- "agreement": "CP/carcara: checked/checked 2, checked/holey 2, holey/holey 2; same status: 4 of 6"
+ "summary": "certify: 22 proved obligation(s); doubly confirmed (Z3 + cvc5): 6 [Alethe proof checked in CP: 5 valid, 1 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 16",
+ "agreement": "CP/carcara: checked/checked 2, checked/holey 3, holey/holey 1; same status: 3 of 6"
 }

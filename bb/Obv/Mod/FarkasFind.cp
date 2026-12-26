@@ -12,6 +12,7 @@ MODULE ObvFarkasFind;
 
 	CONST
 		maxRows = 1200; maxCalls = 48; maxDepth = 8; maxWork = 400000; maxCuts = 24;
+		maxBBNodes = 24; maxBBDepth = 6; maxBBVars = 16; maxProjRows = 400;	(* ветвление по целым (branch-and-bound) *)
 
 	TYPE
 		Vec = POINTER TO RECORD n: INTEGER; id: F.Ints; v: F.Rats END;
@@ -19,7 +20,8 @@ MODULE ObvFarkasFind;
 		Bools = POINTER TO ARRAY OF BOOLEAN;
 
 	VAR
-		calls, work, limCalls, limDepth, limWork: INTEGER;
+		calls, work, limCalls, limDepth, limWork, bbNodes: INTEGER;
+		bbOn*: BOOLEAN;	(** ветвление по целым в Find (TRUE; FALSE — для сравнения в тестах) *)
 		rich: BOOLEAN;	(* распространение дизъюнкций и отсечения (14.3); FALSE — поиск 14.1 (уровень 0 в Certify) *)
 
 	PROCEDURE NewVec (n: INTEGER): Vec;
@@ -295,12 +297,155 @@ MODULE ObvFarkasFind;
 		RETURN top
 	END Search;
 
+	(* ---- ветвление по целым (branch-and-bound) ---- *)
+
+	PROCEDURE Floor (IN a: F.Rat; VAR r: F.Rat);
+	BEGIN
+		F.IntB(B.DivF(F.Num(a), F.Den(a)), r)
+	END Floor;
+
+	PROCEDURE Ceil (IN a: F.Rat; VAR r: F.Rat);
+		VAR t: F.Rat;
+	BEGIN
+		F.Neg(a, t); Floor(t, t); F.Neg(t, r)
+	END Ceil;
+
+	PROCEDURE Proj (ctx: F.Context; x: INTEGER; VAR lo, hi: F.Rat; OUT hasLo, hasHi: BOOLEAN): BOOLEAN;
+	(* рациональные границы x: исключение Фурье — Моцкина всех прочих переменных (без множителей);
+		FALSE — предел работы или несовместность *)
+		VAR rows, nr: A.List; i, j, y, best, nv: INTEGER; r, e, p, q: Row; l: F.Lin; one, a, s, cp, cn, b: F.Rat;
+			pos, neg: F.Ints; cost, bc: LONGINT;
+	BEGIN
+		hasLo := FALSE; hasHi := FALSE; F.ovf := FALSE; F.Int(1, one); nv := ctx.nv; rows := A.NewList();
+		FOR i := 0 TO ctx.lits.len - 1 DO
+			l := ctx.lits.Get(i)(F.Lin);
+			NEW(r); r.c := NewVec(l.n); FOR j := 0 TO l.n - 1 DO r.c.id[j] := l.var[j]; r.c.v[j] := l.c[j] END; r.c.n := l.n;
+			r.k := l.k; r.rel := l.rel; r.m := NewVec(0); rows.Add(r)
+		END;
+		NEW(pos, nv + 1); NEW(neg, nv + 1);
+		LOOP
+			IF F.ovf OR (rows.len > maxProjRows) OR (work > limWork) THEN F.ovf := FALSE; RETURN FALSE END;
+			nr := A.NewList(); e := NIL;
+			FOR i := 0 TO rows.len - 1 DO
+				r := rows.Get(i)(Row);
+				IF r.c.n = 0 THEN IF Contra(r) THEN RETURN FALSE END
+				ELSIF (r.c.n = 1) & (r.c.id[0] = x) THEN
+					F.Inv(r.c.v[0], a); F.Mul(r.k, a, b); F.Neg(b, b);	(* a·x + k rel 0: граница -k/a *)
+					IF (r.rel = F.eq) OR (F.Sign(r.c.v[0]) > 0) THEN
+						IF ~hasHi OR (F.Cmp(b, hi) < 0) THEN hi := b; hasHi := TRUE END
+					END;
+					IF (r.rel = F.eq) OR (F.Sign(r.c.v[0]) < 0) THEN
+						IF ~hasLo OR (F.Cmp(b, lo) > 0) THEN lo := b; hasLo := TRUE END
+					END
+				ELSE
+					nr.Add(r);
+					IF (e = NIL) & (r.rel = F.eq) THEN e := r END
+				END
+			END;
+			rows := nr;
+			IF rows.len = 0 THEN RETURN ~F.ovf END;
+			nr := A.NewList();
+			IF e # NIL THEN	(* подстановка равенства по переменной, отличной от x *)
+				j := 0; WHILE e.c.id[j] = x DO INC(j) END;
+				y := e.c.id[j]; a := e.c.v[j];
+				FOR i := 0 TO rows.len - 1 DO
+					r := rows.Get(i)(Row);
+					IF r # e THEN
+						Coef(r.c, y, s);
+						IF F.Sign(s) # 0 THEN F.Inv(a, cp); F.Mul(s, cp, cp); F.Neg(cp, cp); r := CombRow(r, one, e, cp) END;
+						nr.Add(r)
+					END
+				END
+			ELSE
+				FOR i := 0 TO nv - 1 DO pos[i] := 0; neg[i] := 0 END;
+				FOR i := 0 TO rows.len - 1 DO
+					r := rows.Get(i)(Row);
+					FOR j := 0 TO r.c.n - 1 DO IF F.Sign(r.c.v[j]) > 0 THEN INC(pos[r.c.id[j]]) ELSE INC(neg[r.c.id[j]]) END END
+				END;
+				best := -1; bc := 0;
+				FOR i := 0 TO nv - 1 DO
+					IF (i # x) & (pos[i] + neg[i] > 0) THEN
+						cost := LONG(pos[i]) * neg[i] - pos[i] - neg[i];
+						IF (best < 0) OR (cost < bc) THEN best := i; bc := cost END
+					END
+				END;
+				IF best < 0 THEN RETURN FALSE END;
+				y := best;
+				FOR i := 0 TO rows.len - 1 DO
+					r := rows.Get(i)(Row); Coef(r.c, y, s); IF F.Sign(s) = 0 THEN nr.Add(r) END
+				END;
+				FOR i := 0 TO rows.len - 1 DO
+					p := rows.Get(i)(Row); Coef(p.c, y, cp);
+					IF F.Sign(cp) > 0 THEN
+						FOR j := 0 TO rows.len - 1 DO
+							q := rows.Get(j)(Row); Coef(q.c, y, cn);
+							IF F.Sign(cn) < 0 THEN
+								F.Neg(cn, cn); nr.Add(CombRow(p, cn, q, cp));
+								IF nr.len > maxProjRows THEN RETURN FALSE END
+							END
+						END
+					END
+				END
+			END;
+			rows := nr
+		END
+	END Proj;
+
+	PROCEDURE Pick (ctx: F.Context; OUT x: INTEGER; VAR k: F.Rat): BOOLEAN;
+	(* целая переменная с конечными рациональными границами lo..hi и наименьшим числом целых в них, и точка
+		ветвления k: обе ветви x <= k, x >= k + 1 сужают границы *)
+		VAR v, seen: INTEGER; lo, hi, L, U, w, bw, one, two, t: F.Rat; hl, hh, found: BOOLEAN; used: POINTER TO ARRAY OF BOOLEAN;
+			i, j: INTEGER; l: F.Lin;
+	BEGIN
+		x := -1; found := FALSE; F.Int(1, one); F.Int(2, two); seen := 0;
+		NEW(used, ctx.nv + 1);
+		FOR i := 0 TO ctx.lits.len - 1 DO l := ctx.lits.Get(i)(F.Lin); FOR j := 0 TO l.n - 1 DO used[l.var[j]] := TRUE END END;
+		v := 0;
+		WHILE (v < ctx.nv) & (seen < maxBBVars) & (work <= limWork) DO
+			IF used[v] & ctx.IsIntVar(v) THEN
+				INC(seen);
+				IF Proj(ctx, v, lo, hi, hl, hh) & hl & hh THEN
+					Ceil(lo, L); Floor(hi, U); F.Neg(L, t); F.Add(U, t, w);	(* U - L *)
+					IF F.Sign(w) < 0 THEN x := v; k := U; RETURN TRUE END;	(* целых в lo..hi нет: обе ветви рационально несовместны *)
+					IF (F.Sign(w) >= 0) & (F.Cmp(lo, hi) # 0) & (~found OR (F.Cmp(w, bw) < 0)) THEN
+						found := TRUE; bw := w; x := v;
+						IF F.Sign(w) > 0 THEN F.Add(L, U, t); F.Inv(two, w); F.Mul(t, w, t); Floor(t, k)	(* середина *)
+						ELSIF F.Cmp(lo, L) < 0 THEN F.Neg(one, t); F.Add(L, t, k)	(* lo < L: x <= L - 1 | x >= L *)
+						ELSE k := U	(* x <= U | x >= U + 1 *)
+						END
+					END
+				END;
+				F.ovf := FALSE
+			END;
+			INC(v)
+		END;
+		RETURN found
+	END Pick;
+
+	PROCEDURE BB (ctx: F.Context; depth: INTEGER): F.Cert;
+	(* дерево ветвлений по целым над Search; узлы и глубина ограничены *)
+		VAR c, lo, hi: F.Cert; d: Bools; x: INTEGER; k: F.Rat; l: F.Lin;
+	BEGIN
+		INC(bbNodes);
+		calls := 0; NEW(d, 1); d[0] := FALSE;
+		c := Search(ctx, d, 0);
+		IF (c # NIL) OR (depth >= maxBBDepth) OR (bbNodes >= maxBBNodes) OR (work > limWork) THEN RETURN c END;
+		IF ~Pick(ctx, x, k) THEN RETURN NIL END;
+		l := ctx.Bound(x, k, TRUE); IF l = NIL THEN RETURN NIL END;
+		lo := BB(ctx.Extend(l), depth + 1); IF lo = NIL THEN RETURN NIL END;
+		l := ctx.Bound(x, k, FALSE); IF l = NIL THEN RETURN NIL END;
+		hi := BB(ctx.Extend(l), depth + 1); IF hi = NIL THEN RETURN NIL END;
+		RETURN F.NewIntSplit(x, k, lo, hi)
+	END BB;
+
 	PROCEDURE Find* (ctx: F.Context): F.Cert;
-	(** сертификат несовместности или NIL *)
-		VAR d: Bools;
+	(** сертификат несовместности или NIL; без него — ветвление по целым (branch-and-bound) *)
+		VAR d: Bools; c: F.Cert;
 	BEGIN
 		calls := 0; work := 0; limCalls := maxCalls; limDepth := maxDepth; limWork := maxWork; NEW(d, 1); d[0] := FALSE;
-		RETURN Search(ctx, d, 0)
+		c := Search(ctx, d, 0);
+		IF (c = NIL) & rich & bbOn & (work <= limWork) THEN bbNodes := 0; c := BB(ctx, 0) END;
+		RETURN c
 	END Find;
 
 	PROCEDURE FindLimited* (ctx: F.Context; maxC, maxD: INTEGER): F.Cert;
@@ -324,5 +469,5 @@ MODULE ObvFarkasFind;
 	END Certify;
 
 BEGIN
-	rich := TRUE
+	rich := TRUE; bbOn := TRUE
 END ObvFarkasFind.

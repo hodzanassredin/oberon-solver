@@ -3,6 +3,6 @@
  "flags": [
   "--check-overflow"
  ],
- "summary": "certify: 59 proved obligation(s); doubly confirmed (Z3 + cvc5): 59 [Alethe proof checked in CP: 57 valid, 2 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0",
- "agreement": "CP/carcara: checked/checked 34, checked/holey 23, holey/holey 2; same status: 36 of 59"
+ "summary": "certify: 59 proved obligation(s); doubly confirmed (Z3 + cvc5): 59 [Alethe proof checked in CP: 59 valid, 0 valid with unchecked steps; cvc5-confirmed, unchecked: 0]; CP rejected: 0; not confirmed by cvc5: 0; kernel-checked (not re-run): 0",
+ "agreement": "CP/carcara: checked/checked 34, checked/holey 25; same status: 34 of 59"
 }

@@ -144,4 +144,39 @@ MODULE Obv_devFarkas;
 		UnitAssert.True(Cert("(declare-const q Int)(declare-const m Int)(assert (= q (+ (* 4 m) 1)))(assert (= q (* 4 (+ m 1))))"), "4m + 1 = 4m + 4")
 	END TestCut;
 
+	PROCEDURE Both (IN s: ARRAY OF CHAR; IN msg: ARRAY OF CHAR);
+	(* без ветвления по целым сертификата нет, с ним — есть и проверен *)
+	BEGIN
+		FF.bbOn := FALSE; UnitAssert.True(~Cert(s), msg + ": без ветвления");
+		FF.bbOn := TRUE; UnitAssert.True(Cert(s), msg + ": с ветвлением")
+	END Both;
+
+	PROCEDURE TestBranchBound*;
+	(* x - 5y = -6 и 0.9 <= x <= 1: исключение y над рациональными теряет делимость (x = 1, 5y = 7);
+		нужен узел x_v <= k | x_v >= k + 1 *)
+		CONST
+			q = "(declare-const x Int)(declare-const y Int)(assert (<= 0 y))(assert (<= y 4))(assert (<= (- 6) (- x (* 5 y))))(assert (<= (* 2 (- x (* 5 y))) (- 11)))(assert (<= 9 (* 10 x)))(assert (<= x 1))";
+			qr = "(declare-const x Real)(declare-const y Real)(assert (<= 0 y))(assert (<= y 4))(assert (<= (- 6) (- x (* 5 y))))(assert (<= (* 2 (- x (* 5 y))) (- 11)))(assert (<= 9 (* 10 x)))(assert (<= x 1))";
+		VAR k, f: F.Cert; h, one: F.Rat;
+	BEGIN
+		Both(q, "x - 5y = -6, x = 1");
+		Both("(declare-const x Int)(declare-const y Int)(declare-const z Int)(assert (= (+ (* 3 x) (* 5 y)) (+ (* 7 z) 2)))(assert (<= 0 x))(assert (<= x 1))(assert (<= 0 y))(assert (<= y 1))(assert (<= 0 z))(assert (<= z 1))", "3x + 5y = 7z + 2 на {0, 1}");
+		UnitAssert.True(~Cert("(declare-const x Int)(declare-const y Int)(assert (<= 0 y))(assert (<= y 4))(assert (<= (- 6) (- x (* 5 y))))(assert (<= (* 2 (- x (* 5 y))) (- 11)))(assert (<= 9 (* 10 x)))(assert (<= x 4))"), "x = 4, y = 2 — совместно, сертификата нет");
+		k := FF.Find(Ctx(q));
+		UnitAssert.True((k # NIL) & (k.split = -3), "узел ветвления по целому");
+		IF (k = NIL) OR (k.split # -3) THEN RETURN END;
+		UnitAssert.True(F.Check(Ctx(q), k), "дерево ветвлений проверено");
+		UnitAssert.True(~F.Check(Ctx(qr), k), "Real — ветвление по целому отвергнуто");
+		F.Make(1, 2, h); f := F.NewIntSplit(k.bv, h, k.kids.Get(0)(F.Cert), k.kids.Get(1)(F.Cert));
+		UnitAssert.True(~F.Check(Ctx(q), f), "нецелая граница — отказ");
+		F.Int(1, one); F.Add(k.bk, one, h); f := F.NewIntSplit(k.bv, h, k.kids.Get(0)(F.Cert), k.kids.Get(1)(F.Cert));
+		UnitAssert.True(~F.Check(Ctx(q), f), "сдвинутая граница — поддеревья не сходятся");
+		f := F.NewIntSplit(k.bv, k.bk, k.kids.Get(1)(F.Cert), k.kids.Get(0)(F.Cert));
+		UnitAssert.True(~F.Check(Ctx(q), f), "ветви переставлены — отказ");
+		f := F.NewIntSplit(k.bv, k.bk, k.kids.Get(0)(F.Cert), NIL);
+		UnitAssert.True(~F.Check(Ctx(q), f), "нет второй ветви — отказ");
+		f := F.NewIntSplit(k.bv + 100, k.bk, k.kids.Get(0)(F.Cert), k.kids.Get(1)(F.Cert));
+		UnitAssert.True(~F.Check(Ctx(q), f), "нет такой переменной — отказ")
+	END TestBranchBound;
+
 END Obv_devFarkas.

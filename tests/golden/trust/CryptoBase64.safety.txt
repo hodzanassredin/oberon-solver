@@ -1,2 +1,2 @@
-Trust: 436 proved: 407 checked in CP (farkas-cp 407, alethe-cp 0, kernel-cp 0), 29 trusted z3 only, 0 trusted proof engine leaves (z3), 0 trusted Lean; 0 trusted assumption(s) [Alethe not run]
+Trust: 436 proved: 413 checked in CP (farkas-cp 413, alethe-cp 0, kernel-cp 0), 23 trusted z3 only, 0 trusted proof engine leaves (z3), 0 trusted Lean; 0 trusted assumption(s) [Alethe not run]
 Total: 144 proved, 26 failed, 38 unknown
