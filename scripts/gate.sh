@@ -735,6 +735,23 @@ done
 echo "done"
 
 # --- вызовы методов импортных типов (TASK.md 13.10): L.T_M заглушки, open — по спецификации с полной рамкой
+section "own-overrides"
+# поведенческая подтипизация переопределений методов своего модуля (открытая задача 5, formal-module.md 11): со своим
+# контрактом — против ближайшей спецификации выше (многоуровнево), без своего — наследует контракт базы
+for stem in OwnOverride OwnOverrideBad; do
+	"$OBV" verify "tests/formal_ovr/$stem.cp" >"$T/ovr-$stem.json" 2>/dev/null; echo "$?" >>"$T/ovr-$stem.json"
+	cmp -s "$G/formal_ovr/$stem.json" "$T/ovr-$stem.json" || bad "own-overrides: verify tests/formal_ovr/$stem.cp differs"
+done
+[ "$(tail -1 "$T/ovr-OwnOverride.json")" = 0 ] || bad "own-overrides: OwnOverride not fully proved"
+[ "$(grep -c '"status": "failed"' "$T/ovr-OwnOverrideBad.json")" = 4 ] || bad "own-overrides: OwnOverrideBad: not 4 FAIL"
+for l in "precondition #1 of U_Get follows from the contract of T_Get_Contract" "postcondition #1 of U_Get_Contract follows from the contract of V_Get"; do
+	grep -B4 "\"label\": \"$l\"" "$T/ovr-OwnOverrideBad.json" | grep -q '"status": "failed"' || bad "own-overrides: $l not FAIL"
+done
+grep -A4 '"proc": "W_Get"' "$T/ovr-OwnOverrideBad.json" | grep -q '"status": "failed"' || bad "own-overrides: W_Get violating the inherited postcondition not FAIL"
+"$OBV" verify tests/formal_ovr/OwnOverrideBad.cp --safety >"$T/ovr-safety.txt" 2>&1
+grep -q 'note: W_Get: contract inherited from T_Get_Contract' "$T/ovr-safety.txt" || bad "own-overrides: no inheritance note"
+[ "$(grep -c 'FAIL .*does not refine the contract' "$T/ovr-safety.txt")" = 2 ] || bad "own-overrides: --safety: not 2 refinement FAIL"
+
 section "imported-methods"
 rm -rf "$T/im-stubs"; mkdir -p "$T/im-stubs"
 "$OBV" stubgen tests/cp_imeth/xmod "$T/im-stubs" MethLib MethHold 2>/dev/null

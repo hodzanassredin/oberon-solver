@@ -1,0 +1,123 @@
+{
+ "file": "tests/formal_ovr/OwnOverrideBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "T_Get",
+   "status": "proved",
+   "line": 13,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "T_Get",
+   "status": "proved",
+   "line": 15,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "U_Get",
+   "status": "failed",
+   "line": 19,
+   "col": 2,
+   "label": "precondition #1 of U_Get follows from the contract of T_Get_Contract"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 19,
+   "col": 2,
+   "label": "precondition #2 of U_Get follows from the contract of T_Get_Contract"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 19,
+   "col": 2,
+   "label": "postcondition #1 of T_Get_Contract follows from the contract of U_Get"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 19,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 21,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 25,
+   "col": 2,
+   "label": "precondition #1 of V_Get follows from the contract of U_Get_Contract"
+  },
+  {
+   "proc": "V_Get",
+   "status": "failed",
+   "line": 25,
+   "col": 2,
+   "label": "postcondition #1 of U_Get_Contract follows from the contract of V_Get"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 25,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 27,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "W_Get",
+   "status": "proved",
+   "line": 31,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "W_Get",
+   "status": "failed",
+   "line": 15,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 38,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 39,
+   "col": 11,
+   "label": "precondition #1 of W_Get"
+  },
+  {
+   "proc": "Use",
+   "status": "failed",
+   "line": 39,
+   "col": 11,
+   "label": "precondition #2 of W_Get"
+  }
+ ],
+ "errors": []
+}
+1

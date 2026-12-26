@@ -114,6 +114,7 @@ MODULE ObvSema;
 		impMethods: Map;	(* "L.T_M" -> T.Name open/closed: вид привязки методов импортных типов (ImportStubs) *)	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
 		impGhosts: Map;	(* призрачные поля заглушек (ImportGhosts) *)
 		impInit: Map;	(* поля инициализации заглушек (ImportGhosts) *)
+		specCopyOwn: BOOLEAN;	(* SpecCopy: контракт своей спецификации (InheritOwnContracts) — свободные имена модуля остаются *)
 		impInvs: A.List; impTrusted: A.Names;	(* инварианты импорта, видимые клиенту, и допущения на доверии (ImportInvariant, раздел 18) *)
 		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
@@ -2659,7 +2660,7 @@ MODULE ObvSema;
 			NEW(ix); ix^ := e^; ix.base := SpecCopy(e.base, from, to, spec, procs, consts, ok); ix.index := SpecCopy(e.index, from, to, spec, procs, consts, ok);
 			RETURN ix
 		| e: A.Deref DO NEW(d); d^ := e^; d.base := SpecCopy(e.base, from, to, spec, procs, consts, ok); RETURN d
-		| e: A.TypeGuard DO ok := FALSE; RETURN e
+		| e: A.TypeGuard DO IF ~specCopyOwn THEN ok := FALSE END; RETURN e
 		| e: A.CallExpr DO
 			NEW(ce); ce^ := e^; ce.args := A.NewList();
 			IF (e.callee IS A.Ident) & ~(e.callee IS A.TypeRef) & (from.Index(e.callee(A.Ident).name^) < 0)
@@ -2671,6 +2672,7 @@ MODULE ObvSema;
 		| e: A.BinOp DO
 			NEW(bo); bo^ := e^; bo.left := SpecCopy(e.left, from, to, spec, procs, consts, ok); bo.right := SpecCopy(e.right, from, to, spec, procs, consts, ok);
 			RETURN bo
+			IF specCopyOwn THEN RETURN e END;	(* своя спецификация: имена модуля видны и переопределению *)
 		| e: A.UnOp DO NEW(uo); uo^ := e^; uo.operand := SpecCopy(e.operand, from, to, spec, procs, consts, ok); RETURN uo
 		| e: A.OldExpr DO NEW(oe); oe^ := e^; oe.inner := SpecCopy(e.inner, from, to, spec, procs, consts, ok); RETURN oe
 		| e: A.QuantExpr DO
@@ -2767,6 +2769,45 @@ MODULE ObvSema;
 		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
 		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
 		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
+	PROCEDURE InheritOwnContracts (m: A.Module; procs, spec: Map; notes: A.List);
+	(* CP, открытая задача 5: переопределение U_M метода своего модуля (refines — спецификация T_M_Contract ближайшего
+		предка, ObvCpLower.LinkContracts) без своего контракта (только приёмник # NIL) наследует контракт спецификации,
+		как переопределение импортного метода (InheritImportedContracts): предусловие — допущение на входе U_M,
+		постусловие — обязательство на выходе (тело проверяется против контракта базы), вызовы U_M по имени — по нему же.
+		Со своим контрактом — refines остаётся: ObvVc.EmitOverride доказывает подтипизацию. *)
+		VAR i, j: INTEGER; pd: A.ProcDecl; x: ANYPTR; p, sp: C.ProcInfo; from, to: A.Names; e: A.Expr; ok: BOOLEAN; req, ens: A.List;
+			b: Builder;
+	BEGIN
+		FOR i := 0 TO m.procs.len - 1 DO
+			pd := m.procs.Get(i)(A.ProcDecl); x := procs.Get(pd.name^);
+			IF (pd.method # NIL) & (pd.refines # NIL) & (x # NIL) & (x(C.ProcInfo).contract # NIL) THEN
+				p := x(C.ProcInfo); x := procs.Get(pd.refines^);
+				IF (x # NIL) & (x(C.ProcInfo).contract # NIL) & (x(C.ProcInfo).params.len = p.params.len) THEN
+					sp := x(C.ProcInfo);
+					IF (p.contract.ensures.len = 0) & ((p.contract.requires.len = 0)
+						OR (p.contract.requires.len = 1) & RecvNotNilClause(p.contract.requires.Get(0)(A.Expr), p))
+						& ((sp.contract.ensures.len > 0) OR (sp.contract.requires.len > 1)
+							OR (sp.contract.requires.len = 1) & ~RecvNotNilClause(sp.contract.requires.Get(0)(A.Expr), sp)) THEN
+						from := A.NewNames(); to := A.NewNames();
+						FOR j := 0 TO p.params.len - 1 DO from.Add(sp.params.Get(j)(T.Param).name); to.Add(p.params.Get(j)(T.Param).name) END;
+						req := p.contract.requires.Copy(); ens := A.NewList(); specCopyOwn := TRUE;
+						FOR j := 0 TO sp.contract.requires.len - 1 DO
+							e := sp.contract.requires.Get(j)(A.Expr);
+							IF ~RecvNotNilClause(e, sp) THEN ok := TRUE; e := SpecCopy(e, from, to, spec, procs, NIL, ok); req.Add(e) END
+						END;
+						FOR j := 0 TO sp.contract.ensures.len - 1 DO
+							ok := TRUE; e := SpecCopy(sp.contract.ensures.Get(j)(A.Expr), from, to, spec, procs, NIL, ok); ens.Add(e)
+						END;
+						specCopyOwn := FALSE;
+						p.contract.requires := req; p.contract.ensures := ens; p.refines := NIL;
+						b := ObvStr.NewBuilder(); b.AddStr(p.name); b.Add(": contract inherited from "); b.AddStr(sp.name);
+						notes.Add(T.Box(b.Done()))
+					END
+				END
+			END
+		END
+	END InheritOwnContracts;
+
 		impInvs := A.NewList(); impTrusted := A.NewNames(); impGhosts := ObvMap.New(); impInit := ObvMap.New();
 		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
 		kept := A.NewList();
@@ -2928,6 +2969,7 @@ MODULE ObvSema;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
 			IF procs.Has(pd.name^) THEN ObvRoles.ValidateBody(pd.body, err); IF err # NIL THEN T.SetErr(err); RETURN END END
+			IF Ok() THEN InheritOwnContracts(m, procs, spec, notes) END;
 		END;
 		NEW(info);
 		info.name := m.name; info.filename := filename; info.constants := constants; info.types := types;

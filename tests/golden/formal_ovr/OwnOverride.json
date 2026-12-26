@@ -1,0 +1,158 @@
+{
+ "file": "tests/formal_ovr/OwnOverride.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "T_Get",
+   "status": "proved",
+   "line": 14,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "T_Get",
+   "status": "proved",
+   "line": 16,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 20,
+   "col": 2,
+   "label": "precondition #1 of U_Get follows from the contract of T_Get_Contract"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 20,
+   "col": 2,
+   "label": "precondition #2 of U_Get follows from the contract of T_Get_Contract"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 20,
+   "col": 2,
+   "label": "postcondition #1 of T_Get_Contract follows from the contract of U_Get"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 20,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "U_Get",
+   "status": "proved",
+   "line": 22,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 26,
+   "col": 2,
+   "label": "precondition #1 of V_Get follows from the contract of U_Get_Contract"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 26,
+   "col": 2,
+   "label": "precondition #2 of V_Get follows from the contract of U_Get_Contract"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 26,
+   "col": 2,
+   "label": "postcondition #1 of U_Get_Contract follows from the contract of V_Get"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 26,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "V_Get",
+   "status": "proved",
+   "line": 28,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "W_Get",
+   "status": "proved",
+   "line": 32,
+   "col": 13,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "W_Get",
+   "status": "proved",
+   "line": 34,
+   "col": 14,
+   "label": "NIL dereference"
+  },
+  {
+   "proc": "W_Get",
+   "status": "proved",
+   "line": 16,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 40,
+   "col": 3,
+   "label": "ASSERT (requires)"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 41,
+   "col": 9,
+   "label": "precondition #1 of W_Get"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 41,
+   "col": 9,
+   "label": "precondition #2 of W_Get"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 41,
+   "col": 24,
+   "label": "precondition #1 of T_Get_Contract"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 41,
+   "col": 24,
+   "label": "precondition #2 of T_Get_Contract"
+  },
+  {
+   "proc": "Use",
+   "status": "proved",
+   "line": 42,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+0
