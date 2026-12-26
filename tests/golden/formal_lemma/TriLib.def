@@ -1,0 +1,18 @@
+DEFINITION TriLib;
+  (* сгенерировано scripts/cp_stubgen.py из active_bb TriLib.cp; контракты из исходника (аннотации и ASSERT): верны, только если этот модуль проверен *)
+  PROCEDURE TriStep ( n : INTEGER );
+    (* TriLib.cp:8: Formal.Pure Tri *)
+    (*@ function: TriLib_Tri(n: INTEGER): INTEGER *)
+    (*@ definition: TriLib_Tri(n) = ITE((n <= 0), 0, (n + TriLib_Tri((n - 1)))) *)
+    (*@ measure: TriLib_Tri(n) = n *)
+    (* TriLib.cp:14: Formal.Lemma *)
+    (*@ lemma: TriLib_TriStep(n: INTEGER): ((n >= 0) -> (TriLib_Tri((n + 1)) = ((TriLib_Tri(n) + n) + 1))) *)
+  PROCEDURE TriClosed ( n : INTEGER );
+    (* TriLib.cp:19: Formal.Lemma *)
+    (*@ lemma: TriLib_TriClosed(n: INTEGER): (((0 <= n) & (n <= 3)) -> ((2 * TriLib_Tri(n)) = (n * (n + 1)))) *)
+  PROCEDURE Sum ( n : INTEGER ) : INTEGER;
+    (* TriLib.cp:32: Formal.Requires *)
+    (*@ requires: ((0 <= n) & (n <= 1000)) *)
+    (* TriLib.cp:32: Formal.Ensures *)
+    (*@ ensures: (result = TriLib_Tri(n)) *)
+END TriLib.

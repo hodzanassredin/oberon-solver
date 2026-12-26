@@ -17,6 +17,7 @@ MODULE ObvStubs;
 			dropped*: Map;	(** имя -> T.Name (сообщение) *)
 			notes*: A.List;	(** T.Name *)
 			specs*: Map;	(** C.SpecFunction: функции спецификаций заглушки (function:/definition:/measure:), imported *)
+			lemmas*: A.List;	(** ObvSema.Lemma: леммы заглушки (lemma:, ObvStubGen; открытая задача 6) — доказаны модулем-источником *)
 			methods*: Map	(** псевдопроцедура метода T_M -> T.Name "open"/"closed": (*@ method: open|closed T_M *) модульного уровня
 				(ObvStubGen); заглушка без них — методы не помечены (клиент считает их открытыми) *);
 			ghosts*: A.Names;	(** (*@ ghost field T.f *) модульного уровня: поле f типа T только в спецификации (TASK.md 16.6) —
@@ -40,6 +41,7 @@ MODULE ObvStubs;
 
 	VAR
 		specHook*: PROCEDURE (m: A.Module; types, constants: Map): Map;	(** ObvSema: функции спецификаций заглушки *)
+		lemmaHook*: PROCEDURE (m: A.Module; types, constants, specs: Map): A.List;	(** ObvSema: леммы заглушки (их формулы — и функции specs) *)
 
 	PROCEDURE NewLoader* (dirs: A.Names): Loader;
 		VAR l: Loader;
@@ -441,7 +443,7 @@ MODULE ObvStubs;
 	BEGIN
 		NEW(stub); stub.name := name; stub.path := path;
 		stub.constants := ObvMap.New(); stub.types := ObvMap.New(); stub.vars := ObvMap.New(); stub.procs := ObvMap.New();
-		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList(); stub.specs := ObvMap.New();
+		stub.records := A.NewList(); stub.dropped := ObvMap.New(); stub.notes := A.NewList(); stub.specs := ObvMap.New(); stub.lemmas := A.NewList();
 		stub.methods := ObvMap.New(); IF m.annotations # NIL THEN MethodKinds(m.annotations, stub.methods) END;
 		stub.ghosts := A.NewNames(); IF m.annotations # NIL THEN GhostFields(m.annotations, stub.ghosts) END;
 		stub.invariants := A.NewNames(); stub.invReasons := A.NewNames();
@@ -520,7 +522,8 @@ MODULE ObvStubs;
 			stub.specs := specHook(m, types, constants); IF ~T.Ok() THEN RETURN stub END;
 			FOR i := 0 TO stub.specs.Slots() - 1 DO
 				IF stub.specs.At(i, key, v, x) THEN v(C.SpecFunction).imported := TRUE END
-			END
+			END;
+			IF lemmaHook # NIL THEN stub.lemmas := lemmaHook(m, types, constants, stub.specs); IF ~T.Ok() THEN RETURN stub END END
 		END;
 		FOR i := 0 TO m.types.len - 1 DO	(* контракт процедурного типа: (*@ requires/ensures *) перед типом (ObvStubGen, Formal.Contract) *)
 			td := m.types.Get(i)(A.TypeDecl);

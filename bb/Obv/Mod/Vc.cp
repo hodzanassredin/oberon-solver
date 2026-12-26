@@ -3379,7 +3379,6 @@ MODULE ObvVc;
 		VAR fname, sym, body, mt: Str; fnames, fsorts, scratch, args: Names; env: Map; i: INTEGER; prm: T.Param; c: Ctx;
 			r, val: Value; b: Builder;
 	BEGIN
-		IF v.safety THEN Unsup("recursive specification functions in --safety mode", e.line); RETURN Dummy() END;
 		fname := Cat("sf_", fn.name^, "", "", "");
 		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
 		IF v.b.Fun(fname^) = NIL THEN
@@ -9011,6 +9010,7 @@ MODULE ObvVc;
 		IF m.lemmas = NIL THEN RETURN END;
 		FOR k := 0 TO m.lemmas.len - 1 DO
 			lm := m.lemmas.Get(k)(Sm.Lemma);
+			IF lm.imported THEN (* лемма заглушки доказана модулем-источником (открытая задача 6) *) ELSE
 			p := C.NewProcInfo(lm.name, lm.line, 1); p.consts := m.constants; p.types := m.types;
 			v := NewVerifier(m, p, overflow, NIL); v.lemmaLimit := k;
 			term := v.LemmaTerm(lm); IF ~Ok() THEN RETURN END;
@@ -9029,7 +9029,9 @@ MODULE ObvVc;
 		FOR i := 0 TO m.specFunctions.Slots() - 1 DO
 			IF m.specFunctions.At(i, k, x, n) & x(C.SpecFunction).recursive & ~x(C.SpecFunction).imported THEN names.Put(k^, NIL) END
 		END;
-		IF m.lemmas # NIL THEN FOR i := 0 TO m.lemmas.len - 1 DO names.Put(m.lemmas.Get(i)(Sm.Lemma).name^, NIL) END END;
+		IF m.lemmas # NIL THEN
+			FOR i := 0 TO m.lemmas.len - 1 DO IF ~m.lemmas.Get(i)(Sm.Lemma).imported THEN names.Put(m.lemmas.Get(i)(Sm.Lemma).name^, NIL) END END
+		END;
 		RETURN names
 	END DependencyNames;
 
@@ -9313,9 +9315,11 @@ MODULE ObvVc;
 			INC(i)
 		END;
 		IF Ok() & ((m.moduleBody.body.len > 0) OR (m.objectInvariants.len > 0)) THEN VerifyOne(m, m.moduleBody, m.moduleBody.name, NIL, TRUE, FALSE, res) END;
+		gSafety := FALSE;
+		IF Ok() THEN RecursiveReports(m, FALSE, res) END;	(* меры рекурсивных функций спецификаций (открытая задача 6): обязательства, опирающиеся на них, зависят от отчёта *)
 		res.err := T.err; res.unsupported := unsupported;
 		IF res.err # NIL THEN res.reports := A.NewList() END;
-		gSafety := FALSE; gSolver := NIL; gKeepGoing := FALSE;
+		gSolver := NIL; gKeepGoing := FALSE;
 		RETURN res
 	END VerifySafety;
 

@@ -862,7 +862,7 @@ MODULE ObvStubGen;
 	PROCEDURE FormalContracts (t: Toks; pname: Str; bf, bt: INTEGER; names, modes, aliases, cnames, tnames: Toks; rel: Str;
 		o: ObvStr.Builder);
 	(* контракты Formal экспортной процедуры pname *)
-		VAR i, k: INTEGER; r: F.Carried; used: Toks; b: ObvStr.Builder; post: BOOLEAN;
+		VAR i, k: INTEGER; r: F.Carried; used, none: Toks; b: ObvStr.Builder; post: BOOLEAN; bound: A.Names; c0: Str;
 	BEGIN
 		IF fcar = NIL THEN RETURN END;
 		FOR i := 0 TO fcar.len - 1 DO
@@ -877,6 +877,21 @@ MODULE ObvStubGen;
 				Note(o, rel, r.line, ": Formal.NoCallback");
 				o.Char(0AX); o.Add("    (*@ nocallback *)");
 				INC(ncontracts)
+			ELSIF (r.proc^ = pname^) & Is(r.kw, "lemma") THEN
+				(* экспортная лемма (открытая задача 6): формула — только параметры, стандартные функции и переносимые Pure;
+					в заглушке lemma: Модуль_Имя(...): формула (доказана модулем-источником; клиент предполагает её и зовёт
+					экземпляр L.Имя(args)); тактики Lean не переносятся *)
+				used := NewToks(); bound := A.NewNames(); FOR k := 0 TO r.params.len - 1 DO bound.Add(r.params.Get(k)) END;
+				none := NewToks(); c0 := r.ann.Get(0)(A.Annotation).content;
+				IF FOkList(r.exprs, FALSE, FALSE, bound, none, none, none, none, none, pureOk, used, NIL, 0, 0)
+					& (ObvStr.Len(c0^) > 7) & (ObvStr.Sub(c0^, 0, 7)^ = "lemma: ") THEN
+					FOR k := 0 TO used.n - 1 DO EmitPure(used.a[k], rel, o) END;
+					Note(o, rel, r.line, ": Formal.Lemma");
+					o.Char(0AX); o.Add("    (*@ lemma: "); o.AddStr(fmod); o.Char("_");
+					o.AddStr(Renamed(ObvStr.Sub(c0^, 7, ObvStr.Len(c0^) - 7))); o.Add(" *)");
+					INC(ncontracts)
+				ELSE Note(o, rel, r.line, ": Formal.Lemma not carried: mentions something other than its parameters or carried specification functions")
+				END
 			ELSIF (r.proc^ = pname^) & (Is(r.kw, "requires") OR Is(r.kw, "ensures")) THEN
 				post := Is(r.kw, "ensures"); used := NewToks();
 				b := ObvStr.NewBuilder(); IF post THEN b.Add(": Formal.Ensures") ELSE b.Add(": Formal.Requires") END;

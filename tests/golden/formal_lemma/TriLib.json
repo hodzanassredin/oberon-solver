@@ -1,0 +1,88 @@
+{
+ "file": "tests/formal_lemma/xmod/TriLib.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 35,
+   "col": 52,
+   "label": "loop invariant entry"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 35,
+   "col": 69,
+   "label": "loop variant non-negative"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 36,
+   "col": 20,
+   "label": "ASSERT (check)"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 35,
+   "col": 52,
+   "label": "loop invariant preservation"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 35,
+   "col": 69,
+   "label": "loop variant decreases"
+  },
+  {
+   "proc": "Sum",
+   "status": "proved",
+   "line": 32,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "Tri",
+   "status": "proved",
+   "line": 8,
+   "col": 32,
+   "label": "definition measure non-negative"
+  },
+  {
+   "proc": "Tri",
+   "status": "proved",
+   "line": 8,
+   "col": 32,
+   "label": "definition measure decreases"
+  },
+  {
+   "proc": "TriStep",
+   "status": "proved",
+   "line": 14,
+   "col": 1,
+   "label": "lemma"
+  },
+  {
+   "proc": "TriClosed",
+   "status": "proved",
+   "line": 19,
+   "col": 1,
+   "label": "lemma"
+  },
+  {
+   "proc": "Hidden",
+   "status": "proved",
+   "line": 24,
+   "col": 1,
+   "label": "lemma"
+  }
+ ],
+ "errors": []
+}
+0

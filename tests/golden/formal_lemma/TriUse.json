@@ -1,0 +1,46 @@
+{
+ "file": "tests/formal_lemma/xmod/TriUse.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Three",
+   "status": "proved",
+   "line": 9,
+   "col": 8,
+   "label": "precondition #1 of L.Sum"
+  },
+  {
+   "proc": "Three",
+   "status": "proved",
+   "line": 11,
+   "col": 3,
+   "label": "ASSERT"
+  },
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 19,
+   "col": 8,
+   "label": "precondition #1 of L.Sum"
+  },
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 19,
+   "col": 23,
+   "label": "precondition #1 of L.Sum"
+  },
+  {
+   "proc": "Next",
+   "status": "proved",
+   "line": 18,
+   "col": 9,
+   "label": "postcondition #1"
+  }
+ ],
+ "errors": []
+}
+0

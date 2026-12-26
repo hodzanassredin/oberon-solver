@@ -123,6 +123,7 @@ MODULE ObvFormal;
 		tellP, tellM: A.Names;	(* Formal.Tells("Tell", "M"): процедура отправки письма акторам машины M (16.4) *)
 		liveGoal*, liveMeas*: A.Expr; liveFair*: Str; liveLine, liveCol: INTEGER;	(** Formal.Eventually/Progress/Fair (16.5) *)
 		stubDirs*: A.Names;	(** каталоги --stubs (ObvCli): политика владения импортных модулей из M.def; не сбрасывается Reset *)
+		impAliases, impReals: A.Names;	(* импорт модуля (SetImports): экземпляры лемм импортных модулей L.P(args) *)
 
 	(* --- общее ---------------------------------------------------------- *)
 
@@ -160,7 +161,7 @@ MODULE ObvFormal;
 	(** IMPORT [F :=] Formal: псевдоним *)
 		VAR i: INTEGER;
 	BEGIN
-		alias := NIL;
+		alias := NIL; impAliases := aliases; impReals := reals;
 		FOR i := 0 TO aliases.len - 1 DO IF reals.Get(i)^ = "Formal" THEN alias := aliases.Get(i) END END
 	END SetImports;
 
@@ -646,6 +647,39 @@ MODULE ObvFormal;
 		RETURN NIL
 	END FindLemma;
 
+	PROCEDURE HasText (s, pat: Str): BOOLEAN;
+		VAR i, j, n, m: INTEGER;
+	BEGIN
+		n := ObvStr.Len(s^); m := ObvStr.Len(pat^);
+		FOR i := 0 TO n - m DO
+			j := 0; WHILE (j < m) & (s[i + j] = pat[j]) DO INC(j) END;
+			IF j = m THEN RETURN TRUE END
+		END;
+		RETURN FALSE
+	END HasText;
+
+	PROCEDURE ImportedLemma (callee: A.Expr): Str;
+	(* L.P — лемма импортного модуля: в заглушке R.def (каталоги --stubs) есть (*@ lemma: R_P(...): ... *) (ObvStubGen,
+		открытая задача 6); результат — имя R_P (функция спецификаций клиента: тело леммы, ObvSema.StubLemmas), иначе NIL *)
+		VAR n, a, real, dir, text, pat: Str; i, d, k: INTEGER; b: ObvStr.Builder; raw: ObvBuf.Buffer;
+	BEGIN
+		IF ~(callee IS A.Ident) OR (impAliases = NIL) OR (stubDirs = NIL) THEN RETURN NIL END;
+		n := callee(A.Ident).name; k := 0; WHILE (n[k] # 0X) & (n[k] # ".") DO INC(k) END;
+		IF n[k] # "." THEN RETURN NIL END;
+		a := ObvStr.Sub(n^, 0, k); real := NIL;
+		FOR i := 0 TO impAliases.len - 1 DO IF (impAliases.Get(i)^ = a^) & (impReals.Get(i)^ # "Formal") THEN real := impReals.Get(i) END END;
+		IF real = NIL THEN RETURN NIL END;
+		b := ObvStr.NewBuilder(); b.AddStr(real); b.Char("_"); b.AddStr(ObvStr.Sub(n^, k + 1, ObvStr.Len(n^) - k - 1)); pat := b.Done();
+		b := ObvStr.NewBuilder(); b.Add("(*@ lemma: "); b.AddStr(pat); b.Char("("); text := b.Done();
+		FOR d := 0 TO stubDirs.len - 1 DO
+			dir := stubDirs.Get(d); k := ObvStr.Len(dir^);
+			b := ObvStr.NewBuilder(); b.AddStr(dir); IF (k > 0) & (dir[k - 1] # "/") THEN b.Char("/") END; b.AddStr(real); b.Add(".def");
+			raw := ObvBuf.New();
+			IF ObvJsonIo.ReadFile(b.Done()^, raw) & HasText(ObvStr.Decode(raw, TRUE), text) THEN RETURN pat END
+		END;
+		RETURN NIL
+	END ImportedLemma;
+
 	PROCEDURE Instance (c: Ctx; lm: Lemma; args: A.List; line, col: INTEGER; out: A.List);
 	(* вызов леммы: гипотезы с фактическими параметрами — проверка (ASSERT), заключение — призрачный ASSERT,
 		который верификатор предполагает (ObvVc); переменные x := Formal.AnyInt() вызывающего — FORALL *)
@@ -842,7 +876,7 @@ MODULE ObvFormal;
 	PROCEDURE Block (c: Ctx; blk: ANYPTR; top, leading: BOOLEAN; loop: A.Stmt; out: A.List);
 	(* содержимое блока: контракты — в процедуру/цикл, призрачный код — в out *)
 		VAR body: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List; e: A.Expr; la: A.LoopAnnotation;
-			lm: Lemma; line, col: INTEGER; pk: A.Assert; r: Carried; sb: ObvStr.Builder; pend: Pending;
+			lm: Lemma; line, col: INTEGER; pk: A.Assert; r: Carried; sb: ObvStr.Builder; pend: Pending; iname: Str;
 	BEGIN
 		body := BlockBody(blk);
 		FOR j := 0 TO body.len - 1 DO
@@ -964,12 +998,15 @@ MODULE ObvFormal;
 				ELSIF IsFQual(callee) THEN
 					FailN("Formal: ", callee(A.Ident).name, " is not allowed here", line, col); RETURN
 				ELSE
-					lm := FindLemma(callee);
-					IF lm = NIL THEN
+					lm := FindLemma(callee); iname := NIL; IF lm = NIL THEN iname := ImportedLemma(callee) END;
+					IF iname # NIL THEN	(* экземпляр леммы импортного модуля: допущение R_P(args) — формула леммы (гипотезы -> заключение) *)
+						NEW(pk); pk.cond := Clause(c, NewCall(iname^, args, line, col), FALSE, FALSE); pk.trap := NIL; pk.tag := ObvStr.New("check");
+						pk.ghost := TRUE; pk.code := 0; A.SetPos(pk, line, col); out.Add(pk)
+					ELSIF lm = NIL THEN
 						Fail("Formal: only Formal.* calls, lemma calls and ghost assignments are allowed in IF Formal.check", line, col);
 						RETURN
-					END;
-					Instance(c, lm, args, line, col, out)
+					ELSE Instance(c, lm, args, line, col, out)
+					END
 				END
 			ELSIF x IS A.Assign THEN
 				IF ~((x(A.Assign).value IS A.CallExpr) & IsF(x(A.Assign).value(A.CallExpr).callee, "AnyInt")) THEN
@@ -1177,7 +1214,7 @@ MODULE ObvFormal;
 
 	PROCEDURE LemmaProc (c: Ctx; pr: A.ProcDecl; body: A.List);
 		VAR b, lean: ObvStr.Builder; blk, req, ens: A.List; j: INTEGER; x: ANYPTR; callee: A.Expr; args: A.List;
-			f: A.Expr; lm: Lemma; i: INTEGER;
+			f: A.Expr; lm: Lemma; i: INTEGER; r: Carried;
 	BEGIN
 		IF pr.returnType # NIL THEN Fail("Formal.Lemma: a lemma is a proper procedure", pr.line, pr.col); RETURN END;
 		IF body.len # 1 THEN Fail("Formal.Lemma: the body of a lemma is one IF Formal.check block", pr.line, pr.col); RETURN END;
@@ -1204,6 +1241,8 @@ MODULE ObvFormal;
 			b := ObvStr.NewBuilder(); b.Add("lean: "); b.AddStr(pr.name); b.Add(": "); b.AddStr(lean.Done());
 			blocks.Add(A.NewAnnotation(b.Done(), pr.line, 1))
 		END;
+		r := Carry(pr.name, "lemma", pr.line); IF lean.len > 0 THEN r.ann.Add(blocks.Get(blocks.len - 2)) ELSE r.ann.Add(blocks.Get(blocks.len - 1)) END; r.exprs.Add(f);	(* для ObvStubGen: лемма в заглушке (открытая задача 6) *)
+		FOR i := 0 TO pr.params.len - 1 DO r.params.Add(pr.params.Get(i)(A.Param).name) END;
 		NEW(lm); lm.name := pr.name; lm.ens := Conj(ens); lm.req := NIL; IF req.len > 0 THEN lm.req := Conj(req) END;
 		lm.params := A.NewNames();
 		FOR i := 0 TO pr.params.len - 1 DO lm.params.Add(pr.params.Get(i)(A.Param).name) END;

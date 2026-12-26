@@ -645,6 +645,16 @@ cmp -s "$G/formal_rec/RecLib.def" "$T/rec-stubs/RecLib.def" || bad "recursion: s
 for stem in RecLib RecUse; do
 	"$OBV" verify "$RX/$stem.cp" --src-root "$RX" >/dev/null 2>&1 || bad "recursion: $RX/$stem.cp not proved"
 done
+# --safety с рекурсивными функциями спецификаций (открытая задача 6): меры — отчёты функций, обязательства над ними
+"$OBV" verify tests/formal_rec/PureMutual.cp --safety --show-proved >"$T/rec-safety-pure.txt" 2>&1; rc=$?
+[ $rc -eq 0 ] || bad "recursion: PureMutual --safety rc $rc != 0"
+[ "$(grep -c 'PASS .*definition measure' "$T/rec-safety-pure.txt")" = 4 ] || bad "recursion: PureMutual --safety: measures not PROVED"
+"$OBV" verify tests/formal_rec/PureMutualBad.cp --safety >"$T/rec-safety-bad.txt" 2>&1; rc=$?
+[ $rc -eq 1 ] || bad "recursion: PureMutualBad --safety rc $rc != 1"
+grep -q 'FAIL .*definition measure decreases' "$T/rec-safety-bad.txt" || bad "recursion: PureMutualBad --safety: measure not FAIL"
+"$OBV" verify "$RX/RecUse.cp" --src-root "$RX" --safety >/dev/null 2>&1 || bad "recursion: $RX/RecUse.cp --safety not proved"
+"$OBV" verify examples/formal/srcroot/FormalLib.cp --safety >"$T/rec-safety-lib.txt" 2>&1
+grep -q '^unsupported' "$T/rec-safety-lib.txt" && bad "recursion: FormalLib --safety (recursive Sum) unsupported"
 echo "done"
 
 # --- владение в духе Rust (TASK.md 13.10, formal-module.md раздел 15) ------------------------------------
@@ -751,6 +761,26 @@ grep -A4 '"proc": "W_Get"' "$T/ovr-OwnOverrideBad.json" | grep -q '"status": "fa
 "$OBV" verify tests/formal_ovr/OwnOverrideBad.cp --safety >"$T/ovr-safety.txt" 2>&1
 grep -q 'note: W_Get: contract inherited from T_Get_Contract' "$T/ovr-safety.txt" || bad "own-overrides: no inheritance note"
 [ "$(grep -c 'FAIL .*does not refine the contract' "$T/ovr-safety.txt")" = 2 ] || bad "own-overrides: --safety: not 2 refinement FAIL"
+
+section "lemma-stubs"
+# леммы в заглушках (открытая задача 6): stubgen переносит экспортные Formal.Lemma (lemma: TriLib_*) с функциями Pure;
+# клиент предполагает их (своих отчётов нет) и зовёт экземпляр L.P(args) в IF Formal.check; не лемма — ошибка Formal
+LX=tests/formal_lemma/xmod
+rm -rf "$T/lem-stubs"; mkdir -p "$T/lem-stubs"
+"$OBV" stubgen "$LX" "$T/lem-stubs" TriLib 2>/dev/null
+cmp -s "$G/formal_lemma/TriLib.def" "$T/lem-stubs/TriLib.def" || bad "lemma-stubs: stubgen of Formal.Lemma ($LX/TriLib.cp) differs"
+grep -q 'Hidden' "$T/lem-stubs/TriLib.def" && bad "lemma-stubs: non-exported lemma carried"
+for stem in TriLib TriUse TriUseBad; do
+	"$OBV" verify "$LX/$stem.cp" --src-root "$LX" >"$T/lem-$stem.json" 2>/dev/null; echo "$?" >>"$T/lem-$stem.json"
+	cmp -s "$G/formal_lemma/$stem.json" "$T/lem-$stem.json" || bad "lemma-stubs: verify --src-root $LX/$stem.cp differs"
+done
+[ "$(tail -1 "$T/lem-TriUse.json")" = 0 ] || bad "lemma-stubs: TriUse not fully proved"
+grep -q '"label": "lemma"' "$T/lem-TriUse.json" && bad "lemma-stubs: TriUse reports an imported lemma"
+[ "$(tail -1 "$T/lem-TriUseBad.json")" = 1 ] || bad "lemma-stubs: TriUseBad not FAIL"
+"$OBV" verify "$LX/TriUse.cp" --src-root "$LX" --smt 2>/dev/null | grep -q 'lm_TriLib_TriStep_n' || bad "lemma-stubs: imported lemma not assumed"
+"$OBV" verify "$LX/TriNotLemma.cp" --src-root "$LX" >/dev/null 2>"$T/lem-not.err"; rc=$?
+[ $rc -eq 2 ] || bad "lemma-stubs: TriNotLemma rc $rc != 2"
+"$OBV" verify "$LX/TriUse.cp" --src-root "$LX" --safety >/dev/null 2>&1 || bad "lemma-stubs: TriUse --safety not proved"
 
 section "imported-methods"
 rm -rf "$T/im-stubs"; mkdir -p "$T/im-stubs"

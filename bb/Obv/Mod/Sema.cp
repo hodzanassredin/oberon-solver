@@ -53,7 +53,8 @@ MODULE ObvSema;
 			params*: A.List;	(** of T.Param *)
 			body*: A.Expr;
 			line*: INTEGER;
-			script*: Str	(** lean: Name: тактики; NIL — нет *)
+			script*: Str;	(** lean: Name: тактики; NIL — нет *)
+			imported*: BOOLEAN	(** из заглушки (открытая задача 6): доказана модулем-источником — допущение, не отчёт *)
 		END;
 
 		ImportInvariant* = POINTER TO RECORD	(** инвариант импортного модуля, видимый клиенту (formal-module.md, раздел 18) *)
@@ -113,8 +114,8 @@ MODULE ObvSema;
 		cvModule: A.List;
 		impMethods: Map;	(* "L.T_M" -> T.Name open/closed: вид привязки методов импортных типов (ImportStubs) *)	(* глобальные и импортные переменные для LEN(x) в константах процедур (FirstPass) *)
 		impGhosts: Map;	(* призрачные поля заглушек (ImportGhosts) *)
-		impInit: Map;	(* поля инициализации заглушек (ImportGhosts) *)
 		specCopyOwn: BOOLEAN;	(* SpecCopy: контракт своей спецификации (InheritOwnContracts) — свободные имена модуля остаются *)
+		impInit: Map;	(* поля инициализации заглушек (ImportGhosts) *)
 		impInvs: A.List; impTrusted: A.Names;	(* инварианты импорта, видимые клиенту, и допущения на доверии (ImportInvariant, раздел 18) *)
 		sourceSummary*: BOOLEAN;	(** --safety в CP (ObvCli.SafetySource): (*@ ensures *) исходника — итоговые постусловия, ADR 0012 п. 58 *)
 
@@ -954,6 +955,23 @@ MODULE ObvSema;
 		FOR i := 0 TO sorted.len - 1 DO VisitSpec(sorted.Get(i), functions, deps, state) END;
 		RETURN functions
 	END CollectSpecFunctions;
+
+	PROCEDURE ^ CollectLemmas (m: A.Module; moduleNames, types, constants, spec, procs: Map): A.List;
+
+	PROCEDURE StubLemmas (m: A.Module; types, constants, specs: Map): A.List;
+	(* ObvStubs.lemmaHook (открытая задача 6): леммы заглушки (ObvStubGen переносит экспортные Formal.Lemma) — imported;
+		каждая ещё и функция спецификаций R_P(params): BOOLEAN с телом-формулой: экземпляр L.P(args) клиента (ObvFormal) —
+		призрачное допущение R_P(args) *)
+		VAR l: A.List; i: INTEGER; lm: Lemma; fn: C.SpecFunction;
+	BEGIN
+		l := CollectLemmas(m, C.NewSet(), types, constants, specs, ObvMap.New()); IF ~Ok() THEN RETURN l END;
+		FOR i := 0 TO l.len - 1 DO
+			lm := l.Get(i)(Lemma); lm.imported := TRUE;
+			NEW(fn); fn.name := lm.name; fn.params := lm.params; fn.ret := T.boolT; fn.body := lm.body; fn.line := lm.line; fn.col := 1;
+			fn.kind := C.S("ghost"); fn.derivedText := C.S(""); fn.imported := TRUE; specs.Put(lm.name^, fn)
+		END;
+		RETURN l
+	END StubLemmas;
 
 	PROCEDURE StubSpecs (m: A.Module; types, constants: Map): Map;
 	(* ObvStubs.specHook: функции спецификаций заглушки (ObvStubGen переносит туда функции Formal.Pure) *)
@@ -2654,6 +2672,7 @@ MODULE ObvSema;
 			IF (x # NIL) & (x IS C.ConstValue) & (x(C.ConstValue).type.kind = T.int) THEN	(* целая константа заглушки — значение *)
 				NEW(il); il.value := x(C.ConstValue).int; A.SetPos(il, e.line, e.col); RETURN il
 			END;
+			IF specCopyOwn THEN RETURN e END;	(* своя спецификация: имена модуля видны и переопределению *)
 			ok := FALSE; RETURN e
 		| e: A.Field DO NEW(f); f^ := e^; f.base := SpecCopy(e.base, from, to, spec, procs, consts, ok); RETURN f
 		| e: A.Index DO
@@ -2672,7 +2691,6 @@ MODULE ObvSema;
 		| e: A.BinOp DO
 			NEW(bo); bo^ := e^; bo.left := SpecCopy(e.left, from, to, spec, procs, consts, ok); bo.right := SpecCopy(e.right, from, to, spec, procs, consts, ok);
 			RETURN bo
-			IF specCopyOwn THEN RETURN e END;	(* своя спецификация: имена модуля видны и переопределению *)
 		| e: A.UnOp DO NEW(uo); uo^ := e^; uo.operand := SpecCopy(e.operand, from, to, spec, procs, consts, ok); RETURN uo
 		| e: A.OldExpr DO NEW(oe); oe^ := e^; oe.inner := SpecCopy(e.inner, from, to, spec, procs, consts, ok); RETURN oe
 		| e: A.QuantExpr DO
@@ -2751,24 +2769,6 @@ MODULE ObvSema;
 		END
 	END InheritImportedContracts;
 
-	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
-		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
-			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
-			allowedGlobals, helperCalls, state, helperSet, locals: Map; lemmas: A.List;
-			i, j: INTEGER; blk: A.Annotation; cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl;
-			cv: C.ConstValue; vt: T.Type; lf: ObvScopes.Lifted; isp: IsProc; p, pinfo: C.ProcInfo; sorted: A.Names;
-			fn: C.SpecFunction; key: ObvMap.Key; v: ANYPTR; x: LONGINT; b: Builder; hi: ObvHelpers.HelperInfo;
-			err: ObvErrors.Error; eq: A.BinOp; res: A.ResultExpr; stub: ObvStubs.StubModule; plist: A.Names;
-			rename: Map;
-	BEGIN
-		IF m.isDefinition THEN
-			T.FailS("a DEFINITION module is an interface; pass it with --stubs", m.line, m.col); RETURN
-		END;
-		system := m.imports.Index("SYSTEM") >= 0;
-		AttachLayerContracts(m); IF ~Ok() THEN RETURN END;
-		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
-		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
-		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
 	PROCEDURE InheritOwnContracts (m: A.Module; procs, spec: Map; notes: A.List);
 	(* CP, открытая задача 5: переопределение U_M метода своего модуля (refines — спецификация T_M_Contract ближайшего
 		предка, ObvCpLower.LinkContracts) без своего контракта (только приёмник # NIL) наследует контракт спецификации,
@@ -2808,6 +2808,24 @@ MODULE ObvSema;
 		END
 	END InheritOwnContracts;
 
+	PROCEDURE AnalyzeImpl (m: A.Module; filename: Str; loader: ObvStubs.Loader; VAR info: ModuleInfo);
+		VAR system: BOOLEAN; ghostSpecs, notes, lifted, kept, records: A.List; constants, types, importedVars,
+			importedProcs, opaque, moduleNames, globals, procs, names, helperNames, helperStubs, spec, declsByName,
+			allowedGlobals, helperCalls, state, helperSet, locals: Map; lemmas: A.List;
+			i, j: INTEGER; blk: A.Annotation; cd: A.ConstDecl; td: A.TypeDecl; vd: A.VarDecl; pd: A.ProcDecl;
+			cv: C.ConstValue; vt: T.Type; lf: ObvScopes.Lifted; isp: IsProc; p, pinfo: C.ProcInfo; sorted: A.Names;
+			fn: C.SpecFunction; key: ObvMap.Key; v: ANYPTR; x: LONGINT; b: Builder; hi: ObvHelpers.HelperInfo;
+			err: ObvErrors.Error; eq: A.BinOp; res: A.ResultExpr; stub: ObvStubs.StubModule; plist: A.Names;
+			rename: Map; impLem: A.List;
+	BEGIN
+		IF m.isDefinition THEN
+			T.FailS("a DEFINITION module is an interface; pass it with --stubs", m.line, m.col); RETURN
+		END;
+		system := m.imports.Index("SYSTEM") >= 0;
+		AttachLayerContracts(m); IF ~Ok() THEN RETURN END;
+		ghostSpecs := InjectGhostFields(m); IF ~Ok() THEN RETURN END;
+		constants := ObvMap.New(); types := ObvMap.New(); importedVars := ObvMap.New(); importedProcs := ObvMap.New();
+		opaque := C.NewSet(); notes := A.NewList(); impMethods := ObvMap.New();
 		impInvs := A.NewList(); impTrusted := A.NewNames(); impGhosts := ObvMap.New(); impInit := ObvMap.New();
 		ImportStubs(m, loader, constants, types, importedVars, importedProcs, opaque, notes); IF ~Ok() THEN RETURN END;
 		kept := A.NewList();
@@ -2911,6 +2929,13 @@ MODULE ObvSema;
 			END
 		END;
 		lemmas := CollectLemmas(m, moduleNames, types, constants, spec, procs); IF ~Ok() THEN RETURN END;
+		IF loader.cache.Count() > 0 THEN	(* леммы заглушек (открытая задача 6) — первыми: свои леммы могут на них опираться *)
+			impLem := A.NewList();
+			FOR i := 0 TO loader.cache.Slots() - 1 DO
+				IF loader.cache.At(i, key, v, x) & (v # NIL) & (v(ObvStubs.StubModule).lemmas # NIL) THEN impLem.AddAll(v(ObvStubs.StubModule).lemmas) END
+			END;
+			IF impLem.len > 0 THEN impLem.AddAll(lemmas); lemmas := impLem END
+		END;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl); v := procs.Get(pd.name^);
 			IF v # NIL THEN
@@ -2944,6 +2969,7 @@ MODULE ObvSema;
 		END;
 		IF C.cpDialect THEN
 			InheritImportedContracts(m, loader, procs, importedProcs, impMethods, globals, importedVars, types, spec, notes);
+			IF Ok() THEN InheritOwnContracts(m, procs, spec, notes) END;
 			IF ~Ok() THEN RETURN END
 		END;
 		FOR i := 0 TO importedProcs.Slots() - 1 DO
@@ -2969,7 +2995,6 @@ MODULE ObvSema;
 		FOR i := 0 TO m.procs.len - 1 DO
 			pd := m.procs.Get(i)(A.ProcDecl);
 			IF procs.Has(pd.name^) THEN ObvRoles.ValidateBody(pd.body, err); IF err # NIL THEN T.SetErr(err); RETURN END END
-			IF Ok() THEN InheritOwnContracts(m, procs, spec, notes) END;
 		END;
 		NEW(info);
 		info.name := m.name; info.filename := filename; info.constants := constants; info.types := types;
@@ -3010,6 +3035,6 @@ MODULE ObvSema;
 	END Analyze;
 
 BEGIN
-	ObvStubs.specHook := StubSpecs
+	ObvStubs.specHook := StubSpecs; ObvStubs.lemmaHook := StubLemmas
 
 END ObvSema.

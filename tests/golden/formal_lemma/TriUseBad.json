@@ -1,0 +1,25 @@
+{
+ "file": "tests/formal_lemma/xmod/TriUseBad.cp",
+ "flags": [
+  "--dialect=cp"
+ ],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "Five",
+   "status": "proved",
+   "line": 9,
+   "col": 8,
+   "label": "precondition #1 of L.Sum"
+  },
+  {
+   "proc": "Five",
+   "status": "failed",
+   "line": 11,
+   "col": 3,
+   "label": "ASSERT"
+  }
+ ],
+ "errors": []
+}
+1
