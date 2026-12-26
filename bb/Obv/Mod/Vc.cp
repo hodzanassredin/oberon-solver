@@ -10139,28 +10139,39 @@ MODULE ObvVc;
 		RETURN res
 	END VerifySafety;
 
-	PROCEDURE SolveWp* (rep: Report; solver: S.Solver): BOOLEAN;
-	(** TASK.md 13.6, этап 3 (--ivl-wp): одно условие слабейшего предусловия программы IVL процедуры (пассивная
-		форма, ObvIvl.WpOf по проверкам обязательств отчёта) при объединении фактов определений и лемм всех
-		обязательств. unsat — все обязательства PROVED одним запросом (TRUE; принудительные UNKNOWN — UNKNOWN); иначе
-		FALSE — вердикты по обязательствам как обычно (запрос проверки — WP программы из одной проверки, то есть
-		путь => цель). Отчёты лемм, без программы и с одной проверкой — FALSE. *)
-		VAR i, j, k: INTEGER; o: Obligation; nodes: A.List; facts: Names; seen: Map; goal: Str; st: INTEGER;
+	PROCEDURE WpGoal* (rep: Report; min: INTEGER; OUT facts: Names): Str;
+	(** TASK.md 13.6: слабейшее предусловие программы IVL процедуры (пассивная форма, ObvIvl.WpOf по проверкам
+		обязательств отчёта, кроме принудительных UNKNOWN) и объединение фактов определений и лемм этих обязательств;
+		NIL — отчёт леммы, без программы или фактов (нет --ivl-wp/--lean-wp), проверок меньше min *)
+		VAR i, j, k: INTEGER; o: Obligation; nodes: A.List; seen: Map;
 	BEGIN
-		IF (rep.ivl = NIL) OR (rep.lemma # NIL) OR noIvl THEN RETURN FALSE END;
+		facts := NIL;
+		IF (rep.ivl = NIL) OR (rep.lemma # NIL) OR noIvl THEN RETURN NIL END;
 		nodes := A.NewList(); facts := A.NewNames(); seen := ObvMap.New(); k := 0;
 		FOR i := 0 TO rep.obligations.len - 1 DO
 			o := rep.obligations.Get(i)(Obligation);
 			IF o.forced = NIL THEN
-				IF (o.node = NIL) OR (o.facts = NIL) THEN RETURN FALSE END;
+				IF (o.node = NIL) OR (o.facts = NIL) THEN facts := NIL; RETURN NIL END;
 				nodes.Add(o.node); INC(k);
 				FOR j := 0 TO o.facts.len - 1 DO
 					IF ~seen.Has(o.facts.At(j)^) THEN seen.Put(o.facts.At(j)^, NIL); facts.Add(o.facts.At(j)) END
 				END
 			END
 		END;
-		IF k < 2 THEN RETURN FALSE END;
-		goal := rep.ivl.WpOf(nodes);
+		IF k < min THEN facts := NIL; RETURN NIL END;
+		RETURN rep.ivl.WpOf(nodes)
+	END WpGoal;
+
+	PROCEDURE SolveWp* (rep: Report; solver: S.Solver): BOOLEAN;
+	(** TASK.md 13.6, этап 3 (--ivl-wp; этап 4 — и --safety): одно условие слабейшего предусловия программы IVL
+		процедуры (WpGoal) при объединении фактов определений и лемм всех обязательств. unsat — все обязательства
+		PROVED одним запросом (TRUE; принудительные UNKNOWN — UNKNOWN); иначе FALSE — вердикты по обязательствам как
+		обычно (запрос проверки — WP программы из одной проверки, то есть путь => цель). Отчёты лемм, без программы и
+		с одной проверкой — FALSE. *)
+		VAR i: INTEGER; o: Obligation; facts: Names; goal: Str; st: INTEGER;
+	BEGIN
+		goal := WpGoal(rep, 2, facts);
+		IF goal = NIL THEN RETURN FALSE END;
 		INC(wpTried);
 		(* ускоритель: короткий срок (неизвестно — обычные запросы по обязательствам, вердикты те же) *)
 		solver.timeoutMs := wpTimeoutMs; st := solver.Check(rep.builder, facts, goal); solver.timeoutMs := 10000;

@@ -1383,6 +1383,15 @@ scripts/ivl_wp.sh examples/arrays.obn examples/bad.obn examples/control_flow.obn
 	"tests/frames/modifies_bad.obn|" >"$T/ivl-wp.log" 2>&1 || { cat "$T/ivl-wp.log"; bad "ivl-wp: verdicts differ from the symbolic engine"; }
 tail -1 "$T/ivl-wp.log"
 
+# --- TASK.md 13.6, этап 4: --safety через WP (по умолчанию) против запросов по обязательствам (--no-ivl-wp) ---
+# (корпус ворот и выборка active_bb: scripts/safety_wp.sh без аргументов, SAFETY_WP_BB=список)
+section "safety-wp"
+scripts/safety_wp.sh "tests/safety/S.obn|--show-proved" "examples/formal/Pixels.cp|--keep-going" "tests/cp_real/CasStore.cp|--stubs $ROOT/tests/cp_real/stubs --keep-going" \
+	"tests/frames/alias/VarAlias.cp|--keep-going" "tests/formal_rng/More.cp|--keep-going" >"$T/safety-wp.log" 2>&1 \
+	|| { cat "$T/safety-wp.log"; bad "safety-wp: --safety verdicts with WP differ from per-obligation queries"; }
+tail -1 "$T/safety-wp.log"
+"$OBV" verify examples/formal/Pixels.cp --safety --trace-work 2>&1 | grep -q ' wp 9 tried, 9 proved$' || bad "safety-wp: Pixels: WP not tried/proved for 9 procedures"
+
 # --- TASK.md 14.1: сертификаты Фаркаша, проверка на CP (--certify-lin) ----------
 section "farkas"
 for f in arrays loop control_flow ring; do

@@ -51,6 +51,7 @@ MODULE ObvCli;
 		leanTimeoutMs: INTEGER;	(* --lean-timeout-ms *)
 		allowSkipped: BOOLEAN;	(* --allow-skipped: пропущенные процедуры не меняют код выхода 0 *)
 		dumpIvl: BOOLEAN;	(* --dump-ivl (TASK.md 13.6): печать программ IVL процедур вместо проверки *)
+		noWp: BOOLEAN;	(* --no-ivl-wp (TASK.md 13.6, этап 4): --safety без WP процедур *)
 
 	PROCEDURE GetPar (OUT s: ARRAY OF CHAR);
 		VAR p: DevCommanders.Par; rd: TextModels.Reader; n: INTEGER;
@@ -890,7 +891,7 @@ MODULE ObvCli;
 	(** verify --safety (cli.py): текстовый отчёт print_safety_report, SKIPPED и строка Total; код выхода 0/1,
 		2 — ошибка («L:C: error: msg», как check) *)
 		VAR m: ObvAst.Module; err: ObvErrors.Error; info: ObvSema.ModuleInfo; res: ObvVc.Result; i, k, p, f, u: INTEGER;
-			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names; pb, cb, why: ObvStr.Str;
+			solver: ObvSmt.Solver; z3: ARRAY 1024 OF CHAR; findings: ObvAst.List; sk: ObvAst.Names; pb, cb, why: ObvStr.Str; tb: ObvStr.Builder;
 	BEGIN
 		QidModule(name);
 		ObvTypes.Reset(); ObvVc.Trace("start", name);
@@ -914,6 +915,10 @@ MODULE ObvCli;
 		IF res.err # NIL THEN solver.Close; ObvErrors.Format(res.err, out); out.Char(0AX); RETURN 2 END;
 		FOR i := 0 TO res.reports.len - 1 DO
 			ObvVc.Trace("solve", res.reports.Get(i)(ObvVc.Report).name^); SolveReport(res.reports.Get(i)(ObvVc.Report), solver)
+		END;
+		IF ObvVc.ivlWp THEN	(* --trace-work: запросы WP процедур / доказанные одним запросом (TASK.md 13.6, этап 4) *)
+			tb := ObvStr.NewBuilder(); tb.Int(ObvVc.wpTried); tb.Add(" tried, "); tb.Int(ObvVc.wpProved); tb.Add(" proved");
+			ObvVc.Trace("wp", tb.Done()^)
 		END;
 		ObvVc.Trace("solved", "");
 		ObvVc.ApplyHelperDependencies(info, res);
@@ -1216,6 +1221,7 @@ MODULE ObvCli;
 			ELSIF tok = "--dump-ivl" THEN dumpIvl := TRUE	(* TASK.md 13.6 *)
 			ELSIF tok = "--no-ivl" THEN ObvVc.noIvl := TRUE	(* TASK.md 13.6: прежний путь допущений (сверка scripts/ivl_agree.sh) *)
 			ELSIF tok = "--ivl-wp" THEN ObvVc.ivlWp := TRUE	(* TASK.md 13.6, этап 3: WP программы процедуры (scripts/ivl_wp.sh) *)
+			ELSIF tok = "--no-ivl-wp" THEN noWp := TRUE	(* TASK.md 13.6, этап 4: --safety без WP процедур (сверка scripts/safety_wp.sh) *)
 			ELSIF tok = "--pure" THEN pure := TRUE
 			ELSIF tok = "--internal-format" THEN internal := TRUE	(* входы тестов внутреннего формата (*@ *) (TASK.md 17) *)
 			ELSIF (tok = "--dialect=cp") OR (tok = "--dialect") & Next(par, i, "cp") THEN pure := TRUE; SetDialect(TRUE)
@@ -1258,6 +1264,9 @@ MODULE ObvCli;
 				ObvVc.SetWorkBudget(wbudget * 1000, mwbudget * 1000);
 				q0 := ObvSmt.queries; caps0 := ObvSmt.wallCaps; big0 := ObvSmt.bigQueries; FOR k := 0 TO 2 DO k3[k] := ObvSmt.capKinds[k] END; w0 := ObvStr.work; z0 := ObvSmt.zwork; m0 := ObvMap.ops; l0 := ObvAst.ops; k0 := ObvVc.Work();
 				ObvSmt.trackWork := (budget > 0) OR (deadline > 0) OR (qbudget > 0) OR (mqbudget > 0) OR (wbudget > 0) OR (mwbudget > 0);
+				(* TASK.md 13.6, этап 4: --safety — сначала одно условие WP на процедуру (ObvVc.SolveWp), кроме бюджетов
+					(счёт запросов и мера работы — как без WP), --certify-lin/--trust-report и --no-ivl-wp *)
+				IF ~noWp & ~ObvSmt.trackWork & ~certLin & ~trustRep & ~ObvVc.noIvl THEN ObvVc.ivlWp := TRUE END;
 				st := SafetySource(src, name, stubs, layers, unroll, confirm, assumeTerm, keepGoing, showProved, out);
 				IF ObvSmt.trackWork THEN
 					(* ADR 0012 п. 54: число запросов и срабатываний страховок по часам (0 — итог не зависит от загрузки) *)
@@ -1280,7 +1289,7 @@ MODULE ObvCli;
 			ObvSmt.SetBitvec(0); ObvVc.SetBitvec(FALSE); SetDialect(FALSE); ObvSmt.rlimitPerMs := 0
 		ELSE out.Add("error: cannot read file"); out.Char(0AX); st := 2
 		END;
-		dumpIvl := FALSE; ObvVc.noIvl := FALSE; ObvVc.ivlWp := FALSE;
+		dumpIvl := FALSE; ObvVc.noIvl := FALSE; ObvVc.ivlWp := FALSE; noWp := FALSE;
 		bytes := ObvBuf.New(); out.Encode(bytes);
 		IF ~ObvJsonIo.WriteFile(outPath, bytes.data^, bytes.len) THEN st := 2 END;
 		ObvRun.SetStatus(st)
