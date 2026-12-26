@@ -1529,7 +1529,18 @@ MODULE ObvSema;
 					вызов не пишет *)
 				vargs := A.NewList();
 				FOR q := 0 TO args.len - 1 DO IF callee.params.Get(q)(T.Param).byVar THEN vargs.Add(args.Get(q)) END END;
-				NoteMethod(pn, vargs)
+				IF callee.ownSpec & (callee.frame # NIL) THEN	(* спецификация с modifies (TASK.md 18): только заявленное —
+						переопределения модуля проверены против неё (ObvVc.CheckSpecFrames), прочие доверены *)
+					FOR q := 0 TO callee.frame.Slots() - 1 DO
+						IF callee.frame.At(q, k2, v2, x2) & (m.globals.Has(k2^) OR importedNames.Has(k2^)) THEN SetAt(direct, pn).Put(k2^, NIL) END
+					END;
+					IF callee.frame.Has("$heap") THEN HeapAll(pn) END; FrameFields(pn, callee.frame);
+					IF callee.frame.Has("$memory") & sysImp THEN C.Incl(directMemory, pn) END;
+					FOR q := 0 TO vargs.len - 1 DO
+						IF RootIdent(vargs.Get(q)(A.Expr)) # NIL THEN saved := T.err; NoteWrite(pn, vargs.Get(q)(A.Expr)); T.SetErr(saved) END
+					END
+				ELSE NoteMethod(pn, vargs)
+				END
 			ELSIF callee.isImported THEN
 				IF callee.frame # NIL THEN	(* заглушка с modifies: только заявленное, без обратных вызовов *)
 					FOR q := 0 TO importedNames.Slots() - 1 DO
@@ -2179,7 +2190,8 @@ MODULE ObvSema;
 		p.exported := pd.exported & (parent = NIL);
 		IF pd.isCode THEN p.isImported := TRUE END;	(* CP [code]: тела нет — вызов как у импортной без контракта (хавок) *)
 		IF pd.dynSpec THEN p.isImported := TRUE; p.dynSpec := TRUE END;	(* CP: T_M_Contract — контракт без тела *)
-		p.refines := pd.refines;
+		IF pd.dynSpec & ~pd.havocSpec THEN p.ownSpec := TRUE END;
+		p.refines := pd.refines; p.frameSpecs := pd.frameSpecs;
 		RETURN p
 	END FirstPass;
 
@@ -3020,7 +3032,7 @@ MODULE ObvSema;
 		END;
 		info.ghostOwners := ResolveGhostOwners(ghostSpecs, types); IF ~Ok() THEN RETURN END;
 		FOR i := 0 TO procs.Slots() - 1 DO	(* modifies: своих процедур *)
-			IF procs.At(i, key, v, x) & ~v(C.ProcInfo).isImported & (v(C.ProcInfo).contract # NIL) THEN
+			IF procs.At(i, key, v, x) & (~v(C.ProcInfo).isImported OR v(C.ProcInfo).ownSpec) & (v(C.ProcInfo).contract # NIL) THEN
 				v(C.ProcInfo).frame := OwnFrame(info, v(C.ProcInfo)); IF ~Ok() THEN RETURN END
 			END
 		END;

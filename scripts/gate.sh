@@ -653,6 +653,14 @@ cmp -s "$G/frames/FrSrcUse.json" "$T/frames-FrSrcUse.json" || bad "frames: verif
 echo "done"
 
 # --- рамка по умолчанию: Formal.DefaultModifies в политике модуля (formal-module.md раздел 12) ---------
+section "spec-frames"
+# Modifies в спецификации метода (TASK.md 18): вызов по спецификации хавочит только её рамку, переопределения — против неё
+for stem in SpecFrame SpecFrameBad; do
+	"$OBV" verify "tests/frames/spec/$stem.cp" --safety --keep-going 2>&1 \
+		| grep -E '^  [A-Za-z]|^    (PASS|FAIL|UNKNOWN)|^  SKIPPED|^Total' >"$T/sf-$stem.txt"
+	cmp -s "$G/frames/$stem.safety.txt" "$T/sf-$stem.txt" || bad "spec-frames: verify tests/frames/spec/$stem.cp --safety differs"
+done
+
 section "default-modifies"
 for stem in DmLib DmLibBad; do
 	"$OBV" verify "tests/frames/defmod/$stem.cp" >"$T/dm-$stem.json" 2>/dev/null; echo "$?" >>"$T/dm-$stem.json"

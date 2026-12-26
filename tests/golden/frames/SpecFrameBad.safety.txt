@@ -1,0 +1,13 @@
+  Box_Step
+    FAIL    tests/frames/spec/SpecFrameBad.cp:23:2  modifies clause of Shape_Step_Contract covers count
+  Pen_Step
+    FAIL    tests/frames/spec/SpecFrameBad.cp:27:2  modifies clause of Shape_Step_Contract covers count
+    FAIL    tests/frames/spec/SpecFrameBad.cp:27:2  modifies clause of Shape_Step_Contract covers HEAP
+    FAIL    tests/frames/spec/SpecFrameBad.cp:27:2  modifies clause of Shape_Step_Contract covers calls of unknown code (procedure variable, method, imported procedure without contract)
+  Round_Step
+    FAIL    tests/frames/spec/SpecFrameBad.cp:31:2  modifies clause of Shape_Step_Contract covers Round^.k
+  Disk_Step
+    FAIL    tests/frames/spec/SpecFrameBad.cp:35:2  modifies clause of Shape_Step_Contract covers Round^.k
+  Lose
+    FAIL    tests/frames/spec/SpecFrameBad.cp:43:24  ASSERT may fail
+Total: 4 proved, 7 failed, 0 unknown

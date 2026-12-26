@@ -5261,6 +5261,13 @@ MODULE ObvVc;
 			& ((callee.contract.requires.len > 0) OR (callee.contract.ensures.len > 0)), callee)
 	END ImportFrame;
 
+	PROCEDURE Framed (callee: C.ProcInfo): BOOLEAN;
+	(* вызов хавочит только заявленную рамку: заглушка с modifies или спецификация метода этого модуля с modifies
+		(TASK.md 18: переопределения модуля проверены против неё, CheckSpecFrames) *)
+	BEGIN
+		RETURN (callee.frame # NIL) & (~callee.dynSpec OR callee.ownSpec)
+	END Framed;
+
 	PROCEDURE (v: Verifier) FrameEffects (callee: C.ProcInfo; out: Map), NEW;
 	(* рамка цикла от импортной с заявленной рамкой (modifies в заглушке): её переменные, карты импортных типов
 		("$heap"), память *)
@@ -5268,7 +5275,7 @@ MODULE ObvVc;
 	BEGIN
 		n := C.Keys(callee.frame);
 		FOR i := 0 TO n.len - 1 DO
-			IF n.Get(i)^ = "$heap" THEN v.AddHeapForeign(out, TRUE, callee)
+			IF n.Get(i)^ = "$heap" THEN v.AddHeapForeign(out, ~callee.ownSpec, callee)
 			ELSIF n.Get(i)^ = memoryVar THEN v.AddMemory(out)
 			ELSIF C.IsFieldKey(n.Get(i)^) THEN	(* поле кучи: AddFields ниже *)
 			ELSE out.Put(n.Get(i)^, NIL)
@@ -5313,10 +5320,10 @@ MODULE ObvVc;
 		VAR i: INTEGER;
 	BEGIN
 		IF callee.isImported THEN
-			IF (callee.frame # NIL) & ~callee.dynSpec THEN v.FrameEffects(callee, out)
+			IF Framed(callee) THEN v.FrameEffects(callee, out)
 			ELSE C.InclKeys(out, v.m.importedVars); v.ImportFrame(callee, out)
 			END;
-			IF ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & ~(callee.noCallback & ~callee.dynSpec) & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
+			IF ~Framed(callee) & cpDialect & ~(callee.noCallback & ~callee.dynSpec) & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 				& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 				C.InclKeys(out, v.m.globals); v.AddMemory(out); IF callee.dynSpec THEN v.AddHeapForeign(out, FALSE, callee) END	(* обратный вызов модуля и память, ср. HavocImportedState *)
 			END;
@@ -5816,10 +5823,10 @@ MODULE ObvVc;
 			x := mv.v.m.procs.Get(e.callee(A.Ident).name^);
 			IF x # NIL THEN
 				callee := x(C.ProcInfo);
-				IF callee.isImported & (callee.frame # NIL) & ~callee.dynSpec THEN mv.v.FrameEffects(callee, mv.out)
+				IF callee.isImported & Framed(callee) THEN mv.v.FrameEffects(callee, mv.out)
 				ELSIF callee.isImported THEN C.InclKeys(mv.out, mv.v.m.importedVars); mv.v.ImportFrame(callee, mv.out)
 				END;
-				IF callee.isImported & ((callee.frame = NIL) OR callee.dynSpec) & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
+				IF callee.isImported & ~Framed(callee) & cpDialect & (callee.opaque OR callee.dynSpec OR (callee.contract # NIL)
 					& (callee.contract.requires.len = 0) & (callee.contract.ensures.len = 0)) THEN
 					C.InclKeys(mv.out, mv.v.m.globals); mv.v.AddMemory(mv.out); IF callee.dynSpec THEN mv.v.AddHeapForeign(mv.out, FALSE, callee) END
 				END;
@@ -6303,13 +6310,16 @@ MODULE ObvVc;
 	(* _havoc_imported_state *)
 		VAR n: Names; i: INTEGER; x: ANYPTR;
 	BEGIN
-		IF (callee.frame # NIL) & ~callee.dynSpec THEN	(* заглушка с modifies: только заявленное (рамку проверил модуль-источник) *)
+		IF Framed(callee) THEN	(* заглушка с modifies: только заявленное (рамку проверил модуль-источник); спецификация
+				метода этого модуля с modifies — свои глобальные из рамки и вся куча при HEAP (TASK.md 18) *)
 			n := C.SortedKeys(callee.frame);
 			FOR i := 0 TO n.len - 1 DO
 				x := env.Get(n.Get(i)^);
-				IF (x # NIL) & (x IS Value) & v.m.importedVars.Has(n.Get(i)^) THEN env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^)) END
+				IF (x # NIL) & (x IS Value) & (v.m.importedVars.Has(n.Get(i)^) OR callee.ownSpec & v.m.globals.Has(n.Get(i)^)) THEN
+					env.Put(n.Get(i)^, v.Havoc(x(Value), v.Hint(n.Get(i)^, "_post")^))
+				END
 			END;
-			IF callee.frame.Has("$heap") THEN v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, TRUE, callee) END;
+			IF callee.frame.Has("$heap") THEN v.HavocForeign(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, ~callee.ownSpec, callee) END;
 			v.HavocFields(env, Cat(v.p.name^, "_post_", callee.name^, "", "")^, callee.frame);	(* поля кучи из modifies заглушки *)
 			IF callee.frame.Has(memoryVar) THEN v.HavocMemory(env, Cat("_post_", callee.name^, "", "", "")^) END;
 			RETURN
@@ -8947,16 +8957,20 @@ MODULE ObvVc;
 		RETURN Cat(ObvStr.Sub(k^, 0, i + 1)^, "*", "", "", "")
 	END RecordWide;
 
-	PROCEDURE (v: Verifier) CheckFrame, NEW;
-	(* modifies: заявленная рамка должна покрывать вычисленную (ObvSema.ComputeEffects: глобалы, куча, память);
-		вызов чужого кода (обратный вызов может менять что угодно у клиента) рамкой не выражается. Иначе — FAIL. *)
-		VAR n: Names; i: INTEGER; fr: Map; fields: BOOLEAN; k: Str;
+	PROCEDURE (v: Verifier) CheckFrameBy (fr: Map; spec: Str), NEW;
+	(* заявленная рамка fr (своя — spec = NIL, иначе рамка спецификации метода spec) должна покрывать вычисленную рамку
+		v.p (ObvSema.ComputeEffects: глобалы, куча, память); вызов чужого кода (обратный вызов может менять что угодно у
+		клиента) рамкой не выражается. Иначе — FAIL. *)
+		VAR n: Names; i: INTEGER; fields: BOOLEAN; k: Str;
 		PROCEDURE Miss (IN what: ARRAY OF CHAR);
+			VAR b: Builder;
 		BEGIN
-			v.AddObligation(v.p.line, v.p.col, v.NewAsm(), New("false"), Cat("modifies clause covers ", what, "", "", ""))
+			b := ObvStr.NewBuilder(); b.Add("modifies clause ");
+			IF spec # NIL THEN b.Add("of "); b.AddStr(spec); b.Char(" ") END;
+			b.Add("covers "); b.Add(what);
+			v.AddObligation(v.p.line, v.p.col, v.NewAsm(), New("false"), b.Done())
 		END Miss;
 	BEGIN
-		fr := v.p.frame; IF (fr = NIL) OR v.p.isModuleBody THEN RETURN END;
 		n := C.SortedKeys(v.p.modified);
 		FOR i := 0 TO n.len - 1 DO
 			IF (v.m.globals.Has(n.Get(i)^) OR v.m.importedVars.Has(n.Get(i)^)) & ~fr.Has(n.Get(i)^) THEN Miss(n.Get(i)^) END
@@ -8975,6 +8989,24 @@ MODULE ObvVc;
 		END;
 		IF v.p.writesMemory & ~fr.Has(memoryVar) THEN Miss("MEMORY") END;
 		IF v.p.callsUnknown THEN Miss("calls of unknown code (procedure variable, method, imported procedure without contract)") END
+	END CheckFrameBy;
+
+	PROCEDURE (v: Verifier) CheckFrame, NEW;
+	(* modifies: своя заявленная рамка; метод с телом — и рамки спецификаций выше (TASK.md 18): вызов x.M по
+		спецификации S с modifies хавочит только рамку S, поэтому каждое тело M этого модуля, куда он может попасть,
+		меняет не больше (FAIL «modifies clause of S covers X»). Переопределения из других модулей доверены. *)
+		VAR i: INTEGER; x: ANYPTR;
+	BEGIN
+		IF v.p.isModuleBody THEN RETURN END;
+		IF v.p.frame # NIL THEN v.CheckFrameBy(v.p.frame, NIL) END;
+		IF v.p.frameSpecs # NIL THEN
+			FOR i := 0 TO v.p.frameSpecs.len - 1 DO
+				x := v.m.procs.Get(v.p.frameSpecs.Get(i)^);
+				IF (x # NIL) & (x IS C.ProcInfo) & x(C.ProcInfo).ownSpec & (x(C.ProcInfo).frame # NIL) THEN
+					v.CheckFrameBy(x(C.ProcInfo).frame, x(C.ProcInfo).name)
+				END
+			END
+		END
 	END CheckFrame;
 
 	PROCEDURE (v: Verifier) CheckNoCallback, NEW;

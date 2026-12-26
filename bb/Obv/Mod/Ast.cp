@@ -112,6 +112,8 @@ MODULE ObvAst;
 			autoSpec*: BOOLEAN;	(** dynSpec, скопированная из контракта самого открытого метода T_M *)
 			havocSpec*: BOOLEAN;	(** dynSpec без предложений: открытый метод без контракта, вызов — неизвестный код *)
 			refines*: Str;	(** CP: переопределение — имя спецификации T_M_Contract, которую оно должно уточнять *)
+			frameSpecs*: Names;	(** CP: метод T_M с телом — все спецификации U_M_Contract на пути от T вверх (не havocSpec); рамка
+				каждой (modifies) должна покрывать рамку T_M (ObvVc.CheckSpecFrames, TASK.md 18) *)
 			method*: Str	(** CP: метод T_M — имя метода M (ObvCpLower.LinkContracts), иначе NIL *)
 		END;
 

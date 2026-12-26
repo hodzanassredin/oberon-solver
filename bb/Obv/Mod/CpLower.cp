@@ -921,6 +921,15 @@ MODULE ObvCpLower;
 				ELSE
 					rn := ms.RecName(NameT(types.Get(k)), 0);
 					IF rn # NIL THEN pd.refines := ms.SpecFrom(rn, names.Get(k), TRUE) END
+				END;
+				(* рамки: все спецификации M от T вверх (вызов по любой из них может попасть в это тело) *)
+				pd.frameSpecs := A.NewNames(); rn := ms.RecName(NameT(types.Get(k)), 0); i := 0;
+				WHILE (rn # NIL) & (i < 32) DO
+					sn := ms.SpecFrom(rn, names.Get(k), i > 0);
+					IF sn # NIL THEN pd.frameSpecs.Add(sn); rn := ms.RecName(NameT(ObvStr.Sub(sn^, 0, ObvStr.Len(sn^) - ObvStr.Len(names.Get(k)^) - 10)), 0)
+					ELSE rn := NIL
+					END;
+					INC(i)
 				END
 			END
 		END
