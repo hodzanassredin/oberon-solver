@@ -236,14 +236,20 @@ together with clock steps that can happen at any time, makes the state space gro
 - `inductive/RaftElection.tla` is the election fragment of `Raft.tla` with a fixed configuration
   (`Membership = FALSE`). It over-approximates `Raft.tla`: PreVote, the vote lease and the log
   up-to-date check are dropped (they only disable steps), every way of learning a higher term is
-  `AdoptTerm` with an arbitrary higher term, StepDown and Restart keep `term` and `vote`. Terms and
+  `AdoptTerm` with an arbitrary higher term, StepDown and Restart keep `term` and `vote`, `Demote`
+  is a server (a Candidate) that gets AppReq/SnapReq of its own term and becomes Follower keeping
+  `votes` (added 2026-12-26 with the log fragment: before it this step of `Raft.tla` had no
+  counterpart, so the fragment was not quite an over-approximation). Terms and
   messages are unbounded. A ghost `voted` records every granted vote `<<voter, term, candidate>>`.
   Variables carry Apalache type annotations (comments, ignored by TLC and TLAPS).
-- `IndInv` = `TypeOK /\ VotedLink /\ VotedUnique /\ RespInv /\ VotesInv /\ ElectedInv /\ ElectionSafety`:
+- `IndInv` = `VoteInv /\ ElectedTerm /\ CandNotElected /\ LeaderElected`, `VoteInv` =
+  `TypeOK /\ VotedLink /\ VotedUnique /\ RespInv /\ VotesInv /\ ElectedInv /\ ElectionSafety`:
   a granted vote stays recorded and the voter's term never drops below it (while in that term its
   vote is that candidate); one vote per voter and term; every granted VoteResp in flight and every
   vote counted by a candidate/leader is recorded; every elected `<<t, i>>` has a quorum of recorded
-  votes for `i` in `t`. ElectionSafety follows from quorum intersection.
+  votes for `i` in `t`. ElectionSafety follows from quorum intersection. The last three conjuncts
+  (nobody is elected above its term, a candidate is not elected in its term, a leader is) are what
+  the log fragment needs.
 - `inductive/MCElectionApa.tla` + `scripts/raft_apalache.sh [N...]`: Apalache 0.63 checks
   initiation (`--init=Init --inv=IndInv --length=0`) and consecution (`--init=IndInit --inv=IndInv
   --length=1`, where `IndInit` is an arbitrary state satisfying `IndInv`: terms are unbounded
@@ -255,14 +261,115 @@ together with clock steps that can happen at any time, makes the state space gro
 - `inductive/RaftElectionProofs.tla` + `scripts/raft_tlaps.sh`: TLAPS (tlapm 1.6.0-pre) proves
   `Init => IndInv`, `IndInv /\ [Next]_vars => IndInv'` and `Spec => []ElectionSafety` for any finite
   `Server` (assumptions: `IsFiniteSet(Server)`, `Nil \notin Server`); quorum intersection is proved
-  from `FiniteSetTheorems`. 212 obligations, no `OMITTED`, about 15 s.
+  from `FiniteSetTheorems`. 267 obligations, no `OMITTED`, about 15 s.
 - Tools: `scripts/fetch_apalache_tlaps.sh` puts Apalache, a JDK 21 (Apalache needs Java 21) and
   tlapm into `vendor/`. The gate section "raft inductive invariant" runs N=3 and the TLAPS proof and
   SKIPs when the tools are absent. Apalache, tlapm and its backends (Zenon, Isabelle, Z3) join the
   trusted base of these results.
 
-Not done: the inductive invariant of the whole `Raft.tla` (LogMatching, LeaderCompleteness and
-StateMachineSafety need invariants about logs in AppendEntries messages, `matchI`, commit, snapshots
-and configuration changes; `Raft.tla` uses `RECURSIVE Fold` and `CHOOSE`-based `MaxOf`, which Apalache
-does not take as is) and the election proof with membership changes (quorums of different
-configurations intersect only under the one-change-at-a-time rule, which needs log invariants too).
+## Inductive invariant: log fragment (LogMatching, LeaderCompleteness, StateMachineSafety)
+
+`inductive/RaftLog.tla` adds AppendEntries and commit to the election fragment (it `EXTENDS
+RaftElection`: the election variables are the same, and every step of `RaftLog` is a step of
+`RaftElection` or leaves its variables unchanged).
+
+Relation to `Raft.tla`. Behaviours **removed** (constants fixed): `Membership = FALSE`
+(`InitVoters = Server`), `Snapshots = FALSE`, `OldCommitRule = FALSE`; `Restarts` is on. With
+these constants every entry of `Raft.tla` is `Entry(t, "N", Nil)`, so an entry is represented by its
+term `t` and nothing is lost; a log is an array `log[i]` over `1..MaxLog` with a length `len[i]`
+(positions above `len[i]` are junk and never read). `MaxTerm`, `MaxLog` bound terms and logs as in
+`Raft.tla` (same guards in Campaign, BecomeLeader, Propose). Behaviours **added** (the fragment
+allows more):
+
+- election as in `RaftElection` (PreVote, the lease, `heard`/`leaderOK` dropped; AdoptTerm with any
+  higher term up to `MaxTerm`; Demote at any time), but votes keep the up-to-date check;
+- `LeaderSend` sends any segment `prev+1..prev+cnt` with `prev + cnt <= len` to any other server
+  (`Raft.tla`: `prev = nextI - 1`, `cnt = Min(len - prev, Batch)`, members or responders only;
+  `nextI` is dropped, it only selects the segment);
+- `LeaderCommit` commits any index `n > commit` of the current term held by a quorum
+  (`Raft.tla`: the largest such `n`);
+- messages are never consumed and may be received any number of times (`Drop` is a stutter);
+- rejected AppendEntries and responses with `ok = FALSE` are not sent: their only effects in
+  `Raft.tla` are term adoption (AdoptTerm), Follower (Demote) and `nextI`.
+
+Steps of `Raft.tla` without a counterpart change only dropped variables (Timeout to PreCandidate,
+Expire, PreVote messages, `nextI`, `heard`, `leaderOK`, `preVotes`). Refinement mapping (`Raft.tla`
+to `RaftLog`): `term`, `vote`, `votes`, `commit`, `matchI` as they are; `role` with PreCandidate
+mapped to Follower (Timeout of a Candidate is then a Demote); `log[i]` to the array of terms of
+`log[i]`, `len[i] = Len(log[i])`; a VoteReq to the election record `[type, from, to, term, ok]` in
+`msgs` plus `<<from, term, idx, lterm>>` in `vinfo` (one per candidate and term); an AppReq to
+`[from, to, term, idx, cnt = Len(ents), commit]` whose `ents` is the sender's whole log array at
+sending time (a history field: the receiver reads only `prev` and `prev+1..prev+cnt`, which are
+`lterm` and `ents` of `Raft.tla`); an AppResp with `ok = TRUE` to `[from, to, term, match]`.
+History variables: `elected`, `voted` (as in `RaftElection`), `electedL <<term, leader, lastTerm,
+len>>` (the leader's log before its no-op entry), `votedL <<voter, term, cand, lastTerm, len,
+early>>` (the voter's log at the vote; `early` = no leader of that term yet), `tlog[t]`/`tlen[t]`
+(the log of the leader of term `t`, which only grows), `committedG` (entry = its term). Restart of
+`Raft.tla` keeps `commit` here because `snapIdx = 0` and `commit <= Len(log)` (`CommitBound`).
+The receiver step is `HandleAppend` without snapshots written pointwise: the new log is the
+leader's entries on `prev+1..prev+cnt` and the old log elsewhere, length `prev+cnt` on a conflict
+and `Max(len, prev+cnt)` otherwise; this equals `Raft.tla`'s `SubSeq(lg, 1, prev+c-1) \o
+SubSeq(ents, c, cnt)` / `lg \o ...` / `lg` because the positions before the first conflict `c`
+hold equal terms, i.e. equal entries. `LogMatching`, `LeaderCompleteness`, `StateMachineSafety` are
+the formulas of `Raft.tla` on arrays (`SubSeq` equality = `Agree`).
+
+`LIndInv` = `IndInv` of `RaftElection` and:
+
+- logs (`LogInv`, enough for LogMatching): `RoleTerm`; `EntryBound` (entries of a log are terms in
+  `1..term[i]`, of `tlog[t]` in `1..t`); `Origin` (an entry of term `t` at `k`, in a server log or
+  in `tlog[u]`: the prefix `1..k` is that of `tlog[t]`); `TlogEl` (a leader log exists only for an
+  elected term); `LeaderLog` (a leader's log is `tlog[term]`); `AppReqInv` (an AppReq carries a
+  prefix of `tlog[term]`). LogMatching follows from `Origin`.
+- election ghosts: `ReqInv` (a candidate has not changed its log since its VoteReq), `VotedLLink`,
+  `VoteUp` (a candidate's log is at least as up-to-date as every vote it got), `VotedEarly`,
+  `ElectedLInv` (every leader has a quorum of early votes for logs no more up-to-date than its own);
+  `Mono` (terms in a log do not decrease); `ElectLog`; `AppReqCommit`.
+- commit: `CommitInv` (every entry up to `commit[i]` is committed in a term `<= term[i]`),
+  `CommitInTlog`, `LeaderCompleteT` (every leader of a later term has every committed entry),
+  `CommitQ`: a committed `<<n, e, T>>` has a committed entry of term `T` at some `N >= n` and a
+  quorum of servers with `AckOK(p, T, N)`: `p` still has an entry `>= T` at or after `N`, and
+  every early vote of `p` in a later term was for a log at least as up-to-date as `<<T, N>>` —
+  unless some leader of a term in between lacks `<<N, T>>` (`LackBetween`); `MatchInv` and
+  `AppRespInv` give `AckOK` for `matchI` and successful AppResp. A leader that commits on a stale
+  `matchI` is covered: the smallest later leader lacking the entry would contradict its own quorum.
+
+Checks:
+
+- `inductive/RaftLogProofs.tla` + `scripts/raft_tlaps.sh log`: TLAPS proves `LSpec => []LogMatching`
+  (and `LSpec => []ElectionSafety`) for any finite `Server` and any `MaxTerm, MaxLog \in Nat`, with no
+  bound on messages: `Simulation` (every `RaftLog` step is a `RaftElection` step) brings the proved
+  `IndInv` of the election fragment over (`StepInv` of `RaftElectionProofs`; tlapm 1.6 cannot use
+  theorems of an `INSTANCE` with substitutions, hence `EXTENDS`), then `LogInv` is proved inductive
+  per action. 1591 obligations, no `OMITTED`, about 85 s from scratch. LeaderCompleteness and
+  StateMachineSafety are not proved in TLAPS.
+- `inductive/MCLogApa.tla` + `scripts/raft_apalache_log.sh [-j JOBS] [S|3] [ACTION...]`: Apalache
+  checks initiation (`LInit => LIndInv`), the properties (`LIndInv => LogMatching /\
+  LeaderCompleteness /\ StateMachineSafety`, at state 0 of `IndInit`), vacuity (an `IndInit` state
+  with a commit, two leaders and an AppReq with entries) and consecution, one Apalache run per action
+  of `LNext` (`N_Campaign` ... `N_AppResp`), in parallel; `--tuning-options=search.invariantFilter=1->.*`
+  skips checking the invariant at state 0 (it is assumed). `IndInit` is an arbitrary state of
+  `LIndInv` with 3 servers, terms `<= MaxTerm`, logs `<= MaxLog`, up to K messages / history
+  records. Consecution checks `LIndInvLog'` (`LIndInv` without `IndInv`; `IndInv'` is the TLAPS
+  result). Results 2026-12-26, config `S` (MaxTerm 3, MaxLog 2, K 3), 8 runs at a time on 24
+  cores: initiation 12 s, properties 42 s, vacuity 32 s; consecution Campaign 413 s, Propose 398 s,
+  Demote/Restart 559 s, AdoptTerm 370 s, Commit 833 s, Send 314 s, VoteReq 465 s, VoteResp 328 s,
+  AppReq 535 s, AppResp 385 s, BecomeLeader is not finished: the whole `LIndInvLog'` did not
+  finish in 68 min; checked one conjunct per run, `CommitInv` (25 s), `MatchInv` (290 s),
+  `AppRespInv` (436 s), `LeaderCompleteT` (1058 s), `CommitQ` (1242 s) hold, `ElectedLInv` and the
+  rest did not finish in 40 min (`SUBSET Server` and the new `electedL`/`tlog` records; config `T`
+  with K 2 was not faster). So consecution of `LIndInv` is checked for 10 of 11 actions and partly
+  for BecomeLeader. (An earlier run with the full `LIndInv'` passed the same 10 actions.) A mutation (grant a vote without the
+  up-to-date check) makes the VoteReq consecution fail on `VoteUp` (21 min).
+- Iterations: the first consecution runs found two missing conjuncts, both now in `LIndInv`: a
+  `vinfo` record of a term above the candidate's term (`r[2] <= term[r[1]]`), a vote for a candidate
+  in a term above the candidate's (`term[v[3]] >= v[2]` in `VoteUp`).
+- Gate: the section "raft inductive invariant" runs the election Apalache check (N=3), the log
+  initiation/properties/vacuity checks and both TLAPS proofs; the log consecution (minutes per
+  action) is left to `scripts/raft_apalache_log.sh`.
+
+Not done: the inductive invariant with snapshots and membership changes (quorums of different
+configurations intersect only under the one-change-at-a-time rule, which needs log invariants of
+configuration entries), TLAPS proofs of LeaderCompleteness and StateMachineSafety (the invariant is
+checked by Apalache only for 3 servers and small bounds), and Apalache for `Raft.tla` itself (it
+uses `RECURSIVE Fold` and `CHOOSE`-based `MaxOf`; with `Membership = Snapshots = FALSE` the
+fragment above covers it, so no Apalache-friendly variant of `Raft.tla` was written).

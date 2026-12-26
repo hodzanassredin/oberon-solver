@@ -31,17 +31,21 @@ LEMMA QuorumIntersect ==
 <1> QED BY <1>6, <1>2, <1>3, <1>4 DEF IsQuorum
 
 LEMMA InitInv == Init => IndInv
-BY NilNotServer DEF Init, IndInv, TypeOK, VotedLink, VotedUnique, RespInv, VotesInv,
-                    ElectedInv, ElectionSafety
+<1> SUFFICES ASSUME Init PROVE IndInv OBVIOUS
+<1>1. VoteInv BY NilNotServer DEF Init, VoteInv, TypeOK, VotedLink, VotedUnique, RespInv, VotesInv,
+                                  ElectedInv, ElectionSafety
+<1>2. ElectedTerm /\ CandNotElected /\ LeaderElected
+    BY DEF Init, ElectedTerm, CandNotElected, LeaderElected, Follower, Candidate, Leader
+<1> QED BY <1>1, <1>2 DEF IndInv
 
-LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
-<1> SUFFICES ASSUME IndInv, [Next]_vars PROVE IndInv'
+LEMMA StepVote == VoteInv /\ [Next]_vars => VoteInv'
+<1> SUFFICES ASSUME VoteInv, [Next]_vars PROVE VoteInv'
     OBVIOUS
-<1> USE NilNotServer DEF IndInv, TypeOK, Follower, Candidate, Leader
+<1> USE NilNotServer DEF VoteInv, TypeOK, Follower, Candidate, Leader
 <1>1. CASE UNCHANGED vars
     BY <1>1 DEF vars, VotedLink, VotedUnique, RespInv, VotesInv, ElectedInv, ElectionSafety,
                 IsQuorum
-<1>2. ASSUME NEW i \in Server, Campaign(i) PROVE IndInv'
+<1>2. ASSUME NEW i \in Server, Campaign(i) PROVE VoteInv'
     <2> USE <1>2 DEF Campaign
     <2>1. TypeOK' OBVIOUS
     <2>2. VotedLink'
@@ -60,7 +64,7 @@ LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
     <2>6. ElectedInv' BY DEF ElectedInv
     <2>7. ElectionSafety' BY DEF ElectionSafety
     <2> QED BY <2>1, <2>2, <2>3, <2>4, <2>5, <2>6, <2>7
-<1>3. ASSUME NEW i \in Server, BecomeLeader(i) PROVE IndInv'
+<1>3. ASSUME NEW i \in Server, BecomeLeader(i) PROVE VoteInv'
     <2> USE <1>3 DEF BecomeLeader
     <2>1. TypeOK' OBVIOUS
     <2>2. (VotedLink /\ VotedUnique /\ RespInv /\ VotesInv)'
@@ -81,11 +85,13 @@ LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
             BY <3>2, <3>3, QuorumIntersect
         <3> QED BY <3>2, <3>3, <3>4 DEF VotedUnique
     <2> QED BY <2>1, <2>2, <2>3, <2>4
-<1>4. ASSUME NEW i \in Server, StepDown(i) PROVE IndInv'
+<1>4. ASSUME NEW i \in Server, StepDown(i) PROVE VoteInv'
     BY <1>4 DEF StepDown, VotedLink, VotedUnique, RespInv, VotesInv, ElectedInv, ElectionSafety
-<1>5. ASSUME NEW i \in Server, Restart(i) PROVE IndInv'
+<1>d. ASSUME NEW i \in Server, Demote(i) PROVE VoteInv'
+    BY <1>d DEF Demote, VotedLink, VotedUnique, RespInv, VotesInv, ElectedInv, ElectionSafety
+<1>5. ASSUME NEW i \in Server, Restart(i) PROVE VoteInv'
     BY <1>5 DEF Restart, VotedLink, VotedUnique, RespInv, VotesInv, ElectedInv, ElectionSafety
-<1>6. ASSUME NEW i \in Server, NEW t \in Int, AdoptTerm(i, t) PROVE IndInv'
+<1>6. ASSUME NEW i \in Server, NEW t \in Int, AdoptTerm(i, t) PROVE VoteInv'
     <2> USE <1>6 DEF AdoptTerm
     <2>1. TypeOK' OBVIOUS
     <2>2. VotedLink'
@@ -100,7 +106,7 @@ LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
             BY DEF VotesInv
         <3> QED BY DEF VotesInv
     <2> QED BY <2>1, <2>2, <2>3 DEF VotedUnique, RespInv, ElectedInv, ElectionSafety
-<1>7. ASSUME NEW i \in Server, NEW m \in msgs, HandleVoteReq(i, m) PROVE IndInv'
+<1>7. ASSUME NEW i \in Server, NEW m \in msgs, HandleVoteReq(i, m) PROVE VoteInv'
     <2> PICK logOk \in BOOLEAN :
           LET up == m.term > term[i]
               t1 == IF up THEN m.term ELSE term[i]
@@ -151,7 +157,7 @@ LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
     <2>6. ElectedInv' BY DEF ElectedInv
     <2>7. ElectionSafety' BY DEF ElectionSafety
     <2> QED BY <2>1, <2>2, <2>3, <2>4, <2>5, <2>6, <2>7
-<1>8. ASSUME NEW i \in Server, NEW m \in msgs, HandleVoteResp(i, m) PROVE IndInv'
+<1>8. ASSUME NEW i \in Server, NEW m \in msgs, HandleVoteResp(i, m) PROVE VoteInv'
     <2> USE <1>8 DEF HandleVoteResp
     <2>m. m.term \in Nat /\ m.from \in Server /\ m.type = "VoteResp" /\ m.to = i
         OBVIOUS
@@ -175,10 +181,62 @@ LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
     <2>4. (ElectedInv /\ ElectionSafety)' BY DEF ElectedInv, ElectionSafety
     <2> QED BY <2>1, <2>2, <2>a, <2>3, <2>4
 <1>9. QED
-    BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8 DEF Next
+    BY <1>1, <1>2, <1>3, <1>4, <1>d, <1>5, <1>6, <1>7, <1>8 DEF Next
+
+LEMMA StepRest == IndInv /\ [Next]_vars => (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+<1> SUFFICES ASSUME IndInv, [Next]_vars PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    OBVIOUS
+<1> USE NilNotServer DEF IndInv, VoteInv, TypeOK, Follower, Candidate, Leader,
+        ElectedTerm, CandNotElected, LeaderElected
+<1>1. CASE UNCHANGED vars BY <1>1 DEF vars
+<1>2. ASSUME NEW i \in Server, Campaign(i) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    BY <1>2 DEF Campaign
+<1>3. ASSUME NEW i \in Server, BecomeLeader(i) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    <2> USE <1>3 DEF BecomeLeader
+    <2>1. ElectedTerm' OBVIOUS
+    <2>2. LeaderElected' OBVIOUS
+    <2>3. CandNotElected'
+        <3> SUFFICES ASSUME NEW k \in Server, role'[k] = Candidate, <<term'[k], k>> \in elected'
+                     PROVE FALSE
+            OBVIOUS
+        <3>1. k # i OBVIOUS
+        <3> QED BY <3>1
+    <2> QED BY <2>1, <2>2, <2>3
+<1>4. ASSUME NEW i \in Server, StepDown(i) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    BY <1>4 DEF StepDown
+<1>d. ASSUME NEW i \in Server, Demote(i) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    BY <1>d DEF Demote
+<1>5. ASSUME NEW i \in Server, Restart(i) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    BY <1>5 DEF Restart
+<1>6. ASSUME NEW i \in Server, NEW t \in Int, AdoptTerm(i, t) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    BY <1>6 DEF AdoptTerm
+<1>7. ASSUME NEW i \in Server, NEW m \in msgs, HandleVoteReq(i, m) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    <2> PICK logOk \in BOOLEAN :
+          LET up == m.term > term[i]
+              t1 == IF up THEN m.term ELSE term[i]
+              v1 == IF up THEN Nil ELSE vote[i]
+              grant == m.term = t1 /\ logOk /\ (v1 = Nil \/ v1 = m.from)
+          IN /\ term' = [term EXCEPT ![i] = t1]
+             /\ vote' = [vote EXCEPT ![i] = IF grant THEN m.from ELSE v1]
+             /\ role' = [role EXCEPT ![i] = IF up THEN Follower ELSE role[i]]
+             /\ voted' = IF grant THEN voted \cup {<<i, t1, m.from>>} ELSE voted
+             /\ msgs' = msgs \cup {[type |-> "VoteResp", from |-> i, to |-> m.from,
+                                    term |-> t1, ok |-> grant]}
+             /\ UNCHANGED <<votes, elected>>
+        BY <1>7 DEF HandleVoteReq
+    <2> m.term \in Nat BY <1>7 DEF HandleVoteReq
+    <2> QED OBVIOUS
+<1>8. ASSUME NEW i \in Server, NEW m \in msgs, HandleVoteResp(i, m) PROVE (ElectedTerm /\ CandNotElected /\ LeaderElected)'
+    <2> m.term \in Nat BY <1>8 DEF HandleVoteResp
+    <2> QED BY <1>8 DEF HandleVoteResp
+<1>9. QED
+    BY <1>1, <1>2, <1>3, <1>4, <1>d, <1>5, <1>6, <1>7, <1>8 DEF Next
+
+LEMMA StepInv == IndInv /\ [Next]_vars => IndInv'
+BY StepVote, StepRest DEF IndInv
 
 THEOREM Safety == Spec => []ElectionSafety
 <1>1. Spec => []IndInv
     BY InitInv, StepInv, PTL DEF Spec
-<1> QED BY <1>1, PTL DEF IndInv
+<1> QED BY <1>1, PTL DEF IndInv, VoteInv
 =============================================================================

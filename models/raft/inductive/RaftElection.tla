@@ -9,7 +9,9 @@
 (*  - every way a server learns a higher term (AppReq, SnapReq, AppResp,   *)
 (*    a refused VoteReq...) is AdoptTerm with an arbitrary higher term;    *)
 (*  - StepDown (CheckQuorum, removal) and Restart keep term and vote, as   *)
-(*    RaftKvStorage does; Restart forgets votes;                           *)
+(*    RaftKvStorage does; Restart forgets votes; Demote is a Candidate     *)
+(*    (or any role) that gets AppReq/SnapReq of its own term: Follower,    *)
+(*    term, vote and votes kept;                                           *)
 (*  - no bounds: terms are unbounded, messages are never consumed.         *)
 (* The log, commit and configuration variables do not influence the        *)
 (* election steps of Raft.tla except through the dropped guards.           *)
@@ -116,6 +118,10 @@ StepDown(i) ==
     /\ role' = [role EXCEPT ![i] = Follower]
     /\ UNCHANGED <<term, vote, votes, msgs, elected, voted>>
 
+Demote(i) ==
+    /\ role' = [role EXCEPT ![i] = Follower]
+    /\ UNCHANGED <<term, vote, votes, msgs, elected, voted>>
+
 Restart(i) ==
     /\ role' = [role EXCEPT ![i] = Follower]
     /\ votes' = [votes EXCEPT ![i] = {}]
@@ -123,7 +129,7 @@ Restart(i) ==
 
 Next ==
     \E i \in Server :
-        \/ Campaign(i) \/ BecomeLeader(i) \/ StepDown(i) \/ Restart(i)
+        \/ Campaign(i) \/ BecomeLeader(i) \/ StepDown(i) \/ Demote(i) \/ Restart(i)
         \/ \E t \in Int : AdoptTerm(i, t)
         \/ \E m \in msgs : HandleVoteReq(i, m) \/ HandleVoteResp(i, m)
 
@@ -158,7 +164,18 @@ ElectedInv ==
     \A e \in elected : \E Q \in SUBSET Server :
         IsQuorum(Q) /\ \A j \in Q : <<j, e[1], e[2]>> \in voted
 
-IndInv ==
+\* used by the log fragment (RaftLogProofs.tla): a leader is elected in its
+\* term, a candidate is not, nobody is elected in a term above its own
+ElectedTerm ==
+    \A e \in elected : term[e[2]] >= e[1]
+CandNotElected ==
+    \A i \in Server : role[i] = Candidate => <<term[i], i>> \notin elected
+LeaderElected ==
+    \A i \in Server : role[i] = Leader => <<term[i], i>> \in elected
+
+VoteInv ==
     /\ TypeOK /\ VotedLink /\ VotedUnique /\ RespInv /\ VotesInv /\ ElectedInv
     /\ ElectionSafety
+
+IndInv == VoteInv /\ ElectedTerm /\ CandNotElected /\ LeaderElected
 =============================================================================

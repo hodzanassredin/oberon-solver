@@ -1584,10 +1584,16 @@ section "raft inductive invariant (models/raft/inductive: Apalache, TLAPS; TASK.
 if [ $rc -eq 2 ]; then cat "$T/raft_apa.log"
 elif [ $rc -eq 0 ]; then echo "raft apalache N=3: $(grep -c '^OK' "$T/raft_apa.log") OK"
 else cat "$T/raft_apa.log"; bad "raft: Apalache inductive invariant"; fi
+# log fragment: initiation, LIndInv => properties, vacuity (consecution per action takes minutes:
+# scripts/raft_apalache_log.sh)
+"$ROOT/scripts/raft_apalache_log.sh" -j 3 S none >"$T/raft_apalog.log" 2>&1; rc=$?
+if [ $rc -eq 2 ]; then cat "$T/raft_apalog.log"
+elif [ $rc -eq 0 ]; then echo "raft apalache log fragment: $(grep -c '^OK' "$T/raft_apalog.log") OK"
+else cat "$T/raft_apalog.log"; bad "raft: Apalache log fragment (init/props/vacuity)"; fi
 "$ROOT/scripts/raft_tlaps.sh" >"$T/raft_tlaps.log" 2>&1; rc=$?
 if [ $rc -eq 2 ]; then cat "$T/raft_tlaps.log"
-elif [ $rc -eq 0 ]; then echo "raft tlaps: $(cat "$T/raft_tlaps.log")"
-else cat "$T/raft_tlaps.log"; bad "raft: TLAPS proof of ElectionSafety"; fi
+elif [ $rc -eq 0 ]; then echo "raft tlaps: $(tr '\n' ' ' <"$T/raft_tlaps.log")"
+else cat "$T/raft_tlaps.log"; bad "raft: TLAPS proofs (ElectionSafety, LogMatching)"; fi
 
 section "result"
 if [ $fail -eq 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi
