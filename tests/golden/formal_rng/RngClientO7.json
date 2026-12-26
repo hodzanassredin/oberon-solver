@@ -1,0 +1,72 @@
+{
+ "file": "tests/formal_rng/xmod/RngClientO7.obn",
+ "flags": [],
+ "exit": 1,
+ "obligations": [
+  {
+   "proc": "GoodSquare",
+   "status": "proved",
+   "line": 12,
+   "col": 8,
+   "label": "precondition #1 of L.Get"
+  },
+  {
+   "proc": "GoodSquare",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "range: i in L.Index [0, 255]"
+  },
+  {
+   "proc": "GoodSquare",
+   "status": "proved",
+   "line": 12,
+   "col": 3,
+   "label": "range: v in L.Byte [0, 255]"
+  },
+  {
+   "proc": "GoodSet",
+   "status": "proved",
+   "line": 18,
+   "col": 3,
+   "label": "range: cur in L.Byte [0, 255]"
+  },
+  {
+   "proc": "GoodSet",
+   "status": "proved",
+   "line": 18,
+   "col": 22,
+   "label": "precondition #1 of L.Put"
+  },
+  {
+   "proc": "GoodSet",
+   "status": "proved",
+   "line": 18,
+   "col": 22,
+   "label": "precondition #2 of L.Put"
+  },
+  {
+   "proc": "GoodSet",
+   "status": "proved",
+   "line": 18,
+   "col": 22,
+   "label": "range: cur in L.Byte [0, 255]"
+  },
+  {
+   "proc": "BadWrite",
+   "status": "failed",
+   "line": 23,
+   "col": 3,
+   "label": "range: cur in L.Byte [0, 255]"
+  },
+  {
+   "proc": "BadArg",
+   "status": "failed",
+   "line": 29,
+   "col": 3,
+   "label": "range: i in L.Index [0, 255]"
+  }
+ ],
+ "errors": []
+}
+1

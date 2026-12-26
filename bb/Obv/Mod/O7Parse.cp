@@ -1453,6 +1453,9 @@ MODULE ObvO7Parse;
 		IF p.Ok() & (cpDialect OR ~p.isDef & (p.mapReal.Index("Formal") >= 0)) THEN	(* o7: только модуль с IMPORT Formal (TASK.md 15) *)
 			ObvFormal.Finish(m); IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
 		END;
+		IF p.Ok() & ~cpDialect & ~p.isDef & (p.mapReal.Index("Formal") < 0) THEN	(* o7-клиент: диапазоны заглушек (13.11) *)
+			ObvFormal.O7Client(m); IF ObvFormal.err # NIL THEN p.FailS(ObvFormal.err^, ObvFormal.errLine, ObvFormal.errCol) END
+		END;
 		IF cpDialect & p.Ok() THEN
 			ObvCpLower.LinkContracts(m, p.methNames, p.methTypes, p.methKinds, p.absHeads, msg, line, col);
 			IF msg # NIL THEN p.FailS(msg^, line, col) END

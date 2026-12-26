@@ -2449,10 +2449,13 @@ MODULE ObvFormal;
 		RETURN (callee IS A.Ident) & ~HasDot(callee(A.Ident).name) & (RngProc(callee) = NIL) & (RngVar(callee(A.Ident).name, k) = NIL)
 	END RngBuiltin;
 
-	PROCEDURE RngCall (callee: A.Expr; args: A.List; out: A.List; line, col: INTEGER);
+	PROCEDURE RngCall (callee: A.Expr; args: A.List; pre, out: A.List; line, col: INTEGER);
 	(* после вызова: аргумент с диапазоном, переданный как VAR формальному другого типа (или неизвестной процедуре:
-		импортной, методу, процедурной переменной), — проверка; INC/DEC — запись *)
-		VAR i, k: INTEGER; pd: A.ProcDecl; fp: A.Param; a: A.Expr;
+		импортной, методу, процедурной переменной), — проверка; INC/DEC — запись. Вызов через переменную/поле
+		процедурного типа модуля (13.11): значение для формального T — проверка до вызова (в pre); VAR-аргумент того же
+		диапазонного типа — допущение после вызова (каждая процедура этого типа имеет те же формальные T и обязана
+		вернуть значение в диапазоне), другого типа — проверка *)
+		VAR i, k, k2: INTEGER; pd: A.ProcDecl; fp: A.Param; a: A.Expr; pt: A.TypeExpr;
 	BEGIN
 		IF RngBuiltin(callee) THEN
 			IF ((callee(A.Ident).name^ = "INC") OR (callee(A.Ident).name^ = "DEC")) & (args.len >= 1) THEN
@@ -2460,10 +2463,17 @@ MODULE ObvFormal;
 			END;
 			RETURN
 		END;
-		pd := RngProc(callee);
+		pd := RngProc(callee); pt := NIL;
+		IF pd = NIL THEN pt := RngRes(RngType(callee)); IF (pt # NIL) & ~(pt IS A.ProcType) THEN pt := NIL END END;
 		FOR i := 0 TO args.len - 1 DO
 			a := Arg(args, i); k := RngIdx(RngType(a));
-			IF k >= 0 THEN
+			IF (pt # NIL) & (i < pt(A.ProcType).params.len) & (pt(A.ProcType).params.Get(i) IS A.Param) THEN
+				fp := pt(A.ProcType).params.Get(i)(A.Param); k2 := RngIdx(fp.type);
+				IF fp.byVar & ~fp.inMode THEN
+					IF k >= 0 THEN RngAssert(a, k, k2 = k, out, line, col) END
+				ELSIF k2 >= 0 THEN RngAssert(a, k2, FALSE, pre, line, col)
+				END
+			ELSIF k >= 0 THEN
 				IF (pd # NIL) & (i < pd.params.len) THEN
 					fp := pd.params.Get(i)(A.Param);
 					IF fp.byVar & ~fp.inMode & (RngIdx(fp.type) # k) THEN RngAssert(a, k, FALSE, out, line, col) END
@@ -2473,21 +2483,21 @@ MODULE ObvFormal;
 		END
 	END RngCall;
 
-	PROCEDURE RngCalls (e: A.Expr; out: A.List; line, col: INTEGER);
-	(* вызовы функций в выражении e: проверки VAR-аргументов после оператора *)
+	PROCEDURE RngCalls (e: A.Expr; pre, out: A.List; line, col: INTEGER);
+	(* вызовы функций в выражении e: проверки значений до оператора (pre) и VAR-аргументов после него (out) *)
 		VAR i: INTEGER;
 	BEGIN
 		IF e = NIL THEN RETURN END;
 		WITH e: A.CallExpr DO
-			IF e.callee IS A.Field THEN RngCalls(e.callee(A.Field).base, out, line, col) END;
-			FOR i := 0 TO e.args.len - 1 DO RngCalls(e.args.Get(i)(A.Expr), out, line, col) END;
-			RngCall(e.callee, e.args, out, line, col)
-		| e: A.Field DO RngCalls(e.base, out, line, col)
-		| e: A.Index DO RngCalls(e.base, out, line, col); RngCalls(e.index, out, line, col)
-		| e: A.Deref DO RngCalls(e.base, out, line, col)
-		| e: A.TypeGuard DO RngCalls(e.base, out, line, col)
-		| e: A.BinOp DO RngCalls(e.left, out, line, col); RngCalls(e.right, out, line, col)
-		| e: A.UnOp DO RngCalls(e.operand, out, line, col)
+			IF e.callee IS A.Field THEN RngCalls(e.callee(A.Field).base, pre, out, line, col) END;
+			FOR i := 0 TO e.args.len - 1 DO RngCalls(e.args.Get(i)(A.Expr), pre, out, line, col) END;
+			RngCall(e.callee, e.args, pre, out, line, col)
+		| e: A.Field DO RngCalls(e.base, pre, out, line, col)
+		| e: A.Index DO RngCalls(e.base, pre, out, line, col); RngCalls(e.index, pre, out, line, col)
+		| e: A.Deref DO RngCalls(e.base, pre, out, line, col)
+		| e: A.TypeGuard DO RngCalls(e.base, pre, out, line, col)
+		| e: A.BinOp DO RngCalls(e.left, pre, out, line, col); RngCalls(e.right, pre, out, line, col)
+		| e: A.UnOp DO RngCalls(e.operand, pre, out, line, col)
 		ELSE
 		END
 	END RngCalls;
@@ -2567,45 +2577,53 @@ MODULE ObvFormal;
 	PROCEDURE^ RngList (l: A.List; top: BOOLEAN): A.List;
 
 	PROCEDURE RngStmt (s: ANYPTR; out: A.List; leading: BOOLEAN);
-		VAR seen: A.Names; post, l: A.List; i, k: INTEGER; br: A.IfBranch; line, col: INTEGER; ce: A.CallExpr; tn: Str;
+		VAR seen: A.Names; post, l, scratch: A.List; i, k: INTEGER; br: A.IfBranch; line, col: INTEGER; ce: A.CallExpr; tn: Str;
 	BEGIN
-		seen := A.NewNames(); post := A.NewList(); line := s(A.Node).line; col := s(A.Node).col;
+		seen := A.NewNames(); post := A.NewList(); scratch := A.NewList(); line := s(A.Node).line; col := s(A.Node).col;
 		WITH s: A.Assign DO
 			RngFacts(s.value, seen, out, line, col); RngTargetFacts(s.target, seen, out, line, col);
-			RngCalls(s.value, post, line, col);
+			RngCalls(s.value, out, post, line, col);
 			k := RngIdx(RngType(s.target)); IF k >= 0 THEN RngAssert(s.target, k, FALSE, post, line, col) END;
 			out.Add(s); out.AddAll(post)
 		| s: A.CallStmt DO
 			IF s.callee IS A.Field THEN RngFacts(s.callee(A.Field).base, seen, out, line, col) END;
-			FOR i := 0 TO s.args.len - 1 DO RngFacts(Arg(s.args, i), seen, out, line, col); RngCalls(Arg(s.args, i), post, line, col) END;
-			RngCall(s.callee, s.args, post, line, col);
+			FOR i := 0 TO s.args.len - 1 DO RngFacts(Arg(s.args, i), seen, out, line, col); RngCalls(Arg(s.args, i), out, post, line, col) END;
+			RngCall(s.callee, s.args, out, post, line, col);
 			out.Add(s); out.AddAll(post)
 		| s: A.Return DO RngFacts(s.value, seen, out, line, col); out.Add(s)
 		| s: A.If DO
+			(* VAR-аргументы функций в условиях (13.11): проверки после вычисления условия — в начале ветви (условия
+				0..i вычислены) и в начале ELSE (все) *)
 			FOR i := 0 TO s.branches.len - 1 DO
-				br := s.branches.Get(i)(A.IfBranch); RngFacts(br.cond, seen, out, line, col); br.body := RngList(br.body, FALSE)
+				br := s.branches.Get(i)(A.IfBranch); RngFacts(br.cond, seen, out, line, col); IF i = 0 THEN RngCalls(br.cond, out, scratch, line, col) END;
+				l := A.NewList(); FOR k := 0 TO i DO RngCalls(s.branches.Get(k)(A.IfBranch).cond, scratch, l, line, col) END;
+				l.AddAll(RngList(br.body, FALSE)); br.body := l
 			END;
-			s.elseBody := RngList(s.elseBody, FALSE); out.Add(s)
+			l := A.NewList(); FOR k := 0 TO s.branches.len - 1 DO RngCalls(s.branches.Get(k)(A.IfBranch).cond, scratch, l, line, col) END;
+			l.AddAll(RngList(s.elseBody, FALSE)); s.elseBody := l; out.Add(s)
 		| s: A.While DO
 			RngFacts(s.cond, seen, out, line, col);
 			RngLoopInv(s.body, NIL, s.loopAnnotation, line, col);
-			l := A.NewList(); RngFacts(s.cond, A.NewNames(), l, line, col); l.AddAll(RngList(s.body, FALSE)); s.body := l;
-			out.Add(s)
+			RngCalls(s.cond, out, scratch, line, col); l := A.NewList(); RngCalls(s.cond, scratch, l, line, col); RngFacts(s.cond, A.NewNames(), l, line, col); l.AddAll(RngList(s.body, FALSE)); RngCalls(s.cond, l, scratch, line, col); s.body := l;
+			RngCalls(s.cond, scratch, post, line, col); out.Add(s); out.AddAll(post)
 		| s: A.Repeat DO
 			RngLoopInv(s.body, NIL, s.loopAnnotation, line, col);
-			s.body := RngList(s.body, FALSE); RngFacts(s.cond, A.NewNames(), s.body, line, col);
-			out.Add(s)
+			s.body := RngList(s.body, FALSE); RngCalls(s.cond, s.body, scratch, line, col); RngFacts(s.cond, A.NewNames(), s.body, line, col);
+			RngCalls(s.cond, scratch, post, line, col);
+			out.Add(s); out.AddAll(post)
 		| s: A.For DO
 			RngFacts(s.start, seen, out, line, col); RngFacts(s.end, seen, out, line, col);
 			RngLoopInv(s.body, s.var.name, s.loopAnnotation, line, col);
 			l := A.NewList(); k := RngIdx(RngType(s.var)); IF k >= 0 THEN RngAssert(s.var, k, FALSE, l, line, col) END;
 			l.AddAll(RngList(s.body, FALSE)); s.body := l; out.Add(s)
 		| s: A.Case DO
-			RngFacts(s.expr, seen, out, line, col);
+			RngFacts(s.expr, seen, out, line, col); RngCalls(s.expr, out, scratch, line, col);
 			FOR i := 0 TO s.branches.len - 1 DO
-				s.branches.Get(i)(A.CaseBranch).body := RngList(s.branches.Get(i)(A.CaseBranch).body, FALSE)
+				l := A.NewList(); RngCalls(s.expr, scratch, l, line, col); l.AddAll(RngList(s.branches.Get(i)(A.CaseBranch).body, FALSE));
+				s.branches.Get(i)(A.CaseBranch).body := l
 			END;
-			s.elseBody := RngList(s.elseBody, FALSE); out.Add(s)
+			l := A.NewList(); IF s.hasElse THEN RngCalls(s.expr, scratch, l, line, col) END;
+			l.AddAll(RngList(s.elseBody, FALSE)); s.elseBody := l; out.Add(s)
 		| s: A.Loop DO s.body := RngList(s.body, FALSE); out.Add(s)
 		| s: A.With DO
 			FOR i := 0 TO s.branches.len - 1 DO
@@ -4894,6 +4912,16 @@ MODULE ObvFormal;
 			END
 		END
 	END DefaultModifies;
+
+	PROCEDURE O7Client* (m: A.Module);
+	(** модуль o7 без IMPORT Formal (13.11): диапазоны импортных модулей — (*@ range: T lo hi *), range-struct,
+		range-field их заглушек .def в каталогах --stubs — применяются так же, как у клиента CP *)
+	BEGIN
+		IF err # NIL THEN RETURN END;
+		alias := NIL;
+		ImportPolicies(m);
+		IF (err = NIL) & (rngT.len > 0) THEN Ranges(m) END
+	END O7Client;
 
 	PROCEDURE Finish* (m: A.Module);
 	(** конец модуля: процедуры-спецификации и леммы — аннотации первой оставшейся процедуры; импорт Formal снят *)

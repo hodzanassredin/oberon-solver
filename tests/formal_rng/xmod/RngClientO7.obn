@@ -1,0 +1,33 @@
+MODULE RngClientO7;
+(* Клиент RngLib на Oberon-07 без IMPORT Formal (TASK.md 13.11): диапазоны L.Byte / L.Index берутся из аннотаций
+   «range:» заглушки RngLib.def, как у клиента CP. Good* доказаны, Bad* — FAIL (range). *)
+
+IMPORT L := RngLib;
+
+VAR cur: L.Byte;
+
+PROCEDURE GoodSquare*(i: L.Index): INTEGER;
+  VAR v: L.Byte;
+BEGIN
+  v := L.Get(i)
+  RETURN v * v
+END GoodSquare;
+
+PROCEDURE GoodSet*(x: INTEGER);
+BEGIN
+  cur := L.Clamp(x); L.Put(0, cur)
+END GoodSet;
+
+PROCEDURE BadWrite*;
+BEGIN
+  cur := 300
+END BadWrite;
+
+PROCEDURE BadArg*(x: INTEGER): INTEGER;
+  VAR i: L.Index;
+BEGIN
+  i := x
+  RETURN i
+END BadArg;
+
+END RngClientO7.

@@ -822,6 +822,30 @@ for c in NzClientBadGlobal NzClientBadField; do
 done
 echo "done"
 
+# хвосты 13.11: LOOP (сводится к WHILE — неявный инвариант), процедурные переменные с формальными T (значение —
+# проверка до вызова, VAR того же типа — допущение), VAR-аргументы функций в условиях (видны в --safety: VC контрактов
+# функции с VAR-параметрами в выражениях не вычисляет)
+"$OBV" verify tests/formal_rng/More.cp >"$T/rng-More.json" 2>/dev/null
+for p in GoodLoop GoodProcVar; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-More.json" | grep -q '"status": "failed"' && bad "ranges: More.$p FAIL"
+done
+for p in BadLoop BadProcVar; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-More.json" | grep -A3 '"status": "failed"' | grep -q '"label": "range: ' || bad "ranges: More.$p not FAIL (range)"
+done
+"$OBV" verify tests/formal_rng/More.cp --safety >"$T/rng-More-safety.txt" 2>&1
+for l in 41:3 48:3 86:20; do
+	grep -q "FAIL    tests/formal_rng/More.cp:$l  range: " "$T/rng-More-safety.txt" || bad "ranges: More.cp --safety: no range FAIL at $l"
+done
+grep -A1 '^  GoodCond' "$T/rng-More-safety.txt" | grep -q 'range: ' && bad "ranges: More.GoodCond range not proved"
+# o7-клиент без IMPORT Formal: диапазоны из (*@ range: *) заглушки
+"$OBV" verify tests/formal_rng/xmod/RngClientO7.obn --stubs "$T/rng-stubs" >"$T/rng-RngClientO7.json" 2>/dev/null; echo "$?" >>"$T/rng-RngClientO7.json"
+cmp -s "$G/formal_rng/RngClientO7.json" "$T/rng-RngClientO7.json" || bad "ranges: verify RngClientO7.obn --stubs differs"
+for p in BadWrite BadArg; do
+	grep -A4 "\"proc\": \"$p\"" "$T/rng-RngClientO7.json" | grep -A3 '"status": "failed"' | grep -q '"label": "range: ' || bad "ranges: RngClientO7.$p not FAIL (range)"
+done
+[ "$(grep -c '"status": "failed"' "$T/rng-RngClientO7.json")" = 2 ] || bad "ranges: RngClientO7: FAIL count != 2"
+echo "done"
+
 # --- type CASE (Oberon-07, TASK.md 7, открытая задача 20): CASE v OF T1: ... | T2: ... END — как WITH в CP:
 # ветвь сужает тип v, несовпадение — трап (ASSERT(FALSE)); метки импортных типов — по заглушкам (Graphics.def)
 section "type-case"
