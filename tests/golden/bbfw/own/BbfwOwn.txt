@@ -1,0 +1,17 @@
+Safety check of tests/bbfw/own/BbfwOwn.cp (BbfwOwn): parameters unconstrained
+  NewContext
+    FAIL    tests/bbfw/own/BbfwOwn.cp:44:3  ownership: view used after it was moved or given away
+       input: (could not extract concrete values)
+  FReplaceViewOp_Do
+    FAIL    tests/bbfw/own/BbfwOwn.cp:55:4  ownership: a borrowed reference (not owned) is stored into StdContext.view: two owning references (alias)
+       input: (could not extract concrete values)
+  DReplaceViewOp_Do
+    FAIL    tests/bbfw/own/BbfwOwn.cp:64:51  ownership: a linear reference is stored outside an owner (global variable or non-owner field)
+       input: (could not extract concrete values)
+  TReplaceViewOp_Do
+    FAIL    tests/bbfw/own/BbfwOwn.cp:72:47  ownership: a linear reference is stored outside an owner (global variable or non-owner field)
+       input: (could not extract concrete values)
+  41 check(s): 37 proved, 4 failed, 0 unknown
+
+Total: 37 proved, 4 failed, 0 unknown
+1

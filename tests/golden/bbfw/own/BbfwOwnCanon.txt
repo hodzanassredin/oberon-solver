@@ -1,0 +1,14 @@
+Safety check of tests/bbfw/own/BbfwOwnCanon.cp (BbfwOwnCanon): parameters unconstrained
+  InsertTwice
+    FAIL    tests/bbfw/own/BbfwOwnCanon.cp:98:16  ownership: v used after it was moved or given away
+       input: (could not extract concrete values)
+  ReplaceKeep
+    FAIL    tests/bbfw/own/BbfwOwnCanon.cp:107:13  ownership: new used after it was moved or given away
+       input: (could not extract concrete values)
+  SwapAlias
+    FAIL    tests/bbfw/own/BbfwOwnCanon.cp:116:4  ownership: a borrowed reference (not owned) is stored into StdContext.view: two owning references (alias)
+       input: (could not extract concrete values)
+  85 check(s): 82 proved, 3 failed, 0 unknown
+
+Total: 82 proved, 3 failed, 0 unknown
+1

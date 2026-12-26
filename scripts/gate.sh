@@ -1309,6 +1309,22 @@ done
 for p in UndoPastSave RedoToSave; do bbfw_proc "$T/bbfw-BbfwSeq.txt" "$p" fail; done
 echo "done"
 
+# --- каркас BlackBox, этап 4 (TASK.md 16.6, docs/findings/bbfw_structure.md): структура документа как владение —
+# View линеен, владельцы — слоты контекстов (FormModels/StdDocuments/TextModels) и состояние отмены ReplaceViewOp
+section "bbfw-structure"
+O=tests/golden/bbfw/own
+for m in BbfwOwn BbfwOwnCanon; do
+	"$OBV" verify "tests/bbfw/own/$m.cp" --dialect cp --safety --keep-going >"$T/bbfw-$m.txt" 2>&1; echo "$?" >>"$T/bbfw-$m.txt"
+	cmp -s "$O/$m.txt" "$T/bbfw-$m.txt" || bad "bbfw-structure: verify $m differs"
+done
+for p in View_InitContext NewContext Insert FReplaceViewOp_Do DReplaceViewOp_Do ReplaceView InsertOnce; do
+	bbfw_proc "$T/bbfw-BbfwOwnCanon.txt" "$p" ok
+done
+for p in InsertTwice ReplaceKeep SwapAlias; do bbfw_proc "$T/bbfw-BbfwOwnCanon.txt" "$p" fail; done
+# дословные копии: обмен через локальную и использование после перемещения — артефакты правил (4 FAIL владения)
+[ "$(grep -c 'FAIL .*ownership:' "$T/bbfw-BbfwOwn.txt")" = 4 ] || bad "bbfw-structure: BbfwOwn expected 4 ownership FAIL"
+echo "done"
+
 # --- команды CLI ----------------------------------------------------------------
 section "CLI"
 expect_rc() { local want="$1"; shift; "$@" >"$T/cli.out" 2>"$T/cli.err"; local rc=$?; [ "$rc" = "$want" ] || bad "rc $rc != $want: $*"; }
