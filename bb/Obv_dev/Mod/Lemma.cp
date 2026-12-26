@@ -101,6 +101,32 @@ MODULE Obv_devLemma;
 		UnitAssert.True(K.Start(Builder(), ObvStr.New("(forall ((x Real)) (<= x x))")).Top() = NIL, "Real — вне фрагмента")
 	END TestRules;
 
+	PROCEDURE TestCutWeaken*;
+	(* TASK.md open task 9: Cut (лемма + modus ponens), Weaken (меньше гипотез), AndE (части конъюнкции) *)
+		VAR r: K.Root; g, l, rest, w: K.Goal; keep: ARRAY 4 OF BOOLEAN;
+	BEGIN
+		r := Start("(forall ((x Int)) (=> (and (<= 2 x) (<= x 9)) (<= 1 x)))");
+		g := Intros(r.Top());
+		UnitAssert.True(g.NHyps() = 1, "одна гипотеза-конъюнкция");
+		UnitAssert.True(K.AndE(g, 5) = NIL, "AndE: нет гипотезы");
+		w := K.AndE(g, 0); UnitAssert.True((w # NIL) & (w.NHyps() = 3), "AndE: две части");
+		UnitAssert.True(K.AndE(w, 1) = NIL, "AndE: не конъюнкция — отказ");
+		K.Cut(g, N("(forall ((y Int)) (<= y 1))"), l, rest);
+		UnitAssert.True((l # NIL) & (rest # NIL), "Cut ложной леммы принят");
+		UnitAssert.True(~K.Arith(l) & ~K.Proved(r), "ложная лемма не закрыта — корень открыт");
+		K.Cut(g, N("(foo x!0)"), l, rest); UnitAssert.True((l = NIL) & (rest = NIL), "Cut вне фрагмента — отказ");
+		K.Cut(g, N("(<= 2 x!0)"), l, rest);
+		UnitAssert.True(rest.NHyps() = 2, "Cut: лемма — гипотеза остатка");
+		keep[0] := FALSE; keep[1] := TRUE; keep[2] := FALSE; keep[3] := FALSE;
+		w := K.Weaken(rest, keep); UnitAssert.True((w # NIL) & (w.NHyps() = 1), "Weaken: одна гипотеза");
+		UnitAssert.True(K.Arith(w), "остаток из леммы");
+		UnitAssert.True(~K.Proved(r), "лемма ещё не доказана — корень открыт");
+		keep[0] := FALSE; w := K.Weaken(l, keep); UnitAssert.True((w # NIL) & (w.NHyps() = 0), "Weaken: без гипотез");
+		UnitAssert.True(~K.Arith(w), "лемма без гипотез не закрыта");
+		UnitAssert.True(K.Arith(l), "лемма из гипотезы");
+		UnitAssert.True(K.Proved(r), "обе ветви Cut закрыты — доказано")
+	END TestCutWeaken;
+
 	PROCEDURE TestNormEq*;
 		VAR r: K.Root; g, h: K.Goal;
 	BEGIN

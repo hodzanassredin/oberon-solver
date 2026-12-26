@@ -1,0 +1,32 @@
+MODULE AdjFrom; IMPORT Formal;
+
+(* Generic instances of a lemma with several parameters (TASK.md open task 9, 10.10): AdjFrom has an
+   array parameter and a scalar one.  The quantifier over the array, its length and lo gives Z3 no
+   trigger (the length is in no term), so the verifier instantiates the array parameter on every
+   array of the procedure and leaves lo under the quantifier, where (select a lo) is a trigger.
+   Without the instance the postcondition of Tail is unknown.  The lemma is closed by the CP kernel
+   (induction) or by Lean 4. *)
+
+PROCEDURE AdjFrom(a: ARRAY OF INTEGER; lo: INTEGER);
+  VAR k, j: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    Formal.Lemma;
+    Formal.Ensures(Formal.Implies((0 <= lo) & Formal.AllInt(k, Formal.Implies((lo < k) & (k < LEN(a)), a[k - 1] <= a[k])), Formal.AllInt(j, Formal.Implies((lo <= j) & (j < LEN(a)), a[lo] <= a[j]))));
+    Formal.Lean("intro a a_len lo _ h j hj; obtain ⟨h0, hs⟩ := h; have key : ∀ d : Nat, ∀ r : Int, r = lo + d → r < a_len → a lo ≤ a r := (by intro d; induction d with | zero => (intro r hr _; subst hr; simp) | succ d ih => (intro r hr hlt; have h1 := ih (r - 1) (by omega) (by omega); have h2 := hs r ⟨by omega, hlt⟩; omega)); exact key (j - lo).toNat j (by omega) hj.2")
+  END
+END AdjFrom;
+
+(* From position lo on, the element at lo is not greater than the last one. *)
+PROCEDURE Tail*(VAR a: ARRAY OF INTEGER; lo: INTEGER): INTEGER;
+VAR qk: INTEGER;
+BEGIN
+  IF Formal.check THEN
+    qk := Formal.AnyInt();
+    Formal.Requires((0 <= lo) & (lo < LEN(a)) & Formal.Implies((lo < qk) & (qk < LEN(a)), a[qk - 1] <= a[qk]));
+    Formal.Ensures(Formal.ResultInt() <= a[LEN(a) - 1])
+  END;
+  RETURN a[lo]
+END Tail;
+
+END AdjFrom.

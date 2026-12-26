@@ -1,0 +1,30 @@
+{
+ "file": "tests/formal_lemma/AdjFrom.obn",
+ "flags": [],
+ "exit": 0,
+ "obligations": [
+  {
+   "proc": "Tail",
+   "status": "proved",
+   "line": 29,
+   "col": 11,
+   "label": "array bounds"
+  },
+  {
+   "proc": "Tail",
+   "status": "proved",
+   "line": 27,
+   "col": 9,
+   "label": "postcondition #1"
+  },
+  {
+   "proc": "AdjFrom",
+   "status": "proved",
+   "line": 10,
+   "col": 1,
+   "label": "lemma",
+   "prover": "kernel-cp"
+  }
+ ],
+ "errors": []
+}

@@ -26,6 +26,10 @@ MODULE ObvLemmaKernel;
 		NormEq(s, t): термы Int с одной нормальной формой многочлена (кольцо Z,
 			непрозрачные подтермы — по тексту) — гипотеза (= s t).
 		Cases(c): две подцели — с гипотезой c и с (not c).
+		AndE(i): гипотеза i = (and A1 ... An) даёт гипотезы A1, ..., An.
+		Weaken(n̄): подцель с гипотезами n̄ (подмножество) и той же целью.
+		Cut(c): две подцели — цель c (те же гипотезы) и исходная цель с гипотезой c
+			(c — формула Bool над константами цели, в том числе forall; звукость — modus ponens).
 		Arith: гипотезы и отрицание цели (вне кванторов) после выноса ite
 			(Int: новая константа v и (or (and c (= v a)) (and (not c) (= v b)));
 			Bool: (or (and c a) (and (not c) b))) — запрос SMT-LIB; сертификат ищет
@@ -672,6 +676,42 @@ MODULE ObvLemmaKernel;
 		yes := Child(g, k, g.goal); no := Child(g, X.L2(A1("not"), Copy(k)), g.goal);
 		l := A.NewList(); l.Add(yes); l.Add(no); Commit(g, l)
 	END Cases;
+
+	PROCEDURE AndE* (g: Goal; hyp: INTEGER): Goal;
+	(** гипотеза hyp = (and A1 ... An) даёт гипотезы A1 ... An *)
+		VAR h: X.Node; k: Goal; i: INTEGER; r: Root;
+	BEGIN
+		IF ~Valid(g) THEN RETURN NIL END;
+		r := g.root;
+		IF (hyp < 0) OR (hyp >= g.hyps.len) THEN Fail(r, "AndE: no such hypothesis", ""); RETURN NIL END;
+		h := Strip(g.hyps.Get(hyp)(X.Node));
+		IF ~h.HeadIs("and") THEN Fail(r, "AndE: hypothesis is not a conjunction", ""); RETURN NIL END;
+		k := Child(g, NIL, g.goal);
+		FOR i := 1 TO h.Len() - 1 DO k.hyps.Add(Copy(h.Kid(i))) END;
+		RETURN Single(g, k)
+	END AndE;
+
+	PROCEDURE Weaken* (g: Goal; IN keep: ARRAY OF BOOLEAN): Goal;
+	(** подцель только с гипотезами i, где keep[i], и той же целью *)
+		VAR k: Goal; i: INTEGER;
+	BEGIN
+		IF ~Valid(g) THEN RETURN NIL END;
+		IF LEN(keep) < g.hyps.len THEN Fail(g.root, "Weaken: short mask", ""); RETURN NIL END;
+		k := NewGoal(g.root, CopyMap(g.consts), CopyNames(g.names), A.NewList(), g.goal);
+		FOR i := 0 TO g.hyps.len - 1 DO IF keep[i] THEN k.hyps.Add(g.hyps.Get(i)) END END;
+		RETURN Single(g, k)
+	END Weaken;
+
+	PROCEDURE Cut* (g: Goal; c: X.Node; OUT lemma, rest: Goal);
+	(** подцели: c при тех же гипотезах и исходная цель с гипотезой c *)
+		VAR k: X.Node; l: A.List;
+	BEGIN
+		lemma := NIL; rest := NIL;
+		IF ~Valid(g) THEN RETURN END;
+		k := g.root.Term(c, g.consts, boolS, "Cut"); IF k = NIL THEN RETURN END;
+		lemma := Child(g, NIL, k); rest := Child(g, Copy(k), g.goal);
+		l := A.NewList(); l.Add(lemma); l.Add(rest); Commit(g, l)
+	END Cut;
 
 	(* ---- арифметический лист ---- *)
 

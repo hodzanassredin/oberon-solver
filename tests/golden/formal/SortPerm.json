@@ -235,7 +235,7 @@
    "line": 34,
    "col": 1,
    "label": "lemma",
-   "prover": "lean"
+   "prover": "kernel-cp"
   }
  ],
  "errors": []

@@ -3,200 +3,200 @@
  "flags": [
   "--dialect=cp"
  ],
- "exit": 1,
+ "exit": 0,
  "obligations": [
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 69,
    "col": 31,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 70,
    "col": 22,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 71,
    "col": 40,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 72,
    "col": 5,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 77,
    "col": 43,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 78,
    "col": 23,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 79,
    "col": 23,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 80,
    "col": 41,
    "label": "loop invariant entry"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 75,
    "col": 22,
    "label": "array bounds"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 75,
    "col": 33,
    "label": "array bounds"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 81,
    "col": 6,
    "label": "loop variant non-negative"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 84,
    "col": 11,
    "label": "array bounds"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 84,
    "col": 25,
    "label": "array bounds"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 84,
    "col": 17,
    "label": "array bounds"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 85,
    "col": 26,
    "label": "ASSERT (check)"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 86,
    "col": 6,
    "label": "array bounds"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 87,
    "col": 26,
    "label": "ASSERT (check)"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 77,
    "col": 43,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 78,
    "col": 23,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 79,
    "col": 23,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 80,
    "col": 41,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 81,
    "col": 6,
    "label": "loop variant decreases"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 69,
    "col": 31,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 70,
    "col": 22,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 71,
    "col": 40,
    "label": "loop invariant preservation"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 72,
    "col": 5,
    "label": "loop variant decreases"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 93,
    "col": 2,
    "label": "postcondition #1"
   },
   {
    "proc": "Sort",
-   "status": "unknown",
+   "status": "proved",
    "line": 94,
    "col": 2,
    "label": "postcondition #2"
@@ -231,10 +231,11 @@
   },
   {
    "proc": "CountUpd",
-   "status": "unknown",
+   "status": "proved",
    "line": 34,
    "col": 1,
-   "label": "lemma"
+   "label": "lemma",
+   "prover": "kernel-cp"
   }
  ],
  "errors": []

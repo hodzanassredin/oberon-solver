@@ -399,7 +399,7 @@ fi
 section "lemma kernel-cp"
 # корпус лемм без Lean (OBV_LEAN=none): вердикты и "prover": "kernel-cp" — эталоны tests/golden/lemma_cp
 mkdir -p "$T/lemma_cp"; kcmds=(); kcp=0; klem=0
-for f in examples/lean/*.obn tests/wirth_ads/SearchSpec.obn examples/formal/FormalPure.obn examples/formal/SortPerm.cp; do
+for f in examples/lean/*.obn tests/wirth_ads/SearchSpec.obn examples/formal/FormalPure.obn examples/formal/SortPerm.cp tests/formal_lemma/AdjFrom.obn; do
 	stem="$(basename "$f")"; stem="${stem%.*}"
 	OBV_LEAN=none "$OBV" verify "$f" >"$T/lemma_cp/$stem.json" 2>/dev/null
 	kcmds+=("Obv_devGolden.Match json lemma_cp:$stem $G/lemma_cp/$stem.json $T/lemma_cp/$stem.json")
@@ -411,7 +411,13 @@ grep -c '^ok ' "$T/lemma-cp-match.log" | sed 's/$/ match/'
 if grep '^DIFF ' "$T/lemma-cp-match.log"; then fail=1; fi
 [ "$(grep -c '^ok \|^DIFF ' "$T/lemma-cp-match.log")" -eq "${#kcmds[@]}" ] || bad "lemma kernel-cp: Obv_devGolden.Match results"
 echo "kernel-cp: $kcp of $klem corpus lemma obligations"
-[ "$kcp" -ge 5 ] || bad "lemma kernel-cp: only $kcp lemmas closed by the CP kernel (expected >= 5)"
+[ "$kcp" -ge 8 ] || bad "lemma kernel-cp: only $kcp lemmas closed by the CP kernel (expected >= 8)"
+# обобщение (TASK.md open task 9): CountUpd — индукция с леммой о хвосте (Cut, Weaken в ObvLemmaKernel); NextS — развёртка второго уровня
+grep -q '"prover": "kernel-cp"' "$T/lemma_cp/SortPerm.json" || bad "lemma kernel-cp: CountUpd (generalization) not closed by the CP kernel"
+OBV_LEAN=none "$OBV" verify examples/formal/SortPerm.cp --reasons 2>/dev/null | grep -q '"reason": "kernel-cp: induction on the measure of sf_Count with generalization"' \
+	|| bad "lemma kernel-cp: CountUpd reason"
+# общие экземпляры лемм с несколькими параметрами (10.10): AdjFrom(a, lo) — постусловие Tail
+grep -B3 '"label": "postcondition #1"' "$T/lemma_cp/AdjFrom.json" | grep -q '"status": "proved"' || bad "lemma instances: AdjFrom postcondition of Tail"
 # ложная лемма не доказывается ядром CP (контрпример Z3 — FAIL); без ядра CP и Lean — не PROVED
 grep -q '"prover": "kernel-cp"' "$T/lemma_cp/count_lemma_bad.json" && bad "lemma kernel-cp: false lemma proved"
 OBV_LEAN=none "$OBV" verify examples/lean/count_lemma.obn --reasons >"$T/kcp-reasons.json" 2>/dev/null; rc=$?
@@ -452,8 +458,9 @@ fi
 
 # --- Formal (пилот внутреннего DSL контрактов, docs/discussion/formal-module.md) -------
 section "formal"
-# сортировка вставками: упорядоченность и перестановка (лемма CountUpd — Lean); без lean — ничего не PROVED от леммы
-"$OBV" verify examples/formal/SortPerm.cp --no-lean >"$T/formal-nolean.json" 2>/dev/null; rc=$?
+# сортировка вставками: упорядоченность и перестановка (лемма CountUpd — Lean или ядро CP, открытая задача 9);
+# без lean и без ядра CP — ничего не PROVED от леммы (с ядром CP — раздел "lemma kernel-cp")
+"$OBV" verify examples/formal/SortPerm.cp --no-lean --no-kernel-cp >"$T/formal-nolean.json" 2>/dev/null; rc=$?
 [ $rc -eq 1 ] || bad "formal: SortPerm --no-lean exit $rc != 1"
 grep -q '"prover"' "$T/formal-nolean.json" && bad "formal: --no-lean reports a Lean verdict"
 if [ -n "$LEANBIN" ]; then

@@ -3474,6 +3474,64 @@ MODULE ObvVc;
 		RETURN body
 	END LemmaInstance;
 
+	PROCEDURE (v: Verifier) LemmaInstanceN (lm: Sm.Lemma; arrs: A.List): Str, NEW;
+	(* TASK.md 9 (10.10): общий экземпляр леммы с несколькими параметрами: параметры-массивы — массивы процедуры arrs
+		(по порядку параметров-массивов), скалярные параметры остаются под квантором (их термы в теле дают Z3 шаблон);
+		(forall (скаляры) (=> (<= 0 len)... тело[arrs])); NIL — не подходит. Следствие леммы, как и LemmaInstance. *)
+		VAR env: Map; prm: T.Param; scratch, guards: Names; c: Ctx; body, key, sym: Str; x: ANYPTR; bx: StrBox; i, k: INTEGER;
+			arr: ArrVal; binders, kb: Builder;
+	BEGIN
+		kb := ObvStr.NewBuilder(); kb.AddStr(lm.name); FOR i := 0 TO arrs.len - 1 DO kb.Char("|"); kb.AddStr(arrs.Get(i)(ArrVal).term) END;
+		key := kb.Done();
+		x := v.lemInst.Get(key^); IF x # NIL THEN RETURN x(StrBox).s END;
+		env := ObvMap.New(); guards := A.NewNames(); binders := ObvStr.NewBuilder(); k := 0;
+		FOR i := 0 TO lm.params.len - 1 DO
+			prm := lm.params.Get(i)(T.Param);
+			IF prm.type IS T.Array THEN
+				IF k >= arrs.len THEN RETURN NIL END;
+				arr := arrs.Get(k)(ArrVal); INC(k);
+				IF ~(arr.type IS T.Array) OR (Sort(prm.type)^ # Sort(arr.type)^) THEN RETURN NIL END;
+				env.Put(prm.name^, arr); guards.Add(Cat("(<= 0 ", arr.length^, ")", "", ""))
+			ELSE
+				sym := Cat("lm_", lm.name^, "_", prm.name^, "");
+				binders.Add(" ("); binders.AddStr(sym); binders.Char(" "); binders.AddStr(Sort(prm.type)); binders.Char(")");
+				env.Put(prm.name^, NewScalar(sym, prm.type))
+			END
+		END;
+		IF k # arrs.len THEN RETURN NIL END;
+		c := Cx(FALSE); c.spec := TRUE; c.allowSpec := TRUE; c.consts := v.m.constants;
+		scratch := A.NewNames();
+		v.lemNoNote := TRUE; body := RequireBool(v.Eval(lm.body, env, scratch, c), lm.body); v.lemNoNote := FALSE;
+		IF ~Ok() OR (scratch.len > 0) THEN RETURN NIL END;
+		body := Cat("(=> ", S.And(guards)^, " ", body^, ")");
+		IF binders.len > 0 THEN body := Cat("(forall (", ObvStr.Sub(binders.Done()^, 1, binders.len - 1)^, ") ", body^, ")") END;
+		NEW(bx); bx.s := body; v.lemInst.Put(key^, bx);
+		RETURN body
+	END LemmaInstanceN;
+
+	PROCEDURE (v: Verifier) AddLemmaInstancesN (lm: Sm.Lemma; asm: Names; term: Str), NEW;
+	(* экземпляры LemmaInstanceN на всех наборах массивов процедуры (не больше maxLemInstN на лемму);
+		только для лемм без вызовов спецфункций (term — формула леммы): вызов sf_F(a, a_len, ...) уже даёт Z3 шаблон с длиной,
+		а лишние экземпляры с кванторами замедляют запросы *)
+		CONST maxLemInstN = 16;
+		VAR na, np, i, cnt: INTEGER; idx: POINTER TO ARRAY OF INTEGER; l: A.List; inst: Str; done: BOOLEAN;
+	BEGIN
+		i := 0; WHILE (term[i] # 0X) & (term[i + 1] # 0X) & (term[i + 2] # 0X) & (term[i + 3] # 0X) DO
+			IF (term[i] = "(") & (term[i + 1] = "s") & (term[i + 2] = "f") & (term[i + 3] = "_") THEN RETURN END;
+			INC(i)
+		END;
+		np := 0; FOR i := 0 TO lm.params.len - 1 DO IF lm.params.Get(i)(T.Param).type IS T.Array THEN INC(np) END END;
+		na := v.lemArrs.len;
+		IF (np = 0) OR (na = 0) THEN RETURN END;
+		NEW(idx, np); cnt := 0; done := FALSE;
+		WHILE ~done & (cnt < maxLemInstN) DO
+			l := A.NewList(); FOR i := 0 TO np - 1 DO l.Add(v.lemArrs.Get(idx[i])) END;
+			inst := v.LemmaInstanceN(lm, l); IF inst # NIL THEN asm.Add(inst); INC(cnt) END;
+			i := np - 1; WHILE (i >= 0) & (idx[i] = na - 1) DO idx[i] := 0; DEC(i) END;
+			IF i < 0 THEN done := TRUE ELSE INC(idx[i]) END
+		END
+	END AddLemmaInstancesN;
+
 	PROCEDURE (v: Verifier) AddLemmaFacts (asm: Names), NEW;
 	(* 10.1: доказанные (или ещё нет — тогда зависимость снимет вердикт) леммы модуля — предположения *)
 		VAR n, i, j, na: INTEGER; lm: Sm.Lemma; inst: Str;
@@ -3496,6 +3554,7 @@ MODULE ObvVc;
 					inst := v.LemmaInstance(lm, v.lemArrs.Get(j)(ArrVal));
 					IF inst # NIL THEN asm.Add(inst) END
 				END
+			ELSE v.AddLemmaInstancesN(lm, asm, v.lemmaTerms.Get(i))
 			END
 		END
 	END AddLemmaFacts;

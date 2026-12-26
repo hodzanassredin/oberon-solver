@@ -96,10 +96,11 @@
   },
   {
    "proc": "NextS",
-   "status": "unknown",
+   "status": "proved",
    "line": 70,
    "col": 1,
-   "label": "lemma"
+   "label": "lemma",
+   "prover": "kernel-cp"
   },
   {
    "proc": "KraftS",

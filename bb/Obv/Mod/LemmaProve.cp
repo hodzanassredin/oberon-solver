@@ -7,19 +7,26 @@ MODULE ObvLemmaProve;
 	из ObvVc.MeasureOf над ā, примеры — рекурсивные вызовы тела F), затем по каждой
 	целой переменной x (мера x, пример x-1) и паре (x, y) (мера y-x, примеры y-1, x+1);
 	после индукции — Intro, развёртка вызовов F цели и лист.
+	Если лист не закрылся: развёртка второго уровня (вызовы в равенствах развёртки), затем обобщение
+	(TASK.md открытая задача 9) — Cases по сравнениям гипотезы индукции; в ветке, где она неприменима, общий
+	не-переменный рекурсивный аргумент e пары вызовов F(..e..) заменяется новой переменной (Generalize, Cut,
+	лемма доказывается индукцией в контексте, суженном Weaken). Конъюнкции гипотез с кванторами — AndE.
 	Лист: Arith; затем с примерами кванторных гипотез (термы — целые константы и индексы
 	select), нормализацией произведений (NormEq) и конгруэнциями пар вызовов (Congr). *)
 
 	IMPORT ObvStr, ObvMap, A := ObvAst, X := ObvSexp, S := ObvSmt, K := ObvLemmaKernel, Vc := ObvVc;
 
 	CONST
-		maxInst = 24; maxCongr = 16;
+		maxInst = 24; maxCongr = 16; maxUnfold2 = 8;
 
 	TYPE
 		Str = ObvStr.Str;
 
 	VAR
 		lastMethod: Str;
+		bld: S.SmtBuilder;	(* построитель текущей леммы (меры и тела функций) *)
+		genDepth: INTEGER;	(* вложенность обобщения (не больше 1) *)
+		genUsed: BOOLEAN;	(* доказательство использовало обобщение *)
 
 	PROCEDURE Cat (a: Str; IN b: ARRAY OF CHAR): Str;
 		VAR s: ObvStr.Builder;
@@ -174,20 +181,134 @@ MODULE ObvLemmaProve;
 		RETURN (cnt > 0) & K.Arith(g2)
 	END Leaf;
 
+	PROCEDURE HasQuant (t: X.Node): BOOLEAN;
+		VAR i: INTEGER;
+	BEGIN
+		IF t.atom # NIL THEN RETURN FALSE END;
+		IF IsQuant(t) THEN RETURN TRUE END;
+		FOR i := 0 TO t.Len() - 1 DO IF HasQuant(t.Kid(i)) THEN RETURN TRUE END END;
+		RETURN FALSE
+	END HasQuant;
+
+	PROCEDURE SplitHyps (g: K.Goal): K.Goal;
+	(* конъюнкции гипотез с кванторами — на части (AndE): примеры кванторов берёт лист *)
+		VAR i: INTEGER; h: X.Node; n: K.Goal;
+	BEGIN
+		i := 0;
+		WHILE i < g.NHyps() DO
+			h := g.Hyp(i); WHILE h.HeadIs("!") DO h := h.Kid(1) END;
+			IF h.HeadIs("and") & HasQuant(h) THEN n := K.AndE(g, i); IF n # NIL THEN g := n END END;
+			INC(i)
+		END;
+		RETURN g
+	END SplitHyps;
+
 	PROCEDURE IntroAll (g: K.Goal; stages: A.List): K.Goal;
 	(* Intro до упора; stages — цели перед каждым forall *)
 		VAR n: K.Goal;
 	BEGIN
 		LOOP
 			IF (stages # NIL) & g.Target().HeadIs("forall") THEN stages.Add(g) END;
-			n := K.Intro(g); IF n = NIL THEN RETURN g END;
+			n := K.Intro(g); IF n = NIL THEN RETURN SplitHyps(g) END;
 			g := n
 		END
 	END IntroAll;
 
+	PROCEDURE ^ ByCalls (g: K.Goal; r: K.Root; b: S.SmtBuilder): BOOLEAN;
+
+	PROCEDURE Replace (t: X.Node; j: INTEGER; v: X.Node): X.Node;
+		VAR n: X.Node; i: INTEGER;
+	BEGIN
+		n := X.List(); FOR i := 0 TO t.Len() - 1 DO IF i = j THEN n.Add(v) ELSE n.Add(t.Kid(i)) END END;
+		RETURN n
+	END Replace;
+
+	PROCEDURE Generalize (g: K.Goal; r: K.Root; lo, hi: INTEGER): BOOLEAN;
+	(* обобщение (в духе Бойера — Мура): у пары вызовов F(..e..) и F(..e..) с общим не-переменным термом e
+		в рекурсивной позиции e заменяется новой переменной t с ограничением e <= t (или t <= e);
+		лемма forall t. ограничение => (= F(..t..) F(..t..)) вводится Cut, доказывается индукцией по мере F,
+		затем её пример при t := e — лист исходной цели *)
+		VAR calls, recs, tl: A.List; seen: ObvMap.Map; i, a, b, j, d: INTEGER; h, ca, cb, e, tv, lm, bnd, rc: X.Node;
+			f: S.FunDef; lem, rest, g2: K.Goal; srt: Str; ok, rec: BOOLEAN; keep: POINTER TO ARRAY OF BOOLEAN;
+	BEGIN
+		calls := A.NewList(); seen := ObvMap.New();
+		FOR i := 0 TO g.NHyps() - 1 DO h := g.Hyp(i); WHILE h.HeadIs("!") DO h := h.Kid(1) END; Calls(h, r, "", calls, seen) END;
+		Calls(g.Target(), r, "", calls, seen);
+		tv := X.AtomS("gen_t");
+		FOR a := 0 TO calls.len - 1 DO
+			FOR b := a + 1 TO calls.len - 1 DO
+				ca := calls.Get(a)(X.Node); cb := calls.Get(b)(X.Node);
+				IF ~ca.HeadIs("select") & (Head(ca)^ = Head(cb)^) & (ca.Len() = cb.Len()) THEN
+					f := bld.Fun(Head(ca)^);
+					IF (f # NIL) & (f.fnames.len = ca.Len() - 1) THEN
+						recs := A.NewList(); Calls(X.ParseOne(f.body^), r, f.name^, recs, ObvMap.New());
+						FOR j := 1 TO ca.Len() - 1 DO
+							e := ca.Kid(j); rec := FALSE;
+							FOR i := 0 TO recs.len - 1 DO
+								rc := recs.Get(i)(X.Node); IF ~rc.Kid(j).Is(f.fnames.Get(j - 1)^) THEN rec := TRUE END
+							END;
+							srt := g.SortOf(e);
+							IF rec & (e.atom = NIL) & X.Equal(e, cb.Kid(j)) & (srt # NIL) & (srt^ = "Int") THEN
+								FOR d := 0 TO 1 DO
+									IF d = 0 THEN bnd := X.L3(X.AtomS("<="), e, tv) ELSE bnd := X.L3(X.AtomS("<="), tv, e) END;
+									lm := X.List(); lm.Add(X.AtomS("forall")); h := X.List(); h.Add(X.L2(tv, X.AtomS("Int"))); lm.Add(h);
+									lm.Add(X.L3(X.AtomS("=>"), bnd, X.L3(X.AtomS("="), Replace(ca, j, tv), Replace(cb, j, tv))));
+									K.Cut(g, lm, lem, rest);
+									IF lem # NIL THEN
+										(* лемма — в чистом контексте: гипотезы самой цели (lo..hi-1) и разбор случая (последняя) *)
+										NEW(keep, lem.NHyps()); FOR i := 0 TO lem.NHyps() - 1 DO keep[i] := (i >= lo) & (i < hi) OR (i = lem.NHyps() - 1) END;
+										lem := K.Weaken(lem, keep^);
+										IF lem # NIL THEN
+										INC(genDepth); ok := ByCalls(lem, r, bld); DEC(genDepth);
+										IF ok THEN
+											tl := A.NewList(); tl.Add(e); g2 := K.Inst(rest, rest.NHyps() - 1, tl);
+											IF (g2 # NIL) & Leaf(g2, r) THEN genUsed := TRUE; RETURN TRUE END
+										END
+										END
+									END
+								END
+							END
+						END
+					END
+				END
+			END
+		END;
+		RETURN FALSE
+	END Generalize;
+
+	PROCEDURE Atoms (t: X.Node; g: K.Goal; out: A.List; seen: ObvMap.Map);
+	(* сравнения целых вне кванторов *)
+		VAR h, s: Str; i: INTEGER;
+	BEGIN
+		IF (t.atom # NIL) OR IsQuant(t) THEN RETURN END;
+		h := Head(t); IF h = NIL THEN RETURN END;
+		IF (h^ = "and") OR (h^ = "or") OR (h^ = "not") OR (h^ = "=>") OR (h^ = "!") THEN
+			FOR i := 1 TO t.Len() - 1 DO Atoms(t.Kid(i), g, out, seen) END
+		ELSIF ((h^ = "<=") OR (h^ = "<") OR (h^ = ">=") OR (h^ = ">") OR (h^ = "=")) & (t.Len() = 3) THEN
+			s := g.SortOf(t.Kid(1));
+			IF (s # NIL) & (s^ = "Int") THEN AddUnique(out, seen, t) END
+		END
+	END Atoms;
+
+	PROCEDURE SplitGen (g: K.Goal; r: K.Root; base, nih, hi: INTEGER; gen: BOOLEAN): BOOLEAN;
+	(* шаг индукции не закрылся: разбор случаев по сравнениям гипотез индукции (base..base+nih-1); в ветке,
+		где гипотеза неприменима, — обобщение (Generalize) *)
+		VAR atoms: A.List; seen: ObvMap.Map; i: INTEGER; yes, no: K.Goal;
+	BEGIN
+		atoms := A.NewList(); seen := ObvMap.New();
+		FOR i := base TO base + nih - 1 DO
+			IF i < g.NHyps() THEN Atoms(g.Hyp(i), g, atoms, seen) END
+		END;
+		FOR i := 0 TO atoms.len - 1 DO
+			K.Cases(g, atoms.Get(i)(X.Node), yes, no);
+			IF (yes # NIL) & Leaf(yes, r) & (Leaf(no, r) OR gen & Generalize(no, r, base + nih, hi)) THEN RETURN TRUE END
+		END;
+		RETURN FALSE
+	END SplitGen;
+
 	PROCEDURE TryInduct (g: K.Goal; r: K.Root; mu: X.Node; inst: A.List; call: X.Node): BOOLEAN;
 	(* call # NIL — вызов над переменными квантора: после индукции развернуть его над новыми константами *)
-		VAR gi, gl: K.Goal; names: A.Names; vl, calls: A.List; i, n, base: INTEGER; t: X.Node; nm, srt: Str;
+		VAR gi, gl, g1: K.Goal; names: A.Names; vl, calls: A.List; i, n, base, nih, nin, k: INTEGER; t, c: X.Node; nm, srt: Str; done, seen: ObvMap.Map;
 	BEGIN
 		t := g.Target(); n := t.Kid(1).Len();
 		gi := K.Induct(g, mu, inst); IF gi = NIL THEN RETURN FALSE END;
@@ -196,15 +317,33 @@ MODULE ObvLemmaProve;
 			FOR i := 0 TO n - 1 DO names.Add(t.Kid(1).Kid(i).Kid(0).atom); gi.Const(base + i, nm, srt); vl.Add(X.Atom(nm)) END;
 			call := SubstVars(call, names, vl)
 		END;
+		nih := gi.NHyps() - g.NHyps();
 		gl := IntroAll(gi, NIL);
-		IF call # NIL THEN gi := K.Unfold(gl, call); IF gi # NIL THEN gl := gi END
-		ELSE	(* индукция по переменной: развернуть вызовы определений цели *)
-			calls := A.NewList(); Calls(gl.Target(), r, "", calls, ObvMap.New());
-			FOR i := 0 TO calls.len - 1 DO
-				IF ~calls.Get(i)(X.Node).HeadIs("select") THEN gi := K.Unfold(gl, calls.Get(i)(X.Node)); IF gi # NIL THEN gl := gi END END
+		nin := gl.NHyps();
+		IF call # NIL THEN gi := K.Unfold(gl, call); IF gi # NIL THEN gl := gi END END;
+		(* развернуть вызовы определений цели (кроме уже развёрнутого) *)
+		calls := A.NewList(); Calls(gl.Target(), r, "", calls, ObvMap.New());
+		FOR i := 0 TO calls.len - 1 DO
+			IF ~calls.Get(i)(X.Node).HeadIs("select") & ((call = NIL) OR ~X.Equal(call, calls.Get(i)(X.Node))) THEN
+				gi := K.Unfold(gl, calls.Get(i)(X.Node)); IF gi # NIL THEN gl := gi END
 			END
 		END;
-		RETURN Leaf(gl, r)
+		IF Leaf(gl, r) THEN RETURN TRUE END;
+		g1 := gl;	(* разбор случаев с обобщением — без второго уровня (меньше ite в листьях) *)
+		(* второй уровень: вызовы в равенствах развёртки (не больше maxUnfold2) *)
+		done := ObvMap.New(); FOR i := 0 TO calls.len - 1 DO done.Put(X.ToStr(calls.Get(i)(X.Node))^, NIL) END;
+		IF call # NIL THEN done.Put(X.ToStr(call)^, NIL) END;
+		calls := A.NewList(); seen := ObvMap.New();
+		FOR i := nin TO gl.NHyps() - 1 DO Calls(gl.Hyp(i).Kid(2), r, "", calls, seen) END;
+		k := 0;
+		FOR i := 0 TO calls.len - 1 DO
+			c := calls.Get(i)(X.Node);
+			IF ~c.HeadIs("select") & ~done.Has(X.ToStr(c)^) & (k < maxUnfold2) THEN
+				gi := K.Unfold(gl, c); IF gi # NIL THEN gl := gi; INC(k) END
+			END
+		END;
+		IF (k > 0) & Leaf(gl, r) THEN RETURN TRUE END;
+		RETURN (genDepth = 0) & (SplitGen(g1, r, g.NHyps(), nih, nin, TRUE) OR (k > 0) & SplitGen(gl, r, g.NHyps(), nih, nin, FALSE))
 	END TryInduct;
 
 	PROCEDURE Binders (t: X.Node; OUT names: A.Names; OUT sorts: A.Names);
@@ -295,7 +434,7 @@ MODULE ObvLemmaProve;
 	(** TRUE — ядро CP закрыло лемму goal (method — найденная схема); иначе msg — причина *)
 		VAR r: K.Root; top, last: K.Goal; stages: A.List; i: INTEGER;
 	BEGIN
-		method := NIL; msg := NIL; lastMethod := NIL;
+		method := NIL; msg := NIL; lastMethod := NIL; bld := b; genDepth := 0; genUsed := FALSE;
 		r := K.Start(b, goal); top := r.Top();
 		IF top = NIL THEN msg := r.err; RETURN FALSE END;
 		stages := A.NewList();
@@ -312,6 +451,7 @@ MODULE ObvLemmaProve;
 		END;
 		IF K.Proved(r) THEN
 			method := lastMethod; IF method = NIL THEN method := ObvStr.New("kernel") END;
+			IF genUsed THEN method := Cat(method, " with generalization") END;
 			RETURN TRUE
 		END;
 		msg := ObvStr.New("no kernel proof found (induction on measures and variables, linear arithmetic)");
